@@ -28,8 +28,8 @@ M := $(P)/.makefile
 # Project definition
 #
 include $(P)/Makefile.common
-TARGET_NAME := Robotik-viewer
-TARGET_DESCRIPTION := Demo of Viewer usage
+TARGET_NAME := robotik-viewer
+TARGET_DESCRIPTION := OpenGL visualization library for robots
 include $(M)/project/Makefile
 
 ###############################################################################
@@ -38,20 +38,28 @@ include $(M)/project/Makefile
 INCLUDES += $(P)/src $(P)/include
 
 ###############################################################################
-# Make the list of files to compile
+# Inform Makefile where to find *.cpp files
 #
-SRC_FILES += Application.cpp OpenGLWindow.cpp RobotViewerApplication.cpp
-SRC_FILES += Camera.cpp GeometryRenderer.cpp MeshManager.cpp
-SRC_FILES += ShaderManager.cpp STLLoader.cpp RobotManager.cpp
-SRC_FILES += main.cpp
-INTERNAL_LIBS := $(call internal-lib,$(PROJECT_NAME))
+VPATH += $(P)/src/Viewer
 
 ###############################################################################
-# Set libraries (Eigen3 and OpenGL for visualization)
+# Make the list of files to compile
 #
-PKG_LIBS += eigen3 glfw3 glew gl
+LIB_FILES += Application.cpp OpenGLWindow.cpp
+LIB_FILES += Camera.cpp GeometryRenderer.cpp MeshManager.cpp
+LIB_FILES += ShaderManager.cpp STLLoader.cpp RobotManager.cpp
+
+###############################################################################
+# Set Eigen3 library
+#
+PKG_LIBS += eigen3
 USER_CXXFLAGS += -Wno-old-style-cast -Wno-sign-conversion -Wno-duplicated-branches
 USER_CXXFLAGS += -Wno-useless-cast -Wno-ctor-dtor-privacy -Wno-float-equal
+
+###############################################################################
+# Set OpenGL library
+#
+PKG_LIBS += glfw3 glew gl
 
 ###############################################################################
 # Sharable information between all Makefiles
