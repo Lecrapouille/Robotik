@@ -1,6 +1,6 @@
 /**
- * @file Robot.hpp
- * @brief Robot class - Representation of a complete robotic system.
+ * @file Robot.cpp
+ * @brief Robot class implementation (extends Hierarchy).
  *
  * Copyright (c) 2025 Quentin Quadrat <lecrapouille@gmail.com>
  * distributed under MIT License
@@ -9,9 +9,6 @@
 
 #include "Robotik/Core/Robot.hpp"
 #include "Robotik/Core/Conversions.hpp"
-#include "Robotik/Core/Exception.hpp"
-#include "Robotik/Core/Joint.hpp"
-#include "Robotik/Core/Link.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -20,75 +17,43 @@ namespace robotik
 {
 
 // ----------------------------------------------------------------------------
-Robot::Robot(std::string_view const& p_name, scene::Node::Ptr p_root)
-    : m_name(p_name)
+std::vector<double> Robot::jointPositions() const
 {
-    root(std::move(p_root));
+    std::vector<double> values;
+    values.reserve(joints().size());
+
+    for (const auto& joint_ref : joints())
+    {
+        values.push_back(joint_ref.get().position());
+    }
+
+    return values;
 }
 
 // ----------------------------------------------------------------------------
-void Robot::root(scene::Node::Ptr p_root)
+bool Robot::setJointValues(std::vector<double> const& p_values)
 {
-    m_root_node = std::move(p_root);
-    cacheSceneGraph();
+    if (p_values.size() != joints().size())
+    {
+        return false;
+    }
+
+    // Set all joint values
+    auto& joint_refs =
+        const_cast<std::vector<std::reference_wrapper<Joint>>&>(joints());
+    for (size_t i = 0; i < joint_refs.size(); ++i)
+    {
+        joint_refs[i].get().position(p_values[i]);
+    }
+
+    return true;
 }
 
 // ----------------------------------------------------------------------------
-void Robot::cacheSceneGraph()
+void Robot::setNeutralPosition()
 {
-    // If the cache is not dirty, we can return early
-    if (!m_scene_graph_cache_dirty)
-    {
-        return;
-    }
-
-    m_joints.clear();
-    m_joints_map.clear();
-    m_links_map.clear();
-    m_sensors_map.clear();
-    m_actuators_map.clear();
-
-    if (m_root_node != nullptr)
-    {
-        m_root_node->traverse(
-            [this](scene::Node& p_node, size_t /*p_depth*/)
-            {
-                // Only cache actuable joints
-                if (auto joint = dynamic_cast<Joint*>(&p_node))
-                {
-                    if (joint->type() != Joint::Type::FIXED)
-                    {
-                        m_joints_map.try_emplace(joint->name(),
-                                                 std::ref(*joint));
-                        m_joints.emplace_back(std::ref(*joint));
-                    }
-                }
-                // Cache links, note that their geometry and collision is given
-                // in their API
-                else if (auto link = dynamic_cast<Link*>(&p_node))
-                {
-                    m_links_map.try_emplace(link->name(), std::ref(*link));
-                }
-                // Cache sensors
-                else if (auto sensor = dynamic_cast<Sensor*>(&p_node))
-                {
-                    m_sensors_map.try_emplace(sensor->name(),
-                                              std::ref(*sensor));
-                }
-                // Cache actuators
-                else if (auto actuator = dynamic_cast<Actuator*>(&p_node))
-                {
-                    m_actuators_map.try_emplace(actuator->name(),
-                                                std::ref(*actuator));
-                }
-                else
-                {
-                    // Ignore other nodes
-                }
-            });
-    }
-
-    m_scene_graph_cache_dirty = false;
+    std::vector<double> neutral_joints(joints().size(), 0.0);
+    setJointValues(neutral_joints);
 }
 
 // ----------------------------------------------------------------------------
@@ -112,8 +77,7 @@ Pose Robot::calculatePoseError(Pose const& p_target_pose,
     // Compute rotation error: R_error = R_target * R_current^T
     Eigen::Matrix3d error_rot = target_rot * current_rot.transpose();
 
-    // Convert back to Euler angles (axis-angle would be better but this is
-    // simpler)
+    // Convert back to Euler angles
     Eigen::Vector3d error_euler = utils::rotationToEuler(error_rot);
     error.tail<3>() = error_euler;
 
@@ -121,9 +85,9 @@ Pose Robot::calculatePoseError(Pose const& p_target_pose,
 }
 
 // ----------------------------------------------------------------------------
-Jacobian Robot::jacobian(scene::Node const& p_end_effector) const
+Jacobian Robot::jacobian(hierarchy::Node const& p_end_effector) const
 {
-    const size_t num_joints = m_joints.size();
+    const size_t num_joints = joints().size();
     Jacobian J(6, num_joints);
 
     // Position of the end effector
@@ -132,7 +96,7 @@ Jacobian Robot::jacobian(scene::Node const& p_end_effector) const
 
     for (size_t i = 0; i < num_joints; ++i)
     {
-        Joint const& joint = m_joints[i].get();
+        Joint const& joint = joints()[i].get();
 
         // Transformation of the joint in the global space
         Transform joint_transform = joint.worldTransform();
@@ -164,164 +128,6 @@ Jacobian Robot::jacobian(scene::Node const& p_end_effector) const
     }
 
     return J;
-}
-
-// ----------------------------------------------------------------------------
-Joint const& Robot::joint(std::string_view const& p_name) const
-{
-    auto const& it = m_joints_map.find(std::string(p_name));
-    if (it == m_joints_map.end())
-    {
-        throw RobotikException("Joint not found: " + std::string(p_name));
-    }
-    return it->second.get();
-}
-
-// ----------------------------------------------------------------------------
-Link const& Robot::link(std::string_view const& p_name) const
-{
-    auto const& it = m_links_map.find(std::string(p_name));
-    if (it == m_links_map.end())
-    {
-        throw RobotikException("Link not found: " + std::string(p_name));
-    }
-    return it->second.get();
-}
-
-// ----------------------------------------------------------------------------
-std::vector<double> Robot::jointPositions() const
-{
-    std::vector<double> values;
-    values.reserve(m_joints.size());
-
-    for (const auto& joint_ref : m_joints)
-    {
-        values.push_back(joint_ref.get().position());
-    }
-
-    return values;
-}
-
-// ----------------------------------------------------------------------------
-std::vector<std::string> Robot::jointNames() const
-{
-    std::vector<std::string> names;
-    names.reserve(m_joints.size());
-
-    for (const auto& joint_ref : m_joints)
-    {
-        names.push_back(joint_ref.get().name());
-    }
-
-    return names;
-}
-
-// ----------------------------------------------------------------------------
-std::vector<std::string> Robot::linkNames() const
-{
-    std::vector<std::string> names;
-    names.reserve(m_links_map.size());
-    for (const auto& [name, _] : m_links_map)
-    {
-        names.push_back(name);
-    }
-    return names;
-}
-
-// ----------------------------------------------------------------------------
-std::vector<std::string> Robot::sensorNames() const
-{
-    std::vector<std::string> names;
-    names.reserve(m_sensors_map.size());
-    for (const auto& [name, _] : m_sensors_map)
-    {
-        names.push_back(name);
-    }
-    return names;
-}
-
-// ----------------------------------------------------------------------------
-std::vector<std::string> Robot::actuatorNames() const
-{
-    std::vector<std::string> names;
-    names.reserve(m_actuators_map.size());
-    for (const auto& [name, _] : m_actuators_map)
-    {
-        names.push_back(name);
-    }
-    return names;
-}
-
-// ----------------------------------------------------------------------------
-bool Robot::setJointValues(std::vector<double> const& p_values)
-{
-    if (p_values.size() != m_joints.size())
-    {
-        return false;
-    }
-
-    // Set all joint values first (avoid multiple transform updates)
-    for (size_t i = 0; i < m_joints.size(); ++i)
-    {
-        m_joints[i].get().position(p_values[i]);
-    }
-
-    return true;
-}
-
-// ----------------------------------------------------------------------------
-void Robot::setNeutralPosition()
-{
-    std::vector<double> neutral_joints(m_joints.size(), 0.0);
-    setJointValues(neutral_joints);
-}
-
-// ----------------------------------------------------------------------------
-size_t Robot::findEndEffectors(
-    std::vector<std::reference_wrapper<Link const>>& p_end_effectors) const
-{
-    p_end_effectors.clear();
-    p_end_effectors.reserve(m_links_map.size());
-
-    for (const auto& [_, link_ref] : m_links_map)
-    {
-        const Link& link = link_ref.get();
-        bool has_child_joints = false;
-        for (const auto& child : link.children())
-        {
-            if (dynamic_cast<Joint const*>(child.get()))
-            {
-                has_child_joints = true;
-                break;
-            }
-        }
-
-        if (!has_child_joints)
-        {
-            p_end_effectors.emplace_back(std::ref(link));
-        }
-    }
-
-    return p_end_effectors.size();
-}
-
-// ----------------------------------------------------------------------------
-void Robot::setMeshPrefixPath(std::string const& p_prefix_path) const
-{
-    if (p_prefix_path.empty())
-    {
-        return;
-    }
-
-    for (auto const& [_, link] : m_links_map)
-    {
-        auto& geometry = link.get().geometry();
-
-        if (geometry.type() == Geometry::Type::MESH)
-        {
-            geometry.meshPath(p_prefix_path + "/" + geometry.meshPath());
-        }
-    }
 }
 
 } // namespace robotik
