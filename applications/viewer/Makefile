@@ -36,18 +36,18 @@ include $(M)/project/Makefile
 # Inform Makefile where to find header files
 #
 IMGUI_DIR := $(P)/external/imgui
-INCLUDES += $(P)/include $(P)/doc/demos/viewer
+INCLUDES += $(P)/include $(P)/applications/viewer
 INCLUDES += $(IMGUI_DIR) $(IMGUI_DIR)/misc/cpp $(IMGUI_DIR)/backends
 
 ###############################################################################
 # Inform Makefile where to find *.cpp files
 #
-VPATH += $(P)/doc/demos/viewer
+VPATH += $(P)/doc/applications/viewer
 
 ###################################################
 # Set third-party libraries. Order matters: dependencies last
 #
-THIRD_PARTIES_LIBS += $(call internal-lib,robotik-viewer)
+THIRD_PARTIES_LIBS += $(call internal-lib,robotik-renderer)
 THIRD_PARTIES_LIBS += $(call internal-lib,robotik-core)
 
 ###############################################################################
