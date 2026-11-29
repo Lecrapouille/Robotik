@@ -53,7 +53,7 @@ pictureOf(App& p_app, robotik::Camera const& p_camera, std::size_t p_index)
         return picture;
     }
     SimulatorView& view = *p_app.scene_view;
-    if (view.showFrame(p_index, p_camera.frame()))
+    if (view.showFrame(p_index, p_camera.frame(), p_app.ui.camera_depth))
     {
         ShownPicture const& shown = view.frameTarget(p_index);
         picture = { &shown.color, shown.width, shown.height };
@@ -125,6 +125,15 @@ static void cameraCell(App& p_app,
     {
         ImGui::SameLine();
         badge("FAULT", RED);
+    }
+    if (!p_camera.frame().depth.empty())
+    {
+        ImGui::SameLine();
+        ImGui::PushID(static_cast<int>(p_index));
+        ImGui::Checkbox("Depth", &p_app.ui.camera_depth);
+        ImGui::SetItemTooltip("Show what the camera measures of the distance: "
+                              "near is white, far is dark, no measure is black.");
+        ImGui::PopID();
     }
 
     Picture const shown = pictureOf(p_app, p_camera, p_index);

@@ -360,29 +360,68 @@ ShownPicture const& SimulatorView::frameTarget(std::size_t p_index)
     return *m_frames[p_index];
 }
 
+/// Depth shown as grey: this near (m) is white...
+static constexpr float DEPTH_NEAR_M = 0.3F;
+/// ... and this far is nearly black; beyond, and no depth, black.
+static constexpr float DEPTH_FAR_M = 10.0F;
+
 bool SimulatorView::showFrame(std::size_t p_index,
-                              robotik::CameraFrame const& p_frame)
+                              robotik::CameraFrame const& p_frame,
+                              bool p_depth)
 {
     robotik::Image const& image = p_frame.rgb;
     if (image.format() != robotik::PixelFormat::RGB8 || image.empty())
     {
         return false;
     }
+    robotik::Image const& depth = p_frame.depth;
+    bool const show_depth = p_depth && !depth.empty() &&
+                            depth.format() == robotik::PixelFormat::Depth32F;
     (void)frameTarget(p_index);
     ShownPicture& target = *m_frames[p_index];
-    if (!target.resize(image.width(), image.height()))
+    std::uint32_t const width = image.width();
+    std::uint32_t const height = image.height();
+    bool const same_size = target.width == width && target.height == height;
+    if (same_size && target.sequence == p_frame.sequence && target.depth == show_depth)
+    {
+        return true;
+    }
+    if (!target.resize(width, height))
     {
         return false;
     }
-    std::vector<std::byte> pixels(image.bytes().size());
-    std::size_t const stride = image.stride();
-    for (std::uint32_t y = 0; y < image.height(); ++y)
+    // The texture wants the bottom row first.
+    std::size_t const stride = std::size_t(width) * 3U;
+    m_pixels.resize(stride * height);
+    for (std::uint32_t y = 0; y < height; ++y)
     {
-        std::memcpy(pixels.data() + (image.height() - 1U - y) * stride,
-                    image.row<std::uint8_t>(y),
-                    stride);
+        std::byte* out = m_pixels.data() + (height - 1U - y) * stride;
+        if (!show_depth)
+        {
+            std::memcpy(out, image.row<std::uint8_t>(y), stride);
+            continue;
+        }
+        float const* metres = depth.row<float>(y * depth.height() / height);
+        for (std::uint32_t x = 0; x < width; ++x)
+        {
+            float const d = metres[x * depth.width() / width];
+            float const t = std::isfinite(d) && d > 0.0F
+                                ? 1.0F - std::clamp((d - DEPTH_NEAR_M) / (DEPTH_FAR_M - DEPTH_NEAR_M),
+                                                    0.0F, 1.0F)
+                                : 0.0F;
+            auto const grey = static_cast<std::byte>(std::lround(255.0F * t));
+            out[3U * x] = grey;
+            out[3U * x + 1U] = grey;
+            out[3U * x + 2U] = grey;
+        }
     }
-    return static_cast<bool>(target.color.write(pixels));
+    if (!target.color.write(m_pixels))
+    {
+        return false;
+    }
+    target.sequence = p_frame.sequence;
+    target.depth = show_depth;
+    return true;
 }
 
 // --- Actors -----------------------------------------------------------------
