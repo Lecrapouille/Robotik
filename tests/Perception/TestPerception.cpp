@@ -12,6 +12,7 @@
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Autonomy/Perception/Detector.hpp"
 #include "RobotIK/Autonomy/Perception/Localization.hpp"
+#include "RobotIK/Autonomy/Perception/PersonTracker.hpp"
 #include "RobotIK/Autonomy/Perception/WorldModel.hpp"
 
 #include "Compages/World/World.hpp"
@@ -230,6 +231,130 @@ TEST(WorldModel, APersonHasASmoothedVelocity)
     EXPECT_NEAR(robotik::approachSpeed(*person, { 4.0, 3.0, 0.0 }), 0.0, 1e-9);
     beliefs.forgetPerson("visitor");
     EXPECT_TRUE(beliefs.persons().empty());
+}
+
+/// A frame of people seen at @p p_points (optical frame = frame of the
+/// beliefs), each with confidence @p p_confidence.
+static robotik::Detections peopleAt(double p_time,
+                                    std::vector<robotik::Vector3> const& p_points,
+                                    float p_confidence = 0.9F)
+{
+    robotik::Detections frame;
+    frame.stamp = robotik::Seconds(p_time);
+    for (robotik::Vector3 const& point : p_points)
+    {
+        robotik::Detection& person = frame.items.emplace_back();
+        person.label = robotik::PERSON_LABEL;
+        person.confidence = p_confidence;
+        person.position = point;
+    }
+    return frame;
+}
+
+// ----------------------------------------------------------------------------
+TEST(PersonTracker, KeepsTheIdOfAPersonHiddenForAFewFrames)
+{
+    robotik::PersonTracker tracker;
+    robotik::WorldModel beliefs;
+    double const dt = 1.0 / 30.0;
+    for (int i = 0; i < 40; ++i)
+    {
+        // Walks along +x at 1 m/s; hidden from frame 20 to 24.
+        std::vector<robotik::Vector3> points;
+        if (i < 20 || i > 24)
+        {
+            points.push_back({ -2.0 + i * dt, 0.0, 3.0 });
+        }
+        robotik::Detections frame = peopleAt(i * dt, points);
+        tracker.track(frame);
+        if (i < 2)
+        {
+            EXPECT_EQ(frame.items[0].id, -1) << "not confirmed before 3 frames";
+        }
+        else if (!frame.items.empty())
+        {
+            EXPECT_EQ(frame.items[0].id, 1) << "frame " << i;
+        }
+        beliefs.update(frame);
+    }
+    ASSERT_EQ(tracker.getTracks().size(), 1U);
+    EXPECT_NEAR(tracker.getTracks()[0].velocity.x, 1.0, 0.1);
+    ASSERT_EQ(beliefs.persons().size(), 1U);
+    EXPECT_EQ(beliefs.persons()[0].name, "person_1");
+}
+
+// ----------------------------------------------------------------------------
+TEST(PersonTracker, TwoPeopleWhoCrossKeepTheirIds)
+{
+    robotik::PersonTracker tracker;
+    double const dt = 1.0 / 30.0;
+    int left = 0;  // id of the person who starts on the left
+    int right = 0;
+    for (int i = 0; i < 120; ++i)
+    {
+        double const x = -2.0 + i * dt * 1.2;
+        robotik::Detections frame =
+            peopleAt(i * dt, { { x, 0.0, 3.0 }, { -x, 0.5, 3.0 } });
+        tracker.track(frame);
+        if (i == 10)
+        {
+            left = frame.items[0].id;
+            right = frame.items[1].id;
+            EXPECT_NE(left, right);
+        }
+        if (i > 10)
+        {
+            EXPECT_EQ(frame.items[0].id, left) << "frame " << i;
+            EXPECT_EQ(frame.items[1].id, right) << "frame " << i;
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
+TEST(PersonTracker, AnUnsureDetectionKeepsATrackButStartsNone)
+{
+    robotik::PersonTracker tracker;
+    for (int i = 0; i < 5; ++i)
+    {
+        robotik::Detections frame = peopleAt(i * 0.1, { { 0.0, 0.0, 3.0 } });
+        tracker.track(frame);
+    }
+    // Half hidden for 2 s, longer than lost_after: the unsure boxes keep it.
+    for (int i = 5; i < 25; ++i)
+    {
+        robotik::Detections frame =
+            peopleAt(i * 0.1, { { 0.0, 0.0, 3.0 }, { 3.0, 0.0, 3.0 } }, 0.3F);
+        tracker.track(frame);
+        EXPECT_EQ(frame.items[0].id, 1);
+        EXPECT_EQ(frame.items[1].id, -1);
+    }
+    EXPECT_EQ(tracker.getTracks().size(), 1U);
+    // Nobody for longer than lost_after: dropped.
+    robotik::Detections empty = peopleAt(4.0, {});
+    tracker.track(empty);
+    EXPECT_TRUE(tracker.getTracks().empty());
+}
+
+// ----------------------------------------------------------------------------
+TEST(PersonTracker, TheBoxHeightGivesTheDistanceWithoutDepth)
+{
+    robotik::PersonTracker::Settings settings;
+    settings.confirm_after = 1U;
+    robotik::PersonTracker tracker(settings);
+    robotik::Detections frame = peopleAt(0.0, {});
+    robotik::Detection& person = frame.items.emplace_back();
+    person.label = robotik::PERSON_LABEL;
+    person.confidence = 0.9F;
+    // fy = 171 px: a person of 1.7 m seen 171 px tall is 1.7 m away.
+    frame.intrinsics = robotik::CameraIntrinsics{};
+    person.center = { static_cast<float>(frame.intrinsics.cx),
+                      static_cast<float>(frame.intrinsics.cy) };
+    person.box = { 150, 35, 170, 205 };
+    tracker.track(frame);
+    ASSERT_EQ(tracker.getTracks().size(), 1U);
+    EXPECT_NEAR(tracker.getTracks()[0].position.z, 1.7, 1e-6);
+    EXPECT_NEAR(tracker.getTracks()[0].position.x, 0.0, 1e-6);
+    EXPECT_EQ(frame.items[0].id, 1);
 }
 
 TEST(Localization, RecoversTheRobotPoseFromALandmark)
