@@ -51,6 +51,8 @@ static char const* typeOf(robotik::SensorDesc::Type p_type)
             return "range";
         case robotik::SensorDesc::Type::ForceTorque:
             return "force/torque";
+        case robotik::SensorDesc::Type::Microphone:
+            return "microphone";
     }
     return "";
 }
@@ -66,6 +68,8 @@ static char const* typeOf(robotik::ActuatorDesc::Type p_type)
             return "motor";
         case robotik::ActuatorDesc::Type::Vacuum:
             return "vacuum";
+        case robotik::ActuatorDesc::Type::Speaker:
+            return "speaker";
     }
     return "";
 }

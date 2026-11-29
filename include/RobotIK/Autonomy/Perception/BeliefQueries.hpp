@@ -51,6 +51,7 @@ struct BeliefThresholds
 /// | `(person_distance p)` | distance on the floor from the robot to @c p (m) |
 /// | `(approach_speed p)` | speed of @c p toward the robot (m/s, negative when it goes away) |
 /// | `(approaching p)` | 1 when @c p is seen, near and comes toward the robot |
+/// | `(heard p id)` | 1 when a microphone of the robot heard the sentence @c id of @c p |
 /// | `(memory k)` | the fact @c k the robot wrote (@ref WorldModel::remember), 0 when never written |
 ///
 /// The robot is at the origin of the beliefs, or at its estimated base when

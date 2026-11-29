@@ -25,6 +25,7 @@
 
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace robotik
@@ -345,6 +346,90 @@ private:
     bool m_holding = false;
     /// What the program says it holds.
     std::string m_label;
+};
+
+// ****************************************************************************
+/// A loudspeaker: the robot says a sentence.
+///
+/// Why: a reception robot greets and answers. How: a skill calls @ref say;
+/// in a simulation the mission puts the sentence in the list of what was
+/// said, as for the actors of the story, so that `(said robot hello)` can
+/// start an event and a microphone can hear it. On a robot, a text to
+/// speech engine (Piper) reads @ref takeSaid. The speaker is busy while
+/// the words last, at 2.5 words a second.
+///
+/// @code
+/// auto* voice = p_context.robot.getActuators().first<robotik::Speaker>();
+/// if (!voice->isSpeaking(p_context.time))
+///     voice->say("hello", "Hello, can I help you?", "woman", p_context.time);
+/// @endcode
+// ****************************************************************************
+class Speaker final: public Actuator
+{
+public:
+
+    // ************************************************************************
+    /// A sentence to say.
+    // ************************************************************************
+    struct Sentence
+    {
+        /// When it starts.
+        Seconds time{ 0.0 };
+        /// Id of the sentence, for @c (said robot id).
+        std::string id;
+        /// The words.
+        std::string text;
+        /// Whom it is said to, or empty.
+        std::string to;
+    };
+
+    /// Words said in one second.
+    static constexpr double WORDS_PER_SECOND = 2.5;
+
+    /// @param p_name Speaker name, also its resource name.
+    explicit Speaker(std::string p_name) : Actuator(std::move(p_name)) {}
+
+    // -------------------------------------------------------------------------
+    /// Says a sentence: the speaker is busy for the time of its words (one
+    /// second at least).
+    /// @param p_id Id of the sentence.
+    /// @param p_text The words.
+    /// @param p_to Whom it is said to, or empty.
+    /// @param p_now Clock of the robot.
+    // -------------------------------------------------------------------------
+    void say(std::string p_id, std::string p_text, std::string p_to, Seconds p_now);
+
+    // -------------------------------------------------------------------------
+    /// @param p_now Clock of the robot.
+    /// @return True while the words of the last sentence last.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isSpeaking(Seconds p_now) const
+    {
+        return p_now < m_until;
+    }
+
+    // -------------------------------------------------------------------------
+    /// Gives the sentences said since the last call, and forgets them (the
+    /// mission or the text to speech engine reads them).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<Sentence> takeSaid()
+    {
+        return std::exchange(m_pending, {});
+    }
+
+    /// Stops the words at once.
+    void disable(Robot& /*p_robot*/) override
+    {
+        m_until = Seconds(0.0);
+        m_pending.clear();
+    }
+
+private:
+
+    /// Sentences not read yet.
+    std::vector<Sentence> m_pending;
+    /// End of the words of the last sentence.
+    Seconds m_until{ 0.0 };
 };
 
 } // namespace robotik

@@ -9,6 +9,7 @@
 
 #include "RobotIK/Autonomy/Perception/WorldModel.hpp"
 #include "RobotIK/Robot/Robot.hpp"
+#include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 namespace robotik
 {
@@ -91,6 +92,22 @@ ConditionVocabulary beliefVocabulary(RobotContext const& p_context,
                   approachSpeed(*person, robot) >= p_thresholds.approach_speed &&
                   floorDistance(*person, robot) <= p_thresholds.approach_range;
               return comes ? 1.0 : 0.0;
+          } });
+    vocabulary.queries.push_back(
+        { "heard", 2U, 2U,
+          [context](Arguments const& p_args) -> std::optional<double>
+          {
+              SensorSet const& sensors = context->robot.getSensors();
+              for (std::size_t i = 0; i < sensors.size(); ++i)
+              {
+                  auto const* ear =
+                      dynamic_cast<Microphone const*>(&sensors[i]);
+                  if (ear != nullptr && ear->hasHeard(p_args[0], p_args[1]))
+                  {
+                      return 1.0;
+                  }
+              }
+              return 0.0;
           } });
     vocabulary.queries.push_back(
         { "memory", 1U, 1U,

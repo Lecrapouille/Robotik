@@ -14,6 +14,7 @@
 #include "RobotIK/Common/SExpression.hpp"
 #include "RobotIK/Mission/Story/Story.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -27,6 +28,8 @@
 #define SKILL_PRIORITY 100
 #define STOP_PRIORITY 1000
 #define WORLD_MODEL_GATE_M 0.10
+/// Height of the words of a robot above its base (m).
+#define ROBOT_SPEECH_HEIGHT_M 1.0
 
 namespace robotik
 {
@@ -207,6 +210,7 @@ void Mission::reset(Seed p_seed)
     {
         m_story->reset(*this, m_view, p_seed);
     }
+    m_heard = 0U;
 
     loadTree();
     if (m_executor)
@@ -271,11 +275,14 @@ void Mission::step(Seconds p_dt)
     {
         return;
     }
-    // The actors are part of what the world does by itself.
+    // What the robots said joins what the actors say; then the actors play,
+    // and the microphones hear the sentences of this step.
+    speak();
     if (m_story)
     {
         m_story->step(*this, m_view, p_dt);
     }
+    hear();
     if (m_logic != nullptr)
     {
         // The robot side sees the time after the physics step, like status,
@@ -337,6 +344,75 @@ void Mission::observe()
             m_world_model.place(entity.id,
                                 to_base * m_cell.requirePose(entity.id).position,
                                 time());
+        }
+    }
+}
+
+void Mission::speak()
+{
+    for (std::unique_ptr<RobotRuntime> const& runtime : m_cell.runtimes())
+    {
+        ActuatorSet& actuators = runtime->robot().getActuators();
+        for (std::size_t i = 0; i < actuators.size(); ++i)
+        {
+            auto* voice = dynamic_cast<Speaker*>(&actuators[i]);
+            if (voice == nullptr)
+            {
+                continue;
+            }
+            for (Speaker::Sentence& sentence : voice->takeSaid())
+            {
+                if (m_view != nullptr)
+                {
+                    m_view->say(m_cell.entity(runtime->robot().getId()),
+                                sentence.text, ROBOT_SPEECH_HEIGHT_M);
+                }
+                if (m_story)
+                {
+                    m_story->addUtterance(
+                        *this, Utterance{ sentence.time,
+                                          runtime->robot().getId(),
+                                          std::move(sentence.id),
+                                          std::move(sentence.text),
+                                          std::move(sentence.to) });
+                }
+            }
+        }
+    }
+}
+
+void Mission::hear()
+{
+    if (!m_story)
+    {
+        return;
+    }
+    // A perfect transcript of the sentences said within range (a mock of
+    // speech recognition, see Microphone.hpp).
+    std::vector<Utterance> const& said = m_story->utterances();
+    for (; m_heard < said.size(); ++m_heard)
+    {
+        Utterance const& sentence = said[m_heard];
+        Vector3 const from = m_cell.requirePose(sentence.speaker).position;
+        for (std::unique_ptr<RobotRuntime> const& runtime : m_cell.runtimes())
+        {
+            if (runtime->robot().getId() == sentence.speaker)
+            {
+                continue;
+            }
+            Vector3 const at = runtime->getTrueBase().pose.position;
+            double const distance = std::hypot(from.x - at.x, from.y - at.y);
+            SensorSet& sensors = runtime->getSensors();
+            for (std::size_t i = 0; i < sensors.size(); ++i)
+            {
+                auto* ear = dynamic_cast<Microphone*>(&sensors[i]);
+                if (ear != nullptr && sensors.available(i) &&
+                    distance <= ear->getConfig().range)
+                {
+                    ear->hear({ sentence.time, sentence.speaker, sentence.id,
+                                sentence.text, sentence.to });
+                }
+            }
         }
     }
 }
@@ -435,10 +511,20 @@ std::string Mission::perceptionSummary() const
     // In the order of the world file, as before.
     for (EntityDesc const& entity : m_cell.getDesc().entities)
     {
-        if (entity.type == EntityDesc::Type::Prop &&
+        if ((entity.type == EntityDesc::Type::Prop ||
+             entity.type == EntityDesc::Type::Actor) &&
             perceptionOf(entity.id) != main)
         {
             text += ", " + entity.id + ": " + toString(perceptionOf(entity.id));
+        }
+    }
+    // A microphone hears the words of the story: a mock of the recognizer.
+    for (RobotRuntime const* runtime : m_cell.runtimes())
+    {
+        if (runtime->getSensors().first<Microphone>() != nullptr)
+        {
+            text += ", microphones: perfect transcript";
+            break;
         }
     }
     return text;

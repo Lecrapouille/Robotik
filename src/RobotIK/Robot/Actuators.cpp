@@ -182,4 +182,24 @@ Vector3 VacuumGripper::tip(Robot const& p_robot, Length p_extra) const
     return flange(p_robot) * Vector3(0.0, 0.0, (m_length + p_extra).value());
 }
 
+void Speaker::say(std::string p_id,
+                  std::string p_text,
+                  std::string p_to,
+                  Seconds p_now)
+{
+    std::size_t words = 0;
+    bool in_word = false;
+    for (char const c : p_text)
+    {
+        bool const space = c == ' ' || c == '\t' || c == '\n';
+        words += (!space && !in_word) ? 1U : 0U;
+        in_word = !space;
+    }
+    double const length =
+        std::max(1.0, static_cast<double>(words) / WORDS_PER_SECOND);
+    m_until = p_now + Seconds(length);
+    m_pending.push_back(
+        { p_now, std::move(p_id), std::move(p_text), std::move(p_to) });
+}
+
 } // namespace robotik
