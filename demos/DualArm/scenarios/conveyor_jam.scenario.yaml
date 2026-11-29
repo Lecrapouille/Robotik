@@ -1,0 +1,49 @@
+# The conveyor scenario, with a belt that jams for 3 s while it carries the
+# first part. Nothing in the core knows what a belt is: the keyword jam is
+# added by the scenario logic of this plugin (Mission::addStoryAction), and
+# the story plays it as it plays walk_to or wait. The plan does not change:
+# the Convey step only takes longer.
+scenario:
+  id: conveyor_jam
+  description: Sort the parts while the belt jams for 3 s.
+  world: worlds/conveyor_cell.world.yaml
+  seed: 42
+
+  controller:
+    planner:
+      domain: scenarios/conveyor.domain.pddl
+      facts:
+        - (reaches left zone_left)
+        - (reaches right zone_right)
+        - (near left bin_left)
+        - (near right bin_right)
+      goal:
+        - (at p1 bin_left)
+        - (at p2 bin_right)
+        - (at p3 bin_left)
+        - (at p4 bin_right)
+      parallel: true
+
+  perception: { fidelity: truth }   # the simulator gives the poses
+
+  story:
+    events:
+      - id: belt_jam
+        start: (> time 1)
+        actions:
+          - jam: 3
+
+  timeout: 120
+
+  assertions:
+    - controller.success
+    - (inside p1 bin_left)
+    - (inside p2 bin_right)
+    - (inside p3 bin_left)
+    - (inside p4 bin_right)
+    - { condition: (== (collision_count left) 0), phase: always }
+    - { condition: (== (collision_count right) 0), phase: always }
+    - (event_done belt_jam)
+    - (== planner.replans 0)
+    # The jam costs its 3 s: the run without it ends at about 19.8 s.
+    - (> time 22)

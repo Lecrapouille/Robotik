@@ -47,6 +47,24 @@ static robotik::Result<robotik::Scenario> scenarioWith(std::string const& p_body
     return robotik::readScenario(source, testAssets());
 }
 
+/// The message of a scenario read without error but refused when its
+/// mission is built (with @p_logic, if any); empty when it is built.
+static std::string buildError(std::string const& p_body,
+                              robotik::ScenarioLogic* p_logic = nullptr)
+{
+    robotik::Scenario const scenario = scenarioWith(p_body).take();
+    compages::world::World world;
+    try
+    {
+        robotik::Simulation simulation(world, scenario, nullptr, p_logic);
+    }
+    catch (std::exception const& p_error)
+    {
+        return p_error.what();
+    }
+    return {};
+}
+
 /// Steps until the run ends or @p_limit.
 static void runFor(robotik::Simulation& p_simulation, double p_limit)
 {
@@ -152,13 +170,6 @@ TEST(Story, LoadErrorsNameTheEventAndTheAction)
         robotik::Result<robotik::Scenario> const read = scenarioWith(p_story);
         return read ? std::string() : read.error();
     };
-    std::string const unknown = error(R"(
-  story:
-    events: [ { id: a, actor: visitor, actions: [ { jump: robot } ] } ]
-)");
-    EXPECT_NE(unknown.find("event 'a', action 1 (jump)"), std::string::npos) << unknown;
-    EXPECT_NE(unknown.find("walk_to"), std::string::npos) << "lists the known actions: " << unknown;
-
     EXPECT_NE(error(R"(
   story:
     events: [ { id: a, actor: desk, actions: [ { wait: 1 } ] } ]
@@ -205,6 +216,15 @@ TEST(Story, LoadErrorsNameTheEventAndTheAction)
       - { id: b, after: a, actions: [ { wait: 1 } ] }
       - { id: kick, actions: [ { start: a } ] }
 )"), "");
+
+    // A keyword that is not built in may be added by a scenario logic: the
+    // mission refuses it when it is built, if no logic added it.
+    std::string const unknown = buildError(R"(
+  story:
+    events: [ { id: a, actor: visitor, actions: [ { jump: robot } ] } ]
+)");
+    EXPECT_NE(unknown.find("event 'a', action 1 (jump)"), std::string::npos) << unknown;
+    EXPECT_NE(unknown.find("walk_to"), std::string::npos) << "lists the known actions: " << unknown;
 
     // A condition is compiled when the cell is built: a typo is a load error.
     robotik::Scenario const typo = scenarioWith(R"(
@@ -457,4 +477,91 @@ TEST(Story, AnEventAddedDoesNotChangeTheDrawsOfTheOthers)
         return std::string("drawn never ended");
     };
     EXPECT_EQ(endOfDrawn(drawn), endOfDrawn(std::string(extra) + drawn));
+}
+
+/// A scenario logic that adds the keyword 'ring': it rings for the time
+/// written under it, then ends. It counts its steps and runs.
+class RingLogic final: public robotik::ScenarioLogic
+{
+public:
+
+    void setup(robotik::Mission& p_mission, robotik::SceneView* /*p_view*/) override
+    {
+        p_mission.addStoryAction(
+            { .keyword = "ring",
+              .needs_actor = true,
+              .check = [](robotik::ConfigNode const& p_options) -> robotik::Result<void>
+              {
+                  return p_options.asNumber() ? robotik::success()
+                                              : robotik::failure("ring takes a time (s)");
+              },
+              .play = [this](robotik::CustomStoryAction::Step const& p_step)
+              {
+                  ++steps;
+                  if (p_step.first)
+                  {
+                      ++runs;
+                      actor = p_step.actor;
+                  }
+                  return p_step.elapsed >= robotik::Seconds(*p_step.options.asNumber())
+                             ? robotik::StoryOutcome::Done
+                             : robotik::StoryOutcome::Busy;
+              } });
+        EXPECT_THROW(p_mission.addStoryAction({ .keyword = "ring", .play = [](auto const&)
+                                                { return robotik::StoryOutcome::Done; } }),
+                     std::invalid_argument)
+            << "a keyword is added once";
+        EXPECT_THROW(p_mission.addStoryAction({ .keyword = "walk_to", .play = [](auto const&)
+                                                { return robotik::StoryOutcome::Done; } }),
+                     std::invalid_argument)
+            << "a built-in keyword stays built in";
+    }
+
+    int steps = 0;
+    int runs = 0;
+    std::string actor;
+};
+
+TEST(Story, AScenarioLogicAddsAnAction)
+{
+    robotik::Scenario const scenario = scenarioWith(R"(
+  story:
+    events:
+      - id: bell
+        actor: visitor
+        repeat: 2
+        actions: [ { ring: 0.5 }, { wait: 0.1 } ]
+  assertions:
+    - { condition: (event_running bell), at: 0.3 }
+    - { condition: (= (event_count bell) 2), at: 2.0 }
+)").take();
+    RingLogic logic;
+    auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario, &logic));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    runFor(simulation, 2.5);
+    EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+    EXPECT_EQ(logic.runs, 2);
+    EXPECT_EQ(logic.actor, "visitor");
+    EXPECT_GE(logic.steps, 100) << "about 0.5 s of 0.01 s steps, twice";
+
+    // Its errors are load errors that name the event and the action.
+    RingLogic other;
+    std::string const options = buildError(R"(
+  story:
+    events: [ { id: a, actor: visitor, actions: [ { ring: loud } ] } ]
+)", &other);
+    EXPECT_NE(options.find("event 'a', action 1 (ring): ring takes a time"), std::string::npos)
+        << options;
+    RingLogic third;
+    EXPECT_NE(buildError(R"(
+  story:
+    events: [ { id: a, actions: [ { ring: 1 } ] } ]
+)", &third).find("needs the 'actor:'"), std::string::npos);
+    RingLogic fourth;
+    std::string const unknown = buildError(R"(
+  story:
+    events: [ { id: a, actor: visitor, actions: [ { rnig: 1 } ] } ]
+)", &fourth);
+    EXPECT_NE(unknown.find(", ring)"), std::string::npos) << "lists the added keywords: " << unknown;
 }

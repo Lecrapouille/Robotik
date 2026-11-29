@@ -41,8 +41,21 @@ public:
     /// Stops the belt where it is.
     void stop();
 
-    /// Forgets the last delivery (new episode).
+    /// Forgets the last delivery (new episode); the belt is no longer jammed.
     void reset();
+
+    /// Jams the belt (true): the part stays where it is until it is freed
+    /// (false). The story of a scenario does it with the action @c jam.
+    void jam(bool p_jammed)
+    {
+        m_jammed = p_jammed;
+    }
+
+    /// @return True while the belt is jammed.
+    [[nodiscard]] bool isJammed() const
+    {
+        return m_jammed;
+    }
 
     /// Part brought to its goal by the last @ref carry, or empty.
     [[nodiscard]] std::string const& delivered() const
@@ -51,7 +64,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Moves the carried part by @p_dt, unless the resource failed.
+    /// Moves the carried part by @p_dt, unless the resource failed or the
+    /// belt is jammed.
     // -------------------------------------------------------------------------
     void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt);
 
@@ -62,6 +76,7 @@ private:
     /// Points left to reach, the next one first.
     std::vector<robotik::Vector3> m_path;
     bool m_running = false;
+    bool m_jammed = false;
 };
 
 // ****************************************************************************

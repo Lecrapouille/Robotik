@@ -112,12 +112,33 @@ Mission::Mission(compages::world::World& p_world,
         m_story = std::make_unique<Story>(m_spec.story,
                                           m_cell.getDesc(),
                                           [this](std::string_view p_text)
-                                          { return compile(p_text); });
+                                          { return compile(p_text); },
+                                          m_story_actions);
     }
     reset();
 }
 
 Mission::~Mission() = default;
+
+void Mission::addStoryAction(CustomStoryAction p_action)
+{
+    if (m_story)
+    {
+        throw std::logic_error("addStoryAction('" + p_action.keyword +
+                               "'): the story is built; add it in ScenarioLogic::setup");
+    }
+    if (std::ranges::find(STORY_KEYWORDS, p_action.keyword) != STORY_KEYWORDS.end() ||
+        std::ranges::find(m_story_actions, p_action.keyword, &CustomStoryAction::keyword) !=
+            m_story_actions.end())
+    {
+        throw std::invalid_argument("the story already has an action '" + p_action.keyword + "'");
+    }
+    if (p_action.keyword.empty() || !p_action.play)
+    {
+        throw std::invalid_argument("a story action needs a keyword and a play function");
+    }
+    m_story_actions.push_back(std::move(p_action));
+}
 
 void Mission::connectPerception()
 {

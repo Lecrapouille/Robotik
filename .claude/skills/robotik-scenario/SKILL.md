@@ -135,12 +135,12 @@ Scenario section:
     places: { counter: [1.6, 0.0] }
     variables: { registered: 0 }
     events:
-      - id: arrive                     # (event_started|running|done|failed|count arrive)
+      - id: arrive                     # (event_started|running|done|failed|cancelled|count arrive)
         actor: woman                   # one event per actor at a time
         start: (> time 1)              # rising edge; none = at once
         after: [other]                 # events done first
         delay: 0.5
-        repeat: 1                      # or forever
+        repeat: 1                      # whole count, or forever
         interrupt: false               # true cancels the actor's running event
         stop_when: (> time 60)
         actions:                       # one keyword each; short or long form
@@ -148,12 +148,16 @@ Scenario section:
           - turn_to: robot             # target = place | entity | entity.frame | [x, y]
           - say: { id: hello, text: "Hello", to: robot }   # (said woman hello)
           - wait: [1, 3]               # wait_until, play, expression, show/hide, set/add, start/stop, choose
+          - jam: 3                     # any other keyword: added by the plugin (Mission::addStoryAction)
 ```
 
 Queries: `(story_var v)`, `(said who id)`, `(speaking a)`, `(shown a)`,
 `(actor_speed a)`, `(expression a name)`, `(at a target [tol])`,
-`(heading_error a target)`. Moves fail on `timeout`; failure does not end the
-run (assert `(not (event_failed e))`). `--trace` prints the story log.
+`(heading_error a target)`. Moves fail on `timeout` (`event_failed`);
+`stop_when`, `stop` and `interrupt` cancel (`event_cancelled`). Neither ends
+the run (assert `(not (event_failed e))`). A keyword of the plugin is checked
+when the mission is built (`unknown action` lists the added ones). `--trace`
+prints the story log.
 
 ## Assertions
 

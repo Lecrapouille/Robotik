@@ -20,4 +20,5 @@ scenarios:
   directory: scenarios
   entries:
     - { id: conveyor, name: Conveyor, file: conveyor.scenario.yaml }
+    - { id: conveyor_jam, name: Conveyor (jammed belt), file: conveyor_jam.scenario.yaml }
     - { id: tray, name: Tray of glasses, file: tray.scenario.yaml }

@@ -5,9 +5,9 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-// Two arms in one cell, planned by PDDL. The same scenario logic runs the three
-// conveyor scenarios: only the planner settings differ. The tray scenario
-// plans with durative actions.
+// Two arms in one cell, planned by PDDL. The same scenario logic runs the
+// conveyor scenarios: the second one jams the belt with its story. The tray
+// scenario plans with durative actions.
 
 #include "ConveyorLogic.hpp"
 #include "TrayLogic.hpp"
@@ -27,6 +27,7 @@ public:
     DualArmPlugin()
         : ScenarioPlugin(
               { { "conveyor", robotik::logic<dual_arm::ConveyorLogic>() },
+                { "conveyor_jam", robotik::logic<dual_arm::ConveyorLogic>() },
                 { "tray", robotik::logic<dual_arm::TrayLogic>() } })
     {
     }

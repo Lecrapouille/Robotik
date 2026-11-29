@@ -71,6 +71,25 @@ void ConveyorLogic::setup(robotik::Mission& p_mission,
         }
     }
 
+    // The story may jam the belt: (jam: 3) stops it for 3 s, then frees it.
+    p_mission.addStoryAction(
+        { .keyword = "jam",
+          .check = [](robotik::ConfigNode const& p_options) -> robotik::Result<void>
+          {
+              std::optional<double> const time = p_options.asNumber();
+              if (!time || !(*time > 0.0))
+              {
+                  return robotik::failure("jam takes a positive time (s), e.g. 'jam: 3'");
+              }
+              return robotik::success();
+          },
+          .play = [this](robotik::CustomStoryAction::Step const& p_step)
+          {
+              bool const jammed = p_step.elapsed < robotik::Seconds(*p_step.options.asNumber());
+              m_conveyor.jam(jammed);
+              return jammed ? robotik::StoryOutcome::Busy : robotik::StoryOutcome::Done;
+          } });
+
     // The belt is a resource of the cell, next to the arms and the cups.
     robotik::ResourceManager& resources = p_mission.cell().runtime().getResources();
     std::vector<robotik::ResourceRequirement> const belt = {

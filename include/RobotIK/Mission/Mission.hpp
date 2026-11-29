@@ -43,6 +43,7 @@
 #include "RobotIK/Mission/Faults.hpp"
 #include "RobotIK/Mission/MissionSpec.hpp"
 #include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Mission/Story/Story.hpp"
 
 #include <cstdint>
 #include <map>
@@ -302,6 +303,18 @@ public:
     ///   @c RobotIK/Autonomy/Skills/SkillNodes.hpp to add your own nodes.
     // -------------------------------------------------------------------------
     [[nodiscard]] bt::NodeFactory& factory();
+
+    // -------------------------------------------------------------------------
+    /// Adds a keyword to the actions a story may use: a door that opens, a
+    /// belt that jams. Call it in @ref ScenarioLogic::setup, as
+    /// @ref RoboticCell::addQuery; the story is built just after it, and
+    /// refuses a keyword nobody added.
+    /// @param p_action Keyword, options check and step.
+    /// @throws std::invalid_argument when the keyword is built in
+    ///   (@ref STORY_KEYWORDS) or added twice, or when @c play is null.
+    /// @throws std::logic_error once the story is built (after setup).
+    // -------------------------------------------------------------------------
+    void addStoryAction(CustomStoryAction p_action);
 
     /// @return The faults of the scenario, to inject or clear by hand.
     [[nodiscard]] FaultInjector& faults()
@@ -628,6 +641,9 @@ private:
     PlanningDomain m_planning;
     /// After the factory and the scheduler it uses.
     std::unique_ptr<PlanExecutor> m_executor;
+    /// Keywords the scenario logic added to the story; before the story,
+    /// which keeps pointers on them.
+    std::vector<CustomStoryAction> m_story_actions;
     /// What the actors do; null when the world has no actor and the
     /// scenario no story.
     std::unique_ptr<Story> m_story;
