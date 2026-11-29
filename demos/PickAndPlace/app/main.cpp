@@ -15,8 +15,8 @@
 
 #include "PickPlaceControl.hpp"
 
-#include "RobotIK/Task/Learning/EpisodeLog.hpp"
-#include "RobotIK/Task/Learning/SimulationEnvironment.hpp"
+#include "RobotIK/Mission/Learning/EpisodeLog.hpp"
+#include "RobotIK/Mission/Learning/SimulationEnvironment.hpp"
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
@@ -140,7 +140,7 @@ makeEnvironment(Options const& p_options)
         throw std::runtime_error(loaded.error());
     }
     robotik::Scenario scenario = loaded.take();
-    for (robotik::EntitySpec& entity : scenario.world.entities)
+    for (robotik::EntityDesc& entity : scenario.cell.entities)
     {
         if (entity.id == PICK_PLACE_CUBE)
         {
@@ -153,7 +153,10 @@ makeEnvironment(Options const& p_options)
     timing.control_period = robotik::Seconds(PICK_PLACE_CONTROL_PERIOD_S);
     timing.max_steps = MAX_STEPS;
     return std::make_unique<robotik::SimulationEnvironment>(
-        std::move(scenario), pickPlaceParts(), timing);
+        std::move(scenario.cell),
+        std::move(scenario.mission),
+        pickPlaceParts(),
+        timing);
 }
 
 // Steps the pool until @p_options.episodes episodes are over.
@@ -290,7 +293,7 @@ int main(int argc, char** argv)
             std::unique_ptr<robotik::SimulationEnvironment> const sample =
                 makeEnvironment(options);
             robotik::EpisodeLog log;
-            log.scenario = sample->simulation().description().id;
+            log.scenario = sample->simulation().getSpec().id;
             log.policy = options.random ? (options.train ? "random-to-converged"
                                                          : "random")
                                         : "converged";

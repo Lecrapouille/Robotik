@@ -16,33 +16,55 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Plan from a PDDL goal (domain, observers, bindings) | `robotik-skill` | doc/concepts/05-pddl-planner.md |
 | Change the simulator interface (panels, layouts, scenario editor) | `robotik-simulator` | doc/tutorials/01-getting-started.md |
 | Edit the documentation | `robotik-docs` | doc/README.md |
-| Write an app in C++ without YAML (Robot or Task layer) | — | doc/tutorials/02-three-programs.md |
+| Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-three-programs.md |
 | Find a class or method | — | doc/reference/api/README.md |
 | A word you do not know | — | doc/reference/glossary.md |
 | Change the core | — | doc/concepts/architecture/README.md |
 
 ## Layout
 
-Three layers, each usable without the ones above (`make check-layers`
-compiles every file alone where only the layers below exist, so an include
-upwards is "file not found"; `Task/Skills` and `Task/Planning` are compiled
-without `Task/RoboticCell.hpp` and `Robot/RobotRuntime.hpp`, so they cannot
-call the truth nor reach the simulator). Words:
+Layers, each usable without the ones above (`make check-layers`
+compiles every file alone where only the layers it depends on exist, so an
+include upwards is "file not found"). Cell and Autonomy sit side by side on
+Robot and do not see each other: Autonomy (skills, beliefs, plans) is
+compiled without `Cell/`, `Backends/` and `Robot/RobotRuntime.hpp`, so it
+cannot call the truth nor reach the simulator. Words:
 doc/reference/glossary.md.
 
 ```text
+                Package
+                   |
+               Mission
+                /    \
+            Cell    Autonomy
+                \    /
+Common < Hal < Backends < Robot
+
 include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementation
   Common/   Math (units, Pose, from Compages), Result (+ROBOTIK_TRY), Signal,
-            Config (editable YAML tree), Random (Seed), File, Version
-  Robot/    one robot: Robot, RobotRuntime, StandaloneRobot (StandaloneRobot::open), JointSet (SoA), LinkRef,
-            Devices, Resources, Actuators, TeachPendant, Sensors/, Backends/
-            (MuJoCo, Pinocchio, SceneView), Assets/ (packs, resolver),
+            Config (editable YAML tree), Random (Seed), File, Version,
+            SExpression, Condition (compiled PDDL-like conditions), Metrics
+  Hal/      what a backend implements and sees: RobotBackend, RobotIo (joint
+            commands in, measures out), PhysicsWorld (simulation only),
+            JointTypes, Measurements, ToolMount, Clock, Pacer
+  Backends/ engines and drivers, never a robot class: Mujoco/ (MujocoBackend)
+  Robot/    one robot: Robot, RobotRuntime, StandaloneRobot (StandaloneRobot::open; Setup::backend for
+            another backend than MuJoCo), JointSet (SoA), LinkRef,
+            Devices, Resources, Actuators, TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
+            Kinematics (Pinocchio), SceneView, Assets/ (packs, resolver),
             Components/ (ECS data on entities)
-  Task/     a job in C++: RoboticCellDescription (data), RoboticCell (step loop, truth,
-            controllers, perception fidelity), StandaloneCell (StandaloneCell::open), ScenarioLogic, SkillScheduler,
-            RobotContext, Faults, Metrics, Skills/, Perception/ (WorldModel),
-            Planning/ (Pddl, PlanningDomain, PlanExecutor, PlanGraph,
-            Kairos/), Grasp/, Learning/ (RL environments), Agents/,
+  Cell/     several robots and objects: CellDesc (data: entities, physics
+            fidelity, assets), RoboticCell (robots, objects, physics, truth,
+            world queries, clock), StandaloneCell (StandaloneCell::open: no
+            job), Grasp/ (how a gripper holds, per fidelity)
+  Autonomy/ what decides: Skills/, SkillScheduler, RobotContext, Status,
+            TreeTypes, Perception/ (WorldModel), Planning/ (Pddl, PlannerSpec,
+            PlanningDomain, PlanExecutor, PlanGraph, Kairos/), Agents/
+  Mission/  a job in C++: MissionSpec (data: controller, faults, perception,
+            story, parameters), Mission (step loop, controllers, scheduler,
+            beliefs, perception fidelity; owns its RoboticCell: `cell()`),
+            StandaloneMission (StandaloneMission::open),
+            ScenarioLogic, Faults, Learning/ (RL environments),
             Story/ (actors moved by the story: events, actions, queries)
   Package/  files and plugins: Simulation (scenario = cell + verdict),
             StandaloneSimulation (StandaloneSimulation::open, headless),
@@ -71,12 +93,12 @@ yet, see ROADMAP-HRI.md).
 make                         # core, hosts, the plugins of PLUGINS
 make <target>                # one plugin; stages build/linux-gcc-debug/lib/robotik/plugins/<Name>/
 make check                   # builds and runs build/linux-gcc-debug/bin/RobotIK-tests
-make check-layers            # compiler: no include upwards, no RoboticCell.hpp nor RobotRuntime.hpp in skills/planning
+make check-layers            # compiler: no include upwards; Autonomy sees neither Cell, Backends nor RobotRuntime.hpp
 make check-links             # every relative link of the Markdown files resolves
 make check-asan              # tests with ASan (+UBSan if it links: SANITIZER=auto), then in a random order
 make check-valgrind          # = make memcheck: tests under valgrind (values read before written)
 ./build/linux-gcc-debug/bin/RobotIK-tests --gtest_filter='Plugin*'
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/<Name>/scenarios/<s>.scenario.yaml [--seed N] [--trace] [--report r.json]
+./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/<Name>/scenarios/<s>.scenario.yaml [--seed N] [--trace] [--report r.json] [--real-time [factor]]
 ```
 
 Headless exit code: 0 pass, 2 a run failed, 1 load error. `make` copies
@@ -104,8 +126,8 @@ sources. At run time the hosts find the built packages with
   and the writable sensors and kinematics; the `Robot` does not store
   them, its sensors are read only, `RobotContext::team` is `Robot const*`,
   and `JointSet` knows no entity (checked in
-  `tests/Robot/TestSkillAccess.cpp`). `Task/Skills` and `Task/Planning`
-  are compiled without `RobotRuntime.hpp`. A vacuum cup measures
+  `tests/Robot/TestSkillAccess.cpp`). `Autonomy/` is compiled without
+  `RobotRuntime.hpp`. A vacuum cup measures
   `holding()`; what it holds is the `label` the grasp skill wrote (the
   entity is truth: `RoboticCell::held`). What is measured is written by
   the runtime only (`measureJoint`, `measureHolding`, `measureBase`,
@@ -113,7 +135,7 @@ sources. At run time the hosts find the built packages with
   `Robot::getBase()` is the estimated base (`localization: truth` copies the
   true one, a mock); sensors and truth queries use `getTrueBase()`. A scenario may choose to feed beliefs from the
   truth (`perception.fidelity: truth | noisy_truth`, per object): it is a
-  mock of the detectors, done by the `RoboticCell` and written in the run report,
+  mock of the detectors, done by the `Mission` and written in the run report,
   never by a skill.
 - File names carry their role: `x.world.yaml`, `x.scenario.yaml`,
   `x.rl.yaml`, `x.bt.yaml`, `x.domain.pddl`, `x.trajectory.yaml`,
@@ -132,34 +154,45 @@ sources. At run time the hosts find the built packages with
 - Plugins publish metrics (`ScenarioLogic::measure`); verdicts live in scenario
   YAML assertions. No pass/fail logic in C++.
 - Conditions and planner literals use the PDDL notation: `(< time 30)`,
-  `(inside red_cube box)`. They are compiled at load (Task/Condition.hpp):
+  `(inside red_cube box)`. They are compiled at load (Common/Condition.hpp):
   a typo is a load error. From C++, ask `cell.requireQuery("inside", {a, b})`,
-  never build a condition string; add a query with `RoboticCell::addQuery`.
+  never build a condition string; add a query with `RoboticCell::addQuery`
+  (the truth) — the mission adds the queries on skills, beliefs and story.
 - A step of the scenario logic has three sides, kept apart by the types: `act(RobotContext&)`
   commands from the robot and its beliefs (no truth), `simulate(RoboticCell&)` is
-  what the world does by itself (sim only, never commands a robot),
-  `observe(RoboticCell const&)` reads the truth for metrics (a const cell commands
-  nothing: `skills()`, `robot()`, `robots()`, `runtime()`, `runtimes()`
-  are read only). `cell.robot()` is what a skill sees, `cell.runtime()`
-  what runs it (true base, backend, entities).
+  what the world does by itself (sim only, no skill nor belief there),
+  `observe(Mission const&)` reads the truth for metrics on `cell()` (a const
+  mission commands nothing: `skills()`, `cell().robot()`, `cell().runtime()`
+  are read only). `setup(Mission&)` and `reset(Mission&)` build. `cell().robot()`
+  is what a skill sees, `cell().runtime()` what runs it (true base, backend,
+  entities).
 - `ScenarioLogic::status` ends a run only when the scenario has no behavior tree
   and no planner.
 - Several robots in a world share one physics, one `ResourceManager`, one
   `SkillScheduler` and the beliefs: device names are unique in the world;
-  `SkillDescription::robot` says which robot a skill drives; with several
-  robots the beliefs are in the world frame (`RoboticCell::beliefFrame`), a
+  `SkillSpec::robot` says which robot a skill drives; with several
+  robots the beliefs are in the world frame (`Mission::beliefFrame`), a
   robot alone keeps its base frame. `RoboticCell::robot()` is the first one.
-- `RobotBackend` is the hardware abstraction layer of one robot (`attach`,
-  `reset`, `step`, `time`, `getHealth`); what only a simulator does (rays,
-  contacts, body poses, welds) is `PhysicsWorld`, null on hardware
-  (`RobotRuntime::getPhysics`). A driver reports a lost link with
-  `getHealth()`, never an exception in `step`.
+- `RobotBackend` (`Hal/`) is the hardware abstraction layer of one robot
+  (`attach`, `reset`, `step`, `time`, `getHealth`). It sees a `RobotIo`, a
+  non-virtual view on the joint arrays of the robot (names, commands,
+  `control(dt)` for the joint loops, measures to write), never
+  `RobotRuntime`: a backend lives in `Backends/`, below Robot.
+- One clock per mission (`Hal/Clock.hpp`): `RoboticCell::time()`, the
+  contexts, the trees and the planner read it. By default a
+  `SimulatedClock` that follows the physics; `RoboticCell::useClock` gives
+  another one (a `SteadyClock` on hardware). Never ask `std::chrono` in a
+  decision. The host chooses the pace (`Hal/Pacer.hpp`: as fast as possible,
+  real time times a factor, hardware).
+  What only a simulator does (rays, contacts, body poses, welds) is
+  `PhysicsWorld`, null on hardware (`RobotRuntime::getPhysics`). A driver
+  reports a lost link with `getHealth()`, never an exception in `step`.
 - Plans run their independent steps together (`planner.parallel`, default
   true): the order comes from what each end of an action reads and changes,
   and from the resources of its skills. Do not add ordering in C++.
 - Planner: the PDDL domain is the only place of actions and effects (no
   symbolic effects in C++); observers read beliefs, never the truth; only
-  `src/RobotIK/Task/Planning/Kairos/` includes Kairos headers. An effect is
+  `src/RobotIK/Autonomy/Planning/Kairos/` includes Kairos headers. An effect is
   done only when the beliefs show it (`verify: observed`: seen after the
   start of the step).
 - Names must match: target `robotik_x` → `librobotik_x.so` =
@@ -204,11 +237,11 @@ sources. At run time the hosts find the built packages with
 - Hot loops use handles found once (`JointId`, `LinkRef`, `ResourceId`),
   never a name. Measure before changing a storage
   (doc/concepts/architecture/02-robot.md, "Fast data").
-- Only `Task/Skills/SkillNodes.hpp` includes BlackThorn; other public
+- Only `Autonomy/Skills/SkillNodes.hpp` includes BlackThorn; other public
   headers name tree types with `TreeTypes.hpp` and answer `robotik::Status`
   (checked by the compiler in `tests/Common/TestHiddenBlackThorn.cpp`).
-- BlackThorn `Timeout`/`Delay`/`Wait`/`Cooldown` read the simulated time
-  (`bt::Tree::clock`, set by `RoboticCell` and `PlanExecutor`). A tree built
+- BlackThorn `Timeout`/`Delay`/`Wait`/`Cooldown` read the clock of the
+  mission (`bt::Tree::clock`, set by `Mission` and `PlanExecutor`). A tree built
   elsewhere keeps the wall clock unless you give it one.
 
 ## At the end of each request
@@ -234,7 +267,7 @@ instead of marking it ✅.
   `hasX()` answer a bool, `countX()` gives a number of items; an action is
   a verb (`record`, `play`, `jogTool`). One name is one meaning: no getter
   and setter overloads with the same name. A data type used by one class
-  only is nested in it (`TeachPendant::Waypoint`). The older headers still
+  only is nested in it (`CartesianTrajectory::Path`). The older headers still
   use bare names (`JointSet::position()`, `Sensor::name()`): ROADMAP.md lists the migration;
   new and changed code follows the rule.
 - Order of the public part of a class: types, constants and constructors

@@ -11,7 +11,7 @@
 #include "main.hpp"
 
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 #include <type_traits>
 #include <utility>
@@ -33,7 +33,7 @@ static_assert(CONST_RESULT<decltype(std::declval<Actuators const&>()
 static_assert(!CONST_RESULT<decltype(std::declval<Actuators&>()
                                          .first<robotik::VacuumGripper>())>);
 static_assert(CONST_RESULT<
-              decltype(std::declval<robotik::RoboticCell const&>().planner())>);
+              decltype(std::declval<robotik::Mission const&>().planner())>);
 static_assert(CONST_RESULT<
               decltype(std::declval<robotik::Robot const&>().getKinematics())>);
 static_assert(CONST_RESULT<decltype(std::declval<robotik::RobotRuntime const&>()

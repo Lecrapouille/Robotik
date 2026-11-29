@@ -17,25 +17,24 @@
 /// of the scenario when there is one, and keeps both with the simulation,
 /// in the order they must be destroyed. It is the third layer of RobotIK,
 /// next to @ref robotik::StandaloneRobot (one robot) and
-/// @ref robotik::StandaloneCell (a cell in C++).
+/// @ref robotik::StandaloneMission (a cell in C++).
 ///
 /// @code
+/// // In a function that returns a robotik::Result
 /// PickPlaceLogic logic;
-/// auto run = robotik::StandaloneSimulation::open(
-///     "scenarios/pick_and_place.scenario.yaml", &logic);
-/// if (!run)
-///     return fail(run.error());          // a bad file is a message
-/// robotik::Simulation& simulation = run.value().simulation();
+/// ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::open(
+///     "scenarios/pick_and_place.scenario.yaml", &logic)); // a bad file is a message
+/// robotik::Simulation& simulation = run.simulation();
 /// while (!simulation.finished())
 ///     simulation.step(robotik::Seconds(0.01));
 /// std::cout << (simulation.passed() ? "pass" : "fail") << "\n";
 ///
 /// // The scenario logic of a plugin package: the library is found from the
 /// // file, loaded, and closed with the simulation.
-/// auto run = robotik::StandaloneSimulation::openPlugin(
-///     "lib/robotik/plugins/HelloWorld/scenarios/reach.scenario.yaml");
-/// while (!run.value().simulation().finished())
-///     run.value().step(robotik::Seconds(0.01)); // the plugin is called too
+/// ROBOTIK_TRY_LET(plugin_run, robotik::StandaloneSimulation::openPlugin(
+///     "lib/robotik/plugins/HelloWorld/scenarios/reach.scenario.yaml"));
+/// while (!plugin_run.simulation().finished())
+///     plugin_run.step(robotik::Seconds(0.01)); // the plugin is called too
 /// @endcode
 ///
 /// @par Contract

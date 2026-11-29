@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "RobotIK/Task/Perception/Detector.hpp"
+#include "RobotIK/Autonomy/Perception/Detector.hpp"
 
 #include <opencv2/core.hpp>
 

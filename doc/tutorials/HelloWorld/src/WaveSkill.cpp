@@ -8,8 +8,8 @@
 #include "WaveSkill.hpp"
 
 #include "RobotIK/Robot/Robot.hpp"
-#include "RobotIK/Task/RobotContext.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 void WaveSkill::reset()
 {
@@ -35,15 +35,15 @@ void WaveSkill::cancel(robotik::RobotContext& p_context)
     p_context.robot.getJoints().hold();
 }
 
-void SkillsLogic::setup(robotik::RoboticCell& p_cell,
+void SkillsLogic::setup(robotik::Mission& p_mission,
                         robotik::SceneView* /*p_view*/)
 {
     // The skill reserves the actuator "arm" while it runs: no other skill
     // can move the arm at the same time.
-    robotik::SkillDescription wave;
+    robotik::SkillSpec wave;
     wave.name = "Wave";
-    wave.resources = { p_cell.robot().getResources().require("arm") };
+    wave.resources = { p_mission.cell().robot().getResources().require("arm") };
     wave.priority = 100;
-    p_cell.skills().add<WaveSkill>(
-        std::move(wave), p_cell.robot().getJoints().requireRevolute("joint1"));
+    p_mission.skills().add<WaveSkill>(
+        std::move(wave), p_mission.cell().robot().getJoints().requireRevolute("joint1"));
 }

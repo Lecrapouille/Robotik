@@ -59,9 +59,9 @@ public:
                      std::string p_right,
                      DriveGeometry p_geometry = {});
 
-    void attach(robotik::RobotRuntime& p_robot) override;
-    void reset(robotik::RobotRuntime& p_robot) override;
-    void step(robotik::RobotRuntime& p_robot, robotik::Seconds p_dt) override;
+    void attach(robotik::RobotIo& p_robot) override;
+    void reset(robotik::RobotIo& p_robot) override;
+    void step(robotik::RobotIo& p_robot, robotik::Seconds p_dt) override;
 
     void start(Pose2 const& p_pose)
     {

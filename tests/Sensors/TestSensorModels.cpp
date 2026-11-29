@@ -70,7 +70,7 @@ TEST(Imu, ReadingHasAHeaderALatencyAndGoesInvalidOnFailure)
     compages::world::World world;
     robotik::RobotRuntime robot(
         world, assetFile("robotik.robots.simple_revolute_robot"));
-    robotik::ImuConfig config;
+    robotik::ImuDesc config;
     config.parent = "base_link";
     config.frequency = 100.0;
     config.latency = robotik::Seconds(0.03);
@@ -115,22 +115,22 @@ entities:
       wrist: { type: force_torque, link: link6, force: 0.5, torque: 0.02 }
 )")
                                           .take();
-    robotik::WorldDescription const description =
+    robotik::CellDesc const description =
         robotik::readWorld(world, ".", testAssets()).take();
-    std::vector<robotik::SensorSpec> const& sensors =
+    std::vector<robotik::SensorDesc> const& sensors =
         robotik::firstRobot(description).sensors;
     ASSERT_EQ(sensors.size(), 4U);
-    EXPECT_EQ(sensors[0].type, robotik::SensorSpec::Type::Camera);
+    EXPECT_EQ(sensors[0].type, robotik::SensorDesc::Type::Camera);
     EXPECT_TRUE(sensors[0].camera.depth);
-    EXPECT_EQ(sensors[1].type, robotik::SensorSpec::Type::Imu);
+    EXPECT_EQ(sensors[1].type, robotik::SensorDesc::Type::Imu);
     EXPECT_DOUBLE_EQ(sensors[1].imu.latency.value(), 0.002);
     EXPECT_DOUBLE_EQ(sensors[1].imu.accelerometer.bias, 0.05);
     EXPECT_DOUBLE_EQ(sensors[1].imu.accelerometer.max, 160.0);
     EXPECT_DOUBLE_EQ(sensors[1].imu.gyroscope.sigma, 0.001);
-    EXPECT_EQ(sensors[2].type, robotik::SensorSpec::Type::Range);
+    EXPECT_EQ(sensors[2].type, robotik::SensorDesc::Type::Range);
     EXPECT_EQ(sensors[2].range.beams, 90U);
     EXPECT_DOUBLE_EQ(sensors[2].range.noise.resolution, 0.001);
-    EXPECT_EQ(sensors[3].type, robotik::SensorSpec::Type::ForceTorque);
+    EXPECT_EQ(sensors[3].type, robotik::SensorDesc::Type::ForceTorque);
     EXPECT_EQ(sensors[3].force_torque.link, "link6");
 
     robotik::ConfigNode bad = world;
@@ -164,7 +164,7 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
         PickPlaceLogic logic;
         compages::world::World world;
         robotik::Simulation blind(world, build("sensed"), nullptr, &logic);
-        EXPECT_FALSE(blind.cell().oracle());
+        EXPECT_FALSE(blind.mission().oracle());
         // Headless, no image: the robot never sees the cube.
         for (int i = 0; i < 300 && !blind.finished(); ++i)
         {
@@ -172,12 +172,12 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
         }
         blind.conclude();
         EXPECT_FALSE(blind.passed());
-        EXPECT_FALSE(observed(*blind.cell().worldModel().find("red_cube")));
+        EXPECT_FALSE(observed(*blind.mission().worldModel().find("red_cube")));
     }
     {
         PickPlaceLogic logic;
         compages::world::World world;
         robotik::Simulation oracle(world, build("truth"), nullptr, &logic);
-        EXPECT_TRUE(oracle.cell().oracle());
+        EXPECT_TRUE(oracle.mission().oracle());
     }
 }

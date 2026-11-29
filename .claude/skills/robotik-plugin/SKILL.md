@@ -42,12 +42,12 @@ perception + BT: `demos/PickAndPlace/`.
 class MyLogic final: public robotik::ScenarioLogic
 {
 public:
-    void setup(robotik::RoboticCell& p_cell, robotik::SceneView* p_view) override; // skills, detectors; p_view null headless
-    void reset(robotik::RoboticCell& p_cell, robotik::Seed p_seed) override;      // clear episode state
+    void setup(robotik::Mission& p_mission, robotik::SceneView* p_view) override; // skills, detectors; p_view null headless
+    void reset(robotik::Mission& p_mission, robotik::Seed p_seed) override;      // clear episode state
     void act(robotik::RobotContext& p_ctx, Seconds p_dt) override;         // command: robot + beliefs, no truth
     void simulate(robotik::RoboticCell& p_cell, Seconds p_dt) override;           // the world itself (conveyor, ink); sim only
-    void observe(robotik::RoboticCell const& p_cell, Seconds p_dt) override;      // truth, read only: count for metrics
-    void measure(robotik::RoboticCell const& p_cell, robotik::Metrics& p_m) const override; // p_m.set("my.x", v)
+    void observe(robotik::Mission const& p_mission, Seconds p_dt) override;      // truth, read only: count for metrics
+    void measure(robotik::Mission const& p_mission, robotik::Metrics& p_m) const override; // p_m.set("my.x", v)
     [[nodiscard]] robotik::Status status(robotik::RobotContext const& p_ctx) const override; // only without BT
 };
 
@@ -72,7 +72,7 @@ Plugin methods return `void` and throw on error (caught at the C border:
 
 Lifecycle: manifest read → dlopen on scenario choice → `setup` (no
 simulation yet) → Simulation built (`ScenarioLogic::setup`, `reset`) → `start` →
-[`Simulation::step` (→ `RoboticCell::step` → `ScenarioLogic::act|simulate|observe`) → `Plugin::update`]* → `stop` →
+[`Simulation::step` (→ `Mission::step` → `RoboticCell::step`, then `ScenarioLogic::act|simulate|observe`) → `Plugin::update`]* → `stop` →
 `shutdown` (simulation already destroyed).
 
 Host services: `bindLogic`, `simulation()` (null before attach), `log`,
@@ -119,13 +119,13 @@ Known leaks (October 2026), to fix:
 
 | Where | Leak | Generic direction |
 |-------|------|-------------------|
-| `Task/Grasp/AbstractGrasp.cpp`, `Task/RoboticCell.cpp` `trackPropPenetration` | the abstract level puts a released box at the centre of the container below (vacuum only) | done for `rigid` (`RigidGrasp`); a gripper interface for fingers (`contact`, doc/reference/scenario-file.md "Physics fidelity") |
-| `Task/RoboticCellTruth.cpp` `(holding g)` | only for `VacuumGripper` | a gripper interface (`holding`, `label`, `RoboticCell::held`) for any grasping actuator |
+| `Cell/Grasp/AbstractGrasp.cpp`, `Cell/RoboticCell.cpp` `trackPropPenetration` | the abstract level puts a released box at the centre of the container below (vacuum only) | done for `rigid` (`RigidGrasp`); a gripper interface for fingers (`contact`, doc/reference/scenario-file.md "Physics fidelity") |
+| `Cell/RoboticCell.cpp` `(holding g)` | only for `VacuumGripper` | a gripper interface (`holding`, `label`, `RoboticCell::held`) for any grasping actuator |
 | `Robot/SceneView.hpp` `openCanvas`, `ink` | the Painter sheet in the backend interface | a generic dynamic texture on an entity |
-| `Task/RoboticCell.cpp` built-in `Home` | needs an arm joint group; no sense for a humanoid or a fly | `Home` only when the robot declares a `home:` pose |
+| `Mission/Mission.cpp` built-in `Home` | needs an arm joint group; no sense for a humanoid or a fly | `Home` only when the robot declares a `home:` pose |
 | `src/Simulator/TeachPanel.cpp` `triggerTool` | knows vacuum, gripper, drill and `drill_spindle_joint` | each tool declares its trigger (actuator) in its pack |
 | `ecs::Shape` | box and container only | sphere, cylinder, mesh |
-| `Task/Perception/WorldModel.cpp` monocular estimate | objects on a known top plane (tabletop) | a depth source or a declared support |
+| `Autonomy/Perception/WorldModel.cpp` monocular estimate | objects on a known top plane (tabletop) | a depth source or a declared support |
 
 ## Errors
 

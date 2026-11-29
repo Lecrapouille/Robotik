@@ -77,12 +77,13 @@ void FlyAction::write(std::span<float> p_values) const
     p_values[2] = lift;
 }
 
-FlyScenario FlyScenario::from(robotik::RoboticCellDescription const& p_scenario)
+FlyScenario FlyScenario::from(robotik::CellDesc const& p_cell,
+                              robotik::MissionSpec const& p_spec)
 {
     FlyScenario scenario;
-    scenario.name = p_scenario.id;
-    scenario.seed = p_scenario.seed;
-    robotik::ConfigNode const& parameters = p_scenario.parameters;
+    scenario.name = p_spec.id;
+    scenario.seed = p_spec.seed;
+    robotik::ConfigNode const& parameters = p_spec.parameters;
     scenario.horizon =
         robotik::require(parameters.number("horizon", scenario.horizon));
     scenario.agent = parameters.text("brain", scenario.agent);
@@ -98,7 +99,7 @@ FlyScenario FlyScenario::from(robotik::RoboticCellDescription const& p_scenario)
     scenario.arena =
         robotik::require(parameters.vector3("arena", scenario.arena));
 
-    robotik::EntitySpec const& fly = robotik::firstRobot(p_scenario.world);
+    robotik::EntityDesc const& fly = robotik::firstRobot(p_cell);
     scenario.robot_model = fly.model;
     scenario.fly.x = fly.pose.position.x;
     scenario.fly.y = fly.pose.position.y;
@@ -106,9 +107,9 @@ FlyScenario FlyScenario::from(robotik::RoboticCellDescription const& p_scenario)
     scenario.fly.yaw = robotik::yaw(fly.pose.rotation).value();
 
     bool food = false;
-    for (robotik::EntitySpec const& entity : p_scenario.world.entities)
+    for (robotik::EntityDesc const& entity : p_cell.entities)
     {
-        if (entity.type != robotik::EntitySpec::Type::Prop)
+        if (entity.type != robotik::EntityDesc::Type::Prop)
         {
             continue;
         }

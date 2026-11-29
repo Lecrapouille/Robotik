@@ -62,7 +62,7 @@ public:
         robotik::Simulation* simulation = p_host.simulation();
         if (rl != nullptr && simulation != nullptr)
         {
-            rl->playPolicy(simulation->cell(), p_dt.value());
+            rl->playPolicy(simulation->mission(), p_dt.value());
         }
     }
 

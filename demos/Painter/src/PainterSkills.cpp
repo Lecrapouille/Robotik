@@ -7,9 +7,9 @@
 
 #include "PainterSkills.hpp"
 
-#include "RobotIK/Task/Perception/WorldModel.hpp"
-#include "RobotIK/Task/RobotContext.hpp"
-#include "RobotIK/Task/Scheduler.hpp"
+#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/SkillScheduler.hpp"
 
 #include <cmath>
 #include <limits>

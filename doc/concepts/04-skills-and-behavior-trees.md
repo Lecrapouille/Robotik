@@ -59,14 +59,14 @@ There is **no simulator in there**. A skill cannot tell MuJoCo from a real robot
 
 Pick-and-place skills (`DetectSkill`, `ApproachSkill`, `GraspSkill`, `ReleaseSkill`) are in `demos/PickAndPlace/src`.
 
-## 📝 Register a skill: `SkillDescription`
+## 📝 Register a skill: `SkillSpec`
 
 A skill is added to the scheduler with a description:
 
 ```cpp
 robotik::ResourceManager const& resources = p_simulation.robot().getResources();
 
-robotik::SkillDescription grasp;
+robotik::SkillSpec grasp;
 grasp.name = "Grasp(red_cube)";                       // unique; also the BT action name
 grasp.resources = { resources.require("arm"),
                     resources.require("gripper"),

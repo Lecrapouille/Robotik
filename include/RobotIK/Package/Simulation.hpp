@@ -8,10 +8,10 @@
 /// @file Simulation.hpp
 /// Runs a scenario file and tells whether it went well.
 ///
-/// A scenario is a robot cell (what to build, see @ref
-/// robotik::RoboticCellDescription) plus how its run is judged: a time limit, a stop
-/// condition and assertions. The simulation builds the @ref robotik::RoboticCell,
-/// steps it, checks the assertions after each step and decides when the run is
+/// A scenario is a mission on a robot cell (what exists, see
+/// @ref robotik::CellDesc, and what to do, see @ref robotik::MissionSpec) plus
+/// how its run is judged: a time limit, a stop condition and assertions. The
+/// simulation builds the @ref robotik::Mission, steps it, checks the assertions after each step and decides when the run is
 /// over. Headless unless a
 /// @ref robotik::SceneView is given.
 ///
@@ -26,7 +26,7 @@
 #include "RobotIK/Common/Signal.hpp"
 #include "RobotIK/Package/Scenario/Assertions.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 #include <cstdint>
 #include <string_view>
@@ -38,7 +38,7 @@ namespace robotik
 // ****************************************************************************
 /// One run of a scenario, replayable from a seed.
 ///
-/// A @ref RoboticCell runs robots, but it does not know when a run is over nor if
+/// A @ref Mission runs robots, but it does not know when a run is over nor if
 /// it passed: that belongs to the scenario file. The simulation adds this
 /// judgement around a cell. It compiles the assertions and the @c stop_when
 /// condition once, measures the metrics once per step, and gives each
@@ -101,14 +101,14 @@ public:
 
     // -------------------------------------------------------------------------
     /// Starts a new episode: same seed, same episode.
-    /// @param p_seed Seed of the episode (see @ref RoboticCell::reset).
+    /// @param p_seed Seed of the episode (see @ref Mission::reset).
     // -------------------------------------------------------------------------
     void reset(Seed p_seed);
 
     /// New episode with the scenario seed.
     void reset()
     {
-        reset(Seed{ m_scenario.seed });
+        reset(Seed{ m_scenario.mission.seed });
     }
 
     // -------------------------------------------------------------------------
@@ -117,16 +117,28 @@ public:
     // -------------------------------------------------------------------------
     void step(Seconds p_dt);
 
-    /// @return The cell being run: robots, skills, beliefs, truth.
+    /// @return The mission being run: controller, skills, beliefs.
+    [[nodiscard]] Mission& mission()
+    {
+        return m_mission;
+    }
+
+    /// @copydoc mission()
+    [[nodiscard]] Mission const& mission() const
+    {
+        return m_mission;
+    }
+
+    /// @return The cell of the mission: robots, objects, physics, truth.
     [[nodiscard]] RoboticCell& cell()
     {
-        return m_cell;
+        return m_mission.cell();
     }
 
     /// @copydoc cell()
     [[nodiscard]] RoboticCell const& cell() const
     {
-        return m_cell;
+        return m_mission.cell();
     }
 
     /// @return The scenario being run.
@@ -138,13 +150,13 @@ public:
     /// @return Simulated time since the reset.
     [[nodiscard]] Seconds time() const
     {
-        return m_cell.time();
+        return m_mission.time();
     }
 
     /// @return Seed of the current episode.
     [[nodiscard]] Seed seed() const
     {
-        return m_cell.seed();
+        return m_mission.seed();
     }
 
     // --- End of run -----------------------------------------------------------
@@ -197,7 +209,7 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] Evaluation evaluate(std::string_view p_condition) const
     {
-        return m_cell.evaluate(p_condition);
+        return m_mission.evaluate(p_condition);
     }
 
 private:
@@ -211,8 +223,8 @@ private:
 
     /// The scenario being run.
     Scenario m_scenario;
-    /// The cell built from it.
-    RoboticCell m_cell;
+    /// The mission built from it.
+    Mission m_mission;
     /// Judges the assertions.
     AssertionEngine m_assertions;
     /// The conditions of @ref m_assertions, compiled once.

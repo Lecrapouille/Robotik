@@ -13,8 +13,8 @@
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
-#include "RobotIK/Task/Perception/Localization.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Autonomy/Perception/Localization.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 #include <cmath>
 #include <numbers>
@@ -47,9 +47,9 @@ void LineFollowerLogic::placeTags()
     }
 }
 
-void LineFollowerLogic::bindCamera(robotik::RoboticCell& p_cell)
+void LineFollowerLogic::bindCamera(robotik::Mission& p_mission)
 {
-    robotik::Camera* camera = p_cell.camera();
+    robotik::Camera* camera = p_mission.cell().camera();
     if (camera == nullptr)
     {
         throw std::runtime_error("Line follower needs a camera");
@@ -64,10 +64,10 @@ void LineFollowerLogic::bindCamera(robotik::RoboticCell& p_cell)
     m_source = std::make_unique<FloorCamera>(*m_floor, *m_drive);
     camera->source(m_source.get());
     camera->onFrame(
-        [this, &p_cell](robotik::CameraFrame const& p_frame)
+        [this, &p_mission](robotik::CameraFrame const& p_frame)
         {
             if (auto fix =
-                    robotik::localize(p_cell.perception().detections(),
+                    robotik::localize(p_mission.perception().detections(),
                                       m_floor->landmarks());
                 fix && m_navigation->fix(*fix, p_frame.stamp))
             {
@@ -81,30 +81,30 @@ void LineFollowerLogic::bindCamera(robotik::RoboticCell& p_cell)
         });
 }
 
-void LineFollowerLogic::setup(robotik::RoboticCell& p_cell,
+void LineFollowerLogic::setup(robotik::Mission& p_mission,
                               robotik::SceneView* p_view)
 {
     auto backend = std::make_unique<DiffDriveBackend>("left_wheel_joint",
                                                       "right_wheel_joint");
     m_drive = backend.get();
-    p_cell.runtime().connect(std::move(backend));
+    p_mission.cell().runtime().connect(std::move(backend));
 
-    m_left = p_cell.robot().getActuators().find<robotik::Motor>("left_wheel");
-    m_right = p_cell.robot().getActuators().find<robotik::Motor>("right_wheel");
+    m_left = p_mission.cell().robot().getActuators().find<robotik::Motor>("left_wheel");
+    m_right = p_mission.cell().robot().getActuators().find<robotik::Motor>("right_wheel");
     if (m_left == nullptr || m_right == nullptr)
     {
         throw std::runtime_error(
             "Line follower needs left_wheel and right_wheel motors");
     }
 
-    p_cell.perception().add<AprilTagDetector>(TAG_SIZE_M);
-    p_cell.perception().add<LineDetector>();
-    bindCamera(p_cell);
+    p_mission.perception().add<AprilTagDetector>(TAG_SIZE_M);
+    p_mission.perception().add<LineDetector>();
+    bindCamera(p_mission);
 
     m_navigation = std::make_unique<Navigation>(m_track, m_drive->geometry());
 
-    robotik::ResourceManager& resources = p_cell.runtime().getResources();
-    robotik::SkillDescription describe;
+    robotik::ResourceManager& resources = p_mission.cell().runtime().getResources();
+    robotik::SkillSpec describe;
     describe.priority = SKILL_PRIORITY;
     describe.resources = { resources.require("left_wheel"),
                            resources.require("right_wheel"),
@@ -113,19 +113,19 @@ void LineFollowerLogic::setup(robotik::RoboticCell& p_cell,
 
     Wheels const wheels{ *m_left, *m_right, m_navigation->model };
     describe.name = "Localize";
-    p_cell.skills().add<LocalizeSkill>(describe, wheels, *m_navigation);
+    p_mission.skills().add<LocalizeSkill>(describe, wheels, *m_navigation);
     describe.name = "ReachLine";
-    p_cell.skills().add<ReachLineSkill>(describe, wheels, *m_navigation);
+    p_mission.skills().add<ReachLineSkill>(describe, wheels, *m_navigation);
     describe.name = "FollowLine";
     m_follow =
-        p_cell.skills().add<FollowLineSkill>(describe,
+        p_mission.skills().add<FollowLineSkill>(describe,
                                                    wheels,
                                                    *m_navigation,
-                                                   p_cell.perception(),
+                                                   p_mission.perception(),
                                                    m_laps,
                                                    FOLLOW_SPEED);
     m_follow_skill = &static_cast<FollowLineSkill const&>(
-        p_cell.skills().skill(m_follow));
+        p_mission.skills().skill(m_follow));
 
     if (p_view != nullptr)
     {
@@ -136,7 +136,7 @@ void LineFollowerLogic::setup(robotik::RoboticCell& p_cell,
     }
 }
 
-void LineFollowerLogic::reset(robotik::RoboticCell& p_cell,
+void LineFollowerLogic::reset(robotik::Mission& p_mission,
                               robotik::Seed p_seed)
 {
     robotik::Random start(p_seed.derive("start"));
@@ -146,7 +146,7 @@ void LineFollowerLogic::reset(robotik::RoboticCell& p_cell,
     m_drive->start({ near.x - offset * std::sin(near.heading),
                      near.y + offset * std::cos(near.heading),
                      near.heading + start.uniform(-0.8, 0.8) });
-    p_cell.runtime().setStartPose(m_drive->pose());
+    p_mission.cell().runtime().setStartPose(m_drive->pose());
 
     robotik::Random calibration(p_seed.derive("odometry"));
     DriveGeometry model = m_drive->geometry();
@@ -184,14 +184,14 @@ void LineFollowerLogic::act(robotik::RobotContext& /*p_context*/,
     }
 }
 
-void LineFollowerLogic::observe(robotik::RoboticCell const& p_cell,
+void LineFollowerLogic::observe(robotik::Mission const& p_mission,
                                 robotik::Seconds p_dt)
 {
     if (m_left == nullptr || m_navigation == nullptr)
     {
         return;
     }
-    robotik::SkillScheduler const& skills = p_cell.skills();
+    robotik::SkillScheduler const& skills = p_mission.skills();
     bool const following =
         m_follow != robotik::NO_SKILL &&
         skills.state(m_follow) == robotik::SkillState::Running;
@@ -230,7 +230,7 @@ void LineFollowerLogic::observe(robotik::RoboticCell const& p_cell,
     }
 }
 
-void LineFollowerLogic::measure(robotik::RoboticCell const& /*p_cell*/,
+void LineFollowerLogic::measure(robotik::Mission const& /*p_mission*/,
                                 robotik::Metrics& p_metrics) const
 {
     p_metrics.set("laps", followProgress() / m_track.perimeter());

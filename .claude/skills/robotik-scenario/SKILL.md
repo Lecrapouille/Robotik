@@ -184,7 +184,7 @@ Belief vs truth (catch a wrong belief when it happens, not by its effect):
 are late: add `for: t` (`phase: always` only, false at most t s in a row)
 and `unknown: skip` (steps without answer not judged; never answered still
 fails). Example: demos/PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml.
-Every condition is compiled at load (Task/Condition.hpp): unknown metric,
+Every condition is compiled at load (Common/Condition.hpp): unknown metric,
 query or entity, wrong arity → exit 1 with "did you mean". A metric must be
 published from the first step (`ScenarioLogic::measure`). A value missing during
 the run → the assertion fails with the reason. Plugins add queries with
@@ -197,8 +197,19 @@ trajectory:
   type: cartesian            # or joint (+ joints: [...])
   frame: easel.canvas_mount  # world if empty
   orientation: { rpy: [1.5708, 0, -1.5708] }
-  points: [ [0.18, 0.12, 0.16], { position: [0.06, 0.08, 0.16], rpy: [1.5708, 0, -1.5708] } ]
+  tool_frame: tcp           # link moved; robot work frame if empty
+  path: linear              # joint (default) | linear (straight line, IK each step)
+  duration: 1.0             # default per point; none: player uses joint speed limits
+  points: [ [0.18, 0.12, 0.16], { label: end, position: [0.06, 0.08, 0.16], rpy: [1.5708, 0, -1.5708], seed: { joint3: 1.2 } } ]
+# joint: points [v1, v2] (with joints:) or { label, duration, posture: { joint1: 0.5 } };
+# units from the URDF of the world (rad / m); unknown joint = load error.
 ```
+
+C++: `Mission::requireTrajectory(name[, robot])` → `Trajectory` (variant of
+`JointTrajectory` / `CartesianTrajectory`, poses moved to the robot base);
+`toPoses`, `toJoint`, `toCartesian`; replay with `TrajectoryPlayer`;
+`saveTrajectory` writes one (Teach Pendant panel: Save).
+Doc: doc/concepts/08-waypoints-and-trajectories.md.
 
 ## Experiment
 

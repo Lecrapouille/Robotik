@@ -10,6 +10,8 @@
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/Components/Robots.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Trajectory.hpp"
+#include "RobotIK/Package/Scenario/Trajectory.hpp"
 
 #include "Compages/Renderer/Scene/Scene.hpp"
 
@@ -27,12 +29,17 @@
 
 void takeArm(App& p_app)
 {
+    if (p_app.simulation && p_app.teach.player.isPlaying())
+    {
+        // A jog or a new replay stops the one that runs.
+        p_app.teach.player.stop(p_app.simulation->cell().robot());
+    }
     if (p_app.teach.manual || p_app.owns_clock || !p_app.simulation)
     {
         return;
     }
     p_app.teach.manual = true;
-    p_app.simulation->cell().suspend(true);
+    p_app.simulation->mission().suspend(true);
     p_app.simulation->cell().robot().getJoints().hold();
 }
 
@@ -113,8 +120,12 @@ static void syncMarkers(App& p_app)
     {
         return;
     }
-    std::span<robotik::TeachPendant::Waypoint const> const points =
-        p_app.teach.pendant.getWaypoints();
+    // Where the moved frame is at each waypoint (forward kinematics).
+    robotik::Robot const& robot = p_app.simulation->cell().robot();
+    robotik::Result<robotik::CartesianTrajectory> poses = robotik::toCartesian(
+        robot, p_app.teach.pendant.getTrajectory(), p_app.teach.pendant.getFrame(robot));
+    std::vector<robotik::CartesianWaypoint> const points =
+        poses ? poses.take().waypoints : std::vector<robotik::CartesianWaypoint>{};
     std::vector<compages::world::Entity>& markers = p_app.teach.markers;
     compages::world::Entity const root =
         p_app.simulation->cell().runtime().getRoot();
@@ -158,8 +169,8 @@ static void syncMarkers(App& p_app)
 /// the previous robot.
 static bool changeTool(App& p_app)
 {
-    robotik::WorldDescription const& world = p_app.simulation->scenario().world;
-    robotik::EntitySpec const* mounted = robotik::mountedTool(world);
+    robotik::CellDesc const& world = p_app.simulation->scenario().cell;
+    robotik::EntityDesc const* mounted = robotik::mountedTool(world);
     std::string const current =
         mounted != nullptr ? mounted->id : std::string{};
     std::string const label = current.empty() ? std::string("None") : current;
@@ -175,9 +186,9 @@ static bool changeTool(App& p_app)
     {
         changed = !current.empty();
     }
-    for (robotik::EntitySpec const& tool : world.entities)
+    for (robotik::EntityDesc const& tool : world.entities)
     {
-        if (tool.type != robotik::EntitySpec::Type::Tool)
+        if (tool.type != robotik::EntityDesc::Type::Tool)
         {
             continue;
         }
@@ -207,8 +218,8 @@ static bool changeTool(App& p_app)
 static void triggerTool(App& p_app, robotik::Robot& p_robot)
 {
     // Kind of tool: the model key of its asset id (robotik.tools.vacuum).
-    robotik::EntitySpec const* tool =
-        robotik::mountedTool(p_app.simulation->scenario().world);
+    robotik::EntityDesc const* tool =
+        robotik::mountedTool(p_app.simulation->scenario().cell);
     std::string mounted;
     if (tool != nullptr)
     {
@@ -508,8 +519,9 @@ static void waypoints(App& p_app)
             robot, p_app.teach.label, robotik::Seconds(p_app.teach.duration));
     }
 
-    std::span<robotik::TeachPendant::Waypoint const> const points =
-        pendant.getWaypoints();
+    robotik::TrajectoryPlayer& player = p_app.teach.player;
+    std::vector<robotik::JointWaypoint> const& points =
+        pendant.getTrajectory().waypoints;
     if (points.empty())
     {
         ImGui::TextDisabled("No waypoint yet.");
@@ -528,7 +540,7 @@ static void waypoints(App& p_app)
         {
             ImGui::PushID(static_cast<int>(i));
             ImGui::TableNextRow();
-            if (pendant.getTargetIndex() == static_cast<int>(i))
+            if (player.getTargetIndex() == static_cast<int>(i))
             {
                 ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1,
                                        IM_COL32(255, 184, 38, 50));
@@ -539,12 +551,19 @@ static void waypoints(App& p_app)
             ImGui::TextUnformatted(
                 points[i].label.empty() ? "-" : points[i].label.c_str());
             ImGui::TableNextColumn();
-            ImGui::Text("%.1f s", points[i].duration.value());
+            if (points[i].duration)
+            {
+                ImGui::Text("%.1f s", points[i].duration->value());
+            }
+            else
+            {
+                ImGui::TextDisabled("auto");
+            }
             ImGui::TableNextColumn();
             if (ImGui::SmallButton("Go"))
             {
                 takeArm(p_app);
-                pendant.goTo(robot, i);
+                player.goTo(robot, pendant.getTrajectory(), i);
             }
             ImGui::SameLine();
             if (ImGui::SmallButton("Delete"))
@@ -560,27 +579,49 @@ static void waypoints(App& p_app)
         }
     }
     ImGui::BeginDisabled(points.empty());
-    if (ImGui::Button(pendant.isPlaying() ? "Playing..." : "Play waypoints"))
+    if (ImGui::Button(player.isPlaying() ? "Playing..." : "Play waypoints"))
     {
         takeArm(p_app);
-        pendant.play(robot, p_app.teach.loop);
+        player.play(robot, pendant.getTrajectory(), p_app.teach.loop);
     }
     ImGui::SameLine();
     ImGui::Checkbox("Loop", &p_app.teach.loop);
     ImGui::SameLine();
     if (ImGui::Button("Stop"))
     {
-        pendant.stop(robot);
+        player.stop(robot);
     }
     ImGui::SameLine();
     if (ImGui::Button("Clear all"))
     {
+        player.stop(robot);
         pendant.clear();
     }
-    ImGui::EndDisabled();
-    if (!pendant.getError().empty())
+    // Keep the taught waypoints in a file that a scenario can name.
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.7F);
+    ImGui::InputText("##save_path", &p_app.teach.save_path);
+    ImGui::SameLine();
+    if (ImGui::Button("Save", ImVec2(-1.0F, 0.0F)))
     {
-        ImGui::TextColored(RED, "%s", pendant.getError().c_str());
+        robotik::Result<void> const saved = robotik::saveTrajectory(
+            p_app.teach.save_path, robotik::Trajectory(pendant.getTrajectory()));
+        p_app.teach.save_status =
+            saved ? "Saved in " + std::filesystem::absolute(p_app.teach.save_path).string()
+                  : saved.error();
+    }
+    ImGui::SetItemTooltip("Write the waypoints in a x.trajectory.yaml file. "
+                          "Name it under trajectories: in a scenario.");
+    ImGui::EndDisabled();
+    if (!p_app.teach.save_status.empty())
+    {
+        ImGui::TextWrapped("%s", p_app.teach.save_status.c_str());
+    }
+    for (std::string const* error : { &pendant.getError(), &player.getError() })
+    {
+        if (!error->empty())
+        {
+            ImGui::TextColored(RED, "%s", error->c_str());
+        }
     }
 }
 
@@ -606,11 +647,11 @@ void teachPanel(App& p_app)
     }
 
     // A humanoid or a fly has no tool to mount: no Tool section.
-    robotik::WorldDescription const& world = p_app.simulation->scenario().world;
+    robotik::CellDesc const& world = p_app.simulation->scenario().cell;
     bool const tools = std::ranges::any_of(
         world.entities,
-        [](robotik::EntitySpec const& p_entity)
-        { return p_entity.type == robotik::EntitySpec::Type::Tool; });
+        [](robotik::EntityDesc const& p_entity)
+        { return p_entity.type == robotik::EntityDesc::Type::Tool; });
     if (tools)
     {
         ImGui::SeparatorText("Tool");

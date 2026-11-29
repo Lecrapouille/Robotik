@@ -78,7 +78,7 @@ private:
         ++m_homes;
         if (robotik::Simulation* simulation = m_host.simulation())
         {
-            robotik::SkillScheduler& skills = simulation->cell().skills();
+            robotik::SkillScheduler& skills = simulation->mission().skills();
             if (robotik::SkillId const id = skills.find("Home"); id != robotik::NO_SKILL)
             {
                 skills.request(id);

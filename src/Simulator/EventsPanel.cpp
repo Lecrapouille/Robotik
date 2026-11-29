@@ -23,7 +23,7 @@
 #include "Ui.hpp"
 
 #include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Task/Planning/PlanExecutor.hpp"
+#include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 
 #include <imgui.h>
 
@@ -50,7 +50,7 @@ static std::string reasonText(robotik::ResourceManager const& p_resources,
 static void skillEvents(robotik::Simulation const& p_simulation,
                         std::vector<RunEvent>& p_events)
 {
-    robotik::SkillScheduler const& skills = p_simulation.cell().skills();
+    robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
         p_simulation.cell().robot().getResources();
     std::span<robotik::SkillRun const> const trace = skills.trace();
@@ -178,7 +178,7 @@ static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
                              failure.label + " of the tree failed",
                              SelectionKind::None, {} });
     }
-    if (robotik::PlanExecutor const* executor = simulation.cell().planner())
+    if (robotik::PlanExecutor const* executor = simulation.mission().planner())
     {
         std::vector<robotik::PlanningRecord> const& history =
             executor->history();

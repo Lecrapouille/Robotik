@@ -7,8 +7,8 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Task/Planning/PlanGraph.hpp"
-#include "RobotIK/Task/Planning/PlanningEngine.hpp"
+#include "RobotIK/Autonomy/Planning/PlanGraph.hpp"
+#include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
 
 /// Arms that pick and place; one hand each.
 static char const* const ARMS = R"(

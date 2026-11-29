@@ -116,7 +116,7 @@ void JointHistory::record(robotik::Simulation const& p_simulation)
 
 static void report(robotik::Simulation const& p_simulation)
 {
-    robotik::SkillScheduler const& skills = p_simulation.cell().skills();
+    robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
         p_simulation.cell().robot().getResources();
     for (robotik::SkillRun const& run : skills.trace())
@@ -186,6 +186,8 @@ void App::load(bool p_keep_tool)
     teach.manual = false;
     teach.pendant.clear();
     teach.pendant.setFrame({});
+    teach.player = {};
+    teach.save_status.clear();
     teach.markers.clear();
     teach.axes_made = false;
     if (!p_keep_tool)
@@ -241,11 +243,11 @@ void App::load(bool p_keep_tool)
         world_path =
             robotik::loadScenarioSource(scenario_path).value().world_file;
         world_text = readText(world_path);
-        tree_text = readText(scenario.controller.behavior_tree);
+        tree_text = readText(scenario.mission.controller.behavior_tree);
         if (tool_override)
         {
             if (robotik::Result<void> mounted =
-                    robotik::mountTool(scenario.world, tool_override_name);
+                    robotik::mountTool(scenario.cell, tool_override_name);
                 !mounted)
             {
                 error = mounted.error();
@@ -405,7 +407,8 @@ void App::step(double p_elapsed)
         else
         {
             plugins.setPaused(false);
-            plugins.afterStep(p_elapsed * static_cast<double>(speed));
+            plugins.afterStep(robotik::allowedTime(pace(), robotik::Seconds(p_elapsed))
+                                  .value());
         }
         seed = simulation->seed().value;
         return;
@@ -423,8 +426,8 @@ void App::step(double p_elapsed)
         step_once = false;
         if (teach.manual)
         {
-            teach.pendant.update(simulation->cell().robot(),
-                                 robotik::Seconds(SIMULATOR_DT_S));
+            teach.player.update(simulation->cell().robot(),
+                                robotik::Seconds(SIMULATOR_DT_S));
         }
         simulation->step(robotik::Seconds(SIMULATOR_DT_S));
         plugins.afterStep(SIMULATOR_DT_S);
@@ -439,14 +442,18 @@ void App::step(double p_elapsed)
         return;
     }
     plugins.setPaused(false);
-    m_lag += p_elapsed * static_cast<double>(playing ? speed : 1.0F);
+    // Manual mode runs at the wall speed, whatever the speed of the run.
+    robotik::Pacer const manual{ robotik::Pacer::Mode::RealTime, 1.0 };
+    m_lag += robotik::allowedTime(playing ? pace() : manual,
+                                  robotik::Seconds(p_elapsed))
+                 .value();
     int steps = 0;
     while (m_lag >= SIMULATOR_DT_S && steps < SIMULATOR_MAX_STEPS_PER_FRAME)
     {
         if (teach.manual)
         {
-            teach.pendant.update(simulation->cell().robot(),
-                                 robotik::Seconds(SIMULATOR_DT_S));
+            teach.player.update(simulation->cell().robot(),
+                                robotik::Seconds(SIMULATOR_DT_S));
         }
         simulation->step(robotik::Seconds(SIMULATOR_DT_S));
         plugins.afterStep(SIMULATOR_DT_S);

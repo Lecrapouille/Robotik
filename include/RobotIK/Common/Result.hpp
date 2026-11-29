@@ -65,7 +65,7 @@ using compages::success; ///< A Result<void> that worked.
 ///
 /// @code
 /// double const vx =
-///     robotik::require(p_cell.description().parameters.number("vx", 0.3));
+///     robotik::require(p_mission.getSpec().parameters.number("vx", 0.3));
 /// @endcode
 /// @param p_result A Result met in code that may throw.
 /// @return Its value.
@@ -97,4 +97,22 @@ inline void require(Result<void> const& p_result)
 #define ROBOTIK_TRY(expr) COMPAGES_TRY(expr)
 
 /// Moves the value of a Result into @p target, or returns its error at once.
+/// @p target must exist and be assignable.
 #define ROBOTIK_TRY_ASSIGN(target, expr) COMPAGES_TRY_ASSIGN(target, expr)
+
+/// Declares @p name, a reference to the value of a Result, or returns its
+/// error at once. For a type that is not assigned (@c StandaloneMission,
+/// @c StandaloneRobot, @c StandaloneSimulation): the value stays in the
+/// Result, which lives until the end of the enclosing block. Not inside a
+/// single-statement @c if: it declares two names in the enclosing block.
+/// @code
+/// ROBOTIK_TRY_LET(opened, robotik::StandaloneMission::open(std::move(description)));
+/// opened.cell().step(robotik::Seconds(0.01));
+/// @endcode
+#define ROBOTIK_TRY_LET(name, expr)                                   \
+    auto name##_result_ = (expr);                                     \
+    if (!name##_result_)                                              \
+    {                                                                 \
+        return ::robotik::failure(name##_result_.error());            \
+    }                                                                 \
+    auto& name = name##_result_.value()

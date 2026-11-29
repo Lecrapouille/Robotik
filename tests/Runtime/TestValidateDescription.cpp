@@ -10,63 +10,63 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Task/StandaloneCell.hpp"
+#include "RobotIK/Mission/StandaloneMission.hpp"
 
 #include <stdexcept>
 
 /// A description with the 6-axis arm alone.
-static robotik::RoboticCellDescription oneArm()
+static robotik::CellDesc oneArm()
 {
-    robotik::EntitySpec arm;
+    robotik::EntityDesc arm;
     arm.id = "arm";
-    arm.type = robotik::EntitySpec::Type::Robot;
+    arm.type = robotik::EntityDesc::Type::Robot;
     arm.model = repoFile("data/packs/robotik.robots/robot_6axis.urdf");
-    robotik::RoboticCellDescription description;
-    description.world.entities = { arm };
+    robotik::CellDesc description;
+    description.entities = { arm };
     return description;
 }
 
 TEST(ValidateDescription, AnEmptyDescriptionIsAMessage)
 {
     auto const opened =
-        robotik::StandaloneCell::open(robotik::RoboticCellDescription{});
+        robotik::StandaloneMission::open(robotik::CellDesc{});
     ASSERT_FALSE(opened) << "an empty world must not reach the first robot";
     EXPECT_EQ(opened.error(), "world: an entity of type robot is required");
 
     compages::world::World world;
-    EXPECT_THROW(robotik::RoboticCell(world, robotik::RoboticCellDescription{}),
+    EXPECT_THROW(robotik::RoboticCell(world, robotik::CellDesc{}),
                  std::runtime_error);
 }
 
 TEST(ValidateDescription, TheRulesOfTheWorldFileHoldInCpp)
 {
-    robotik::RoboticCellDescription twice = oneArm();
-    twice.world.entities.push_back(twice.world.entities.front());
+    robotik::CellDesc twice = oneArm();
+    twice.entities.push_back(twice.entities.front());
     robotik::Result<void> const repeated = robotik::validate(twice);
     ASSERT_FALSE(repeated);
     EXPECT_EQ(repeated.error(), "world: entity 'arm' is declared twice");
 
-    robotik::RoboticCellDescription prop = oneArm();
-    robotik::EntitySpec box;
+    robotik::CellDesc prop = oneArm();
+    robotik::EntityDesc box;
     box.id = "box";
-    box.type = robotik::EntitySpec::Type::Prop;
-    box.shape = robotik::ShapeSpec{};
-    box.physics = robotik::EntitySpec::Physics::Free;
-    prop.world.entities.push_back(box);
+    box.type = robotik::EntityDesc::Type::Prop;
+    box.shape = robotik::ShapeDesc{};
+    box.physics = robotik::EntityDesc::Physics::Free;
+    prop.entities.push_back(box);
     robotik::Result<void> const physics = robotik::validate(prop);
     ASSERT_FALSE(physics);
     EXPECT_EQ(physics.error(),
               "world, entity 'box': a prop is a shape without physics");
 
-    robotik::RoboticCellDescription hanging = oneArm();
-    robotik::EntitySpec cube;
+    robotik::CellDesc hanging = oneArm();
+    robotik::EntityDesc cube;
     cube.id = "cube";
-    cube.type = robotik::EntitySpec::Type::Body;
-    cube.shape = robotik::ShapeSpec{};
-    cube.physics = robotik::EntitySpec::Physics::Free;
+    cube.type = robotik::EntityDesc::Type::Body;
+    cube.shape = robotik::ShapeDesc{};
+    cube.physics = robotik::EntityDesc::Physics::Free;
     cube.attach = robotik::Attachment{ .parent = "table" };
-    hanging.world.entities.push_back(cube);
-    auto const opened = robotik::StandaloneCell::open(hanging);
+    hanging.entities.push_back(cube);
+    auto const opened = robotik::StandaloneMission::open(hanging);
     ASSERT_FALSE(opened);
     EXPECT_EQ(opened.error(),
               "world, entity 'cube': attach.parent 'table' "

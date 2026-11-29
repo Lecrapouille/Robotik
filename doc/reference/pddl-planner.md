@@ -42,7 +42,7 @@ Use them in assertions: `(== planner.replans 0)` says "the first plan was the ri
 | `orderSteps`, `StepFootprint`, `StepOrder` (`RobotIK/Planning/PlanGraph.hpp`) | The partial order of a plan: start and end events, what each one waits for |
 | `PlanningEngine` (`RobotIK/Planning/PlanningEngine.hpp`) | The planner interface; `makeKairosPlanner()`. No Kairos type leaves `src/RobotIK/Planning/Kairos/` |
 | `Literal`, `Atom`, `DomainSchema` (`RobotIK/Planning/Pddl.hpp`) | Symbols, and what RobotIK reads of a domain |
-| `BackchainTree`, `achievers`, `groundPreconditions`, `ancestors` (`RobotIK/Task/Planning/Backchaining.hpp`) | The tree of PA-BT as data: conditions, the actions that make them true; `PlanExecutor::backchain()` gives the one of the run |
+| `BackchainTree`, `achievers`, `groundPreconditions`, `ancestors` (`RobotIK/Autonomy/Planning/Backchaining.hpp`) | The tree of PA-BT as data: conditions, the actions that make them true; `PlanExecutor::backchain()` gives the one of the run |
 
 `Simulation::planning()` gives the `PlanningDomain` to fill; `Simulation::planner()` the executor, or null without a planner.
 

@@ -10,7 +10,7 @@
 #include "PickPlaceControl.hpp"
 
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Task/ScenarioLogic.hpp"
+#include "RobotIK/Mission/ScenarioLogic.hpp"
 
 #include <array>
 #include <cstdint>
@@ -30,14 +30,14 @@ class RlLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void reset(robotik::RoboticCell& p_cell, robotik::Seed p_seed) override;
+    void reset(robotik::Mission& p_mission, robotik::Seed p_seed) override;
     robotik::Status
     status(robotik::RobotContext const& /*p_context*/) const override;
 
     /// One policy action, or the pause before the next episode. The plugin
     /// calls it instead of a step of the host (it steps the cell itself), so
     /// the scenario logic has no per-step method.
-    void playPolicy(robotik::RoboticCell& p_cell, double p_dt);
+    void playPolicy(robotik::Mission& p_mission, double p_dt);
 
     bool converged = true;
     float mix = 1.0F;

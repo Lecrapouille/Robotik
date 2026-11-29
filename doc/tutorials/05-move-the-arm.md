@@ -32,11 +32,11 @@ In the simulator, choose **Tutorials → Hello world → 2. Move a joint** to se
 The scenario logic is in `src/WaveLogic.cpp`. `reset` finds the joint once, by its name in the robot model:
 
 ```cpp
-void WaveLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed /*p_seed*/)
+void WaveLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 {
     // Find the joint once: act() runs at each step and uses the handle.
     // A typed handle: its angle is in radians, the compiler checks it.
-    m_base = p_cell.robot().getJoints().requireRevolute("joint1");
+    m_base = p_mission.cell().robot().getJoints().requireRevolute("joint1");
     m_swing = 0.0;
     m_tool_y = 0.0;
 }
@@ -112,9 +112,9 @@ reach: 1/1 runs passed
 `src/ReachLogic.cpp` computes the target and the angles in `reset`, once:
 
 ```cpp
-void ReachLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed /*p_seed*/)
+void ReachLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 {
-    robotik::Robot& robot = p_cell.robot();
+    robotik::Robot& robot = p_mission.cell().robot();
 
     // The tool frame is "tcp" when a tool is mounted, "tool0" otherwise.
     robotik::Pose const start = robot.requireFramePose(robot.getTool());

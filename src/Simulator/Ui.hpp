@@ -14,8 +14,8 @@
 #include "App.hpp"
 #include "Colors.hpp"
 
-#include "RobotIK/Task/Scheduler.hpp"
-#include "RobotIK/Task/Skills/SkillNodes.hpp"
+#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 
 #include <imgui.h>
 

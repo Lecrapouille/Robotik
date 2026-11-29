@@ -197,6 +197,7 @@ Options:
 | `--seed N` | Replaces the seed of the scenario (random layout, sensor noise, faults) |
 | `--report file.json` | Writes a full JSON report: outcome, metrics, assertions, and the plans of the PDDL planner |
 | `--trace` | Prints the history of the skills |
+| `--real-time [factor]` | Runs at the speed of the wall clock (times the factor, 1 by default) instead of as fast as possible: for a demo to watch, or a robot in the loop |
 
 ```bash
 ./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/skills.scenario.yaml --trace
@@ -269,4 +270,4 @@ Some demos also have their own program, for uses the two hosts do not cover:
 
 All demos are described in [Case studies: the demos](../case-studies/README.md).
 
-Next: [Three programs, one per layer](02-three-programs.md).
+Next: [Four programs, one per layer](02-three-programs.md).

@@ -1429,14 +1429,14 @@ void drawPanels(App& p_app)
         (p_app.ui.reset_layout || node == nullptr))
     {
         bool const graph = p_app.simulation &&
-                           (p_app.simulation->cell().planner() != nullptr ||
-                            (p_app.simulation->cell().tree() != nullptr &&
-                             p_app.simulation->cell().tree()->hasRoot()));
+                           (p_app.simulation->mission().planner() != nullptr ||
+                            (p_app.simulation->mission().tree() != nullptr &&
+                             p_app.simulation->mission().tree()->hasRoot()));
         // Mission follows the scenario: the Planner when it plans (the
         // Windows menu opens the others).
         if (workspace == Workspace::Mission && p_app.simulation)
         {
-            if (p_app.simulation->cell().planner() != nullptr)
+            if (p_app.simulation->mission().planner() != nullptr)
                 p_app.ui.panels[static_cast<std::size_t>(PanelKind::Planner)] =
                     true;
         }
@@ -1444,7 +1444,7 @@ void drawPanels(App& p_app)
         p_app.ui.front_frames = 0;
         layout(workspace, dock, graph, p_app.ui.front_tabs);
         if (workspace == Workspace::Mission && p_app.simulation &&
-            p_app.simulation->cell().planner() != nullptr)
+            p_app.simulation->mission().planner() != nullptr)
             front(p_app.ui.front_tabs, "Planner");
         // An editor asked for (Windows menu, a link) wins over the defaults:
         // the last one named in a tab group is shown.

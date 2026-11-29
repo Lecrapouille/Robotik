@@ -76,7 +76,7 @@ static void markSelection(App& p_app)
     {
         return;
     }
-    robotik::RoboticCell const& cell = p_app.simulation->cell();
+    robotik::Mission const& mission = p_app.simulation->mission();
     compages::renderer::DebugDraw& debug = p_app.scene->debug();
     compages::Vector3f half(0.02F, 0.02F, 0.02F);
     p_app.world->each<robotik::ecs::Shape>(
@@ -97,12 +97,12 @@ static void markSelection(App& p_app)
                       p_entity.worldMatrix(),
                       compages::Vector3f(0.92F, 0.93F, 0.95F));
         });
-    robotik::WorldObject const* belief = cell.worldModel().find(chosen.name);
+    robotik::WorldObject const* belief = mission.worldModel().find(chosen.name);
     if (belief == nullptr)
     {
         return;
     }
-    robotik::Vector3 const at = cell.beliefFrame() * belief->position;
+    robotik::Vector3 const at = mission.beliefFrame() * belief->position;
     compages::Vector3f const center(static_cast<float>(at.x),
                                     static_cast<float>(at.y),
                                     static_cast<float>(at.z));
@@ -173,7 +173,7 @@ bool runColor(App const& p_app, ImVec4& p_color)
 bool emergencyAvailable(App const& p_app)
 {
     return p_app.simulation &&
-           p_app.simulation->cell().skills().find(STOP) != robotik::NO_SKILL;
+           p_app.simulation->mission().skills().find(STOP) != robotik::NO_SKILL;
 }
 
 bool emergencyEngaged(App const& p_app)
@@ -182,7 +182,7 @@ bool emergencyEngaged(App const& p_app)
     {
         return false;
     }
-    robotik::SkillScheduler const& skills = p_app.simulation->cell().skills();
+    robotik::SkillScheduler const& skills = p_app.simulation->mission().skills();
     robotik::SkillId const stop = skills.find(STOP);
     if (stop == robotik::NO_SKILL)
     {
@@ -199,7 +199,7 @@ void toggleEmergency(App& p_app)
     {
         return;
     }
-    robotik::SkillScheduler& skills = p_app.simulation->cell().skills();
+    robotik::SkillScheduler& skills = p_app.simulation->mission().skills();
     robotik::SkillId const stop = skills.find(STOP);
     if (stop == robotik::NO_SKILL)
     {

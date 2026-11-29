@@ -34,7 +34,7 @@ With its `Robot&`, a skill:
 - computes the kinematics on the measured joints, read only (`requireFramePose`, `inverseKinematics`, `getKinematics()`);
 - reads the estimated base (`getBase()`, `getWorldPose`), the resources, the name, the id and the work frame.
 
-The time comes with each tick, in `RobotContext::time` and `dt`: the clock belongs to what runs the robot (`RobotRuntime::getTime`).
+The time comes with each tick, in `RobotContext::time` and `dt`. A robot alone has the clock of its runtime (`RobotRuntime::getTime`: the time of its backend, or the sum of the steps). In a cell, every robot and every decision read one clock of the mission (`Hal/Clock.hpp`): by default a `SimulatedClock` that follows the physics, so a run does not depend on the speed of the computer; on real robots a `SteadyClock` given with `RoboticCell::useClock`. The host only chooses the pace (`Hal/Pacer.hpp`): as fast as possible in CI, real time in the simulator, the rhythm of the bus on hardware.
 
 `RobotContext::team` gives the other robots of the cell as `Robot const*`: a skill reads what they measure, as a real cell shares it on its network. It cannot command them, so the scheduler sees every command of a skill.
 
@@ -60,11 +60,13 @@ Three checks, from the strongest:
 
 1. The storage. The `Robot` has no member for the world, the entities, the backend nor the true base. `JointSet` knows no entity either: the runtime keeps the entity of each joint.
 2. The compiler. `tests/Robot/TestSkillAccess.cpp` asks the compiler whether code that holds a `Robot&` can change a camera, add an actuator, reach the world, or command a robot of the team. The answer must be no, or the tests do not build. The same file checks that `Robot` is not a base of `RobotRuntime`.
-3. The layers. `make check-layers` compiles `Task/Skills` and `Task/Planning` without `Robot/RobotRuntime.hpp`, so a skill cannot even name the runtime.
+3. The layers. `make check-layers` compiles `Autonomy/` (skills, planner) without `Robot/RobotRuntime.hpp`, so a skill cannot even name the runtime.
 
 ## 🔌 The backend: hardware abstraction and simulated world
 
-`RobotBackend` is the hardware abstraction layer of one robot. It does what is the same in simulation and on hardware: `attach`, `reset`, `step` (commands to the motors, encoders to `measureJoint`), `time()`, `getHealth()`. A hardware driver implements it and nothing else.
+`RobotBackend` (`Hal/RobotBackend.hpp`) is the hardware abstraction layer of one robot. It does what is the same in simulation and on hardware: `attach`, `reset`, `step` (commands to the motors, encoders back as measures), `time()`, `getHealth()`. A hardware driver implements it and nothing else.
+
+A backend does not see the robot class. It gets a `RobotIo` (`Hal/RobotIo.hpp`): the joint names, their commands, `control(dt)` to run the joint loops, and the places to write the measured joints and base. The view points at the arrays the robot already has, so a physics engine that reads every joint at every sub-step does no virtual call. The backends live in `Backends/`, below the Robot layer: a driver can be written and tested without a robot. The runtime takes the measured base after each call, and stays the only writer of what the skills read.
 
 `PhysicsWorld` is what only a simulator knows: cast a ray, read a contact, the pose of a free body, the force on a link, hold or move a body. The simulated sensors, the truth of the cell and the grasp models read it with `runtime.getPhysics()`, which is null on hardware. `MujocoBackend` implements both.
 

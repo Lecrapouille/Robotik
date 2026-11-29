@@ -14,16 +14,21 @@
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/RunReport.hpp"
 #include "RobotIK/Package/StandaloneSimulation.hpp"
-#include "RobotIK/Task/Story/Story.hpp"
+#include "RobotIK/Mission/Story/Story.hpp"
 #include "RobotIK/Package/Scenario/Experiment.hpp"
+
+#include "RobotIK/Hal/Pacer.hpp"
 
 #include "Compages/Core/Units.hpp"
 
+#include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <optional>
 #include <string>
+#include <thread>
 
 #define HEADLESS_DT_S 0.01
 /// Safety net for scenarios without a timeout of their own.
@@ -36,6 +41,9 @@ struct Options
     std::optional<std::uint64_t> seed;
     std::filesystem::path report;
     bool trace = false;
+    /// How fast the runs go: as fast as possible by default; --real-time
+    /// follows the wall clock (hardware in the loop, a demo to watch).
+    robotik::Pacer pace;
 };
 
 /// Prints the command line on the error stream.
@@ -43,7 +51,8 @@ static void usage()
 {
     std::cerr << "usage: RobotIK-Headless <x.scenario.yaml | x.rl.yaml | "
                  "x.experiment.yaml> [--seed N]\n"
-                 "                        [--report report.json] [--trace]\n";
+                 "                        [--report report.json] [--trace]\n"
+                 "                        [--real-time [factor]]\n";
 }
 
 /// Reads the scenario path and the optional flags.
@@ -65,6 +74,25 @@ static std::optional<Options> parse(int argc, char** argv)
         {
             options.trace = true;
         }
+        else if (argument == "--real-time")
+        {
+            // An optional factor: 2 runs twice as fast as the wall clock.
+            options.pace = { robotik::Pacer::Mode::RealTime, 1.0 };
+            if (i + 1 < argc)
+            {
+                char* end = nullptr;
+                double const factor = std::strtod(argv[i + 1], &end);
+                if (end != argv[i + 1] && *end == '\0')
+                {
+                    if (!(factor > 0.0))
+                    {
+                        return std::nullopt;
+                    }
+                    options.pace.factor = factor;
+                    ++i;
+                }
+            }
+        }
         else if (options.file.empty())
         {
             options.file = argument;
@@ -84,14 +112,14 @@ static std::optional<Options> parse(int argc, char** argv)
 /// Prints each skill run of the finished simulation.
 static void printTrace(robotik::Simulation const& p_simulation)
 {
-    if (robotik::Story const* story = p_simulation.cell().story())
+    if (robotik::Story const* story = p_simulation.mission().story())
     {
         for (std::string const& line : story->log())
         {
             std::cout << "  story  " << line << '\n';
         }
     }
-    robotik::SkillScheduler const& skills = p_simulation.cell().skills();
+    robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
         p_simulation.cell().robot().getResources();
     for (robotik::SkillRun const& run : skills.trace())
@@ -118,7 +146,7 @@ static void printTrace(robotik::Simulation const& p_simulation)
         std::cout << "  (" << run.end - run.start << ")\n";
     }
     // The plans of the PDDL planner: when, why, what.
-    if (robotik::PlanExecutor const* planner = p_simulation.cell().planner())
+    if (robotik::PlanExecutor const* planner = p_simulation.mission().planner())
     {
         std::size_t index = 0U;
         for (robotik::PlanningRecord const& record : planner->history())
@@ -151,7 +179,8 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
     std::string const& p_case,
     std::optional<std::uint64_t> p_seed,
     std::vector<std::string> const& p_metrics,
-    bool p_trace)
+    bool p_trace,
+    robotik::Pacer const& p_pace)
 {
     if (!p_opened)
     {
@@ -178,9 +207,22 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
     double simulated = 0.0;
     double host = 0.0;
     robotik::Seconds last = simulation.time();
+    // The pace: the next step waits until the wall clock allows it.
+    auto const start = std::chrono::steady_clock::now();
     while (!simulation.finished() && simulated < limit &&
            host < HEADLESS_TIMEOUT_S)
     {
+        for (;;)
+        {
+            std::chrono::duration<double> const wall =
+                std::chrono::steady_clock::now() - start;
+            if (robotik::allowedTime(p_pace, robotik::Seconds(wall.count()))
+                    .value() >= host + HEADLESS_DT_S)
+            {
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
         opened.step(dt);
         robotik::Seconds const now = simulation.time();
         simulated += now >= last ? (now - last).value() : now.value();
@@ -253,7 +295,8 @@ int main(int argc, char** argv)
                             item.id,
                             seed,
                             experiment.metrics,
-                            options->trace));
+                            options->trace,
+                            options->pace));
                     robotik::RunRecord const& last = report.runs.back();
                     if (!last.error.empty())
                     {
@@ -272,13 +315,14 @@ int main(int argc, char** argv)
                 std::cerr << opened.error() << '\n';
                 return 1;
             }
-            report.experiment = opened.value().simulation().scenario().id;
+            report.experiment = opened.value().simulation().scenario().mission.id;
             report.runs.push_back(run(std::move(opened),
                                       options->file.stem().string(),
                                       "default",
                                       options->seed,
                                       { "time" },
-                                      true));
+                                      true,
+                                      options->pace));
             for (robotik::Check const& check : report.runs.back().checks)
             {
                 std::cout << '[' << robotik::toString(check.verdict) << "] "

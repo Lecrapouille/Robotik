@@ -10,9 +10,9 @@
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
-#include "RobotIK/Task/Perception/Detector.hpp"
-#include "RobotIK/Task/Perception/Localization.hpp"
-#include "RobotIK/Task/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Perception/Detector.hpp"
+#include "RobotIK/Autonomy/Perception/Localization.hpp"
+#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -131,7 +131,7 @@ TEST(Camera, SamplesAtItsFrequencyFromItsSource)
     compages::world::World world;
     robotik::RobotRuntime robot(
         world, assetFile("robotik.robots.simple_revolute_robot"));
-    robotik::CameraConfig config;
+    robotik::CameraDesc config;
     config.frequency = 10.0;
     config.mount = downward();
     auto& camera = robot.addSensor<robotik::Camera>("camera", config);

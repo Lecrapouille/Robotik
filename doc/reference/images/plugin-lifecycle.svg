@@ -48,7 +48,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M140 500 L140 520" class="arrow"/>
 <rect x="32" y="520" width="836" height="56" rx="10" class="yours"/>
 <text x="52" y="554">loop</text>
-<text x="250" y="554" class="small">RoboticCell::step → act, simulate, observe → Plugin::update(dt)</text>
+<text x="250" y="554" class="small">Mission::step → act, simulate, observe → Plugin::update(dt)</text>
 <path d="M140 576 L140 596" class="arrow"/>
 <rect x="32" y="596" width="836" height="56" rx="10" class="box"/>
 <text x="52" y="630">stop</text>

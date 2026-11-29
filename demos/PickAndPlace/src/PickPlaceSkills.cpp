@@ -8,9 +8,9 @@
 #include "PickPlaceSkills.hpp"
 
 #include "RobotIK/Robot/Components/Objects.hpp"
-#include "RobotIK/Task/Grasp/ContainerBounds.hpp"
-#include "RobotIK/Task/Perception/WorldModel.hpp"
-#include "RobotIK/Task/RobotContext.hpp"
+#include "RobotIK/Cell/Grasp/ContainerBounds.hpp"
+#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/RobotContext.hpp"
 
 #include "RobotIK/Common/Math.hpp"
 

@@ -8,8 +8,8 @@
 #pragma once
 
 #include "RobotIK/Robot/Joints.hpp"
-#include "RobotIK/Task/ScenarioLogic.hpp"
-#include "RobotIK/Task/Skills/Skill.hpp"
+#include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Autonomy/Skills/Skill.hpp"
 
 // ****************************************************************************
 /// Lesson 4: a skill. It swings the base joint left, right, left,
@@ -47,6 +47,6 @@ class SkillsLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::RoboticCell& p_cell,
+    void setup(robotik::Mission& p_mission,
                robotik::SceneView* p_view) override;
 };

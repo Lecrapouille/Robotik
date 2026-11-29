@@ -26,10 +26,11 @@
 /// Loads the obstacle-avoidance scenario of the fly.
 static FlyScenario flyScenario()
 {
-    return FlyScenario::from(robotik::loadScenario(
+    robotik::Scenario const loaded = robotik::require(robotik::loadScenario(
         repoFile(
             "demos/FlyBrain/scenarios/fly_obstacle_avoidance.scenario.yaml"),
-        testAssets()).take());
+        testAssets()));
+    return FlyScenario::from(loaded.cell, loaded.mission);
 }
 
 /// Runs one brain until the horizon and keeps the last snapshot.

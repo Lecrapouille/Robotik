@@ -102,7 +102,7 @@ static void header(App& p_app)
     ImGui::SameLine();
     ImGui::TextDisabled("%zu joints", robot.getJoints().size());
     ImGui::SetItemTooltip(
-        "%s", robotik::firstRobot(scenario.world).model_ref.c_str());
+        "%s", robotik::firstRobot(scenario.cell).model_ref.c_str());
 
     // Who moves the robot: the mission, or the operator.
     bool const rl = p_app.owns_clock;
@@ -115,8 +115,8 @@ static void header(App& p_app)
     if (ImGui::Button("Mission drives") && manual)
     {
         p_app.teach.manual = false;
-        p_app.simulation->cell().suspend(false);
-        p_app.teach.pendant.stop(robot);
+        p_app.simulation->mission().suspend(false);
+        p_app.teach.player.stop(robot);
     }
     ImGui::PopStyleColor();
     ImGui::SameLine(0.0F, 0.0F);

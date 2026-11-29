@@ -106,7 +106,7 @@ A skill reads the base pose of its robot with `robot.getBase()`. On a real robot
 
 | Base | Read by | Written by |
 |------|---------|------------|
-| Estimated: `Robot::getBase()`, `getWorldPose`, `requireWorldPose` | skills, observers, the scenario logic when it decides | the cell (`truth`) or the plugin (`RobotRuntime::estimateBase`) |
+| Estimated: `Robot::getBase()`, `getWorldPose`, `requireWorldPose` | skills, observers, the scenario logic when it decides | the runtime (`truth`) or the plugin (`RobotRuntime::estimateBase`) |
 | True: `RobotRuntime::getTrueBase()`, `getTrueWorldPose`, `requireTrueWorldPose` | sensors, rendering, grasp models, truth queries | the backend (`RobotRuntime::measureBase`) |
 
 ```yaml
@@ -252,12 +252,29 @@ trajectory:
     - { position: [0.06, 0.08, 0.16], rpy: [1.5707963267948966, 0.0, -1.5707963267948966] }
 ```
 
-| Type | Points |
-|------|--------|
-| `cartesian` | Poses of the tool working point, in `frame` (an entity, or `entity.link`; the world if empty) |
-| `joint` | Joint configurations, for the joints listed in `joints` |
+A point is a waypoint: a target, with a name and a duration if you want. [Waypoints and trajectories](../concepts/08-waypoints-and-trajectories.md) explains the two kinds.
 
-In C++, `RoboticCell::requireWaypoints("red")` returns a cartesian trajectory in the robot base frame. Its frame is placed where the **world file** describes it: if the easel slides during the run, the robot does not know.
+| Key | Role |
+|-----|------|
+| `type` | `cartesian` (default): poses of a link. `joint`: values of joints |
+| `frame` | Cartesian: frame of the poses. An entity, `entity.link`, a robot id for its base; the world if empty |
+| `tool_frame` | Cartesian: the link that goes to the poses; the work frame of the robot if empty |
+| `path` | Cartesian: `joint` (default), the joints move on a smooth move; `linear`, the link follows the straight line |
+| `orientation` | Cartesian: the orientation of a point that gives only a position |
+| `joints` | Joint: the names of the values of a list point |
+| `duration` | Default duration of every point, in seconds. Without it, the player computes it from the speed limits |
+| `points` | The waypoints, in order (see below) |
+
+| Point | Form |
+|-------|------|
+| cartesian, short | `[x, y, z]`: a position, with `orientation` |
+| cartesian, map | `{ label, position, rpy` or `quaternion: [w, x, y, z], duration, seed: { joint3: 1.2 } }`; `seed` is the posture where the IK starts |
+| joint, short | `[v1, v2]`: one value per name of `joints` |
+| joint, map | `{ label, duration, posture: { joint1: 0.5 } }`: a joint not named keeps its value of the point before |
+
+A joint value is in radians for a joint that turns and in metres for one that slides. The URDF of the robots and tools of the world says which, so every joint name must be a joint of the world. The **Save** button of the Teach Pendant panel writes a file in the map form.
+
+In C++, `Mission::requireTrajectory("red")` returns the `Trajectory`. The poses of a cartesian one are moved into the robot base frame. Its frame is placed where the **world file** describes it: if the easel slides during the run, the robot does not know.
 
 ## 💻 From C++
 

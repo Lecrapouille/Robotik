@@ -20,58 +20,58 @@
 #include <vector>
 
 /// Display name of an entity type.
-static char const* typeOf(robotik::EntitySpec::Type p_type)
+static char const* typeOf(robotik::EntityDesc::Type p_type)
 {
     switch (p_type)
     {
-        case robotik::EntitySpec::Type::Robot:
+        case robotik::EntityDesc::Type::Robot:
             return "robot";
-        case robotik::EntitySpec::Type::Tool:
+        case robotik::EntityDesc::Type::Tool:
             return "tool";
-        case robotik::EntitySpec::Type::Body:
+        case robotik::EntityDesc::Type::Body:
             return "body";
-        case robotik::EntitySpec::Type::Prop:
+        case robotik::EntityDesc::Type::Prop:
             return "prop";
-        case robotik::EntitySpec::Type::Actor:
+        case robotik::EntityDesc::Type::Actor:
             return "actor";
     }
     return "";
 }
 
 /// Display name of a sensor type.
-static char const* typeOf(robotik::SensorSpec::Type p_type)
+static char const* typeOf(robotik::SensorDesc::Type p_type)
 {
     switch (p_type)
     {
-        case robotik::SensorSpec::Type::Camera:
+        case robotik::SensorDesc::Type::Camera:
             return "camera";
-        case robotik::SensorSpec::Type::Imu:
+        case robotik::SensorDesc::Type::Imu:
             return "imu";
-        case robotik::SensorSpec::Type::Range:
+        case robotik::SensorDesc::Type::Range:
             return "range";
-        case robotik::SensorSpec::Type::ForceTorque:
+        case robotik::SensorDesc::Type::ForceTorque:
             return "force/torque";
     }
     return "";
 }
 
 /// Display name of an actuator type.
-static char const* typeOf(robotik::ActuatorSpec::Type p_type)
+static char const* typeOf(robotik::ActuatorDesc::Type p_type)
 {
     switch (p_type)
     {
-        case robotik::ActuatorSpec::Type::JointGroup:
+        case robotik::ActuatorDesc::Type::JointGroup:
             return "joint group";
-        case robotik::ActuatorSpec::Type::Motor:
+        case robotik::ActuatorDesc::Type::Motor:
             return "motor";
-        case robotik::ActuatorSpec::Type::Vacuum:
+        case robotik::ActuatorDesc::Type::Vacuum:
             return "vacuum";
     }
     return "";
 }
 
 /// Id of the entity this one is attached to, without the link.
-static std::string parentOf(robotik::EntitySpec const& p_entity)
+static std::string parentOf(robotik::EntityDesc const& p_entity)
 {
     if (!p_entity.attach)
     {
@@ -83,15 +83,15 @@ static std::string parentOf(robotik::EntitySpec const& p_entity)
 
 /// Forward declaration: one entity and the devices hanging from it.
 static void entityRow(App& p_app,
-                      robotik::WorldDescription const& p_world,
-                      robotik::EntitySpec const& p_entity);
+                      robotik::CellDesc const& p_world,
+                      robotik::EntityDesc const& p_entity);
 
 /// Rows of the entities attached to this parent.
 static void children(App& p_app,
-                     robotik::WorldDescription const& p_world,
+                     robotik::CellDesc const& p_world,
                      std::string const& p_parent)
 {
-    for (robotik::EntitySpec const& entity : p_world.entities)
+    for (robotik::EntityDesc const& entity : p_world.entities)
     {
         if (parentOf(entity) == p_parent && entity.id != p_parent)
         {
@@ -106,7 +106,7 @@ static void children(App& p_app,
 static void
 physicsCell(App const& p_app, std::string const& p_id, char const* p_engine)
 {
-    robotik::PhysicsSpec const& physics = p_app.simulation->scenario().physics;
+    robotik::PhysicsSpec const& physics = p_app.simulation->scenario().cell.physics;
     bool const own = physics.overrides.contains(p_id);
     char const* const level = robotik::toString(fidelityOf(physics, p_id));
     if (own)
@@ -130,26 +130,26 @@ physicsCell(App const& p_app, std::string const& p_id, char const* p_engine)
 /// What the physics backend makes of an entity, read from the description
 /// like the cell does when it builds the physics.
 static char const* engineOf(App const& p_app,
-                            robotik::EntitySpec const& p_entity)
+                            robotik::EntityDesc const& p_entity)
 {
     switch (p_entity.type)
     {
-        case robotik::EntitySpec::Type::Robot:
+        case robotik::EntityDesc::Type::Robot:
             return "joints";
-        case robotik::EntitySpec::Type::Tool:
+        case robotik::EntityDesc::Type::Tool:
             return "on the flange";
-        case robotik::EntitySpec::Type::Body:
-            return p_entity.physics == robotik::EntitySpec::Physics::Free
+        case robotik::EntityDesc::Type::Body:
+            return p_entity.physics == robotik::EntityDesc::Physics::Free
                        ? "free body"
                        : "fixed";
-        case robotik::EntitySpec::Type::Actor:
+        case robotik::EntityDesc::Type::Actor:
             return "moved by the story";
-        case robotik::EntitySpec::Type::Prop:
+        case robotik::EntityDesc::Type::Prop:
             if (!p_app.simulation->cell().rigidProp(p_entity))
             {
                 return "moved by the grasp";
             }
-            return p_entity.shape->type == robotik::ShapeSpec::Type::Box
+            return p_entity.shape->type == robotik::ShapeDesc::Type::Box
                        ? "free body"
                        : "static walls";
     }
@@ -175,13 +175,13 @@ static void leaf(char const* p_name, char const* p_type, char const* p_detail)
 
 /// One entity row and the sensors, actuators and children under it.
 static void entityRow(App& p_app,
-                      robotik::WorldDescription const& p_world,
-                      robotik::EntitySpec const& p_entity)
+                      robotik::CellDesc const& p_world,
+                      robotik::EntityDesc const& p_entity)
 {
     robotik::Simulation const& simulation = *p_app.simulation;
     bool has_children =
         !p_entity.sensors.empty() || !p_entity.actuators.empty();
-    for (robotik::EntitySpec const& other : p_world.entities)
+    for (robotik::EntityDesc const& other : p_world.entities)
     {
         has_children = has_children || (parentOf(other) == p_entity.id &&
                                         other.id != p_entity.id);
@@ -214,7 +214,7 @@ static void entityRow(App& p_app,
                            ImVec2(10.0F, 10.0F));
         ImGui::SameLine();
         ImGui::Text("%s %.2fx%.2fx%.2f m",
-                    p_entity.shape->type == robotik::ShapeSpec::Type::Container
+                    p_entity.shape->type == robotik::ShapeDesc::Type::Container
                         ? "container"
                         : "box",
                     size.x,
@@ -224,7 +224,7 @@ static void entityRow(App& p_app,
     ImGui::TableNextColumn();
     physicsCell(p_app, p_entity.id, engineOf(p_app, p_entity));
     ImGui::TableNextColumn();
-    if (p_entity.type != robotik::EntitySpec::Type::Robot)
+    if (p_entity.type != robotik::EntityDesc::Type::Robot)
     {
         try
         {
@@ -234,7 +234,7 @@ static void entityRow(App& p_app,
         }
         catch (std::exception const&)
         {
-            ImGui::TextDisabled(p_entity.type == robotik::EntitySpec::Type::Tool
+            ImGui::TextDisabled(p_entity.type == robotik::EntityDesc::Type::Tool
                                     ? "stored"
                                     : "-");
         }
@@ -243,20 +243,20 @@ static void entityRow(App& p_app,
     {
         return;
     }
-    for (robotik::SensorSpec const& sensor : p_entity.sensors)
+    for (robotik::SensorDesc const& sensor : p_entity.sensors)
     {
         leaf(sensor.name.c_str(), "sensor", typeOf(sensor.type));
     }
-    for (robotik::ActuatorSpec const& actuator : p_entity.actuators)
+    for (robotik::ActuatorDesc const& actuator : p_entity.actuators)
     {
         leaf(actuator.name.c_str(), "actuator", typeOf(actuator.type));
-        if (actuator.type == robotik::ActuatorSpec::Type::Vacuum)
+        if (actuator.type == robotik::ActuatorDesc::Type::Vacuum)
         {
             // The level of a gripper says how it holds: the cell welds the
             // object at rigid, moves it with the tool at abstract.
             ImGui::TableSetColumnIndex(3);
             bool const rigid =
-                fidelityOf(p_app.simulation->scenario().physics,
+                fidelityOf(p_app.simulation->scenario().cell.physics,
                            actuator.name) != robotik::PhysicsFidelity::Abstract;
             physicsCell(p_app, actuator.name, rigid ? "welds" : "carries");
         }
@@ -296,8 +296,8 @@ void worldView(App& p_app)
         emptyState("No scenario loaded.");
         return;
     }
-    robotik::WorldDescription const& world = p_app.simulation->scenario().world;
-    robotik::PhysicsSpec const& physics = p_app.simulation->scenario().physics;
+    robotik::CellDesc const& world = p_app.simulation->scenario().cell;
+    robotik::PhysicsSpec const& physics = p_app.simulation->scenario().cell.physics;
     ImGui::TextDisabled("%s  ·  %zu entities  ·  %s  ·  physics %s, %zu "
                         "override%s",
                         world.id.c_str(),
@@ -335,7 +335,7 @@ void worldView(App& p_app)
         ImGui::TableSetupColumn(
             "Position (m)", ImGuiTableColumnFlags_WidthStretch, 1.3F);
         ImGui::TableHeadersRow();
-        for (robotik::EntitySpec const& entity : world.entities)
+        for (robotik::EntityDesc const& entity : world.entities)
         {
             std::string const parent = parentOf(entity);
             if (parent.empty() || robotik::findEntity(world, parent) == nullptr)
@@ -434,7 +434,7 @@ static ShownFile shownIn(App const& p_app, FileTab p_tab)
         case FileTab::Tree:
             if (p_app.simulation)
             {
-                return { p_app.simulation->scenario().controller.behavior_tree,
+                return { p_app.simulation->scenario().mission.controller.behavior_tree,
                          p_app.tree_text };
             }
             return {};
@@ -454,7 +454,7 @@ static void plannerTab(App& p_app)
     ShownFile& chosen =
         p_app.ui.shown_files[static_cast<std::size_t>(FileTab::Planner)];
     bool const plans =
-        p_app.simulation && p_app.simulation->cell().planner() != nullptr;
+        p_app.simulation && p_app.simulation->mission().planner() != nullptr;
     ImGuiTabItemFlags flags = 0;
     if (p_app.ui.select_tab == FileTab::Planner)
     {
@@ -677,8 +677,8 @@ void showFile(App& p_app, std::filesystem::path const& p_path)
     }
     // The domain of the running planner: the Planner tab shows it with the
     // problems and plans made from it.
-    if (p_app.simulation && p_app.simulation->cell().planner() != nullptr &&
-        same(p_app.simulation->cell().planner()->spec().domain, p_path))
+    if (p_app.simulation && p_app.simulation->mission().planner() != nullptr &&
+        same(p_app.simulation->mission().planner()->spec().domain, p_path))
     {
         p_app.ui.shown_files[static_cast<std::size_t>(FileTab::Planner)] = {};
         showView(p_app, FileTab::Planner, true);

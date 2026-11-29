@@ -39,6 +39,7 @@
 #include "Compages/World/Kinematics/Joint.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Hal/JointTypes.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 
 #include <cstdint>
@@ -52,39 +53,6 @@
 
 namespace robotik
 {
-
-/// Index of a joint in its @ref JointSet (untyped).
-using JointId = std::uint16_t;
-/// No joint (e.g. not found).
-inline constexpr JointId NO_JOINT = 0xFFFFU;
-
-// ****************************************************************************
-/// Kind of a joint, read from the URDF.
-// ****************************************************************************
-enum class JointType : std::uint8_t
-{
-    /// Revolute with position limits (an arm joint).
-    Revolute,
-    /// Revolute without position limits (wheels).
-    Continuous,
-    /// Sliding joint (a linear axis, a gripper finger).
-    Prismatic,
-};
-
-// ****************************************************************************
-/// How the command of a joint is interpreted.
-///
-/// The mode is set by the command: @ref JointSet::moveTo selects
-/// @c Position, @ref JointSet::spin @c Velocity, @ref JointSet::push
-/// @c Effort, @ref JointSet::release @c Disabled.
-// ****************************************************************************
-enum class JointMode : std::uint8_t
-{
-    Disabled, ///< No effort: the joint is free.
-    Position, ///< PD loop toward a rate-limited reference.
-    Velocity, ///< Proportional velocity loop.
-    Effort,   ///< Raw effort, clamped to the limit.
-};
 
 // ****************************************************************************
 /// Units of a joint, from its position unit (same unit triplets as the
@@ -164,39 +132,6 @@ template <class Position>
 using RevoluteLimits = JointLimits<Radians>;
 /// Limits of a prismatic joint.
 using PrismaticLimits = JointLimits<Length>;
-
-// ****************************************************************************
-/// Typed handle on a joint: the unit is part of the type, so a revolute
-/// joint cannot be given meters by mistake.
-///
-/// @code
-/// robotik::Revolute const elbow = joints.requireRevolute("joint3");
-/// if (elbow)
-///     joints.moveTo(elbow, Radians(0.8)); // joints.moveTo(elbow, Length(1))
-///     does not compile
-/// @endcode
-///
-/// @tparam Position @c Radians or @c Length.
-// ****************************************************************************
-template <class Position>
-struct JointHandle
-{
-    /// Index in the @ref JointSet, or @ref NO_JOINT.
-    JointId id = NO_JOINT;
-
-    // ------------------------------------------------------------------------
-    /// @return True when the handle names a joint.
-    // ------------------------------------------------------------------------
-    [[nodiscard]] explicit operator bool() const
-    {
-        return id != NO_JOINT;
-    }
-};
-
-/// Revolute or continuous joint (rad, rad/s, N.m).
-using Revolute = JointHandle<Radians>;
-/// Prismatic joint (m, m/s, N).
-using Prismatic = JointHandle<Length>;
 
 // ****************************************************************************
 /// Low-level loop tuning (SI, per unit of the joint).

@@ -10,16 +10,26 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Task/StandaloneCell.hpp"
+#include "RobotIK/Mission/StandaloneMission.hpp"
 
 #include <string>
 #include <type_traits>
 #include <utility>
 
-// A const cell commands nothing: what observe() gets is read only.
+// A const mission commands nothing: what observe() gets is read only.
 static_assert(
     std::is_const_v<std::remove_reference_t<
-        decltype(std::declval<robotik::RoboticCell const&>().skills())>>);
+        decltype(std::declval<robotik::Mission const&>().skills())>>);
+static_assert(
+    std::is_const_v<std::remove_reference_t<
+        decltype(std::declval<robotik::Mission const&>().cell())>>);
+// What simulate() gets is the world only: no skill, no belief.
+template <typename T>
+concept HasSkills = requires(T& p_value) { p_value.skills(); };
+template <typename T>
+concept HasBeliefs = requires(T& p_value) { p_value.worldModel(); };
+static_assert(!HasSkills<robotik::RoboticCell>);
+static_assert(!HasBeliefs<robotik::RoboticCell>);
 static_assert(
     std::is_const_v<std::remove_reference_t<
         decltype(std::declval<robotik::RoboticCell const&>().robot())>>);
@@ -52,10 +62,10 @@ public:
         calls += "s";
     }
 
-    void observe(robotik::RoboticCell const& p_cell, robotik::Seconds) override
+    void observe(robotik::Mission const& p_mission, robotik::Seconds) override
     {
         calls += "o";
-        last_observe = p_cell.time();
+        last_observe = p_mission.time();
     }
 
     [[nodiscard]] robotik::Status
@@ -73,19 +83,19 @@ public:
 
 TEST(LogicSides, ActThenSimulateThenObserveAtTheSameTime)
 {
-    robotik::EntitySpec arm;
+    robotik::EntityDesc arm;
     arm.id = "arm";
-    arm.type = robotik::EntitySpec::Type::Robot;
+    arm.type = robotik::EntityDesc::Type::Robot;
     arm.model = repoFile("data/packs/robotik.robots/robot_6axis.urdf");
-    robotik::RoboticCellDescription description;
-    description.world.entities = { arm };
+    robotik::CellDesc description;
+    description.entities = { arm };
 
     SidesLogic logic;
-    auto opened = robotik::StandaloneCell::open(std::move(description), &logic);
+    auto opened = robotik::StandaloneMission::open(std::move(description), {}, &logic);
     ASSERT_TRUE(opened) << opened.error();
-    robotik::RoboticCell& cell = opened.value().cell();
+    robotik::Mission& mission = opened.value().mission();
 
-    EXPECT_EQ(cell.run(robotik::Seconds(1.0)), robotik::Status::SUCCESS);
+    EXPECT_EQ(mission.run(robotik::Seconds(1.0)), robotik::Status::SUCCESS);
     EXPECT_EQ(logic.calls, "asoasoaso")
         << "one act, simulate, observe per step";
     EXPECT_EQ(logic.last_act, logic.last_observe)

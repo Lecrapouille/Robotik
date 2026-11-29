@@ -60,7 +60,7 @@ hit(Box const& p_box, Vector3 const& p_origin, Vector3 const& p_dir)
     return near;
 }
 
-RangeScanner::RangeScanner(std::string p_name, RangeScannerConfig p_config)
+RangeScanner::RangeScanner(std::string p_name, RangeScannerDesc p_config)
     : Sensor(std::move(p_name), p_config.frequency),
       m_config(std::move(p_config))
 {
@@ -128,7 +128,7 @@ bool RangeScanner::sample(RobotRuntime const& p_robot, Seconds p_now)
         });
 
     PhysicsWorld const* physics = p_robot.getPhysics();
-    RangeScan scan;
+    RangeScanReading scan;
     scan.ranges.resize(m_config.beams);
     for (std::uint32_t i = 0; i < m_config.beams; ++i)
     {

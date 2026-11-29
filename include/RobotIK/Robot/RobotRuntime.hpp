@@ -27,8 +27,8 @@
 ///   @ref robotik::StandaloneRobot::open for a @c Result).
 #pragma once
 
-#include "RobotIK/Robot/Backends/PhysicsWorld.hpp"
-#include "RobotIK/Robot/Backends/RobotBackend.hpp"
+#include "RobotIK/Hal/PhysicsWorld.hpp"
+#include "RobotIK/Hal/RobotBackend.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/SceneView.hpp"
 
@@ -36,6 +36,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -507,6 +508,10 @@ private:
     // -------------------------------------------------------------------------
     void checkHealth();
 
+    /// After a backend call: applies the base the backend measured, if any
+    /// (the localization decides what the skills read).
+    void takeMeasuredBase();
+
 private:
 
     /// ECS world holding the entities.
@@ -538,6 +543,10 @@ private:
     Seconds m_time{};
     /// Where the estimated base comes from.
     LocalizationFidelity m_localization = LocalizationFidelity::Truth;
+
+    /// What the backend sees of this robot: a view on the arrays of the
+    /// joints and on the true base (see @ref RobotIo), made by @ref connect.
+    std::optional<RobotIo> m_io;
 };
 
 } // namespace robotik

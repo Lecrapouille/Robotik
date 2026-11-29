@@ -263,11 +263,11 @@ Measured `sizeof` values on this build, excluding heap allocations:
 | Type | Bytes | Storage issue to investigate |
 |------|-------|------------------------------|
 | `Sensor` | 72 | Timing and name share the base object |
-| `Imu` / `ImuConfig` / `ImuReading` | 616 / 184 / 136 | Each device also owns a latency queue |
-| `RangeScanner` / `RangeScan` | 472 / 104 | Range samples allocate a vector |
+| `Imu` / `ImuDesc` / `ImuReading` | 616 / 184 / 136 | Each device also owns a latency queue |
+| `RangeScanner` / `RangeScanReading` | 472 / 104 | Range samples allocate a vector |
 | `WorldObject` | 104 | Names share each record with numeric beliefs |
 | `ConditionNode` | 136 | Strings, callback and child vector in every node |
-| `SkillDescription` | 120 | Configuration separate from scheduler state already |
+| `SkillSpec` | 120 | Configuration separate from scheduler state already |
 | `ecs::Shape` | 80 | Names and rendering colour travel with geometry |
 | `Random` | 8 | Compact state; keep this design |
 
@@ -381,14 +381,14 @@ plugins or hosts. Their direct consumers are core sources and internal tests:
 |--------|----------------------|-----------|
 | `Common/File.hpp` | `src/RobotIK/Common/File.hpp` | Update four core source includes |
 | `Common/SExpression.hpp` | `src/RobotIK/Common/SExpression.hpp` | Update core parsers and its internal tests |
-| `Task/Grasp/GraspModel.hpp` | `src/RobotIK/Task/Grasp/GraspModel.hpp` | Keep the forward declaration and out-of-line cell destructor |
+| `Task/Grasp/GraspModel.hpp` | `src/RobotIK/Cell/Grasp/GraspModel.hpp` | Keep the forward declaration and out-of-line cell destructor |
 
 The following headers need consumer changes or a split before moving:
 
 | Header | Target status | Dependency to remove first |
 |--------|---------------|----------------------------|
 | `Robot/Kinematics.hpp` | Private implementation | Replace public `Robot::getKinematics()` with robot-level frame/axis queries; migrate TeachPanel, TeachPendant and Camera; retain public `IkGoal` data separately |
-| `Robot/Backends/MujocoBackend.hpp` | Private concrete implementation | Extract physics options and rotor specifications used by Walk/Duck; provide session construction through data; retain `RobotBackend` for custom drivers |
+| `Backends/Mujoco/MujocoBackend.hpp` | Private concrete implementation | Extract physics options and rotor specifications used by Walk/Duck; provide session construction through data; retain `RobotBackend` for custom drivers |
 | `Robot/Components/Queries.hpp` | Private lookup helper | Replace PickPlaceSkills' ECS lookup with belief access; keep privileged lookups inside the core |
 | `Robot/Components/Objects.hpp` | Split, then private ECS components | Migrate ArmSkills/PickPlaceSkills to beliefs; expose render shape data for SceneView without publishing physics markers; migrate Fly rendering and simulator inspectors |
 | `Robot/Components/Robots.hpp` | Private components | Share privately between joint publication and TeachPanel; keep public sensor readings in `Measurements.hpp` |
@@ -453,7 +453,7 @@ Simulation and run reports. Reduce their transitive includes separately.
 - [x] Keep `openRobot` and `openRoboticCell`; hide their worlds behind safe
       ownership. Public unique_ptr members currently let callers break lifetime
       invariants. Review move assignment as well as destruction order.
-      Done 2026-11-28: `StandaloneRobot` and `StandaloneCell` keep the
+      Done 2026-11-28: `StandaloneRobot` and `StandaloneCell` (now `StandaloneMission`) keep the
       world and the robot (cell) private, move without assignment;
       `RobotOptions` became `StandaloneRobot::Setup { tool, home,
       std::optional<MujocoOptions> physics }`.
@@ -472,7 +472,7 @@ Simulation and run reports. Reduce their transitive includes separately.
       Done 2026-11-28: `ToolMount { urdf, flange, mount }` read by the
       kinematics, the runtime and `MujocoBackend::loadRobot`; the cell fills
       it from `attach:` (`toolMountOf`). Also: `SimulationEnvironment` holds a
-      `StandaloneCell`, `TestTeachPendant` builds its arm with
+      `StandaloneCell` (now `StandaloneMission`), `TestTeachPendant` builds its arm with
       `StandaloneRobot::open`.
 - [ ] Remove Painter-specific openCanvas/ink operations from SceneView once a
       generic dynamic-texture extension serves their consumers. Remove vacuum
@@ -586,9 +586,8 @@ nor reach an entity.
 
 ### 21. Names and ownership in the other layers — P2
 
-- [ ] 21.1 `struct Scenario : RoboticCellDescription`: inheritance of data.
-      A scenario has a cell and a verdict: `Scenario { RoboticCellDescription
-      cell; ... }`.
+- [x] 21.1 `struct Scenario : RoboticCellDescription`: inheritance of data.
+      Now `Scenario { CellDesc cell; MissionSpec mission; verdict }` (task 23).
 - [ ] 21.2 `PlanExecutor` prepares, compiles and runs plans, and carries the
       state of two planning methods. First extract the domain and problem
       preparation (read, check, build the PDDL problem); then move the PA-BT
@@ -605,7 +604,8 @@ nor reach an entity.
       side `Host` and the host side `PluginHost` are two names for one
       thing. Rename what task 19 keeps public; what it makes private can
       wait.
-- [ ] 21.5 `Task/Scheduler.hpp` holds `SkillScheduler`: rename the file.
+- [x] 21.5 `Task/Scheduler.hpp` holds `SkillScheduler`: now
+      `Autonomy/SkillScheduler.hpp` (task 23).
 - [ ] 21.6 Simulator `UiState` mixes three lifetimes: the application
       (preferences, layout), the loaded package (open files, caches,
       experiment) and the episode (manual faults, run history). Split it in
@@ -622,6 +622,82 @@ nor reach an entity.
       `05-truth-and-belief.md` (sensors, WorldModel, who owns which state),
       `06-hosts-and-layout.md`. Update the links (AGENTS.md, skills,
       concepts README) and the rules of AGENTS.md; `make check-links`.
+
+### 23. Cell, Autonomy, Mission and a hardware abstraction layer (plan of 2026-11-28)
+
+`RoboticCell` did three jobs (the physical world of several robots, what
+decides, the mission) and `RoboticCellDescription` mixed what exists and
+what to do. The layers become a diamond:
+
+```text
+Common < Hal < Backends < Robot < { Cell | Autonomy } < Mission < Package
+```
+
+Naming rule: `Desc` = what exists and is built once (`EntityDesc`,
+`CellDesc`); `Spec` = what is asked (`MissionSpec`, `PlannerSpec`,
+`SkillSpec`); `Options` = settings of an engine; `Info` = what is read back.
+
+- [x] 23.1 `Hal/` (`RobotBackend`, `RobotIo`, `PhysicsWorld`, `JointTypes`,
+      `Measurements`, `ToolMount`, `Clock`, `Pacer`) and `Backends/Mujoco/`.
+      A backend sees a `RobotIo`, never `RobotRuntime`. `check_layers.py`
+      reads a graph of layers.
+- [x] 23.2 `Autonomy/` (Skills, Perception, Planning, Agents,
+      `SkillScheduler`, `RobotContext`, `Status`, `TreeTypes`; `PlannerSpec`
+      out of the description; `PlanExecutor` takes `PlanningEntity` instead
+      of the world), `Cell/Grasp`, `Common/Condition`, `Common/Metrics`,
+      `Robot/Trajectory`. Autonomy is compiled without `Cell/`, `Backends/`
+      and `Robot/RobotRuntime.hpp`.
+- [x] 23.3 Data types renamed by the rule (`EntitySpec` → `EntityDesc`,
+      `WorldDescription` → `CellDesc`, `CameraConfig` → `CameraDesc`,
+      `SkillDescription` → `SkillSpec`, `StoryDescription.hpp` →
+      `StorySpec.hpp`...).
+- [x] 23.4 `RoboticCellDescription` split in `Cell/CellDesc` (entities,
+      physics fidelity, assets) and `Task/MissionSpec`; `RoboticCell::getDesc`
+      and `getSpec` replace `description()`.
+- [x] 23.5 Split the class: `Cell/RoboticCell` (robots, objects, physics,
+      grasps, truth, world queries, clock; built in two steps: constructor,
+      then `connect()` after `ScenarioLogic::setup`) and `Mission/Mission`
+      (controller, scheduler, beliefs, perception fidelity, faults, story,
+      scenario logic; `skill_*`, `believed`, `belief_error` and story
+      queries; owns its cell: `cell()`). `Task/` became `Mission/`,
+      `StandaloneCell` became `StandaloneMission`, `Simulation` has
+      `mission()` and `cell()`. `ScenarioLogic`: `setup(Mission&)`,
+      `reset(Mission&)`, `act(RobotContext&)`, `simulate(RoboticCell&)`,
+      `observe(Mission const&)`, `measure(Mission const&)`; the RL parts take
+      a `Mission`. The 9 plugins, the simulator and the tests follow.
+      Limit: a query a plugin adds to the cell is not checked against the
+      names of the mission queries.
+- [x] 23.6 One clock: the cell owns a `SimulatedClock` (it follows the
+      physics) and `useClock` gives another one; `time()`, the contexts, the
+      faults, the beliefs, the trees and the planner read it
+      (`simulatedClock()` became `treeClock()`). The simulator paces its run
+      with `allowedTime(Pacer)`; headless stays as fast as possible.
+      `RobotIo` is a non-virtual view on the joint arrays (no adapter, no
+      virtual call per joint). Moves to `Mission` with 23.5.
+- [x] 23.6b `clock: plugin` (`owns_clock`) stays a flag: it says who steps
+      the simulation (the plugin, in `update`), not how fast; the host keeps
+      the pace (`Pacer`) and gives the allowed time as the `dt` of `update`
+      (documented in `plugin.md`, `PluginCatalog.hpp`). RobotIK-Headless
+      has `--real-time [factor]` (measured: `hello`, 2 s simulated, runs in
+      2.04 s, and in 0.52 s with factor 4).
+- [x] 23.7 Entry points, one per layer: `StandaloneRobot` (Robot;
+      `Setup::backend` builds another backend than MuJoCo), `StandaloneCell`
+      (Cell: robots and objects in one physics, no job), `StandaloneMission`
+      (Mission), `StandaloneSimulation` (Package).
+- [x] 23.8 Docs: `layers.svg` (the diamond, 7 layers), `simulation-step.svg`,
+      `rl-environment.svg`, `plugin-lifecycle.svg`, `task-skill-run.svg`;
+      architecture README, `01-decision-path.md` (one clock),
+      `03-robot-runtime.md` (HAL, `RobotIo`); tutorial 02 has four programs
+      (Robot, Cell, Mission, Package); API pages (`robotic-cell.md` split in
+      Mission and RoboticCell, `robot.md`, `scenario-logic.md`, index);
+      glossary (layers, Mission, cell, HAL, RobotIo, Clock, Pace,
+      Desc/Spec); root README layers; skills.
+- [ ] 23.9 Later: a loopback hardware backend (commands sent back as
+      measures, `SteadyClock`) and a `RobotIo` for real sensors.
+
+Acceptance at each step: `make`, `make check`, `make check-layers`,
+`make check-links`; every scenario headless with the same report (planner
+wall times excepted) as before the step.
 
 Order: 20.1 → 20.2 → 20.3 → 20.4 → 20.5 → 20.6 → 20.7 → 20.8 → 20.9 → 22; then 21 in any
 order (21.3 with task 19, 21.4 after task 19).

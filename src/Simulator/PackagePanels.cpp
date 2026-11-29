@@ -97,8 +97,8 @@ static bool usedByRun(App const& p_app,
     }
     if (p_app.simulation)
     {
-        for (robotik::EntitySpec const& entity :
-             p_app.simulation->scenario().world.entities)
+        for (robotik::EntityDesc const& entity :
+             p_app.simulation->scenario().cell.entities)
         {
             if (!entity.model.empty() && inside(p_pack.root, entity.model))
             {
@@ -144,18 +144,18 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
     {
         return;
     }
-    field("id", "%s", scenario.id.c_str());
-    field("world", "%s", scenario.world.id.c_str());
-    field("robot", "%s", robotik::firstRobot(scenario.world).model_ref.c_str());
+    field("id", "%s", scenario.mission.id.c_str());
+    field("world", "%s", scenario.cell.id.c_str());
+    field("robot", "%s", robotik::firstRobot(scenario.cell).model_ref.c_str());
     std::string const controller =
-        scenario.controller.planner
+        scenario.mission.controller.planner
             ? "PDDL planner, " +
-                  scenario.controller.planner->domain.filename().string()
-        : scenario.controller.behavior_tree.empty()
+                  scenario.mission.controller.planner->domain.filename().string()
+        : scenario.mission.controller.behavior_tree.empty()
             ? std::string("scenario logic (C++)")
-            : scenario.controller.behavior_tree.filename().string();
+            : scenario.mission.controller.behavior_tree.filename().string();
     field("controller", "%s", controller.c_str());
-    field("seed", "%llu", static_cast<unsigned long long>(scenario.seed));
+    field("seed", "%llu", static_cast<unsigned long long>(scenario.mission.seed));
     field("timeout", "%.0f s", scenario.timeout.value());
     if (!scenario.stop_when.empty())
     {
@@ -163,12 +163,12 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
     }
     field("faults",
           "%zu planned, %zu random",
-          scenario.faults.size(),
-          scenario.random_faults.size());
+          scenario.mission.faults.size(),
+          scenario.mission.random_faults.size());
     field("perception",
           "%s%s",
-          p_app.simulation->cell().perceptionSummary().c_str(),
-          p_app.simulation->cell().oracle()
+          p_app.simulation->mission().perceptionSummary().c_str(),
+          p_app.simulation->mission().oracle()
               ? " (the simulator gives the true poses)"
               : "");
     if (p_package != nullptr)
@@ -396,7 +396,7 @@ static std::vector<std::filesystem::path> loadedFiles(App const& p_app)
     add(p_app.world_path);
     if (p_app.simulation)
     {
-        add(p_app.simulation->scenario().controller.behavior_tree);
+        add(p_app.simulation->scenario().mission.controller.behavior_tree);
     }
     add(p_app.ui.experiment_path);
     return files;

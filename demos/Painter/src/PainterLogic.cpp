@@ -12,18 +12,19 @@
 
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Robot.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Robot/Trajectory.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-void PainterLogic::setup(robotik::RoboticCell& p_cell,
+void PainterLogic::setup(robotik::Mission& p_mission,
                          robotik::SceneView* p_view)
 {
     // The easel and the canvas are entities of painting_lab.world.yaml: the
     // simulation builds them. The scenario logic brings the gestures.
-    robotik::ResourceManager const& resources = p_cell.robot().getResources();
-    robotik::ActuatorSet const& actuators = p_cell.robot().getActuators();
+    robotik::ResourceManager const& resources = p_mission.cell().robot().getResources();
+    robotik::ActuatorSet const& actuators = p_mission.cell().robot().getActuators();
     std::vector<robotik::ResourceRequirement> arm;
     if (auto const* group = actuators.first<robotik::JointGroup>())
     {
@@ -31,25 +32,28 @@ void PainterLogic::setup(robotik::RoboticCell& p_cell,
     }
     auto describe = [&](std::string p_name)
     {
-        robotik::SkillDescription description;
+        robotik::SkillSpec description;
         description.name = std::move(p_name);
         description.resources = arm;
         description.priority = 100;
         return description;
     };
-    robotik::SkillScheduler& skills = p_cell.skills();
+    robotik::SkillScheduler& skills = p_mission.skills();
     skills.add<painter::DipSkill>(describe("dip"), m_stroke);
     // The strokes are trajectories of the scenario, drawn in the frame of the
     // easel the world file describes.
     painter::MarkSkill::Strokes strokes;
-    for (auto const& entry : p_cell.description().trajectories)
+    for (auto const& entry : p_mission.getSpec().trajectories)
     {
-        strokes.emplace(entry.first, p_cell.requireWaypoints(entry.first));
-        m_paths[entry.first] = p_cell.requireWaypoints(entry.first);
+        std::vector<robotik::Pose> const stroke =
+            robotik::toPoses(std::get<robotik::CartesianTrajectory>(
+                p_mission.requireTrajectory(entry.first)));
+        strokes.emplace(entry.first, stroke);
+        m_paths[entry.first] = stroke;
     }
     // How the brush follows a stroke, and the gains of the arm joints: a
     // scenario (or an experiment) tunes them in parameters.
-    robotik::ConfigNode const& parameters = p_cell.description().parameters;
+    robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
     painter::MarkSkill::Settings settings;
     settings.step =
         robotik::require(parameters.number("stroke_step", settings.step));
@@ -60,7 +64,7 @@ void PainterLogic::setup(robotik::RoboticCell& p_cell,
     robotik::ConfigNode const& gains = parameters.at("arm_gains");
     if (gains.isMap())
     {
-        robotik::JointSet& joints = p_cell.robot().getJoints();
+        robotik::JointSet& joints = p_mission.cell().robot().getJoints();
         for (robotik::JointId id = 0; id < joints.size(); ++id)
         {
             robotik::JointGains& gain = joints.gains(id);
@@ -71,16 +75,16 @@ void PainterLogic::setup(robotik::RoboticCell& p_cell,
         }
     }
     skills.add<painter::RinseSkill>(describe("rinse"), m_stroke);
-    painter::registerNodes(p_cell.factory(), skills);
+    painter::registerNodes(p_mission.factory(), skills);
     if (m_planner)
     {
-        registerPlanning(p_cell);
+        registerPlanning(p_mission);
     }
 
     m_view = p_view;
     if (p_view != nullptr)
     {
-        compages::world::Entity const canvas = p_cell.entity(painter::CANVAS);
+        compages::world::Entity const canvas = p_mission.cell().entity(painter::CANVAS);
         if (!canvas)
         {
             throw std::runtime_error(
@@ -90,7 +94,7 @@ void PainterLogic::setup(robotik::RoboticCell& p_cell,
     }
 }
 
-void PainterLogic::reset(robotik::RoboticCell& /*p_cell*/,
+void PainterLogic::reset(robotik::Mission& /*p_mission*/,
                          robotik::Seed /*p_seed*/)
 {
     m_stroke.brush.clear();
@@ -99,7 +103,7 @@ void PainterLogic::reset(robotik::RoboticCell& /*p_cell*/,
     m_inked = 0;
 }
 
-void PainterLogic::measure(robotik::RoboticCell const& /*p_cell*/,
+void PainterLogic::measure(robotik::Mission const& /*p_mission*/,
                            robotik::Metrics& p_metrics) const
 {
     p_metrics.set("painter.stroke_deviation", m_deviation);
@@ -108,11 +112,11 @@ void PainterLogic::measure(robotik::RoboticCell const& /*p_cell*/,
 
 // The robot cannot see the paint: what the planner knows of the brush and
 // the canvas is what the gestures did (Stroke::brush, Stroke::painted).
-void PainterLogic::registerPlanning(robotik::RoboticCell& p_cell)
+void PainterLogic::registerPlanning(robotik::Mission& p_mission)
 {
     using robotik::Args;
     using robotik::RobotContext;
-    robotik::PlanningDomain& domain = p_cell.planning();
+    robotik::PlanningDomain& domain = p_mission.planning();
     painter::Stroke const& stroke = m_stroke;
     domain.observe("clean",
                    [&stroke](RobotContext const&, Args) noexcept

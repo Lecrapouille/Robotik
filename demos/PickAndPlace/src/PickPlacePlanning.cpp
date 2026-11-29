@@ -9,9 +9,9 @@
 
 #include "PickPlaceSkills.hpp"
 
-#include "RobotIK/Task/Perception/WorldModel.hpp"
-#include "RobotIK/Task/Planning/PlanningDomain.hpp"
-#include "RobotIK/Task/RobotContext.hpp"
+#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
+#include "RobotIK/Autonomy/RobotContext.hpp"
 
 #include <cmath>
 

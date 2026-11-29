@@ -12,7 +12,7 @@
 /// brings them into the base frame of its own robot (@ref inBase).
 #pragma once
 
-#include "RobotIK/Task/Skills/MotionSkills.hpp"
+#include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 
 #include <string>
 

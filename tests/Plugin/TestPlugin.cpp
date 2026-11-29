@@ -150,9 +150,9 @@ TEST(Scenario, ModelIdResolvesThroughTheAssetPacks)
 {
     robotik::Scenario const scenario = robotik::loadScenario(
         repo("doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml"), testAssets()).take();
-    EXPECT_EQ(scenario.id, "hello");
-    EXPECT_EQ(robotik::firstRobot(scenario.world).model.filename(), "robot_6axis.urdf");
-    EXPECT_TRUE(std::filesystem::exists(robotik::firstRobot(scenario.world).model));
+    EXPECT_EQ(scenario.mission.id, "hello");
+    EXPECT_EQ(robotik::firstRobot(scenario.cell).model.filename(), "robot_6axis.urdf");
+    EXPECT_TRUE(std::filesystem::exists(robotik::firstRobot(scenario.cell).model));
 }
 
 TEST(PluginCatalog, ReadsTheResourcesAndHostSections)
@@ -396,7 +396,7 @@ static bool runDualArm(std::string const& p_scenario,
     }
     p_time = simulation.time().value();
     p_overlap =
-        simulation.cell().requireQuery("dual_arm.overlap").value_or(-1.0);
+        simulation.mission().requireQuery("dual_arm.overlap").value_or(-1.0);
     return true;
 }
 

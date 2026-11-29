@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "RobotIK/Task/ScenarioLogic.hpp"
+#include "RobotIK/Mission/ScenarioLogic.hpp"
 
 class ColorDetector;
 
@@ -24,7 +24,7 @@ public:
     {
     }
 
-    void setup(robotik::RoboticCell& p_cell,
+    void setup(robotik::Mission& p_mission,
                robotik::SceneView* p_view) override;
 
     [[nodiscard]] ColorDetector* detector() const

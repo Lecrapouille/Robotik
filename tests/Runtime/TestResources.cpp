@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Task/Faults.hpp"
+#include "RobotIK/Mission/Faults.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 
 using robotik::Access;

@@ -27,7 +27,7 @@ namespace robotik::ecs
 {
 
 /// Wall thickness in metres for @ref Shape::Type::CONTAINER (rendering, @ref
-/// RobotIK/Task/Grasp/ContainerBounds.hpp).
+/// RobotIK/Cell/Grasp/ContainerBounds.hpp).
 inline constexpr double CONTAINER_WALL_M = 0.005;
 
 // ****************************************************************************

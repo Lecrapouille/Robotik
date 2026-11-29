@@ -13,3 +13,4 @@ The pages are numbered in reading order. Each page uses the words of the pages b
 5. [The PDDL planner](05-pddl-planner.md): a goal instead of a behavior tree, how a plan runs, and its limits.
 6. [Architecture](architecture/README.md): the layers, one step of the simulation, the robot and what runs it, resources, truth and beliefs, hosts and plugins. Six short pages for people who change RobotIK itself.
 7. [The teach pendant](07-teach-pendant.md): move a robot by hand, save positions (waypoints) and replay them with a smooth move.
+8. [Waypoints and trajectories](08-waypoints-and-trajectories.md): the two kinds of target (joint values or a pose), how a trajectory is replayed, and how a taught motion goes into a scenario.

@@ -37,7 +37,7 @@ A skill has one run at a time. A second request waits in a queue, in the order o
 
 ![A requested skill is Waiting, then Running, then Succeeded, Failed, or Stopping then Cancelled; a preempted skill that may wait goes back to Waiting.](../images/skill-states.svg)
 
-A cancelled or preempted skill does not give its resources back at once: its arm may still move. The scheduler calls `Skill::cancel`, then `Skill::stopping` at each update. The run stays `Stopping`, with its resources, until `stopping` answers something other than `RUNNING`, or until `SkillDescription::stop_timeout`. A forced stop is marked in the trace. The default `stopping` ends at once, so a skill that does not need this phase does not change.
+A cancelled or preempted skill does not give its resources back at once: its arm may still move. The scheduler calls `Skill::cancel`, then `Skill::stopping` at each update. The run stays `Stopping`, with its resources, until `stopping` answers something other than `RUNNING`, or until `SkillSpec::stop_timeout`. A forced stop is marked in the trace. The default `stopping` ends at once, so a skill that does not need this phase does not change.
 
 Three cases end a run at once, without the stopping phase:
 
@@ -45,7 +45,7 @@ Three cases end a run at once, without the stopping phase:
 |------|-----|
 | A lost resource (`ResourceLost`) | The resource is gone; a stopping phase could not use it. |
 | `reset()` and `cancelAll()` | A new episode, a new plan or an emergency must not wait. |
-| A preemption by an urgent skill (`SkillDescription::urgent`) | The built-in `Stop` must never wait for a slow stop. |
+| A preemption by an urgent skill (`SkillSpec::urgent`) | The built-in `Stop` must never wait for a slow stop. |
 
 ## 🥇 Preemption: all or nothing
 
@@ -53,7 +53,7 @@ A request of higher priority may take the resources of a lower one, if that one 
 
 The order matters. Suppose `Wave` holds the arm and can be preempted, `Hold` keeps the gripper and cannot, and `Grasp` asks for both. A scheduler that stops the holder of the first conflict, then looks at the next one, cancels `Wave` and still cannot start `Grasp`. With two phases, `Wave` goes on and `Grasp` waits for the gripper.
 
-The preempting request waits with the reason `Preempting` while its victims stop. A preempted run that may wait (`SkillDescription::wait`) is not over: it goes back to `Waiting`, at its place in the order, and starts again from `Skill::reset` when its resources come back. So `reset` must clear what a run keeps, and `tick` must read where the robot and the objects are now. A run that may not wait ends `Cancelled` with the reason `Preempted`.
+The preempting request waits with the reason `Preempting` while its victims stop. A preempted run that may wait (`SkillSpec::wait`) is not over: it goes back to `Waiting`, at its place in the order, and starts again from `Skill::reset` when its resources come back. So `reset` must clear what a run keeps, and `tick` must read where the robot and the objects are now. A run that may not wait ends `Cancelled` with the reason `Preempted`.
 
 ## 🐞 Faults
 

@@ -50,7 +50,7 @@ held is truth: `RoboticCell::held(cup)`, for metrics and the simulator only.
 ## Register (in ScenarioLogic::setup)
 
 ```cpp
-robotik::SkillDescription d;
+robotik::SkillSpec d;
 d.name = "Wave";                                       // = BT Action name, unique
 d.resources = { p_sim.robot().getResources().require("arm"),
                 p_sim.robot().getResources().require("cam", robotik::Access::Shared) };
@@ -66,9 +66,9 @@ p_sim.skills().add<WaveSkill>(std::move(d) /*, ctor args */);
 Built-in per simulation: `Home` (needs a `joint_group`), `Stop` (all
 actuators, top priority, never ends). Every skill becomes a BT `Action` of
 the same name automatically (`registerSkills`). Custom nodes:
-`p_cell.factory().registerNode("Dip", []{...})` (see Painter `registerNodes`);
-include `RobotIK/Task/Skills/SkillNodes.hpp`, the only header that brings
-BlackThorn (others name `bt::` types via `TreeTypes.hpp`; `RoboticCell::status()`
+`p_mission.factory().registerNode("Dip", []{...})` (see Painter `registerNodes`);
+include `RobotIK/Autonomy/Skills/SkillNodes.hpp`, the only header that brings
+BlackThorn (others name `bt::` types via `TreeTypes.hpp`; `Mission::status()`
 is a `robotik::Status`, `toStatus(bt::Status)` converts).
 
 States: Idle, Waiting, Running, Stopping, Succeeded, Failed, Cancelled.
@@ -111,7 +111,7 @@ its own ticket only. At the end of a run the node writes `<skill>.state`
 blackboard: a condition can tell a fault from a failure, and one failure
 from another. `SkillScheduler::failure(RunId)` gives it in C++.
 
-`Timeout`, `Delay`, `Wait`, `Cooldown` count simulated time: `RoboticCell`
+`Timeout`, `Delay`, `Wait`, `Cooldown` count the clock of the mission: `Mission`
 and `PlanExecutor` give the tree their clock (`bt::Tree::clock`), so they
 are reproducible. A tree you build yourself keeps the wall clock unless you
 call `clock()`.
@@ -132,13 +132,13 @@ observer/binding/kind → scenario refused with the list. Examples:
 `demos/PickAndPlace/src/PickPlacePlanning.cpp`, Painter `registerPlanning`.
 Metrics `planner.plans|replans|steps|done`. Details: doc/concepts/05-pddl-planner.md.
 `method: pabt` (PA-BT): no search, a reactive tree grows from the goal with
-the same observers and bindings (`Task/Planning/Backchaining.hpp`); reads
+the same observers and bindings (`Autonomy/Planning/Backchaining.hpp`); reads
 only plain preconditions, reaches the goal conditions one after the other.
 
 Independent steps run together (`planner.parallel: true`, default): order
 from what each end of an action reads/changes + exclusive resources of the
 bound skills; durative actions give required concurrency (`over all`).
-Several robots: `SkillDescription::robot = "left"`, name skills `left.X(...)`,
+Several robots: `SkillSpec::robot = "left"`, name skills `left.X(...)`,
 bind `"{0}.X({1})"` with the arm as first PDDL argument; observers see the
 other robots in `context.team`; beliefs are in the world frame (bring them
 into the base: `context.robot.getBase().pose.inverse() * p`). Example:

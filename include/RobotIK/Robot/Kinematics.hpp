@@ -24,7 +24,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Robot/ToolMount.hpp"
+#include "RobotIK/Hal/ToolMount.hpp"
 
 #include <array>
 #include <cstdint>
@@ -144,6 +144,18 @@ public:
     /// @throws std::invalid_argument if the frame is unknown.
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose requireFramePose(std::string const& p_frame) const;
+
+    // -------------------------------------------------------------------------
+    /// Pose of a frame for a configuration, without changing the one of the
+    /// model (forward kinematics on a copy of the data).
+    /// @param p_frame Link or operational frame name.
+    /// @param p_q Configuration, of size @ref nq.
+    /// @return The pose in the robot base frame.
+    /// @throws std::invalid_argument if the frame is unknown or @p_q has not
+    ///   the size @ref nq.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Pose requireFramePose(std::string const& p_frame,
+                                        std::span<double const> p_q) const;
 
     // -------------------------------------------------------------------------
     /// Same as @ref requireFramePose, with no search by

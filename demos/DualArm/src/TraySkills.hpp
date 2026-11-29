@@ -12,7 +12,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Task/Skills/Skill.hpp"
+#include "RobotIK/Autonomy/Skills/Skill.hpp"
 
 #include <optional>
 #include <string>

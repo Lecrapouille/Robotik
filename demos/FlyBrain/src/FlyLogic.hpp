@@ -21,8 +21,8 @@
 #include "FlyBrain.hpp"
 #include "FlyEnvironment.hpp"
 
-#include "RobotIK/Robot/Backends/RobotBackend.hpp"
-#include "RobotIK/Task/ScenarioLogic.hpp"
+#include "RobotIK/Hal/RobotBackend.hpp"
+#include "RobotIK/Mission/ScenarioLogic.hpp"
 
 #include "Compages/World/Entity.hpp"
 
@@ -73,16 +73,16 @@ public:
     /// Starts over (the environment was reset by the scenario logic).
     void restart();
 
-    void attach(robotik::RobotRuntime& /*p_robot*/) override
+    void attach(robotik::RobotIo& /*p_robot*/) override
     {
         // Nothing to attach: the fly has no device.
     }
-    void reset(robotik::RobotRuntime& p_robot) override;
-    void step(robotik::RobotRuntime& p_robot, robotik::Seconds p_dt) override;
+    void reset(robotik::RobotIo& p_robot) override;
+    void step(robotik::RobotIo& p_robot, robotik::Seconds p_dt) override;
 
 private:
 
-    void pose(robotik::RobotRuntime& p_robot) const;
+    void pose(robotik::RobotIo& p_robot) const;
 
     FlyEnvironment& m_environment;
     std::array<float, FlyObservation::SIZE> m_observation{};
@@ -100,14 +100,14 @@ class FlyLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::RoboticCell& p_cell,
+    void setup(robotik::Mission& p_mission,
                robotik::SceneView* p_view) override;
-    void reset(robotik::RoboticCell& p_cell, robotik::Seed p_seed) override;
+    void reset(robotik::Mission& p_mission, robotik::Seed p_seed) override;
     void act(robotik::RobotContext& p_context, robotik::Seconds p_dt) override;
     void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
-    void observe(robotik::RoboticCell const& p_cell,
+    void observe(robotik::Mission const& p_mission,
                  robotik::Seconds p_dt) override;
-    void measure(robotik::RoboticCell const& p_cell,
+    void measure(robotik::Mission const& p_mission,
                  robotik::Metrics& p_metrics) const override;
     [[nodiscard]] robotik::Status
     status(robotik::RobotContext const& p_context) const override;
@@ -166,7 +166,7 @@ private:
     std::unique_ptr<FlyEnvironment> m_environment;
     std::unique_ptr<FlyBrain> m_brain;
     FlyBackend* m_backend = nullptr;
-    robotik::RoboticCell* m_simulation = nullptr;
+    robotik::Mission* m_simulation = nullptr;
     std::filesystem::path m_tables;
     FlyBrain::Kind m_kind = FlyBrain::Kind::Shiu;
     robotik::Seed m_seed;

@@ -87,8 +87,10 @@ struct PluginScenario
     std::filesystem::path file;
     /// Submenu of the Demos menu, or empty (directly under the package).
     std::string menu;
-    /// The plugin update advances time for this scenario: its @c clock
-    /// field, else @c host.clock of the package.
+    /// The plugin update steps the simulation for this scenario (its
+    /// @c clock field, else @c host.clock of the package). It says who
+    /// steps, not how fast: the host keeps the pace (@ref Pacer) and gives
+    /// the time the plugin may run as the @c dt of its update.
     bool owns_clock = false;
 };
 

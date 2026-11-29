@@ -41,7 +41,7 @@ static Result<void> readFaults(Scenario& p_scenario, ConfigNode const& p_node)
         {
             double rate = 0.0;
             ROBOTIK_TRY_ASSIGN(rate, fault.number("rate", 0.0));
-            p_scenario.random_faults.push_back({ std::move(resource), rate });
+            p_scenario.mission.random_faults.push_back({ std::move(resource), rate });
             continue;
         }
         std::string const action = fault.text("action");
@@ -52,7 +52,7 @@ static Result<void> readFaults(Scenario& p_scenario, ConfigNode const& p_node)
         }
         double at = 0.0;
         ROBOTIK_TRY_ASSIGN(at, fault.number("at", 0.0));
-        p_scenario.faults.push_back(
+        p_scenario.mission.faults.push_back(
             { Seconds(at), std::move(resource), action == "disable" });
     }
     return success();
@@ -223,7 +223,7 @@ static Result<void> readPhysics(Scenario& p_scenario, ConfigNode const& p_node)
     }
     ROBOTIK_TRY(p_node.checkKeys({ "fidelity", "overrides" }, "physics"));
     ROBOTIK_TRY_ASSIGN(
-        p_scenario.physics.fidelity,
+        p_scenario.cell.physics.fidelity,
         readFidelity(p_node.text("fidelity", "abstract"), "physics.fidelity"));
     for (auto const& [id, level] : p_node.at("overrides").entries())
     {
@@ -234,7 +234,7 @@ static Result<void> readPhysics(Scenario& p_scenario, ConfigNode const& p_node)
         PhysicsFidelity fidelity = PhysicsFidelity::Abstract;
         ROBOTIK_TRY_ASSIGN(
             fidelity, readFidelity(level.scalar(), "physics.overrides." + id));
-        p_scenario.physics.overrides.emplace(id, fidelity);
+        p_scenario.cell.physics.overrides.emplace(id, fidelity);
     }
     return success();
 }
@@ -276,7 +276,7 @@ static Result<void> readPerception(Scenario& p_scenario,
     ROBOTIK_TRY(p_node.checkKeys(
         { "oracle", "fidelity", "blind", "overrides", "noise", "max_age" },
         "perception"));
-    PerceptionSpec& perception = p_scenario.perception;
+    PerceptionSpec& perception = p_scenario.mission.perception;
     if (p_node.has("oracle"))
     {
         std::string const oracle = p_node.text("oracle");
@@ -353,28 +353,28 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
                                  "parameters",
                                  "assertions" },
                                "scenario"));
-    scenario.id = node.text("id");
-    if (scenario.id.empty())
+    scenario.mission.id = node.text("id");
+    if (scenario.mission.id.empty())
     {
         return failure("scenario.id is required");
     }
     scenario.description = node.text("description");
     double seed = 0.0;
     ROBOTIK_TRY_ASSIGN(seed, node.number("seed", 0.0));
-    scenario.seed = static_cast<std::uint64_t>(seed);
+    scenario.mission.seed = static_cast<std::uint64_t>(seed);
     ConfigNode const& controller = node.at("controller");
     ROBOTIK_TRY(
         controller.checkKeys({ "behavior_tree", "planner" }, "controller"));
-    ROBOTIK_TRY_ASSIGN(scenario.controller.behavior_tree,
+    ROBOTIK_TRY_ASSIGN(scenario.mission.controller.behavior_tree,
                        packageFile(p_root, controller.text("behavior_tree")));
     if (controller.has("planner"))
     {
-        if (!scenario.controller.behavior_tree.empty())
+        if (!scenario.mission.controller.behavior_tree.empty())
         {
             return failure(
                 "controller: give a behavior_tree or a planner, not both");
         }
-        ROBOTIK_TRY_ASSIGN(scenario.controller.planner,
+        ROBOTIK_TRY_ASSIGN(scenario.mission.controller.planner,
                            readPlanner(p_root, controller.at("planner")));
     }
     for (auto const& [name, file] : node.at("trajectories").entries())
@@ -383,11 +383,8 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
         {
             return failure("trajectories." + name + " must be a file name");
         }
-        std::filesystem::path path;
-        ROBOTIK_TRY_ASSIGN(path, packageFile(p_root, file.scalar()));
-        Trajectory trajectory;
-        ROBOTIK_TRY_ASSIGN(trajectory, loadTrajectory(path));
-        scenario.trajectories.emplace(name, std::move(trajectory));
+        // Read after the world: its URDF give the units of the joints.
+        ROBOTIK_TRY(packageFile(p_root, file.scalar()));
     }
     ROBOTIK_TRY(readFaults(scenario, node.at("faults")));
     ROBOTIK_TRY(readPerception(scenario, node.at("perception")));
@@ -395,7 +392,7 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     if (std::string const localization = node.text("localization");
         localization == "plugin")
     {
-        scenario.localization = LocalizationFidelity::Plugin;
+        scenario.mission.localization = LocalizationFidelity::Plugin;
     }
     else if (!localization.empty() && localization != "truth")
     {
@@ -406,8 +403,8 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     ROBOTIK_TRY_ASSIGN(timeout, node.number("timeout", 0.0));
     scenario.timeout = Seconds(timeout);
     scenario.stop_when = node.text("stop_when");
-    ROBOTIK_TRY_ASSIGN(scenario.story, readStory(node.at("story")));
-    scenario.parameters = node.at("parameters");
+    ROBOTIK_TRY_ASSIGN(scenario.mission.story, readStory(node.at("story")));
+    scenario.mission.parameters = node.at("parameters");
     for (ConfigNode const& item : node.at("assertions").items())
     {
         AssertionSpec assertion;
@@ -424,7 +421,7 @@ Result<Scenario> readScenario(ScenarioSource const& p_source,
     std::string const where = p_source.scenario_file.string();
 
     Scenario scenario;
-    scenario.assets = p_assets;
+    scenario.cell.assets = p_assets;
     scenario.file = p_source.scenario_file;
     ROBOTIK_TRY(prefixed(
         where,
@@ -435,10 +432,25 @@ Result<Scenario> readScenario(ScenarioSource const& p_source,
     {
         return failure(p_source.world_file.string() + ": no 'world:' section");
     }
-    ROBOTIK_TRY_ASSIGN(scenario.world,
+    // The world file gives the entities; the scenario file chose the
+    // physics fidelity and the packs: keep them.
+    CellDesc cell;
+    ROBOTIK_TRY_ASSIGN(cell,
                        prefixed(p_source.world_file.string(),
                                 readWorld(world, root, p_assets)));
-    ROBOTIK_TRY(prefixed(where, validate(scenario)));
+    cell.physics = std::move(scenario.cell.physics);
+    cell.assets = std::move(scenario.cell.assets);
+    scenario.cell = std::move(cell);
+    for (auto const& [name, file] :
+         p_source.scenario.at("scenario").at("trajectories").entries())
+    {
+        std::filesystem::path path;
+        ROBOTIK_TRY_ASSIGN(path, packageFile(root, file.scalar()));
+        Trajectory trajectory;
+        ROBOTIK_TRY_ASSIGN(trajectory, loadTrajectory(path, scenario.cell));
+        scenario.mission.trajectories.emplace(name, std::move(trajectory));
+    }
+    ROBOTIK_TRY(prefixed(where, validate(scenario.cell, scenario.mission)));
     return scenario;
 }
 

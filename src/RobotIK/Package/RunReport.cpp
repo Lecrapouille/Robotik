@@ -7,9 +7,9 @@
 
 #include "RobotIK/Package/RunReport.hpp"
 
-#include "RobotIK/Task/Planning/PlanExecutor.hpp"
+#include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 #include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Task/Story/Story.hpp"
+#include "RobotIK/Mission/Story/Story.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -75,22 +75,22 @@ RunRecord captureRun(Simulation const& p_simulation,
 {
     RunRecord record;
     record.case_id = std::move(p_case);
-    record.scenario = p_simulation.scenario().id;
+    record.scenario = p_simulation.scenario().mission.id;
     record.seed = p_simulation.seed().value;
     record.outcome = toString(p_simulation.outcome());
     record.time = p_simulation.time().value();
     record.passed = p_simulation.passed();
-    record.oracle = p_simulation.cell().oracle();
-    record.perception = p_simulation.cell().perceptionSummary();
-    record.localization = toString(p_simulation.scenario().localization);
-    PhysicsSpec const& physics = p_simulation.scenario().physics;
+    record.oracle = p_simulation.mission().oracle();
+    record.perception = p_simulation.mission().perceptionSummary();
+    record.localization = toString(p_simulation.scenario().mission.localization);
+    PhysicsSpec const& physics = p_simulation.scenario().cell.physics;
     record.physics = toString(physics.fidelity);
     for (auto const& [id, level] : physics.overrides)
     {
         record.physics += ", " + id + ": " + toString(level);
     }
     record.checks = p_simulation.checks();
-    if (PlanExecutor const* planner = p_simulation.cell().planner())
+    if (PlanExecutor const* planner = p_simulation.mission().planner())
     {
         PlannerSummary& summary = record.planner;
         summary.used = true;
@@ -112,7 +112,7 @@ RunRecord captureRun(Simulation const& p_simulation,
             summary.plans.push_back(std::move(entry));
         }
     }
-    if (Story const* story = p_simulation.cell().story())
+    if (Story const* story = p_simulation.mission().story())
     {
         record.story = story->log();
     }

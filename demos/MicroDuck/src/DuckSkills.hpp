@@ -10,7 +10,7 @@
 #include "DuckPolicy.hpp"
 
 #include "RobotIK/Robot/Joints.hpp"
-#include "RobotIK/Task/Skills/Skill.hpp"
+#include "RobotIK/Autonomy/Skills/Skill.hpp"
 
 #include <array>
 #include <string>

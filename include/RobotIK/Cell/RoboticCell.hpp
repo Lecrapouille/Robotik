@@ -1,0 +1,515 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+/// @file RoboticCell.hpp
+/// A robot cell: several robots and objects sharing one physics, and the
+/// true state of this world.
+///
+/// A *cell* is the place where robots work, as in a factory (see
+/// doc/reference/glossary.md). This class is the physical part only: what
+/// exists, how it moves, where it really is. What the robots must do (a
+/// controller, skills, beliefs, faults) is a @ref robotik::Mission, one
+/// layer above; the skills never see this class.
+///
+/// @par Contract
+/// - Promises: same description and same seed, same world. The truth
+///   (@ref robotik::RoboticCell::requirePose,
+///   @ref robotik::RoboticCell::requireQuery, @ref robotik::RoboticCell::held)
+///   is for metrics, assertions and RL rewards; @c make @c check-layers
+///   compiles the skills and the planner without this header.
+/// - Expects: @ref robotik::RoboticCell::connect once, then one
+///   @ref robotik::RoboticCell::step per control period.
+/// - Errors: a description that cannot be built throws @c std::runtime_error
+///   in the constructor; a name written in C++ that the world does not have
+///   throws @c std::invalid_argument (methods that start with @c require).
+#pragma once
+
+#include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Cell/CellDesc.hpp"
+#include "RobotIK/Cell/Grasp/GraspModel.hpp"
+#include "RobotIK/Common/Condition.hpp"
+#include "RobotIK/Common/Random.hpp"
+#include "RobotIK/Hal/Clock.hpp"
+#include "RobotIK/Robot/RobotRuntime.hpp"
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_set>
+#include <vector>
+
+namespace compages::world
+{
+class World;
+}
+
+namespace robotik
+{
+
+class Kinematics;
+class MujocoBackend;
+
+namespace ecs
+{
+struct Shape;
+}
+
+// ****************************************************************************
+/// Robots and objects in one world, with one physics, replayable from a
+/// seed.
+///
+/// Why: a robot alone (@ref RobotRuntime) knows its joints and its sensors;
+/// a cell adds the objects to take, the floor, the shared physics, the way a
+/// gripper holds an object, and the true state of all of it to measure a
+/// result. It decides nothing: a @ref Mission runs a job on it.
+///
+/// When: a mission builds one; a program that only wants robots and
+/// objects moving in a physics, without a job, uses it alone.
+///
+/// How: the constructor builds the robots, their devices and the entities
+/// of the description; @ref connect then builds the physics (after a
+/// scenario logic tuned @ref physicsOptions or plugged its own backend).
+/// Each @ref step runs, in this order: the safe state of failed actuators,
+/// the physics (one step for all the robots), the bodies copied to their
+/// entities, the sensors, the grasps, the contacts.
+///
+/// Guarantees: the same description and the same seed give the same world.
+/// Limits: no controller, no skill, no belief here (see @ref Mission).
+///
+/// @code
+/// robotik::RoboticCell cell(world, std::move(desc));
+/// cell.connect();
+/// cell.reset(robotik::Seed{ 1 });
+/// cell.step(robotik::Seconds(0.01));
+/// double const x = cell.requirePose("cube").position.x;   // truth
+/// @endcode
+// ****************************************************************************
+class RoboticCell
+{
+public:
+
+    RoboticCell(RoboticCell const&) = delete;
+    RoboticCell& operator=(RoboticCell const&) = delete;
+
+    // -------------------------------------------------------------------------
+    /// Builds the robots, their devices and the entities of the description.
+    /// The physics is built later by @ref connect.
+    /// @param p_world ECS world receiving the entities; it must outlive the
+    ///   cell.
+    /// @param p_desc What to build: robots, objects, physics fidelity.
+    /// @param p_view Rendering hooks, or null for a headless run.
+    /// @throws std::runtime_error when the description breaks a rule of
+    ///   @ref validate or a model cannot be loaded.
+    // -------------------------------------------------------------------------
+    RoboticCell(compages::world::World& p_world,
+                CellDesc p_desc,
+                SceneView* p_view = nullptr);
+    ~RoboticCell();
+
+    // -------------------------------------------------------------------------
+    /// Builds the shared MuJoCo physics and connects every robot to it,
+    /// unless a robot already has a backend (a scenario logic plugged its
+    /// own); then holds the home posture of each robot.
+    // -------------------------------------------------------------------------
+    void connect();
+
+    // -------------------------------------------------------------------------
+    /// Advances the world by one step: failed actuators to their safe state,
+    /// the physics, the bodies, the sensors, the grasps, the contacts.
+    /// @param p_dt Duration of the step.
+    /// @throws std::invalid_argument when @p p_dt is not positive.
+    // -------------------------------------------------------------------------
+    void step(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    /// Starts a new episode: robots at home, sensors seeded, props and
+    /// actors placed (shifted by the seed when the description asks), the
+    /// clock at zero.
+    /// @param p_seed Derives the layout ("world") and the sensor noise (one
+    ///   stream per sensor name).
+    // -------------------------------------------------------------------------
+    void reset(Seed p_seed);
+
+    // -------------------------------------------------------------------------
+    /// Gives the cell another clock than the simulated one, e.g. a
+    /// @ref SteadyClock for real robots: one time for all the robots and
+    /// all the decisions. By default the cell owns a @ref SimulatedClock that
+    /// follows the time of its physics.
+    /// @param p_clock The clock to read; not owned. It is reset with the
+    ///   cell.
+    // -------------------------------------------------------------------------
+    void useClock(Clock& p_clock)
+    {
+        m_clock = &p_clock;
+    }
+
+    // --- The robots ----------------------------------------------------------
+
+    /// @return The first robot of the world file, as its skills see it.
+    [[nodiscard]] Robot& robot()
+    {
+        return m_robot->robot();
+    }
+
+    /// @return The first robot, read only.
+    [[nodiscard]] Robot const& robot() const
+    {
+        return m_robot->robot();
+    }
+
+    /// @return The robot of entity @p p_id, as its skills see it, or null.
+    [[nodiscard]] Robot* robot(std::string_view p_id);
+
+    /// @copydoc robot(std::string_view)
+    [[nodiscard]] Robot const* robot(std::string_view p_id) const;
+
+    /// @return Every robot as its skills see it, read only, in world file
+    ///   order (the first is @ref robot()).
+    [[nodiscard]] std::vector<Robot const*> const& robots() const
+    {
+        return m_robot_views;
+    }
+
+    /// @return What runs the first robot: its true base, its backend, its
+    ///   entities, its writable sensors (see @ref RobotRuntime).
+    [[nodiscard]] RobotRuntime& runtime()
+    {
+        return *m_robot;
+    }
+
+    /// @copydoc runtime()
+    [[nodiscard]] RobotRuntime const& runtime() const
+    {
+        return *m_robot;
+    }
+
+    /// @return What runs robot @p p_id, or null.
+    [[nodiscard]] RobotRuntime* runtime(std::string_view p_id);
+
+    /// @copydoc runtime(std::string_view)
+    [[nodiscard]] RobotRuntime const* runtime(std::string_view p_id) const;
+
+    /// @return What runs every robot, in world file order.
+    [[nodiscard]] std::vector<std::unique_ptr<RobotRuntime>> const& runtimes()
+    {
+        return m_robots;
+    }
+
+    /// @return What runs every robot, read only, in world file order.
+    [[nodiscard]] std::vector<RobotRuntime const*> const& runtimes() const
+    {
+        return m_runtime_views;
+    }
+
+    /// @return The resource manager every robot of the cell shares.
+    [[nodiscard]] ResourceManager& getResources()
+    {
+        return *m_resources;
+    }
+
+    /// @return First camera of the robots, or null.
+    [[nodiscard]] Camera* camera();
+
+    /// @copydoc camera()
+    [[nodiscard]] Camera const* camera() const;
+
+    // --- Ground truth: for metrics, assertions, RL rewards; never for skills -
+
+    // -------------------------------------------------------------------------
+    /// True pose of an entity or one of its frames.
+    ///
+    /// @code
+    /// double const x = cell.requirePose("cube").position.x;
+    /// robotik::Pose const tcp = cell.requirePose("arm.tcp");
+    /// @endcode
+    ///
+    /// @param p_reference @c entity or @c entity.frame: a robot link, a link
+    ///   of a body model, or the origin of a prop or a primitive body.
+    /// @return The pose in the world frame.
+    /// @throws std::invalid_argument for an unknown entity or frame.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Pose requirePose(std::string_view p_reference) const;
+
+    // -------------------------------------------------------------------------
+    /// Asks a world query from C++: one of the cell (@c distance,
+    /// @c inside, @c on, @c touching, @c collision_count, @c pose_error,
+    /// @c orientation_error, @c tool_is_attached, @c joint_limits_respected,
+    /// @c holding, @c base_error) or one added by @ref addQuery.
+    ///
+    /// @code
+    /// bool const done = cell.requireQuery("inside", { "red_cube", "box" }) == 1.0;
+    /// @endcode
+    ///
+    /// @param p_name Query name.
+    /// @param p_args Its arguments.
+    /// @return The answer; nothing when it has no value now.
+    /// @throws std::invalid_argument for an unknown query, a wrong number of
+    ///   arguments or an unknown entity.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<double>
+    requireQuery(std::string_view p_name,
+                 std::vector<std::string> const& p_args) const;
+
+    // -------------------------------------------------------------------------
+    /// Truth: the entity a gripper holds. A skill only knows that the cup
+    /// holds something (@c VacuumGripper::holding) and what it says it took
+    /// (@c VacuumGripper::label).
+    /// @param p_gripper A gripper of a robot of the cell.
+    /// @return The entity held, or an invalid id.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] compages::world::EntityId
+    held(VacuumGripper const& p_gripper) const
+    {
+        return m_held.of(p_gripper);
+    }
+
+    // -------------------------------------------------------------------------
+    /// Adds a world query that conditions may use, e.g. a measure only a
+    /// plugin knows. Call it in @ref ScenarioLogic::setup, before the
+    /// scenario conditions are read.
+    ///
+    /// @code
+    /// p_mission.cell().addQuery({ .name = "height", .min_args = 1U, .max_args = 1U,
+    ///     .answer = [&cell = p_mission.cell()](std::vector<std::string> const& p_args)
+    ///         -> std::optional<double>
+    ///     { return cell.requirePose(p_args[0]).position.z; } });
+    /// // in a scenario: (> (height red_cube) 0.1)
+    /// @endcode
+    ///
+    /// @param p_query Name, number of arguments and answer; it reads the
+    ///   truth and must not change the world.
+    /// @throws std::invalid_argument when the name is already a query.
+    // -------------------------------------------------------------------------
+    void addQuery(ConditionQuery p_query);
+
+    /// @return The queries of the cell: built in, then added.
+    [[nodiscard]] std::vector<ConditionQuery> const& getQueries() const
+    {
+        return m_queries;
+    }
+
+    /// @return Pose of entity @p p_id when the episode started (truth).
+    [[nodiscard]] Pose initialPose(std::string_view p_id) const;
+
+    /// @return Peak count of simultaneous contacts (floor excluded) since
+    ///   the last reset, whatever the bodies.
+    [[nodiscard]] int maxContacts() const
+    {
+        return m_max_contacts;
+    }
+
+    // --- Described world: what the robot was told ----------------------------
+
+    // -------------------------------------------------------------------------
+    /// Pose of an entity as the world file describes it at the start, not
+    /// as it is now: a prior the robot may plan from. Robot frames come from
+    /// its own kinematics.
+    /// @param p_reference @c entity or @c entity.frame.
+    /// @return The pose in the world frame.
+    /// @throws std::invalid_argument for an unknown entity or frame.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Pose requireDescribedPose(std::string_view p_reference) const;
+
+    // -------------------------------------------------------------------------
+    /// Whether a prop is a body of the physics backend: its level is rigid,
+    /// or it is a box a rigid gripper may take, or a container a rigid
+    /// object may fall into (doc/reference/scenario-file.md, "Physics
+    /// fidelity"). Read from the description only.
+    /// @param p_prop An entity of the world.
+    /// @return False for anything else than a prop with a shape.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool rigidProp(EntityDesc const& p_prop) const;
+
+    // --- The scene -----------------------------------------------------------
+
+    // -------------------------------------------------------------------------
+    /// Options of the physics @ref connect builds: a scenario logic may tune
+    /// them in its @c setup (a floating base, no gravity compensation, the
+    /// step and the rotors of a legged robot). The world still adds its
+    /// floor.
+    ///
+    /// @code
+    /// void Walk::setup(robotik::Mission& p_mission, robotik::SceneView*)
+    /// {
+    ///     p_mission.cell().physicsOptions().floating_base = true;
+    ///     p_mission.cell().physicsOptions().gravity_compensation = false;
+    /// }
+    /// @endcode
+    ///
+    /// @return The options, to change in place.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] MujocoOptions& physicsOptions()
+    {
+        return m_physics_options;
+    }
+
+    /// @return Entity of the Z-up frame of the world, at its origin: the
+    ///   parent of the props.
+    [[nodiscard]] compages::world::Entity worldFrame() const
+    {
+        return m_frame;
+    }
+
+    /// @return ECS entity of @p p_id (props, primitive bodies, rendered
+    ///   models), or an empty handle. Find it again at each use.
+    [[nodiscard]] compages::world::Entity entity(std::string_view p_id);
+
+    // -------------------------------------------------------------------------
+    /// Adds a primitive drawn for the eye only (beam, trail), in the Z-up
+    /// world frame. It is not an entity of the world: nothing collides with
+    /// it, and assertions cannot name it.
+    /// @param p_object Shape, size and color.
+    /// @return The new entity.
+    // -------------------------------------------------------------------------
+    compages::world::Entity decorate(ecs::Shape const& p_object);
+
+    // --- Getters -------------------------------------------------------------
+
+    /// @return Time since the reset: the time of the physics in a simulation
+    ///   (see @ref useClock).
+    [[nodiscard]] Seconds time() const
+    {
+        return m_clock->now();
+    }
+
+    /// @return The clock of the cell (see @ref useClock).
+    [[nodiscard]] Clock const& getClock() const
+    {
+        return *m_clock;
+    }
+
+    /// @return What the cell was built from: robots, objects, physics.
+    [[nodiscard]] CellDesc const& getDesc() const
+    {
+        return m_desc;
+    }
+
+    /// @return True when no camera has a picture (headless, or no camera).
+    [[nodiscard]] bool isBlind() const
+    {
+        return m_blind;
+    }
+
+    /// @return The ECS world of the entities.
+    [[nodiscard]] compages::world::World& getWorld()
+    {
+        return m_world;
+    }
+
+    /// @return The rendering hooks, or null (headless).
+    [[nodiscard]] SceneView* getView() const
+    {
+        return m_view;
+    }
+
+private:
+
+    /// A world entity once built.
+    struct Record
+    {
+        EntityDesc const* spec = nullptr;
+        /// ECS entity: props, primitive bodies, rendered models. May be empty.
+        compages::world::Entity entity;
+        /// Root body in the physics backend (bodies).
+        std::string body;
+        /// Backend bodies of the entity, for contacts.
+        std::unordered_set<std::string> links;
+        /// Frames of a body model, at its root (neutral configuration).
+        std::shared_ptr<Kinematics> frames;
+        /// Where the entity starts (world frame) before randomization.
+        Pose nominal{ Vector3::ZERO, Quaternion{} };
+        /// Pose captured at the start of the episode.
+        Pose initial{ Vector3::ZERO, Quaternion{} };
+        /// Peak contacts with other entities (floor excluded).
+        int peak_contacts = 0;
+    };
+
+    /// The robots, the devices and the entities of the world.
+    void build(SceneView* p_view);
+    /// Actuators and sensors of one robot and of its mounted tool.
+    void buildDevices(RobotRuntime& p_robot,
+                      EntityDesc const& p_spec,
+                      EntityDesc const* p_tool,
+                      SceneView* p_view);
+    /// Builds the ECS entity of one world entity (shape or model).
+    void buildRecord(Record& p_record, SceneView* p_view);
+    /// Free boxes, container walls and grasp welds of the rigid props.
+    void addRigidProps(MujocoBackend& p_physics);
+    /// Builds the shared MuJoCo physics and connects every robot to it.
+    void connectBackend();
+    /// Robot that carries @p_spec: a robot itself, the robot a tool is
+    /// mounted on, else the first robot.
+    [[nodiscard]] RobotRuntime const& ownerOf(EntityDesc const& p_spec) const;
+    /// MuJoCo prefix of the names of robot @p_id (empty for the first).
+    [[nodiscard]] std::string prefixOf(std::string_view p_id) const;
+    /// Copies the physics poses of the bodies to their ECS entities.
+    void syncBodies();
+    /// Counts the contacts of each entity after a step.
+    void track();
+    /// Moves the simulated clock to the time of the physics; does nothing
+    /// with a clock given by @ref useClock.
+    void syncClock();
+    /// Record of entity @p_id, or null.
+    [[nodiscard]] Record const* record(std::string_view p_id) const;
+    /// Record of entity @p_id; throws std::invalid_argument if none.
+    [[nodiscard]] Record const& require(std::string_view p_id) const;
+    /// World pose of an entity from the file, its attachment resolved.
+    [[nodiscard]] Pose resolveNominal(EntityDesc const& p_spec) const;
+    /// True pose of a frame of an entity (empty frame: its origin).
+    [[nodiscard]] Pose framePose(Record const& p_record,
+                                 std::string_view p_frame) const;
+    /// Contacts of the entity with other entities, floor excluded.
+    [[nodiscard]] int contactsOf(Record const& p_record,
+                                 std::vector<Contact> const& p_contacts) const;
+    /// The queries every cell answers (see @ref requireQuery).
+    [[nodiscard]] std::vector<ConditionQuery> builtinQueries() const;
+
+    /// ECS world of the entities.
+    compages::world::World& m_world;
+    /// What the cell was built from.
+    CellDesc m_desc;
+    /// Options of the physics built by connectBackend (see physicsOptions).
+    MujocoOptions m_physics_options;
+    /// Rendering hooks, or null.
+    SceneView* m_view = nullptr;
+    /// One for all the robots of the world.
+    std::shared_ptr<ResourceManager> m_resources;
+    /// Every robot, in world file order.
+    std::vector<std::unique_ptr<RobotRuntime>> m_robots;
+    /// The same runtimes, read only, for @ref runtimes() const.
+    std::vector<RobotRuntime const*> m_runtime_views;
+    /// The robots as the skills see them, read only, for @ref robots().
+    std::vector<Robot const*> m_robot_views;
+    /// The first robot.
+    RobotRuntime* m_robot = nullptr;
+    /// Z-up frame of the world entities (Compages is Y-up).
+    compages::world::Entity m_frame;
+    /// One per world entity, in file order (a tool in storage has none).
+    std::vector<Record> m_records;
+    /// No camera has a render source.
+    bool m_blind = true;
+    /// World queries of the conditions: built-in, then added ones.
+    std::vector<ConditionQuery> m_queries;
+    /// Peak count of simultaneous contacts.
+    int m_max_contacts = 0;
+    /// Robots (ids) that carried a prop through container walls. Sticky
+    /// until reset.
+    std::unordered_set<std::string> m_prop_penetration;
+    /// How the grippers hold objects, one model per level in use.
+    std::vector<std::unique_ptr<GraspModel>> m_grasps;
+    /// The entity each gripper holds (truth, written by the grasp models).
+    HeldObjects m_held;
+    /// The default clock: the time of the physics.
+    SimulatedClock m_simulated_clock;
+    /// The clock of the cell: @ref m_simulated_clock or the one of
+    /// @ref useClock.
+    Clock* m_clock = &m_simulated_clock;
+};
+
+} // namespace robotik

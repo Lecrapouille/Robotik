@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Package/Plugin/PluginAPI.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
-#include "RobotIK/Task/ScenarioLogic.hpp"
+#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Mission/ScenarioLogic.hpp"
 
 // ****************************************************************************
 /// The hall of a reception robot. The people are moved by the story of the
@@ -19,10 +19,10 @@ class ReceptionLogic final: public robotik::ScenarioLogic
 public:
 
     /// People the robot registered, read from the story.
-    void measure(robotik::RoboticCell const& p_cell, robotik::Metrics& p_metrics) const override
+    void measure(robotik::Mission const& p_mission, robotik::Metrics& p_metrics) const override
     {
         p_metrics.set("reception.registered",
-                      p_cell.requireQuery("story_var", { "registered" }).value_or(0.0));
+                      p_mission.requireQuery("story_var", { "registered" }).value_or(0.0));
     }
 };
 

@@ -7,7 +7,7 @@
 
 #include "RobotIK/Package/Scenario/World.hpp"
 
-#include "RobotIK/Task/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/Pddl.hpp"
 #include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Package/Scenario/PackagePath.hpp"
 #include "RobotIK/Robot/Joints.hpp"
@@ -72,10 +72,10 @@ static Result<NoiseModel> noise(ConfigNode const& p_node,
 }
 
 /// Reads a camera mount, its resolution and its clip planes.
-static Result<CameraConfig>
+static Result<CameraDesc>
 cameraConfig(std::string const& p_where, ConfigNode const& p_node, bool p_depth)
 {
-    CameraConfig config;
+    CameraDesc config;
     config.parent = p_node.text("parent");
     // Optical frame (z forward, x right, y down) in the parent link.
     ROBOTIK_TRY_ASSIGN(config.mount, p_node.asPose());
@@ -107,12 +107,12 @@ cameraConfig(std::string const& p_where, ConfigNode const& p_node, bool p_depth)
 }
 
 /// Reads one sensor entry of an entity; errors name the sensor.
-static Result<SensorSpec> readSensor(std::string const& p_where,
+static Result<SensorDesc> readSensor(std::string const& p_where,
                                      std::string const& p_name,
                                      ConfigNode const& p_node)
 {
     std::string const type = p_node.text("type");
-    SensorSpec spec;
+    SensorDesc spec;
     spec.name = p_name;
     double latency_s = 0.0;
     ROBOTIK_TRY_ASSIGN(latency_s, p_node.number("latency", 0.0));
@@ -138,7 +138,7 @@ static Result<SensorSpec> readSensor(std::string const& p_where,
                                        "noise",
                                        "latency" },
                                      p_where));
-        spec.type = SensorSpec::Type::Camera;
+        spec.type = SensorDesc::Type::Camera;
         ROBOTIK_TRY_ASSIGN(spec.camera,
                            cameraConfig(p_where, p_node, type == "rgbd"));
     }
@@ -154,7 +154,7 @@ static Result<SensorSpec> readSensor(std::string const& p_where,
                                        "accelerometer",
                                        "gyroscope" },
                                      p_where));
-        spec.type = SensorSpec::Type::Imu;
+        spec.type = SensorDesc::Type::Imu;
         spec.imu.parent = p_node.text("parent");
         ROBOTIK_TRY_ASSIGN(spec.imu.mount, p_node.asPose());
         ROBOTIK_TRY_ASSIGN(spec.imu.frequency,
@@ -178,8 +178,8 @@ static Result<SensorSpec> readSensor(std::string const& p_where,
                                        "latency",
                                        "noise" },
                                      p_where));
-        spec.type = SensorSpec::Type::Range;
-        RangeScannerConfig& range = spec.range;
+        spec.type = SensorDesc::Type::Range;
+        RangeScannerDesc& range = spec.range;
         range.parent = p_node.text("parent");
         ROBOTIK_TRY_ASSIGN(range.mount, p_node.asPose());
         double beams = 0.0;
@@ -201,8 +201,8 @@ static Result<SensorSpec> readSensor(std::string const& p_where,
         ROBOTIK_TRY(p_node.checkKeys(
             { "type", "link", "frequency", "latency", "force", "torque" },
             p_where));
-        spec.type = SensorSpec::Type::ForceTorque;
-        ForceTorqueConfig& force = spec.force_torque;
+        spec.type = SensorDesc::Type::ForceTorque;
+        ForceTorqueDesc& force = spec.force_torque;
         force.link = p_node.text("link");
         if (force.link.empty())
         {
@@ -225,7 +225,7 @@ static Result<SensorSpec> readSensor(std::string const& p_where,
 }
 
 /// Reads one sensor entry of an entity.
-static Result<SensorSpec> sensor(std::string const& p_where,
+static Result<SensorDesc> sensor(std::string const& p_where,
                                  std::string const& p_name,
                                  ConfigNode const& p_node)
 {
@@ -234,24 +234,24 @@ static Result<SensorSpec> sensor(std::string const& p_where,
 }
 
 /// Reads one actuator entry of an entity.
-static Result<ActuatorSpec> actuator(std::string const& p_where,
+static Result<ActuatorDesc> actuator(std::string const& p_where,
                                      std::string const& p_name,
                                      ConfigNode const& p_node)
 {
     std::string const where = p_where + ", actuator '" + p_name + "'";
-    ActuatorSpec spec;
+    ActuatorDesc spec;
     spec.name = p_name;
     std::string const type = p_node.text("type");
     if (type == "joint_group")
     {
         ROBOTIK_TRY(p_node.checkKeys({ "type", "joints" }, where));
-        spec.type = ActuatorSpec::Type::JointGroup;
+        spec.type = ActuatorDesc::Type::JointGroup;
         spec.joints = p_node.strings("joints");
     }
     else if (type == "motor")
     {
         ROBOTIK_TRY(p_node.checkKeys({ "type", "joint" }, where));
-        spec.type = ActuatorSpec::Type::Motor;
+        spec.type = ActuatorDesc::Type::Motor;
         spec.joints = p_node.strings("joint");
         if (spec.joints.size() != 1U)
         {
@@ -261,7 +261,7 @@ static Result<ActuatorSpec> actuator(std::string const& p_where,
     else if (type == "vacuum")
     {
         ROBOTIK_TRY(p_node.checkKeys({ "type", "parent", "length" }, where));
-        spec.type = ActuatorSpec::Type::Vacuum;
+        spec.type = ActuatorDesc::Type::Vacuum;
         spec.link = p_node.text("parent");
         double length = 0.0;
         ROBOTIK_TRY_ASSIGN(length, within(where, p_node.number("length", 0.0)));
@@ -276,25 +276,25 @@ static Result<ActuatorSpec> actuator(std::string const& p_where,
 }
 
 /// Maps the type text of an entity onto its enum.
-static Result<EntitySpec::Type> entityType(std::string const& p_where,
+static Result<EntityDesc::Type> entityType(std::string const& p_where,
                                            std::string const& p_text)
 {
     if (p_text == "robot")
-        return EntitySpec::Type::Robot;
+        return EntityDesc::Type::Robot;
     if (p_text == "tool")
-        return EntitySpec::Type::Tool;
+        return EntityDesc::Type::Tool;
     if (p_text == "body")
-        return EntitySpec::Type::Body;
+        return EntityDesc::Type::Body;
     if (p_text == "prop")
-        return EntitySpec::Type::Prop;
+        return EntityDesc::Type::Prop;
     if (p_text == "actor")
-        return EntitySpec::Type::Actor;
+        return EntityDesc::Type::Actor;
     return fail(p_where,
                 "type must be robot, tool, body, prop or actor, not '" + p_text + "'");
 }
 
 /// Reads the @c actor: block of an entity of type actor.
-static Result<ActorSpec> actorOf(std::string const& p_where, ConfigNode const& p_entity)
+static Result<ActorDesc> actorOf(std::string const& p_where, ConfigNode const& p_entity)
 {
     ConfigNode const& node = p_entity.at("actor");
     std::string const where = p_where + ", actor";
@@ -310,7 +310,7 @@ static Result<ActorSpec> actorOf(std::string const& p_where, ConfigNode const& p
                                  "clips",
                                  "frames" },
                                where));
-    ActorSpec spec;
+    ActorDesc spec;
     ROBOTIK_TRY_ASSIGN(spec.height, node.number("height", spec.height));
     ROBOTIK_TRY_ASSIGN(spec.radius, node.number("radius", spec.radius));
     ROBOTIK_TRY_ASSIGN(spec.walk_speed, node.number("walk_speed", spec.walk_speed));
@@ -343,20 +343,20 @@ static Result<ActorSpec> actorOf(std::string const& p_where, ConfigNode const& p
 }
 
 /// Reads the shape block of an entity.
-static Result<ShapeSpec> shape(std::string const& p_where,
+static Result<ShapeDesc> shape(std::string const& p_where,
                                ConfigNode const& p_entity)
 {
     ConfigNode const& node = p_entity.at("shape");
     ROBOTIK_TRY(node.checkKeys({ "type", "size" }, p_where + ", shape"));
-    ShapeSpec spec;
+    ShapeDesc spec;
     std::string const type = node.text("type");
     if (type == "box")
     {
-        spec.type = ShapeSpec::Type::Box;
+        spec.type = ShapeDesc::Type::Box;
     }
     else if (type == "container")
     {
-        spec.type = ShapeSpec::Type::Container;
+        spec.type = ShapeDesc::Type::Container;
     }
     else
     {
@@ -385,13 +385,13 @@ static std::pair<std::string, std::string> splitFrame(std::string const& p_text)
 }
 
 /// Reads the fields of one entity; errors name the entity.
-static Result<void> readEntity(EntitySpec& p_spec,
+static Result<void> readEntity(EntityDesc& p_spec,
                                std::string const& p_where,
                                ConfigNode const& p_node,
                                std::filesystem::path const& p_directory,
                                AssetResolver const& p_assets)
 {
-    EntitySpec& spec = p_spec;
+    EntityDesc& spec = p_spec;
     std::string const& where = p_where;
     ROBOTIK_TRY(p_node.checkKeys({ "id",
                                    "type",
@@ -435,7 +435,7 @@ static Result<void> readEntity(EntitySpec& p_spec,
     {
         ROBOTIK_TRY_ASSIGN(spec.shape, shape(where, p_node));
     }
-    if (spec.type == EntitySpec::Type::Actor)
+    if (spec.type == EntityDesc::Type::Actor)
     {
         // A glTF model, a box, both (the box stands in when no view draws
         // it), or neither: a point that only the story moves.
@@ -470,11 +470,11 @@ static Result<void> readEntity(EntitySpec& p_spec,
     std::string const physics = p_node.text("physics");
     if (physics == "free")
     {
-        spec.physics = EntitySpec::Physics::Free;
+        spec.physics = EntityDesc::Physics::Free;
     }
     else if (physics == "fixed")
     {
-        spec.physics = EntitySpec::Physics::Fixed;
+        spec.physics = EntityDesc::Physics::Fixed;
     }
     else if (!physics.empty() && physics != "none")
     {
@@ -526,13 +526,13 @@ static Result<void> readEntity(EntitySpec& p_spec,
     }
     for (auto const& [name, node] : p_node.at("sensors").entries())
     {
-        SensorSpec sensor_spec;
+        SensorDesc sensor_spec;
         ROBOTIK_TRY_ASSIGN(sensor_spec, sensor(where, name, node));
         spec.sensors.push_back(std::move(sensor_spec));
     }
     for (auto const& [name, node] : p_node.at("actuators").entries())
     {
-        ActuatorSpec actuator_spec;
+        ActuatorDesc actuator_spec;
         ROBOTIK_TRY_ASSIGN(actuator_spec, actuator(where, name, node));
         spec.actuators.push_back(std::move(actuator_spec));
     }
@@ -541,12 +541,12 @@ static Result<void> readEntity(EntitySpec& p_spec,
 }
 
 /// Reads one entity, including its model, shape and devices.
-static Result<EntitySpec> entity(std::string const& p_world,
+static Result<EntityDesc> entity(std::string const& p_world,
                                  ConfigNode const& p_node,
                                  std::filesystem::path const& p_directory,
                                  AssetResolver const& p_assets)
 {
-    EntitySpec spec;
+    EntityDesc spec;
     spec.id = p_node.text("id");
     if (spec.id.empty() || spec.id.find('.') != std::string::npos)
     {
@@ -557,19 +557,19 @@ static Result<EntitySpec> entity(std::string const& p_world,
         within(where, readEntity(spec, where, p_node, p_directory, p_assets)));
 
     // A primitive body without a physics keyword falls freely.
-    if (spec.type == EntitySpec::Type::Body &&
-        spec.physics == EntitySpec::Physics::None)
+    if (spec.type == EntityDesc::Type::Body &&
+        spec.physics == EntityDesc::Physics::None)
     {
-        spec.physics = EntitySpec::Physics::Free;
+        spec.physics = EntityDesc::Physics::Free;
     }
     return spec;
 }
 
-Result<WorldDescription> readWorld(ConfigNode const& p_world,
+Result<CellDesc> readWorld(ConfigNode const& p_world,
                                    std::filesystem::path const& p_directory,
                                    AssetResolver const& p_assets)
 {
-    WorldDescription world;
+    CellDesc world;
     world.id = p_world.text("id");
     std::string const where = "world '" + world.id + "'";
     if (world.id.empty())
@@ -595,7 +595,7 @@ Result<WorldDescription> readWorld(ConfigNode const& p_world,
     }
     for (ConfigNode const& node : p_world.at("entities").items())
     {
-        EntitySpec spec;
+        EntityDesc spec;
         ROBOTIK_TRY_ASSIGN(spec, entity(where, node, p_directory, p_assets));
         world.entities.push_back(std::move(spec));
     }
@@ -604,7 +604,7 @@ Result<WorldDescription> readWorld(ConfigNode const& p_world,
     return world;
 }
 
-Result<WorldDescription> loadWorld(std::filesystem::path const& p_path,
+Result<CellDesc> loadWorld(std::filesystem::path const& p_path,
                                    AssetResolver const& p_assets)
 {
     ConfigNode file;

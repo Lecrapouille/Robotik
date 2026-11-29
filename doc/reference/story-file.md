@@ -185,7 +185,7 @@ The same seed gives the same story, step for step. The seed draws the times of `
   story  19.23 s man_leaves: chose branch 1
 ```
 
-From C++, `RoboticCell::story()` gives the `Story`: `log()`, `utterances()`, and the answers of the queries above.
+From C++, `Mission::story()` gives the `Story`: `log()`, `utterances()`, and the answers of the queries above.
 
 ## 🐞 Load errors
 

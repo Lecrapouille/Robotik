@@ -4,46 +4,55 @@
 
 The words of RobotIK, in simple English. The comments of the headers use them; each one is defined here once. Words are in alphabetical order inside each group.
 
-## 🧅 The three layers
+## 🧅 The layers
 
 | Layer | In one sentence | Folder |
 |-------|-----------------|--------|
-| **Robot** | One robot: its joints, sensors, motors and physics. | `include/RobotIK/Robot/` |
-| **Task** | Robots and objects that do a job together, with a controller. | `include/RobotIK/Task/` |
 | **Package** | The files that describe a job (YAML, plugins) and the verdict of a run. | `include/RobotIK/Package/` |
-| **Common** | Small tools every layer uses: units, errors, signals, random. | `include/RobotIK/Common/` |
+| **Mission** | A job for the robots of a cell: a controller, the skills, the beliefs, the faults. | `include/RobotIK/Mission/` |
+| **Cell** | Robots and objects in one physics, and the true state of this world. | `include/RobotIK/Cell/` |
+| **Autonomy** | What decides: skills, scheduler, beliefs, perception, planner. It never sees the truth. | `include/RobotIK/Autonomy/` |
+| **Robot** | One robot: its joints, sensors, actuators and kinematics. | `include/RobotIK/Robot/` |
+| **Backends** | The engines and the drivers that move the joints (MuJoCo). | `include/RobotIK/Backends/` |
+| **Hal** | What a backend implements and sees: the hardware abstraction layer. | `include/RobotIK/Hal/` |
+| **Common** | Small tools every layer uses: units, errors, signals, random, conditions. | `include/RobotIK/Common/` |
 
-A layer only uses the layers under it; `make check-layers` checks it.
+A layer only uses the layers under it; `make check-layers` checks it. Cell and Autonomy are side by side: they do not see each other, so a skill cannot read the truth.
 
 ## 🤖 Robot
 
 - **Actuator**: a device that acts: a motor, a group of joints, a suction gripper. Each one is also a *resource* of the same name.
-- **Backend**: what really moves the joints. In simulation it is MuJoCo; on a real robot it would be a driver. The code above does not change.
+- **Backend**: what really moves the joints. In simulation it is MuJoCo; on a real robot it would be a driver. The code above does not change. A backend sees the robot only through a `RobotIo`.
+- **Capture stamp**: the time a sensor measured, kept by its reading even when the reading arrives later (latency). A belief takes the stamp of the reading it comes from.
+- **Clock**: the one time of a mission (`Hal/Clock.hpp`). In a simulation it is the time of the physics (`SimulatedClock`), so a run does not depend on the speed of the computer; on a real robot it is the wall time (`SteadyClock`).
+- **Configuration**: the values of all the joints of a robot together: it says the shape of the robot. A *waypoint* saves one.
 - **Device**: a sensor or an actuator.
 - **Flange**: the plate at the end of an arm, where a tool is screwed.
 - **Frame**: a point and three axes, to say where something is and how it is turned. RobotIK uses Z up, metres and radians.
+- **HAL (hardware abstraction layer)**: the interfaces between the robot code and what moves it (`Hal/`): `RobotBackend`, `RobotIo`, `PhysicsWorld`, `Clock`. A driver of real motors implements them; the skills do not change.
 - **IK (inverse kinematics)**: finding the joint angles that put the tool at a given pose.
-- **Configuration**: the values of all the joints of a robot together: it says the shape of the robot. A *waypoint* saves one.
-- **Joint**: an axis between two links. *Revolute* turns (radians); *prismatic* slides (metres).
 - **Jog**: move the robot by one small step each time a button is pushed: one joint (joint jog) or the tool along a line or about an axis (tool jog, which needs IK). See [The teach pendant](../concepts/07-teach-pendant.md).
+- **Joint**: an axis between two links. *Revolute* turns (radians); *prismatic* slides (metres).
 - **Kinematics**: the geometry of the robot: where each link is for given joint angles. RobotIK uses Pinocchio for it.
-- **Capture stamp**: the time a sensor measured, kept by its reading even when the reading arrives later (latency). A belief takes the stamp of the reading it comes from.
 - **Latency**: the delay between the moment a sensor measures and the moment the reading is available.
+- **Lease**: the right to use a set of resources, given all at once or not at all. It gives them back when it is released. See [Resources and arbitration](../concepts/architecture/04-resources.md).
 - **Link**: a rigid part of the robot (an arm segment, the wrist).
 - **MuJoCo**: the physics engine: gravity, contacts, motor forces.
 - **Noise model**: how a sensor spoils the true value: bias, random noise, rounding, limits.
+- **Pace** (`Pacer`): how fast a host runs a mission: as fast as the computer can (tests, RL), in real time (the simulator), or at the rhythm of the hardware.
 - **Pinocchio**: the library that computes kinematics.
 - **Pose**: a position plus a rotation.
-- **Lease**: the right to use a set of resources, given all at once or not at all. It gives them back when it is released. See [Resources and arbitration](../concepts/architecture/04-resources.md).
 - **Resource**: something a skill reserves to run (the arm, the gripper, the camera). Two skills cannot hold the same resource. A failure makes a resource unavailable.
+- **Robot clock**: the time of a robot, given by its backend after each step: the simulated time, or the stamp of the last reading on hardware. In a cell, the decisions read one *clock* for all the robots (see **Clock**).
+- **RobotIo**: what a backend reads and writes of one robot: the joint names, their commands, the measured positions and the base. A view on the arrays of the robot, without the robot class.
 - **Sensor**: a device that measures: camera, IMU (motion), lidar (distance), force-torque.
-- **Robot clock**: the time of a robot, given by its backend after each step: the simulated time, or the stamp of the last reading on hardware.
 - **SI units**: metres, seconds, radians, newtons. The types carry them (`Seconds`, `Radians`...), so a length cannot be given for an angle.
-- **Smooth move (quintic, rest-to-rest)**: a move of a joint that starts and ends at zero speed, with no jerk; its curve is a polynomial of degree 5. The teach pendant replays waypoints this way.
-- **Teach pendant**: the hand-held box an operator uses to jog a robot, save waypoints and replay them. RobotIK has one in the simulator and in C++ (`TeachPendant`). See [The teach pendant](../concepts/07-teach-pendant.md).
+- **Smooth move (quintic, rest-to-rest)**: a move of a joint that starts and ends at zero speed, with no jerk; its curve is a polynomial of degree 5. The trajectory player moves the joints this way between two waypoints.
 - **TCP (tool centre point)**: the working point of the tool (the tip of the brush, the centre of the suction cup).
+- **Teach pendant**: the hand-held box an operator uses to jog a robot, save waypoints and replay them. RobotIK has one in the simulator and in C++ (`TeachPendant`). See [The teach pendant](../concepts/07-teach-pendant.md).
+- **Trajectory**: an ordered list of waypoints of one kind (`JointTrajectory` or `CartesianTrajectory`). A `TrajectoryPlayer` replays it; a `x.trajectory.yaml` file keeps it. See [Waypoints and trajectories](../concepts/08-waypoints-and-trajectories.md).
 - **URDF**: an XML file that describes a robot: its links, joints and shapes.
-- **Waypoint**: a position of the robot saved to come back to it: the value of every joint, a name and the time to reach it.
+- **Waypoint**: one target to reach, with a name and, if you want, the time to reach it: the value of joints (a joint waypoint) or the pose of a link (a cartesian waypoint). See [Waypoints and trajectories](../concepts/08-waypoints-and-trajectories.md).
 
 ## 📦 Assets and packages
 
@@ -56,26 +65,28 @@ A layer only uses the layers under it; `make check-layers` checks it.
 - **Host**: the program that loads plugins: `RobotIK-Simulator` (window) or `RobotIK-Headless` (command line, no window).
 - **Headless**: without a window or a GPU, as in continuous integration.
 
-## 🎯 Task
+## 🎯 Mission
 
 - **Agent**: something that maps an observation to an action: a learned policy, a fly brain, a scripted player.
 - **Behavior tree**: a tree of small actions and conditions, ticked again and again, that decides what the robot does next. RobotIK uses BlackThorn.
 - **Belief**: what the robot thinks is true about an object (its pose, if it is held). Beliefs live in the `WorldModel`. They can be wrong or old.
-- **Robotic cell (cell)**: the place where robots work, as in a factory: robots, objects, one physics, a controller. The `RoboticCell` class runs it.
-- **Controller**: what decides in a cell: a behavior tree, a PDDL planner, or the scenario logic.
+- **Belief error**: the gap between a belief and the truth, measured by the conditions `believed`, `belief_error` and `base_error`. See [Check what the robot believes](scenario-file.md#-check-what-the-robot-believes).
+- **Controller**: what decides in a mission: a behavior tree, a PDDL planner, or the scenario logic.
+- **Description (`Desc`) and specification (`Spec`)**: two kinds of plain data. A *description* says what exists and is built once (`EntityDesc`, `CellDesc`). A *specification* says what is asked: a goal, a behaviour, a level of simulation (`MissionSpec`, `PlannerSpec`, `SkillSpec`).
 - **Detector**: an algorithm that finds objects in an image (color blobs, AprilTags, a neural network).
 - **ECS (entity, component, system)**: a way to store data. An *entity* is an id, a *component* is plain data put on it, a *system* is a loop over the entities that have some components. Fast, because data of one kind sits side by side. Compages stores the world this way.
 - **Fault**: a failure, scripted or random, of a resource (a camera that stops, a gripper that drops).
 - **Fidelity**: how real a part of the simulation is, on three axes (`Robot/Fidelity.hpp`). *Physics* (`PhysicsFidelity`): `abstract` (an object follows the tool), `rigid`, `contact`. *Perception* (`PerceptionFidelity`): `truth`, `noisy_truth`, `sensed` (see *perception fidelity*). *Localization* (`LocalizationFidelity`): `truth`, `plugin`.
-- **Ground truth**: the real state of the simulated world. Metrics, assertions and RL rewards may read it. Skills, observers and scenario logics read beliefs instead, unless the scenario asks for a truth fidelity.
 - **Grasp model**: how the simulation makes a gripper hold an object, for a given physics fidelity.
-- **Scenario logic** (`ScenarioLogic`): the C++ part of a scenario: its skills, its metrics, what it does at each step.
-- **Perception fidelity**: where beliefs come from. `truth`: the simulator writes the true pose (a mock, as when a car simulator gives the lane marks instead of an image). `noisy_truth`: the true pose with noise, delay and misses. `sensed`: real detectors on the images. The run report says which one was used.
+- **Ground truth**: the real state of the simulated world. Metrics, assertions and RL rewards may read it. Skills, observers and scenario logics read beliefs instead, unless the scenario asks for a truth fidelity.
 - **Localization**: where the base pose a skill reads comes from. `truth`: the true base, copied (a mock). `plugin`: an algorithm of the plugin estimates it. Sensors and truth queries always use the true base. See [Localization](scenario-file.md#-localization).
-- **Belief error**: the gap between a belief and the truth, measured by the conditions `believed`, `belief_error` and `base_error`. See [Check what the robot believes](scenario-file.md#-check-what-the-robot-believes).
+- **Mission**: a job for the robots of a cell: a controller, the scheduler of the skills, the beliefs, the faults, the story. The `Mission` class runs it and owns its cell.
+- **Perception fidelity**: where beliefs come from. `truth`: the simulator writes the true pose (a mock, as when a car simulator gives the lane marks instead of an image). `noisy_truth`: the true pose with noise, delay and misses. `sensed`: real detectors on the images. The run report says which one was used.
 - **Preemption**: a request of higher priority takes the resources of a running skill. The scheduler preempts all the holders of a request or none. A preempted skill that may wait starts again later.
+- **Robotic cell (cell)**: the place where robots work, as in a factory: robots, objects, one physics, and the true state of this world. The `RoboticCell` class holds it; it decides nothing.
 - **Run (of a skill)**: one execution of a skill, from its request to its end. Its ticket is a `RunId`.
 - **RunId (ticket)**: what `request` returns: the skill and the number of the request. A caller reads and cancels its own run with it.
+- **Scenario logic** (`ScenarioLogic`): the C++ part of a scenario: its skills, its metrics, what it does at each step.
 - **Scheduler**: decides which requested skills can run now (resources, priorities) and runs them.
 - **Skill**: one behaviour of the robot (move to a pose, grasp, dip a brush). A skill reads only its `RobotContext`: the robot and the beliefs.
 - **Stopping**: the state of a cancelled or preempted run that keeps its resources until the skill says the robot is safe.

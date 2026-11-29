@@ -17,7 +17,7 @@
 #pragma once
 
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Robot/Sensors/Measurements.hpp"
+#include "RobotIK/Hal/Measurements.hpp"
 #include "RobotIK/Robot/Sensors/Noise.hpp"
 #include "RobotIK/Robot/LinkRef.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
@@ -35,14 +35,14 @@ namespace robotik
 /// Where the scanner is and how it samples.
 ///
 /// @code
-/// robotik::RangeScannerConfig config;
+/// robotik::RangeScannerDesc config;
 /// config.parent = "base_link";
 /// config.beams = 360;
 /// config.field_of_view = Radians(std::numbers::pi); // 180 deg in front
 /// config.noise.sigma = 0.01;                        // 1 cm
 /// @endcode
 // ****************************************************************************
-struct RangeScannerConfig
+struct RangeScannerDesc
 {
     /// Link carrying the scanner; empty for the robot base.
     std::string parent;
@@ -69,8 +69,9 @@ struct RangeScannerConfig
 ///
 /// @code
 /// auto& lidar = runtime.addSensor<robotik::RangeScanner>(
-///     "lidar", robotik::RangeScannerConfig{ .parent = "base_link" });
-/// float const front = lidar.scan().ranges[lidar.scan().ranges.size() / 2];
+///     "lidar", robotik::RangeScannerDesc{ .parent = "base_link" });
+/// robotik::RangeScanReading const& reading = lidar.getReading();
+/// float const front = reading.ranges[reading.ranges.size() / 2];
 /// @endcode
 // ****************************************************************************
 class RangeScanner final: public Sensor
@@ -81,7 +82,7 @@ public:
     /// @param p_name Sensor name, also its resource name.
     /// @param p_config Mount, beams, range, rate and noise.
     // -------------------------------------------------------------------------
-    RangeScanner(std::string p_name, RangeScannerConfig p_config = {});
+    RangeScanner(std::string p_name, RangeScannerDesc p_config = {});
 
     // -------------------------------------------------------------------------
     /// Marks the current scan invalid (the sensor resource failed).
@@ -103,7 +104,7 @@ public:
     // -------------------------------------------------------------------------
     /// @return Last delivered scan. Check @c valid before use.
     // -------------------------------------------------------------------------
-    [[nodiscard]] RangeScan const& scan() const
+    [[nodiscard]] RangeScanReading const& getReading() const
     {
         return m_scans.current();
     }
@@ -111,7 +112,7 @@ public:
     // -------------------------------------------------------------------------
     /// @return The configuration given at construction.
     // -------------------------------------------------------------------------
-    [[nodiscard]] RangeScannerConfig const& config() const
+    [[nodiscard]] RangeScannerDesc const& config() const
     {
         return m_config;
     }
@@ -128,9 +129,9 @@ protected:
 private:
 
     /// Configuration given at construction.
-    RangeScannerConfig m_config;
+    RangeScannerDesc m_config;
     /// Scans waiting for their latency, and the current one.
-    LatencyBuffer<RangeScan> m_scans;
+    LatencyBuffer<RangeScanReading> m_scans;
     /// Link carrying the sensor, found at the first sample of an episode;
     /// the delivered reading is attached to its entity.
     LinkRef m_link;

@@ -167,7 +167,7 @@ The observer receives a `RobotContext`, as a skill does. It looks for the object
 
 In a binding, `{0}` is the first parameter of the action and `{1}` the second one. For `(place red_cube box)`, `Transit({1})` is the skill `Transit(box)`.
 
-The scenario logic of the demo calls this function in its `setup`, with `p_cell.planning()`. The skills come from the same scenario logic: they are registered as in [tutorial 6](06-skills-and-a-behavior-tree.md).
+The scenario logic of the demo calls this function in its `setup`, with `p_mission.planning()`. The skills come from the same scenario logic: they are registered as in [tutorial 6](06-skills-and-a-behavior-tree.md).
 
 ## 💥 5. Break the camera, and see the new plans
 

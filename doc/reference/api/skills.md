@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Headers: `RobotIK/Task/Skills/Skill.hpp`, `RobotIK/Task/Skills/MotionSkills.hpp`, `RobotIK/Task/RobotContext.hpp`.
+Headers: `RobotIK/Autonomy/Skills/Skill.hpp`, `RobotIK/Autonomy/Skills/MotionSkills.hpp`, `RobotIK/Autonomy/RobotContext.hpp`.
 
 ```cpp
 class Skill
@@ -24,13 +24,13 @@ struct RobotContext { Robot& robot; WorldModel& world_model; Seconds time; Secon
 
 `Status`: `IDLE`, `RUNNING`, `SUCCESS`, `FAILURE`.
 
-`SkillDescription`: `name`, `resources`, `priority`, `wait`, `cancellable`, `urgent`, `stop_timeout`, `preconditions` (`{ text, std::function<bool(RobotContext const&)> }`), `robot` (id of the robot it drives; empty: the first one).
+`SkillSpec`: `name`, `resources`, `priority`, `wait`, `cancellable`, `urgent`, `stop_timeout`, `preconditions` (`{ text, std::function<bool(RobotContext const&)> }`), `robot` (id of the robot it drives; empty: the first one).
 
 Built-in: `HomeSkill(group)`, `MoveJointSkill(joint, target)`, `MoveJointsSkill(posture)` (a [`JointPosture`](joints.md#-jointposture)), `MoveTCPSkill(frame, target)` + `goal(pose)`, `StopSkill`. See [Skills, the scheduler and behavior trees](../../concepts/04-skills-and-behavior-trees.md).
 
 ## 📅 `SkillScheduler`
 
-Header: `RobotIK/Task/Scheduler.hpp`.
+Header: `RobotIK/Autonomy/SkillScheduler.hpp`.
 
 | Method | Does |
 |--------|------|

@@ -7,9 +7,9 @@
 
 #include "Conveyor.hpp"
 
-#include "RobotIK/Task/Perception/WorldModel.hpp"
-#include "RobotIK/Task/RobotContext.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 #include "Compages/World/World.hpp"
 

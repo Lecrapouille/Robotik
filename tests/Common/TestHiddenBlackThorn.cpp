@@ -14,8 +14,8 @@
 #include "RobotIK/Package/Plugin/PluginAPI.hpp"
 #include "RobotIK/Package/RunReport.hpp"
 #include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Task/Planning/PlanExecutor.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 /// True when the type is complete (its definition was included).
 template <typename T>
@@ -23,16 +23,16 @@ concept Complete = requires { sizeof(T); };
 
 static_assert(!Complete<bt::Tree>,
               "a public header includes BlackThorn: name the tree types with "
-              "RobotIK/Task/TreeTypes.hpp instead");
+              "RobotIK/Autonomy/TreeTypes.hpp instead");
 static_assert(!Complete<bt::NodeFactory>,
               "a public header includes BlackThorn: name the tree types with "
-              "RobotIK/Task/TreeTypes.hpp instead");
+              "RobotIK/Autonomy/TreeTypes.hpp instead");
 
-TEST(HiddenBlackThorn, RoboticCellAnswersWithTheRobotIKStatus)
+TEST(HiddenBlackThorn, MissionAnswersWithTheRobotIKStatus)
 {
     static_assert(
         std::is_same_v<
-            decltype(std::declval<robotik::RoboticCell const&>().status()),
+            decltype(std::declval<robotik::Mission const&>().status()),
             robotik::Status>);
     static_assert(std::is_same_v<decltype(std::declval<robotik::PlanExecutor&>()
                                               .tick(std::declval<robotik::RobotContext const&>())),

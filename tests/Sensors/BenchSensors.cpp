@@ -27,7 +27,7 @@ TEST(SensorBench, DISABLED_ManySensorsOnOneRobot)
     ASSERT_TRUE(arm) << arm.error();
     for (int i = 0; i < 64; ++i)
     {
-        robotik::ImuConfig config;
+        robotik::ImuDesc config;
         config.parent = "link6";
         config.frequency = 0.0; // every step
         (void)arm.value().runtime().addSensor<robotik::Imu>(
@@ -35,7 +35,7 @@ TEST(SensorBench, DISABLED_ManySensorsOnOneRobot)
     }
     for (int i = 0; i < 8; ++i)
     {
-        robotik::RangeScannerConfig config;
+        robotik::RangeScannerDesc config;
         config.beams = 32;
         config.frequency = 0.0;
         (void)arm.value().runtime().addSensor<robotik::RangeScanner>(

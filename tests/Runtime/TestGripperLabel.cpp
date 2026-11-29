@@ -9,7 +9,7 @@
 
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/StandaloneRobot.hpp"
-#include "RobotIK/Task/Grasp/GraspModel.hpp"
+#include "RobotIK/Cell/Grasp/GraspModel.hpp"
 
 #include "Compages/World/World.hpp"
 

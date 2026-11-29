@@ -9,23 +9,23 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Task/StandaloneCell.hpp"
+#include "RobotIK/Mission/StandaloneMission.hpp"
 
 TEST(TruthPose, APropTurnedInTheWorldReportsItsRotation)
 {
-    robotik::EntitySpec arm;
+    robotik::EntityDesc arm;
     arm.id = "arm";
-    arm.type = robotik::EntitySpec::Type::Robot;
+    arm.type = robotik::EntityDesc::Type::Robot;
     arm.model = repoFile("data/packs/robotik.robots/robot_6axis.urdf");
-    robotik::EntitySpec box;
+    robotik::EntityDesc box;
     box.id = "box";
-    box.type = robotik::EntitySpec::Type::Prop;
-    box.shape = robotik::ShapeSpec{};
+    box.type = robotik::EntityDesc::Type::Prop;
+    box.shape = robotik::ShapeDesc{};
     box.pose.position = { 0.5, 0.0, 0.0 };
-    robotik::RoboticCellDescription description;
-    description.world.entities = { arm, box };
+    robotik::CellDesc description;
+    description.entities = { arm, box };
 
-    auto opened = robotik::StandaloneCell::open(std::move(description));
+    auto opened = robotik::StandaloneMission::open(std::move(description));
     ASSERT_TRUE(opened) << opened.error();
     robotik::RoboticCell& cell = opened.value().cell();
     EXPECT_NEAR(
@@ -41,31 +41,33 @@ TEST(TruthPose, APropTurnedInTheWorldReportsItsRotation)
 
 TEST(TruthPose, ATruthBeliefIsTheBodyOfThisStep)
 {
-    robotik::EntitySpec arm;
+    robotik::EntityDesc arm;
     arm.id = "arm";
-    arm.type = robotik::EntitySpec::Type::Robot;
+    arm.type = robotik::EntityDesc::Type::Robot;
     arm.model = repoFile("data/packs/robotik.robots/robot_6axis.urdf");
-    robotik::EntitySpec cube;
+    robotik::EntityDesc cube;
     cube.id = "cube";
-    cube.type = robotik::EntitySpec::Type::Prop;
-    cube.shape = robotik::ShapeSpec{};
+    cube.type = robotik::EntityDesc::Type::Prop;
+    cube.shape = robotik::ShapeDesc{};
     cube.pose.position = { 0.6, 0.0, 1.0 };
-    robotik::RoboticCellDescription description;
-    description.world.floor = true;
-    description.world.entities = { arm, cube };
+    robotik::CellDesc description;
+    description.floor = true;
+    description.entities = { arm, cube };
     description.physics.fidelity = robotik::PhysicsFidelity::Rigid;
-    description.perception.fidelity = robotik::PerceptionFidelity::Truth;
+    robotik::MissionSpec spec;
+    spec.perception.fidelity = robotik::PerceptionFidelity::Truth;
 
-    auto opened = robotik::StandaloneCell::open(std::move(description));
+    auto opened =
+        robotik::StandaloneMission::open(std::move(description), std::move(spec));
     ASSERT_TRUE(opened) << opened.error();
-    robotik::RoboticCell& cell = opened.value().cell();
+    robotik::Mission& mission = opened.value().mission();
     for (int i = 0; i < 20; ++i)
     {
-        cell.step(robotik::Seconds(0.01));
+        mission.step(robotik::Seconds(0.01));
     }
-    double const truth = cell.requirePose("cube").position.z;
+    double const truth = mission.cell().requirePose("cube").position.z;
     ASSERT_LT(truth, 1.0 - 0.01) << "the cube falls in rigid physics";
-    robotik::WorldObject const* belief = cell.worldModel().find("cube");
+    robotik::WorldObject const* belief = mission.worldModel().find("cube");
     ASSERT_NE(belief, nullptr);
     EXPECT_NEAR(belief->position.z, truth, 1e-6)
         << "the belief stamped now must hold the pose of now";
