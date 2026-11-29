@@ -15,7 +15,7 @@
 /// matches the new boxes to these predictions, and keeps a person for a time
 /// when nobody sees it (a person behind another one). The method is the one
 /// of ByteTrack (Zhang et al., 2022), on the floor plane instead of the
-/// image: see doc/concepts/08-perceiving-people.md.
+/// image: see doc/concepts/09-perceiving-people.md.
 ///
 /// @par Contract
 /// - Promises: a confirmed track keeps its id while it is matched at least

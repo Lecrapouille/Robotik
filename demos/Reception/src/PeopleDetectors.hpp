@@ -13,7 +13,7 @@
 ///
 ///     YoloxPersons -> DepthEstimator -> PersonTracker -> FaceIdentity
 ///
-/// The algorithms are explained in doc/concepts/08-perceiving-people.md.
+/// The algorithms are explained in doc/concepts/09-perceiving-people.md.
 ///
 /// @par Contract
 /// - Promises: @ref YoloxPersons adds detections labelled

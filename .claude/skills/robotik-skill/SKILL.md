@@ -99,7 +99,8 @@ BehaviorTree:
             - Action: { name: Home }
 ```
 
-Nodes: `Sequence`, `Selector` (not "Fallback"), `Parallel`
+Nodes: `Sequence`, `Selector` (not "Fallback"), `ReactiveSequence`,
+`ReactiveSelector` (re-tick the children before the running one), `Parallel`
 (`success_threshold`, `failure_threshold`), `Inverter`, `ForceSuccess`,
 `ForceFailure`, `UntilSuccess`/`UntilFailure` (`attempts`), `Repeater`
 (`times`), `Action` (`name`). Composites: `children:`; decorators: `child:`
@@ -110,6 +111,21 @@ its own ticket only. At the end of a run the node writes `<skill>.state`
 `<skill>.failure` (code of `fail`, empty unless reason `failed`) on the
 blackboard: a condition can tell a fault from a failure, and one failure
 from another. `SkillScheduler::failure(RunId)` gives it in C++.
+
+Condition on the beliefs: `Condition: { name: "(approaching ${person})" }`.
+A name starting with `(` is compiled at tree load by `Mission::loadTree`
+(`registerConditions`, Autonomy/Skills/SkillNodes.hpp) with the belief
+vocabulary only (Autonomy/Perception/BeliefQueries.hpp): `seen p`,
+`person_distance p`, `approach_speed p`, `approaching p`, `heard p id`,
+`memory k`, `time`. Typo or truth query (`distance`) = load error.
+`${key}` = string on the blackboard each tick (missing key: FAILURE).
+Reactive behaviors (Half-Life schedules): `ReactiveSelector` of branches,
+first = most urgent; `ReactiveSequence [Condition, skills]` stops when the
+condition turns false, `Sequence [Condition, skills]` tests it once. Example:
+`demos/Reception/scenarios/reception.bt.yaml`. Robot memory:
+`WorldModel::remember(k, v)` / `recall(k)`. People: `WorldModel::persons()`,
+`approachSpeed`, `floorDistance`. Speak: `Speaker::say` (actuator); hear:
+`Microphone::getHeard()` (sensor, written by the mission).
 
 `Timeout`, `Delay`, `Wait`, `Cooldown` count the clock of the mission: `Mission`
 and `PlanExecutor` give the tree their clock (`bt::Tree::clock`), so they

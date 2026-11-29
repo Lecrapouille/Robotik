@@ -69,7 +69,10 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 
 - **Agent**: something that maps an observation to an action: a learned policy, a fly brain, a scripted player.
 - **Behavior tree**: a tree of small actions and conditions, ticked again and again, that decides what the robot does next. RobotIK uses BlackThorn.
-- **Belief**: what the robot thinks is true about an object (its pose, if it is held). Beliefs live in the `WorldModel`. They can be wrong or old.
+- **Approach speed**: the speed of a person toward the robot: positive when the person comes nearer, negative when it goes away. See [Perceiving people](../concepts/09-perceiving-people.md#-who-comes-the-speed-toward-the-robot).
+- **Belief**: what the robot thinks is true about an object (its pose, if it is held) or a person (its position, its speed). Beliefs live in the `WorldModel`. They can be wrong or old.
+- **Embedding**: a list of numbers a network gives for a face; two faces of the same person give near lists. See [Perceiving people](../concepts/09-perceiving-people.md#-who-it-is-the-face).
+- **Hysteresis**: a margin that stops a decision from changing back and forth near a threshold (the robot looks at another person only when that person is clearly more important).
 - **Belief error**: the gap between a belief and the truth, measured by the conditions `believed`, `belief_error` and `base_error`. See [Check what the robot believes](scenario-file.md#-check-what-the-robot-believes).
 - **Controller**: what decides in a mission: a behavior tree, a PDDL planner, or the scenario logic.
 - **Description (`Desc`) and specification (`Spec`)**: two kinds of plain data. A *description* says what exists and is built once (`EntityDesc`, `CellDesc`). A *specification* says what is asked: a goal, a behaviour, a level of simulation (`MissionSpec`, `PlannerSpec`, `SkillSpec`).
@@ -80,6 +83,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Grasp model**: how the simulation makes a gripper hold an object, for a given physics fidelity.
 - **Ground truth**: the real state of the simulated world. Metrics, assertions and RL rewards may read it. Skills, observers and scenario logics read beliefs instead, unless the scenario asks for a truth fidelity.
 - **Localization**: where the base pose a skill reads comes from. `truth`: the true base, copied (a mock). `plugin`: an algorithm of the plugin estimates it. Sensors and truth queries always use the true base. See [Localization](scenario-file.md#-localization).
+- **Memory (of the robot)**: the facts the robot wrote about what it did (`greeted_person_2 = 1`), read by the condition `(memory k)`. They are beliefs, not truth.
 - **Mission**: a job for the robots of a cell: a controller, the scheduler of the skills, the beliefs, the faults, the story. The `Mission` class runs it and owns its cell.
 - **Perception fidelity**: where beliefs come from. `truth`: the simulator writes the true pose (a mock, as when a car simulator gives the lane marks instead of an image). `noisy_truth`: the true pose with noise, delay and misses. `sensed`: real detectors on the images. The run report says which one was used.
 - **Preemption**: a request of higher priority takes the resources of a running skill. The scheduler preempts all the holders of a request or none. A preempted skill that may wait starts again later.
@@ -90,6 +94,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Scheduler**: decides which requested skills can run now (resources, priorities) and runs them.
 - **Skill**: one behaviour of the robot (move to a pose, grasp, dip a brush). A skill reads only its `RobotContext`: the robot and the beliefs.
 - **Stopping**: the state of a cancelled or preempted run that keeps its resources until the skill says the robot is safe.
+- **Track**: one person followed from image to image by the tracker, with a position, a speed and an id; its belief is `person_<id>`. See [Perceiving people](../concepts/09-perceiving-people.md#-the-same-person-from-image-to-image-the-tracker).
 - **Writer**: who sends the commands now: the skill that the scheduler ticks, or a command outside the skills. An actuator refuses a command from a writer that does not hold its resource.
 
 ## 🧠 Planning

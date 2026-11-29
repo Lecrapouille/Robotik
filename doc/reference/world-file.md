@@ -200,11 +200,13 @@ Each sensor and each actuator is also a **resource** with the same name: skills 
 | `imu` | specific force (+9.81 up at rest), angular velocity, attitude | the sensor |
 | `range` | one distance per beam; `max_range` when nothing is hit | XY plane of the sensor |
 | `force_torque` | force and torque received by the link from its parent | the measured link |
+| `microphone` | the sentences said within `range` (default 5 m), as text: a perfect transcript of the story ([Perceiving people](../concepts/09-perceiving-people.md#-hear-a-perfect-transcript-first)) | none |
 
 | Actuator | Commands |
 |----------|----------|
 | `joint_group` | a set of joints (all of them by default) |
 | `motor` | one joint |
 | `vacuum` | a vacuum gripper: grasps what touches it |
+| `speaker` | says a sentence; in a simulation it goes into the story, so that `(said robot id)` can start an event |
 
 **Noise.** A noise channel is a standard deviation (`noise: 0.01`) or a full model `{ sigma, bias, resolution, saturation: [min, max] }`, applied in this order. `latency` delays the delivery of a measure; the measure keeps its capture time. Every reading has a common header: time stamp, frame, sequence number, validity (false while the resource is in fault).
