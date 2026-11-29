@@ -178,6 +178,8 @@ void App::load(bool p_keep_tool)
     ui.planner_record = -1;
     ui.planner_saved.clear();
     ui.graph_seen.clear();
+    ui.held_detections.clear();
+    ui.held_at = -1.0;
     ui.graph_tree = false;
     // Names of another scenario mean nothing here.
     ui.selection = {};
