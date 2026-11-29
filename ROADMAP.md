@@ -318,10 +318,19 @@ callgrind_annotate --auto=no --inclusive=yes --show=Ir,D1mr,D1mw \
 | `Scheduler.cpp`: full skill scans and two sorts each tick | Reuse active/waiting ids and invalidate ordering on request, priority or state changes | Keep priority, FIFO ties, preemption, cancellations and event order |
 | `RoboticCellTruth.cpp` and `Metrics.cpp`: new metric table each step, linear string lookups | Register metric ids once and reuse numeric values; bind compiled conditions to ids | Preserve missing-metric semantics and plugin metric registration |
 | `Condition.cpp`: evaluation formats explanatory strings during checks | Separate compact evaluation from report formatting; format when observed or requested | Live UI, assertion events and final diagnostics stay correct |
+| `SimulatorView.cpp` `RenderedCamera::capture`: synchronous read of the picture (`RenderTarget::readColor`/`readDepth`, `glGetTextureImage` in Compages): the CPU waits for the GPU at each camera sample | Read through the asynchronous path Compages already has (`RenderTarget::readLater`, `readReady`, `takeRead`: PBO and fence) | One sample of delay: the frame keeps its capture stamp; frame order, reset and a camera fault stay correct |
+| `RenderedCamera::capture` and Compages `RenderTarget`: four CPU passes per frame (row flip of the colour, RGBA to RGB, depth bytes to metres with a second flip, then a copy into the `Image`) plus the noise pass | One pass from the read buffer into the `Image`, the flip and the conversion folded in; an RGB8 target when the camera has no alpha | Same pixels and depth as today (compare frames), same noise for a seed |
+| Perception on camera images: the detectors take the frame on the CPU and scale it again (`demos/Reception/src/PeopleDetectors.cpp`) | Scale and letterbox on the GPU (a shader into a 416 × 416 target), read back only that picture | Only when a detector must run at the camera rate; today it runs at 10 Hz |
 
 `PlanExecutor::observe` constructs candidate tuples and id strings when called
 for planning or history. It is not automatically a per-tick bottleneck. Measure
 planning and frequent replanning separately before caching grounded candidates.
+
+Cameras, measured on 2026-11-30 (Reception, RTX 3050, debug build): a head
+camera of 1280 × 720 RGB-D at 30 Hz, at 1 Hz, or at 640 × 360 gives the same
+run time. The camera is not the bottleneck there; the three rows above wait
+for a scene where it is. Done: the Cameras panel uploads a frame to the GPU
+once, not at each frame of the interface.
 
 The lidar's brute-force box loop costs O(beams × objects) per scanner. Buffer
 reuse removes allocations but does not change that scaling. Benchmark a shared
