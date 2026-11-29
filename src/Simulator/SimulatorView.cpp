@@ -181,6 +181,9 @@ void SimulatorView::object(compages::world::Entity p_entity,
     auto const x = static_cast<float>(p_object.size[0].value());
     auto const y = static_cast<float>(p_object.size[1].value());
     auto const z = static_cast<float>(p_object.size[2].value());
+    // A decoration (a beam, a trail) is drawn for the eye only: the robot
+    // cameras do not see it, as the range sensors do not.
+    bool const decoration = p_entity.has<robotik::ecs::Decoration>();
     auto part = [&](char const* p_name,
                     float p_px,
                     float p_py,
@@ -189,10 +192,14 @@ void SimulatorView::object(compages::world::Entity p_entity,
                     float p_sy,
                     float p_sz)
     {
-        m_scene.box(p_object.name + p_name, look)
-            .parent(p_entity)
-            .position(p_px, p_py, p_pz)
-            .scale(p_sx, p_sy, p_sz);
+        compages::world::Entity mesh = m_scene.box(p_object.name + p_name, look)
+                                           .parent(p_entity)
+                                           .position(p_px, p_py, p_pz)
+                                           .scale(p_sx, p_sy, p_sz);
+        if (decoration)
+        {
+            overlay(mesh);
+        }
     };
     if (p_object.type == robotik::ecs::Shape::Type::BOX)
     {
