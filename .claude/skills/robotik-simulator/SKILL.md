@@ -47,8 +47,8 @@ scenario YAML, and the simulator only shows or triggers it.
   `layout()` (or let `dockRest` place it), and **bump `LAYOUT_VERSION`** so
   saved layouts are rebuilt. A workspace `anchor` must name an existing
   window.
-- Each workspace has its own shape (Robot: small scene above Joint plots,
-  Joints on the right; Mission: Execution graph and optional Planner tabs in the middle; Autonomy:
+- Each workspace has its own shape (Robot: small scene and Joints above,
+  Joint plots along the whole width below; Mission: Execution graph and optional Planner tabs in the middle; Autonomy:
   scene and Cameras the same size, World model and Perception below). No
   workspace opens the Inspector by default (`itemLink` opens it). Do not give
   two workspaces the same layout; open a panel from Windows instead. Its
