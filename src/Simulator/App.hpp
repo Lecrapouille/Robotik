@@ -425,6 +425,8 @@ struct UiState
     bool inset_scene = true;
     bool inset_camera = true;
     std::size_t inset_index = 0;
+    /// Cameras: show the depth of a depth camera instead of its colours.
+    bool camera_depth = false;
     /// Joints drawn in the plots.
     std::vector<bool> plotted;
     /// Joint controls start with position only; other columns stay optional.

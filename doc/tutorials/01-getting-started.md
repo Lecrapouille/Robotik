@@ -123,7 +123,7 @@ The top buttons select a **layout preset**. **Ctrl+1** to **Ctrl+4** select the 
 
 The loaded plugin's panels open on first use and follow the same close, reopen, dock and expand rules as the other editors. They remain accessible in every preset, including Plugin. Their default position in ScenarioLogic is beside Resources; Robot places them beside Joints, Autonomy beside World model, and Plugin beside Files. Autonomy stays focused on sensing and beliefs; planning and execution belong to ScenarioLogic.
 
-The **Cameras** editor shows every camera of the robot at once, in the grid that gives the largest pictures.
+The **Cameras** editor shows every camera of the robot at once, in the grid that gives the largest pictures. A depth camera (`type: rgbd`) has a **Depth** box: it shows the distance the camera measures, near in white, far in dark grey, no measure in black. The camera of a robot never shows the helps of the operator: speech bubbles, names, axes, markers and the decorations of a plugin (the rays of the fly).
 
 Main shortcuts (all of them in **Help → Keyboard shortcuts**, F1):
 

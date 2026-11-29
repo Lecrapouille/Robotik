@@ -47,6 +47,10 @@ struct ShownPicture
     compages::gpu::Texture color;
     std::uint32_t width = 0;
     std::uint32_t height = 0;
+    /// The frame and the kind of picture uploaded: a frame already shown is
+    /// not sent again to the GPU at each frame of the interface.
+    std::uint64_t sequence = ~std::uint64_t{ 0 };
+    bool depth = false;
 
     bool resize(std::uint32_t p_width, std::uint32_t p_height);
 };
@@ -142,8 +146,11 @@ public:
         return m_cameras;
     }
 
-    // Last frame of robot camera @p_index, uploaded for the ImGui panel.
-    bool showFrame(std::size_t p_index, robotik::CameraFrame const& p_frame);
+    // Last frame of robot camera @p_index, uploaded for the ImGui panel:
+    // its colours, or its depth (near is bright, far is dark, no depth is
+    // black) when @p_depth and the camera measures one. Uploads only a new
+    // frame or a change of kind.
+    bool showFrame(std::size_t p_index, robotik::CameraFrame const& p_frame, bool p_depth);
 
     // Picture of robot camera @p_index uploaded by showFrame.
     [[nodiscard]] ShownPicture const& frameTarget(std::size_t p_index);
@@ -153,6 +160,8 @@ private:
     compages::renderer::Scene& m_scene;
     std::vector<std::unique_ptr<RenderedCamera>> m_cameras;
     std::vector<std::unique_ptr<ShownPicture>> m_frames;
+    // Pixels of the last upload, kept to upload without an allocation.
+    std::vector<std::byte> m_pixels;
     bool m_grounded = false;
     std::filesystem::path m_ground_file;
     compages::renderer::CanvasTexture m_paint;
