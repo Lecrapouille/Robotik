@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+/// @file ReceptionSkills.hpp
+/// What the reception robot knows how to do: look at a person, say a
+/// sentence, choose whom to attend to, remember what it did. The tree of
+/// the scenario (scenarios/reception.bt.yaml) says when.
+#pragma once
+
+#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Robot/Joints.hpp"
+#include "RobotIK/Autonomy/Skills/Skill.hpp"
+#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+
+#include "BlackThorn/BlackThorn.hpp"
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace reception
+{
+
+// ****************************************************************************
+/// The person the robot attends to, shared by the node @c Attend that
+/// chooses it and the skills that use it (the gaze, the words).
+// ****************************************************************************
+struct Attention
+{
+    /// Name of the person in the beliefs, or empty.
+    std::string person;
+    /// Last place the person was seen (frame of the beliefs).
+    robotik::Vector3 last_seen = robotik::Vector3::ZERO;
+    /// When the person was seen there.
+    robotik::Seconds seen{ -1.0 };
+};
+
+// ****************************************************************************
+/// Turns the head toward the face of the person attended to, and keeps it
+/// there. Never ends by itself: a tree cancels it.
+///
+/// The angles come from the target seen in the frame of each head link:
+/// yaw += atan2(y, x) in the yaw link, pitch += atan2(-z, |xy|) in the pitch
+/// link (a positive pitch looks down). They move at a limited speed, inside
+/// the joint limits, with a small dead band so that the head does not
+/// shake. When the person is not seen any more, the head looks at the last
+/// place seen for @c search_time, then looks to the front.
+// ****************************************************************************
+class LookAtSkill final: public robotik::Skill
+{
+public:
+
+    struct Settings
+    {
+        std::string yaw_joint = "head_yaw_joint";
+        std::string pitch_joint = "head_pitch_joint";
+        std::string yaw_link = "head_yaw_link";
+        std::string pitch_link = "head_pitch_link";
+        double face_height = 1.5;    ///< Eyes of a person above the floor (m).
+        double speed = 1.5;          ///< rad/s.
+        double dead_band = 0.02;     ///< rad.
+        double search_time = 2.0;    ///< s.
+    };
+
+    LookAtSkill(Attention const& p_attention, Settings p_settings);
+
+    void reset() override;
+    robotik::Status tick(robotik::RobotContext& p_context,
+                         robotik::Seconds p_dt) override;
+    void cancel(robotik::RobotContext& p_context) override;
+
+private:
+
+    /// Moves one joint toward @p p_goal at the limited speed.
+    void drive(robotik::RobotContext& p_context,
+               robotik::Revolute p_joint,
+               double p_goal,
+               double p_dt);
+
+    Attention const& m_attention;
+    Settings m_settings;
+    robotik::Revolute m_yaw{};
+    robotik::Revolute m_pitch{};
+    bool m_bound = false;
+};
+
+// ****************************************************************************
+/// Says one sentence of the scenario to the person attended to, and ends
+/// when its words end. Its node is named @c Say(id).
+// ****************************************************************************
+class SaySkill final: public robotik::Skill
+{
+public:
+
+    SaySkill(Attention const& p_attention, std::string p_id, std::string p_text);
+
+    void reset() override;
+    robotik::Status tick(robotik::RobotContext& p_context,
+                         robotik::Seconds p_dt) override;
+    void cancel(robotik::RobotContext& p_context) override;
+
+private:
+
+    Attention const& m_attention;
+    std::string m_id;
+    std::string m_text;
+    bool m_started = false;
+};
+
+// ****************************************************************************
+/// How the node @c Attend scores a person: the robot attends to the one
+/// with the best score; it changes only for a score better by @c margin.
+// ****************************************************************************
+struct AttentionScore
+{
+    double approaching = 2.0; ///< A person who comes and is not greeted.
+    double asked = 3.0;       ///< A person heard and not answered.
+    double near = 1.0;        ///< Times 1 / (1 + distance).
+    double margin = 0.5;      ///< Hysteresis.
+};
+
+// ----------------------------------------------------------------------------
+/// Registers the nodes of the reception that are not skills:
+/// - @c Attend: chooses the person (see @ref AttentionScore), writes the key
+///   @c person on the blackboard and in @p p_attention; fails when nobody
+///   is seen.
+/// - @c Remember(k), for each @c k of @p p_facts: writes the fact
+///   @c k_<person> = 1 in the memory of the robot (read with
+///   @c (memory k_${person})).
+/// @param p_factory The factory of the mission.
+/// @param p_facts The facts the tree may remember.
+/// @param p_robot The robot, for its microphone (what it heard).
+/// @param p_beliefs The beliefs of the robot.
+/// @param p_time The clock of the robot.
+/// @param p_attention The person attended to; outlives the trees.
+/// @param p_score How a person is scored.
+// ----------------------------------------------------------------------------
+void registerNodes(bt::NodeFactory& p_factory,
+                   std::vector<std::string> const& p_facts,
+                   robotik::Robot const& p_robot,
+                   robotik::WorldModel& p_beliefs,
+                   std::function<robotik::Seconds()> p_time,
+                   Attention& p_attention,
+                   AttentionScore p_score = {});
+
+} // namespace reception

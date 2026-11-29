@@ -388,11 +388,18 @@ void Mission::hear()
         return;
     }
     // A perfect transcript of the sentences said within range (a mock of
-    // speech recognition, see Microphone.hpp).
+    // speech recognition, see Microphone.hpp). A recognizer gives the words
+    // of a person when the sentence ends: the sentences wait, in order,
+    // while their actor still speaks.
     std::vector<Utterance> const& said = m_story->utterances();
     for (; m_heard < said.size(); ++m_heard)
     {
         Utterance const& sentence = said[m_heard];
+        if (m_story->isActor(sentence.speaker) &&
+            m_story->requireSpeaking(sentence.speaker))
+        {
+            break;
+        }
         Vector3 const from = m_cell.requirePose(sentence.speaker).position;
         for (std::unique_ptr<RobotRuntime> const& runtime : m_cell.runtimes())
         {

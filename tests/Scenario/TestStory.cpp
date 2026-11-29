@@ -645,7 +645,7 @@ TEST(Story, TheRobotHearsAndAnswersThroughItsDevices)
 scenario:
   id: story
   timeout: 10
-  stop_when: (event_done thanks)
+  stop_when: (> time 4)
   story:
     events:
       - id: greet
@@ -692,7 +692,7 @@ world:
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
     EXPECT_TRUE(logic.answered);
     EXPECT_FALSE(logic.heard_far) << "the child is 6.3 m away, the range is 4 m";
-    // The robot does not hear itself.
+    // The robot does not hear itself; it hears a sentence when it ends.
     auto const* ear = simulation.mission().cell().robot().getSensors().first<robotik::Microphone>();
     ASSERT_NE(ear, nullptr);
     EXPECT_FALSE(ear->hasHeard("robot", "hello"));

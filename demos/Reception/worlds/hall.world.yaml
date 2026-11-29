@@ -41,8 +41,14 @@ world:
           fov: 42                   # vertical
           resolution: [1280, 720]
           frequency: 30
+        # The ears: a perfect transcript of what is said within 4 m (a mock
+        # of speech recognition, written in the run report).
+        ear: { type: microphone, range: 4.0 }
       actuators:
         body: { type: joint_group }
+        # The neck, alone, so that looking at a person does not take the body.
+        head: { type: joint_group, joints: [head_yaw_joint, head_pitch_joint] }
+        voice: { type: speaker }
     - id: desk
       type: prop
       shape: { type: box, size: [0.6, 1.6, 0.9] }
