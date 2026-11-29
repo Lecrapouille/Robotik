@@ -30,6 +30,8 @@
 #define WORLD_MODEL_GATE_M 0.10
 /// Height of the words of a robot above its base (m).
 #define ROBOT_SPEECH_HEIGHT_M 1.0
+/// A voice is the person of the beliefs within this distance (m).
+#define SPEAKER_MATCH_M 1.0
 
 namespace robotik
 {
@@ -401,6 +403,21 @@ void Mission::hear()
             break;
         }
         Vector3 const from = m_cell.requirePose(sentence.speaker).position;
+        // Who speaks, for the robot: the person of its beliefs nearest to
+        // the voice (a mock of the direction of the sound), else unknown.
+        Vector3 const voice = trueBeliefFrame().inverse() * from;
+        std::string speaker = "unknown";
+        double nearest = SPEAKER_MATCH_M;
+        for (WorldPerson const& person : m_world_model.persons())
+        {
+            double const d = std::hypot(person.position.x - voice.x,
+                                        person.position.y - voice.y);
+            if (d <= nearest)
+            {
+                nearest = d;
+                speaker = person.name;
+            }
+        }
         for (std::unique_ptr<RobotRuntime> const& runtime : m_cell.runtimes())
         {
             if (runtime->robot().getId() == sentence.speaker)
@@ -416,7 +433,7 @@ void Mission::hear()
                 if (ear != nullptr && sensors.available(i) &&
                     distance <= ear->getConfig().range)
                 {
-                    ear->hear({ sentence.time, sentence.speaker, sentence.id,
+                    ear->hear({ sentence.time, speaker, sentence.id,
                                 sentence.text, sentence.to });
                 }
             }

@@ -11,8 +11,10 @@
 /// Today the microphone gives a perfect transcript: the words of the story,
 /// said by an actor within its range, with the id of the sentence. It is a
 /// mock of a speech recognizer (whisper.cpp later), written in the run
-/// report, so that a tree can react to "(heard woman hello)" before the
-/// robot has a real ear.
+/// report, so that a tree can react to "(heard person_2 hello)" before the
+/// robot has a real ear. The speaker is named as the robot knows it: the
+/// person of its beliefs nearest to the voice (within 1 m), else
+/// @c unknown; never the true id of the actor.
 ///
 /// @par Contract
 /// - Promises: each sentence heard once, in the order said; never the
@@ -68,7 +70,8 @@ public:
     {
         /// When it started.
         Seconds time{ 0.0 };
-        /// Who said it, as the robot knows the speaker.
+        /// Who said it, as the robot knows the speaker: a person of the
+        /// beliefs, or @c unknown.
         std::string speaker;
         /// Id of the sentence (the transcript is perfect: the id is known).
         std::string id;

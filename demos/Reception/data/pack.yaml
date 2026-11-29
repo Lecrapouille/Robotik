@@ -15,3 +15,8 @@ models:
   woman: people/woman.glb
   man: people/man.glb
   child: people/child.glb
+  # The eyes (downloaded by Reception.mk): YOLOX-Nano (Apache-2.0, Megvii),
+  # YuNet and SFace (MIT and Apache-2.0, OpenCV Zoo).
+  person_detector: models/yolox_nano.onnx
+  face_detector: models/face_detection_yunet_2023mar.onnx
+  face_embedder: models/face_recognition_sface_2021dec.onnx

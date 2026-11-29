@@ -646,6 +646,7 @@ scenario:
   id: story
   timeout: 10
   stop_when: (> time 4)
+  perception: { fidelity: truth }   # the voice is named after a belief
   story:
     events:
       - id: greet
