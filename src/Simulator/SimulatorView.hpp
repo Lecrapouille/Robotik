@@ -122,11 +122,13 @@ public:
     void shown(compages::world::Entity p_entity, bool p_shown) override;
 
     /// Marks @p_entity as a help for the operator: the 3D view shows
-    /// it, the robot cameras never see it (it would fool perception).
+    /// it, the robot cameras never see it (it would fool perception). Its
+    /// other flags (no shadow) stay.
     void overlay(compages::world::Entity p_entity)
     {
-        p_entity.get<compages::renderer::MeshRenderer>().flags =
-            compages::renderer::RenderFlags::Helper;
+        compages::renderer::RenderFlags& flags =
+            p_entity.get<compages::renderer::MeshRenderer>().flags;
+        flags = flags | compages::renderer::RenderFlags::Helper;
     }
 
     [[nodiscard]] bool hasGround() const override
