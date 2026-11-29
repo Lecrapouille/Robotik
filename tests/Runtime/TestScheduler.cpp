@@ -11,6 +11,7 @@
 
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Autonomy/Perception/BeliefQueries.hpp"
 #include "RobotIK/Autonomy/Perception/WorldModel.hpp"
 #include "RobotIK/Autonomy/RobotContext.hpp"
 #include "RobotIK/Autonomy/SkillScheduler.hpp"
@@ -531,6 +532,84 @@ BehaviorTree:
     EXPECT_EQ(board->get<std::string>("Grasp.state"), "FAILED");
     EXPECT_EQ(board->get<std::string>("Grasp.reason"), "failed");
     EXPECT_EQ(board->get<std::string>("Grasp.failure"), "countdown_over");
+}
+
+TEST_F(SchedulerTest, AConditionOnTheBeliefsStopsItsBranch)
+{
+    // A greeting that lasts long: it runs while the person comes, it is
+    // cancelled as soon as the person stops.
+    auto const greet =
+        skills.add<CountdownSkill>(describe("Greet", { arm() }), 1000);
+    bt::NodeFactory factory;
+    robotik::registerSkills(factory, skills);
+    std::vector<std::string> const texts{
+        "(and (approaching ${person}) (not (memory greeted)))"
+    };
+    ASSERT_TRUE(robotik::registerConditions(
+        factory, texts, robotik::beliefVocabulary(context),
+        [this] { return robotik::beliefMetrics(context); }));
+    auto board = std::make_shared<bt::Blackboard>();
+    auto built = bt::Builder::fromText(factory, R"yaml(
+BehaviorTree:
+  ReactiveSequence:
+    children:
+      - Condition:
+          name: "(and (approaching ${person}) (not (memory greeted)))"
+      - Action:
+          name: Greet
+)yaml",
+                                       board);
+    ASSERT_TRUE(built) << built.getError();
+    bt::Tree::Ptr tree = std::move(built.getValue());
+
+    // No key "person" yet: the condition fails.
+    EXPECT_EQ(tree->tick(), bt::Status::FAILURE);
+    board->set("person", std::string("woman"));
+    // Comes at 1 m/s from 4 m.
+    double x = 4.0;
+    for (int i = 0; i < 5; ++i)
+    {
+        beliefs.observePerson("woman", { x, 0.0, 0.0 }, 1.0F, context.time);
+        EXPECT_EQ(tree->tick(), i == 0 ? bt::Status::FAILURE
+                                       : bt::Status::RUNNING)
+            << "tick " << i;
+        update();
+        x -= 1.0 * context.dt.value();
+    }
+    EXPECT_EQ(skills.state(greet), SkillState::Running);
+    // Stops: no speed toward the robot, the branch stops and cancels Greet.
+    for (int i = 0; i < 3; ++i)
+    {
+        beliefs.observePerson("woman", { x, 0.0, 0.0 }, 1.0F, context.time);
+        update();
+    }
+    EXPECT_EQ(tree->tick(), bt::Status::FAILURE);
+    update(3);
+    EXPECT_EQ(skills.state(greet), SkillState::Cancelled);
+    // What the robot remembers stops it too.
+    beliefs.remember("greeted", 1.0);
+    EXPECT_EQ(beliefs.recall("greeted"), 1.0);
+}
+
+TEST_F(SchedulerTest, AConditionWithATypoOrATruthQueryIsRefused)
+{
+    bt::NodeFactory factory;
+    robotik::ConditionVocabulary const vocabulary =
+        robotik::beliefVocabulary(context);
+    auto metrics = [this] { return robotik::beliefMetrics(context); };
+    std::vector<std::string> const typo{ "(aproaching woman)" };
+    auto const refused =
+        robotik::registerConditions(factory, typo, vocabulary, metrics);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().find("aproaching"), std::string::npos)
+        << refused.error();
+    // The distance of the truth is not a belief.
+    std::vector<std::string> const truth{ "(< (distance woman robot) 2)" };
+    EXPECT_FALSE(
+        robotik::registerConditions(factory, truth, vocabulary, metrics));
+    std::vector<std::string> const good{ "(< (person_distance woman) 2)" };
+    EXPECT_TRUE(
+        robotik::registerConditions(factory, good, vocabulary, metrics));
 }
 
 TEST_F(SchedulerTest, EachRunKeepsWhatTheSkillSaidWhenItFailed)
