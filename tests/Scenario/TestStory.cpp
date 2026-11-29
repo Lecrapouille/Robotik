@@ -565,3 +565,72 @@ TEST(Story, AScenarioLogicAddsAnAction)
 )", &fourth);
     EXPECT_NE(unknown.find(", ring)"), std::string::npos) << "lists the added keywords: " << unknown;
 }
+
+TEST(Story, AnActorWalksAndTalksAtTheSameTime)
+{
+    robotik::Scenario const scenario = scenarioWith(R"(
+  story:
+    places: { up: [6.0, 3.0] }
+    events:
+      - id: greet
+        actor: visitor
+        actions:
+          - parallel:
+              - walk_to: up
+              - say: { text: "Hello, I am on my way to the meeting room.", to: robot }
+              - [ { wait: 0.5 }, { expression: smile } ]
+      - id: waits
+        actions:
+          - parallel:
+              - wait_until: { condition: (> time 100), timeout: 0.5 }
+              - wait: 2
+  assertions:
+    # It speaks and walks at once; the say does not turn it to the robot.
+    - { condition: (and (speaking visitor) (> (actor_speed visitor) 0)), at: 1.5 }
+    - { condition: (< (heading_error visitor up) 0.01), at: 1.5 }
+    - { condition: (> (expression visitor smile) 0), at: 1.0 }
+    - { condition: (event_running greet), at: 1.5 }
+    - { condition: (event_done greet), at: 5.0 }
+    # One branch that fails fails the parallel, at once.
+    - { condition: (event_failed waits), at: 1.0 }
+)").take();
+    auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    runFor(simulation, 5.5);
+    EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+}
+
+TEST(Story, ParallelBranchesDoNotShareAChannel)
+{
+    auto error = [](std::string const& p_story)
+    {
+        robotik::Result<robotik::Scenario> const read = scenarioWith(p_story);
+        return read ? buildError(p_story) : read.error();
+    };
+    std::string const body = error(R"(
+  story:
+    events:
+      - id: a
+        actor: visitor
+        actions: [ { parallel: [ { wait: 1 }, [ { wait: 1 }, { walk_to: robot } ], { turn_to: robot } ] } ]
+)");
+    EXPECT_NE(body.find("event 'a', action 1 (parallel): branches 2 and 3 both use the body"),
+              std::string::npos)
+        << body;
+    EXPECT_NE(error(R"(
+  story:
+    events:
+      - id: a
+        actor: visitor
+        actions: [ { parallel: [ { say: hi }, { say: ho } ] } ]
+)").find("both use the voice"), std::string::npos);
+    EXPECT_NE(error(R"(
+  story:
+    events: [ { id: a, actor: visitor, actions: [ { parallel: [ { wait: 1 } ] } ] } ]
+)").find("two branches at least"), std::string::npos);
+    EXPECT_NE(error(R"(
+  story:
+    events: [ { id: a, actions: [ { parallel: [ { wait: 1 }, { say: hi } ] } ] } ]
+)").find("needs the 'actor:'"), std::string::npos) << "a branch that voices needs the actor";
+}

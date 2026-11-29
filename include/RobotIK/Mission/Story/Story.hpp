@@ -36,6 +36,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -169,7 +170,8 @@ enum class EventPhase : std::uint8_t
 /// @endcode
 ///
 /// Limits: no path planning (an actor walks straight, through walls and
-/// robots); one event per actor at a time.
+/// robots); one event per actor at a time (its @c parallel branches play
+/// together, on different channels: body, voice, face).
 // ****************************************************************************
 class Story
 {
@@ -261,13 +263,24 @@ private:
         std::size_t next = 0U;
     };
 
-    /// What the current action of an event keeps between steps.
+    struct Track;
+
+    /// What the current action of a track keeps between steps.
     struct Progress
     {
         bool begun = false;
         Seconds elapsed{ 0.0 };
-        double length = 0.0;     ///< drawn duration of a wait
-        std::size_t point = 0U;  ///< next point of follow_path
+        double length = 0.0;      ///< drawn duration of a wait
+        std::size_t point = 0U;   ///< next point of follow_path
+        std::vector<Track> tracks; ///< branches of a parallel, one each
+    };
+
+    /// Actions played one after the other: the event, or a branch of a
+    /// parallel. Its frames are empty once it is done.
+    struct Track
+    {
+        std::vector<Frame> frames;
+        Progress progress;
     };
 
     struct EventState
@@ -288,8 +301,7 @@ private:
         /// event added or changed does not change the draws of the others.
         Random random;
         Seconds delay_left{ 0.0 };
-        std::vector<Frame> frames;
-        Progress progress;
+        Track track;
     };
 
     struct ActorState
@@ -337,10 +349,26 @@ private:
                 Ending p_ending,
                 std::string const& p_how);
     void advance(Mission& p_cell, EventState& p_event, Seconds p_dt);
+    [[nodiscard]] Outcome run(Mission& p_cell,
+                              EventState& p_event,
+                              Track& p_track,
+                              Seconds p_dt,
+                              std::string& p_failed);
+    [[nodiscard]] Outcome together(Mission& p_cell,
+                                   EventState& p_event,
+                                   Progress& p_progress,
+                                   StoryAction const& p_action,
+                                   Seconds p_dt,
+                                   std::string& p_failed);
     [[nodiscard]] Outcome play(Mission& p_cell,
                                EventState& p_event,
+                               Progress& p_progress,
                                StoryAction const& p_action,
                                Seconds p_dt);
+    [[nodiscard]] unsigned channelsOf(StoryAction const& p_action) const;
+    [[nodiscard]] unsigned channelsOf(std::vector<StoryAction> const& p_actions) const;
+    void checkParallel(StoryAction const& p_action, std::string const& p_where);
+    void quiet(std::vector<StoryAction> const& p_actions);
     [[nodiscard]] bool walk(Mission& p_cell,
                             ActorState& p_actor,
                             Vector3 const& p_goal,
@@ -361,6 +389,9 @@ private:
     std::map<StoryAction const*, Condition> m_waits;
     /// What plays each custom action.
     std::map<StoryAction const*, CustomStoryAction const*> m_custom;
+    /// Says that do not turn to whom they speak: a branch beside them moves
+    /// the body.
+    std::set<StoryAction const*> m_quiet;
     /// Metrics of this step, for the conditions.
     Metrics m_metrics;
     /// Time of the cell this step.

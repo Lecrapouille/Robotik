@@ -420,6 +420,32 @@ static Result<StoryAction> actionOf(std::string const& p_where,
             action.branches.push_back(std::move(branch));
         }
     }
+    else if (keyword == "parallel")
+    {
+        // Each branch is one action, or a list of actions played in order.
+        action.type = Type::Parallel;
+        if (!value.isSequence() || value.items().size() < 2U)
+        {
+            return fail(where, "parallel takes a list of two branches at least");
+        }
+        for (std::size_t i = 0; i < value.items().size(); ++i)
+        {
+            ConfigNode const& item = value.items()[i];
+            std::string const branch_where = where + ", branch " + std::to_string(i + 1U);
+            StoryBranch branch;
+            if (item.isSequence())
+            {
+                ROBOTIK_TRY_ASSIGN(branch.actions, actionsOf(branch_where, item, p_event));
+            }
+            else
+            {
+                StoryAction inner;
+                ROBOTIK_TRY_ASSIGN(inner, actionOf(branch_where, item, p_event, 0U));
+                branch.actions.push_back(std::move(inner));
+            }
+            action.branches.push_back(std::move(branch));
+        }
+    }
     else
     {
         // Added by a scenario logic, or unknown: the mission tells when it

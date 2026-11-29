@@ -71,6 +71,8 @@ When the event ends and `repeat` allows another run, it waits for the next risin
 
 An actor plays one event at a time. When a second event of the same actor starts, it waits until the first one ends (the phase is `pending`). With `interrupt: true`, the second event cancels the first one and starts at once. The first one counts as cancelled: `(event_cancelled e)` becomes true.
 
+To make an actor do two things at once (walk and talk), put them in one event with [`parallel`](#-several-actions-at-once).
+
 ### 🔚 How an event ends
 
 | End | What happens | Counts in |
@@ -143,6 +145,21 @@ An `expression` needs a model with morph targets. The renderer does not read the
 | `choose` | a list of `{ weight, actions }` | Draws one branch from the seed, with a chance in proportion to its `weight` (default 1), and plays its actions |
 
 Every action of this table ends at once, and the next action starts in the same step.
+
+### 🔀 Several actions at once
+
+`parallel` plays its branches at the same time. A branch is one action, or a list of actions played one after the other. The `parallel` action ends when every branch has ended. When one branch fails (a `timeout`), the `parallel` action fails at once, and the event fails.
+
+```yaml
+- parallel:
+    - walk_to: meeting_room
+    - say: { text: "Please follow me.", to: visitor }
+    - [ { wait: 0.5 }, { expression: smile } ]      # a list: in order
+```
+
+The actor has three channels: the **body** (moves, `turn_to`, `play`, `teleport`, `show`, `hide`, and the plugin actions with `needs_actor`), the **voice** (`say`) and the **face** (`expression`). Two branches cannot use the same channel: two moves in two branches are a load error. A `say` next to a branch that uses the body does not turn to whom it speaks, and the walk keeps its clip. The other actions (`wait`, `wait_until`, `set`, `add`, `start`, `stop`) use no channel.
+
+`parallel` does not change the rule "[one event per actor](#-one-event-per-actor)": the branches are part of one event, and the actor plays this event alone.
 
 ### 🧩 Actions of a plugin
 
@@ -231,6 +248,8 @@ Every error names the event and the action, as in `story, event 'a', action 1 (j
 | Message | Cause |
 |---------|-------|
 | `unknown action 'x' (known: ...)` | A keyword that is not in the tables above, and that the scenario logic did not add. The list has the keywords it added |
+| `branches 1 and 2 both use the body of the actor` | Two branches of a `parallel` move the actor (or both speak, both use the face) |
+| `parallel takes a list of two branches at least` | A `parallel` with one branch, or no list |
 | `unknown key 'strat' (did you mean 'start'?)` | A key of an event or of a long form that does not exist |
 | `actor 'desk' is no entity of type actor` | `actor:` names an entity that is not an actor |
 | `'nowhere' is no place nor entity` | A target that is neither a place nor an entity of the world |

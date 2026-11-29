@@ -144,6 +144,137 @@ Story::Story(
                 bindCustom(*actions[i], spec, p_custom, where + ", " + actions[i]->where);
             }
         }
+        // After the custom actions are bound: they tell their channels.
+        for (StoryAction const* action : actions)
+        {
+            if (action->type == StoryAction::Type::Parallel)
+            {
+                checkParallel(*action, where + ", " + action->where);
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// What an action of an actor uses: two branches of a parallel cannot use
+/// the same channel.
+enum Channel : unsigned
+{
+    BODY = 1U,  ///< moves, turns, clips, teleport, show
+    VOICE = 2U, ///< say
+    FACE = 4U,  ///< expression
+};
+
+/// The channels named in a message.
+static std::string channelNames(unsigned p_channels)
+{
+    std::string names;
+    for (auto const& [channel, name] : { std::pair{ BODY, "body" },
+                                          std::pair{ VOICE, "voice" },
+                                          std::pair{ FACE, "face" } })
+    {
+        if ((p_channels & channel) != 0U)
+        {
+            names += (names.empty() ? "" : ", ") + std::string(name);
+        }
+    }
+    return names;
+}
+
+unsigned Story::channelsOf(StoryAction const& p_action) const
+{
+    using Type = StoryAction::Type;
+    switch (p_action.type)
+    {
+        case Type::WalkTo:
+        case Type::FollowPath:
+        case Type::Follow:
+        case Type::TurnTo:
+        case Type::Play:
+        case Type::Teleport:
+        case Type::Show:
+            return BODY;
+        case Type::Say:
+            return VOICE;
+        case Type::Expression:
+            return FACE;
+        case Type::Choose:
+        case Type::Parallel:
+        {
+            unsigned channels = 0U;
+            for (StoryBranch const& branch : p_action.branches)
+            {
+                channels |= channelsOf(branch.actions);
+            }
+            return channels;
+        }
+        case Type::Custom:
+            return m_custom.at(&p_action)->needs_actor ? BODY : 0U;
+        case Type::Wait:
+        case Type::WaitUntil:
+        case Type::Set:
+        case Type::Add:
+        case Type::Start:
+        case Type::Stop:
+            break;
+    }
+    return 0U;
+}
+
+unsigned Story::channelsOf(std::vector<StoryAction> const& p_actions) const
+{
+    unsigned channels = 0U;
+    for (StoryAction const& action : p_actions)
+    {
+        channels |= channelsOf(action);
+    }
+    return channels;
+}
+
+void Story::checkParallel(StoryAction const& p_action, std::string const& p_where)
+{
+    std::vector<unsigned> channels;
+    for (StoryBranch const& branch : p_action.branches)
+    {
+        channels.push_back(channelsOf(branch.actions));
+    }
+    for (std::size_t a = 0; a < channels.size(); ++a)
+    {
+        unsigned beside = 0U;
+        for (std::size_t b = 0; b < channels.size(); ++b)
+        {
+            if (b == a)
+            {
+                continue;
+            }
+            if (b > a && (channels[a] & channels[b]) != 0U)
+            {
+                throw std::invalid_argument(
+                    p_where + ": branches " + std::to_string(a + 1U) + " and " +
+                    std::to_string(b + 1U) + " both use the " +
+                    channelNames(channels[a] & channels[b]) + " of the actor");
+            }
+            beside |= channels[b];
+        }
+        if ((beside & BODY) != 0U)
+        {
+            quiet(p_action.branches[a].actions);
+        }
+    }
+}
+
+void Story::quiet(std::vector<StoryAction> const& p_actions)
+{
+    for (StoryAction const& action : p_actions)
+    {
+        if (action.type == StoryAction::Type::Say)
+        {
+            m_quiet.insert(&action);
+        }
+        for (StoryBranch const& branch : action.branches)
+        {
+            quiet(branch.actions);
+        }
     }
 }
 
@@ -196,8 +327,7 @@ void Story::reset(Mission& p_cell, SceneView* p_view, Seed p_seed)
         event.cancellations = 0U;
         event.random = Random(p_seed.derive("story").derive(event.spec->id));
         event.delay_left = Seconds(0.0);
-        event.frames.clear();
-        event.progress = {};
+        event.track = {};
     }
     for (ActorState& actor : m_actors)
     {
@@ -373,8 +503,7 @@ void Story::fire(Mission& p_cell, EventState& p_event)
     p_event.delay_left = Seconds(p_event.spec->delay);
     p_event.phase =
         p_event.spec->delay > 0.0 ? EventPhase::Delaying : EventPhase::Running;
-    p_event.frames = { Frame{ &p_event.spec->actions, 0U } };
-    p_event.progress = {};
+    p_event.track = Track{ { Frame{ &p_event.spec->actions, 0U } }, {} };
     note(p_cell, p_event.spec->id + ": started");
 }
 
@@ -407,26 +536,47 @@ void Story::finish(Mission& p_cell,
                         : EventPhase::Finished;
     // Without a start condition, a repeated event goes again at once.
     p_event.armed = !p_event.start.has_value();
-    p_event.frames.clear();
-    p_event.progress = {};
+    // The track stays: finish may be called from an action deep in it (a
+    // stop of its own event). The next fire builds a new one.
     note(p_cell, p_event.spec->id + ": " + p_how);
 }
 
 // ----------------------------------------------------------------------------
 void Story::advance(Mission& p_cell, EventState& p_event, Seconds p_dt)
 {
+    std::string failed;
+    Outcome const outcome = run(p_cell, p_event, p_event.track, p_dt, failed);
+    if (p_event.phase != EventPhase::Running)
+    {
+        return; // an action stopped its own event
+    }
+    if (outcome == Outcome::Done)
+    {
+        finish(p_cell, p_event, Ending::Done, "done");
+    }
+    else if (outcome == Outcome::Failed)
+    {
+        finish(p_cell, p_event, Ending::Failed, "failed at " + failed);
+    }
+}
+
+Story::Outcome Story::run(Mission& p_cell,
+                          EventState& p_event,
+                          Track& p_track,
+                          Seconds p_dt,
+                          std::string& p_failed)
+{
     Seconds dt = p_dt;
     for (int i = 0; i < MOST_ACTIONS_PER_STEP; ++i)
     {
-        if (p_event.frames.empty())
+        if (p_track.frames.empty())
         {
-            finish(p_cell, p_event, Ending::Done, "done");
-            return;
+            return Outcome::Done;
         }
-        Frame& frame = p_event.frames.back();
+        Frame& frame = p_track.frames.back();
         if (frame.next >= frame.actions->size())
         {
-            p_event.frames.pop_back();
+            p_track.frames.pop_back();
             continue;
         }
         StoryAction const& action = (*frame.actions)[frame.next];
@@ -453,39 +603,79 @@ void Story::advance(Mission& p_cell, EventState& p_event, Seconds p_dt)
             note(p_cell,
                  p_event.spec->id + ": chose branch " +
                      std::to_string(chosen + 1U));
-            p_event.frames.push_back(
+            p_track.frames.push_back(
                 Frame{ &action.branches[chosen].actions, 0U });
             continue;
         }
-        Outcome const outcome = play(p_cell, p_event, action, dt);
-        if (p_event.phase != EventPhase::Running)
+        Outcome const outcome =
+            action.type == StoryAction::Type::Parallel
+                ? together(p_cell, p_event, p_track.progress, action, dt, p_failed)
+                : play(p_cell, p_event, p_track.progress, action, dt);
+        if (p_event.phase != EventPhase::Running || outcome == Outcome::Busy)
         {
-            return; // the action stopped its own event
-        }
-        if (outcome == Outcome::Busy)
-        {
-            return;
+            return Outcome::Busy;
         }
         if (outcome == Outcome::Failed)
         {
-            finish(p_cell, p_event, Ending::Failed, "failed at " + action.where);
-            return;
+            if (p_failed.empty())
+            {
+                p_failed = action.where;
+            }
+            return Outcome::Failed;
         }
-        ++p_event.frames.back().next;
-        p_event.progress = {};
+        ++p_track.frames.back().next;
+        p_track.progress = {};
         // The time of this step was used by the action that ended.
         dt = Seconds(0.0);
     }
+    return Outcome::Busy;
+}
+
+Story::Outcome Story::together(Mission& p_cell,
+                               EventState& p_event,
+                               Progress& p_progress,
+                               StoryAction const& p_action,
+                               Seconds p_dt,
+                               std::string& p_failed)
+{
+    if (!p_progress.begun)
+    {
+        p_progress.begun = true;
+        for (StoryBranch const& branch : p_action.branches)
+        {
+            p_progress.tracks.push_back(Track{ { Frame{ &branch.actions, 0U } }, {} });
+        }
+    }
+    bool done = true;
+    for (Track& track : p_progress.tracks)
+    {
+        if (track.frames.empty())
+        {
+            continue; // this branch is done
+        }
+        Outcome const outcome = run(p_cell, p_event, track, p_dt, p_failed);
+        if (p_event.phase != EventPhase::Running)
+        {
+            return Outcome::Busy;
+        }
+        if (outcome == Outcome::Failed)
+        {
+            return Outcome::Failed;
+        }
+        done = done && outcome == Outcome::Done;
+    }
+    return done ? Outcome::Done : Outcome::Busy;
 }
 
 // ----------------------------------------------------------------------------
 Story::Outcome Story::play(Mission& p_cell,
                            EventState& p_event,
+                           Progress& p_progress,
                            StoryAction const& p_action,
                            Seconds p_dt)
 {
     using Type = StoryAction::Type;
-    Progress& progress = p_event.progress;
+    Progress& progress = p_progress;
     bool const first = !progress.begun;
     progress.begun = true;
     progress.elapsed += p_dt;
@@ -641,7 +831,8 @@ Story::Outcome Story::play(Mission& p_cell,
                                 actor->spec->height + 0.25);
                 }
             }
-            if (!p_action.to.empty())
+            // Beside a branch that moves the body, it only speaks.
+            if (!p_action.to.empty() && !m_quiet.contains(&p_action))
             {
                 Vector3 const goal =
                     where(p_cell, StoryTarget{ p_action.to, std::nullopt });
@@ -650,7 +841,10 @@ Story::Outcome Story::play(Mission& p_cell,
                     *actor, std::atan2(goal.y - here.y, goal.x - here.x), p_dt);
                 place(p_cell, *actor, here);
             }
-            actor->role = "talk";
+            if (actor->role.empty())
+            {
+                actor->role = "talk"; // a move beside it keeps its clip
+            }
             return elapsed >= progress.length ? Outcome::Done : Outcome::Busy;
         }
         case Type::Play:
@@ -722,7 +916,8 @@ Story::Outcome Story::play(Mission& p_cell,
             }
             return Outcome::Done;
         case Type::Choose:
-            break; // played by advance
+        case Type::Parallel:
+            break; // played by run
         case Type::Custom:
         {
             static std::string const NOBODY;

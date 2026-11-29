@@ -148,6 +148,9 @@ Scenario section:
           - turn_to: robot             # target = place | entity | entity.frame | [x, y]
           - say: { id: hello, text: "Hello", to: robot }   # (said woman hello)
           - wait: [1, 3]               # wait_until, play, expression, show/hide, set/add, start/stop, choose
+          - parallel:                  # branches at once (one action, or a list); one channel each:
+              - walk_to: desk          #   body (moves, play, teleport, show), voice (say), face (expression)
+              - say: "On my way"       # a say beside a move does not turn to its listener
           - jam: 3                     # any other keyword: added by the plugin (Mission::addStoryAction)
 ```
 
