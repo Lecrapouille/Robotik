@@ -1,12 +1,17 @@
 # Three visitors in the hall of a reception robot. A woman comes to the
 # desk with her child, says why she is here, is registered and goes to the
 # meeting room; the child follows her. A man queues behind her, asks the
-# way, then goes back out. The robot does nothing yet: the story is the
-# world around it (doc/reference/story-file.md).
+# way, then goes back out. The story is the world around the robot
+# (doc/reference/story-file.md); the tree is the robot: it looks at the
+# person it attends to, greets who comes, and answers what it hears.
+# Headless, the robot sees the people from the truth (a mock of its
+# detectors, written in the run report).
 scenario:
   id: welcome
   description: Three visitors come in, queue at the desk, talk and leave.
   world: worlds/hall.world.yaml
+  controller:
+    behavior_tree: scenarios/reception.bt.yaml
   seed: 1
   perception: { blind: truth }
   timeout: 90
@@ -26,12 +31,13 @@ scenario:
               behavior: ask_at_counter
               args: { id: hello, text: "Hello, I have a meeting with Ms Martin at ten." }
 
-      # The robot cannot register anyone yet: the story waits in its place.
+      # She waits for the robot to register her.
       - id: check_in
         actor: woman
         after: arrive
         actions:
-          - wait: [2.0, 4.0]
+          - wait_until: { condition: (said robot registered), timeout: 20 }
+          - wait: 5.5                # the robot speaks for 5.6 s
           - add: { registered: 1 }
           - expression: { name: smile, weight: 0.8, duration: 2.0 }
           - say: { id: thanks, text: "Thank you!", to: robot }
@@ -61,6 +67,7 @@ scenario:
           - call:
               behavior: ask_at_counter
               args: { id: question, text: "Where are the toilets, please?" }
+          - wait_until: { condition: (said robot toilets), timeout: 20 }
           - add: { registered: 1 }
           - wait: 1.5
 
@@ -73,8 +80,22 @@ scenario:
               - { weight: 1, actions: [ { run_to: door } ] }
           - hide: true
 
+  # What the robot says (one skill Say(id) per sentence).
+  parameters:
+    sentences:
+      hello: "Hello, welcome!"
+      registered: "Thank you. Ms Martin knows you are here. Please go to the meeting room."
+      toilets: "The toilets are behind you, on the left."
+
   assertions:
     - { condition: (said woman hello), eventually: true }
+    - name: the robot greets before she asks
+      sequence: [ (said robot hello), (said woman hello), (said robot registered) ]
+    - { condition: (said robot toilets), eventually: true }
+    - { condition: (not (event_failed check_in)), phase: always }
+    # The head follows the person it talks to (0.15 rad: 8.6 degrees).
+    - { condition: (< reception.gaze_error 0.15), at: 5.0 }
+    - { condition: (< reception.gaze_error 0.15), at: 13.0 }
     - { condition: (= (story_var registered) 2), eventually: true }
     - name: queue order
       sequence: [ (said woman hello), (event_started to_meeting), (said man question) ]
