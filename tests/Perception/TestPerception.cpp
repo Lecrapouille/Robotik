@@ -207,6 +207,31 @@ TEST(WorldModel, GateRejectsOutliers)
     EXPECT_FALSE(beliefs.observe("unknown", {}, 1.0F, robotik::Seconds(2.0)));
 }
 
+// ----------------------------------------------------------------------------
+TEST(WorldModel, APersonHasASmoothedVelocity)
+{
+    robotik::WorldModel beliefs;
+    EXPECT_EQ(beliefs.findPerson("visitor"), nullptr);
+    // Walks toward the origin at 1 m/s along -x, seen every 0.1 s.
+    for (int i = 0; i <= 10; ++i)
+    {
+        beliefs.observePerson("visitor", { 5.0 - 0.1 * i, 0.0, 0.0 }, 0.9F,
+                              robotik::Seconds(0.1 * i));
+    }
+    robotik::WorldPerson const* person = beliefs.findPerson("visitor");
+    ASSERT_NE(person, nullptr);
+    EXPECT_EQ(person->observations, 11U);
+    EXPECT_NEAR(person->velocity.x, -1.0, 1e-9);
+    EXPECT_NEAR(robotik::approachSpeed(*person, robotik::Vector3::ZERO), 1.0, 1e-9);
+    EXPECT_NEAR(robotik::floorDistance(*person, robotik::Vector3::ZERO), 4.0, 1e-9);
+    // Seen from behind it, the person goes away.
+    EXPECT_NEAR(robotik::approachSpeed(*person, { 10.0, 0.0, 0.0 }), -1.0, 1e-9);
+    // Passes sideways: no approach.
+    EXPECT_NEAR(robotik::approachSpeed(*person, { 4.0, 3.0, 0.0 }), 0.0, 1e-9);
+    beliefs.forgetPerson("visitor");
+    EXPECT_TRUE(beliefs.persons().empty());
+}
+
 TEST(Localization, RecoversTheRobotPoseFromALandmark)
 {
     robotik::Pose const robot{

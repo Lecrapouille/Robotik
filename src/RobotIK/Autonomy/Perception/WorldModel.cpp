@@ -7,10 +7,75 @@
 
 #include "RobotIK/Autonomy/Perception/WorldModel.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace robotik
 {
+
+double approachSpeed(WorldPerson const& p_person, Vector3 const& p_point)
+{
+    double const dx = p_point.x - p_person.position.x;
+    double const dy = p_point.y - p_person.position.y;
+    double const distance = std::hypot(dx, dy);
+    if (distance < 1e-9)
+    {
+        return 0.0;
+    }
+    return (p_person.velocity.x * dx + p_person.velocity.y * dy) / distance;
+}
+
+double floorDistance(WorldPerson const& p_person, Vector3 const& p_point)
+{
+    return std::hypot(p_point.x - p_person.position.x,
+                      p_point.y - p_person.position.y);
+}
+
+WorldPerson& WorldModel::observePerson(std::string_view p_name,
+                                       Vector3 const& p_point,
+                                       float p_confidence,
+                                       Seconds p_stamp,
+                                       BeliefSource p_source)
+{
+    auto found = std::ranges::find(m_persons, p_name, &WorldPerson::name);
+    WorldPerson* person = nullptr;
+    if (found == m_persons.end())
+    {
+        person = &m_persons.emplace_back();
+        person->name = std::string(p_name);
+    }
+    else
+    {
+        person = &*found;
+        double const dt = (p_stamp - person->seen).value();
+        if (person->observations > 0U && dt > 1e-9)
+        {
+            Vector3 const step = (p_point - person->position) * (1.0 / dt);
+            person->velocity = person->observations == 1U
+                                   ? step
+                                   : (person->velocity + step) * 0.5;
+        }
+    }
+    person->position = p_point;
+    person->confidence = p_confidence;
+    person->seen = p_stamp;
+    person->source = p_source;
+    ++person->observations;
+    return *person;
+}
+
+WorldPerson const* WorldModel::findPerson(std::string_view p_name) const
+{
+    auto found = std::ranges::find(m_persons, p_name, &WorldPerson::name);
+    return found == m_persons.end() ? nullptr : &*found;
+}
+
+void WorldModel::forgetPerson(std::string_view p_name)
+{
+    std::erase_if(m_persons,
+                  [p_name](WorldPerson const& p_person)
+                  { return p_person.name == p_name; });
+}
 
 WorldObject&
 WorldModel::add(std::string p_name, Vector3 p_position, Vector3 p_size)
