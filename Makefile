@@ -5,46 +5,70 @@
 # for users who cannot use the GPL, under a commercial license.
 # See LICENSING.md for details.
 
+###############################################################################
+# The project.
+###############################################################################
+
 PROJECT_NAME := RobotIK
 PROJECT_VERSION := 0.4.0
 COMPILATION_MODE ?= debug
 CXX_STANDARD := c++20
 
+###############################################################################
+# The plugins to build.
+#
 # MicroDuck and HumanoidWalk download their models and ONNX Runtime on the
 # first build; Reception needs the humanoid of HumanoidWalk. FlyBrain uses
 # the whole connectome of the fly (about 100 MB) with FLYBRAIN_CONNECTOME=1.
+#
 # A plugin that cannot run on a platform says it in its own .mk file
 # (EXCLUDE_OS := Emscripten): the web page (TOOLCHAIN=emscripten) holds the
 # light plugins only, linked into it. 'make list-targets' shows the ones not
 # built and why.
+###############################################################################
+
 #? The plugins to build: PLUGINS="A B" builds only A and B.
 PLUGINS ?= HelloWorld Painter PickAndPlace DualArm LineFollower FlyBrain \
     MicroDuck HumanoidWalk Reception
 override PLUGINS := $(sort $(PLUGINS))
-# A plugin <Name> is the first <dir>/<Name>/<Name>.mk found.
+
 #? The folders of the sources of the plugins: PLUGIN_DIRS="demos ~/my_plugins".
 PLUGIN_DIRS ?= demos doc/tutorials
-# The source folder of the plugin $(1), with a trailing slash.
+
+# The source folder of the plugin $(1), with a trailing slash: the first
+# <dir>/<Name>/<Name>.mk found in PLUGIN_DIRS.
 plugin-dir = $(dir $(firstword $(foreach d,$(PLUGIN_DIRS),$(wildcard $d/$(1)/$(1).mk))))
+
+# A plugin asked for but not found stops make at once.
 $(foreach p,$(PLUGINS),$(if $(call plugin-dir,$p),,$(error plugin $p is not in PLUGIN_DIRS ($(PLUGIN_DIRS)))))
 
 ###############################################################################
 # The core library, its applications, the plugins and the tests, each
 # declared in the directory of its sources. Compages and BlackThorn are
 # compiled from their sources (external/external.mk).
-#
+###############################################################################
+
+# A plugin is its <Name>.mk, and its app/app.mk when it has a program of its
+# own.
 SUBMAKEFILES := external/external.mk src/RobotIK/robotik.mk src/Simulator/simulator.mk \
     src/Headless/headless.mk demos/plugin.mk \
     $(foreach p,$(PLUGINS),$(call plugin-dir,$p)$p.mk $(wildcard $(call plugin-dir,$p)app/app.mk)) \
     tests/tests.mk
 
+# MyMakefile reads SUBMAKEFILES and makes the rules of every target.
 M ?= .makefile
 include $(M)/MyMakefile.mk
 
-#? Install Pinocchio and MuJoCo from conda-forge in external/forge, with
-#? micromamba (no sudo, nothing outside external/). Native builds only.
+###############################################################################
+# Third parties from conda-forge.
+###############################################################################
+
+# Pinocchio and MuJoCo are installed with micromamba in external/forge: no
+# sudo, nothing outside external/. Native builds only.
 FORGE_DIR := external/forge
 MAMBA_ROOT := external/.micromamba
+
+#? Install Pinocchio and MuJoCo from conda-forge in external/forge.
 .PHONY: forge
 forge:
 	$(Q)mkdir -p $(MAMBA_ROOT)
@@ -52,31 +76,40 @@ forge:
 	    curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C $(MAMBA_ROOT) bin/micromamba
 	$(Q)$(MAMBA_ROOT)/bin/micromamba create -y -p $(FORGE_DIR) -c conda-forge pinocchio mujoco
 
+###############################################################################
+# Checks of the sources and of the documentation.
+###############################################################################
+
 #? Check the dependencies between the layers of the sources.
 .PHONY: check-layers
 check-layers:
 	@python3 tests/scripts/check_layers.py .
 
-#? Run the tests with AddressSanitizer (and UndefinedBehaviorSanitizer when
-#? libubsan is installed) in build-asan/, then once more in a random order:
-#? a test that passes only after another one hides a shared state.
-ASAN_SANITIZER := $(if $(wildcard /usr/lib64/libubsan.so* /usr/lib/x86_64-linux-gnu/libubsan.so*),address$(COMMA)undefined,address)
-.PHONY: check-asan
-check-asan:
-	$(Q)$(MAKE) --no-print-directory BUILD_DIR=build-asan SANITIZER=$(ASAN_SANITIZER) all RobotIK-tests
-	$(Q)ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
-	    build-asan/linux-gcc-debug-$(subst $(COMMA),-,$(ASAN_SANITIZER))/bin/RobotIK-tests
-	$(Q)ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
-	    build-asan/linux-gcc-debug-$(subst $(COMMA),-,$(ASAN_SANITIZER))/bin/RobotIK-tests --gtest_shuffle
-
-#? Run the tests of the debug build under valgrind memcheck: it sees the
-#? values read before they are written (ASan does not).
-.PHONY: check-valgrind
-check-valgrind: RobotIK-tests
-	$(Q)valgrind --error-exitcode=1 --track-origins=yes --leak-check=no \
-	    $(BUILD)/bin/RobotIK-tests
-
 #? Check that the relative links of the Markdown files resolve.
 .PHONY: check-links
 check-links:
 	@python3 tests/scripts/check_links.py .
+
+###############################################################################
+# Checks of the memory.
+###############################################################################
+
+# SANITIZER=auto of MyMakefile: AddressSanitizer, with UndefinedBehaviorSanitizer
+# when the compiler can link it, in a build folder of its own
+# (build/linux-gcc-debug-address-undefined/); 'make check' sets the options
+# of their reports. The tests run twice, the second time in a random order:
+# a test that passes only after another one hides a shared state.
+#? Run the tests with AddressSanitizer, then once more in a random order.
+.PHONY: check-asan
+check-asan:
+	$(Q)$(MAKE) --no-print-directory SANITIZER=auto all check
+	$(Q)$(MAKE) --no-print-directory SANITIZER=auto check TEST_ARGS=--gtest_shuffle
+
+# 'make memcheck' of MyMakefile runs the tests in valgrind: it sees the
+# values read before they are written (ASan does not). Leaks are left to
+# ASan.
+VALGRIND_FLAGS := --error-exitcode=1 --track-origins=yes --leak-check=no
+
+#? Run the tests under valgrind memcheck (the same as 'make memcheck').
+.PHONY: check-valgrind
+check-valgrind: memcheck
