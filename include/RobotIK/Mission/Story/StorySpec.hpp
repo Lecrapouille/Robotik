@@ -160,6 +160,9 @@ struct StoryAction
     /// @c walk_to stops this far from the target (m), body radius added;
     /// @c follow keeps this distance.
     double distance = 0.0;
+    /// @c follow: 0 behind the target, +1 at its left, -1 at its right
+    /// (@c beside: left | right), @ref distance away from it.
+    int beside = 0;
     /// @c follow_path starts again at the first point; @c play loops.
     bool loop = false;
     /// @c turn_to a heading (rad) instead of a target.

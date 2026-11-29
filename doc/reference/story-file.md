@@ -103,7 +103,7 @@ A **target** is a place of the story, an entity (`robot`, `desk`, `woman`), a fr
 | `walk_to` | a target | `target`, `speed`, `gait`, `distance`, `timeout` | The actor is `distance` from the target. Without `distance`: 0.1 m from a place or a point, 0.8 m from an entity |
 | `run_to` | a target | the same; the gait is `run` | the same |
 | `follow_path` | a list of targets | `points`, `loop`, `speed`, `gait`, `timeout` | The last point is reached (0.15 m). With `loop: true`, it starts again at the first point and does not end |
-| `follow` | a target | `target`, `distance` (default 1.0 m), `until`, `speed`, `gait`, `timeout` | The condition `until` is true, or `timeout` passed. It walks when the target is 0.25 m farther than `distance`, and stops at `distance` |
+| `follow` | a target | `target`, `distance` (default 1.0 m), `beside` (`left` or `right`), `until`, `speed`, `gait`, `timeout` | The condition `until` is true, or `timeout` passed. It walks when the target is 0.25 m farther than `distance`, and stops at `distance`. With `beside`, it keeps to that side of an entity, `distance` away, and looks where the entity looks: a child who holds a hand, seen by a camera in front |
 | `turn_to` | a target | `target`, or `heading` (rad, about Z, 0 faces +X) | The actor faces the target within 0.03 rad |
 | `teleport` | none | `position: [x, y, z]`, `rpy: [r, p, y]` (or `quaternion`) | At once. Only the yaw of the rotation is used |
 

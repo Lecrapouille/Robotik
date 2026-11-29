@@ -700,6 +700,47 @@ world:
     EXPECT_TRUE(ear->hasHeard("visitor", "thanks"));
 }
 
+TEST(Story, AFollowerWalksBesideItsTarget)
+{
+    // The visitor walks toward the robot (heading -x); the child keeps to
+    // her right, which is +y.
+    auto read = scenarioWith(R"(
+  timeout: 10
+  stop_when: (> time 7)
+  story:
+    places: { desk_front: [2.2, 0.0] }
+    events:
+      - id: arrive
+        actor: visitor
+        actions: [ { walk_to: desk_front } ]
+      - id: hand
+        actor: child
+        actions:
+          - follow: { target: visitor, distance: 0.6, beside: right, speed: 1.5 }
+  assertions:
+    - { condition: (and (> (distance child visitor) 0.45) (< (distance child visitor) 0.75)), at: 6.9 }
+)");
+    ASSERT_TRUE(read) << read.error();
+    robotik::Scenario const scenario = read.take();
+    auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    runFor(simulation, 7.0);
+    EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+    robotik::Mission const& mission = simulation.mission();
+    double const child = mission.cell().requirePose("child").position.y;
+    double const visitor = mission.cell().requirePose("visitor").position.y;
+    EXPECT_NEAR(child - visitor, 0.6, 0.15) << "at her right, not behind her";
+
+    // Errors.
+    auto const bad = scenarioWith(R"(
+  story:
+    events: [ { id: a, actor: child, actions: [ { follow: { target: visitor, beside: up } } ] } ]
+)");
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().find("beside is left or right"), std::string::npos) << bad.error();
+}
+
 TEST(Story, AnActorWalksAndTalksAtTheSameTime)
 {
     robotik::Scenario const scenario = scenarioWith(R"(

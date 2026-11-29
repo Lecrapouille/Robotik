@@ -54,7 +54,10 @@ scenario:
         start: (event_started arrive)
         delay: 0.5
         actions:
-          - follow: { target: woman, distance: 0.9, until: (event_done to_meeting) }
+          # At her side, as a child who holds a hand: behind her, the
+          # robot could not see the child.
+          - follow: { target: woman, distance: 0.6, beside: right, speed: 1.3,
+                      until: (event_done to_meeting) }
           - hide: true
 
       - id: man_queues
