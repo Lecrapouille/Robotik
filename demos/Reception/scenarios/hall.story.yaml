@@ -1,0 +1,18 @@
+# What every story of the hall shares: its places, and how a visitor asks
+# something at the desk. A scenario imports it (story.imports) and calls the
+# behavior from its events (doc/reference/story-file.md).
+story:
+  places:
+    door: [8.0, 0.0]
+    counter: [1.6, 0.0]            # in front of the desk
+    queue: [2.8, 0.2]              # the next one waits here
+    meeting_room: [2.0, 6.0]
+
+  behaviors:
+    # Comes to the desk, faces the robot and says why it is here.
+    ask_at_counter:
+      parameters: [ id, text ]       # (said visitor id)
+      actions:
+        - walk_to: counter
+        - turn_to: robot
+        - say: { id: "${id}", text: "${text}", to: robot }

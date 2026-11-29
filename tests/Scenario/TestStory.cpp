@@ -16,6 +16,8 @@
 #include "Compages/World/World.hpp"
 
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 
 /// A robot at the origin, a desk, and two people far from it (headless: no
 /// model, a box stands in for the second one).
@@ -633,4 +635,147 @@ TEST(Story, ParallelBranchesDoNotShareAChannel)
   story:
     events: [ { id: a, actions: [ { parallel: [ { wait: 1 }, { say: hi } ] } ] } ]
 )").find("needs the 'actor:'"), std::string::npos) << "a branch that voices needs the actor";
+}
+
+TEST(Story, ABehaviorIsWrittenOnceAndCalledByEvents)
+{
+    robotik::Scenario const scenario = scenarioWith(R"(
+  story:
+    places: { counter: [1.6, 0.0] }
+    behaviors:
+      come:
+        parameters: { at: counter, text: ~, speed: 1.2 }   # ~: needed
+        actions:
+          - walk_to: { target: "${at}", speed: "${speed}" }   # quoted in { }
+          - say: { text: "${text}!", to: robot }
+      come_and_go:
+        parameters: [ text, back ]
+        actions:
+          - call: { behavior: come, args: { text: "${text}" } }
+          - walk_to: ${back}
+    events:
+      - id: first
+        actor: visitor
+        actions:
+          - call: { behavior: come, args: { text: Hello, at: [3.0, 1.0] } }
+      - id: second
+        actor: child
+        actions:
+          - call: { behavior: come_and_go, args: { text: Hi, back: [6.0, 2.0] } }
+  assertions:
+    - { condition: (event_done first), eventually: true }
+    - { condition: (said child second_2), eventually: true }
+)").take();
+    std::vector<robotik::StoryEvent> const& events = scenario.mission.story.events;
+    ASSERT_EQ(events.size(), 2U);
+    // The calls are gone: their actions are in the event, arguments in place.
+    ASSERT_EQ(events[0].actions.size(), 2U);
+    robotik::StoryAction const& walk = events[0].actions[0];
+    ASSERT_TRUE(walk.targets.front().point.has_value()) << "a whole argument keeps its shape";
+    EXPECT_DOUBLE_EQ(walk.targets.front().point->x, 3.0);
+    EXPECT_DOUBLE_EQ(walk.speed.value_or(0.0), 1.2) << "a default";
+    EXPECT_EQ(events[0].actions[1].text, "Hello!") << "an argument inside a text";
+    EXPECT_EQ(walk.where, "action 1 (call come), action 1 (walk_to)");
+    ASSERT_EQ(events[1].actions.size(), 3U) << "a behavior may call another one";
+    EXPECT_EQ(events[1].actions[0].targets.front().reference, "counter");
+    EXPECT_EQ(events[1].actions[1].text, "Hi!");
+
+    auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    runFor(simulation, 20.0);
+    EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+}
+
+TEST(Story, ACallThatDoesNotFitIsALoadError)
+{
+    auto error = [](std::string const& p_actions)
+    {
+        robotik::Result<robotik::Scenario> const read = scenarioWith(R"(
+  story:
+    behaviors:
+      hello: { parameters: [ who ], actions: [ { say: "Hello ${who}" } ] }
+      ping: { actions: [ { call: pong } ] }
+      pong: { actions: [ { call: ping } ] }
+    events: [ { id: a, actor: visitor, actions: [ )" + p_actions + R"( ] } ]
+)");
+        return read ? std::string() : read.error();
+    };
+    EXPECT_NE(error("{ call: bye }").find("event 'a', action 1 (call bye): no behavior 'bye' (known: hello, ping, pong)"),
+              std::string::npos) << error("{ call: bye }");
+    EXPECT_NE(error("{ call: hello }").find("needs the argument 'who'"), std::string::npos);
+    EXPECT_NE(error("{ call: { behavior: hello, args: { who: Bob, how: loud } } }")
+                  .find("has no parameter 'how'"), std::string::npos);
+    EXPECT_NE(error("{ call: { behavior: hello, args: { who: [1, 2] } } }")
+                  .find("is inside a text"), std::string::npos);
+    EXPECT_NE(error("{ call: ping }").find("a behavior that calls itself (ping -> pong -> ping)"),
+              std::string::npos) << error("{ call: ping }");
+    // An error inside the behavior names the call and the action.
+    robotik::Result<robotik::Scenario> const inside = scenarioWith(R"(
+  story:
+    behaviors:
+      lost: { actions: [ { wait: 1 }, { walk_to: "${where}" } ] }
+    events: [ { id: a, actor: visitor, actions: [ { call: lost } ] } ]
+)");
+    ASSERT_FALSE(inside);
+    EXPECT_NE(inside.error().find("'${where}' is no parameter of the behavior"), std::string::npos)
+        << inside.error();
+}
+
+/// A package folder with this story file and this scenario, read from disk.
+static robotik::Result<robotik::Scenario> withImport(std::string const& p_shared,
+                                                     std::string const& p_story)
+{
+    std::filesystem::path const root =
+        std::filesystem::path(testing::TempDir()) / "robotik_story_import";
+    std::filesystem::create_directories(root / "scenarios");
+    std::ofstream(root / "scenarios/hall.story.yaml") << p_shared;
+    std::ofstream(root / "scenarios/notes.yaml") << "story: {}\n";
+    robotik::ScenarioSource source;
+    source.scenario = robotik::ConfigNode::parse("scenario:\n  id: story\n" + p_story).take();
+    source.world = robotik::ConfigNode::parse(HALL).take();
+    source.package = root;
+    return robotik::readScenario(source, testAssets());
+}
+
+TEST(Story, AStoryImportsPlacesAndBehaviorsFromAFile)
+{
+    char const* const shared = R"(
+story:
+  places: { counter: [1.6, 0.0] }
+  variables: { greeted: 0 }
+  behaviors:
+    greet:
+      parameters: [ text ]
+      actions: [ { walk_to: counter }, { say: "${text}" }, { add: { greeted: 1 } } ]
+)";
+    robotik::Scenario const scenario = withImport(shared, R"(
+  story:
+    imports: [ scenarios/hall.story.yaml ]
+    events:
+      - { id: a, actor: visitor, actions: [ { call: { behavior: greet, args: { text: Hi } } } ] }
+  assertions:
+    - { condition: (= (story_var greeted) 1), eventually: true }
+)").take();
+    EXPECT_TRUE(scenario.mission.story.places.contains("counter"));
+    auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    runFor(simulation, 10.0);
+    EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+
+    robotik::Result<robotik::Scenario> const twice = withImport(shared, R"(
+  story:
+    imports: [ scenarios/hall.story.yaml ]
+    places: { counter: [0.0, 0.0] }
+)");
+    ASSERT_FALSE(twice);
+    EXPECT_NE(twice.error().find("place 'counter' is given twice"), std::string::npos)
+        << twice.error();
+    robotik::Result<robotik::Scenario> const role = withImport(shared, R"(
+  story:
+    imports: [ scenarios/notes.yaml ]
+)");
+    ASSERT_FALSE(role);
+    EXPECT_NE(role.error().find("is not a x.story.yaml file"), std::string::npos) << role.error();
 }

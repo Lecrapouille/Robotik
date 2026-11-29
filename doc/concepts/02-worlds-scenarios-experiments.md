@@ -56,6 +56,7 @@ The name of a file says its role: `<name>.<role>.yaml`. You see what a file is w
 | `.bt.yaml` | behavior tree | `scenarios/skills.bt.yaml` |
 | `.domain.pddl` | PDDL domain of the planner ([The PDDL planner](05-pddl-planner.md)) | `scenarios/pick_and_place.domain.pddl` |
 | `.trajectory.yaml` | trajectory ([Trajectories](../reference/scenario-file.md#-trajectories)) | `scenarios/trajectories/red_stroke.trajectory.yaml` |
+| `.story.yaml` | places and behaviors a story imports ([Behaviors](../reference/story-file.md#-behaviors-written-once)) | `scenarios/hall.story.yaml` |
 | `.experiment.yaml` | experiment | `experiments/hello.experiment.yaml` |
 
 Rules:

@@ -15,7 +15,7 @@ text with a comma inside a flow map `{ name: "a, b" }`.
 Edit `demos/...` (or `doc/tutorials/HelloWorld/...`), then `make <target>` (it overwrites `build/`).
 File names carry their role (doc/concepts/02-worlds-scenarios-experiments.md): `x.world.yaml`, `x.scenario.yaml`,
 `x.rl.yaml` (RL scenario), `x.bt.yaml`, `x.domain.pddl`,
-`x.trajectory.yaml`, `x.experiment.yaml`; `.yaml`, never `.yml`. id = name without `.yaml`
+`x.trajectory.yaml`, `x.story.yaml` (imported by a story), `x.experiment.yaml`; `.yaml`, never `.yml`. id = name without `.yaml`
 and `.scenario`, other dots → `_` (`pick.rl.yaml` → `pick_rl`,
 `hello.experiment.yaml` → `hello_experiment`). `robotik::fileRole` /
 `roleStem` (FileRole.hpp).
@@ -152,7 +152,13 @@ Scenario section:
               - walk_to: desk          #   body (moves, play, teleport, show), voice (say), face (expression)
               - say: "On my way"       # a say beside a move does not turn to its listener
           - jam: 3                     # any other keyword: added by the plugin (Mission::addStoryAction)
+          - call: { behavior: ask, args: { text: Hi } }   # expanded at read: its actions, ${text} replaced
 ```
+
+Behaviors: `story.behaviors: { ask: { parameters: [text] | { text: default, x: ~ }, actions: [...] } }`;
+`${p}` alone takes the whole argument (a point), inside a text a scalar; in a
+flow map `{ }` quote it (`"${p}"`). `story.imports: [scenarios/hall.story.yaml]`
+(places, variables, behaviors; no events). Example: demos/Reception.
 
 Queries: `(story_var v)`, `(said who id)`, `(speaking a)`, `(shown a)`,
 `(actor_speed a)`, `(expression a name)`, `(at a target [tol])`,

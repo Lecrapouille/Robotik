@@ -22,19 +22,21 @@ struct Spelling
     std::string_view extension;
 };
 
-static constexpr std::array<Spelling, 13> SPELLINGS{ {
+static constexpr std::array<Spelling, 15> SPELLINGS{ {
     { FileRole::World, ".world.yaml" },
     { FileRole::Scenario, ".scenario.yaml" },
     { FileRole::Rl, ".rl.yaml" },
     { FileRole::Tree, ".bt.yaml" },
     { FileRole::Domain, ".domain.pddl" },
     { FileRole::Trajectory, ".trajectory.yaml" },
+    { FileRole::Story, ".story.yaml" },
     { FileRole::Experiment, ".experiment.yaml" },
     { FileRole::World, ".world.yml" },
     { FileRole::Scenario, ".scenario.yml" },
     { FileRole::Rl, ".rl.yml" },
     { FileRole::Tree, ".bt.yml" },
     { FileRole::Trajectory, ".trajectory.yml" },
+    { FileRole::Story, ".story.yml" },
     { FileRole::Experiment, ".experiment.yml" },
 } };
 
@@ -105,6 +107,7 @@ bool runnableRole(std::filesystem::path const& p_file)
         case FileRole::Tree:
         case FileRole::Domain:
         case FileRole::Trajectory:
+        case FileRole::Story:
             break;
     }
     return false;
