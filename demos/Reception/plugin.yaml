@@ -16,9 +16,15 @@ resources:
   packs:
     - { id: robotik.limx, version: "1.0" }
 
-# The humanoid comes from the pack of the plugin HumanoidWalk.
+# The humanoid comes from the pack of the plugin HumanoidWalk. The networks
+# of the eyes are downloaded by Reception.mk; ONNX Runtime runs them.
 dependencies:
   plugins: [robotik.humanoid_walk]
+  thirdparties:
+    - { name: onnxruntime, url: "https://onnxruntime.ai", license: MIT, description: Inference of the detectors of people and faces }
+    - { name: YOLOX, url: "https://github.com/Megvii-BaseDetection/YOLOX", license: Apache-2.0, description: "YOLOX-Nano: finds the people in the images" }
+    - { name: YuNet, url: "https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet", license: MIT, description: "Finds the faces and their five points" }
+    - { name: SFace, url: "https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface", license: Apache-2.0, description: "Tells the faces apart (128 numbers per face)" }
 
 scenarios:
   directory: scenarios

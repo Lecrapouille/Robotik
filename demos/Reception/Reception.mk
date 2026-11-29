@@ -9,9 +9,11 @@
 # humanoid of HumanoidWalk.
 
 EXCLUDE_OS := Emscripten
+$(eval $(ROBOTIK_ONNXRUNTIME))
 TARGETS += robotik_reception
-robotik_reception.DESCRIPTION := People played by a story in the hall of a reception robot
+robotik_reception.DESCRIPTION := A reception robot greets the people a story plays
 robotik_reception.SOURCES := src/*.cpp
+robotik_reception.DEPENDS := onnxruntime
 $(eval $(call ROBOTIK_PLUGIN,robotik_reception,Reception))
 
 RECEPTION_DIR := $(abspath $(HERE))
@@ -38,7 +40,25 @@ RECEPTION_PACK_URLS := \
     functional/faceunits01.zip functional/visemes01.zip \
     asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
 
-robotik_reception.STAGE_DEPENDS := $(RECEPTION_SOLDIER) $(RECEPTION_PEOPLE)
+# The eyes: three ONNX networks, downloaded once and checked by their SHA256
+# (doc/concepts/08-perceiving-people.md). YOLOX-Nano finds the people
+# (Apache-2.0), YuNet the faces (MIT), SFace tells them apart (Apache-2.0).
+RECEPTION_MODELS_DIR := $(RECEPTION_DIR)/data/models
+RECEPTION_MODELS := yolox_nano.onnx face_detection_yunet_2023mar.onnx face_recognition_sface_2021dec.onnx
+yolox_nano.onnx.URL := https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx
+yolox_nano.onnx.SHA256 := c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d
+face_detection_yunet_2023mar.onnx.URL := https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
+face_detection_yunet_2023mar.onnx.SHA256 := 8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4
+face_recognition_sface_2021dec.onnx.URL := https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx
+face_recognition_sface_2021dec.onnx.SHA256 := 0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79
+
+robotik_reception.STAGE_DEPENDS := $(RECEPTION_SOLDIER) $(RECEPTION_PEOPLE) \
+    $(addprefix $(RECEPTION_MODELS_DIR)/,$(RECEPTION_MODELS))
+
+$(RECEPTION_MODELS_DIR)/%.onnx:
+	@mkdir -p $(dir $@)
+	curl -fsSL -o $@ $($(notdir $@).URL)
+	@echo "$($(notdir $@).SHA256)  $@" | sha256sum -c --quiet - || (rm -f $@; false)
 
 $(RECEPTION_SOLDIER):
 	@mkdir -p $(dir $@)

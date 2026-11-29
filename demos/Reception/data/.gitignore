@@ -1,2 +1,3 @@
 # Made by Reception.mk and people/make_people.py (see pack.yaml).
 people/*.glb
+models/*.onnx
