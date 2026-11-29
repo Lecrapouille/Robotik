@@ -13,11 +13,7 @@ scenario:
   stop_when: (and (event_done to_meeting) (event_done man_leaves))
 
   story:
-    places:
-      door: [8.0, 0.0]
-      counter: [1.6, 0.0]            # in front of the desk
-      queue: [2.8, 0.2]              # the next one waits here
-      meeting_room: [2.0, 6.0]
+    imports: [ scenarios/hall.story.yaml ]   # places, ask_at_counter
     variables:
       registered: 0                  # visitors the robot registered
 
@@ -26,9 +22,9 @@ scenario:
         actor: woman
         start: (> time 1)
         actions:
-          - walk_to: counter
-          - turn_to: robot
-          - say: { id: hello, text: "Hello, I have a meeting with Ms Martin at ten.", to: robot }
+          - call:
+              behavior: ask_at_counter
+              args: { id: hello, text: "Hello, I have a meeting with Ms Martin at ten." }
 
       # The robot cannot register anyone yet: the story waits in its place.
       - id: check_in
@@ -62,9 +58,9 @@ scenario:
           - walk_to: queue
           - turn_to: robot
           - wait_until: { condition: (event_started to_meeting), timeout: 30 }
-          - walk_to: counter
-          - turn_to: robot
-          - say: { id: question, text: "Where are the toilets, please?", to: robot }
+          - call:
+              behavior: ask_at_counter
+              args: { id: question, text: "Where are the toilets, please?" }
           - add: { registered: 1 }
           - wait: 1.5
 

@@ -48,6 +48,7 @@ enum class FileRole
     Tree,       ///< @c x.bt.yaml: a behavior tree.
     Domain,     ///< @c x.domain.pddl: a PDDL domain.
     Trajectory, ///< @c x.trajectory.yaml: a list of waypoints.
+    Story,      ///< @c x.story.yaml: places and behaviors a story imports.
     Experiment, ///< @c x.experiment.yaml: several runs to compare.
     /// No known double extension.
     Unknown,

@@ -41,6 +41,8 @@ scenario:
 |-----|-------|---------|
 | `places` | Named points of the floor, `name: [x, y]` or `[x, y, z]` (m, world frame). A target may name them | none |
 | `variables` | Story variables and their value at the start, `name: number`. Actions `set` and `add` change them; conditions read them with `(story_var name)` | none |
+| `behaviors` | Lists of actions written once, with parameters; an event plays one with `call` ([Behaviors](#-behaviors-written-once)) | none |
+| `imports` | `x.story.yaml` files of the package, read first: their places, variables and behaviors | none |
 | `events` | The list of events, in the order they are checked at each step | none |
 
 ## 🎬 Events
@@ -197,6 +199,44 @@ p_mission.addStoryAction(
 
 A keyword is checked when the mission is built, after `setup`: a keyword that no logic added is a load error, as a condition with a typo. The action reads no `timeout` key: compare `elapsed` in `play`.
 
+## 📚 Behaviors written once
+
+Ten visitors who come to the desk do the same thing with other words. Write it once in `behaviors:`, and `call` it from each event:
+
+```yaml
+story:
+  behaviors:
+    ask_at_counter:
+      parameters: [ id, text ]          # each call gives them
+      actions:
+        - walk_to: counter
+        - turn_to: robot
+        - say: { id: "${id}", text: "${text}", to: robot }
+  events:
+    - id: arrive
+      actor: woman
+      actions:
+        - call:
+            behavior: ask_at_counter
+            args: { id: hello, text: "Hello, I have a meeting at ten." }
+```
+
+- `parameters` is a list of names (each call must give them), or a map of names to their default (`~` for none: the call must give it): `parameters: { at: counter, text: ~ }`. `call: name` alone calls a behavior without arguments.
+- `${name}` is replaced by the argument. When the value is only `${name}`, it takes the whole argument: a point `[3, 1]`, a list. Inside a text (`"Hello ${who}"`), the argument must be a text or a number. In a flow map `{ ... }`, put quotes around it (`"${id}"`): the braces are YAML signs there.
+- A behavior may call another behavior, but not itself.
+- The call is replaced by the actions when the file is read: the run, the log and the queries see the actions only. A message names both: `action 1 (call ask_at_counter), action 3 (say)`. A behavior is read only when an event calls it.
+
+### 📥 Imports
+
+`imports:` reads `x.story.yaml` files of the package before the story. Such a file has a `story:` section with `places`, `variables` and `behaviors`, and no events: what several scenarios of a place share. Reception does it with `scenarios/hall.story.yaml`:
+
+```yaml
+story:
+  imports: [ scenarios/hall.story.yaml ]   # the places of the hall, ask_at_counter
+```
+
+A place, variable or behavior given in two files is a load error. An experiment override changes the scenario file only, not an imported file.
+
 ## ❓ Queries of the story
 
 Conditions of the story, `stop_when` and the assertions may ask these queries. The arguments are checked at load: a wrong event, actor or variable stops the load with its name.
@@ -250,6 +290,12 @@ Every error names the event and the action, as in `story, event 'a', action 1 (j
 | `unknown action 'x' (known: ...)` | A keyword that is not in the tables above, and that the scenario logic did not add. The list has the keywords it added |
 | `branches 1 and 2 both use the body of the actor` | Two branches of a `parallel` move the actor (or both speak, both use the face) |
 | `parallel takes a list of two branches at least` | A `parallel` with one branch, or no list |
+| `no behavior 'x' (known: ...)` | A `call` of a behavior that no file gives |
+| `behavior 'x' needs the argument 'a'` / `has no parameter 'b'` | The `args` of a `call` do not match the `parameters` |
+| `'${a}' is no parameter of the behavior` | The actions of the behavior name a parameter it does not have |
+| `a behavior that calls itself (a -> b -> a)` | Behaviors that call each other in a loop |
+| `place 'x' is given twice (here and in an import)` | The same place, variable or behavior in the scenario and in an imported file |
+| `'x' is not a x.story.yaml file` | An import of another kind of file |
 | `unknown key 'strat' (did you mean 'start'?)` | A key of an event or of a long form that does not exist |
 | `actor 'desk' is no entity of type actor` | `actor:` names an entity that is not an actor |
 | `'nowhere' is no place nor entity` | A target that is neither a place nor an entity of the world |

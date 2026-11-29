@@ -24,6 +24,7 @@ TEST(FileRole, DoubleExtensionGivesTheRole)
               FileRole::Trajectory);
     EXPECT_EQ(robotik::fileRole("experiments/bench.experiment.yaml"),
               FileRole::Experiment);
+    EXPECT_EQ(robotik::fileRole("scenarios/hall.story.yaml"), FileRole::Story);
     EXPECT_EQ(robotik::fileRole("scenarios/wave.yml"), FileRole::Unknown);
     // The role alone is not a name.
     EXPECT_EQ(robotik::fileRole("scenarios/.scenario.yaml"), FileRole::Unknown);

@@ -7,6 +7,7 @@
 
 #include "RobotIK/Package/Scenario/Scenario.hpp"
 
+#include "RobotIK/Package/Scenario/FileRole.hpp"
 #include "RobotIK/Package/Scenario/PackagePath.hpp"
 
 #include "StoryReader.hpp"
@@ -329,6 +330,30 @@ static Result<void> readPerception(Scenario& p_scenario,
     return success();
 }
 
+/// Loads the files of @c story.imports: x.story.yaml files of the package.
+static Result<std::vector<StoryImport>> storyImports(std::filesystem::path const& p_root,
+                                                     ConfigNode const& p_node)
+{
+    std::vector<StoryImport> imports;
+    if (!p_node.isNull() && !p_node.isSequence())
+    {
+        return failure("story.imports must be a list of x.story.yaml files");
+    }
+    for (ConfigNode const& item : p_node.items())
+    {
+        std::filesystem::path path;
+        ROBOTIK_TRY_ASSIGN(path, packageFile(p_root, item.scalar()));
+        if (fileRole(path) != FileRole::Story)
+        {
+            return failure("story.imports: '" + item.scalar() + "' is not a x.story.yaml file");
+        }
+        ConfigNode node;
+        ROBOTIK_TRY_ASSIGN(node, ConfigNode::load(path));
+        imports.push_back({ item.scalar(), std::move(node) });
+    }
+    return imports;
+}
+
 /// Reads the scenario section itself (not its world).
 static Result<void> readScenarioSection(Scenario& p_scenario,
                                         ConfigNode const& p_node,
@@ -402,7 +427,9 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     ROBOTIK_TRY_ASSIGN(timeout, node.number("timeout", 0.0));
     scenario.timeout = Seconds(timeout);
     scenario.stop_when = node.text("stop_when");
-    ROBOTIK_TRY_ASSIGN(scenario.mission.story, readStory(node.at("story")));
+    std::vector<StoryImport> imports;
+    ROBOTIK_TRY_ASSIGN(imports, storyImports(p_root, node.at("story").at("imports")));
+    ROBOTIK_TRY_ASSIGN(scenario.mission.story, readStory(node.at("story"), imports));
     scenario.mission.parameters = node.at("parameters");
     for (ConfigNode const& item : node.at("assertions").items())
     {
