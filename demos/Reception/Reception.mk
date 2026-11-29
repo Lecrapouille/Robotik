@@ -5,7 +5,10 @@
 #
 # The plugin Reception: people walk, queue and talk in the hall of a
 # reception robot, as its story says. Paths are relative to this directory.
+# Not in the web page: its people are large meshes, and it reads the
+# humanoid of HumanoidWalk.
 
+EXCLUDE_OS := Emscripten
 TARGETS += robotik_reception
 robotik_reception.DESCRIPTION := People played by a story in the hall of a reception robot
 robotik_reception.SOURCES := src/*.cpp
@@ -35,7 +38,7 @@ RECEPTION_PACK_URLS := \
     functional/faceunits01.zip functional/visemes01.zip \
     asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
 
-$(robotik_reception._PACKAGE_STAMP): $(RECEPTION_SOLDIER) $(RECEPTION_PEOPLE)
+robotik_reception.STAGE_DEPENDS := $(RECEPTION_SOLDIER) $(RECEPTION_PEOPLE)
 
 $(RECEPTION_SOLDIER):
 	@mkdir -p $(dir $@)

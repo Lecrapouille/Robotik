@@ -7,6 +7,7 @@
 # in the web page: no ONNX Runtime there). Paths are relative to this
 # directory.
 
+EXCLUDE_OS := Emscripten
 $(eval $(ROBOTIK_ONNXRUNTIME))
 TARGETS += humanoid-description humanoid-rl-deploy-cpp robotik_humanoid_walk
 
@@ -22,6 +23,6 @@ $(eval $(call ROBOTIK_PLUGIN,robotik_humanoid_walk,HumanoidWalk))
 
 # The body and the policy, made from the two repositories of LimX.
 HU_D04_DIR := $(HERE)
-robotik_humanoid_walk: $(abspath $(HERE)data/hu_d04)/walk.onnx
+robotik_humanoid_walk.STAGE_DEPENDS := $(abspath $(HERE)data/hu_d04)/walk.onnx
 $(abspath $(HERE)data/hu_d04)/walk.onnx: | humanoid-description humanoid-rl-deploy-cpp
 	python3 -I $(HU_D04_DIR)prepare_assets.py $(humanoid-description.DIR) $(humanoid-rl-deploy-cpp.DIR) $(HU_D04_DIR)data

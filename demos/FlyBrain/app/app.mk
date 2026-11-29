@@ -3,8 +3,10 @@
 #
 # This file is part of RobotIK. See LICENSING.md for details.
 #
-# Demo: a fly brain closed loop, headless or in Compages.
+# Demo: a fly brain closed loop, headless or in Compages (a window of GLFW
+# and GLEW: not in the web page).
 
+EXCLUDE_OS := Emscripten
 TARGETS += RobotIK-Fly
 RobotIK-Fly.DESCRIPTION := Demo: a fly brain closed loop, headless or in Compages
 RobotIK-Fly.SOURCES := main.cpp $(filter-out ../src/Plugin.cpp,$(patsubst $(HERE)%,%,$(wildcard $(HERE)../src/*.cpp)))

@@ -187,9 +187,10 @@ dependencies:
 | `license` | SPDX name. Required: without it the library shows "not checked" |
 | `description` | Optional. Put a value with a comma between quotes |
 
-`demos/LineFollower/LineFollower.mk` builds AprilTag with its CMake, and is not built when OpenCV is not installed:
+`demos/LineFollower/LineFollower.mk` builds AprilTag with its CMake. It is not built for the web page (`EXCLUDE_OS`), nor when OpenCV is not installed:
 
 ```make
+EXCLUDE_OS := Emscripten
 ifeq ($(call robotik-missing,opencv4),)
     TARGETS += apriltag robotik_line_follower
     apriltag.GIT := https://github.com/AprilRobotics/apriltag.git
@@ -206,7 +207,9 @@ else
 endif
 ```
 
-A release of binaries is a target with a `URL` (ONNX Runtime: `$(eval $(ROBOTIK_ONNXRUNTIME))` of `demos/plugin.mk`); data made by a script is a Make rule the plugin target depends on (`MicroDuck.mk`).
+`EXCLUDE_OS` at the top of the file applies to all its targets. MyMakefile also leaves out the third parties used only by them (here AprilTag), before it fetches anything. `make list-targets` shows the targets not built and why.
+
+A release of binaries is a target with a `URL`, or a rule that fetches it when a target needs it (ONNX Runtime: `$(eval $(ROBOTIK_ONNXRUNTIME))` of `demos/plugin.mk`). Data made by a script is a Make rule, named in the `STAGE_DEPENDS` of the plugin target so that it is made before the copy (`MicroDuck.mk`). A file that the web page must not hold goes in `STAGE_EXCLUDE` (`FlyBrain.mk`).
 
 ## 🔎 Where the hosts look for plugins
 

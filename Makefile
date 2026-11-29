@@ -10,25 +10,19 @@ PROJECT_VERSION := 0.4.0
 COMPILATION_MODE ?= debug
 CXX_STANDARD := c++20
 
-#? The plugins built. PLUGINS="A B" builds only A and B. MicroDuck and
-#? HumanoidWalk download their models and ONNX Runtime on the first build;
-#? Reception needs the humanoid of HumanoidWalk. FlyBrain uses the whole
-#? connectome of the fly (about 100 MB) with FLYBRAIN_CONNECTOME=1.
+# MicroDuck and HumanoidWalk download their models and ONNX Runtime on the
+# first build; Reception needs the humanoid of HumanoidWalk. FlyBrain uses
+# the whole connectome of the fly (about 100 MB) with FLYBRAIN_CONNECTOME=1.
+# A plugin that cannot run on a platform says it in its own .mk file
+# (EXCLUDE_OS := Emscripten): the web page (TOOLCHAIN=emscripten) holds the
+# light plugins only, linked into it. 'make list-targets' shows the ones not
+# built and why.
+#? The plugins to build: PLUGINS="A B" builds only A and B.
 PLUGINS ?= HelloWorld Painter PickAndPlace DualArm LineFollower FlyBrain \
     MicroDuck HumanoidWalk Reception
-#? The web page (TOOLCHAIN=emscripten) holds the light plugins only, linked
-#? into it: no OpenCV (LineFollower), no ONNX Runtime (MicroDuck,
-#? HumanoidWalk), and FlyBrain with its 13-neuron circuit only.
-WEB_PLUGINS ?= HelloWorld Painter PickAndPlace DualArm FlyBrain
-# (MyMakefile chooses TOOLCHAIN later, with this same test.)
-ifneq ($(EMSCRIPTEN)$(EXAEQUOS)$(filter em++%,$(notdir $(CXX)))$(filter emscripten,$(TOOLCHAIN)),)
-    override PLUGINS := $(WEB_PLUGINS)
-    override FLYBRAIN_CONNECTOME := 0
-endif
 override PLUGINS := $(sort $(PLUGINS))
-#? The folders where the sources of the plugins are: a plugin <Name> is the
-#? first <dir>/<Name>/<Name>.mk found. Add your own folder with
-#? PLUGIN_DIRS="demos doc/tutorials ~/my_plugins".
+# A plugin <Name> is the first <dir>/<Name>/<Name>.mk found.
+#? The folders of the sources of the plugins: PLUGIN_DIRS="demos ~/my_plugins".
 PLUGIN_DIRS ?= demos doc/tutorials
 # The source folder of the plugin $(1), with a trailing slash.
 plugin-dir = $(dir $(firstword $(foreach d,$(PLUGIN_DIRS),$(wildcard $d/$(1)/$(1).mk))))

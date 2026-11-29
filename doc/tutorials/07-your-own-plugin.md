@@ -56,7 +56,7 @@ robotik_my_robot.SOURCES := src/*.cpp
 $(eval $(call ROBOTIK_PLUGIN,robotik_my_robot,MyRobot))
 ```
 
-The target `robotik_my_robot` builds `librobotik_my_robot.so`: `lib`, the name of the target, then `.so`. `ROBOTIK_PLUGIN` adds what all plugins share (see `demos/plugin.mk`). It also copies `plugin.yaml` and the folders `worlds/` and `scenarios/` to `build/`, where the hosts read them.
+The target `robotik_my_robot` builds `librobotik_my_robot.so`: `lib`, the name of the target, then `.so`. `ROBOTIK_PLUGIN` adds what all plugins share (see `demos/plugin.mk`): the target is a MyMakefile `module`. It also copies `plugin.yaml`, the folders `worlds/`, `scenarios/`, `experiments/`, `data/` and the library to `build/.../lib/robotik/plugins/MyRobot/`, where the hosts read them. If your plugin cannot run in the web page (a library missing there), write `EXCLUDE_OS := Emscripten` at the top of the file.
 
 ## 🌍 3. Write the world and the scenario
 
