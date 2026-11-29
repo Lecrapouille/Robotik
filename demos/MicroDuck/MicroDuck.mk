@@ -6,6 +6,7 @@
 # The plugin MicroDuck: a microduck walking by a learned policy (not in the
 # web page: no ONNX Runtime there). Paths are relative to this directory.
 
+EXCLUDE_OS := Emscripten
 $(eval $(ROBOTIK_ONNXRUNTIME))
 TARGETS += microduck_rl robotik_microduck
 
@@ -20,6 +21,6 @@ $(eval $(call ROBOTIK_PLUGIN,robotik_microduck,MicroDuck))
 
 # The body, the scenes and the policy, made from microduck_rl.
 DUCK_DIR := $(HERE)
-robotik_microduck: $(abspath $(HERE)data/microduck)/walk.onnx
+robotik_microduck.STAGE_DEPENDS := $(abspath $(HERE)data/microduck)/walk.onnx
 $(abspath $(HERE)data/microduck)/walk.onnx: $(HERE)prepare_assets.py | microduck_rl
 	python3 -I $(DUCK_DIR)prepare_assets.py $(microduck_rl.DIR) $(DUCK_DIR)

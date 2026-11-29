@@ -169,9 +169,12 @@ sources. At run time the hosts find the built packages with
 - Nothing C++ crosses the plugin border except through `PluginAPI.hpp`; the
   C table carries the Simulation and the ScenarioLogic as `void*`, so a
   plugin loads only in the RobotIK build that made it (build id checked).
-  Web page (`emmake make RobotIK-Simulator`): no dlopen; `WEB_PLUGINS` are
-  object files linked into the page, registered by `ROBOTIK_EXPORT_PLUGIN`
-  (`ROBOTIK_PLUGIN_LIBRARY`, `BuiltinPlugins.hpp`); no threads there.
+  Web page (`emmake make RobotIK-Simulator`): no dlopen; a plugin is a
+  MyMakefile `module`, there object files linked into the page
+  (`LINK_INTO`), registered by `ROBOTIK_EXPORT_PLUGIN`
+  (`ROBOTIK_PLUGIN_LIBRARY`, `BuiltinPlugins.hpp`), its stage preloaded; no
+  threads there. A plugin that cannot run in the page writes
+  `EXCLUDE_OS := Emscripten` at the top of its `.mk` (no `WEB_PLUGINS`).
 - The plugin does not own world entities; find them by id each time.
 - SI units, z up; typed handles (`Revolute`, `Prismatic`, `Seconds`, `Radians`).
   A public API never takes nor returns a bare `double` for a physical

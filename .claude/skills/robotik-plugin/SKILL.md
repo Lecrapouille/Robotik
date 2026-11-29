@@ -17,7 +17,9 @@ perception + BT: `demos/PickAndPlace/`.
    - `<Name>.mk`: `TARGETS += robotik_<snake>` → builds `librobotik_<snake>.so`;
      `robotik_<snake>.SOURCES := src/*.cpp`;
      `$(eval $(call ROBOTIK_PLUGIN,robotik_<snake>,<Name>))`; add `<Name>` to
-     `PLUGINS` of the root `Makefile`.
+     `PLUGINS` of the root `Makefile`. Not for the web page (a library
+     missing there): `EXCLUDE_OS := Emscripten` at the top of `<Name>.mk`.
+     Data made by a rule: `robotik_<snake>.STAGE_DEPENDS := <file>`.
    - `plugin.yaml`: `plugin.id: robotik.<snake>`, `api_version: 1`,
      `library.entrypoint: librobotik_<snake>.so`, `resources.packs` used by
      the worlds, `scenarios.entries[] {id, name, file}`.

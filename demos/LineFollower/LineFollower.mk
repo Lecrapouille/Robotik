@@ -11,6 +11,7 @@
 # 'PKG_CONFIG := opencv4' would link every module, among them imgcodecs and
 # its GDAL, whose system expat clashes with the one of external/forge.
 
+EXCLUDE_OS := Emscripten
 ifeq ($(call robotik-missing,opencv4),)
     TARGETS += apriltag robotik_line_follower
 

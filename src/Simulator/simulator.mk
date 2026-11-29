@@ -27,15 +27,18 @@ ifeq ($(TARGET_OS),Emscripten)
         SIMULATOR_DIR := $(HERE)
         # The fonts of Dear ImGui are in the files of the page: without them,
         # the page falls back on the pixel font, blurred on a dense screen.
+        # Each plugin linked into the page gives its stage (plugin.yaml and
+        # its folders, made before the link by MyMakefile): what a plugin
+        # leaves out of the page is its own STAGE_EXCLUDE. The page does not
+        # hold the STL meshes of the asset packs.
         RobotIK-Simulator.DEFINES = ROBOTIK_FONTS_DIR="/fonts"
         RobotIK-Simulator.LDFLAGS = -sUSE_GLFW=3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3 \
             --shell-file $(abspath $(SIMULATOR_DIR)shell.html) \
-            $(foreach p,$(PLUGINS),--preload-file $(abspath $(call plugin-dir,$p))@/plugins/$p) \
+            $(foreach t,$(ROBOTIK_BUILT_PLUGINS),--preload-file $(abspath $($t._STAGE_DIR))@/plugins/$(notdir $($t._STAGE_DIR))) \
             --preload-file $(abspath $(SIMULATOR_DIR)../../data/packs)@/data/packs \
             --preload-file $(imgui.DIR)misc/fonts/Roboto-Medium.ttf@/fonts/Roboto-Medium.ttf \
             --preload-file $(imgui.DIR)misc/fonts/Cousine-Regular.ttf@/fonts/Cousine-Regular.ttf \
-            --exclude-file '*/external/*' --exclude-file '*.csv' --exclude-file '*.stl' \
-            --exclude-file '*.onnx' --exclude-file '*.so' --exclude-file '*.a' --exclude-file '*.o' \
+            --exclude-file '*.stl' \
             -sFORCE_FILESYSTEM=1 -sASYNCIFY -sALLOW_MEMORY_GROWTH=1 -sGL_ENABLE_GET_PROC_ADDRESS \
             -sSTACK_SIZE=1048576
     endif
