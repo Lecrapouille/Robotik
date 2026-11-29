@@ -146,7 +146,7 @@ Scenario section:
         interrupt: false               # true cancels the actor's running event
         stop_when: (> time 60)
         actions:                       # one keyword each; short or long form
-          - walk_to: counter           # run_to, follow_path, follow, turn_to, teleport
+          - walk_to: counter           # run_to, follow_path, follow (beside: left/right), turn_to, teleport
           - turn_to: robot             # target = place | entity | entity.frame | [x, y]
           - say: { id: hello, text: "Hello", to: robot }   # (said woman hello)
           - wait: [1, 3]               # wait_until, play, expression, show/hide, set/add, start/stop, choose

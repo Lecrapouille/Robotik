@@ -253,12 +253,25 @@ static Result<StoryAction> actionOf(std::string const& p_where,
         action.distance = 1.0;
         if (value.isMap())
         {
-            ROBOTIK_TRY(value.checkKeys({ "target", "distance", "until", "speed", "gait", "timeout" },
-                                        where));
+            ROBOTIK_TRY(value.checkKeys(
+                { "target", "distance", "beside", "until", "speed", "gait", "timeout" }, where));
             StoryTarget target;
             ROBOTIK_TRY_ASSIGN(target, targetOf(where, value.at("target")));
             action.targets.push_back(std::move(target));
             ROBOTIK_TRY_ASSIGN(action.distance, value.number("distance", 1.0));
+            std::string const beside = value.text("beside");
+            if (beside == "left" || beside == "right")
+            {
+                if (action.targets.back().point)
+                {
+                    return fail(where, "beside needs an entity as target, not a point");
+                }
+                action.beside = beside == "left" ? 1 : -1;
+            }
+            else if (!beside.empty())
+            {
+                return fail(where, "beside is left or right, not '" + beside + "'");
+            }
             action.condition = value.text("until");
             ROBOTIK_TRY(paceOf(where, value, action));
         }

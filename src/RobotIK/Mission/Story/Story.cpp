@@ -29,6 +29,8 @@ static constexpr double SLOWEST = 0.45;
 static constexpr double PATH_TOLERANCE = 0.15;
 /// Where walk_to stops near a place or a point (m), without a distance.
 static constexpr double PLACE_STOP = 0.1;
+/// A follower beside its target walks again when this far from its spot (m).
+static constexpr double BESIDE_MARGIN_M = 0.3;
 /// Where walk_to stops near an entity (m), without a distance: a polite
 /// distance from a person or a robot.
 static constexpr double ENTITY_STOP = 0.8;
@@ -49,6 +51,13 @@ static double wrap(double p_angle)
 }
 
 /// Horizontal distance between two points.
+/// Heading (rad) of a rotation about the vertical.
+static double yawOf(Quaternion const& p_rotation)
+{
+    return std::atan2(2.0 * (p_rotation.w * p_rotation.z + p_rotation.x * p_rotation.y),
+                      1.0 - 2.0 * (p_rotation.y * p_rotation.y + p_rotation.z * p_rotation.z));
+}
+
 static double flat(Vector3 const& p_a, Vector3 const& p_b)
 {
     return std::hypot(p_b.x - p_a.x, p_b.y - p_a.y);
@@ -767,8 +776,37 @@ Story::Outcome Story::play(Mission& p_cell,
             {
                 return Outcome::Done;
             }
-            Vector3 const goal = where(p_cell, p_action.targets.front());
+            Vector3 const target = where(p_cell, p_action.targets.front());
             Vector3 const here = positionOf(p_cell, *actor);
+            if (p_action.beside != 0)
+            {
+                // At the side of the target, looking where it looks: a
+                // point beside it, reached and kept as a walk_to.
+                std::string const& id = p_action.targets.front().reference;
+                double const heading =
+                    isActor(id) ? requireHeading(id)
+                                : yawOf(p_cell.cell().requirePose(id).rotation);
+                double const side = double(p_action.beside) * p_action.distance;
+                Vector3 const spot(target.x - side * std::sin(heading),
+                                   target.y + side * std::cos(heading), target.z);
+                if (flat(here, spot) > BESIDE_MARGIN_M)
+                {
+                    progress.point = 1U;
+                }
+                if (progress.point == 1U)
+                {
+                    if (!walk(p_cell, *actor, spot, PLACE_STOP, speedOf(), p_dt))
+                    {
+                        actor->role = gaitRole();
+                        return Outcome::Busy;
+                    }
+                    progress.point = 0U;
+                }
+                turn(*actor, heading, p_dt);
+                place(p_cell, *actor, here);
+                return Outcome::Busy;
+            }
+            Vector3 const goal = target;
             // It goes when the target is a margin farther than the
             // distance, and stops at the distance: it does not start and
             // stop at each step. progress.point says it walks.
