@@ -1,6 +1,12 @@
 # 🛎 Reception
 
-People walk, queue and talk in the hall of a reception robot, as the story of the scenario says ([The story of a scenario](../../doc/reference/story-file.md)). The robot, a LimX HU_D04 humanoid of the plugin HumanoidWalk, stands behind the desk and does nothing yet: [ROADMAP-HRI.md](../../ROADMAP-HRI.md) lists what it still needs.
+People walk, queue and talk in the hall of a reception robot, as the story of the scenario says ([The story of a scenario](../../doc/reference/story-file.md)). The robot, a LimX HU_D04 humanoid of the plugin HumanoidWalk, stands behind the desk. It turns its head to the person it attends to, greets who comes, registers the woman and shows the way to the man. [ROADMAP-HRI.md](../../ROADMAP-HRI.md) lists what it still needs.
+
+## 🧠 The robot
+
+The tree [scenarios/reception.bt.yaml](scenarios/reception.bt.yaml) runs two things at once: the eyes (the skill `LookAt`) and the voice, a list of reactive behaviors (greet, register, show the way) in the manner of the schedules of Half-Life ([Reactive behaviors](../../doc/concepts/04-skills-and-behavior-trees.md#-reactive-behaviors)). The sentences are in the `parameters` of the scenario: one skill `Say(id)` each.
+
+The robot sees the people with the camera of its head: YOLOX finds them, the tracker follows them, YuNet and SFace tell who they are ([Perceiving people](../../doc/concepts/09-perceiving-people.md)). `make robotik_reception` downloads the three networks into `data/models/` and checks their SHA256. Headless there is no image: the scenario asks for the true positions of the people instead (`perception: { blind: truth }`). The metric `reception.gaze_error` is the angle between where the head looks and the person attended to.
 
 ## ▶ Run
 
@@ -32,3 +38,5 @@ The first run downloads three asset packs of MakeHuman into `~/.cache/robotik/mp
 
 - The clips come from a Mixamo character, so their license is not checked. The Idle clip is a soldier on guard, not a visitor who waits.
 - The renderer does not show the morph targets yet: the faces keep the neutral expression.
+- The detectors are trained on photos; no run in the simulator has checked them on the rendered people yet.
+- The robot does not move its body: it cannot guide a visitor yet.

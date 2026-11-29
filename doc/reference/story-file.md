@@ -128,7 +128,7 @@ For `walk_to`, `run_to` and `follow_path`, a `timeout` passed fails the event. F
 | `play` | a clip role | `clip`, `duration` (default 2 s), `loop` | `duration` passed |
 | `expression` | a name | `name`, `weight` in [0, 1] (default 1), `duration` | At once. The face keeps the expression for `duration`, or until the next one when there is no `duration` |
 
-`say` records an **utterance**: who said it, its `id`, the text, whom it was said to, and when. Without an `id`, the id is `<event>_<number of the action>`. While it speaks, the actor plays its `talk` clip and turns to `to`. A view writes the text above the head. `(said woman hello)` is true from the start of the sentence. No robot hears it yet: see [ROADMAP-HRI.md](../../ROADMAP-HRI.md).
+`say` records an **utterance**: who said it, its `id`, the text, whom it was said to, and when. Without an `id`, the id is `<event>_<number of the action>`. While it speaks, the actor plays its `talk` clip and turns to `to`. A view writes the text above the head. `(said woman hello)` is true from the start of the sentence. A robot with a `microphone` hears it when the sentence ends; a robot with a `speaker` adds its own sentences to the same list, so `(said robot hello)` can start an event ([Perceiving people](../concepts/09-perceiving-people.md#-hear-a-perfect-transcript-first)).
 
 A **clip role** names a clip of the model: `play: wave` plays the clip that the `clips:` map of the actor gives for `wave`, or the clip named `wave` when the map has no entry. The story itself chooses the roles `idle`, `walk`, `run` and `talk`. A clip that the model does not have is written once in the terminal, and the actor plays nothing.
 
@@ -319,7 +319,7 @@ Every error names the event and the action, as in `story, event 'a', action 1 (j
 
 - An actor walks in a straight line to its goal: there is no path planning, so it walks through walls, desks and robots.
 - An actor has no physics: a robot passes through it, and a lidar or a contact sensor does not see it.
-- No robot hears what an actor says, and no robot can speak yet.
+- A robot hears a perfect transcript: no noise, no missed word.
 - The `expression` action has no effect on the picture until the renderer reads morph targets.
 
 [ROADMAP-HRI.md](../../ROADMAP-HRI.md) lists what is planned.

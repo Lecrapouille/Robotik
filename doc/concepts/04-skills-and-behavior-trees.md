@@ -201,6 +201,8 @@ When the run ends, the node writes `Wave.state`, `Wave.reason` and `Wave.failure
 |------|------|-----------|
 | `Sequence` | composite | Runs the children in order. Fails as soon as one fails. Succeeds when all succeed |
 | `Selector` | composite | Tries the children in order. Succeeds as soon as one succeeds. Fails when all fail (a "fallback") |
+| `ReactiveSequence` | composite | A `Sequence` that ticks again the children before the running one at each tick: a condition in front of a long skill is checked all the time |
+| `ReactiveSelector` | composite | A `Selector` that tries again the children before the running one at each tick: the first that holds runs, the others stop |
 | `Parallel` | composite | Ticks all children. Keys `success_threshold`, `failure_threshold` |
 | `Inverter` | decorator | `SUCCESS` ↔ `FAILURE` |
 | `ForceSuccess` / `ForceFailure` | decorator | Always succeeds / fails when the child ends |
@@ -208,6 +210,7 @@ When the run ends, the node writes `Wave.state`, `Wave.reason` and `Wave.failure
 | `UntilFailure` | decorator | Runs the child again until it fails (`attempts`) |
 | `Repeater` | decorator | Runs the child `times` times |
 | `Action` | leaf | A skill, by name |
+| `Condition` | leaf | A condition on the beliefs, written as text: `"(approaching ${person})"` (see [Reactive behaviors](#-reactive-behaviors)) |
 
 Composites take `children:`, decorators take `child:` (a list with one node):
 
@@ -240,6 +243,54 @@ BehaviorTree:
 >       - Action:
 >           name: Grasp(red_cube)
 > ```
+
+### ⚡ Reactive behaviors
+
+A robot among people must change what it does when the world changes. A visitor comes in while the robot answers another one; a person goes away before the end of the greeting. A state machine for this grows with every pair of situations. The AI of the game Half-Life (1998) solved it with *schedules*: short lists of tasks, each with a priority and the conditions that stop it. A behavior tree gives the same thing with four nodes, and the [scheduler](#-the-scheduler) does the rest:
+
+| Half-Life | RobotIK |
+|-----------|---------|
+| A schedule and the conditions that stop it | A `ReactiveSequence` whose first child is a `Condition` |
+| The priority of the schedules | The order of the children of a `ReactiveSelector`: the first is the most urgent |
+| A task | A skill |
+| Two characters that want the same thing | Two skills that want the same [resource](#-resources): the scheduler chooses by priority |
+| The schedule played when one fails | A `Selector`, and `<skill>.failure` on the blackboard |
+| The memory of the character | The beliefs (`WorldModel`) and the facts the robot wrote (`WorldModel::remember`) |
+
+A `Condition` named by a text in parentheses reads the beliefs of the robot, never the truth of the simulation. The text uses the [notation of the conditions](../reference/scenario-file.md#-conditions), with these queries on the beliefs:
+
+| Query | Answer |
+|-------|--------|
+| `(seen p)` | 1 when the robot saw the person `p` less than `perception.max_age` ago |
+| `(person_distance p)` | The distance on the floor from the robot to `p`, in metres |
+| `(approach_speed p)` | The speed of `p` toward the robot, in m/s (negative when `p` goes away) |
+| `(approaching p)` | 1 when `p` is seen, nearer than 5 m, and comes at 0.25 m/s at least |
+| `(heard p id)` | 1 when a microphone of the robot heard the sentence `id` of `p` |
+| `(memory k)` | The fact `k` the robot wrote, 0 when it never wrote it |
+| `time` | The clock of the robot |
+
+`${key}` in the text is replaced by the value of the key on the blackboard at each tick; the condition fails while the key is missing. The mission compiles each text when it loads the tree: a typo, or a query on the truth such as `distance`, is a load error.
+
+Choose the composite by what must stop the behavior. A `ReactiveSequence` reads its condition at each tick and cancels the skill as soon as the condition is false. A `Sequence` reads it once, at the start, and plays to the end. The reception robot of `demos/Reception` uses both: the greeting starts when a person comes, and it does not stop when the person stops walking.
+
+```yaml
+- ReactiveSelector:
+    children:
+      - Sequence:
+          name: Greet a person who comes
+          children:
+            - Condition: { name: "(and (approaching ${person}) (not (memory greeted_${person})))" }
+            - Action: { name: Say(hello) }
+            - Action: { name: Remember(greeted) }
+      - Sequence:
+          name: Show the way
+          children:
+            - Condition: { name: "(and (heard ${person} question) (not (memory answered_${person})))" }
+            - Action: { name: Say(toilets) }
+            - Action: { name: Remember(answered) }
+```
+
+There is no global state such as "greeting" or "walking". Two behaviors that use different resources run at the same time under a `Parallel`: the head of the reception robot follows the person while its voice speaks. The full tree is `demos/Reception/scenarios/reception.bt.yaml`. From C++, `registerConditions` (`Autonomy/Skills/SkillNodes.hpp`) adds the same nodes to any factory.
 
 ## 🚀 Going further: planners, logic and LLMs
 

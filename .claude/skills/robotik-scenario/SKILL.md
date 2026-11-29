@@ -39,9 +39,11 @@ world:
                accelerometer: { sigma: 0.02, bias: 0.05, saturation: [-160, 160] } }
         lidar: { type: range, parent: base_link, beams: 180, fov: 360, max_range: 10 }
         ft: { type: force_torque, link: link6, force: 0.5, torque: 0.02 }
+        ear: { type: microphone, range: 4.0 }       # perfect transcript of the story within range
       actuators:
         arm: { type: joint_group }                  # all joints if none listed
         wheel: { type: motor, joint: left_wheel_joint }
+        voice: { type: speaker }                    # Speaker::say -> story utterance, (said robot id)
     - id: vacuum                       # mounted tool (one per robot at a time)
       type: tool
       model: robotik.tools.vacuum
@@ -99,7 +101,7 @@ scenario:
   #       - (in red_cube box)
   #     replan: { max: 3, delay: 0.5 }   # verify: true, search: lama, timeout: 10
   trajectories: { red: scenarios/trajectories/red.trajectory.yaml }
-  perception: { blind: truth }         # fidelity: sensed (default) | noisy_truth | truth; blind: level without image; overrides: { id: level }
+  perception: { blind: truth }         # fidelity: sensed (default) | noisy_truth | truth; blind: level without image; overrides: { id: level }; applies to props and actors (WorldPerson named after the actor id)
   faults:
     - { at: 1.0, resource: arm, action: disable }
     - { at: 2.0, resource: arm, action: restore }

@@ -67,28 +67,27 @@ and feet that do not slide (Compages `play(model, clip, fade)`,
       (`waist_camera_joint`, 35° down), for the floor and the near people
 - [ ] Noise of the D435 depth: the error grows with the square of the
       distance (about 2 % at 2 m), holes on dark and shiny surfaces
-- [ ] Check the face resolution: with 720 px over 42°, a face 15 cm wide
-      is 64 px at 2.2 m and 18 px at the door (8 m). Detect the people far
-      away, the faces only near the desk; the head turns (`head_pitch`,
-      `head_yaw`) to look at a person
+- [ ] Check the face resolution in the simulator: with 720 px over 42°, a
+      face 15 cm wide is 64 px at 2.2 m and 18 px at the door (8 m). The
+      people are found far away, the faces only near the desk
 - [ ] A fixed camera of the hall (a corner, high up), for the view of the
       operator and the labels of the training images. It is not a sensor
       of the robot: its images never go into the beliefs
-- [ ] People in the beliefs: the `WorldModel` holds persons (id of track,
-      pose, speed, last time seen). First from the truth (`fidelity:
-      truth`, `noisy_truth` with missed detections), then from a detector
-- [ ] A person detector on the camera images (YOLO, ONNX Runtime as in
-      HumanoidWalk), with the true boxes of the actors as labels: the
-      simulator makes its own training data
-- [ ] Faces: detection, an embedding to tell one person from another
-      (ArcFace), the expression (a classifier). Needs the MakeHuman models
-      with their face units, rendered at a resolution where a face is 64
-      pixels wide at least
-- [ ] A microphone sensor: it hears the utterances said within its range.
-      First a perfect transcript (a mock of speech recognition), then noise,
-      missed words, then whisper.cpp on synthetic speech
-- [ ] Assertions on what the robot believes of the people
-      (`(belief_error woman)`, `(believed (registered woman))`)
+- [x] People in the beliefs (`WorldPerson`: position, speed, last time
+      seen), from the truth, the noisy truth or the tracker
+      (doc/concepts/09-perceiving-people.md)
+- [x] A person detector (YOLOX-Nano) and a tracker (ByteTrack on the
+      floor); faces told apart by YuNet and SFace
+- [ ] Check YOLOX and YuNet on the rendered people in the simulator. If
+      they miss them, train again with the true boxes of the actors as
+      labels: the simulator makes its own training data
+- [ ] The expression of a face (a classifier). Needs the MakeHuman models
+      with their face units
+- [ ] The microphone with noise and missed words, then whisper.cpp on
+      synthetic speech (today: a perfect transcript)
+- [ ] Assertions on what the robot believes of the people beyond
+      `belief_error` (`(believed (registered woman))`), and the id
+      switches of the tracker as a metric
 
 ## 🧰 The software stack
 
@@ -109,12 +108,13 @@ client) goes in the core only when a second plugin needs it.
       model answers tool calls in the format of llama.cpp
 - [ ] JEV: check its SDK contract first (what it takes, what it gives,
       its license), then choose where it plugs in
-- [ ] The person detector and the faces: ONNX Runtime, as in HumanoidWalk
-      (YOLO, ArcFace)
+- [x] The person detector and the faces: ONNX Runtime, as in HumanoidWalk
+      (YOLOX, YuNet, SFace: ArcFace and Ultralytics YOLO are not free for a
+      product)
 
 ## 🗣 What the robot says and does
 
-- [ ] A speaker actuator and a `Say` skill: the robot speaks into the same
+- [x] A speaker actuator and a `Say` skill: the robot speaks into the same
       list of utterances as the actors, so that `(said robot follow_me)`
       can start an event of the story
 - [ ] A dialogue skill with an LLM and function calling. The LLM proposes,
@@ -136,12 +136,14 @@ client) goes in the core only when a second plugin needs it.
 
 - [x] People come, queue, talk and leave (story only, the robot does
       nothing): `demos/Reception/scenarios/welcome.scenario.yaml`
-- [ ] The robot turns to the person who comes in (people in the beliefs,
-      a skill that turns the base)
-- [ ] The robot says hello and the visitor answers (speaker, microphone,
-      a scripted dialogue)
+- [x] The robot turns its head to the person it attends to (people in the
+      beliefs, `LookAt`, the node `Attend`)
+- [x] The robot greets who comes and answers what it hears (speaker,
+      microphone, a tree of reactive behaviors:
+      `demos/Reception/scenarios/reception.bt.yaml`)
 - [ ] The robot registers the visitor from the calendar (dialogue skill,
       function calling)
 - [ ] The robot guides the visitor to the meeting room
 - [ ] The same, with the camera images and the real detectors instead of
-      the mocks
+      the mocks: the stages are in the pipeline of the plugin, but no run
+      in the simulator has checked them yet

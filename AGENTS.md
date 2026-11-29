@@ -84,8 +84,9 @@ Plugins: HelloWorld (tutorial + test fixture), PickAndPlace (reference: BT,
 faults, RL scenario), Painter, LineFollower, FlyBrain, HumanoidWalk (ONNX policy),
 DualArm (two robots, parallel and temporal PDDL plans), MicroDuck (a small
 walking robot pushing a box in a room, ONNX policy), Reception (people
-played by a story in the hall of a reception robot; the robot does nothing
-yet, see ROADMAP-HRI.md).
+played by a story in the hall of a reception robot; the robot looks at,
+greets and answers them: reactive tree, people tracker, YOLOX/YuNet/SFace
+on ONNX, speaker and microphone; see ROADMAP-HRI.md).
 
 ## Commands
 
