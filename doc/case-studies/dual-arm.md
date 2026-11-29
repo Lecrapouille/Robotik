@@ -14,6 +14,7 @@ make robotik_dual_arm
 | Scenario | What happens |
 |----------|--------------|
 | `conveyor` | A conveyor of two lanes brings four parts from its infeed table (out of reach) to the end stop of each lane; each arm takes the parts of its lane and drops them in its bin, then waits over its pick zone for the next part. The belt brings the next part while an arm carries the last one |
+| `conveyor_jam` | The conveyor scenario, but the story jams the belt for 3 s while it carries the first part (`jam: 3`, a keyword this plugin adds to the story). The plan does not change: the run ends 3 s later, at 22.82 s |
 | `tray` | The left arm holds a tray with four glasses **from below**, its cup pointing up, carries it to another stand and puts it down; the right arm, on a pedestal, feels the tray with a drill and its force sensor, and draws a target between the glasses **while the tray moves**. A temporal domain (durative actions) |
 
 **Conveyor.** One plan of 12 steps; the times show the overlap:
@@ -83,6 +84,7 @@ Files: `demos/DualArm/`
 - `data/`: the pack `robotik.dual_arm` (conveyor, stand, pedestal);
 - `scenarios/trajectories/drill_target.trajectory.yaml` (the path of the drill);
 - `scenarios/conveyor.domain.pddl` (classical), `scenarios/tray.domain.pddl` (temporal);
-- `src/ConveyorLogic.cpp`, `src/TrayLogic.cpp`: skills of each robot, observers, bindings; `src/Conveyor.cpp`: the belt; `src/ArmSkills.cpp`, `src/TraySkills.cpp`: the skills.
+- `scenarios/conveyor_jam.scenario.yaml`: the belt jams, from the story;
+- `src/ConveyorLogic.cpp`, `src/TrayLogic.cpp`: skills of each robot, observers, bindings, the story keyword `jam`; `src/Conveyor.cpp`: the belt; `src/ArmSkills.cpp`, `src/TraySkills.cpp`: the skills.
 
 Limits: the parts and glasses are boxes (the only free shape); the parts are given by the simulator (`perception: { fidelity: truth }`), as the plugin has no detector yet; the arms are the generic `robot_6axis`.

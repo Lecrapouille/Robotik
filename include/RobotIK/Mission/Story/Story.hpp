@@ -21,9 +21,9 @@
 ///   headless (without a view, the actors are points that move).
 /// - Expects: built after the scenario logic added its queries and metrics;
 ///   reset after the cell placed the actors.
-/// - Errors: a condition that does not compile throws
-///   @c std::invalid_argument at construction (the cell turns it into a
-///   load error); a timeout fails the event, not the run.
+/// - Errors: a condition that does not compile, or a keyword no scenario
+///   logic added, throws @c std::invalid_argument at construction (the cell
+///   turns it into a load error); a timeout fails the event, not the run.
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
@@ -44,8 +44,82 @@ namespace robotik
 {
 
 class Mission;
+class RoboticCell;
 class SceneView;
 struct CellDesc;
+
+// ****************************************************************************
+/// What one step of an action did.
+// ****************************************************************************
+enum class StoryOutcome : std::uint8_t
+{
+    Busy,   ///< Not finished: the event plays it again at the next step.
+    Done,   ///< Finished: the next action starts in the same step.
+    Failed, ///< Gave up: the event fails, as with a timeout.
+};
+
+// ****************************************************************************
+/// An action of the story written in C++: a keyword the story file may use
+/// as it uses @c walk_to or @c say.
+///
+/// Why: the built-in actions move and voice people. A conveyor that jams, a
+/// door that opens, a part dropped on a belt belong to one project: the
+/// plugin of that project adds the keyword, and the core stays agnostic of
+/// it. When: in @ref ScenarioLogic::setup, with
+/// @ref Mission::addStoryAction. How: at load, @ref check reads the options;
+/// at each step of the action, @ref play acts on the world and answers
+/// @ref StoryOutcome.
+///
+/// @code
+/// // DualArm: (jam: 3) stops the belt for 3 s.
+/// p_mission.addStoryAction({
+///     .keyword = "jam",
+///     .check = [](robotik::ConfigNode const& p_options) -> robotik::Result<void>
+///     { return p_options.asNumber() ? robotik::success() : robotik::failure("jam takes a time (s)"); },
+///     .play = [this](robotik::CustomStoryAction::Step const& p_step)
+///     {
+///         m_conveyor.jam(p_step.elapsed < robotik::Seconds(*p_step.options.asNumber()));
+///         return m_conveyor.jammed() ? robotik::StoryOutcome::Busy : robotik::StoryOutcome::Done;
+///     } });
+/// @endcode
+///
+/// Guarantees: @ref play sees the cell as the @c simulate side of a scenario
+/// logic does (the truth, the entities, the physics): what the world does by
+/// itself, never a skill nor a belief. Limits: the keyword cannot be one of
+/// @ref STORY_KEYWORDS; no @c timeout key is read for it (compare
+/// @ref Step::elapsed); the action keeps no state of its own between runs
+/// but @ref Step::first and @ref Step::elapsed.
+// ****************************************************************************
+struct CustomStoryAction
+{
+    // ------------------------------------------------------------------------
+    /// What @ref play receives at each step.
+    // ------------------------------------------------------------------------
+    struct Step
+    {
+        /// The world: truth, entities, physics.
+        RoboticCell& cell;
+        /// What the file wrote under the keyword.
+        ConfigNode const& options;
+        /// The actor of the event; empty for an event of the world.
+        std::string const& actor;
+        /// Since the action began, this step included.
+        Seconds elapsed;
+        /// Time of this step.
+        Seconds dt;
+        /// True at the first step of this run of the action.
+        bool first;
+    };
+
+    /// The YAML keyword (@c jam).
+    std::string keyword;
+    /// The event must have an @c actor: (the action moves or voices it).
+    bool needs_actor = false;
+    /// Checks the options at load; null: any options.
+    std::function<Result<void>(ConfigNode const&)> check;
+    /// Plays one step.
+    std::function<StoryOutcome(Step const&)> play;
+};
 
 // ****************************************************************************
 /// A sentence said by an actor (or, later, a robot): what a microphone would
@@ -106,11 +180,15 @@ public:
     /// @param p_spec The story; kept by reference (the cell owns it).
     /// @param p_world The world, for the actors.
     /// @param p_compile Compiles a condition with the vocabulary of the cell.
-    /// @throws std::invalid_argument naming the event of a wrong condition.
+    /// @param p_custom The actions the scenario logic added; kept by
+    ///   reference (the mission owns them).
+    /// @throws std::invalid_argument naming the event of a wrong condition,
+    ///   of an unknown keyword, or of options @c check refused.
     // ------------------------------------------------------------------------
     Story(StorySpec const& p_spec,
           CellDesc const& p_world,
-          std::function<Result<Condition>(std::string_view)> const& p_compile);
+          std::function<Result<Condition>(std::string_view)> const& p_compile,
+          std::vector<CustomStoryAction> const& p_custom);
 
     // ------------------------------------------------------------------------
     /// Back to the start: events waiting, variables at their first value,
@@ -239,16 +317,14 @@ private:
         Cancelled
     };
 
-    /// Result of one step of an action.
-    enum class Outcome : std::uint8_t
-    {
-        Busy,
-        Done,
-        Failed
-    };
+    using Outcome = StoryOutcome;
 
     static constexpr std::size_t NONE = static_cast<std::size_t>(-1);
 
+    void bindCustom(StoryAction const& p_action,
+                    StoryEvent const& p_event,
+                    std::vector<CustomStoryAction> const& p_custom,
+                    std::string const& p_where);
     [[nodiscard]] std::size_t eventIndex(std::string_view p_event) const;
     [[nodiscard]] std::size_t actorIndex(std::string_view p_actor) const;
     [[nodiscard]] bool holds(Condition const& p_condition, Mission const& p_cell) const;
@@ -283,6 +359,8 @@ private:
     std::vector<std::string> m_log;
     /// Conditions of wait_until and follow, compiled once.
     std::map<StoryAction const*, Condition> m_waits;
+    /// What plays each custom action.
+    std::map<StoryAction const*, CustomStoryAction const*> m_custom;
     /// Metrics of this step, for the conditions.
     Metrics m_metrics;
     /// Time of the cell this step.

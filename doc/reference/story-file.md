@@ -144,6 +144,42 @@ An `expression` needs a model with morph targets. The renderer does not read the
 
 Every action of this table ends at once, and the next action starts in the same step.
 
+### 🧩 Actions of a plugin
+
+A plugin may add its own keywords: a belt that jams, a door that opens, a part dropped on a table. Its scenario logic adds them in `setup` with `Mission::addStoryAction`; the story plays them like the actions above. The DualArm plugin adds `jam`, which stops its belt for a time:
+
+```yaml
+story:
+  events:
+    - id: belt_jam
+      start: (> time 1)
+      actions:
+        - jam: 3          # the belt stops for 3 s, then runs again
+```
+
+```cpp
+// demos/DualArm/src/ConveyorLogic.cpp, in setup
+p_mission.addStoryAction(
+    { .keyword = "jam",
+      .check = [](robotik::ConfigNode const& p_options) -> robotik::Result<void>
+      { /* a positive number, or a message */ },
+      .play = [this](robotik::CustomStoryAction::Step const& p_step)
+      {
+          bool const jammed = p_step.elapsed < robotik::Seconds(*p_step.options.asNumber());
+          m_conveyor.jam(jammed);
+          return jammed ? robotik::StoryOutcome::Busy : robotik::StoryOutcome::Done;
+      } });
+```
+
+| Field | What it is |
+|-------|------------|
+| `keyword` | The YAML keyword. It cannot be a built-in keyword, nor be added twice |
+| `needs_actor` | `true` when the event must have an `actor:` |
+| `check` | Reads the value under the keyword at load, and returns a message when it is wrong. Optional |
+| `play` | Called at each step of the action. It gets the cell (the truth, the entities, the physics, as `simulate`), the value under the keyword, the actor (empty for an event of the world), the time since the action began and `first`. It answers `Busy`, `Done` or `Failed` (the event fails) |
+
+A keyword is checked when the mission is built, after `setup`: a keyword that no logic added is a load error, as a condition with a typo. The action reads no `timeout` key: compare `elapsed` in `play`.
+
 ## ❓ Queries of the story
 
 Conditions of the story, `stop_when` and the assertions may ask these queries. The arguments are checked at load: a wrong event, actor or variable stops the load with its name.
@@ -194,7 +230,7 @@ Every error names the event and the action, as in `story, event 'a', action 1 (j
 
 | Message | Cause |
 |---------|-------|
-| `unknown action 'x' (known: ...)` | A keyword that is not in the tables above |
+| `unknown action 'x' (known: ...)` | A keyword that is not in the tables above, and that the scenario logic did not add. The list has the keywords it added |
 | `unknown key 'strat' (did you mean 'start'?)` | A key of an event or of a long form that does not exist |
 | `actor 'desk' is no entity of type actor` | `actor:` names an entity that is not an actor |
 | `'nowhere' is no place nor entity` | A target that is neither a place nor an entity of the world |

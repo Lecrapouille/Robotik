@@ -169,13 +169,6 @@ static Result<std::vector<StoryAction>> actionsOf(std::string const& p_where,
                                                   ConfigNode const& p_node,
                                                   std::string const& p_event);
 
-/// The keywords of the actions, for the message of an unknown one.
-static constexpr std::array<std::string_view, 18> ACTIONS = {
-    "walk_to", "run_to", "follow_path", "follow", "turn_to", "wait",
-    "wait_until", "say", "play", "expression", "teleport", "show",
-    "set", "add", "start", "stop", "choose", "hide"
-};
-
 /// Reads one action: a map with one keyword (walk_to: desk).
 static Result<StoryAction> actionOf(std::string const& p_where,
                                     ConfigNode const& p_item,
@@ -429,12 +422,11 @@ static Result<StoryAction> actionOf(std::string const& p_where,
     }
     else
     {
-        std::string known;
-        for (std::string_view const name : ACTIONS)
-        {
-            known += (known.empty() ? "" : ", ") + std::string(name);
-        }
-        return fail(where, "unknown action '" + keyword + "' (known: " + known + ")");
+        // Added by a scenario logic, or unknown: the mission tells when it
+        // is built, once the logic added its actions.
+        action.type = Type::Custom;
+        action.keyword = keyword;
+        action.options = value;
     }
     if (action.timeout < 0.0 || action.distance < 0.0)
     {

@@ -64,10 +64,26 @@ static std::size_t words(std::string const& p_text)
 }
 
 // ----------------------------------------------------------------------------
+/// The keywords a story may use: the built-in ones, then the custom ones.
+static std::string knownKeywords(std::vector<CustomStoryAction> const& p_custom)
+{
+    std::string known;
+    for (std::string_view const keyword : STORY_KEYWORDS)
+    {
+        known += (known.empty() ? "" : ", ") + std::string(keyword);
+    }
+    for (CustomStoryAction const& custom : p_custom)
+    {
+        known += ", " + custom.keyword;
+    }
+    return known;
+}
+
 Story::Story(
     StorySpec const& p_spec,
     CellDesc const& p_world,
-    std::function<Result<Condition>(std::string_view)> const& p_compile)
+    std::function<Result<Condition>(std::string_view)> const& p_compile,
+    std::vector<CustomStoryAction> const& p_custom)
     : m_spec(p_spec)
 {
     for (EntityDesc const& entity : p_world.entities)
@@ -123,8 +139,38 @@ Story::Story(
                                 compile(actions[i]->condition,
                                         where + ", " + actions[i]->where));
             }
+            if (actions[i]->type == StoryAction::Type::Custom)
+            {
+                bindCustom(*actions[i], spec, p_custom, where + ", " + actions[i]->where);
+            }
         }
     }
+}
+
+// ----------------------------------------------------------------------------
+void Story::bindCustom(StoryAction const& p_action,
+                       StoryEvent const& p_event,
+                       std::vector<CustomStoryAction> const& p_custom,
+                       std::string const& p_where)
+{
+    auto const found = std::ranges::find(p_custom, p_action.keyword, &CustomStoryAction::keyword);
+    if (found == p_custom.end())
+    {
+        throw std::invalid_argument(p_where + ": unknown action '" + p_action.keyword +
+                                    "' (known: " + knownKeywords(p_custom) + ")");
+    }
+    if (found->needs_actor && p_event.actor.empty())
+    {
+        throw std::invalid_argument(p_where + ": this action needs the 'actor:' of the event");
+    }
+    if (found->check)
+    {
+        if (Result<void> const checked = found->check(p_action.options); !checked)
+        {
+            throw std::invalid_argument(p_where + ": " + checked.error());
+        }
+    }
+    m_custom.emplace(&p_action, &*found);
 }
 
 // ----------------------------------------------------------------------------
@@ -677,6 +723,17 @@ Story::Outcome Story::play(Mission& p_cell,
             return Outcome::Done;
         case Type::Choose:
             break; // played by advance
+        case Type::Custom:
+        {
+            static std::string const NOBODY;
+            CustomStoryAction const& custom = *m_custom.at(&p_action);
+            return custom.play(CustomStoryAction::Step{ p_cell.cell(),
+                                                        p_action.options,
+                                                        actor != nullptr ? actor->id : NOBODY,
+                                                        progress.elapsed,
+                                                        p_dt,
+                                                        first });
+        }
     }
     return Outcome::Done;
 }

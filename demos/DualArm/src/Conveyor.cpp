@@ -43,11 +43,12 @@ void Conveyor::reset()
     m_delivered.clear();
     m_path.clear();
     m_running = false;
+    m_jammed = false;
 }
 
 void Conveyor::simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
 {
-    if (!m_running || !p_cell.robot().getResources().available(RESOURCE))
+    if (!m_running || m_jammed || !p_cell.robot().getResources().available(RESOURCE))
     {
         return;
     }

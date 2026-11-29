@@ -13,7 +13,7 @@ Each demo is a plugin in `demos/` (the tutorial plugin HelloWorld is in `doc/tut
 | [PickAndPlace](pick-and-place-rl.md) | RL environment, parallel pool | pick_and_place_rl | — | `RobotIK-PickAndPlaceRL` |
 | [FlyBrain](fly-brain.md) | A biological brain as an agent | fly_obstacle_avoidance | — | `RobotIK-Fly` |
 | [HumanoidWalk](humanoid-walk.md) | A walking policy learned elsewhere (ONNX), on a floating base | walk, walk_circle | — | — |
-| [DualArm](dual-arm.md) | Two robots, one plan: steps in parallel, required concurrency | conveyor, tray | — | — |
+| [DualArm](dual-arm.md) | Two robots, one plan: steps in parallel, required concurrency | conveyor, conveyor_jam, tray | — | — |
 | [MicroDuck](micro-duck.md) | A small walking robot in a room: a learned policy, real contacts | walk_forward, tour, drive | — | — |
 
 All demos open from the simulator **Demos** menu, and run with:

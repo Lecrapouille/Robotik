@@ -19,11 +19,15 @@
 /// @par Contract
 /// - Promises: plain data; nothing here reads a file or moves an actor.
 /// - Expects: ids of events are unique; an action that moves names an actor
-///   of type @c actor in the world (checked when the cell is built).
+///   of type @c actor in the world (checked when the cell is built). A
+///   keyword that is not built in is a @ref StoryAction::Type::Custom action:
+///   a scenario logic adds it (@ref robotik::Mission::addStoryAction), else
+///   the mission refuses it when it is built.
 /// - Errors: none here; the reader and @ref robotik::Story return a message.
 #pragma once
 
 #include "RobotIK/Cell/CellDesc.hpp"
+#include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
 
 #include <array>
@@ -31,6 +35,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace robotik
@@ -84,6 +89,14 @@ enum class Gait : std::uint8_t
 
 struct StoryAction;
 
+/// The keywords of the built-in actions. Any other keyword of a story file
+/// is a @ref StoryAction::Type::Custom action.
+inline constexpr std::array<std::string_view, 18> STORY_KEYWORDS = {
+    "walk_to", "run_to", "follow_path", "follow", "turn_to", "wait",
+    "wait_until", "say", "play", "expression", "teleport", "show",
+    "hide", "set", "add", "start", "stop", "choose"
+};
+
 // ****************************************************************************
 /// One branch of a @c choose action, drawn with its weight.
 // ****************************************************************************
@@ -122,6 +135,8 @@ struct StoryAction
         Start,      ///< @c start: start other events now.
         Stop,       ///< @c stop: cancel other events.
         Choose,     ///< @c choose: play one branch, drawn by weight.
+        Custom,     ///< Another keyword: added by a scenario logic
+                    ///< (@ref robotik::CustomStoryAction).
     };
 
     /// What the action does.
@@ -173,6 +188,12 @@ struct StoryAction
     std::vector<std::string> events;
     /// @c choose: the branches.
     std::vector<StoryBranch> branches;
+
+    // --- Custom ------------------------------------------------------------
+    /// The keyword of a custom action (@c jam).
+    std::string keyword;
+    /// What the file wrote under the keyword, read by the scenario logic.
+    ConfigNode options;
 };
 
 // ****************************************************************************
