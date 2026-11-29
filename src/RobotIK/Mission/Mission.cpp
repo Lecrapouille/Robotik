@@ -7,6 +7,8 @@
 
 #include "RobotIK/Mission/Mission.hpp"
 
+#include "RobotIK/Autonomy/Perception/BeliefQueries.hpp"
+
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 #include "RobotIK/Common/SExpression.hpp"
@@ -722,6 +724,35 @@ RobotContext& Mission::requireContext(std::string_view p_id)
     throw std::invalid_argument("The world has no robot '" + std::string(p_id) +
                                 "'");
 }
+/// Adds to @p p_texts the name of each @c Condition of a tree written as a
+/// condition text: it starts with a parenthesis.
+static void collectConditionTexts(ConfigNode const& p_node,
+                                  std::vector<std::string>& p_texts)
+{
+    if (p_node.isMap())
+    {
+        for (auto const& [key, child] : p_node.entries())
+        {
+            if (key == "Condition" && child.isMap() && child.has("name") &&
+                child.at("name").isScalar() &&
+                child.at("name").scalar().starts_with('(') &&
+                std::ranges::find(p_texts, child.at("name").scalar()) ==
+                    p_texts.end())
+            {
+                p_texts.push_back(child.at("name").scalar());
+            }
+            collectConditionTexts(child, p_texts);
+        }
+    }
+    else if (p_node.isSequence())
+    {
+        for (ConfigNode const& item : p_node.items())
+        {
+            collectConditionTexts(item, p_texts);
+        }
+    }
+}
+
 void Mission::loadTree()
 {
     m_tree.reset();
@@ -732,6 +763,35 @@ void Mission::loadTree()
         return;
     }
     m_blackboard = std::make_shared<bt::Blackboard>();
+    // The conditions written as text read the beliefs of the first robot.
+    Result<ConfigNode> const yaml = ConfigNode::load(file);
+    if (!yaml)
+    {
+        throw std::runtime_error("Behavior tree '" + file.string() +
+                                 "': " + yaml.error());
+    }
+    std::vector<std::string> texts;
+    collectConditionTexts(yaml.value(), texts);
+    if (!texts.empty())
+    {
+        if (m_contexts.empty())
+        {
+            throw std::runtime_error("Behavior tree '" + file.string() +
+                                     "': a condition reads the beliefs of "
+                                     "a robot, and the world has none");
+        }
+        RobotContext const& context = m_contexts.front();
+        BeliefThresholds thresholds;
+        thresholds.max_age = m_spec.perception.max_age;
+        Result<void> const registered = registerConditions(
+            *m_factory, texts, beliefVocabulary(context, thresholds),
+            [&context] { return beliefMetrics(context); });
+        if (!registered)
+        {
+            throw std::runtime_error("Behavior tree '" + file.string() +
+                                     "': " + registered.error());
+        }
+    }
     auto built = bt::Builder::fromFile(*m_factory, file.string(), m_blackboard);
     if (!built)
     {

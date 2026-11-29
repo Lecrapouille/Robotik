@@ -25,6 +25,8 @@
 #include "RobotIK/Autonomy/Perception/Detection.hpp"
 
 #include <limits>
+#include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -279,6 +281,29 @@ public:
     void forgetPerson(std::string_view p_name);
 
     // -------------------------------------------------------------------------
+    /// Writes a fact the robot keeps in memory: what it did, not what it
+    /// saw (@c greeted_person_2 = 1). A skill writes it; a condition reads
+    /// it with @c (memory key).
+    /// @param p_key Name of the fact.
+    /// @param p_value Its value.
+    // -------------------------------------------------------------------------
+    void remember(std::string_view p_key, double p_value)
+    {
+        m_memory.insert_or_assign(std::string(p_key), p_value);
+    }
+
+    // -------------------------------------------------------------------------
+    /// @param p_key Name of a fact.
+    /// @return Its value, or nothing when the robot never wrote it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<double> recall(std::string_view p_key) const
+    {
+        auto const found = m_memory.find(p_key);
+        return found == m_memory.end() ? std::nullopt
+                                       : std::optional<double>(found->second);
+    }
+
+    // -------------------------------------------------------------------------
     /// @return Every belief about an object, in declaration order.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::span<WorldObject const> objects() const
@@ -301,6 +326,7 @@ public:
     {
         m_objects.clear();
         m_persons.clear();
+        m_memory.clear();
     }
 
 private:
@@ -309,6 +335,8 @@ private:
     std::vector<WorldObject> m_objects;
     /// Beliefs about people, in the order first seen.
     std::vector<WorldPerson> m_persons;
+    /// Facts the robot wrote (@ref remember).
+    std::map<std::string, double, std::less<>> m_memory;
     /// Largest accepted jump (m).
     double m_gate = std::numeric_limits<double>::infinity();
 };

@@ -17,13 +17,22 @@
 /// and priorities stay checked (see doc/reference/glossary.md: "Behavior
 /// tree").
 ///
+/// It also gives the condition nodes written as text
+/// (`Condition: { name: "(approaching ${person})" }`), which read the beliefs
+/// of the robot (Perception/BeliefQueries.hpp).
+///
 /// @par Contract
 /// - Promises: a node asks the scheduler for its skill and returns its state; a
-///   halted node cancels the skill.
+///   halted node cancels the skill. A condition node is checked when it is
+///   registered: a typo is an error before the run.
 /// - Expects: the skill is registered in the scheduler.
 #pragma once
 
 #include "RobotIK/Autonomy/Status.hpp"
+#include "RobotIK/Common/Condition.hpp"
+
+#include <span>
+#include <string>
 
 #include "BlackThorn/BlackThorn.hpp"
 
@@ -55,6 +64,43 @@ class SkillScheduler;
 ///   factory and the trees it builds.
 // ----------------------------------------------------------------------------
 void registerSkills(bt::NodeFactory& p_factory, SkillScheduler& p_scheduler);
+
+// ----------------------------------------------------------------------------
+/// Registers one BlackThorn condition per text, named after the text: the
+/// node evaluates the condition at each tick and answers @c SUCCESS when it
+/// holds, @c FAILURE when it does not or cannot be measured.
+///
+/// Why: with a @c ReactiveSequence, the condition is read again at each tick
+/// and the branch stops (its skills are cancelled) as soon as it is false;
+/// with a @c ReactiveSelector, the first branch whose condition holds runs.
+/// This is how a tree says "greet a person who comes, unless an alarm
+/// rings" without a state machine (doc/concepts/04-skills-and-behavior-trees.md,
+/// "Reactive behaviors").
+///
+/// A text may name a key of the blackboard as @c ${key}: the node replaces
+/// it by the string value of the key at each tick (a node that chooses the
+/// person writes @c person), and fails while the key is missing.
+///
+/// @code
+/// std::vector<std::string> const texts{ "(approaching ${person})" };
+/// ROBOTIK_TRY(registerConditions(factory, texts,
+///                                beliefVocabulary(context),
+///                                [&] { return beliefMetrics(context); }));
+/// // A .bt.yaml can now use  Condition: { name: "(approaching ${person})" }
+/// @endcode
+///
+/// @param p_factory BlackThorn factory that receives the conditions.
+/// @param p_texts The conditions, as written in the tree.
+/// @param p_vocabulary What they may name; give the beliefs only
+///   (@ref beliefVocabulary), never the truth.
+/// @param p_metrics The metrics read at each tick (at least @c time).
+/// @return An error naming the condition that does not compile.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<void>
+registerConditions(bt::NodeFactory& p_factory,
+                   std::span<std::string const> p_texts,
+                   ConditionVocabulary const& p_vocabulary,
+                   std::function<Metrics()> p_metrics);
 
 // ----------------------------------------------------------------------------
 /// Converts a BlackThorn status into the RobotIK one.
