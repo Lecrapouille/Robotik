@@ -120,13 +120,12 @@ static Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
     }
     ConfigNode const& replan = p_node.at("replan");
     ROBOTIK_TRY(replan.checkKeys({ "max", "delay" }, "planner.replan"));
-    double max = 0.0;
-    ROBOTIK_TRY_ASSIGN(max, replan.number("max", spec.max_replans));
-    if (max < 0.0)
+    Result<std::uint32_t> max = replan.count("max", spec.max_replans);
+    if (!max)
     {
-        return failure("planner.replan.max must be positive");
+        return failure("planner.replan." + max.error());
     }
-    spec.max_replans = static_cast<std::uint32_t>(max);
+    spec.max_replans = max.value();
     double delay = 0.0;
     ROBOTIK_TRY_ASSIGN(delay,
                        replan.number("delay", spec.replan_delay.value()));

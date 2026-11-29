@@ -495,13 +495,12 @@ static Result<StoryEvent> eventOf(ConfigNode const& p_node, std::size_t p_index)
     }
     else
     {
-        double repeat = 1.0;
-        ROBOTIK_TRY_ASSIGN(repeat, p_node.number("repeat", 1.0));
-        if (repeat < 1.0)
+        Result<std::uint32_t> repeat = p_node.count("repeat", 1U);
+        if (!repeat || repeat.value() < 1U)
         {
-            return fail(where, "repeat is a count of 1 at least, or forever");
+            return fail(where, "repeat is a whole count of 1 at least, or forever");
         }
-        event.repeat = static_cast<std::uint32_t>(repeat);
+        event.repeat = repeat.value();
     }
     ROBOTIK_TRY_ASSIGN(event.interrupt, p_node.flag("interrupt", false));
     ROBOTIK_TRY_ASSIGN(event.actions, actionsOf(where, p_node.at("actions"), event.id));

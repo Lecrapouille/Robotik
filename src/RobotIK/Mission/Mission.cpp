@@ -868,6 +868,10 @@ void Mission::storyQueries(std::vector<ConditionQuery>& p_queries) const
         eventQuery("event_failed",
                    [boolean](Story const& p_story, std::string const& p_id)
                    { return boolean(p_story.requireFailures(p_id) > 0U); }));
+    p_queries.push_back(
+        eventQuery("event_cancelled",
+                   [boolean](Story const& p_story, std::string const& p_id)
+                   { return boolean(p_story.requireCancellations(p_id) > 0U); }));
     p_queries.push_back(eventQuery(
         "event_count",
         [](Story const& p_story, std::string const& p_id)

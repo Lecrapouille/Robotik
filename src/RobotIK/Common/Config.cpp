@@ -12,6 +12,8 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
+#include <limits>
 
 namespace robotik
 {
@@ -195,6 +197,25 @@ Result<double> ConfigNode::number(std::string_view p_key,
                        value.scalar() + "'");
     }
     return *parsed;
+}
+
+Result<std::uint32_t> ConfigNode::count(std::string_view p_key,
+                                        std::uint32_t p_default) const
+{
+    ConfigNode const& value = at(p_key);
+    if (value.isNull())
+    {
+        return p_default;
+    }
+    std::optional<double> const parsed = value.asNumber();
+    if (!parsed || *parsed < 0.0 || *parsed != std::floor(*parsed) ||
+        *parsed > static_cast<double>(std::numeric_limits<std::uint32_t>::max()))
+    {
+        return failure("'" + std::string(p_key) +
+                       "' is not a whole number (0, 1, 2...): '" +
+                       value.scalar() + "'");
+    }
+    return static_cast<std::uint32_t>(*parsed);
 }
 
 Result<bool> ConfigNode::flag(std::string_view p_key, bool p_default) const

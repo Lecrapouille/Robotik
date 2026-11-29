@@ -34,6 +34,7 @@
 #include "RobotIK/Common/Result.hpp"
 
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <initializer_list>
 #include <optional>
@@ -231,6 +232,16 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] Result<bool> flag(std::string_view p_key,
                                     bool p_default) const;
+
+    // -------------------------------------------------------------------------
+    /// @param p_key Map key.
+    /// @param p_default Value when the key is missing.
+    /// @return The whole number (0, 1, 2...); fails when the value is present
+    ///   but is not a number, has a fraction (2.5), is negative or does not
+    ///   fit 32 bits. A cast of @ref number would truncate it without a word.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<std::uint32_t> count(std::string_view p_key,
+                                              std::uint32_t p_default) const;
 
     /// @return This scalar as a number, or nothing.
     [[nodiscard]] std::optional<double> asNumber() const;

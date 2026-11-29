@@ -68,6 +68,16 @@ TEST(ConfigNode, ReadsTypedValuesAndReportsBadOnes)
     EXPECT_FALSE(node.range("r"));
     EXPECT_FALSE(node.flag("d", false));
 
+    // A count is a whole number: no fraction, not negative, 32 bits.
+    robotik::ConfigNode const counts = robotik::ConfigNode::parse(
+        "three: 3\nhalf: 2.5\nbelow: -1\nhuge: 1e20\n").take();
+    EXPECT_EQ(counts.count("three", 0U).value(), 3U);
+    EXPECT_EQ(counts.count("missing", 4U).value(), 4U);
+    EXPECT_FALSE(counts.count("half", 0U));
+    EXPECT_FALSE(counts.count("below", 0U));
+    EXPECT_FALSE(counts.count("huge", 0U));
+    EXPECT_FALSE(node.count("d", 0U));
+
     // Code that may throw (a plugin, a test) takes the value with require.
     EXPECT_DOUBLE_EQ(robotik::require(node.number("a", 0.0)), 1.5);
     EXPECT_THROW((void)robotik::require(node.number("d", 0.0)),

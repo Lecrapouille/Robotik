@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
+#include <set>
 #include <stdexcept>
 
 namespace robotik
@@ -32,6 +34,89 @@ PerceptionFidelity fidelityOf(PerceptionSpec const& p_perception,
 }
 
 // ----------------------------------------------------------------------------
+/// The events a @c start action names, in any branch: they may start
+/// without waiting for their @c after.
+static std::set<std::string, std::less<>> forcedEvents(StorySpec const& p_story)
+{
+    std::set<std::string, std::less<>> forced;
+    std::vector<StoryAction const*> actions;
+    for (StoryEvent const& event : p_story.events)
+    {
+        for (StoryAction const& action : event.actions)
+        {
+            actions.push_back(&action);
+        }
+    }
+    for (std::size_t i = 0; i < actions.size(); ++i)
+    {
+        for (StoryBranch const& branch : actions[i]->branches)
+        {
+            for (StoryAction const& inner : branch.actions)
+            {
+                actions.push_back(&inner);
+            }
+        }
+        if (actions[i]->type == StoryAction::Type::Start)
+        {
+            forced.insert(actions[i]->events.begin(), actions[i]->events.end());
+        }
+    }
+    return forced;
+}
+
+/// Follows the @c after links from @p_path.back(); true when they come back
+/// to @p_path.front(). An event in @p_forced breaks the loop: a @c start
+/// action may start it without its @c after.
+static bool loopsBack(StorySpec const& p_story,
+                      std::set<std::string, std::less<>> const& p_forced,
+                      std::vector<std::string>& p_path,
+                      std::set<std::string, std::less<>>& p_seen)
+{
+    auto const event = std::ranges::find(p_story.events, p_path.back(), &StoryEvent::id);
+    if (event == p_story.events.end() || p_forced.contains(event->id))
+    {
+        return false;
+    }
+    for (std::string const& id : event->after)
+    {
+        if (id == p_path.front())
+        {
+            p_path.push_back(id);
+            return true;
+        }
+        if (!p_seen.insert(id).second)
+        {
+            continue;
+        }
+        p_path.push_back(id);
+        if (loopsBack(p_story, p_forced, p_path, p_seen))
+        {
+            return true;
+        }
+        p_path.pop_back();
+    }
+    return false;
+}
+
+/// A loop of @c after links through @p_event, that nothing can start
+/// ("a -> b -> a"), or nothing. Such events wait for each other forever.
+static std::optional<std::string> afterLoop(StorySpec const& p_story, StoryEvent const& p_event)
+{
+    std::set<std::string, std::less<>> const forced = forcedEvents(p_story);
+    std::vector<std::string> path{ p_event.id };
+    std::set<std::string, std::less<>> seen{ p_event.id };
+    if (!loopsBack(p_story, forced, path, seen))
+    {
+        return std::nullopt;
+    }
+    std::string text;
+    for (std::string const& id : path)
+    {
+        text += (text.empty() ? "" : " -> ") + id;
+    }
+    return text;
+}
+
 /// The story names events, actors and targets that exist.
 static Result<void> validateStory(CellDesc const& p_cell, MissionSpec const& p_mission)
 {
@@ -63,6 +148,10 @@ static Result<void> validateStory(CellDesc const& p_cell, MissionSpec const& p_m
             {
                 return fail(where, "after '" + id + "': no other event of that id");
             }
+        }
+        if (std::optional<std::string> const loop = afterLoop(story, event))
+        {
+            return fail(where, "after: a loop that never starts (" + *loop + ")");
         }
         // Actions, and the actions of their branches.
         std::vector<StoryAction const*> actions;

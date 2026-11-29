@@ -54,7 +54,7 @@ An event is a list of actions that one actor plays when a condition becomes true
 | `start` | The condition that starts it ([conditions](scenario-file.md#-conditions)) | none: it starts at once |
 | `after` | An event or a list of events that must be done (once at least) before it starts | none |
 | `delay` | Seconds between the start and the first action | `0` |
-| `repeat` | How many times it may run: a number, or `forever` | `1` |
+| `repeat` | How many times it may run: a whole number (1, 2...), or `forever` | `1` |
 | `interrupt` | `true` cancels the event its actor plays, instead of waiting for it | `false` |
 | `stop_when` | A condition that cancels it while it runs | none |
 | `actions` | The actions, played one after the other ([actions](#-actions)) | required |
@@ -69,7 +69,7 @@ When the event ends and `repeat` allows another run, it waits for the next risin
 
 ### 👤 One event per actor
 
-An actor plays one event at a time. When a second event of the same actor starts, it waits until the first one ends (the phase is `pending`). With `interrupt: true`, the second event cancels the first one and starts at once. A cancelled event counts as failed: `(event_failed e)` becomes true.
+An actor plays one event at a time. When a second event of the same actor starts, it waits until the first one ends (the phase is `pending`). With `interrupt: true`, the second event cancels the first one and starts at once. The first one counts as cancelled: `(event_cancelled e)` becomes true.
 
 ### 🔚 How an event ends
 
@@ -77,7 +77,7 @@ An actor plays one event at a time. When a second event of the same actor starts
 |-----|--------------|-----------|
 | Done | The last action ended | `(event_done e)`, `(event_count e)` |
 | Failed | An action passed its `timeout` | `(event_failed e)` |
-| Cancelled | `stop_when` became true, another event used `stop`, or an event with `interrupt` took the actor | `(event_failed e)` |
+| Cancelled | `stop_when` became true, another event used `stop`, or an event with `interrupt` took the actor | `(event_cancelled e)` |
 
 A failed event does not stop the run. If a failure must fail the test, write an assertion: `{ condition: (not (event_failed man_queues)), phase: always }`.
 
@@ -153,7 +153,8 @@ Conditions of the story, `stop_when` and the assertions may ask these queries. T
 | `(event_started e)` | 1 when `e` started once at least |
 | `(event_running e)` | 1 while `e` waits its `delay` or plays its actions |
 | `(event_done e)` | 1 when `e` played all its actions once at least |
-| `(event_failed e)` | 1 when `e` failed or was cancelled once at least |
+| `(event_failed e)` | 1 when an action of `e` passed its `timeout` once at least |
+| `(event_cancelled e)` | 1 when `e` was cancelled once at least (`stop_when`, `stop`, `interrupt`) |
 | `(event_count e)` | How many times `e` played all its actions |
 | `(story_var name)` | The value of a story variable |
 | `(said who id)` | 1 when the entity `who` said the sentence `id` |
@@ -168,7 +169,7 @@ Conditions of the story, `stop_when` and the assertions may ask these queries. T
 
 ## 🎲 Seeds
 
-The same seed gives the same story, step for step. The seed draws the times of `wait: [min, max]`, the branches of `choose`, and the `randomize` offsets of the actors in the world file. An experiment with several seeds therefore plays several variants of one story ([The experiment file](experiment-file.md)).
+The same seed gives the same story, step for step. The seed draws the times of `wait: [min, max]`, the branches of `choose`, and the `randomize` offsets of the actors in the world file. Each event draws from its own stream, made from the seed and its id: when you add, remove or change an event, the draws of the other events stay the same. An experiment with several seeds therefore plays several variants of one story ([The experiment file](experiment-file.md)).
 
 ## 📋 What the run reports
 
@@ -197,6 +198,8 @@ Every error names the event and the action, as in `story, event 'a', action 1 (j
 | `unknown key 'strat' (did you mean 'start'?)` | A key of an event or of a long form that does not exist |
 | `actor 'desk' is no entity of type actor` | `actor:` names an entity that is not an actor |
 | `'nowhere' is no place nor entity` | A target that is neither a place nor an entity of the world |
+| `repeat is a whole count of 1 at least, or forever` | `repeat: 0`, `repeat: 2.5` or `repeat: -1` |
+| `after: a loop that never starts (a -> b -> a)` | Events that wait for each other with `after`, and no `start` action starts one of them |
 | `this action needs the 'actor:' of the event` | A move, a `say` or a `play` in an event without actor |
 | `variable 'x' is not declared in story.variables` | `set` or `add` on an unknown variable |
 | `story, event 'a', start: ...` | The condition does not compile (unknown metric, query or entity) |
