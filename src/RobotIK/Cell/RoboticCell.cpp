@@ -305,6 +305,9 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
                 p_robot.addActuator<VacuumGripper>(
                     actuator.name, actuator.link, actuator.length);
                 break;
+            case ActuatorDesc::Type::Speaker:
+                p_robot.addActuator<Speaker>(actuator.name);
+                break;
         }
     }
 
@@ -340,6 +343,9 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
                 requireFrame(spec, spec.force_torque.link);
                 p_robot.addSensor<ForceTorqueSensor>(spec.name,
                                                      spec.force_torque);
+                continue;
+            case SensorDesc::Type::Microphone:
+                p_robot.addSensor<Microphone>(spec.name, spec.microphone);
                 continue;
             case SensorDesc::Type::Camera:
                 break;

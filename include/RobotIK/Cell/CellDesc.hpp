@@ -35,6 +35,7 @@
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
+#include "RobotIK/Robot/Sensors/Microphone.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
 
 #include <algorithm>
@@ -82,6 +83,7 @@ struct SensorDesc
         Imu,         ///< @c imu: @ref Imu.
         Range,       ///< @c range: @ref RangeScanner.
         ForceTorque, ///< @c force_torque: @ref ForceTorqueSensor.
+        Microphone,  ///< @c microphone: @ref Microphone.
     };
 
     /// Sensor name, also its resource name.
@@ -96,6 +98,8 @@ struct SensorDesc
     RangeScannerDesc range;
     /// Configuration of a force/torque sensor.
     ForceTorqueDesc force_torque;
+    /// Configuration of a microphone.
+    MicrophoneDesc microphone;
 };
 
 // ****************************************************************************
@@ -118,6 +122,7 @@ struct ActuatorDesc
         JointGroup, ///< @ref JointGroup.
         Motor,      ///< @ref Motor.
         Vacuum,     ///< @ref VacuumGripper.
+        Speaker,    ///< @ref Speaker.
     };
 
     /// Actuator name, also its resource name.

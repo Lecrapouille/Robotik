@@ -572,6 +572,10 @@ private:
     void connectPerception();
     /// Writes the beliefs of the props at the truth or noisy_truth level.
     void perceiveTruth();
+    /// Puts the sentences of the robot speakers in the story.
+    void speak();
+    /// Gives the microphones the sentences said in their range.
+    void hear();
     /// Adds the generic skills (@c Home, @c Stop...) to the scheduler.
     void addSkills();
     /// Builds the behavior tree of the scenario, if it has one.
@@ -647,6 +651,8 @@ private:
     /// What the actors do; null when the world has no actor and the
     /// scenario no story.
     std::unique_ptr<Story> m_story;
+    /// Sentences of the story already given to the microphones.
+    std::size_t m_heard = 0U;
 };
 
 } // namespace robotik

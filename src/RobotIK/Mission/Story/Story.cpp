@@ -355,6 +355,14 @@ void Story::reset(Mission& p_cell, SceneView* p_view, Seed p_seed)
 }
 
 // ----------------------------------------------------------------------------
+void Story::addUtterance(Mission const& p_cell, Utterance p_utterance)
+{
+    note(p_cell,
+         p_utterance.speaker + " says '" + p_utterance.text + "'" +
+             (p_utterance.to.empty() ? "" : " to " + p_utterance.to));
+    m_utterances.push_back(std::move(p_utterance));
+}
+
 void Story::note(Mission const& p_cell, std::string const& p_line)
 {
     char time[32];

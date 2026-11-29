@@ -17,6 +17,9 @@
 
 #include <cmath>
 #include <filesystem>
+#include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Sensors/Microphone.hpp"
+
 #include <fstream>
 
 /// A robot at the origin, a desk, and two people far from it (headless: no
@@ -609,6 +612,91 @@ TEST(Story, AScenarioLogicAddsAnAction)
     events: [ { id: a, actor: visitor, actions: [ { rnig: 1 } ] } ]
 )", &fourth);
     EXPECT_NE(unknown.find(", ring)"), std::string::npos) << "lists the added keywords: " << unknown;
+}
+
+/// Answers "hello" when its microphone hears "hi" from the visitor.
+class AnswerLogic final: public robotik::ScenarioLogic
+{
+public:
+
+    void act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/) override
+    {
+        auto const* ear = p_context.robot.getSensors().first<robotik::Microphone>();
+        auto* voice = p_context.robot.getActuators().first<robotik::Speaker>();
+        ASSERT_NE(ear, nullptr);
+        ASSERT_NE(voice, nullptr);
+        heard_far = heard_far || ear->hasHeard("child", "far");
+        if (!answered && ear->hasHeard("visitor", "hi"))
+        {
+            voice->say("hello", "Hello, can I help you?", "visitor", p_context.time);
+            answered = true;
+            EXPECT_TRUE(voice->isSpeaking(p_context.time));
+        }
+    }
+
+    bool answered = false;
+    bool heard_far = false;
+};
+
+TEST(Story, TheRobotHearsAndAnswersThroughItsDevices)
+{
+    robotik::ScenarioSource source;
+    source.scenario = robotik::ConfigNode::parse(R"(
+scenario:
+  id: story
+  timeout: 10
+  stop_when: (event_done thanks)
+  story:
+    events:
+      - id: greet
+        actor: visitor
+        actions: [ { say: { id: hi, text: Hi, to: robot } } ]
+      - id: thanks
+        actor: visitor
+        start: (said robot hello)
+        actions: [ { say: { id: thanks, text: Thanks } } ]
+      - id: shout
+        actor: child
+        actions: [ { say: { id: far, text: "Too far" } } ]
+  assertions:
+    - { condition: (said robot hello), eventually: true }
+    - { condition: (event_done thanks), eventually: true }
+)").take();
+    source.world = robotik::ConfigNode::parse(R"(
+world:
+  id: hall
+  entities:
+    - id: robot
+      type: robot
+      model: robotik.robots.robot_6axis
+      sensors: { ear: { type: microphone, range: 4.0 } }
+      actuators: { voice: { type: speaker } }
+    - id: visitor
+      type: actor
+      pose: { position: [2.0, 0.0, 0.0] }
+      actor: { height: 1.8 }
+    - id: child
+      type: actor
+      pose: { position: [6.0, 2.0, 0.0] }
+      actor: { height: 1.2 }
+)").take();
+    source.package = ".";
+    auto read = robotik::readScenario(source, testAssets());
+    ASSERT_TRUE(read) << read.error();
+    robotik::Scenario const scenario = read.take();
+    AnswerLogic logic;
+    auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario, &logic));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    runFor(simulation, 10.0);
+    EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+    EXPECT_TRUE(logic.answered);
+    EXPECT_FALSE(logic.heard_far) << "the child is 6.3 m away, the range is 4 m";
+    // The robot does not hear itself.
+    auto const* ear = simulation.mission().cell().robot().getSensors().first<robotik::Microphone>();
+    ASSERT_NE(ear, nullptr);
+    EXPECT_FALSE(ear->hasHeard("robot", "hello"));
+    EXPECT_TRUE(ear->hasHeard("visitor", "thanks"));
 }
 
 TEST(Story, AnActorWalksAndTalksAtTheSameTime)

@@ -123,8 +123,8 @@ struct CustomStoryAction
 };
 
 // ****************************************************************************
-/// A sentence said by an actor (or, later, a robot): what a microphone would
-/// hear. The story keeps them all, in order.
+/// A sentence said by an actor or a robot: what a microphone would hear.
+/// The story keeps them all, in order.
 // ****************************************************************************
 struct Utterance
 {
@@ -208,6 +208,15 @@ public:
     /// @param p_dt Simulated time of the step.
     // ------------------------------------------------------------------------
     void step(Mission& p_cell, SceneView* p_view, Seconds p_dt);
+
+    // ------------------------------------------------------------------------
+    /// Adds a sentence said by another speaker than an actor: a robot,
+    /// through its @ref Speaker. Events and assertions see it as a sentence
+    /// of an actor (@c (said robot hello)), and the log tells it.
+    /// @param p_cell The mission, for the clock of the log.
+    /// @param p_utterance The sentence; its @c speaker is an entity id.
+    // ------------------------------------------------------------------------
+    void addUtterance(Mission const& p_cell, Utterance p_utterance);
 
     /// @return Every sentence said since the reset, in order.
     [[nodiscard]] std::vector<Utterance> const& utterances() const

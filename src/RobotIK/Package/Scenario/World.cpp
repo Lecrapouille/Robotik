@@ -215,11 +215,23 @@ static Result<SensorDesc> readSensor(std::string const& p_where,
         ROBOTIK_TRY_ASSIGN(force.force, noise(p_node, "force"));
         ROBOTIK_TRY_ASSIGN(force.torque, noise(p_node, "torque"));
     }
+    else if (type == "microphone")
+    {
+        ROBOTIK_TRY(p_node.checkKeys({ "type", "range" }, p_where));
+        spec.type = SensorDesc::Type::Microphone;
+        ROBOTIK_TRY_ASSIGN(spec.microphone.range,
+                           p_node.number("range", spec.microphone.range));
+        if (spec.microphone.range <= 0.0)
+        {
+            return fail(p_where, "range must be positive");
+        }
+    }
     else
     {
         return fail(p_where,
                     "unknown type '" + type +
-                        "' (camera, rgbd, imu, range, force_torque)");
+                        "' (camera, rgbd, imu, range, force_torque, "
+                        "microphone)");
     }
     return spec;
 }
@@ -267,10 +279,16 @@ static Result<ActuatorDesc> actuator(std::string const& p_where,
         ROBOTIK_TRY_ASSIGN(length, within(where, p_node.number("length", 0.0)));
         spec.length = Length(length);
     }
+    else if (type == "speaker")
+    {
+        ROBOTIK_TRY(p_node.checkKeys({ "type" }, where));
+        spec.type = ActuatorDesc::Type::Speaker;
+    }
     else
     {
         return fail(where,
-                    "unknown type '" + type + "' (joint_group, motor, vacuum)");
+                    "unknown type '" + type +
+                        "' (joint_group, motor, vacuum, speaker)");
     }
     return spec;
 }
