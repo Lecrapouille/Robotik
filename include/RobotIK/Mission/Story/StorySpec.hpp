@@ -152,8 +152,8 @@ struct StoryAction
     double duration_max = 0.0;
     /// @c wait_until, @c follow: the condition that ends it (PDDL notation).
     std::string condition;
-    /// @c wait_until, @c walk_to, @c follow: gives up after this time (s),
-    /// and the event fails; 0: never.
+    /// Gives up after this time (s); 0: never. @c walk_to, @c follow_path,
+    /// @c wait_until: the event fails. @c follow: the action ends normally.
     double timeout = 0.0;
 
     // --- Speech, clips, variables -------------------------------------------

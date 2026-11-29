@@ -179,6 +179,32 @@ TEST(Story, LoadErrorsNameTheEventAndTheAction)
   story:
     events: [ { id: a, strat: (> time 1), actions: [ { wait: 1 } ] } ]
 )").find("did you mean 'start'"), std::string::npos);
+    for (char const* const count : { "0", "2.5", "-1", "1e20" })
+    {
+        EXPECT_NE(error(std::string(R"(
+  story:
+    events: [ { id: a, repeat: )") + count + R"(, actions: [ { wait: 1 } ] } ]
+)").find("repeat is a whole count"), std::string::npos) << "repeat: " << count;
+    }
+
+    // Events that wait for each other never start: refused, with the loop.
+    std::string const loop = error(R"(
+  story:
+    events:
+      - { id: a, after: c, actions: [ { wait: 1 } ] }
+      - { id: b, after: a, actions: [ { wait: 1 } ] }
+      - { id: c, after: b, actions: [ { wait: 1 } ] }
+)");
+    EXPECT_NE(loop.find("a loop that never starts (a -> c -> b -> a)"), std::string::npos)
+        << loop;
+    // A start action may start one of them without its after: no loop then.
+    EXPECT_EQ(error(R"(
+  story:
+    events:
+      - { id: a, after: b, actions: [ { wait: 1 } ] }
+      - { id: b, after: a, actions: [ { wait: 1 } ] }
+      - { id: kick, actions: [ { start: a } ] }
+)"), "");
 
     // A condition is compiled when the cell is built: a typo is a load error.
     robotik::Scenario const typo = scenarioWith(R"(
@@ -257,7 +283,7 @@ TEST(Story, EventsChainRepeatAndCancel)
     - { condition: (= (story_var visits) 1), at: 1.5 }
     - { condition: (= (event_count edge) 1), at: 5.0 }
     - { condition: (event_running walk), at: 3.0 }
-    - { condition: (event_failed walk), at: 4.5 }
+    - { condition: (and (event_cancelled walk) (not (event_failed walk))), at: 4.5 }
     - { condition: (= (actor_speed visitor) 0), at: 5.0 }
     - { condition: (= (event_count tick) 3), at: 5.0 }
 )").take();
@@ -290,10 +316,11 @@ TEST(Story, AnActorPlaysOneEventAtATime)
         interrupt: true
         actions: [ { wait: 0.5 } ]
   assertions:
-    # polite waits for long; urgent cancels rude.
+    # polite waits for long; urgent cancels rude: cancelled, not failed.
     - { condition: (and (event_running long) (not (event_running polite))), at: 2.0 }
     - { condition: (event_done polite), at: 3.6 }
-    - { condition: (and (event_failed rude) (event_done urgent)), at: 2.0 }
+    - { condition: (and (event_cancelled rude) (event_done urgent)), at: 2.0 }
+    - { condition: (not (event_failed rude)), at: 2.0 }
 )").take();
     auto opened =
         robotik::require(robotik::StandaloneSimulation::open(scenario));
@@ -318,8 +345,10 @@ TEST(Story, StopWhenAndTimeoutEndAnEvent)
         actor: child
         actions: [ { follow: { target: visitor, distance: 1.0, until: (> time 3) } } ]
   assertions:
-    - { condition: (event_failed patient), at: 1.5 }
-    - { condition: (and (event_failed wanderer) (= (actor_speed visitor) 0)), at: 1.0 }
+    # A timeout fails; a stop_when cancels.
+    - { condition: (and (event_failed patient) (not (event_cancelled patient))), at: 1.5 }
+    - { condition: (and (event_cancelled wanderer) (not (event_failed wanderer))), at: 1.0 }
+    - { condition: (= (actor_speed visitor) 0), at: 1.0 }
     - { condition: (< (distance child visitor) 1.3), at: 2.9 }
     - { condition: (event_done follower), at: 3.2 }
 )").take();
@@ -394,4 +423,38 @@ TEST(Story, TheSameSeedGivesTheSameStory)
         differs = runWith(seed) != runWith(4U);
     }
     EXPECT_TRUE(differs) << "another seed draws another time or branch";
+}
+
+TEST(Story, AnEventAddedDoesNotChangeTheDrawsOfTheOthers)
+{
+    // The time drawn by 'drawn' is read from the log; 'extra' draws too, and
+    // comes first in the file: with one stream for the story it would take
+    // the first number of the seed.
+    char const* const drawn = R"(
+      - id: drawn
+        actions: [ { wait: [0.5, 3.0] } ]
+)";
+    char const* const extra = R"(
+      - id: extra
+        actions: [ { wait: [0.5, 3.0] }, { wait: [0.5, 3.0] } ]
+)";
+    auto endOfDrawn = [&](std::string const& p_events)
+    {
+        robotik::Scenario const scenario =
+            scenarioWith("  story:\n    events:" + p_events).take();
+        auto opened =
+            robotik::require(robotik::StandaloneSimulation::open(scenario));
+        robotik::Simulation& simulation = opened.simulation();
+        simulation.reset(robotik::Seed{ 7U });
+        runFor(simulation, 4.0);
+        for (std::string const& line : opened.simulation().mission().story()->log())
+        {
+            if (line.find("drawn: done") != std::string::npos)
+            {
+                return line;
+            }
+        }
+        return std::string("drawn never ended");
+    };
+    EXPECT_EQ(endOfDrawn(drawn), endOfDrawn(std::string(extra) + drawn));
 }

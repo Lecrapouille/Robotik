@@ -149,8 +149,10 @@ public:
     [[nodiscard]] std::uint32_t requireStarts(std::string_view p_event) const;
     /// @return Times the event played all its actions; throws when unknown.
     [[nodiscard]] std::uint32_t requireCompletions(std::string_view p_event) const;
-    /// @return Times the event failed (timeout) or was cancelled.
+    /// @return Times an action of the event passed its timeout.
     [[nodiscard]] std::uint32_t requireFailures(std::string_view p_event) const;
+    /// @return Times the event was cancelled (stop_when, stop, interrupt).
+    [[nodiscard]] std::uint32_t requireCancellations(std::string_view p_event) const;
     /// @return Value of a story variable; throws when unknown.
     [[nodiscard]] double requireVariable(std::string_view p_name) const;
     /// @return True when @p_speaker said the sentence @p_id.
@@ -203,6 +205,10 @@ private:
         std::uint32_t starts = 0U;
         std::uint32_t completions = 0U;
         std::uint32_t failures = 0U;
+        std::uint32_t cancellations = 0U;
+        /// Draws of its waits and branches: its own stream, so that an
+        /// event added or changed does not change the draws of the others.
+        Random random;
         Seconds delay_left{ 0.0 };
         std::vector<Frame> frames;
         Progress progress;
@@ -225,6 +231,14 @@ private:
         bool face_set = false;   ///< the view was told the expression
     };
 
+    /// How an event ends, for its counters.
+    enum class Ending : std::uint8_t
+    {
+        Done,
+        Failed,
+        Cancelled
+    };
+
     /// Result of one step of an action.
     enum class Outcome : std::uint8_t
     {
@@ -242,7 +256,10 @@ private:
     [[nodiscard]] Vector3 positionOf(Mission& p_cell, ActorState const& p_actor) const;
     void place(Mission& p_cell, ActorState& p_actor, Vector3 const& p_at) const;
     void fire(Mission& p_cell, EventState& p_event);
-    void finish(Mission& p_cell, EventState& p_event, std::string const& p_how);
+    void finish(Mission& p_cell,
+                EventState& p_event,
+                Ending p_ending,
+                std::string const& p_how);
     void advance(Mission& p_cell, EventState& p_event, Seconds p_dt);
     [[nodiscard]] Outcome play(Mission& p_cell,
                                EventState& p_event,
@@ -264,7 +281,6 @@ private:
     std::map<std::string, double, std::less<>> m_variables;
     std::vector<Utterance> m_utterances;
     std::vector<std::string> m_log;
-    Random m_random;
     /// Conditions of wait_until and follow, compiled once.
     std::map<StoryAction const*, Condition> m_waits;
     /// Metrics of this step, for the conditions.

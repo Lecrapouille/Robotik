@@ -130,7 +130,6 @@ Story::Story(
 // ----------------------------------------------------------------------------
 void Story::reset(Mission& p_cell, SceneView* p_view, Seed p_seed)
 {
-    m_random = Random(p_seed.derive("story"));
     m_variables.clear();
     for (auto const& [name, value] : m_spec.variables)
     {
@@ -148,6 +147,8 @@ void Story::reset(Mission& p_cell, SceneView* p_view, Seed p_seed)
         event.starts = 0U;
         event.completions = 0U;
         event.failures = 0U;
+        event.cancellations = 0U;
+        event.random = Random(p_seed.derive("story").derive(event.spec->id));
         event.delay_left = Seconds(0.0);
         event.frames.clear();
         event.progress = {};
@@ -316,6 +317,7 @@ void Story::fire(Mission& p_cell, EventState& p_event)
             }
             finish(p_cell,
                    m_events[actor.owner],
+                   Ending::Cancelled,
                    "cancelled by " + p_event.spec->id);
         }
         actor.owner = static_cast<std::size_t>(&p_event - m_events.data());
@@ -332,15 +334,20 @@ void Story::fire(Mission& p_cell, EventState& p_event)
 
 void Story::finish(Mission& p_cell,
                    EventState& p_event,
+                   Ending p_ending,
                    std::string const& p_how)
 {
-    if (p_how == "done")
+    switch (p_ending)
     {
-        ++p_event.completions;
-    }
-    else
-    {
-        ++p_event.failures;
+        case Ending::Done:
+            ++p_event.completions;
+            break;
+        case Ending::Failed:
+            ++p_event.failures;
+            break;
+        case Ending::Cancelled:
+            ++p_event.cancellations;
+            break;
     }
     if (p_event.actor != NONE &&
         m_actors[p_event.actor].owner ==
@@ -367,7 +374,7 @@ void Story::advance(Mission& p_cell, EventState& p_event, Seconds p_dt)
     {
         if (p_event.frames.empty())
         {
-            finish(p_cell, p_event, "done");
+            finish(p_cell, p_event, Ending::Done, "done");
             return;
         }
         Frame& frame = p_event.frames.back();
@@ -385,7 +392,7 @@ void Story::advance(Mission& p_cell, EventState& p_event, Seconds p_dt)
             {
                 total += branch.weight;
             }
-            double draw = m_random.uniform(0.0, total);
+            double draw = p_event.random.uniform(0.0, total);
             std::size_t chosen = action.branches.size() - 1U;
             for (std::size_t b = 0; b < action.branches.size(); ++b)
             {
@@ -415,7 +422,7 @@ void Story::advance(Mission& p_cell, EventState& p_event, Seconds p_dt)
         }
         if (outcome == Outcome::Failed)
         {
-            finish(p_cell, p_event, "failed at " + action.where);
+            finish(p_cell, p_event, Ending::Failed, "failed at " + action.where);
             return;
         }
         ++p_event.frames.back().next;
@@ -547,7 +554,7 @@ Story::Outcome Story::play(Mission& p_cell,
             if (first)
             {
                 progress.length = p_action.duration_max > 0.0
-                                      ? m_random.uniform(p_action.duration,
+                                      ? p_event.random.uniform(p_action.duration,
                                                          p_action.duration_max)
                                       : p_action.duration;
             }
@@ -660,7 +667,10 @@ Story::Outcome Story::play(Mission& p_cell,
                     event.phase == EventPhase::Delaying ||
                     event.phase == EventPhase::Pending)
                 {
-                    finish(p_cell, event, "cancelled by " + p_event.spec->id);
+                    finish(p_cell,
+                           event,
+                           Ending::Cancelled,
+                           "cancelled by " + p_event.spec->id);
                 }
                 event.armed = false;
             }
@@ -725,7 +735,7 @@ void Story::step(Mission& p_cell, SceneView* p_view, Seconds p_dt)
         {
             if (event.stop_when && holds(*event.stop_when, p_cell))
             {
-                finish(p_cell, event, "cancelled by its stop_when");
+                finish(p_cell, event, Ending::Cancelled, "cancelled by its stop_when");
                 continue;
             }
             advance(p_cell, event, p_dt);
@@ -801,6 +811,11 @@ std::uint32_t Story::requireCompletions(std::string_view p_event) const
 std::uint32_t Story::requireFailures(std::string_view p_event) const
 {
     return m_events[eventIndex(p_event)].failures;
+}
+
+std::uint32_t Story::requireCancellations(std::string_view p_event) const
+{
+    return m_events[eventIndex(p_event)].cancellations;
 }
 
 double Story::requireVariable(std::string_view p_name) const
