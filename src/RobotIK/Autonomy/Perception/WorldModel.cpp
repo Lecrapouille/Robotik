@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace robotik
 {
@@ -159,6 +160,19 @@ void WorldModel::update(Detections const& p_detections)
     Pose const& camera = p_detections.camera;
     for (Detection const& detection : p_detections.items)
     {
+        // A person with a track id: a belief of its own, by track.
+        if (detection.label == PERSON_LABEL)
+        {
+            if (detection.id >= 0 && detection.position)
+            {
+                (void)observePerson(
+                    "person_" + std::to_string(detection.id),
+                    camera * *detection.position,
+                    detection.confidence,
+                    p_detections.stamp);
+            }
+            continue;
+        }
         WorldObject const* object = find(detection.label);
         if (object == nullptr)
         {

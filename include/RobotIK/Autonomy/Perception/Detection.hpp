@@ -30,6 +30,11 @@
 namespace robotik
 {
 
+/// The label of a detection that is a person: a person detector writes
+/// it, @ref PersonTracker gives it a track id, and @ref WorldModel::update
+/// makes it the belief @c person_<id>.
+inline constexpr char const* PERSON_LABEL = "person";
+
 // ****************************************************************************
 /// One observation in an image.
 ///

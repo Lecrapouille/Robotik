@@ -237,7 +237,11 @@ public:
                BeliefSource p_source = BeliefSource::Truth);
 
     // -------------------------------------------------------------------------
-    /// Folds the detections of one frame into the beliefs.
+    /// Folds the detections of one frame into the beliefs. A detection of an
+    /// object updates the object of the same label. A detection labelled
+    /// @ref PERSON_LABEL with a track id @c n (see @ref PersonTracker) and a
+    /// 3D point updates the person @c person_n; without a track id it is
+    /// ignored.
     /// @param p_detections Detections with the camera pose of the frame.
     // -------------------------------------------------------------------------
     void update(Detections const& p_detections);
