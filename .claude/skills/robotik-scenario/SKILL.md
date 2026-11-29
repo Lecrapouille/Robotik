@@ -151,6 +151,7 @@ Scenario section:
           - parallel:                  # branches at once (one action, or a list); one channel each:
               - walk_to: desk          #   body (moves, play, teleport, show), voice (say), face (expression)
               - say: "On my way"       # a say beside a move does not turn to its listener
+          - race: [ { wait_until: (said robot hi) }, [ { wait: 15 }, { walk_to: door } ] ]   # first branch to end wins
           - jam: 3                     # any other keyword: added by the plugin (Mission::addStoryAction)
           - call: { behavior: ask, args: { text: Hi } }   # expanded at read: its actions, ${text} replaced
 ```

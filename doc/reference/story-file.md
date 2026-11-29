@@ -163,6 +163,16 @@ The actor has three channels: the **body** (moves, `turn_to`, `play`, `teleport`
 
 `parallel` does not change the rule "[one event per actor](#-one-event-per-actor)": the branches are part of one event, and the actor plays this event alone.
 
+`race` plays its branches at the same time too, with the same channels, but it ends with the **first branch that ends**: the other branches stop where they are. When this first branch failed, the `race` fails. When two branches end in the same step, the first one in the list wins. The log tells it: `impatient: race won by branch 2`. A visitor who waits to be welcomed, but not for ever:
+
+```yaml
+- race:
+    - wait_until: (> (story_var welcomed) 0)
+    - [ { wait: 15 }, { say: "Is anybody here?" }, { walk_to: door } ]
+```
+
+A sentence that a `race` stops stays on the screen until its time is over, as when an event is cancelled.
+
 ### 🧩 Actions of a plugin
 
 A plugin may add its own keywords: a belt that jams, a door that opens, a part dropped on a table. Its scenario logic adds them in `setup` with `Mission::addStoryAction`; the story plays them like the actions above. The DualArm plugin adds `jam`, which stops its belt for a time:
@@ -288,8 +298,8 @@ Every error names the event and the action, as in `story, event 'a', action 1 (j
 | Message | Cause |
 |---------|-------|
 | `unknown action 'x' (known: ...)` | A keyword that is not in the tables above, and that the scenario logic did not add. The list has the keywords it added |
-| `branches 1 and 2 both use the body of the actor` | Two branches of a `parallel` move the actor (or both speak, both use the face) |
-| `parallel takes a list of two branches at least` | A `parallel` with one branch, or no list |
+| `branches 1 and 2 both use the body of the actor` | Two branches of a `parallel` or a `race` move the actor (or both speak, both use the face) |
+| `parallel takes a list of two branches at least` | A `parallel` or a `race` with one branch, or no list |
 | `no behavior 'x' (known: ...)` | A `call` of a behavior that no file gives |
 | `behavior 'x' needs the argument 'a'` / `has no parameter 'b'` | The `args` of a `call` do not match the `parameters` |
 | `'${a}' is no parameter of the behavior` | The actions of the behavior name a parameter it does not have |

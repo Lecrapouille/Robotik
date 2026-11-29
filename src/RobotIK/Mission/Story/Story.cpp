@@ -147,7 +147,8 @@ Story::Story(
         // After the custom actions are bound: they tell their channels.
         for (StoryAction const* action : actions)
         {
-            if (action->type == StoryAction::Type::Parallel)
+            if (action->type == StoryAction::Type::Parallel ||
+                action->type == StoryAction::Type::Race)
             {
                 checkParallel(*action, where + ", " + action->where);
             }
@@ -200,6 +201,7 @@ unsigned Story::channelsOf(StoryAction const& p_action) const
             return FACE;
         case Type::Choose:
         case Type::Parallel:
+        case Type::Race:
         {
             unsigned channels = 0U;
             for (StoryBranch const& branch : p_action.branches)
@@ -607,10 +609,11 @@ Story::Outcome Story::run(Mission& p_cell,
                 Frame{ &action.branches[chosen].actions, 0U });
             continue;
         }
+        bool const branches = action.type == StoryAction::Type::Parallel ||
+                              action.type == StoryAction::Type::Race;
         Outcome const outcome =
-            action.type == StoryAction::Type::Parallel
-                ? together(p_cell, p_event, p_track.progress, action, dt, p_failed)
-                : play(p_cell, p_event, p_track.progress, action, dt);
+            branches ? together(p_cell, p_event, p_track.progress, action, dt, p_failed)
+                     : play(p_cell, p_event, p_track.progress, action, dt);
         if (p_event.phase != EventPhase::Running || outcome == Outcome::Busy)
         {
             return Outcome::Busy;
@@ -646,17 +649,28 @@ Story::Outcome Story::together(Mission& p_cell,
             p_progress.tracks.push_back(Track{ { Frame{ &branch.actions, 0U } }, {} });
         }
     }
+    bool const race = p_action.type == StoryAction::Type::Race;
     bool done = true;
-    for (Track& track : p_progress.tracks)
+    for (std::size_t b = 0; b < p_progress.tracks.size(); ++b)
     {
+        Track& track = p_progress.tracks[b];
         if (track.frames.empty())
         {
-            continue; // this branch is done
+            continue; // this branch of a parallel is done
         }
         Outcome const outcome = run(p_cell, p_event, track, p_dt, p_failed);
         if (p_event.phase != EventPhase::Running)
         {
             return Outcome::Busy;
+        }
+        if (race && outcome != Outcome::Busy)
+        {
+            // The first branch that ends wins; the others are dropped with
+            // the progress of this action. In a tie, the first in the list.
+            note(p_cell,
+                 p_event.spec->id + ": race won by branch " + std::to_string(b + 1U) +
+                     (outcome == Outcome::Failed ? " (failed)" : ""));
+            return outcome;
         }
         if (outcome == Outcome::Failed)
         {
@@ -917,6 +931,7 @@ Story::Outcome Story::play(Mission& p_cell,
             return Outcome::Done;
         case Type::Choose:
         case Type::Parallel:
+        case Type::Race:
             break; // played by run
         case Type::Custom:
         {

@@ -91,19 +91,19 @@ struct StoryAction;
 
 /// The keywords of the built-in actions. Any other keyword of a story file
 /// is a @ref StoryAction::Type::Custom action.
-inline constexpr std::array<std::string_view, 19> STORY_KEYWORDS = {
+inline constexpr std::array<std::string_view, 20> STORY_KEYWORDS = {
     "walk_to", "run_to", "follow_path", "follow", "turn_to", "wait",
     "wait_until", "say", "play", "expression", "teleport", "show",
-    "hide", "set", "add", "start", "stop", "choose", "parallel"
+    "hide", "set", "add", "start", "stop", "choose", "parallel", "race"
 };
 
 // ****************************************************************************
 /// One branch of a @c choose action, drawn with its weight, or of a
-/// @c parallel action, played with the other branches.
+/// @c parallel or @c race action, played with the other branches.
 // ****************************************************************************
 struct StoryBranch
 {
-    /// @c choose: relative chance of this branch; @c parallel: unused.
+    /// @c choose: relative chance of this branch; @c parallel, @c race: unused.
     double weight = 1.0;
     /// What the branch does.
     std::vector<StoryAction> actions;
@@ -138,6 +138,9 @@ struct StoryAction
         Choose,     ///< @c choose: play one branch, drawn by weight.
         Parallel,   ///< @c parallel: play every branch at the same time;
                     ///< ends when all are done, fails when one fails.
+        Race,       ///< @c race: play every branch at the same time; ends
+                    ///< as the first branch that ends (done or failed),
+                    ///< and drops the others.
         Custom,     ///< Another keyword: added by a scenario logic
                     ///< (@ref robotik::CustomStoryAction).
     };
@@ -189,7 +192,7 @@ struct StoryAction
     Pose pose{ Vector3::ZERO, Quaternion{} };
     /// @c start / @c stop: the events.
     std::vector<std::string> events;
-    /// @c choose, @c parallel: the branches.
+    /// @c choose, @c parallel, @c race: the branches.
     std::vector<StoryBranch> branches;
 
     // --- Custom ------------------------------------------------------------
