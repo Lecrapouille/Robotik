@@ -273,6 +273,49 @@ TEST(Story, AnActorWalksToAPlaceTurnsAndSpeaks)
     EXPECT_EQ(simulation.mission().story()->utterances()[0].to, "robot");
 }
 
+TEST(Story, TheTruthMockPutsTheShownActorsInTheBeliefs)
+{
+    auto read = scenarioWith(R"(
+  timeout: 10
+  perception: { fidelity: truth }
+  story:
+    places: { desk_front: [2.2, 0.0] }
+    events:
+      - id: arrive
+        actor: visitor
+        actions:
+          - walk_to: desk_front
+      - id: leave
+        actor: child
+        actions:
+          - hide: true
+  assertions:
+    - { condition: (< (belief_error visitor) 0.05), at: 1.5 }
+)");
+    ASSERT_TRUE(read) << read.error();
+    robotik::Scenario const scenario = read.take();
+    auto opened =
+        robotik::require(robotik::StandaloneSimulation::open(scenario));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    runFor(simulation, 2.0);
+    robotik::WorldModel const& beliefs = simulation.mission().worldModel();
+    robotik::WorldPerson const* visitor = beliefs.findPerson("visitor");
+    ASSERT_NE(visitor, nullptr);
+    EXPECT_EQ(visitor->source, robotik::BeliefSource::Truth);
+    // Walks toward the robot at the origin at 1.2 m/s.
+    EXPECT_NEAR(robotik::approachSpeed(*visitor, robotik::Vector3::ZERO), 1.2, 0.05);
+    // Hidden in the first step: the robot saw the child once, no more.
+    robotik::WorldPerson const* child = beliefs.findPerson("child");
+    ASSERT_NE(child, nullptr);
+    EXPECT_LT(child->seen.value(), 0.05);
+    EXPECT_GT(visitor->seen.value(), 1.9);
+    auto const error = simulation.mission().evaluate("(belief_error visitor)");
+    EXPECT_TRUE(error.known) << error.detail;
+    EXPECT_LT(error.value, 0.05); // one step late: 1.2 m/s x 0.01 s
+    EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+}
+
 TEST(Story, EventsChainRepeatAndCancel)
 {
     robotik::Scenario const scenario = scenarioWith(R"(

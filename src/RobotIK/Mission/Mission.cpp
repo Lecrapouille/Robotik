@@ -73,7 +73,8 @@ Mission::Mission(compages::world::World& p_world,
                    PerceptionFidelity::Sensed;
     for (EntityDesc const& entity : m_cell.getDesc().entities)
     {
-        if (entity.type != EntityDesc::Type::Prop)
+        if (entity.type != EntityDesc::Type::Prop &&
+            entity.type != EntityDesc::Type::Actor)
         {
             continue;
         }
@@ -350,16 +351,30 @@ void Mission::perceiveTruth()
     for (EntityDesc const& entity : m_cell.getDesc().entities)
     {
         PerceptionFidelity const level = perceptionOf(entity.id);
+        bool const actor = entity.type == EntityDesc::Type::Actor;
         if (level == PerceptionFidelity::Sensed ||
-            entity.type != EntityDesc::Type::Prop)
+            (entity.type != EntityDesc::Type::Prop && !actor))
+        {
+            continue;
+        }
+        // A hidden actor has left the scene: nobody can see it.
+        if (actor && (!m_story || !m_story->requireShown(entity.id)))
         {
             continue;
         }
         Vector3 truth = m_cell.requirePose(entity.id).position;
         if (level == PerceptionFidelity::Truth)
         {
-            m_world_model.place(
-                entity.id, to_base * truth, time(), BeliefSource::Truth);
+            if (actor)
+            {
+                m_world_model.observePerson(entity.id, to_base * truth, 1.0F,
+                                            time(), BeliefSource::Truth);
+            }
+            else
+            {
+                m_world_model.place(
+                    entity.id, to_base * truth, time(), BeliefSource::Truth);
+            }
             continue;
         }
         // Noisy truth: in range of a robot, not missed, with noise.
@@ -376,8 +391,16 @@ void Mission::perceiveTruth()
         truth.x = m_perception_random.normal(truth.x, noise.sigma);
         truth.y = m_perception_random.normal(truth.y, noise.sigma);
         truth.z = m_perception_random.normal(truth.z, noise.sigma);
-        m_world_model.place(
-            entity.id, to_base * truth, time(), BeliefSource::NoisyTruth);
+        if (actor)
+        {
+            m_world_model.observePerson(entity.id, to_base * truth, 1.0F,
+                                        time(), BeliefSource::NoisyTruth);
+        }
+        else
+        {
+            m_world_model.place(
+                entity.id, to_base * truth, time(), BeliefSource::NoisyTruth);
+        }
     }
 }
 
@@ -526,6 +549,16 @@ std::vector<ConditionQuery> Mission::missionQueries() const
               Pose const truth = m_cell.requirePose(p_args[0]);
               compages::world::Entity const entity =
                   const_cast<RoboticCell&>(m_cell).entity(p_args[0]);
+              if (WorldPerson const* person =
+                      m_world_model.findPerson(p_args[0]))
+              {
+                  if (time() - person->seen > m_spec.perception.max_age)
+                  {
+                      return std::nullopt;
+                  }
+                  return norm(beliefFrame() * person->position -
+                              truth.position);
+              }
               WorldObject const* belief = m_world_model.find(p_args[0]);
               if (belief == nullptr || !observed(*belief) ||
                   time() - belief->seen >

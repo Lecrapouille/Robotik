@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file WorldModel.hpp
-/// What the robot believes about the objects around it: where they are, if
-/// they are held, and how sure it is.
+/// What the robot believes about the objects and the people around it:
+/// where they are, if they are held, how a person moves, and how sure it is.
 ///
 /// Skills read this belief, never the ground truth of the simulator: a real
 /// robot has no ground truth. A belief comes from the scenario logic (where objects
@@ -89,6 +89,56 @@ struct WorldObject
 {
     return p_object.position.z + 0.5 * p_object.size.z;
 }
+
+// ****************************************************************************
+/// Belief about one person, in the same frame as the objects.
+///
+/// A person moves: the belief keeps a velocity, smoothed over the
+/// observations, so that a skill or a tree can tell a person who comes from
+/// one who passes. The name is the id of the person for the robot: a track
+/// id of the detector (@c person_3), or the name of a known person once the
+/// robot has told who it is. A truth mock uses the id of the actor.
+///
+/// @code
+/// for (robotik::WorldPerson const& person : p_context.world_model.persons())
+///     if (robotik::approachSpeed(person, robotik::Vector3::ZERO) > 0.25)
+///         greet(person.name);
+/// @endcode
+// ****************************************************************************
+struct WorldPerson
+{
+    /// Id of the person for the robot.
+    std::string name;
+    /// Estimated position of the feet on the floor, or of the body (m).
+    Vector3 position = Vector3::ZERO;
+    /// Estimated velocity (m/s), smoothed; zero after one observation.
+    Vector3 velocity = Vector3::ZERO;
+    /// Confidence of the last observation.
+    float confidence = 0.0F;
+    /// Time of the last observation.
+    Seconds seen{ -1.0 };
+    /// Number of observations.
+    std::uint32_t observations = 0;
+    /// Where the last value comes from.
+    BeliefSource source = BeliefSource::Sensed;
+};
+
+// -------------------------------------------------------------------------
+/// Speed at which a person comes toward a point, on the floor plane: the
+/// velocity projected on the line from the person to the point.
+/// @param p_person The belief.
+/// @param p_point The point, often the robot (the origin of the base frame).
+/// @return m/s; positive when the person comes nearer, negative when the
+///   person goes away, zero when the person is on the point.
+// -------------------------------------------------------------------------
+[[nodiscard]] double approachSpeed(WorldPerson const& p_person,
+                                   Vector3 const& p_point);
+
+// -------------------------------------------------------------------------
+/// Distance from a person to a point on the floor plane (m).
+// -------------------------------------------------------------------------
+[[nodiscard]] double floorDistance(WorldPerson const& p_person,
+                                   Vector3 const& p_point);
 
 // ****************************************************************************
 /// Dense list of beliefs, matched to detections by label.
@@ -193,11 +243,51 @@ public:
     void update(Detections const& p_detections);
 
     // -------------------------------------------------------------------------
-    /// @return Every belief, in declaration order.
+    /// Records that a person was seen. A new name adds the person. The
+    /// velocity is the change of position since the last observation,
+    /// smoothed (half the old value, half the new one); the first
+    /// observation gives a zero velocity. No gate: a person may run.
+    /// @param p_name Id of the person for the robot.
+    /// @param p_point Seen position (frame of the beliefs).
+    /// @param p_confidence Confidence of the detector in [0, 1].
+    /// @param p_stamp Time of the observation.
+    /// @param p_source Where the value comes from.
+    /// @return The belief.
+    // -------------------------------------------------------------------------
+    WorldPerson& observePerson(std::string_view p_name,
+                               Vector3 const& p_point,
+                               float p_confidence,
+                               Seconds p_stamp,
+                               BeliefSource p_source = BeliefSource::Sensed);
+
+    // -------------------------------------------------------------------------
+    /// Finds the belief about a person.
+    /// @param p_name Id of the person for the robot.
+    /// @return The belief, or null when the robot never saw this person.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] WorldPerson const* findPerson(std::string_view p_name) const;
+
+    // -------------------------------------------------------------------------
+    /// Forgets a person (a track the detector dropped). Nothing happens for
+    /// an unknown name.
+    /// @param p_name Id of the person for the robot.
+    // -------------------------------------------------------------------------
+    void forgetPerson(std::string_view p_name);
+
+    // -------------------------------------------------------------------------
+    /// @return Every belief about an object, in declaration order.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::span<WorldObject const> objects() const
     {
         return m_objects;
+    }
+
+    // -------------------------------------------------------------------------
+    /// @return Every belief about a person, in the order first seen.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<WorldPerson const> persons() const
+    {
+        return m_persons;
     }
 
     // -------------------------------------------------------------------------
@@ -206,12 +296,15 @@ public:
     void clear()
     {
         m_objects.clear();
+        m_persons.clear();
     }
 
 private:
 
-    /// Beliefs, in declaration order.
+    /// Beliefs about objects, in declaration order.
     std::vector<WorldObject> m_objects;
+    /// Beliefs about people, in the order first seen.
+    std::vector<WorldPerson> m_persons;
     /// Largest accepted jump (m).
     double m_gate = std::numeric_limits<double>::infinity();
 };
