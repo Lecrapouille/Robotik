@@ -91,18 +91,19 @@ struct StoryAction;
 
 /// The keywords of the built-in actions. Any other keyword of a story file
 /// is a @ref StoryAction::Type::Custom action.
-inline constexpr std::array<std::string_view, 18> STORY_KEYWORDS = {
+inline constexpr std::array<std::string_view, 19> STORY_KEYWORDS = {
     "walk_to", "run_to", "follow_path", "follow", "turn_to", "wait",
     "wait_until", "say", "play", "expression", "teleport", "show",
-    "hide", "set", "add", "start", "stop", "choose"
+    "hide", "set", "add", "start", "stop", "choose", "parallel"
 };
 
 // ****************************************************************************
-/// One branch of a @c choose action, drawn with its weight.
+/// One branch of a @c choose action, drawn with its weight, or of a
+/// @c parallel action, played with the other branches.
 // ****************************************************************************
 struct StoryBranch
 {
-    /// Relative chance of this branch.
+    /// @c choose: relative chance of this branch; @c parallel: unused.
     double weight = 1.0;
     /// What the branch does.
     std::vector<StoryAction> actions;
@@ -135,6 +136,8 @@ struct StoryAction
         Start,      ///< @c start: start other events now.
         Stop,       ///< @c stop: cancel other events.
         Choose,     ///< @c choose: play one branch, drawn by weight.
+        Parallel,   ///< @c parallel: play every branch at the same time;
+                    ///< ends when all are done, fails when one fails.
         Custom,     ///< Another keyword: added by a scenario logic
                     ///< (@ref robotik::CustomStoryAction).
     };
@@ -186,7 +189,7 @@ struct StoryAction
     Pose pose{ Vector3::ZERO, Quaternion{} };
     /// @c start / @c stop: the events.
     std::vector<std::string> events;
-    /// @c choose: the branches.
+    /// @c choose, @c parallel: the branches.
     std::vector<StoryBranch> branches;
 
     // --- Custom ------------------------------------------------------------
