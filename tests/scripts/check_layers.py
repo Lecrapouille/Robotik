@@ -5,15 +5,26 @@
 # This file is part of RobotIK. It is available under the GNU GPL v3 or,
 # for users who cannot use the GPL, under a commercial license.
 # See LICENSING.md for details.
-"""Check the layers of RobotIK with the compiler: a layer only sees the
-layers below it.
+r"""Check the layers of RobotIK with the compiler: a layer only sees the
+layers it depends on (LAYERS below).
 
-    Common  <  Robot  <  Task  <  Package
+                                       Package
+                                          |
+                                      Mission
+                                       /    \
+                                    Cell    Autonomy
+                                       \    /
+    Common  <  Hal  <  Backends  <  Robot
 
-Common holds the shared helpers; Robot one robot (joints, sensors, physics);
-Task robots doing a job (skills, beliefs, plans); Package the files on disk
-(YAML scenarios, asset packs, plugins). Each layer works without the ones
-above it, so an application can stop at the layer it needs.
+Common holds the shared helpers; Hal the interfaces a backend implements
+(RobotBackend, RobotIo, PhysicsWorld, Clock); Backends the engines and the
+drivers (MuJoCo), which never see a robot class; Robot one robot (joints,
+sensors, kinematics); Cell several robots and objects in one physics (the
+ground truth); Autonomy what decides (skills, scheduler, beliefs, plans);
+Mission robots doing a job (the cell and its autonomy together); Package the
+files on disk (YAML scenarios, asset packs, plugins). Each layer works
+without the ones above it, so an application can stop at the layer it
+needs.
 
 How: every header and source of a layer is compiled alone (-fsyntax-only)
 with an include path where only the allowed layers exist. An include of a
@@ -21,13 +32,12 @@ layer above is then "file not found", reported by the compiler, whatever
 the way the line is written. A header that does not compile alone (it
 forgets an include) is found the same way.
 
-The second rule keeps the ground truth away from the robot's decisions:
-Task/Skills and Task/Planning are compiled without Task/RoboticCell.hpp, so
-they cannot call the truth (RoboticCell::requirePose,
-RoboticCell::requireQuery), and without Robot/RobotRuntime.hpp, so they
-cannot cast their Robot to the session and reach the simulator (ECS world,
-backend, writable kinematics): without the definition of the class there
-is nothing to call.
+Cell and Autonomy do not see each other: the decisions cannot call the
+ground truth (RoboticCell::requirePose, RoboticCell::requireQuery). Autonomy
+does not see Backends either, and it is compiled without
+Robot/RobotRuntime.hpp, so a skill cannot cast its Robot to the runtime and
+reach the simulator (ECS world, backend, writable kinematics): without the
+definition of the class there is nothing to call.
 
 Usage: check_layers.py [repository root]. Exit code 1 when a rule is broken.
 """
@@ -38,11 +48,22 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-LAYERS = ["Common", "Robot", "Task", "Package"]
-# Parts of a layer that must not see some files of their own layer.
+# Each layer and the layers it may include (itself included).
+LAYERS = {
+    "Common": ["Common"],
+    "Hal": ["Common", "Hal"],
+    "Backends": ["Common", "Hal", "Backends"],
+    "Robot": ["Common", "Hal", "Backends", "Robot"],
+    "Cell": ["Common", "Hal", "Backends", "Robot", "Cell"],
+    "Autonomy": ["Common", "Hal", "Robot", "Autonomy"],
+    "Mission": ["Common", "Hal", "Backends", "Robot", "Cell", "Autonomy",
+                "Mission"],
+    "Package": ["Common", "Hal", "Backends", "Robot", "Cell", "Autonomy",
+                "Mission", "Package"],
+}
+# Parts of a layer that must not see some files of the layers they see.
 HIDDEN = {
-    "Task/Skills": ["Task/RoboticCell.hpp", "Robot/RobotRuntime.hpp"],
-    "Task/Planning": ["Task/RoboticCell.hpp", "Robot/RobotRuntime.hpp"],
+    "Autonomy": ["Robot/RobotRuntime.hpp"],
 }
 
 
@@ -74,7 +95,7 @@ def compile_flags(root):
 
 
 def part_of(rel):
-    """'Task/Skills' for 'Task/Skills/Skill.hpp', the layer otherwise."""
+    """The key of HIDDEN that holds the file, the layer otherwise."""
     for part in HIDDEN:
         if rel.startswith(part + "/"):
             return part
@@ -84,7 +105,7 @@ def part_of(rel):
 def stage(root, build, layer, part):
     """Builds the include folders of one layer: links to the allowed
     layers, without the hidden files. Returns the folders for -I."""
-    allowed = LAYERS[: LAYERS.index(layer) + 1]
+    allowed = LAYERS[layer]
     hidden = set(HIDDEN.get(part, []))
     folders = []
     for side in ("include", "src"):
@@ -144,7 +165,7 @@ def main():
         first = next((l for l in done.stderr.splitlines() if "error" in l),
                      done.stderr.strip())
         return f"{path.relative_to(root)}: {part} sees only " \
-               f"{', '.join(LAYERS[: LAYERS.index(part.split('/')[0]) + 1])}" \
+               f"{', '.join(LAYERS[part.split('/')[0]])}" \
                f"{' (without ' + ', '.join(HIDDEN[part]) + ')' if part in HIDDEN else ''}" \
                f":\n    {first}"
 

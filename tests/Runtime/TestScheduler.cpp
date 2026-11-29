@@ -11,11 +11,11 @@
 
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Task/Perception/WorldModel.hpp"
-#include "RobotIK/Task/RobotContext.hpp"
-#include "RobotIK/Task/Scheduler.hpp"
-#include "RobotIK/Task/Skills/MotionSkills.hpp"
-#include "RobotIK/Task/Skills/SkillNodes.hpp"
+#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
+#include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -115,12 +115,12 @@ protected:
         robot.getResources().add("camera");
     }
 
-    robotik::SkillDescription
+    robotik::SkillSpec
     describe(std::string p_name,
              std::vector<robotik::ResourceRequirement> p_resources,
              robotik::Priority p_priority = 0)
     {
-        robotik::SkillDescription description;
+        robotik::SkillSpec description;
         description.name = std::move(p_name);
         description.resources = std::move(p_resources);
         description.priority = p_priority;
@@ -628,7 +628,7 @@ TEST_F(GuardedJoints, FreeJointIsWritable)
 
 TEST_F(GuardedJoints, SkillWritesUnderItsLease)
 {
-    robotik::SkillDescription description;
+    robotik::SkillSpec description;
     description.name = "Push";
     description.resources = { body() };
     auto const push = skills.add<PushJointSkill>(std::move(description));
@@ -642,7 +642,7 @@ TEST_F(GuardedJoints, WriteToHeldJointThrows)
 {
     // The scenario logic writes after the scheduler: with a skill holding
     // the joints, the last writer would win. It is refused.
-    robotik::SkillDescription description;
+    robotik::SkillSpec description;
     description.name = "Push";
     description.resources = { body() };
     auto const push = skills.add<PushJointSkill>(std::move(description));
@@ -657,7 +657,7 @@ TEST_F(GuardedJoints, LogicLeaseBlocksSkill)
     robotik::ResourceLease logic = robot.getResources().acquire({ body() });
     ASSERT_TRUE(logic);
     EXPECT_NO_THROW(robot.robot().getJoints().moveTo(0, 0.2));
-    robotik::SkillDescription description;
+    robotik::SkillSpec description;
     description.name = "Push";
     description.resources = { body() };
     auto const push = skills.add<PushJointSkill>(std::move(description));
@@ -669,7 +669,7 @@ TEST_F(GuardedJoints, LogicLeaseBlocksSkill)
 
 TEST_F(GuardedJoints, SafeStateIsWrittenWhoeverHoldsTheJoints)
 {
-    robotik::SkillDescription description;
+    robotik::SkillSpec description;
     description.name = "Push";
     description.resources = { body() };
     auto const push = skills.add<PushJointSkill>(std::move(description));

@@ -24,11 +24,11 @@
 /// @code
 /// #include "RobotIK/RobotIK.hpp"
 ///
-/// auto scenario = robotik::loadScenario(path, assets);
-/// if (!scenario)
-///     return fail(scenario.error());
+/// // In a function that returns a robotik::Result
+/// robotik::Scenario scenario;
+/// ROBOTIK_TRY_ASSIGN(scenario, robotik::loadScenario(path, assets));
 /// compages::world::World world;
-/// robotik::Simulation simulation(world, scenario.take());
+/// robotik::Simulation simulation(world, std::move(scenario));
 /// while (!simulation.finished())
 ///     simulation.step(robotik::Seconds(0.01));
 /// @endcode
@@ -45,21 +45,21 @@
 #include "RobotIK/Package/Scenario/Scenario.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Robot/Assets/AssetResolver.hpp"
-#include "RobotIK/Robot/Backends/MujocoBackend.hpp"
+#include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
-#include "RobotIK/Task/Agents/Agent.hpp"
-#include "RobotIK/Task/Faults.hpp"
-#include "RobotIK/Task/Learning/Environment.hpp"
-#include "RobotIK/Task/Metrics.hpp"
-#include "RobotIK/Task/Perception/Detector.hpp"
-#include "RobotIK/Task/Perception/Localization.hpp"
-#include "RobotIK/Task/Perception/WorldModel.hpp"
-#include "RobotIK/Task/ScenarioLogic.hpp"
-#include "RobotIK/Task/Scheduler.hpp"
-#include "RobotIK/Task/Skills/MotionSkills.hpp"
-#include "RobotIK/Task/Skills/SkillNodes.hpp"
+#include "RobotIK/Autonomy/Agents/Agent.hpp"
+#include "RobotIK/Mission/Faults.hpp"
+#include "RobotIK/Mission/Learning/Environment.hpp"
+#include "RobotIK/Common/Metrics.hpp"
+#include "RobotIK/Autonomy/Perception/Detector.hpp"
+#include "RobotIK/Autonomy/Perception/Localization.hpp"
+#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
+#include "RobotIK/Autonomy/Skills/SkillNodes.hpp"

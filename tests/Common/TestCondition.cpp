@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Task/Condition.hpp"
+#include "RobotIK/Common/Condition.hpp"
 
 #include <stdexcept>
 

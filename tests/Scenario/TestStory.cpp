@@ -11,7 +11,7 @@
 
 #include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Task/Story/Story.hpp"
+#include "RobotIK/Mission/Story/Story.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -61,7 +61,7 @@ static void runFor(robotik::Simulation& p_simulation, double p_limit)
 static std::string logOf(robotik::Simulation const& p_simulation)
 {
     std::string text;
-    for (std::string const& line : p_simulation.cell().story()->log())
+    for (std::string const& line : p_simulation.mission().story()->log())
     {
         text += line + '\n';
     }
@@ -109,7 +109,7 @@ TEST(Story, ReadsEveryActionKeyword)
       - id: other
         actions: [ { wait: 1 } ]
 )").take();
-    robotik::StorySpec const& story = scenario.story;
+    robotik::StorySpec const& story = scenario.mission.story;
     ASSERT_EQ(story.events.size(), 2U);
     EXPECT_DOUBLE_EQ(story.places.at("desk_front").x, 2.2);
     EXPECT_DOUBLE_EQ(story.variables.at("checked_in"), 0.0);
@@ -221,8 +221,8 @@ TEST(Story, AnActorWalksToAPlaceTurnsAndSpeaks)
     // 3.8 m at 1.2 m/s, after 1 s: then the turn and six words at 2.5 a second.
     EXPECT_GT(simulation.time().value(), 1.0 + 3.8 / 1.2);
     EXPECT_LT(simulation.time().value(), 10.0);
-    ASSERT_EQ(simulation.cell().story()->utterances().size(), 1U);
-    EXPECT_EQ(simulation.cell().story()->utterances()[0].to, "robot");
+    ASSERT_EQ(simulation.mission().story()->utterances().size(), 1U);
+    EXPECT_EQ(simulation.mission().story()->utterances()[0].to, "robot");
 }
 
 TEST(Story, EventsChainRepeatAndCancel)
@@ -355,10 +355,10 @@ TEST(Story, InstantActionsChangeTheWorldAtOnce)
     EXPECT_NEAR(cell.requirePose("visitor").position.x, 1.0, 1e-5);
     EXPECT_NEAR(cell.requirePose("visitor").position.y, 2.0, 1e-5);
     EXPECT_NEAR(cell.requirePose("visitor.head").position.z, 0.93 * 1.8, 1e-5);
-    EXPECT_DOUBLE_EQ(cell.requireQuery("(expression visitor smile)").value(), 0.8);
-    EXPECT_DOUBLE_EQ(cell.requireQuery("(story_var checked_in)").value(), 1.0);
-    EXPECT_DOUBLE_EQ(cell.requireQuery("(shown visitor)").value(), 0.0);
-    EXPECT_DOUBLE_EQ(cell.requireQuery("(event_running instant)").value(), 1.0)
+    EXPECT_DOUBLE_EQ(simulation.mission().requireQuery("(expression visitor smile)").value(), 0.8);
+    EXPECT_DOUBLE_EQ(simulation.mission().requireQuery("(story_var checked_in)").value(), 1.0);
+    EXPECT_DOUBLE_EQ(simulation.mission().requireQuery("(shown visitor)").value(), 0.0);
+    EXPECT_DOUBLE_EQ(simulation.mission().requireQuery("(event_running instant)").value(), 1.0)
         << "play lasts 1 s";
 }
 

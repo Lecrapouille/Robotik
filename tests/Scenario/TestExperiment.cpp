@@ -63,25 +63,25 @@ TEST(Experiment, CaseAppliesOverridesFaultsAndAssertions)
         repoFile("demos/Painter/experiments/painter.experiment.yaml")).take();
     robotik::Scenario const slippery =
         robotik::scenarioOf(painting, find(painting, "slippery_floor"), testAssets()).take();
-    EXPECT_DOUBLE_EQ(slippery.world.floor_friction, 0.1);
-    EXPECT_DOUBLE_EQ(robotik::findEntity(slippery.world, "easel")->friction, 0.1);
+    EXPECT_DOUBLE_EQ(slippery.cell.floor_friction, 0.1);
+    EXPECT_DOUBLE_EQ(robotik::findEntity(slippery.cell, "easel")->friction, 0.1);
     // The case does not leak into the next one.
     robotik::Scenario const nominal =
         robotik::scenarioOf(painting, find(painting, "nominal"), testAssets()).take();
-    EXPECT_DOUBLE_EQ(nominal.world.floor_friction, 0.8);
+    EXPECT_DOUBLE_EQ(nominal.cell.floor_friction, 0.8);
 
     robotik::Experiment const picking = robotik::loadExperiment(repoFile(
         "demos/PickAndPlace/experiments/pick_and_place.experiment.yaml")).take();
     robotik::Scenario const camera =
         robotik::scenarioOf(picking, find(picking, "camera_down_at_start"), testAssets()).take();
-    ASSERT_EQ(camera.faults.size(), 2U);
-    EXPECT_TRUE(camera.faults[0].disable);
-    EXPECT_DOUBLE_EQ(camera.faults[1].at.value(), 1.5);
+    ASSERT_EQ(camera.mission.faults.size(), 2U);
+    EXPECT_TRUE(camera.mission.faults[0].disable);
+    EXPECT_DOUBLE_EQ(camera.mission.faults[1].at.value(), 1.5);
     EXPECT_EQ(camera.assertions.size(), 6U);
     EXPECT_EQ(camera.assertions.back().phase, robotik::AssertionPhase::Always);
     robotik::Scenario const wide =
         robotik::scenarioOf(picking, find(picking, "wide_layout"), testAssets()).take();
-    EXPECT_DOUBLE_EQ(robotik::findEntity(wide.world, "red_cube")->randomize[0][1], 0.05);
+    EXPECT_DOUBLE_EQ(robotik::findEntity(wide.cell, "red_cube")->randomize[0][1], 0.05);
 }
 
 TEST(Experiment, InvalidFilesAreRefused)
@@ -162,21 +162,86 @@ TEST(RunReport, JsonEscapesAndCountsRuns)
     EXPECT_FALSE(robotik::passed(report));
 }
 
+/// A world with the 6-axis arm: its URDF gives the units of the joints.
+static robotik::CellDesc armWorld()
+{
+    robotik::CellDesc world;
+    robotik::EntityDesc arm;
+    arm.id = "arm";
+    arm.type = robotik::EntityDesc::Type::Robot;
+    arm.model = assetFile("robotik.robots.robot_6axis");
+    world.entities.push_back(arm);
+    return world;
+}
+
 TEST(Trajectory, ReadsCartesianAndJointPaths)
 {
-    robotik::Trajectory const stroke = robotik::loadTrajectory(repoFile(
-        "demos/Painter/scenarios/trajectories/red_stroke.trajectory.yaml")).take();
-    EXPECT_EQ(stroke.type, robotik::Trajectory::Type::Cartesian);
-    EXPECT_EQ(stroke.frame, "easel.canvas_mount");
-    ASSERT_EQ(stroke.poses.size(), 5U);
-    EXPECT_DOUBLE_EQ(stroke.poses[1].position.x, 0.08);
+    robotik::CellDesc const world = armWorld();
+    robotik::Trajectory const read = robotik::loadTrajectory(repoFile(
+        "demos/Painter/scenarios/trajectories/red_stroke.trajectory.yaml"), world).take();
+    auto const* stroke = std::get_if<robotik::CartesianTrajectory>(&read);
+    ASSERT_NE(stroke, nullptr);
+    EXPECT_EQ(stroke->frame, "easel.canvas_mount");
+    ASSERT_EQ(stroke->waypoints.size(), 5U);
+    EXPECT_DOUBLE_EQ(stroke->waypoints[1].pose.position.x, 0.08);
+    EXPECT_EQ(stroke->path, robotik::CartesianTrajectory::Path::Joint);
 
-    robotik::Trajectory const joints = robotik::loadTrajectory(
-        repoFile("tests/Scenario/fixtures/joint_path.trajectory.yaml")).take();
-    EXPECT_EQ(joints.type, robotik::Trajectory::Type::Joint);
-    ASSERT_EQ(joints.configurations.size(), 2U);
-    EXPECT_DOUBLE_EQ(joints.configurations[1][0], 0.5);
+    robotik::Trajectory const values = robotik::loadTrajectory(
+        repoFile("tests/Scenario/fixtures/joint_path.trajectory.yaml"), world).take();
+    auto const* joints = std::get_if<robotik::JointTrajectory>(&values);
+    ASSERT_NE(joints, nullptr);
+    ASSERT_EQ(joints->waypoints.size(), 2U);
+    EXPECT_DOUBLE_EQ(joints->waypoints[1].posture.angles.at("joint1").value(), 0.5);
+    EXPECT_FALSE(joints->waypoints[1].duration.has_value());
 
     EXPECT_FALSE(robotik::loadTrajectory(repoFile(
-                     "tests/Scenario/fixtures/bad_path.trajectory.yaml")));
+                     "tests/Scenario/fixtures/bad_path.trajectory.yaml"), world));
+    // The joints of a joint trajectory are joints of the world.
+    EXPECT_FALSE(robotik::loadTrajectory(
+        repoFile("tests/Scenario/fixtures/joint_path.trajectory.yaml"),
+        robotik::CellDesc{}));
+}
+
+TEST(Trajectory, ASavedTrajectoryReadsBackTheSame)
+{
+    using namespace robotik::literals;
+    robotik::CellDesc const world = armWorld();
+    std::filesystem::path const file =
+        std::filesystem::temp_directory_path() / "robotik_saved.trajectory.yaml";
+
+    robotik::JointTrajectory taught;
+    taught.waypoints.push_back(
+        { "home \"A\"", { .angles = { { "joint1", 0.1_rad }, { "joint2", 0.3_rad } } }, 2.0_s });
+    taught.waypoints.push_back(
+        { "", { .angles = { { "joint1", -0.25_rad } } }, std::nullopt });
+    ASSERT_TRUE(robotik::saveTrajectory(file, taught));
+    robotik::Trajectory const read = robotik::loadTrajectory(file, world).take();
+    auto const& joints = std::get<robotik::JointTrajectory>(read);
+    ASSERT_EQ(joints.waypoints.size(), 2U);
+    EXPECT_EQ(joints.waypoints[0].label, "home \"A\"");
+    EXPECT_DOUBLE_EQ(joints.waypoints[0].duration->value(), 2.0);
+    EXPECT_DOUBLE_EQ(joints.waypoints[0].posture.angles.at("joint2").value(), 0.3);
+    EXPECT_FALSE(joints.waypoints[1].duration.has_value());
+    EXPECT_EQ(joints.waypoints[1].posture.angles.size(), 1U);
+
+    robotik::CartesianTrajectory line;
+    line.frame = "arm";
+    line.tool_frame = "tool0";
+    line.path = robotik::CartesianTrajectory::Path::Linear;
+    robotik::Pose const pose{ { 0.4, -0.1, 0.3 },
+                              robotik::Quaternion(0.5, 0.5, 0.5, 0.5) };
+    line.waypoints.push_back(
+        { "dot", pose, robotik::JointPosture{ .angles = { { "joint3", 1.2_rad } } }, 1.5_s });
+    ASSERT_TRUE(robotik::saveTrajectory(file, line));
+    robotik::Trajectory const again = robotik::loadTrajectory(file, world).take();
+    auto const& cartesian = std::get<robotik::CartesianTrajectory>(again);
+    EXPECT_EQ(cartesian.frame, "arm");
+    EXPECT_EQ(cartesian.tool_frame, "tool0");
+    EXPECT_EQ(cartesian.path, robotik::CartesianTrajectory::Path::Linear);
+    ASSERT_EQ(cartesian.waypoints.size(), 1U);
+    EXPECT_DOUBLE_EQ(cartesian.waypoints[0].pose.position.y, -0.1);
+    EXPECT_NEAR(cartesian.waypoints[0].pose.rotation.x, 0.5, 1e-12);
+    ASSERT_TRUE(cartesian.waypoints[0].seed.has_value());
+    EXPECT_DOUBLE_EQ(cartesian.waypoints[0].seed->angles.at("joint3").value(), 1.2);
+    std::filesystem::remove(file);
 }

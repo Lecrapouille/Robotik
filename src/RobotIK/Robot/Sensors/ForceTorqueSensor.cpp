@@ -13,7 +13,7 @@ namespace robotik
 {
 
 ForceTorqueSensor::ForceTorqueSensor(std::string p_name,
-                                     ForceTorqueConfig p_config)
+                                     ForceTorqueDesc p_config)
     : Sensor(std::move(p_name), p_config.frequency),
       m_config(std::move(p_config))
 {

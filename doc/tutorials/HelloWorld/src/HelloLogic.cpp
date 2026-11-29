@@ -7,9 +7,9 @@
 
 #include "HelloLogic.hpp"
 
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
-void HelloLogic::reset(robotik::RoboticCell& /*p_cell*/,
+void HelloLogic::reset(robotik::Mission& /*p_mission*/,
                        robotik::Seed /*p_seed*/)
 {
     m_ticks = 0.0;
@@ -21,7 +21,7 @@ void HelloLogic::act(robotik::RobotContext& /*p_context*/,
     m_ticks += 1.0;
 }
 
-void HelloLogic::measure(robotik::RoboticCell const& /*p_cell*/,
+void HelloLogic::measure(robotik::Mission const& /*p_mission*/,
                          robotik::Metrics& p_metrics) const
 {
     p_metrics.set("hello.ticks", m_ticks);

@@ -12,7 +12,7 @@
 #include "RobotIK/Robot/Components/Objects.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -39,14 +39,14 @@ static compages::Quatf toFloat(robotik::Quaternion const& p_q)
 }
 
 /// Writes a measured angle on a named joint when it exists.
-static void poseJoint(robotik::RobotRuntime& p_robot,
+static void poseJoint(robotik::RobotIo& p_robot,
                       std::string const& p_name,
                       robotik::Radians p_angle)
 {
-    robotik::JointId const id = p_robot.robot().getJoints().find(p_name);
-    if (id != robotik::NO_JOINT)
+    robotik::JointId const id = p_robot.findJoint(p_name);
+    if (id != robotik::NO_JOINT && !p_robot.isPrismatic(id))
     {
-        p_robot.measureJoint(p_robot.robot().getJoints().requireRevolute(id),
+        p_robot.measureJoint(robotik::Revolute{ id },
                              p_angle,
                              robotik::AngularVelocity(0.0));
     }
@@ -81,12 +81,12 @@ void FlyBackend::restart()
     m_done = false;
 }
 
-void FlyBackend::reset(robotik::RobotRuntime& p_robot)
+void FlyBackend::reset(robotik::RobotIo& p_robot)
 {
     pose(p_robot);
 }
 
-void FlyBackend::step(robotik::RobotRuntime& p_robot, robotik::Seconds p_dt)
+void FlyBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
 {
     double const dt = m_environment.dt();
     m_lag += p_dt.value();
@@ -104,7 +104,7 @@ void FlyBackend::step(robotik::RobotRuntime& p_robot, robotik::Seconds p_dt)
     pose(p_robot);
 }
 
-void FlyBackend::pose(robotik::RobotRuntime& p_robot) const
+void FlyBackend::pose(robotik::RobotIo& p_robot) const
 {
     FlySnapshot const& snapshot = m_environment.snapshot();
     FlyPosture const& posture = snapshot.posture;
@@ -161,16 +161,16 @@ void FlyBackend::pose(robotik::RobotRuntime& p_robot) const
 
 // --- ScenarioLogic ----------------------------------------------------------------
 
-void FlyLogic::setup(robotik::RoboticCell& p_cell, robotik::SceneView* p_view)
+void FlyLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
 {
-    m_simulation = &p_cell;
+    m_simulation = &p_mission;
     // The FlyWire tables sit in the pack of the fly body (the plugin's own).
     if (robotik::AssetPack const* pack =
-            p_cell.description().assets.find("robotik.fly"))
+            p_mission.cell().getDesc().assets.find("robotik.fly"))
     {
         m_tables = pack->root / "flywire";
     }
-    FlyScenario scenario = FlyScenario::from(p_cell.description());
+    FlyScenario scenario = FlyScenario::from(p_mission.cell().getDesc(), p_mission.getSpec());
     m_dt = scenario.dt;
     m_kind = scenario.agent == "reflex" ? FlyBrain::Kind::Reflex
                                         : FlyBrain::Kind::Shiu;
@@ -181,7 +181,7 @@ void FlyLogic::setup(robotik::RoboticCell& p_cell, robotik::SceneView* p_view)
 
     auto backend = std::make_unique<FlyBackend>(*m_environment);
     m_backend = backend.get();
-    p_cell.runtime().connect(std::move(backend));
+    p_mission.cell().runtime().connect(std::move(backend));
 
     if (p_view == nullptr)
     {
@@ -207,19 +207,19 @@ void FlyLogic::setup(robotik::RoboticCell& p_cell, robotik::SceneView* p_view)
     for (std::size_t ray = 0; ray < 3U; ++ray)
     {
         // Unit length along x, stretched toward the hit at each step.
-        m_beams[ray] = p_cell.decorate(decoration(
+        m_beams[ray] = p_mission.cell().decorate(decoration(
             names[ray], robotik::Vector3(1.0, 0.02, 0.02), colors[ray]));
     }
     for (std::size_t i = 0; i < TRAIL; ++i)
     {
         m_trail.push_back(
-            p_cell.decorate(decoration("trail_" + std::to_string(i),
+            p_mission.cell().decorate(decoration("trail_" + std::to_string(i),
                                        robotik::Vector3(0.04, 0.04, 0.04),
                                        { 0.95F, 0.95F, 0.9F })));
     }
 }
 
-void FlyLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed p_seed)
+void FlyLogic::reset(robotik::Mission& p_mission, robotik::Seed p_seed)
 {
     m_seed = p_seed;
     m_collided = false;
@@ -230,13 +230,13 @@ void FlyLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed p_seed)
     // The blocks shift a little at each episode: the props follow.
     std::span<FlyBox const> const blocks = m_environment->obstacles();
     std::size_t index = 0;
-    for (robotik::EntitySpec const& entity :
-         p_cell.description().world.entities)
+    for (robotik::EntityDesc const& entity :
+         p_mission.cell().getDesc().entities)
     {
-        if (entity.type == robotik::EntitySpec::Type::Prop &&
+        if (entity.type == robotik::EntityDesc::Type::Prop &&
             entity.id.starts_with("obstacle") && index < blocks.size())
         {
-            p_cell.entity(entity.id).position(
+            p_mission.cell().entity(entity.id).position(
                 toFloat(blocks[index].position));
             ++index;
         }
@@ -245,7 +245,7 @@ void FlyLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed p_seed)
     // Puts the body where the episode starts, then the first decision: the
     // first step flies with it, as in the standalone loop.
     FlyPlant const& plant = m_environment->snapshot().plant;
-    p_cell.runtime().setStartPose(robotik::Pose{
+    p_mission.cell().runtime().setStartPose(robotik::Pose{
         robotik::Vector3(plant.x, plant.y, plant.z),
         robotik::Quaternion::fromRpy(robotik::Radians(0.0),
                                      robotik::Radians(0.0),
@@ -270,7 +270,7 @@ void FlyLogic::simulate(robotik::RoboticCell& /*p_cell*/,
     drawBeamsAndTrail();
 }
 
-void FlyLogic::observe(robotik::RoboticCell const& /*p_cell*/,
+void FlyLogic::observe(robotik::Mission const& /*p_mission*/,
                        robotik::Seconds /*p_dt*/)
 {
     m_collided = m_collided || m_environment->snapshot().collided;
@@ -331,7 +331,7 @@ void FlyLogic::drawBeamsAndTrail()
     }
 }
 
-void FlyLogic::measure(robotik::RoboticCell const& /*p_cell*/,
+void FlyLogic::measure(robotik::Mission const& /*p_mission*/,
                        robotik::Metrics& p_metrics) const
 {
     FlySnapshot const& snapshot = m_environment->snapshot();

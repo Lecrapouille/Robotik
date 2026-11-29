@@ -20,7 +20,7 @@
 #pragma once
 
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Robot/Sensors/Measurements.hpp"
+#include "RobotIK/Hal/Measurements.hpp"
 #include "RobotIK/Robot/Sensors/Noise.hpp"
 #include "RobotIK/Robot/LinkRef.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
@@ -36,13 +36,13 @@ namespace robotik
 /// Where the IMU is and how noisy it is.
 ///
 /// @code
-/// robotik::ImuConfig config;
+/// robotik::ImuDesc config;
 /// config.parent = "torso";
 /// config.frequency = 200.0;
 /// config.gyroscope.sigma = 0.002; // rad/s
 /// @endcode
 // ****************************************************************************
-struct ImuConfig
+struct ImuDesc
 {
     /// Link carrying the IMU; empty for the robot base.
     std::string parent;
@@ -68,7 +68,7 @@ struct ImuConfig
 ///
 /// @code
 /// auto& imu = runtime.addSensor<robotik::Imu>(
-///     "imu", robotik::ImuConfig{ .parent = "base_link" });
+///     "imu", robotik::ImuDesc{ .parent = "base_link" });
 /// double const heading = imu.reading().orientation.yaw().value();
 /// @endcode
 // ****************************************************************************
@@ -80,7 +80,7 @@ public:
     /// @param p_name Sensor name, also its resource name.
     /// @param p_config Mount, rate, latency and noise.
     // -------------------------------------------------------------------------
-    Imu(std::string p_name, ImuConfig p_config = {});
+    Imu(std::string p_name, ImuDesc p_config = {});
 
     // -------------------------------------------------------------------------
     /// Marks the current reading invalid (the sensor resource failed).
@@ -110,7 +110,7 @@ public:
     // -------------------------------------------------------------------------
     /// @return The configuration given at construction.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ImuConfig const& config() const
+    [[nodiscard]] ImuDesc const& config() const
     {
         return m_config;
     }
@@ -127,7 +127,7 @@ protected:
 private:
 
     /// Configuration given at construction.
-    ImuConfig m_config;
+    ImuDesc m_config;
     /// Readings waiting for their latency, and the current one.
     LatencyBuffer<ImuReading> m_readings;
     /// Link carrying the sensor, found at the first sample of an episode;

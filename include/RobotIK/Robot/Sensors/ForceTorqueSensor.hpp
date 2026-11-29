@@ -19,7 +19,7 @@
 #pragma once
 
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Robot/Sensors/Measurements.hpp"
+#include "RobotIK/Hal/Measurements.hpp"
 #include "RobotIK/Robot/Sensors/Noise.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
 
@@ -34,13 +34,13 @@ namespace robotik
 /// Which link is measured and how noisy the measure is.
 ///
 /// @code
-/// robotik::ForceTorqueConfig config;
+/// robotik::ForceTorqueDesc config;
 /// config.link = "wrist_link";
 /// config.frequency = 1000.0;
 /// config.force.sigma = 0.1; // N
 /// @endcode
 // ****************************************************************************
-struct ForceTorqueConfig
+struct ForceTorqueDesc
 {
     /// Link whose wrench from its parent link is measured.
     std::string link;
@@ -77,7 +77,7 @@ public:
     /// @param p_name Sensor name, also its resource name.
     /// @param p_config Measured link, rate, latency and noise.
     // -------------------------------------------------------------------------
-    ForceTorqueSensor(std::string p_name, ForceTorqueConfig p_config);
+    ForceTorqueSensor(std::string p_name, ForceTorqueDesc p_config);
 
     // -------------------------------------------------------------------------
     /// Marks the current reading invalid (the sensor resource failed).
@@ -108,7 +108,7 @@ public:
     // -------------------------------------------------------------------------
     /// @return The configuration given at construction.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ForceTorqueConfig const& config() const
+    [[nodiscard]] ForceTorqueDesc const& config() const
     {
         return m_config;
     }
@@ -125,7 +125,7 @@ protected:
 private:
 
     /// Configuration given at construction.
-    ForceTorqueConfig m_config;
+    ForceTorqueDesc m_config;
     /// Readings waiting for their latency, and the current one.
     LatencyBuffer<ForceTorqueReading> m_readings;
     /// Link entity the delivered reading is attached to, found at the first

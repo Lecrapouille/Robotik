@@ -194,15 +194,15 @@ Result<Scenario> scenarioOf(Experiment const& p_experiment,
     ROBOTIK_TRY_ASSIGN(scenario, readScenario(source, p_assets));
     if (!p_case.behavior_tree.empty())
     {
-        scenario.controller.behavior_tree = p_case.behavior_tree;
+        scenario.mission.controller.behavior_tree = p_case.behavior_tree;
     }
-    scenario.faults.insert(
-        scenario.faults.end(), p_case.faults.begin(), p_case.faults.end());
+    scenario.mission.faults.insert(
+        scenario.mission.faults.end(), p_case.faults.begin(), p_case.faults.end());
     // The injector expects its plan in time order.
-    std::ranges::stable_sort(scenario.faults,
+    std::ranges::stable_sort(scenario.mission.faults,
                              [](Fault const& p_a, Fault const& p_b)
                              { return p_a.at < p_b.at; });
-    scenario.random_faults.insert(scenario.random_faults.end(),
+    scenario.mission.random_faults.insert(scenario.mission.random_faults.end(),
                                   p_case.random_faults.begin(),
                                   p_case.random_faults.end());
     scenario.assertions.insert(scenario.assertions.end(),

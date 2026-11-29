@@ -9,11 +9,11 @@
 
 #include "ArmSkills.hpp"
 
-#include "RobotIK/Task/Metrics.hpp"
-#include "RobotIK/Task/Perception/WorldModel.hpp"
-#include "RobotIK/Task/Planning/PlanningDomain.hpp"
-#include "RobotIK/Task/RobotContext.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Common/Metrics.hpp"
+#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
+#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -34,12 +34,12 @@ static constexpr double PART_HEIGHT = 0.04;
 static constexpr int PRIORITY = 100;
 
 /// A skill named @p_name on robot @p_robot holding @p_resources.
-static robotik::SkillDescription
+static robotik::SkillSpec
 describe(std::string p_name,
          std::string p_robot,
          std::vector<robotik::ResourceRequirement> p_resources)
 {
-    robotik::SkillDescription description;
+    robotik::SkillSpec description;
     description.name = std::move(p_name);
     description.robot = std::move(p_robot);
     description.resources = std::move(p_resources);
@@ -47,11 +47,11 @@ describe(std::string p_name,
     return description;
 }
 
-void ConveyorLogic::setup(robotik::RoboticCell& p_cell,
+void ConveyorLogic::setup(robotik::Mission& p_mission,
                           robotik::SceneView* /*p_view*/)
 {
-    for (robotik::EntitySpec const& entity :
-         p_cell.description().world.entities)
+    for (robotik::EntityDesc const& entity :
+         p_mission.cell().getDesc().entities)
     {
         if (entity.kind == "part")
         {
@@ -72,7 +72,7 @@ void ConveyorLogic::setup(robotik::RoboticCell& p_cell,
     }
 
     // The belt is a resource of the cell, next to the arms and the cups.
-    robotik::ResourceManager& resources = p_cell.runtime().getResources();
+    robotik::ResourceManager& resources = p_mission.cell().runtime().getResources();
     std::vector<robotik::ResourceRequirement> const belt = {
         { resources.add(Conveyor::RESOURCE), robotik::Access::Exclusive }
     };
@@ -82,7 +82,7 @@ void ConveyorLogic::setup(robotik::RoboticCell& p_cell,
         {
             for (std::string const& zone : m_zones)
             {
-                p_cell.skills().add<ConveySkill>(
+                p_mission.skills().add<ConveySkill>(
                     describe("Convey(" + part + ", " + feeder + ", " + zone +
                                  ")",
                              {},
@@ -95,14 +95,14 @@ void ConveyorLogic::setup(robotik::RoboticCell& p_cell,
         }
     }
     for (std::unique_ptr<robotik::RobotRuntime> const& runtime :
-         p_cell.runtimes())
+         p_mission.cell().runtimes())
     {
-        addArmSkills(p_cell, runtime->robot());
+        addArmSkills(p_mission, runtime->robot());
     }
-    addPlanning(p_cell);
+    addPlanning(p_mission);
 }
 
-void ConveyorLogic::addArmSkills(robotik::RoboticCell& p_cell,
+void ConveyorLogic::addArmSkills(robotik::Mission& p_mission,
                                  robotik::Robot const& p_robot)
 {
     robotik::ResourceManager const& resources = p_robot.getResources();
@@ -121,7 +121,7 @@ void ConveyorLogic::addArmSkills(robotik::RoboticCell& p_cell,
     // "left.Hover(p1)": one family per robot, named after its id.
     std::string const& id = p_robot.getId();
     std::string const scope = id + ".";
-    robotik::SkillScheduler& skills = p_cell.skills();
+    robotik::SkillScheduler& skills = p_mission.skills();
     skills.add<ReleaseSkill>(describe(scope + "Release", id, cup));
     for (std::string const& part : m_parts)
     {
@@ -131,7 +131,7 @@ void ConveyorLogic::addArmSkills(robotik::RoboticCell& p_cell,
         skills.add<HoverSkill>(describe(scope + "Reach(" + part + ")", id, arm),
                                part,
                                robotik::Length(CONTACT));
-        robotik::SkillDescription grasp =
+        robotik::SkillSpec grasp =
             describe(scope + "Grasp(" + part + ")", id, cup);
         grasp.wait = false;
         skills.add<GraspSkill>(std::move(grasp), part);
@@ -199,13 +199,13 @@ static robotik::Truth resting(robotik::RobotContext const& p_context,
     return robotik::truth(onFootprint(*part, *place));
 }
 
-void ConveyorLogic::addPlanning(robotik::RoboticCell& p_cell)
+void ConveyorLogic::addPlanning(robotik::Mission& p_mission)
 {
     using robotik::Args;
     using robotik::RobotContext;
     using robotik::Truth;
 
-    robotik::PlanningDomain& domain = p_cell.planning();
+    robotik::PlanningDomain& domain = p_mission.planning();
 
     // --- State, on the shared beliefs and what each arm measures -----------
     domain.observe("free",
@@ -258,7 +258,7 @@ void ConveyorLogic::addPlanning(robotik::RoboticCell& p_cell)
     domain.bind("place", { "{0}.Over({2})", "{0}.Release", "{0}.Ready({3})" });
 }
 
-void ConveyorLogic::reset(robotik::RoboticCell& /*p_cell*/,
+void ConveyorLogic::reset(robotik::Mission& /*p_mission*/,
                           robotik::Seed /*p_seed*/)
 {
     m_conveyor.reset();
@@ -271,11 +271,11 @@ void ConveyorLogic::simulate(robotik::RoboticCell& p_cell,
     m_conveyor.simulate(p_cell, p_dt);
 }
 
-void ConveyorLogic::observe(robotik::RoboticCell const& p_cell,
+void ConveyorLogic::observe(robotik::Mission const& p_mission,
                             robotik::Seconds p_dt)
 {
     // Both arms busy: a skill of each robot is running.
-    robotik::SkillScheduler const& skills = p_cell.skills();
+    robotik::SkillScheduler const& skills = p_mission.skills();
     std::vector<std::string> busy;
     for (robotik::SkillId id = 0; id < skills.size(); ++id)
     {
@@ -287,13 +287,13 @@ void ConveyorLogic::observe(robotik::RoboticCell const& p_cell,
             busy.push_back(robot);
         }
     }
-    if (busy.size() >= 2U && !p_cell.controllerStopped())
+    if (busy.size() >= 2U && !p_mission.controllerStopped())
     {
         m_overlap += p_dt.value();
     }
 }
 
-void ConveyorLogic::measure(robotik::RoboticCell const& /*p_cell*/,
+void ConveyorLogic::measure(robotik::Mission const& /*p_mission*/,
                             robotik::Metrics& p_metrics) const
 {
     p_metrics.set("dual_arm.overlap", m_overlap);

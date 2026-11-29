@@ -10,7 +10,7 @@
 #include "DiffDrive.hpp"
 #include "Track.hpp"
 
-#include "RobotIK/Task/Perception/Localization.hpp"
+#include "RobotIK/Autonomy/Perception/Localization.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 
 #include <array>

@@ -210,7 +210,7 @@ void PluginSession::attach(Simulation* p_simulation)
     m_check_link = ScopedConnection<std::size_t, bool>(
         p_simulation->assertionChanged,
         [this](std::size_t p_index, bool p_green) { m_pending_checks.emplace_back(p_index, p_green); });
-    SkillScheduler& skills = p_simulation->cell().skills();
+    SkillScheduler& skills = p_simulation->mission().skills();
     m_skill_link = ScopedConnection<SkillId, SkillState>(
         skills.changed,
         [this, &skills](SkillId p_id, SkillState p_state)

@@ -81,18 +81,18 @@ A tick that fails returns `fail(code, words)`. The code is a short name chosen b
 
 The scheduler clears the failure when a new run starts. A run that loses a resource has no failure code: `reason` and the resource say it (`FAILED (resource lost: arm)`).
 
-The includes are `RobotIK/Task/Skills/MotionSkills.hpp`, `RobotIK/Task/Perception/WorldModel.hpp` and `RobotIK/Task/RobotContext.hpp`.
+The includes are `RobotIK/Autonomy/Skills/MotionSkills.hpp`, `RobotIK/Autonomy/Perception/WorldModel.hpp` and `RobotIK/Autonomy/RobotContext.hpp`.
 
 ## 📝 2. Register it with its resource
 
 In the `setup` of your scenario logic, add the skill with the resource that it moves, and the name of the object:
 
 ```cpp
-void setup(robotik::RoboticCell& p_cell, robotik::SceneView* /*p_view*/) override
+void setup(robotik::Mission& p_mission, robotik::SceneView* /*p_view*/) override
 {
-    p_cell.skills().add<TouchSkill>(
+    p_mission.skills().add<TouchSkill>(
         { .name = "Touch",
-          .resources = { p_cell.robot().getResources().require("arm") } },
+          .resources = { p_mission.cell().robot().getResources().require("arm") } },
         "red_cube");
 }
 ```

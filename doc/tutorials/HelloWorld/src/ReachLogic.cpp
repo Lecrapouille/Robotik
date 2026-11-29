@@ -7,7 +7,7 @@
 
 #include "ReachLogic.hpp"
 
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 #include <cmath>
 #include <optional>
@@ -21,9 +21,9 @@ static double distance(robotik::Pose const& p_from, robotik::Pose const& p_to)
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-void ReachLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed /*p_seed*/)
+void ReachLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 {
-    robotik::Robot& robot = p_cell.robot();
+    robotik::Robot& robot = p_mission.cell().robot();
 
     // The tool frame is "tcp" when a tool is mounted, "tool0" otherwise.
     robotik::Pose const start = robot.requireFramePose(robot.getTool());
@@ -50,7 +50,7 @@ void ReachLogic::act(robotik::RobotContext& p_context,
     m_error = distance(robot.requireFramePose(robot.getTool()), m_target);
 }
 
-void ReachLogic::measure(robotik::RoboticCell const& /*p_cell*/,
+void ReachLogic::measure(robotik::Mission const& /*p_mission*/,
                          robotik::Metrics& p_metrics) const
 {
     p_metrics.set("reach.error", m_error);

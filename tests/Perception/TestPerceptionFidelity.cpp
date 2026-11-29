@@ -48,12 +48,12 @@ TEST(PerceptionFidelity, LegacyOracleKeyStillWorks)
     robotik::Scenario const always = pickAndPlace(
         "doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml",
         { { "scenario.perception.oracle", "always" } });
-    EXPECT_EQ(always.perception.fidelity, robotik::PerceptionFidelity::Truth);
+    EXPECT_EQ(always.mission.perception.fidelity, robotik::PerceptionFidelity::Truth);
     robotik::Scenario const blind = pickAndPlace(
         "doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml",
         { { "scenario.perception.oracle", "when_blind" } });
-    EXPECT_EQ(blind.perception.fidelity, robotik::PerceptionFidelity::Sensed);
-    EXPECT_EQ(blind.perception.blind, robotik::PerceptionFidelity::Truth);
+    EXPECT_EQ(blind.mission.perception.fidelity, robotik::PerceptionFidelity::Sensed);
+    EXPECT_EQ(blind.mission.perception.blind, robotik::PerceptionFidelity::Truth);
 }
 
 // ----------------------------------------------------------------------------
@@ -68,13 +68,13 @@ TEST(PerceptionFidelity, EachObjectSaysWhereItsBeliefComesFrom)
               { "scenario.perception.overrides.box", "sensed" } }),
         &logic));
     robotik::Simulation& simulation = opened.simulation();
-    EXPECT_EQ(simulation.cell().perceptionOf("red_cube"), robotik::PerceptionFidelity::Truth);
-    EXPECT_EQ(simulation.cell().perceptionOf("box"), robotik::PerceptionFidelity::Sensed);
+    EXPECT_EQ(simulation.mission().perceptionOf("red_cube"), robotik::PerceptionFidelity::Truth);
+    EXPECT_EQ(simulation.mission().perceptionOf("box"), robotik::PerceptionFidelity::Sensed);
     simulation.step(robotik::Seconds(0.01));
-    robotik::WorldObject const* cube = simulation.cell().worldModel().find("red_cube");
+    robotik::WorldObject const* cube = simulation.mission().worldModel().find("red_cube");
     ASSERT_NE(cube, nullptr);
     EXPECT_EQ(cube->source, robotik::BeliefSource::Truth);
-    EXPECT_EQ(simulation.cell().worldModel().find("box")->source, robotik::BeliefSource::Prior);
+    EXPECT_EQ(simulation.mission().worldModel().find("box")->source, robotik::BeliefSource::Prior);
 
     // The report says it: a mocked perception is never hidden.
     runFor(simulation, 1.0);
@@ -100,7 +100,7 @@ TEST(PerceptionFidelity, NoisyTruthCanMissAnObject)
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    EXPECT_FALSE(observed(*simulation.cell().worldModel().find("red_cube")));
+    EXPECT_FALSE(observed(*simulation.mission().worldModel().find("red_cube")));
 }
 
 // ----------------------------------------------------------------------------
@@ -118,7 +118,7 @@ TEST(PerceptionFidelity, ObservedEffectsNeedAFreshObservation)
                 { { "scenario.controller.planner.verify", "observed" } }),
             nullptr,
             &logic);
-        ASSERT_TRUE(simulation.cell().planner()->spec().observed);
+        ASSERT_TRUE(simulation.mission().planner()->spec().observed);
         runFor(simulation, 60.0);
         EXPECT_EQ(simulation.outcome(), robotik::Simulation::Outcome::ControllerSucceeded);
     }

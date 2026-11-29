@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Headers in `RobotIK/Task/Learning/`. See [Build reinforcement learning environments](../../guides/reinforcement-learning.md).
+Headers in `RobotIK/Mission/Learning/`. See [Build reinforcement learning environments](../../guides/reinforcement-learning.md).
 
 | Class | Role |
 |-------|------|
@@ -11,4 +11,4 @@ Headers in `RobotIK/Task/Learning/`. See [Build reinforcement learning environme
 | `SimulationEnvironment` | A cell description (a scenario is one) + `ObservationBuilder` + `ActionAdapter` + `RewardEvaluator` |
 | `EnvironmentPool` | N environments on threads, derived seeds |
 | `EpisodeLog` | JSON log of the episodes |
-| `Agent` (`RobotIK/Task/Agents/Agent.hpp`) | `Action update(Observation const&, Seconds)`: any brain |
+| `Agent` (`RobotIK/Autonomy/Agents/Agent.hpp`) | `Action update(Observation const&, Seconds)`: any brain |

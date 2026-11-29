@@ -38,7 +38,7 @@
 
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Task/Condition.hpp"
+#include "RobotIK/Common/Condition.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -193,9 +193,9 @@ using ConditionProbe = std::function<Evaluation(std::size_t)>;
 /// robotik::AssertionEngine engine(scenario.assertions);
 /// std::vector<robotik::Condition> compiled;
 /// for (std::string const& text : engine.conditions())
-///     compiled.push_back(cell.compile(text).take());
+///     compiled.push_back(mission.compile(text).take());
 /// auto probe = [&](std::size_t p_condition) {
-///     return robotik::evaluate(compiled[p_condition], cell.metrics());
+///     return robotik::evaluate(compiled[p_condition], mission.metrics());
 /// };
 /// while (running && !engine.stopRequested())
 ///     engine.update(now, probe);

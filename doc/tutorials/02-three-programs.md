@@ -1,47 +1,50 @@
-# 🧅 Three programs, one per layer
+# 🧅 Four programs, one per layer
 
 [⏫ Tutorials](README.md)
 
-Before you write a plugin, you want to know how much code RobotIK asks for, and what it does for you. RobotIK has three layers, and each layer works without the layers above it. In this tutorial you read and run three small programs, one per layer:
+Before you write a plugin, you want to know how much code RobotIK asks for, and what it does for you. RobotIK is cut in layers, and each layer works without the layers above it. Four of them give a program its entry point. In this tutorial you read and run four small programs, one per layer:
 
 1. With the Robot layer, you move one joint of an arm.
-2. With the Task layer, you run a skill on a robot and a cube.
-3. With the Package layer, you load a scenario file, and RobotIK judges the run.
+2. With the Cell layer, you move an arm and drop a cube in one physics.
+3. With the Mission layer, you run a skill on a robot and a cube.
+4. With the Package layer, you load a scenario file, and RobotIK judges the run.
 
 Each program uses the layer below it. At the end, you know which layer fits your project.
 
 | Layer | Use it when you want to… | It manages |
 | ----- | ------------------------ | ---------- |
 | Robot | command one robot from your own loop | the robot model, its joints, its devices, the physics |
-| Task | make robots do a job | the robotic cell, the skills, the behavior trees, the plans |
+| Cell | move robots and objects in one physics, without a job | the robots, the objects, the shared physics, the true state |
+| Mission | make robots do a job | the skills, the behavior trees, the plans, the beliefs |
 | Package | describe and judge a mission in files | the scenario files, the assertions, the run report |
 
-A robotic cell (cell) is the robots and the objects that share a world. A skill is one behaviour of the robot, for example "move a joint to an angle". The [glossary](../reference/glossary.md) defines the other words. If robots are new to you, read [Robotics in ten minutes](../concepts/01-robotics-in-ten-minutes.md) first.
+The other layers have no entry point of their own. Autonomy (the skills, the beliefs, the planner) runs inside a mission. Hal and Backends are for the people who connect a new physics engine or a real robot ([Architecture](../concepts/architecture/README.md#-the-layers)).
 
-## ▶ Run the three programs
+A robotic cell (cell) is the robots and the objects that share a world. A mission is the job that the robots of a cell do. A skill is one behaviour of the robot, for example "move a joint to an angle". The [glossary](../reference/glossary.md) defines the other words. If robots are new to you, read [Robotics in ten minutes](../concepts/01-robotics-in-ten-minutes.md) first.
 
-The three programs are tests of RobotIK: the project compiles and runs them at each `make check`, so they stay correct. Build RobotIK and its tests as [Getting started](01-getting-started.md#-build) shows. Then run this command from the root of the repository:
+## ▶ Run the four programs
+
+The four programs are tests of RobotIK: the project compiles and runs them at each `make check`, so they stay correct. Build RobotIK and its tests as [Getting started](01-getting-started.md#-build) shows. Then run this command from the root of the repository:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-tests --gtest_filter='OpenRobot.MovesAJointInAFewLines:LayerExamples.TaskRunsOneSkill:LayerExamples.PackageScenarioFile'
+./build/linux-gcc-debug/bin/RobotIK-tests --gtest_filter='StandaloneRobot.MovesAJointInAFewLines:StandaloneCell.RobotsAndObjectsMoveWithoutAJob:LayerExamples.TaskRunsOneSkill:LayerExamples.PackageScenarioFile'
 ```
 
 The last lines of the output are:
 
 ```text
-[==========] 3 tests from 2 test suites ran. (126 ms total)
-[  PASSED  ] 3 tests.
+[==========] 4 tests from 3 test suites ran. (227 ms total)
+[  PASSED  ] 4 tests.
 ```
 
-No window opens: the three programs run without a display. Each test reads the joint positions or the state of the world to know what happened.
+No window opens: the four programs run without a display. Each test reads the joint positions or the state of the world to know what happened.
 
-The code below comes from [TestStandaloneRobot.cpp](../../tests/Robot/TestStandaloneRobot.cpp) and [TestLayerExamples.cpp](../../tests/Examples/TestLayerExamples.cpp). Open these files to see the includes. Three names come from the tests and not from RobotIK:
+The code below comes from [TestStandaloneRobot.cpp](../../tests/Robot/TestStandaloneRobot.cpp), [TestStandaloneCell.cpp](../../tests/Cell/TestStandaloneCell.cpp) and [TestLayerExamples.cpp](../../tests/Examples/TestLayerExamples.cpp). Open these files to see the includes. Three names come from the tests and not from RobotIK:
 
 - `repoFile` makes a path from the root of the repository.
-- `ASSERT_TRUE` stops the test if a file does not load.
 - `EXPECT_EQ` and `EXPECT_NEAR` compare a result with the expected value.
 
-A function that loads a file returns a `Result`. If the load fails, `.error()` tells what went wrong. In your program, test the `Result` before you call `.value()`.
+A function that loads a file returns a `Result`: the value, or a message that tells what went wrong. A test takes the value with `robotik::require(result)`: if the load fails, it throws the message and GoogleTest shows it. In a function that returns a `Result`, pass the message on with `ROBOTIK_TRY_LET` instead. [Errors](../reference/api/result.md) explains the two forms.
 
 ## 🦾 1. Move a joint: the Robot layer
 
@@ -51,18 +54,18 @@ The first program has one robot, no object and no controller. A [URDF](../refere
 
 ```cpp
 // Load the robot model, its world and its physics.
-auto arm = robotik::StandaloneRobot::open(repoFile("data/packs/robotik.robots/robot_6axis.urdf").string());
-ASSERT_TRUE(arm) << arm.error();
+robotik::StandaloneRobot arm = robotik::require(
+    robotik::StandaloneRobot::open(repoFile("data/packs/robotik.robots/robot_6axis.urdf").string()));
 
 // Find joint2 and set its target to 0.3 radians.
-robotik::JointSet& joints = arm.value().robot().getJoints();
+robotik::JointSet& joints = arm.robot().getJoints();
 robotik::Revolute const joint = joints.requireRevolute("joint2");
 joints.moveTo(joint, robotik::Radians(0.3));
 
 // Simulate four seconds, then check the measured angle.
 for (int i = 0; i < 400; ++i)
 {
-    arm.value().runtime().step(robotik::Seconds(0.01));
+    arm.runtime().step(robotik::Seconds(0.01));
 }
 EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
 ```
@@ -73,58 +76,83 @@ EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
 
 Use this layer if your program already has its own control loop. You decide when to send a command, when to step, and what to read.
 
-## 🔧 2. Run a skill: the Task layer
+## 🏭 2. Robots and objects in one physics: the Cell layer
 
-![Task layer: register Raise, then run the cell until the skill succeeds or the time limit is reached.](images/task-skill-run.svg)
+The second program puts the arm and a cube in one world. The cube is a free body 1 m above the floor, and the physics is `rigid`: MuJoCo moves the arm and the cube together. There is no skill and no controller: the program commands the joint itself, as in the first program.
 
-The second program describes a robot and a cube in C++. An `EntitySpec` is the data of one item of the world. `RoboticCellDescription` collects the items. At this point, nothing is built.
+```cpp
+robotik::StandaloneCell opened =
+    robotik::require(robotik::StandaloneCell::open(armAndCube()));
+robotik::RoboticCell& cell = opened.cell();
+robotik::JointSet& joints = cell.robot().getJoints();
+robotik::Revolute const joint = joints.requireRevolute("joint2");
+joints.moveTo(joint, 0.3_rad);
+for (int i = 0; i < 300; ++i)
+{
+    opened.step(0.01_s);
+}
+// The physics moved the arm and dropped the cube; no skill ran.
+EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
+EXPECT_LT(cell.requirePose("cube").position.z, 0.1);
+```
+
+`armAndCube()` returns a `CellDesc`: the description of what exists. The next program shows how to write one. `StandaloneCell::open` builds the world, the robots, the cube and the physics, then starts the first episode.
+
+`cell.requirePose("cube")` reads the true pose of the cube. A program, a test or a reward may read it. A skill never does: it reads beliefs, in the Mission layer.
+
+Use this layer if your program has its own control loop and needs objects, a floor or several robots in the same physics.
+
+## 🔧 3. Run a skill: the Mission layer
+
+![Mission layer: register Raise, then run the mission until the skill succeeds or the time limit is reached.](images/task-skill-run.svg)
+
+The third program describes a robot and a cube in C++. An `EntityDesc` is the data of one item of the world. `CellDesc` collects the items: it describes what exists. What the robots must do (a behavior tree, faults) would go in a `MissionSpec`; this program needs none. At this point, nothing is built.
 
 ```cpp
 // Define a 6-axis robot arm
-robotik::EntitySpec arm;
+robotik::EntityDesc arm;
 arm.id = "arm";
-arm.type = robotik::EntitySpec::Type::Robot;
+arm.type = robotik::EntityDesc::Type::Robot;
 arm.model = repoFile("data/packs/robotik.robots/robot_6axis.urdf");
 
 // Define a 4 cm cube
-robotik::EntitySpec cube;
+robotik::EntityDesc cube;
 cube.id = "cube";
-cube.shape = robotik::ShapeSpec{};
+cube.shape = robotik::ShapeDesc{};
 cube.pose.position = robotik::Vector3(0.4, 0.2, 0.02);
 
 // Put the arm and the cube in the same world.
-robotik::RoboticCellDescription description;
-description.world.entities = { arm, cube };
+robotik::CellDesc description;
+description.entities = { arm, cube };
 ```
 
-The `id` is the name of the item in the world. The default `ShapeSpec` is a cube with sides of 4 cm. Positions are in metres, with z up: the centre of the cube is 2 cm above the floor, so the cube sits on the floor.
+The `id` is the name of the item in the world. The default `ShapeDesc` is a cube with sides of 4 cm. Positions are in metres, with z up: the centre of the cube is 2 cm above the floor, so the cube sits on the floor.
 
-Then the program opens the cell, adds a skill and runs it:
+Then the program opens a mission on this world, adds a skill and runs it:
 
 ```cpp
 // Build the cell from its description.
-auto opened = robotik::StandaloneCell::open(std::move(description));
-ASSERT_TRUE(opened) << opened.error();
-robotik::RoboticCell& cell = opened.value().cell();
+robotik::StandaloneMission opened = robotik::require(robotik::StandaloneMission::open(std::move(description)));
+robotik::Mission& mission = opened.mission();
 
 // Register Raise and run it with a ten-second limit.
-auto const raise = cell.skills().add<robotik::MoveJointSkill>({ .name = "Raise" }, "joint2", 0.5);
-EXPECT_EQ(cell.run(raise, robotik::Seconds(10.0)), robotik::SkillState::Succeeded);
+auto const raise = mission.skills().add<robotik::MoveJointSkill>({ .name = "Raise" }, "joint2", 0.5);
+EXPECT_EQ(mission.run(raise, robotik::Seconds(10.0)), robotik::SkillState::Succeeded);
 ```
 
-`StandaloneCell::open` builds the world and its physics, without a window. The cell belongs to `opened`: keep `opened` alive while you use `cell`.
+`StandaloneMission::open` builds the world and its physics, without a window. The mission belongs to `opened`: keep `opened` alive while you use `mission`.
 
-`add<MoveJointSkill>` registers a skill named `Raise` that moves `joint2` to 0.5 radians. The skill does not start yet. `run` asks the scheduler to start it, then steps the cell until the skill ends. The skill succeeds when the measured position of the joint reaches its target.
+`add<MoveJointSkill>` registers a skill named `Raise` that moves `joint2` to 0.5 radians. The skill does not start yet. `run` asks the scheduler to start it, then steps the mission until the skill ends. The skill succeeds when the measured position of the joint reaches its target.
 
 The ten seconds are a limit of simulated time. If the skill has not ended at the limit, `run` returns `Waiting` or `Running`. Test the returned state before the next step of your program.
 
 Use this layer without a controller if your C++ code chooses the next skill. A behavior tree or a plan uses the same scheduler to run its skills.
 
-A cell can also receive a goal instead of a skill, with `cell.achieve(goal)`: a planner then chooses the skills. [A planned pick and place](08-a-planned-pick-and-place.md) shows it.
+A mission can also receive a goal instead of a skill, with `mission.achieve(goal)`: a planner then chooses the skills. [A planned pick and place](08-a-planned-pick-and-place.md) shows it.
 
-## 📦 3. Load a scenario: the Package layer
+## 📦 4. Load a scenario: the Package layer
 
-In the first two programs, C++ code builds the world and tells what a success is. A scenario file tells the same in YAML: the world, the time limit, and the assertions that must hold. Here is [hello.scenario.yaml](../../doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml):
+In the first three programs, C++ code builds the world and tells what a success is. A scenario file tells the same in YAML: the world, the time limit, and the assertions that must hold. Here is [hello.scenario.yaml](../../doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml):
 
 ![Package layer: scenario files and scenario logic feed the simulation; assertions determine whether the run passes.](images/package-scenario-verdict.svg)
 
@@ -145,14 +173,13 @@ scenario:
 The test also has a small scenario logic, `HelloLogic`. It counts the steps, publishes the count as the metric `hello.ticks`, and tells success after two seconds of simulated time. The program loads the file and steps the simulation until the run ends:
 
 ```cpp
-auto scenario = robotik::loadScenario(
-    repoFile("doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml"), testAssets());
-ASSERT_TRUE(scenario) << scenario.error();
+robotik::Scenario scenario = robotik::require(robotik::loadScenario(
+    repoFile("doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml"), testAssets()));
 
 HelloLogic logic;
-auto opened = robotik::StandaloneSimulation::open(scenario.take(), &logic);
-ASSERT_TRUE(opened) << opened.error();
-robotik::Simulation& simulation = opened.value().simulation();
+robotik::StandaloneSimulation opened =
+    robotik::require(robotik::StandaloneSimulation::open(std::move(scenario), &logic));
+robotik::Simulation& simulation = opened.simulation();
 while (!simulation.finished())
 {
     simulation.step(robotik::Seconds(0.01));
@@ -162,11 +189,11 @@ EXPECT_TRUE(simulation.passed());
 EXPECT_EQ(simulation.outcome(), robotik::Simulation::Outcome::ControllerSucceeded);
 ```
 
-`testAssets()` tells where the robot models are. `scenario.take()` moves the description of the cell into the simulation. `StandaloneSimulation::open` builds the simulation and its world, without a window: nothing is drawn. A world that cannot be built, or an assertion that does not compile, is a message in `opened.error()`. Keep `opened` and `logic` alive as long as you use `simulation`. With a file path instead of a `Scenario`, `open` loads the file itself.
+`testAssets()` tells where the robot models are. `std::move(scenario)` moves the descriptions of the cell and of the mission into the simulation. `StandaloneSimulation::open` builds the simulation and its world, without a window: nothing is drawn. A world that cannot be built, or an assertion that does not compile, is a message, thrown by `require`. Keep `opened` and `logic` alive as long as you use `simulation`. With a file path instead of a `Scenario`, `open` loads the file itself.
 
-Each `step` steps the cell and evaluates the assertions. `outcome()` tells why the run ended. `passed()` tells if all the assertions hold. The two are different: a controller can succeed and an assertion can still fail.
+Each `step` steps the mission and evaluates the assertions. `outcome()` tells why the run ended. `passed()` tells if all the assertions hold. The two are different: a controller can succeed and an assertion can still fail.
 
-The C++ code publishes a number, and the YAML file says what a good number is. To change `(> hello.ticks 100)`, you edit the file and you do not compile again. The Package layer reads the files and judges the run. The Task layer below it still runs the cell and its skills.
+The C++ code publishes a number, and the YAML file says what a good number is. To change `(> hello.ticks 100)`, you edit the file and you do not compile again. The Package layer reads the files and judges the run. The Mission layer below it still runs the mission and its skills.
 
 The simulator and RobotIK-Headless step the simulation for you. They load your scenario logic and your files from a plugin: [Your first plugin](04-your-first-plugin.md) shows how.
 
@@ -175,10 +202,11 @@ The simulator and RobotIK-Headless step the simulation for you. They load your s
 | Your project | Layer | You write |
 |--------------|-------|-----------|
 | A program that already has its own control loop, for one robot | Robot | the loop: commands, steps, measures |
-| A C++ program that chooses the skills of a robot cell | Task | the cell description, the skills, the order |
+| The same, with objects, a floor or several robots in one physics | Cell | the loop and the description of the world |
+| A C++ program that chooses the skills of a robot cell | Mission | the cell and mission descriptions, the skills, the order |
 | A mission to test in CI, to show in the simulator, or to use for learning | Package | a plugin: YAML files and a scenario logic |
 
-Most projects use the Package layer, because the hosts (the simulator and RobotIK-Headless) then do the loop, the window and the report for you. The next tutorials use it. The two other layers stay available inside a plugin: a scenario logic commands the joints of the Robot layer, and registers skills on the scheduler of the Task layer.
+Most projects use the Package layer, because the hosts (the simulator and RobotIK-Headless) then do the loop, the window and the report for you. The next tutorials use it. The other layers stay available inside a plugin: a scenario logic commands the joints of the Robot layer, and registers skills on the scheduler of the Mission layer.
 
 ## 🔗 Next
 

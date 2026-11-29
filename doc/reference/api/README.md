@@ -2,36 +2,41 @@
 
 [⏫ Reference](../README.md)
 
-The classes a plugin author uses, one page per group. For each class: the header, what it is for, how it fits with the others (diagrams), and only the methods you use most. Every public method, with its contract, is in the Doxygen pages: run `make doc`, then open `doc/doxygen/html/index.html`. The comments of the headers are the same text.
+Each page groups related classes used in plugins. It lists their headers, explains how the classes work together, and describes the most frequently used methods.
 
-Conventions in the code:
+For the full API reference, including method contracts, run `make doc` from the repository root. Then open `doc/doxygen/html/index.html` in a browser. Doxygen generates this reference from the comments in the headers.
 
-- namespace `robotik`; units from `RobotIK/Common/Math.hpp` (`Seconds`, `Radians`, …), the same types as Compages (`compages::si`);
-- headers are in three layers (see [Architecture](../../concepts/architecture/README.md) and the [glossary](../glossary.md)): `RobotIK/Robot/` (one robot), `RobotIK/Task/` (a job in C++), `RobotIK/Package/` (files and plugins), plus `RobotIK/Common/`;
-- reading a file returns a `Result` (`if (!r) … r.error()`, then `r.value()` or `r.take()`); a mistake in the code throws;
-- parameters start with `p_`, members with `m_`;
-- SI units everywhere: metres, radians, seconds, newtons;
-- z up, like URDF.
+The code uses these conventions:
+
+- The namespace is `robotik`.
+- Headers belong to layers: `RobotIK/Robot/` (one robot), `RobotIK/Cell/` (robots and objects in one physics), `RobotIK/Autonomy/` (skills, beliefs, planner), `RobotIK/Mission/` (a job in C++), and `RobotIK/Package/` (files and plugins). Below the robot, `RobotIK/Hal/` and `RobotIK/Backends/` connect the physics or the hardware. Shared types are in `RobotIK/Common/`. See [Architecture](../../concepts/architecture/README.md) and the [glossary](../glossary.md).
+- File readers return a `Result`. Propagate errors with `ROBOTIK_TRY`, `ROBOTIK_TRY_ASSIGN` or `ROBOTIK_TRY_LET`. Programming errors throw exceptions. See [Errors](result.md).
+- Parameter names start with `p_`; member names start with `m_`.
+- Physical quantities use SI units: metres, radians, seconds, newtons. Their types, such as `Seconds` and `Radians`, come from `RobotIK/Common/Math.hpp` and match those in Compages (`compages::si`).
+- The z-axis points up, as in URDF.
 
 | I want to… | Use | Page |
 |------------|-----|------|
-| Write the entry point of my plugin | `Plugin`, `Host`, `Canvas` | [Plugin API](plugin.md) |
+| Write a plugin entry point | `Plugin`, `Host`, `Canvas` | [Plugin API](plugin.md) |
 | Add behaviour to a simulation | `ScenarioLogic` | [`ScenarioLogic`](scenario-logic.md) |
-| Read the world, the time, the truth | `RoboticCell` (and `Simulation` for the verdict) | [`RoboticCell`, `Simulation`, `StandaloneCell`, `StandaloneSimulation`](robotic-cell.md) |
-| Run a scenario of a plugin without a window, in a few lines | `StandaloneSimulation::openPlugin` | [`StandaloneSimulation`](robotic-cell.md#-standalonesimulation) |
-| Know which robot class to use: what a skill sees, what runs the robot, a robot alone | `Robot`, `RobotRuntime`, `StandaloneRobot` | [The robot](robot.md#-three-classes-one-robot) |
-| Read the joints and sensors, compute the kinematics, from a skill | `Robot` | [The robot](robot.md#-robot-the-methods-you-use-most) |
-| Step a robot, plug a backend, read the truth, write a driver | `RobotRuntime`, `RobotBackend`, `PhysicsWorld` | [The robot](robot.md#-robotruntime-the-methods-you-use-most) |
-| Get one robot in one call, without a cell | `StandaloneRobot::open` | [The robot](robot.md#-get-a-robot-in-one-call) |
-| Command joints, give a posture | `JointSet`, `JointPosture` | [Joints](joints.md) |
-| Jog the robot, save and replay positions | `TeachPendant` | [`TeachPendant`](teach-pendant.md) |
-| Use the gripper, a motor | actuators | [Actuators](actuators.md) |
-| Write a skill, run, cancel, inspect skills | `Skill`, `RobotContext`, `SkillScheduler` | [Skills](skills.md) |
-| Reserve parts of the robot, inject faults | `ResourceManager`, `FaultInjector` | [Resources and faults](resources.md) |
-| Process images, update beliefs | `Detector`, `PerceptionPipeline`, `WorldModel` | [Perception and beliefs](perception.md) |
-| Publish numbers for assertions | `Metrics` | [Metrics](metrics.md) |
+| Run a job: skills, controller, beliefs | `Mission` | [`Mission`](robotic-cell.md#-mission-what-the-robots-do) |
+| Read the world state, simulation time, and ground truth | `RoboticCell` (and `Simulation` for the verdict) | [`RoboticCell`](robotic-cell.md#-roboticcell-what-exists) |
+| Run a plugin scenario without a window | `StandaloneSimulation::openPlugin` | [`StandaloneSimulation`](robotic-cell.md#-standalonesimulation) |
+| Choose between the robot API, its runtime, and a standalone robot | `Robot`, `RobotRuntime`, `StandaloneRobot` | [The robot](robot.md#-three-classes-one-robot) |
+| Read joints and sensors or compute kinematics from a skill | `Robot` | [The robot](robot.md#-robot-the-methods-you-use-most) |
+| Step a robot, connect a backend, read ground truth, or write a driver | `RobotRuntime`, `RobotBackend`, `PhysicsWorld` | [The robot](robot.md#-robotruntime-the-methods-you-use-most) |
+| Create a robot without a cell | `StandaloneRobot::open` | [The robot](robot.md#-get-a-robot-in-one-call) |
+| Create robots and objects in one physics, without a job | `StandaloneCell::open` | [`RoboticCell`](robotic-cell.md#-standalonecell-standalonemission-standalonesimulation-and-standalonerobot) |
+| Command joints or set a posture | `JointSet`, `JointPosture` | [Joints](joints.md) |
+| Jog the robot, save positions, replay a trajectory | `TeachPendant`, `TrajectoryPlayer` | [`TeachPendant` and `TrajectoryPlayer`](teach-pendant.md) |
+| Control a gripper or motor | actuators | [Actuators](actuators.md) |
+| Write, run, cancel, or inspect skills | `Skill`, `RobotContext`, `SkillScheduler` | [Skills](skills.md) |
+| Reserve robot resources or inject faults | `ResourceManager`, `FaultInjector` | [Resources and faults](resources.md) |
+| Process images or update beliefs | `Detector`, `PerceptionPipeline`, `WorldModel` | [Perception and beliefs](perception.md) |
+| Publish metrics for assertions | `Metrics` | [Metrics](metrics.md) |
 | Find a 3D model | `AssetResolver` | [Assets](assets.md) |
-| Make an RL environment | `Environment`, `SimulationEnvironment` | [Learning](learning.md) |
-| Load a scenario, an experiment, a trajectory in C++ | `loadScenario`, `Experiment` | [Scenario objects](scenario-objects.md) |
+| Create an RL environment | `Environment`, `SimulationEnvironment` | [Learning](learning.md) |
+| Report or propagate an error, or throw an exception | `Result`, `ROBOTIK_TRY`, `ROBOTIK_TRY_ASSIGN`, `ROBOTIK_TRY_LET`, `require` | [Errors](result.md) |
+| Load a scenario, experiment, or trajectory in C++ | `loadScenario`, `Experiment` | [Scenario objects](scenario-objects.md) |
 
-One umbrella header includes everything: `#include "RobotIK/RobotIK.hpp"`.
+To include the full public API, use `#include "RobotIK/RobotIK.hpp"`.

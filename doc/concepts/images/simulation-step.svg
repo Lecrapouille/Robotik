@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">One simulation step</title>
-<desc id="desc">Simulation::step steps the RoboticCell, then decides if the run ends, then updates the assertions. RoboticCell::step updates the faults, ticks the controller, updates the scheduler, steps every robot session, updates the grasps, the perception, the ground truth, then calls the scenario logic.</desc>
+<desc id="desc">Simulation::step steps the Mission, then decides if the run ends, then updates the assertions. Mission::step updates the faults, ticks the controller, updates the scheduler, then steps its RoboticCell (every robot, the physics, the bodies, the sensors and their perception, the grasps, the contacts), writes the truth beliefs, moves the story, then calls the scenario logic.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
 <style>
 text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
@@ -23,7 +23,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <rect width="900" height="640" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Simulation::step(dt), in this order</text>
 <rect x="32" y="64" width="836" height="420" rx="10" class="box"/>
-<text x="48" y="94">RoboticCell::step(dt)</text>
+<text x="48" y="94">Mission::step(dt)</text>
 <rect x="56" y="108" width="788" height="40" rx="10" class="box"/>
 <text x="72" y="134">FaultInjector::update</text>
 <text x="450" y="134" class="small">faults on / off: resources available or not</text>
@@ -34,17 +34,17 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="72" y="226">SkillScheduler::update</text>
 <text x="450" y="226" class="small">admit, preempt, tick the skills</text>
 <rect x="56" y="246" width="788" height="40" rx="10" class="box"/>
-<text x="72" y="272">RobotRuntime prepare / advance / sense</text>
-<text x="450" y="272" class="small">every robot: actuators, one physics step, sensors</text>
+<text x="72" y="272">RoboticCell::step</text>
+<text x="450" y="272" class="small">robots, physics, bodies, sensors → beliefs</text>
 <rect x="56" y="292" width="788" height="40" rx="10" class="box"/>
-<text x="72" y="318">GraspModel::update</text>
-<text x="450" y="318" class="small">what the grippers hold</text>
+<text x="72" y="318">  then, in the cell</text>
+<text x="450" y="318" class="small">grasps (what the grippers hold), contacts</text>
 <rect x="56" y="338" width="788" height="40" rx="10" class="box"/>
-<text x="72" y="364">observe()</text>
-<text x="450" y="364" class="small">perception → WorldModel (or the truth: fidelity)</text>
+<text x="72" y="364">truth beliefs</text>
+<text x="450" y="364" class="small">the props at truth or noisy_truth fidelity</text>
 <rect x="56" y="384" width="788" height="40" rx="10" class="box"/>
-<text x="72" y="410">track / syncBodies</text>
-<text x="450" y="410" class="small">ground truth of the bodies, contacts</text>
+<text x="72" y="410">Story::step</text>
+<text x="450" y="410" class="small">the people of the story move and talk</text>
 <rect x="56" y="430" width="788" height="40" rx="10" class="yours"/>
 <text x="72" y="456">ScenarioLogic act / simulate / observe</text>
 <text x="450" y="456" class="small">then status, if there is no controller</text>

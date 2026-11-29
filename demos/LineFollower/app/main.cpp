@@ -17,7 +17,7 @@
 #include "LineFollowerLogic.hpp"
 
 #include "RobotIK/Package/StandaloneSimulation.hpp"
-#include "RobotIK/Task/Skills/SkillNodes.hpp"
+#include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 
 
 #include <opencv2/imgproc.hpp>
@@ -156,7 +156,7 @@ int main(int argc, char** argv)
                                    std::chrono::steady_clock::now() - begin)
                                    .count();
 
-        robotik::SkillScheduler const& skills = simulation.cell().skills();
+        robotik::SkillScheduler const& skills = simulation.mission().skills();
         for (robotik::SkillRun const& run : skills.trace())
         {
             std::cout << "  " << run.start.value() << " s  "

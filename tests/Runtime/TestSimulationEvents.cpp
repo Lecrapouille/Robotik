@@ -32,9 +32,9 @@ TEST(SimulationEvents, ToldWhenSkillsEndAndAssertionsChange)
     robotik::Simulation& simulation = opened.simulation();
 
     std::map<std::string, robotik::SkillState, std::less<>> skills;
-    simulation.cell().skills().changed.connect(
+    simulation.mission().skills().changed.connect(
         [&](robotik::SkillId p_id, robotik::SkillState p_state)
-        { skills[simulation.cell().skills().name(p_id)] = p_state; });
+        { skills[simulation.mission().skills().name(p_id)] = p_state; });
     std::map<std::size_t, bool> colors;
     simulation.assertionChanged.connect([&](std::size_t p_index, bool p_green)
                                         { colors[p_index] = p_green; });

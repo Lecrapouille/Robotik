@@ -14,7 +14,7 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Task/Learning/SimulationEnvironment.hpp"
+#include "RobotIK/Mission/Learning/SimulationEnvironment.hpp"
 
 #include <cstdint>
 #include <span>
@@ -28,6 +28,7 @@ namespace robotik
 class JointGroup;
 class VacuumGripper;
 class RoboticCell;
+class Mission;
 } // namespace robotik
 
 inline constexpr std::size_t PICK_PLACE_OBSERVATIONS = 16;
@@ -61,10 +62,10 @@ class PickPlaceObservation final: public robotik::ObservationBuilder
 public:
 
     [[nodiscard]] robotik::Space space() const override;
-    void setup(robotik::RoboticCell& p_cell) override;
+    void setup(robotik::Mission& p_mission) override;
     /// The episode starts with one look at the scene (oracle runs).
-    void reset(robotik::RoboticCell& p_cell) override;
-    void observe(robotik::RoboticCell const& p_cell,
+    void reset(robotik::Mission& p_mission) override;
+    void observe(robotik::Mission const& p_mission,
                  robotik::EpisodeClock const& p_clock,
                  std::span<float> p_observation) override;
 
@@ -83,9 +84,9 @@ public:
 
     [[nodiscard]] robotik::Space space() const override;
     /// Finds the arm and the cup, and makes the ready posture the home.
-    void setup(robotik::RoboticCell& p_cell) override;
+    void setup(robotik::Mission& p_mission) override;
     void apply(std::span<float const> p_action,
-               robotik::RoboticCell& p_cell) override;
+               robotik::Mission& p_mission) override;
 
 private:
 
@@ -101,10 +102,10 @@ class PickPlaceReward final: public robotik::RewardEvaluator
 {
 public:
 
-    void setup(robotik::RoboticCell const& p_cell) override;
-    void reset(robotik::RoboticCell const& p_cell) override;
+    void setup(robotik::Mission const& p_mission) override;
+    void reset(robotik::Mission const& p_mission) override;
     [[nodiscard]] robotik::StepResult
-    evaluate(robotik::RoboticCell const& p_cell) override;
+    evaluate(robotik::Mission const& p_mission) override;
 
 private:
 

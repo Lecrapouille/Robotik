@@ -80,7 +80,7 @@ Three things must not be mixed:
 | | What it is | Who can read it |
 |--|------------|-----------------|
 | **Ground truth** | The real state of the simulated world: `RoboticCell::requirePose`, `RoboticCell::requireQuery` | Assertions, reports, the RL reward |
-| **Description** | The world as the file describes it at the start: `RoboticCell::requireDescribedPose`, `RoboticCell::requireWaypoints` | The scenario logic, to plan (like a map given to a real robot) |
+| **Description** | The world as the file describes it at the start: `RoboticCell::requireDescribedPose`, `Mission::requireTrajectory` | The scenario logic, to plan (like a map given to a real robot) |
 | **Belief** | What the robot thinks: the `WorldModel`, filled by perception | The skills, through `RobotContext` |
 
 Skills see only the `RobotContext`: **they cannot cheat**. The ground truth goes into the belief only when the scenario asks for it, with a **perception fidelity**, as the physics has its own fidelity:
@@ -105,6 +105,6 @@ perception:
 
 The old key `oracle` is still read: `always` is `fidelity: truth`, `when_blind` is `blind: truth`, `never` is the default.
 
-**Frame of the beliefs.** With one robot, the beliefs are in its base frame. With several robots, they share the beliefs in the **world frame**: each camera turns its detections into the world with the base pose of its robot, and a skill brings a belief into its own base with `context.robot.getBase().pose.inverse() * belief` (`RoboticCell::beliefFrame()` says which frame is used).
+**Frame of the beliefs.** With one robot, the beliefs are in its base frame. With several robots, they share the beliefs in the **world frame**: each camera turns its detections into the world with the base pose of its robot, and a skill brings a belief into its own base with `context.robot.getBase().pose.inverse() * belief` (`Mission::beliefFrame()` says which frame is used).
 
 **Judge the beliefs too.** The assertions read the truth, so they see a mistake of the robot only by its effect, often at the end. To see a wrong belief when it happens (a cup labelled with the wrong cube, a lost localization), compare the belief with the truth: `(believed ...)`, `(belief_error e)`, `(base_error robot)`, with a tolerance for the latency of the belief ([Check what the robot believes](../reference/scenario-file.md#-check-what-the-robot-believes)). The base a skill reads is a belief as well: `localization: truth` makes it the true base, a mock that the report states ([Localization](../reference/scenario-file.md#-localization)).

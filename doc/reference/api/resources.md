@@ -2,11 +2,11 @@
 
 [⏫ API reference](README.md)
 
-Headers: `RobotIK/Robot/Resources.hpp`, `RobotIK/Task/Faults.hpp`.
+Headers: `RobotIK/Robot/Resources.hpp`, `RobotIK/Mission/Faults.hpp`.
 
 | `ResourceManager` | Does |
 |-------------------|------|
-| `require(name, Access)` | A `ResourceRequirement` for a `SkillDescription`. `Access::Exclusive` (default) or `Access::Shared` |
+| `require(name, Access)` | A `ResourceRequirement` for a `SkillSpec`. `Access::Exclusive` (default) or `Access::Shared` |
 | `find(name)`, `name(id)`, `size()` | Lookup |
 | `available(name or id)` | False while in fault |
 | `fail(name)`, `restore(name)`, `restoreAll()` | Inject / clear a fault by hand |

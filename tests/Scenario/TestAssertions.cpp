@@ -310,16 +310,16 @@ TEST(Simulation, AMisplacedCanvasBreaksThePainterAssertions)
         robotik::readScenario(source, testAssets()).take(),
         nullptr,
         &logic);
-    simulation.cell().suspend(true);
+    simulation.mission().suspend(true);
     for (int i = 0; i < 200; ++i)
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    EXPECT_EQ(simulation.cell().requireQuery("(on canvas easel)"), 0.0);
-    EXPECT_EQ(simulation.cell().requireQuery("(touching canvas easel)"), 0.0);
-    EXPECT_GT(*simulation.cell().requireQuery("(pose_error canvas)"), 0.05);
-    EXPECT_EQ(simulation.cell().requireQuery("(collision_count robot)"), 0.0);
-    EXPECT_THROW((void)simulation.cell().requireQuery("(pose_error nobody)"),
+    EXPECT_EQ(simulation.mission().requireQuery("(on canvas easel)"), 0.0);
+    EXPECT_EQ(simulation.mission().requireQuery("(touching canvas easel)"), 0.0);
+    EXPECT_GT(*simulation.mission().requireQuery("(pose_error canvas)"), 0.05);
+    EXPECT_EQ(simulation.mission().requireQuery("(collision_count robot)"), 0.0);
+    EXPECT_THROW((void)simulation.mission().requireQuery("(pose_error nobody)"),
                  std::invalid_argument);
     EXPECT_FALSE(simulation.evaluate("(< (pose_error nobody) 1)").known);
 }

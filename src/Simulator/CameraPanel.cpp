@@ -89,7 +89,7 @@ overlay(App& p_app, robotik::Camera const& p_camera, ImVec2 p_at, ImVec2 p_size)
     float const zoom =
         p_size.x / static_cast<float>(p_camera.intrinsics().width);
     for (robotik::Detection const& item :
-         simulation.cell().perception().detections().items)
+         simulation.mission().perception().detections().items)
     {
         ImVec2 const top(p_at.x + static_cast<float>(item.box[0]) * zoom,
                          p_at.y + static_cast<float>(item.box[1]) * zoom);

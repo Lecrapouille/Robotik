@@ -38,7 +38,7 @@ static Outcome run(robotik::Simulation& p_simulation, robotik::Seed p_seed)
     Outcome outcome;
     outcome.passed = p_simulation.passed();
     outcome.time = p_simulation.time().value();
-    robotik::SkillScheduler const& skills = p_simulation.cell().skills();
+    robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     for (robotik::SkillRun const& entry : skills.trace())
     {
         outcome.runs.push_back(skills.name(entry.skill) + ":" +
@@ -53,15 +53,15 @@ TEST(Scenario, LoadsWorldEntitiesFaultsAndAssertions)
         robotik::loadScenario(repoFile("demos/PickAndPlace/scenarios/"
                                          "pick_and_place_faults.scenario.yaml"),
                                 testAssets()).take();
-    EXPECT_EQ(scenario.id, "pick_and_place_faults");
-    EXPECT_EQ(scenario.seed, 7U);
-    EXPECT_EQ(scenario.controller.behavior_tree.filename(),
+    EXPECT_EQ(scenario.mission.id, "pick_and_place_faults");
+    EXPECT_EQ(scenario.mission.seed, 7U);
+    EXPECT_EQ(scenario.mission.controller.behavior_tree.filename(),
               "pick_and_place.bt.yaml");
     EXPECT_DOUBLE_EQ(scenario.timeout.value(), 60.0);
 
-    robotik::WorldDescription const& world = scenario.world;
+    robotik::CellDesc const& world = scenario.cell;
     EXPECT_EQ(world.id, "pick_place_cell");
-    robotik::EntitySpec const& robot = robotik::firstRobot(world);
+    robotik::EntityDesc const& robot = robotik::firstRobot(world);
     ASSERT_EQ(robot.sensors.size(), 1U);
     EXPECT_EQ(robot.sensors[0].name, "wrist_camera");
     EXPECT_EQ(robot.sensors[0].camera.parent, "link6");
@@ -69,26 +69,26 @@ TEST(Scenario, LoadsWorldEntitiesFaultsAndAssertions)
 
     // The vacuum cup is a tool of its own, with its actuator; four other
     // tools wait in storage.
-    robotik::EntitySpec const* tool = robotik::mountedTool(world);
+    robotik::EntityDesc const* tool = robotik::mountedTool(world);
     ASSERT_NE(tool, nullptr);
     EXPECT_EQ(tool->id, "vacuum");
     ASSERT_EQ(tool->actuators.size(), 1U);
-    EXPECT_EQ(tool->actuators[0].type, robotik::ActuatorSpec::Type::Vacuum);
+    EXPECT_EQ(tool->actuators[0].type, robotik::ActuatorDesc::Type::Vacuum);
     EXPECT_EQ(std::ranges::count_if(
                   world.entities,
-                  [](robotik::EntitySpec const& p_entity)
-                  { return p_entity.type == robotik::EntitySpec::Type::Tool; }),
+                  [](robotik::EntityDesc const& p_entity)
+                  { return p_entity.type == robotik::EntityDesc::Type::Tool; }),
               5);
 
-    robotik::EntitySpec const* cube = robotik::findEntity(world, "red_cube");
+    robotik::EntityDesc const* cube = robotik::findEntity(world, "red_cube");
     ASSERT_NE(cube, nullptr);
-    EXPECT_EQ(cube->type, robotik::EntitySpec::Type::Prop);
+    EXPECT_EQ(cube->type, robotik::EntityDesc::Type::Prop);
     EXPECT_DOUBLE_EQ(cube->randomize[0][1], 0.02);
     EXPECT_EQ(robotik::findEntity(world, "box")->shape->type,
-              robotik::ShapeSpec::Type::Container);
+              robotik::ShapeDesc::Type::Container);
 
-    ASSERT_EQ(scenario.faults.size(), 3U);
-    EXPECT_FALSE(scenario.faults[1].disable);
+    ASSERT_EQ(scenario.mission.faults.size(), 3U);
+    EXPECT_FALSE(scenario.mission.faults[1].disable);
     ASSERT_EQ(scenario.assertions.size(), 5U);
     EXPECT_EQ(scenario.assertions[3].phase, robotik::AssertionPhase::Always);
 }
@@ -109,11 +109,11 @@ TEST(Scenario, OverridesChangeTheWorldBeforeItIsRead)
         source, "scenario.seed", robotik::ConfigNode("3")));
     robotik::Scenario const scenario =
         robotik::readScenario(source, testAssets()).take();
-    EXPECT_EQ(scenario.seed, 3U);
+    EXPECT_EQ(scenario.mission.seed, 3U);
     EXPECT_DOUBLE_EQ(
-        robotik::findEntity(scenario.world, "red_cube")->pose.position.x, 0.30);
+        robotik::findEntity(scenario.cell, "red_cube")->pose.position.x, 0.30);
     EXPECT_DOUBLE_EQ(
-        robotik::firstRobot(scenario.world).sensors[0].camera.noise, 0.05);
+        robotik::firstRobot(scenario.cell).sensors[0].camera.noise, 0.05);
     EXPECT_FALSE(robotik::overrideValue(
         source, "world.entities.nobody.mass", robotik::ConfigNode("1")));
     EXPECT_FALSE(
@@ -139,7 +139,7 @@ TEST(Simulation, AnotherToolBringsItsOwnActuators)
     robotik::Scenario scenario = robotik::loadScenario(
         repoFile("demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml"),
         testAssets()).take();
-    ASSERT_TRUE(robotik::mountTool(scenario.world, "fingers"));
+    ASSERT_TRUE(robotik::mountTool(scenario.cell, "fingers"));
     // The assertions name the vacuum gripper, which is gone with its tool:
     // they no longer compile, and this test is about the actuators.
     scenario.assertions.clear();
@@ -148,11 +148,9 @@ TEST(Simulation, AnotherToolBringsItsOwnActuators)
     robotik::Simulation simulation(world, std::move(scenario), nullptr, &logic);
     EXPECT_EQ(simulation.cell().robot().getActuators().find("gripper"),
               nullptr);
-    EXPECT_EQ(simulation.cell().requireQuery(
-                  "(tool_is_attached fingers robot.flange)"),
+    EXPECT_EQ(simulation.mission().requireQuery("(tool_is_attached fingers robot.flange)"),
               1.0);
-    EXPECT_EQ(simulation.cell().requireQuery(
-                  "(tool_is_attached vacuum robot.flange)"),
+    EXPECT_EQ(simulation.mission().requireQuery("(tool_is_attached vacuum robot.flange)"),
               0.0);
     EXPECT_THROW((void)simulation.cell().requirePose("vacuum"),
                  std::invalid_argument);
@@ -191,19 +189,19 @@ TEST(Simulation, DetectWaitsUntilCameraIsRestored)
     robotik::Simulation& simulation = opened.simulation();
     simulation.reset(robotik::Seed{ 7 });
     robotik::SkillId const detect =
-        simulation.cell().skills().find("Detect(red_cube)");
+        simulation.mission().skills().find("Detect(red_cube)");
     ASSERT_NE(detect, robotik::NO_SKILL);
     while (simulation.time() < robotik::Seconds(0.99))
     {
         simulation.step(robotik::Seconds(0.01));
-        EXPECT_NE(simulation.cell().skills().state(detect),
+        EXPECT_NE(simulation.mission().skills().state(detect),
                   robotik::SkillState::Succeeded);
     }
     while (simulation.time() < robotik::Seconds(1.05))
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    EXPECT_EQ(simulation.cell().skills().state(detect),
+    EXPECT_EQ(simulation.mission().skills().state(detect),
               robotik::SkillState::Succeeded);
 }
 
@@ -258,7 +256,7 @@ TEST(Simulation, EmergencyStopPreemptsTheArm)
             .take(),
         &logic));
     robotik::Simulation& simulation = opened.simulation();
-    robotik::SkillScheduler& skills = simulation.cell().skills();
+    robotik::SkillScheduler& skills = simulation.mission().skills();
     robotik::SkillId const stop = skills.find("Stop");
     ASSERT_NE(stop, robotik::NO_SKILL);
 

@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Headers: `RobotIK/Task/Perception/Detector.hpp`, `Detection.hpp`, `WorldModel.hpp`, `RobotIK/Robot/Sensors/Camera.hpp`.
+Headers: `RobotIK/Autonomy/Perception/Detector.hpp`, `Detection.hpp`, `WorldModel.hpp`, `RobotIK/Robot/Sensors/Camera.hpp`.
 
 **Write a detector:**
 
@@ -23,7 +23,7 @@ public:
 };
 
 // in ScenarioLogic::setup:
-p_cell.perception().add<RedBlobDetector>();
+p_mission.perception().add<RedBlobDetector>();
 ```
 
 `Detection`: `label`, `id` (fiducial id or -1), `confidence`, `box` (pixels), `center` (pixels), `position` (optional, optical frame), `pose` (optional).

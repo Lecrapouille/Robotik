@@ -7,9 +7,9 @@
 
 #include "ArmSkills.hpp"
 
-#include "RobotIK/Task/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
 #include "RobotIK/Robot/Robot.hpp"
-#include "RobotIK/Task/RobotContext.hpp"
+#include "RobotIK/Autonomy/RobotContext.hpp"
 
 #include <cmath>
 #include <numbers>

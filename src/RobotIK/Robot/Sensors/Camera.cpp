@@ -9,7 +9,7 @@
 
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/Sensors/Measurements.hpp"
+#include "RobotIK/Hal/Measurements.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -53,7 +53,7 @@ CameraIntrinsics::project(Vector3 const& p_point) const
                                   cy + fy * p_point.y / p_point.z };
 }
 
-Camera::Camera(std::string p_name, CameraConfig p_config)
+Camera::Camera(std::string p_name, CameraDesc p_config)
     : Sensor(std::move(p_name), p_config.frequency),
       m_config(std::move(p_config))
 {

@@ -2,10 +2,10 @@
 
 [⏫ API reference](README.md)
 
-Header: `RobotIK/Task/Metrics.hpp`.
+Header: `RobotIK/Common/Metrics.hpp`.
 
 ```cpp
-void measure(robotik::RoboticCell const&, robotik::Metrics& p_metrics) const override
+void measure(robotik::Mission const&, robotik::Metrics& p_metrics) const override
 {
     p_metrics.set("laps", m_laps);
     p_metrics.set("cross_track.max", m_max_error);

@@ -227,6 +227,33 @@ Pose Kinematics::requireFramePose(std::string const& p_frame) const
         static_cast<std::size_t>(m_impl->model.getFrameId(p_frame)));
 }
 
+Pose Kinematics::requireFramePose(std::string const& p_frame,
+                                  std::span<double const> p_q) const
+{
+    if (!hasFrame(p_frame))
+    {
+        throw std::invalid_argument("Unknown Pinocchio frame: " + p_frame);
+    }
+    if (p_q.size() != nq())
+    {
+        throw std::invalid_argument("configuration of size " +
+                                    std::to_string(p_q.size()) +
+                                    ", the model has " + std::to_string(nq()));
+    }
+    Eigen::VectorXd const q = Eigen::Map<Eigen::VectorXd const>(
+        p_q.data(), static_cast<Eigen::Index>(p_q.size()));
+    pinocchio::Data data(m_impl->model);
+    pinocchio::forwardKinematics(m_impl->model, data, q);
+    pinocchio::updateFramePlacements(m_impl->model, data);
+    pinocchio::SE3 const& placement =
+        data.oMf[m_impl->model.getFrameId(p_frame)];
+    Eigen::Quaterniond const rotation(placement.rotation());
+    return Pose{ { placement.translation().x(),
+                   placement.translation().y(),
+                   placement.translation().z() },
+                 { rotation.w(), rotation.x(), rotation.y(), rotation.z() } };
+}
+
 Pose Kinematics::framePose(std::size_t p_frame) const
 {
     pinocchio::SE3 const& placement = m_impl->data->oMf[p_frame];

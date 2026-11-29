@@ -25,7 +25,7 @@
 #include "Ui.hpp"
 
 #include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Task/Planning/PlanExecutor.hpp"
+#include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 
 #include <imgui.h>
 
@@ -82,19 +82,19 @@ struct Arrow
 /// for a name that is not a skill.
 static std::string detailOf(App const& p_app, std::string const& p_name)
 {
-    robotik::RoboticCell const& cell = p_app.simulation->cell();
-    robotik::SkillId const id = cell.skills().find(p_name);
+    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SkillId const id = mission.skills().find(p_name);
     if (id == robotik::NO_SKILL)
     {
         return {};
     }
-    robotik::SkillDescription const& description =
-        cell.skills().description(id);
+    robotik::SkillSpec const& description =
+        mission.skills().description(id);
     std::string text = "p" + std::to_string(description.priority);
     for (robotik::ResourceRequirement const& need : description.resources)
     {
         text += (&need == &description.resources.front() ? "  " : " ") +
-                cell.robot().getResources().name(need.id);
+                mission.cell().robot().getResources().name(need.id);
     }
     return text;
 }
@@ -216,7 +216,7 @@ static void fromPlan(App& p_app,
                      std::vector<Box>& p_boxes,
                      std::vector<Arrow>& p_arrows)
 {
-    robotik::SkillScheduler const& skills = p_app.simulation->cell().skills();
+    robotik::SkillScheduler const& skills = p_app.simulation->mission().skills();
     std::vector<robotik::GroundAction> const& plan = p_executor.plan();
     std::vector<robotik::StepStatus> const& status = p_executor.steps();
     std::vector<std::vector<std::size_t>> const& after = p_executor.after();
@@ -345,13 +345,13 @@ static std::size_t fromNode(App& p_app,
     box.status = wordOf(p_node.status());
     box.color = colorOf(p_node.status());
     box.column = p_column;
-    if (action && p_app.simulation->cell().skills().find(p_node.name) !=
+    if (action && p_app.simulation->mission().skills().find(p_node.name) !=
                       robotik::NO_SKILL)
     {
         box.skill = p_node.name;
         box.detail = detailOf(p_app, p_node.name);
         robotik::SkillScheduler const& skills =
-            p_app.simulation->cell().skills();
+            p_app.simulation->mission().skills();
         robotik::SkillId const id = skills.find(p_node.name);
         if (skills.state(id) == robotik::SkillState::Waiting)
         {
@@ -418,7 +418,7 @@ static std::size_t draw(App& p_app,
                         std::vector<Arrow> const& p_arrows,
                         ImVec2 p_origin)
 {
-    robotik::SkillScheduler const& skills = p_app.simulation->cell().skills();
+    robotik::SkillScheduler const& skills = p_app.simulation->mission().skills();
     ImDrawList* draw = ImGui::GetWindowDrawList();
     ImVec2 const mouse = ImGui::GetIO().MousePos;
     std::size_t hovered = p_boxes.size();
@@ -578,10 +578,10 @@ static void planHeader(robotik::PlanExecutor const& p_executor)
 /// resources, why it waits, and Request or Cancel.
 static void skillCells(App& p_app, robotik::SkillId p_id)
 {
-    robotik::RoboticCell& cell = p_app.simulation->cell();
-    robotik::SkillScheduler& skills = cell.skills();
-    robotik::ResourceManager const& resources = cell.robot().getResources();
-    robotik::SkillDescription const& description = skills.description(p_id);
+    robotik::Mission& mission = p_app.simulation->mission();
+    robotik::SkillScheduler& skills = mission.skills();
+    robotik::ResourceManager const& resources = mission.cell().robot().getResources();
+    robotik::SkillSpec const& description = skills.description(p_id);
     robotik::SkillState const state = skills.state(p_id);
     ImGui::TableNextColumn();
     ImGui::TextColored(colorOf(state), "%s", robotik::toString(state));
@@ -624,7 +624,7 @@ static void skillCells(App& p_app, robotik::SkillId p_id)
 /// click selects it.
 static void skillRow(App& p_app, std::string const& p_name)
 {
-    robotik::SkillScheduler const& skills = p_app.simulation->cell().skills();
+    robotik::SkillScheduler const& skills = p_app.simulation->mission().skills();
     robotik::SkillId const id = skills.find(p_name);
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
@@ -749,7 +749,7 @@ static void listView(App& p_app, std::vector<Box> const& p_boxes, bool p_tree)
     }
 
     // Every skill is reachable here, even one no step runs (Home, Stop).
-    robotik::SkillScheduler const& skills = p_app.simulation->cell().skills();
+    robotik::SkillScheduler const& skills = p_app.simulation->mission().skills();
     std::vector<std::string> others;
     for (robotik::SkillId id = 0; id < skills.size(); ++id)
     {
@@ -805,9 +805,9 @@ void graphView(App& p_app, bool p_preview)
         emptyState("No scenario loaded.");
         return;
     }
-    robotik::RoboticCell& cell = p_app.simulation->cell();
-    robotik::PlanExecutor const* executor = cell.planner();
-    bt::Tree const* tree = cell.tree();
+    robotik::Mission& mission = p_app.simulation->mission();
+    robotik::PlanExecutor const* executor = mission.planner();
+    bt::Tree const* tree = mission.tree();
     bool preview_tree = false;
     bool& show_tree = p_preview ? preview_tree : p_app.ui.graph_tree;
     if (executor == nullptr && (tree == nullptr || !tree->hasRoot()))

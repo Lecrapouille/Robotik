@@ -11,11 +11,13 @@
 #include "SimulatorDisplay.hpp"
 #include "SimulatorView.hpp"
 
+#include "RobotIK/Hal/Pacer.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/Scenario/Experiment.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Robot/TeachPendant.hpp"
-#include "RobotIK/Task/ScenarioLogic.hpp"
+#include "RobotIK/Robot/TrajectoryPlayer.hpp"
+#include "RobotIK/Mission/ScenarioLogic.hpp"
 
 #include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/World.hpp"
@@ -444,6 +446,12 @@ struct TeachWatch
     float duration = 2.0F;
     std::string label;
     robotik::TeachPendant pendant;
+    /// Replays the waypoints of the pendant.
+    robotik::TrajectoryPlayer player;
+    /// File written by the Save button of the Teach Pendant panel.
+    std::string save_path = "taught.trajectory.yaml";
+    /// What the last save did.
+    std::string save_status;
     std::vector<compages::world::Entity> markers;
     std::uint32_t marker_serial = 0;
     /// X, Y, Z arrows on the frame the pendant moves (Robot workspace).
@@ -493,7 +501,15 @@ struct App
     /// --screenshot: simulated seconds to play before the picture.
     double screenshot_at = 3.0;
     bool step_once = false;
+    /// Speed of the run while playing: simulated seconds per wall second.
     float speed = 1.0F;
+
+    /// @return The pace of the run while playing: real time, times
+    ///   @ref speed.
+    [[nodiscard]] robotik::Pacer pace() const
+    {
+        return { robotik::Pacer::Mode::RealTime, static_cast<double>(speed) };
+    }
     std::uint64_t seed = 0;
     /// When set, replaces @c robot.tool read from the scenario file.
     bool tool_override = false;

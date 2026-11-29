@@ -74,15 +74,15 @@ bool itemLink(App& p_app, SelectionKind p_kind, std::string const& p_name)
 }
 
 /// Robot a skill drives: its description, else the first robot.
-static std::string robotOf(robotik::RoboticCell const& p_cell,
+static std::string robotOf(robotik::Mission const& p_mission,
                            robotik::SkillId p_id)
 {
-    std::string const& robot = p_cell.skills().description(p_id).robot;
-    if (!robot.empty() || p_cell.robots().empty())
+    std::string const& robot = p_mission.skills().description(p_id).robot;
+    if (!robot.empty() || p_mission.cell().robots().empty())
     {
         return robot;
     }
-    return p_cell.robots().front()->getId();
+    return p_mission.cell().robots().front()->getId();
 }
 
 /// Top of every view: the kind in small grey capitals with Pin and
@@ -161,7 +161,7 @@ static void factName(char const* p_name)
 /// A skill link in the color of its state.
 static void skillLink(App& p_app, robotik::SkillId p_id)
 {
-    robotik::SkillScheduler const& skills = p_app.simulation->cell().skills();
+    robotik::SkillScheduler const& skills = p_app.simulation->mission().skills();
     ImGui::PushStyleColor(ImGuiCol_TextLink, ::colorOf(skills.state(p_id)));
     itemLink(p_app, SelectionKind::Skill, skills.name(p_id));
     ImGui::PopStyleColor();
@@ -226,10 +226,10 @@ holders(robotik::SkillScheduler const& p_skills,
 static void skillView(App& p_app, robotik::SkillId p_id)
 {
     robotik::Simulation const& simulation = *p_app.simulation;
-    robotik::RoboticCell const& cell = simulation.cell();
-    robotik::SkillScheduler const& skills = cell.skills();
-    robotik::ResourceManager const& resources = cell.robot().getResources();
-    robotik::SkillDescription const& description = skills.description(p_id);
+    robotik::Mission const& mission = simulation.mission();
+    robotik::SkillScheduler const& skills = mission.skills();
+    robotik::ResourceManager const& resources = mission.cell().robot().getResources();
+    robotik::SkillSpec const& description = skills.description(p_id);
     robotik::SkillState const state = skills.state(p_id);
     double const now = simulation.time().value();
     std::span<robotik::SkillRun const> const trace = skills.trace();
@@ -291,7 +291,7 @@ static void skillView(App& p_app, robotik::SkillId p_id)
 
     if (beginFacts("skill"))
     {
-        std::string const robot = robotOf(cell, p_id);
+        std::string const robot = robotOf(mission, p_id);
         if (!robot.empty())
         {
             factName("Robot");
@@ -444,9 +444,9 @@ static void skillLinks(App& p_app, std::vector<robotik::SkillId> const& p_ids)
 /// needs it, its faults.
 static void resourceView(App& p_app, robotik::ResourceId p_id)
 {
-    robotik::RoboticCell const& cell = p_app.simulation->cell();
-    robotik::SkillScheduler const& skills = cell.skills();
-    robotik::ResourceManager const& resources = cell.robot().getResources();
+    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SkillScheduler const& skills = mission.skills();
+    robotik::ResourceManager const& resources = mission.cell().robot().getResources();
 
     ImVec4 color;
     char const* word = resourceState(resources, p_id, color);
@@ -541,8 +541,8 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
 /// Everything about one robot: who drives it, its joints, its skills.
 static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
 {
-    robotik::RoboticCell const& cell = p_app.simulation->cell();
-    robotik::SkillScheduler const& skills = cell.skills();
+    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SkillScheduler const& skills = mission.skills();
 
     bool const manual = p_app.teach.manual;
     header(p_app,
@@ -554,7 +554,7 @@ static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
     std::vector<robotik::SkillId> active;
     for (robotik::SkillId id = 0; id < skills.size(); ++id)
     {
-        if (robotOf(cell, id) == p_robot.robot().getId() &&
+        if (robotOf(mission, id) == p_robot.robot().getId() &&
             (skills.state(id) == robotik::SkillState::Running ||
              skills.state(id) == robotik::SkillState::Waiting))
         {
@@ -688,8 +688,8 @@ static bool inWorld(App& p_app, std::string const& p_name)
 /// What the robot believes of an object, against the truth.
 static void objectView(App& p_app, std::string const& p_name)
 {
-    robotik::RoboticCell const& cell = p_app.simulation->cell();
-    robotik::WorldObject const* belief = cell.worldModel().find(p_name);
+    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::WorldObject const* belief = mission.worldModel().find(p_name);
     bool const real = inWorld(p_app, p_name);
 
     ImVec4 source_color = GREY;
@@ -704,7 +704,7 @@ static void objectView(App& p_app, std::string const& p_name)
     {
         try
         {
-            truth = cell.requirePose(p_name).position;
+            truth = mission.cell().requirePose(p_name).position;
             has_truth = true;
         }
         catch (std::invalid_argument const&)
@@ -723,7 +723,7 @@ static void objectView(App& p_app, std::string const& p_name)
         }
         return;
     }
-    robotik::Vector3 const believed = cell.beliefFrame() * belief->position;
+    robotik::Vector3 const believed = mission.beliefFrame() * belief->position;
     double const error =
         has_truth ? 1000.0 * robotik::norm(believed - truth) : 0.0;
     ImVec4 const error_color = error < 10.0   ? GREEN
@@ -790,9 +790,9 @@ static void objectView(App& p_app, std::string const& p_name)
 /// The run in a few lines: what runs, what waits, what is in fault.
 static void overview(App& p_app)
 {
-    robotik::RoboticCell const& cell = p_app.simulation->cell();
-    robotik::SkillScheduler const& skills = cell.skills();
-    robotik::ResourceManager const& resources = cell.robot().getResources();
+    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SkillScheduler const& skills = mission.skills();
+    robotik::ResourceManager const& resources = mission.cell().robot().getResources();
     header(p_app,
            "RUN",
            p_app.scenario_title.empty() ? std::string("Run")
@@ -831,9 +831,9 @@ static void overview(App& p_app)
         return;
     }
     factName("Robots");
-    for (auto const& robot : cell.robots())
+    for (auto const& robot : mission.cell().robots())
     {
-        if (robot != cell.robots().front())
+        if (robot != mission.cell().robots().front())
         {
             ImGui::SameLine();
         }
@@ -870,7 +870,7 @@ static void overview(App& p_app)
         ImGui::TextDisabled("none");
     }
     std::span<robotik::WorldObject const> const objects =
-        cell.worldModel().objects();
+        mission.worldModel().objects();
     if (!objects.empty())
     {
         factName("Objects");
@@ -915,7 +915,7 @@ void inspectorPanel(App& p_app, char const* p_key)
     bool const pinned = ui.pinned.kind != SelectionKind::None;
     Selection const shown = pinned ? ui.pinned : ui.selection;
 
-    robotik::RoboticCell const& cell = p_app.simulation->cell();
+    robotik::Mission const& mission = p_app.simulation->mission();
     ImGui::PushID(static_cast<int>(shown.kind));
     ImGui::PushID(shown.name.c_str());
     switch (shown.kind)
@@ -925,7 +925,7 @@ void inspectorPanel(App& p_app, char const* p_key)
             break;
         case SelectionKind::Skill:
         {
-            robotik::SkillId const id = cell.skills().find(shown.name);
+            robotik::SkillId const id = mission.skills().find(shown.name);
             if (id == robotik::NO_SKILL)
             {
                 emptyState("This skill is not in the loaded scenario.");
@@ -937,7 +937,7 @@ void inspectorPanel(App& p_app, char const* p_key)
         case SelectionKind::Resource:
         {
             robotik::ResourceManager const& resources =
-                cell.robot().getResources();
+                mission.cell().robot().getResources();
             robotik::ResourceId const id = resources.find(shown.name);
             if (id == robotik::NO_RESOURCE)
             {
@@ -949,7 +949,7 @@ void inspectorPanel(App& p_app, char const* p_key)
         }
         case SelectionKind::Robot:
         {
-            robotik::RobotRuntime const* robot = cell.runtime(shown.name);
+            robotik::RobotRuntime const* robot = mission.cell().runtime(shown.name);
             if (robot == nullptr)
             {
                 emptyState("This robot is not in the loaded scenario.");

@@ -24,7 +24,7 @@
 #include "SkillView.hpp"
 #include "Ui.hpp"
 
-#include "RobotIK/Task/Planning/PlanExecutor.hpp"
+#include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -111,16 +111,16 @@ static std::string formatTime(double p_t, double p_step)
 }
 
 /// Robot a skill drives: its description, else the first robot.
-static std::string const& robotOf(robotik::RoboticCell const& p_cell,
+static std::string const& robotOf(robotik::Mission const& p_mission,
                                   robotik::SkillId p_id)
 {
     static std::string const none;
-    std::string const& robot = p_cell.skills().description(p_id).robot;
-    if (!robot.empty() || p_cell.robots().empty())
+    std::string const& robot = p_mission.skills().description(p_id).robot;
+    if (!robot.empty() || p_mission.cell().robots().empty())
     {
         return robot.empty() ? none : robot;
     }
-    return p_cell.robots().front()->getId();
+    return p_mission.cell().robots().front()->getId();
 }
 
 /// True when @p_folded lists @p_robot.
@@ -234,7 +234,7 @@ lastPhases(std::span<robotik::SkillRun const> p_trace, std::size_t p_skills)
 static std::string phaseSentence(robotik::Simulation const& p_simulation,
                                  std::size_t p_index)
 {
-    robotik::SkillScheduler const& skills = p_simulation.cell().skills();
+    robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
         p_simulation.cell().robot().getResources();
     robotik::SkillRun const& run = skills.trace()[p_index];
@@ -276,7 +276,7 @@ static std::string phaseSentence(robotik::Simulation const& p_simulation,
 static std::string momentSentence(robotik::Simulation const& p_simulation,
                                   double p_t)
 {
-    robotik::SkillScheduler const& skills = p_simulation.cell().skills();
+    robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
         p_simulation.cell().robot().getResources();
     std::string running;
@@ -348,9 +348,9 @@ static void timeWindow(TimelineView const& p_view,
 /// Rows to draw, from the skills, the robots and the resources.
 static std::vector<Row> rowsOf(App const& p_app)
 {
-    robotik::RoboticCell const& cell = p_app.simulation->cell();
-    robotik::SkillScheduler const& skills = cell.skills();
-    robotik::ResourceManager const& resources = cell.robot().getResources();
+    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SkillScheduler const& skills = mission.skills();
+    robotik::ResourceManager const& resources = mission.cell().robot().getResources();
     TimelineView const& view = p_app.ui.timeline;
     std::vector<Row> rows;
     std::vector<TreeFailure> const& failures =
@@ -363,7 +363,7 @@ static std::vector<Row> rowsOf(App const& p_app)
     std::vector<std::string> robots;
     for (robotik::SkillId id = 0; id < skills.size(); ++id)
     {
-        std::string const& robot = robotOf(cell, id);
+        std::string const& robot = robotOf(mission, id);
         if (std::ranges::find(robots, robot) == robots.end())
         {
             robots.push_back(robot);
@@ -382,7 +382,7 @@ static std::vector<Row> rowsOf(App const& p_app)
         }
         for (robotik::SkillId id = 0; id < skills.size(); ++id)
         {
-            if (robotOf(cell, id) != robot ||
+            if (robotOf(mission, id) != robot ||
                 (view.active_only &&
                  skills.state(id) == robotik::SkillState::Idle))
             {
@@ -703,7 +703,7 @@ void sampleTimeline(App& p_app)
         memory = {};
     }
     if (memory.selected != NO_PHASE &&
-        memory.selected >= simulation.cell().skills().trace().size())
+        memory.selected >= simulation.mission().skills().trace().size())
     {
         memory.selected = NO_PHASE;
     }
@@ -741,7 +741,7 @@ void sampleTimeline(App& p_app)
     }
 
     // Steps of the plan: the executor keeps their state, not their time.
-    if (robotik::PlanExecutor const* executor = simulation.cell().planner())
+    if (robotik::PlanExecutor const* executor = simulation.mission().planner())
     {
         std::vector<robotik::StepStatus> const& status = executor->steps();
         std::vector<robotik::GroundAction> const& plan = executor->plan();
@@ -776,7 +776,7 @@ void sampleTimeline(App& p_app)
     }
 
     // Tree failures: the first time a control node is seen failed.
-    bt::Tree const* tree = simulation.cell().tree();
+    bt::Tree const* tree = simulation.mission().tree();
     if (tree != memory.tree)
     {
         memory.tree_failures.clear();
@@ -856,9 +856,9 @@ void timelineView(App& p_app)
         return;
     }
     robotik::Simulation const& simulation = *p_app.simulation;
-    robotik::RoboticCell const& cell = simulation.cell();
-    robotik::SkillScheduler const& skills = cell.skills();
-    robotik::ResourceManager const& resources = cell.robot().getResources();
+    robotik::Mission const& mission = simulation.mission();
+    robotik::SkillScheduler const& skills = mission.skills();
+    robotik::ResourceManager const& resources = mission.cell().robot().getResources();
     std::span<robotik::SkillRun const> const trace = skills.trace();
     TimelineView& view = p_app.ui.timeline;
     TimelineMemory& memory = p_app.ui.timeline_memory;
@@ -1112,7 +1112,7 @@ void timelineView(App& p_app)
             float y = skill_y[run.skill];
             if (y < 0.0F)
             {
-                std::string const& robot = robotOf(cell, run.skill);
+                std::string const& robot = robotOf(mission, run.skill);
                 auto const at = std::ranges::find_if(
                     folded_y,
                     [&](auto const& p_pair) { return p_pair.first == robot; });

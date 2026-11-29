@@ -10,14 +10,14 @@
 #include "PickPlaceControl.hpp"
 
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 #include <algorithm>
 #include <cmath>
 
 #define RL_PAUSE_AFTER_S 1.2
 
-void RlLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed p_seed)
+void RlLogic::reset(robotik::Mission& p_mission, robotik::Seed p_seed)
 {
     steps = 0;
     episode_return = 0.0F;
@@ -28,9 +28,9 @@ void RlLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed p_seed)
     try
     {
         // Every episode starts again from the ready posture.
-        m_action.setup(p_cell);
-        m_observation.setup(p_cell);
-        m_reward.setup(p_cell);
+        m_action.setup(p_mission);
+        m_observation.setup(p_mission);
+        m_reward.setup(p_mission);
         ready = true;
     }
     catch (std::exception const&)
@@ -38,10 +38,10 @@ void RlLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed p_seed)
         ready = false;
         return;
     }
-    m_reward.reset(p_cell);
-    p_cell.observe();
+    m_reward.reset(p_mission);
+    p_mission.observe();
     m_observation.observe(
-        p_cell, { 0U, static_cast<std::uint32_t>(max_steps) }, observation);
+        p_mission, { 0U, static_cast<std::uint32_t>(max_steps) }, observation);
 }
 
 robotik::Status
@@ -58,11 +58,11 @@ RlLogic::status(robotik::RobotContext const& /*p_context*/) const
     return robotik::Status::RUNNING;
 }
 
-void RlLogic::playPolicy(robotik::RoboticCell& p_cell, double p_dt)
+void RlLogic::playPolicy(robotik::Mission& p_mission, double p_dt)
 {
     if (!ready)
     {
-        p_cell.step(robotik::Seconds(PICK_PLACE_PHYSICS_STEP_S));
+        p_mission.step(robotik::Seconds(PICK_PLACE_PHYSICS_STEP_S));
         return;
     }
     if (done)
@@ -74,7 +74,7 @@ void RlLogic::playPolicy(robotik::RoboticCell& p_cell, double p_dt)
         m_pause += p_dt;
         if (m_pause >= RL_PAUSE_AFTER_S)
         {
-            p_cell.reset(robotik::Seed{ p_cell.seed().value + 1U });
+            p_mission.reset(robotik::Seed{ p_mission.seed().value + 1U });
         }
         return;
     }
@@ -92,17 +92,17 @@ void RlLogic::playPolicy(robotik::RoboticCell& p_cell, double p_dt)
             converged = true;
         }
     }
-    m_action.apply(action, p_cell);
+    m_action.apply(action, p_mission);
     auto const substeps = static_cast<int>(
         std::lround(PICK_PLACE_CONTROL_PERIOD_S / PICK_PLACE_PHYSICS_STEP_S));
     for (int i = 0; i < substeps; ++i)
     {
-        p_cell.step(robotik::Seconds(PICK_PLACE_PHYSICS_STEP_S));
+        p_mission.step(robotik::Seconds(PICK_PLACE_PHYSICS_STEP_S));
     }
-    p_cell.observe();
+    p_mission.observe();
     ++steps;
-    robotik::StepResult const result = m_reward.evaluate(p_cell);
-    m_observation.observe(p_cell,
+    robotik::StepResult const result = m_reward.evaluate(p_mission);
+    m_observation.observe(p_mission,
                           { steps, static_cast<std::uint32_t>(max_steps) },
                           observation);
     episode_return += result.reward;

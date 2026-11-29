@@ -14,7 +14,7 @@
 #include "FlyView.hpp"
 
 #include "RobotIK/Robot/Assets/AssetResolver.hpp"
-#include "RobotIK/Task/Learning/Environment.hpp"
+#include "RobotIK/Mission/Learning/Environment.hpp"
 #include "RobotIK/Package/Scenario/PackagePath.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
 
@@ -374,7 +374,7 @@ int main(int p_argc, char** p_argv)
         {
             throw std::runtime_error(loaded.error());
         }
-        FlyScenario scenario = FlyScenario::from(loaded.value());
+        FlyScenario scenario = FlyScenario::from(loaded.value().cell, loaded.value().mission);
         if (!options.replay.empty())
         {
             options.envs = 1;

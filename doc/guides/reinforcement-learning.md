@@ -10,7 +10,7 @@ If the words *observation*, *action*, *reward*, *episode* are new, read [Reinfor
 
 ![The policy sends an action, the simulation returns an observation and a reward.](images/rl-loop.svg)
 
-`robotik::Environment` (`include/RobotIK/Task/Learning/Environment.hpp`):
+`robotik::Environment` (`include/RobotIK/Mission/Learning/Environment.hpp`):
 
 | Operation | Does |
 |-----------|------|
@@ -46,9 +46,9 @@ A **privileged** dimension comes from the simulator ground truth: a real robot c
 
 ## 🎬 An environment from a scenario
 
-`robotik::SimulationEnvironment` turns a robot cell into an environment (a scenario file, or a `RoboticCellDescription` written in C++), from three swappable parts:
+`robotik::SimulationEnvironment` turns a robot cell into an environment (a scenario file, or a `CellDesc` and a `MissionSpec` written in C++), from three swappable parts:
 
-![Inside an environment: ActionAdapter, RoboticCell, ObservationBuilder, RewardEvaluator.](images/rl-environment.svg)
+![Inside an environment: ActionAdapter, Mission, ObservationBuilder, RewardEvaluator.](images/rl-environment.svg)
 
 | Part | Role |
 |------|------|
@@ -103,7 +103,7 @@ Two different ideas:
 | **Many environments** (`env0` … `envN`) | Independent simulations, each with its world and seed | Collect faster, compare conditions, statistics |
 | **Many agents** in one environment | Entities acting in the same world | Coordination, collective behaviour |
 
-An agent is not always learned: an existing neural model (the fly brain), a classic controller or a trained policy all share the same surface, `robotik::Agent` (`include/RobotIK/Task/Agents/Agent.hpp`): it receives an observation and returns an action.
+An agent is not always learned: an existing neural model (the fly brain), a classic controller or a trained policy all share the same surface, `robotik::Agent` (`include/RobotIK/Autonomy/Agents/Agent.hpp`): it receives an observation and returns an action.
 
 Today `SimulationEnvironment` drives one robot. Several agents in one shared world are still to do.
 
@@ -111,7 +111,7 @@ Today `SimulationEnvironment` drives one robot. Several agents in one shared wor
 
 | Question | Answer in RobotIK |
 |----------|-------------------|
-| Does a reset put every state back? | Yes: `RoboticCell::reset` (robot, sensors, resources, faults, objects), then `reset` of each part. Checked by a replay test |
+| Does a reset put every state back? | Yes: `Mission::reset` (resources, faults, beliefs, then its cell: robot, sensors, objects), then `reset` of each part. Checked by a replay test |
 | Explicit observation and action spaces? | `Space`: name, bounds, unit per dimension |
 | Observations consistent with the available sensors? | Pick-and-place reads the robot beliefs; the only ground-truth dimension is flagged privileged |
 | How long is an action applied? | `EnvironmentTiming::control_period`, a whole multiple of the physics step |

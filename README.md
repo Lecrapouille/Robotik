@@ -27,12 +27,13 @@ RobotIK provides a framework for this work. You describe the **world** and the *
 
 ## 🧱 What RobotIK is built on
 
-RobotIK itself has three layers. Each works without the layers above it, so a project can use the lowest layer that meets its needs:
+RobotIK itself is cut in layers. Each works without the layers above it, so a project can use the lowest layer that meets its needs. Four of them give a program its entry point:
 
 | Layer | You have… | You get |
 |-------|-----------|---------|
 | 🦾 **Robot** | a URDF | one robot, its joints, sensors and physics, in three lines (`robotik::StandaloneRobot::open`) |
-| 🧩 **Task** | robots, objects, a job | a robot cell written in C++: skills, behavior tree or PDDL plan, beliefs (`robotik::RoboticCell`) |
+| 🏭 **Cell** | robots, objects | robots and objects in one physics, and the true state of the world (`robotik::StandaloneCell::open`) |
+| 🧩 **Mission** | robots, objects, a job | a job written in C++: skills, behavior tree or PDDL plan, beliefs (`robotik::StandaloneMission::open`) |
 | 📦 **Package** | YAML files, a plugin | scenarios, experiments, assertions, reports, the simulator (`robotik::Simulation`) |
 
 A skill never asks "am I simulated?". It drives the robot through one API (`robot.getJoints()`, the tool, the sensors); a backend translates it to MuJoCo today, and to a real robot (an SO-101 arm is planned) tomorrow.
@@ -342,9 +343,9 @@ Start with the [tutorials](doc/tutorials/README.md). If robotics is new to you, 
 
 | Folder | Kind | Pages |
 |--------|------|-------|
-| 🎓 [Tutorials](doc/tutorials/README.md) | learn by doing, in order | getting started, three programs, a cube in a box, your first plugin, move the arm, a skill and a behavior tree, your own plugin, a planned pick and place, see and grasp |
+| 🎓 [Tutorials](doc/tutorials/README.md) | learn by doing, in order | getting started, four programs, a cube in a box, your first plugin, move the arm, a skill and a behavior tree, your own plugin, a planned pick and place, see and grasp |
 | 🧭 [Guides](doc/guides/README.md) | the steps of one task | mount a tool, share 3D models, write a skill, write tree nodes, recover from a fault, reinforcement learning, write a good demo |
-| 💡 [Concepts](doc/concepts/README.md) | why it works this way | robotics in ten minutes, worlds and scenarios, tools and frames, skills and behavior trees, the PDDL planner, architecture |
+| 💡 [Concepts](doc/concepts/README.md) | why it works this way | robotics in ten minutes, worlds and scenarios, tools and frames, skills and behavior trees, the PDDL planner, architecture, the teach pendant, waypoints and trajectories |
 | 📖 [Reference](doc/reference/README.md) | one fact at a time | world, scenario, story and experiment files, plugins, the planner, the API, the glossary |
 | 🎬 [Case studies](doc/case-studies/README.md) | one demo from end to end | HelloWorld, pick and place, painter, line follower, RL, fly brain, humanoid walk, dual arm, micro duck |
 

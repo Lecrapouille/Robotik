@@ -36,12 +36,13 @@
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/LinkRef.hpp"
 #include "RobotIK/Robot/Resources.hpp"
-#include "RobotIK/Robot/Sensors/Measurements.hpp"
+#include "RobotIK/Hal/Measurements.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
 
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -188,6 +189,38 @@ public:
                       IkGoal p_goal = IkGoal::Whole) const;
 
     // -------------------------------------------------------------------------
+    /// Solves the inverse kinematics from a chosen posture instead of the
+    /// measured joints. The solver goes to the solution closest to
+    /// @p_seed: give the posture of a taught waypoint (elbow up) to keep
+    /// its shape.
+    /// @param p_frame Link to place.
+    /// @param p_target Pose wanted, in the robot base frame.
+    /// @param p_seed Start of the search; a joint it does not name starts
+    ///   where it is measured, a name that is not a joint is ignored.
+    /// @param p_goal The whole pose, or only its position or orientation.
+    /// @return Joint positions indexed by @ref JointId, or nothing if the
+    ///   solver does not converge.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<std::vector<double>>
+    inverseKinematics(std::string const& p_frame,
+                      Pose const& p_target,
+                      JointPosture const& p_seed,
+                      IkGoal p_goal = IkGoal::Whole) const;
+
+    // -------------------------------------------------------------------------
+    /// Forward kinematics at a posture, not at the measured joints: where a
+    /// link would be (a waypoint not reached yet). The robot does not move.
+    /// @param p_frame Link name.
+    /// @param p_posture Joint values; a joint it does not name keeps its
+    ///   measured value.
+    /// @return The pose in the robot base frame.
+    /// @throws std::invalid_argument if the frame or a joint of @p_posture
+    ///   is unknown.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Pose requireFramePose(std::string const& p_frame,
+                                        JointPosture const& p_posture) const;
+
+    // -------------------------------------------------------------------------
     /// @return The joints: state, commands and limits.
     // -------------------------------------------------------------------------
     [[nodiscard]] JointSet& getJoints()
@@ -312,6 +345,20 @@ private:
     /// Copies the measured joints to the kinematics.
     // -------------------------------------------------------------------------
     void updateKinematics();
+
+    // -------------------------------------------------------------------------
+    /// Kinematic configuration of the measured joints, with the joints of
+    /// @p_posture set to their value.
+    /// @param p_strict Throw for a name of @p_posture that is not a joint.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<double>
+    configurationAt(JointPosture const& p_posture, bool p_strict) const;
+
+    // -------------------------------------------------------------------------
+    /// Joint targets indexed by @ref JointId from a configuration.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<double>
+    jointsOf(std::span<double const> p_q) const;
 
     // -------------------------------------------------------------------------
     /// Pose of @p_link in the world from @p_base (estimated or true).

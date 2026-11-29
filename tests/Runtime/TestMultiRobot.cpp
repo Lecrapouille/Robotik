@@ -50,15 +50,15 @@ entities:
 static robotik::Scenario twoArms()
 {
     robotik::Scenario scenario;
-    scenario.id = "two_arms";
-    scenario.world = robotik::readWorld(
+    scenario.mission.id = "two_arms";
+    scenario.cell = robotik::readWorld(
         robotik::ConfigNode::parse(TWO_ARMS).take(), ".", testAssets()).take();
     return scenario;
 }
 
 TEST(World, SeveralRobotsEachWithItsTool)
 {
-    robotik::WorldDescription const world = twoArms().world;
+    robotik::CellDesc const world = twoArms().cell;
     ASSERT_EQ(robotik::robotsOf(world).size(), 2U);
     EXPECT_EQ(robotik::firstRobot(world).id, "left");
     ASSERT_NE(robotik::mountedTool(world, "right"), nullptr);
@@ -79,7 +79,7 @@ TEST(World, ToolTouchesItsWorkpiece)
     robotik::ConfigNode node = robotik::ConfigNode::parse(TWO_ARMS).take();
     EXPECT_TRUE(node.set("entities.right_cup.touches",
              robotik::ConfigNode::parse("[left]").take()));
-    robotik::WorldDescription const world =
+    robotik::CellDesc const world =
         robotik::readWorld(node, ".", testAssets()).take();
     ASSERT_NE(robotik::findEntity(world, "right_cup"), nullptr);
     EXPECT_EQ(robotik::findEntity(world, "right_cup")->touches,
@@ -108,8 +108,8 @@ TEST(Simulation, TwoCopiesOfAModelBodyShareThePhysics)
       pose: { position: [0.5, 0.2, 0.0] } }
 )").take();
     robotik::Scenario scenario;
-    scenario.id = "two_bodies";
-    scenario.world = robotik::readWorld(node, ".", testAssets()).take();
+    scenario.mission.id = "two_bodies";
+    scenario.cell = robotik::readWorld(node, ".", testAssets()).take();
     compages::world::World world;
     robotik::Simulation simulation(world, scenario);
     simulation.step(robotik::Seconds(0.01));
@@ -117,7 +117,7 @@ TEST(Simulation, TwoCopiesOfAModelBodyShareThePhysics)
         simulation.cell().requirePose("stand_a").position.y, -0.2, 1e-6);
     EXPECT_NEAR(simulation.cell().requirePose("stand_b").position.y, 0.2, 1e-6);
     EXPECT_DOUBLE_EQ(
-        simulation.cell().requireQuery("(touching stand_a stand_b)").value(),
+        simulation.mission().requireQuery("(touching stand_a stand_b)").value(),
         0.0);
 }
 
@@ -132,16 +132,16 @@ TEST(Simulation, TwoRobotsShareOnePhysics)
     ASSERT_NE(left, nullptr);
     ASSERT_NE(right, nullptr);
     EXPECT_EQ(&simulation.cell().runtime(), left);
-    EXPECT_EQ(&simulation.cell().requireContext("right").robot,
+    EXPECT_EQ(&simulation.mission().requireContext("right").robot,
               &right->robot());
-    EXPECT_EQ(simulation.cell().requireContext("right").team.size(), 2U);
+    EXPECT_EQ(simulation.mission().requireContext("right").team.size(), 2U);
 
     // Each robot keeps its own joint names and its own skills.
     EXPECT_NE(left->robot().getJoints().find("joint1"), robotik::NO_JOINT);
     EXPECT_NE(right->robot().getJoints().find("joint1"), robotik::NO_JOINT);
-    EXPECT_NE(simulation.cell().skills().find("left.Home"), robotik::NO_SKILL);
-    EXPECT_NE(simulation.cell().skills().find("right.Stop"), robotik::NO_SKILL);
-    EXPECT_EQ(simulation.cell().skills().find("Home"), robotik::NO_SKILL);
+    EXPECT_NE(simulation.mission().skills().find("left.Home"), robotik::NO_SKILL);
+    EXPECT_NE(simulation.mission().skills().find("right.Stop"), robotik::NO_SKILL);
+    EXPECT_EQ(simulation.mission().skills().find("Home"), robotik::NO_SKILL);
 
     // Bases where the world file puts them.
     EXPECT_NEAR(simulation.cell().requirePose("left").position.y, -0.6, 1e-9);
@@ -161,11 +161,11 @@ TEST(Simulation, TwoRobotsShareOnePhysics)
                 right->getTime().value(),
                 1e-12);
     EXPECT_DOUBLE_EQ(
-        simulation.cell().requireQuery("(collision_count left)").value(), 0.0);
-    EXPECT_DOUBLE_EQ(simulation.cell()
+        simulation.mission().requireQuery("(collision_count left)").value(), 0.0);
+    EXPECT_DOUBLE_EQ(simulation.mission()
                          .requireQuery("(joint_limits_respected right)")
                          .value(),
                      1.0);
     EXPECT_DOUBLE_EQ(
-        simulation.cell().requireQuery("(holding right_gripper)").value(), 0.0);
+        simulation.mission().requireQuery("(holding right_gripper)").value(), 0.0);
 }

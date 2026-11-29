@@ -8,7 +8,7 @@
 #pragma once
 
 #include "RobotIK/Robot/Joints.hpp"
-#include "RobotIK/Task/ScenarioLogic.hpp"
+#include "RobotIK/Mission/ScenarioLogic.hpp"
 
 // ****************************************************************************
 /// Lesson 2: command a joint, read the tool pose.
@@ -21,9 +21,9 @@ class WaveLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void reset(robotik::RoboticCell& p_cell, robotik::Seed p_seed) override;
+    void reset(robotik::Mission& p_mission, robotik::Seed p_seed) override;
     void act(robotik::RobotContext& p_context, robotik::Seconds p_dt) override;
-    void measure(robotik::RoboticCell const& p_cell,
+    void measure(robotik::Mission const& p_mission,
                  robotik::Metrics& p_metrics) const override;
     [[nodiscard]] robotik::Status
     status(robotik::RobotContext const& p_context) const override;

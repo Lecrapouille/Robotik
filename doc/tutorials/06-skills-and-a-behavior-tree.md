@@ -104,21 +104,21 @@ void WaveSkill::cancel(robotik::RobotContext& p_context)
 A skill exists for the scheduler only after you register it. The scenario logic of this lesson, `SkillsLogic`, does it in `setup`:
 
 ```cpp
-void SkillsLogic::setup(robotik::RoboticCell& p_cell,
+void SkillsLogic::setup(robotik::Mission& p_mission,
                         robotik::SceneView* /*p_view*/)
 {
     // The skill reserves the actuator "arm" while it runs: no other skill
     // can move the arm at the same time.
-    robotik::SkillDescription wave;
+    robotik::SkillSpec wave;
     wave.name = "Wave";
-    wave.resources = { p_cell.robot().getResources().require("arm") };
+    wave.resources = { p_mission.cell().robot().getResources().require("arm") };
     wave.priority = 100;
-    p_cell.skills().add<WaveSkill>(
-        std::move(wave), p_cell.robot().getJoints().requireRevolute("joint1"));
+    p_mission.skills().add<WaveSkill>(
+        std::move(wave), p_mission.cell().robot().getJoints().requireRevolute("joint1"));
 }
 ```
 
-The `SkillDescription` gives what the scheduler must know:
+The `SkillSpec` gives what the scheduler must know:
 
 - The `name` is the name that the tree uses.
 - The `resources` are the robot parts that the skill reserves while it runs. The resource `arm` is the actuator `arm` of the world file (`arm: { type: joint_group }`). `Home` reserves it too, so `Home` and `Wave` never move the arm at the same time.

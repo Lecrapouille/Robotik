@@ -68,9 +68,9 @@
 #include "RobotIK/Package/Scenario/Trajectory.hpp"
 #include "RobotIK/Package/Scenario/World.hpp"
 #include "RobotIK/Robot/Assets/AssetResolver.hpp"
-#include "RobotIK/Task/Faults.hpp"
-#include "RobotIK/Task/Planning/Pddl.hpp"
-#include "RobotIK/Task/RoboticCellDescription.hpp"
+#include "RobotIK/Mission/Faults.hpp"
+#include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Mission/MissionSpec.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -112,26 +112,32 @@ struct ScenarioSource
 };
 
 // ****************************************************************************
-/// Interpreted scenario: a @ref RoboticCellDescription (what to build) plus how the
-/// run is judged (time limit, stop condition, assertions).
+/// Interpreted scenario: a @ref CellDesc (what exists) and a
+/// @ref MissionSpec (what the robots must do), plus how the run is judged
+/// (time limit, stop condition, assertions).
 ///
-/// It derives from the description on purpose: what a C++ program builds by
+/// It holds the two descriptions on purpose: what a C++ program builds by
 /// hand and what a file builds are the same data, so a test can load a
-/// scenario, change one field (the controller, a pose) and give it to a
-/// @ref RoboticCell. It is read once and not changed by the run. Free values of a
-/// scenario logic go in @c parameters, which no reader checks; every other key of
-/// the file is checked when it loads.
+/// scenario, change one field (the controller, a pose) and give both to a
+/// @ref RoboticCell. It is read once and not changed by the run. Free values
+/// of a scenario logic go in @c mission.parameters, which no reader checks;
+/// every other key of the file is checked when it loads.
 ///
 /// @code
 /// auto const assets = robotik::AssetResolver::standard();
-/// robotik::Scenario const scenario = robotik::loadScenario(file, assets).take();
-/// std::cout << scenario.id << ": " << scenario.world.entities.size()
+/// robotik::Scenario const scenario = robotik::require(robotik::loadScenario(file, assets));
+/// std::cout << scenario.mission.id << ": " << scenario.cell.entities.size()
 ///           << " entities, timeout " << scenario.timeout.value() << " s\n";
-/// double const h = scenario.parameters.number("approach_height", 0.1);
+/// double const h = robotik::require(
+///     scenario.mission.parameters.number("approach_height", 0.1));
 /// @endcode
 // ****************************************************************************
-struct Scenario: RoboticCellDescription
+struct Scenario
 {
+    /// What exists: robots, objects, physics fidelity (the world file).
+    CellDesc cell;
+    /// What the robots must do: controller, faults, beliefs, story.
+    MissionSpec mission;
     /// Free text for the user.
     std::string description;
     /// File the scenario was read from.

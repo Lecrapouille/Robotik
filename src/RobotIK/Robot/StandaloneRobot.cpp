@@ -55,7 +55,11 @@ Result<StandaloneRobot> StandaloneRobot::open(std::string const& p_model,
         StandaloneRobot robot;
         robot.m_runtime = std::make_unique<RobotRuntime>(
             *robot.m_world, urdf, nullptr, p_setup.tool);
-        if (p_setup.physics)
+        if (p_setup.backend)
+        {
+            robot.m_runtime->connect(p_setup.backend(urdf, p_setup.tool));
+        }
+        else if (p_setup.physics)
         {
             auto backend = std::make_unique<MujocoBackend>(*p_setup.physics);
             (void)backend->loadRobot(urdf, p_setup.tool);

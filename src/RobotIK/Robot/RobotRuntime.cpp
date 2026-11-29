@@ -384,14 +384,42 @@ void RobotRuntime::publishJoints() const
     }
 }
 
+/// The joint loops of a joint set, for @ref RobotIo::control.
+static void controlJoints(void* p_joints, Seconds p_dt)
+{
+    static_cast<JointSet*>(p_joints)->control(p_dt);
+}
+
 void RobotRuntime::connect(std::unique_ptr<RobotBackend> p_backend)
 {
     m_backend = std::move(p_backend);
     m_physics = dynamic_cast<PhysicsWorld*>(m_backend.get());
+    m_io.reset();
     if (m_backend)
     {
-        m_backend->attach(*this);
-        m_backend->reset(*this);
+        // The joints are loaded: their arrays keep their place from now on.
+        JointSet& joints = m_robot.m_joints;
+        m_io.emplace(RobotIo::Joints{ joints.m_names,
+                                      joints.m_types,
+                                      joints.m_modes,
+                                      joints.m_targets,
+                                      joints.m_efforts,
+                                      joints.m_positions,
+                                      joints.m_velocities },
+                     m_true_base,
+                     &controlJoints,
+                     &joints);
+        m_backend->attach(*m_io);
+        m_backend->reset(*m_io);
+        takeMeasuredBase();
+    }
+}
+
+void RobotRuntime::takeMeasuredBase()
+{
+    if (m_io && m_io->takeBaseMeasured())
+    {
+        measureBase(m_true_base);
     }
 }
 
@@ -423,7 +451,8 @@ void RobotRuntime::hold(JointPosture const& p_posture)
     m_robot.m_joints.hold();
     if (m_backend)
     {
-        m_backend->reset(*this);
+        m_backend->reset(*m_io);
+        takeMeasuredBase();
     }
     propagate();
     m_world.update();
@@ -436,7 +465,8 @@ void RobotRuntime::setStartPose(Pose const& p_pose)
     m_true_base = m_robot.m_base;
     if (m_backend)
     {
-        m_backend->reset(*this);
+        m_backend->reset(*m_io);
+        takeMeasuredBase();
     }
     propagate();
 }
@@ -452,7 +482,8 @@ void RobotRuntime::reset()
     }
     if (m_backend)
     {
-        m_backend->reset(*this);
+        m_backend->reset(*m_io);
+        takeMeasuredBase();
     }
     for (std::size_t i = 0; i < m_robot.m_sensors.size(); ++i)
     {
@@ -494,7 +525,8 @@ void RobotRuntime::advance(Seconds p_dt)
     std::optional<Seconds> clock;
     if (m_backend)
     {
-        m_backend->step(*this, p_dt);
+        m_backend->step(*m_io, p_dt);
+        takeMeasuredBase();
         clock = m_backend->time();
     }
     checkHealth();

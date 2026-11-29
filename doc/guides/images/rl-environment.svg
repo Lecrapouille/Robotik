@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Inside a RobotIK environment</title>
-<desc id="desc">The action vector goes through the ActionAdapter, which turns it into commands for the RoboticCell. The cell runs for one control period. The ObservationBuilder turns sensors and beliefs into the observation vector. The RewardEvaluator gives the reward and Success or Failure.</desc>
+<desc id="desc">The action vector goes through the ActionAdapter, which turns it into commands for the Mission. The mission runs for one control period. The ObservationBuilder turns sensors and beliefs into the observation vector. The RewardEvaluator gives the reward and Success or Failure.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
 <style>
 text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
@@ -33,7 +33,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="710.0" y="190.0" text-anchor="middle">ObservationBuilder</text>
 <text x="710.0" y="214.0" class="small" text-anchor="middle">sensors, beliefs → vector</text>
 <rect x="320" y="280" width="260" height="64" rx="10" class="box"/>
-<text x="450.0" y="307.0" text-anchor="middle">RoboticCell</text>
+<text x="450.0" y="307.0" text-anchor="middle">Mission</text>
 <text x="450.0" y="331.0" class="small" text-anchor="middle">held for control_period</text>
 <rect x="320" y="370" width="260" height="56" rx="10" class="yours"/>
 <text x="450.0" y="393.0" text-anchor="middle">RewardEvaluator</text>

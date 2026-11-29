@@ -10,10 +10,10 @@
 #include "DiffDrive.hpp"
 #include "Track.hpp"
 
-#include "RobotIK/Task/Perception/Detector.hpp"
-#include "RobotIK/Task/Perception/Localization.hpp"
+#include "RobotIK/Autonomy/Perception/Detector.hpp"
+#include "RobotIK/Autonomy/Perception/Localization.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Task/Skills/Skill.hpp"
+#include "RobotIK/Autonomy/Skills/Skill.hpp"
 
 #include <cstdint>
 

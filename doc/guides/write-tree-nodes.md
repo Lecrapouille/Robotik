@@ -10,7 +10,7 @@ You need to know how a tree runs skills ([A skill and a behavior tree](../tutori
 
 - BlackThorn is the behavior tree library of RobotIK. A node of the tree is a C++ class of BlackThorn. The node factory (`bt::NodeFactory`) creates the nodes from their names in the `.bt.yaml` file.
 - The blackboard is a table of named values that the nodes of a tree share. A `SubTree` node can give parameters to its subtree: they go on the blackboard of the subtree.
-- `RobotIK/Task/Skills/SkillNodes.hpp` is the only RobotIK header that includes BlackThorn. The other headers only name the tree types. A plugin that writes no node never includes BlackThorn.
+- `RobotIK/Autonomy/Skills/SkillNodes.hpp` is the only RobotIK header that includes BlackThorn. The other headers only name the tree types. A plugin that writes no node never includes BlackThorn.
 
 ## 🌳 1. Give the value in the tree
 
@@ -121,13 +121,13 @@ void registerNodes(bt::NodeFactory& p_factory,
 }
 ```
 
-The scenario logic calls it in `setup`, after it adds the skills, with the factory of the cell:
+The scenario logic calls it in `setup`, after it adds the skills, with the factory of the mission:
 
 ```cpp
-painter::registerNodes(p_cell.factory(), skills);
+painter::registerNodes(p_mission.factory(), skills);
 ```
 
-The cell builds the tree after `setup`, so the factory knows the nodes when it reads the `.bt.yaml` file.
+The mission builds the tree after `setup`, so the factory knows the nodes when it reads the `.bt.yaml` file.
 
 ## ✅ 4. Check the result
 

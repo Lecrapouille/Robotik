@@ -42,14 +42,14 @@ Simulation::Simulation(compages::world::World& p_world,
                        SceneView* p_view,
                        ScenarioLogic* p_logic)
     : m_scenario(std::move(p_scenario)),
-      m_cell(p_world, m_scenario, p_view, p_logic),
+      m_mission(p_world, m_scenario.cell, m_scenario.mission, p_view, p_logic),
       m_assertions(m_scenario.assertions)
 {
     // Read every condition now: a typo stops the load, not the run.
     std::string const where = m_scenario.file.string() + ": ";
     for (std::string const& text : m_assertions.conditions())
     {
-        Result<Condition> condition = m_cell.compile(text);
+        Result<Condition> condition = m_mission.compile(text);
         if (!condition)
         {
             throw std::runtime_error(where + "assertion " + condition.error());
@@ -58,7 +58,7 @@ Simulation::Simulation(compages::world::World& p_world,
     }
     if (!m_scenario.stop_when.empty())
     {
-        Result<Condition> condition = m_cell.compile(m_scenario.stop_when);
+        Result<Condition> condition = m_mission.compile(m_scenario.stop_when);
         if (!condition)
         {
             throw std::runtime_error(where + "stop_when " + condition.error());
@@ -70,7 +70,7 @@ Simulation::Simulation(compages::world::World& p_world,
 // ----------------------------------------------------------------------------
 void Simulation::reset(Seed p_seed)
 {
-    m_cell.reset(p_seed);
+    m_mission.reset(p_seed);
     m_outcome = Outcome::Running;
     m_assertions = AssertionEngine(m_scenario.assertions);
     m_colors.clear();
@@ -79,8 +79,8 @@ void Simulation::reset(Seed p_seed)
 // ----------------------------------------------------------------------------
 void Simulation::step(Seconds p_dt)
 {
-    m_cell.step(p_dt);
-    if (!m_cell.suspended())
+    m_mission.step(p_dt);
+    if (!m_mission.suspended())
     {
         settle();
     }
@@ -94,13 +94,13 @@ void Simulation::settle()
         return;
     }
     // One measure per step, shared by every condition.
-    Metrics const metrics = m_cell.metrics();
+    Metrics const metrics = m_mission.metrics();
     m_assertions.update(time(),
                         [this, &metrics](std::size_t p_condition)
                         { return robotik::evaluate(m_conditions[p_condition], metrics); });
     announceChecks();
 
-    Status const status = m_cell.status();
+    Status const status = m_mission.status();
     if (status == Status::SUCCESS)
     {
         finish(Outcome::ControllerSucceeded);
@@ -128,8 +128,8 @@ void Simulation::settle()
 void Simulation::finish(Outcome p_outcome)
 {
     m_outcome = p_outcome;
-    m_cell.stopController();
-    Metrics const metrics = m_cell.metrics();
+    m_mission.stopController();
+    Metrics const metrics = m_mission.metrics();
     m_assertions.conclude(time(),
                           [this, &metrics](std::size_t p_condition)
                           { return robotik::evaluate(m_conditions[p_condition], metrics); });

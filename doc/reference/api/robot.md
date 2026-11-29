@@ -39,9 +39,9 @@ classDiagram
     }
     class RobotBackend {
         <<interface>>
-        +attach(runtime)
-        +reset(runtime)
-        +step(runtime, dt)
+        +attach(RobotIo)
+        +reset(RobotIo)
+        +step(RobotIo, dt)
         +time()
         +getHealth() Health
     }
@@ -94,7 +94,7 @@ The runtime does not derive from `Robot`: it owns it. So a skill cannot cast its
 ```mermaid
 flowchart TD
     A{What do you write?} -->|a skill, a tree node| R[take the Robot& you are given]
-    A -->|a scenario logic| L[act gets the Robot<br/>simulate and observe get the cell:<br/>cell.runtime is the runtime]
+    A -->|a scenario logic| L[act gets the Robot<br/>simulate gets the cell, observe the mission:<br/>cell.runtime is the runtime]
     A -->|one robot, a few lines, no cell| S[StandaloneRobot::open]
     A -->|robots in your own ECS world,<br/>a backend, a sensor, a driver| T[RobotRuntime]
     A -->|several robots, objects, a plan| C[RoboticCell: one RobotRuntime per robot]
@@ -104,34 +104,104 @@ A localization (odometry, landmarks) reads the `Robot` and writes its result wit
 
 Two things a skill does not find on its `Robot`: the time, given at each tick in `RobotContext::time` and `dt` (the clock is `RobotRuntime::getTime`), and the truth (a skill reads the beliefs and `Robot::getBase`; the true base is `RobotRuntime::getTrueBase`).
 
-## ⏱ One step of a robot in a cell
+## 🏗 How a robot is created
 
-What `RoboticCell::step` does with the robot. The skills command during the tick; the runtime moves the robot after; the sensors read the result for the next tick.
+A `Robot` is never built alone: the `RobotRuntime` builds it in its constructor, and only the runtime can. Two paths create a runtime: `StandaloneRobot::open` for one robot alone, and `RoboticCell` for each robot of a world.
+
+`StandaloneRobot::open(model, setup)`:
 
 ```mermaid
 sequenceDiagram
+    participant App as Your program
+    participant SR as StandaloneRobot
+    participant Res as AssetResolver
+    participant RT as RobotRuntime
+    participant Robot
+    participant BE as RobotBackend
+    App->>SR: open(model, setup)
+    SR->>SR: create the ECS world
+    alt model is not a file
+        SR->>Res: resolve(asset id)
+        Res-->>SR: URDF path, or an error
+    end
+    SR->>RT: RobotRuntime(world, urdf, nullptr, setup.tool)
+    RT->>RT: load the URDF into the world (root entity, links)
+    RT->>Robot: Robot(urdf, tool, resources)
+    Note over Robot: joints (JointSet), kinematics (Pinocchio), empty sensors and actuators
+    alt setup.backend given
+        SR->>BE: setup.backend(urdf, tool)
+        SR->>RT: connect(backend)
+    else setup.physics given
+        SR->>BE: MujocoBackend(options), loadRobot(urdf, tool)
+        SR->>RT: connect(backend)
+    end
+    RT->>BE: attach(RobotIo)
+    SR->>RT: hold(setup.home)
+    SR-->>App: Result#lt;StandaloneRobot#gt;
+    Note over App,SR: a loader that throws becomes the error of the Result
+```
+
+In a cell, the `RoboticCell` constructor makes one runtime per robot of the `CellDesc`, then adds the devices of the world file. The backend comes later, in `connect()`, so that a scenario logic can change the physics options or plug its own backend in its `setup`:
+
+```mermaid
+sequenceDiagram
+    participant Owner as Mission or StandaloneCell
     participant Cell as RoboticCell
+    participant RT as RobotRuntime
+    participant Robot
+    participant BE as MujocoBackend
+    Owner->>Cell: RoboticCell(world, desc, view)
+    Cell->>Cell: validate(desc)
+    loop each robot of the desc
+        Cell->>RT: RobotRuntime(world, model, view, tool mount, shared resources)
+        RT->>Robot: Robot(urdf, tool, resources)
+        Cell->>RT: setId(id)
+    end
+    loop each robot (build)
+        Cell->>RT: setStartPose(pose), hold(home)
+        Cell->>RT: addActuator#lt;T#gt;(…), addSensor#lt;T#gt;(…)
+    end
+    Cell->>Cell: records of the props, bodies and tools
+    Note over Owner: Mission only: ScenarioLogic::setup may set physicsOptions() or connect a backend
+    Owner->>Cell: connect()
+    alt no robot has a backend yet
+        Cell->>BE: MujocoBackend(options), loadRobot(model, tool, prefix) per robot, bodies
+        Cell->>RT: connect(shared backend)
+    end
+    Cell->>RT: hold(home)
+    Owner->>Cell: reset(seed)
+```
+
+## ⏱ One step of a robot in a cell
+
+What `Mission::step` does with the robot: the mission ticks the skills, then its cell (`RoboticCell::step`) moves the robots. The skills command during the tick; the runtime moves the robot after; the sensors read the result for the next tick.
+
+```mermaid
+sequenceDiagram
+    participant Mission
     participant Sched as SkillScheduler
     participant Skill
+    participant Cell as RoboticCell
     participant Robot
     participant RT as RobotRuntime
     participant BE as RobotBackend
     participant Sensors
-    Cell->>Sched: update(contexts)
+    Mission->>Sched: update(contexts)
     Sched->>Skill: tick(RobotContext)
     Skill->>Robot: getJoints().moveTo(joint, target)
     Cell->>RT: prepare(dt)
     Note over RT: failed actuators go to their safe state
     Cell->>RT: advance(dt)
-    RT->>BE: step(runtime, dt)
-    BE->>RT: measureJoint, measureBase
+    RT->>BE: step(RobotIo, dt)
+    BE->>RT: measureJoint, measureBase (through RobotIo)
     RT->>BE: time(), getHealth()
     Note over RT: a lost link fails the actuator resources
     Cell->>RT: sense()
     RT->>Robot: kinematics on the measured joints
     RT->>RT: drawn entities at the true base
     RT->>Sensors: update(runtime, time)
-    Note over Cell: then bodies, grasps, beliefs, story, act / simulate / observe
+    Note over Cell: then bodies, grasps, contacts
+    Note over Mission: then truth beliefs, story, act / simulate / observe
 ```
 
 With several robots, the cell calls `prepare` for all of them, then `advance` (the first one steps the shared physics), then `sense`. A `StandaloneRobot` without a cell calls the three parts in a row: `runtime().step(dt)`.
@@ -139,22 +209,29 @@ With several robots, the cell calls `prepare` for all of them, then `advance` (t
 ## 🧳 Get a robot in one call
 
 ```cpp
-auto arm = robotik::StandaloneRobot::open("robotik.robots.robot_6axis");  // Result<StandaloneRobot>
-if (!arm)
-    return fail(arm.error());                                 // a missing model is a message
-robotik::RobotRuntime& runtime = arm.value().runtime();      // what runs it (arm.value().step(dt) is runtime.step(dt))
+// In a function that returns a robotik::Result (see Errors: result.md)
+ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.robot_6axis"));  // a missing model goes up as a message
+robotik::RobotRuntime& runtime = arm.runtime();              // what runs it (arm.step(dt) is runtime.step(dt))
 robotik::Robot& robot = runtime.robot();                      // what a skill gets
 robotik::JointSet& joints = robot.getJoints();
 joints.moveTo(joints.requireRevolute("joint2"), 0.3_rad);
 runtime.step(0.01_s);                                         // only the runtime makes time pass
 ```
 
-`StandaloneRobot::open(model, setup)` takes a URDF file or an asset id ([Assets](assets.md)). Its `StandaloneRobot::Setup` has three fields, all with a default: `tool` (a `ToolMount { urdf, flange = "flange", mount = "tool_mount" }`; no URDF for a robot without tool), `home` (a [`JointPosture`](joints.md#-jointposture)), and `physics` (`std::optional<MujocoOptions>`; `std::nullopt` for no physics):
+`StandaloneRobot::open(model, setup)` returns a [`Result`](result.md) and takes a URDF file or an asset id ([Assets](assets.md)). Its `StandaloneRobot::Setup` has four fields, all with a default: `tool` (a `ToolMount { urdf, flange = "flange", mount = "tool_mount" }`; no URDF for a robot without tool), `home` (a [`JointPosture`](joints.md#-jointposture)), `physics` (`std::optional<MujocoOptions>`; `std::nullopt` for no physics), and `backend` (a function that builds another backend from the URDF and the tool: a driver of real motors, a kinematic model; when given, `physics` is not used):
 
 ```cpp
 auto legs = robotik::StandaloneRobot::open(
     "legs.urdf",
     { .physics = robotik::MujocoOptions{ .floating_base = true, .floor = true } });
+```
+
+```cpp
+// A driver of real motors instead of MuJoCo (a RobotBackend that sees a RobotIo).
+auto real = robotik::StandaloneRobot::open(
+    "robotik.robots.robot_6axis",
+    { .backend = [](std::filesystem::path const&, robotik::ToolMount const&)
+      { return std::make_unique<MyDriver>("/dev/ttyUSB0"); } });
 ```
 
 ## 🤖 `Robot`: the methods you use most
@@ -183,8 +260,8 @@ auto legs = robotik::StandaloneRobot::open(
 | `getTrueBase()`, `getTrueWorldPose(link)` | The truth, for sensors and checks |
 | `getPhysics()`, `getHealth()` | The simulated world (null on hardware), and whether the backend drives the robot |
 
-## 🔌 `RobotBackend` and `PhysicsWorld`
+## 🔌 `RobotBackend`, `RobotIo` and `PhysicsWorld`
 
-One `ToolMount` (`Robot/ToolMount.hpp`) says how a tool is mounted: its URDF, the link of the robot that carries it (`flange`) and the link of the tool that lands on it (`tool_mount`). The kinematics, the drawn world and MuJoCo (`MujocoBackend::loadRobot`) read the same one, and a cell fills it from the `attach:` block of the world file.
+One `ToolMount` (`Hal/ToolMount.hpp`) says how a tool is mounted: its URDF, the link of the robot that carries it (`flange`) and the link of the tool that lands on it (`tool_mount`). The kinematics, the drawn world and MuJoCo (`MujocoBackend::loadRobot`) read the same one, and a cell fills it from the `attach:` block of the world file.
 
-`RobotBackend` is the hardware abstraction layer of one robot: `attach`, `reset`, `step` (commands to the motors, encoders to `measureJoint`), `time`, `getHealth`. A driver for real hardware implements it alone. `PhysicsWorld` is what only a simulator knows: rays, wrenches, body poses, contacts, welds. `MujocoBackend` implements both. The contract for a driver (time, errors, safety) is at the top of `RobotBackend.hpp` and in [the concept page](../../concepts/architecture/03-robot-runtime.md#-the-backend-hardware-abstraction-and-simulated-world).
+`RobotBackend` (`Hal/RobotBackend.hpp`) is the hardware abstraction layer of one robot: `attach`, `reset`, `step` (commands to the motors, encoders back as measures), `time`, `getHealth`. It sees the robot through a `RobotIo` (`Hal/RobotIo.hpp`): `countJoints`, `getJointName`, `findJoint`, `isPrismatic`, `getMode`, `getTarget`, `control(dt)`, `getEffort`, `getPosition`, `measureJoint`, `getTrueBase`, `measureBase`. A driver for real hardware implements `RobotBackend` alone, and `StandaloneRobot::open` builds it with `Setup::backend`. `PhysicsWorld` is what only a simulator knows: rays, wrenches, body poses, contacts, welds. `MujocoBackend` implements both. The contract for a driver (time, errors, safety) is at the top of `RobotBackend.hpp` and in [the concept page](../../concepts/architecture/03-robot-runtime.md#-the-backend-hardware-abstraction-and-simulated-world).

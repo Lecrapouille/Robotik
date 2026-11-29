@@ -46,13 +46,14 @@ TEST(Painter, StrokesAreDrawnInTheFrameOfTheEasel)
                   simulation.cell().requirePose("canvas")),
               1e-6);
     EXPECT_EQ(
-        simulation.cell().requireQuery("(tool_is_attached brush robot.flange)"),
+        simulation.mission().requireQuery("(tool_is_attached brush robot.flange)"),
         1.0);
 
     // The red stroke paints 4 cm in front of the canvas face, in its upper
     // half.
     std::vector<robotik::Pose> const red =
-        simulation.cell().requireWaypoints("red");
+        robotik::toPoses(std::get<robotik::CartesianTrajectory>(
+            simulation.mission().requireTrajectory("red")));
     ASSERT_EQ(red.size(), 5U);
     robotik::Vector3 const local =
         simulation.cell().requirePose("canvas").inverse() * red[2].position;
@@ -65,7 +66,7 @@ TEST(Painter, StrokesAreDrawnInTheFrameOfTheEasel)
         simulation.cell().requirePose("canvas").rotation *
         robotik::Vector3(-1.0, 0.0, 0.0);
     EXPECT_NEAR(robotik::norm(axis - into), 0.0, 1e-6);
-    EXPECT_THROW((void)simulation.cell().requireWaypoints("purple"),
+    EXPECT_THROW((void)simulation.mission().requireTrajectory("purple"),
                  std::invalid_argument);
 }
 
@@ -77,16 +78,16 @@ TEST(Painter, CanvasRestsOnTheEasel)
     robotik::Simulation& simulation = opened.simulation();
 
     // The mission is suspended: nothing pushes. The canvas may settle 1 mm.
-    simulation.cell().suspend(true);
+    simulation.mission().suspend(true);
     for (int i = 0; i < 300; ++i)
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    EXPECT_LT(*simulation.cell().requireQuery("(pose_error easel)"), 2e-3);
-    EXPECT_LT(*simulation.cell().requireQuery("(pose_error canvas)"), 5e-3);
-    EXPECT_EQ(simulation.cell().requireQuery("(on canvas easel)"), 1.0);
-    EXPECT_EQ(simulation.cell().requireQuery("(touching easel canvas)"), 1.0);
-    EXPECT_EQ(simulation.cell().requireQuery("(collision_count robot)"), 0.0);
+    EXPECT_LT(*simulation.mission().requireQuery("(pose_error easel)"), 2e-3);
+    EXPECT_LT(*simulation.mission().requireQuery("(pose_error canvas)"), 5e-3);
+    EXPECT_EQ(simulation.mission().requireQuery("(on canvas easel)"), 1.0);
+    EXPECT_EQ(simulation.mission().requireQuery("(touching easel canvas)"), 1.0);
+    EXPECT_EQ(simulation.mission().requireQuery("(collision_count robot)"), 0.0);
 }
 
 TEST(Painter, PortraitDipsAndMarks)

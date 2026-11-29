@@ -25,7 +25,7 @@
 #include "RobotIK/Package/Plugin/PluginManager.hpp"
 
 #include "RobotIK/Common/Signal.hpp"
-#include "RobotIK/Task/Scheduler.hpp"
+#include "RobotIK/Autonomy/SkillScheduler.hpp"
 
 #include <cstdint>
 #include <filesystem>
@@ -151,7 +151,9 @@ public:
         return m_scenario_name;
     }
 
-    /// @return True when the plugin advances the simulation inside @c update.
+    /// @return True when the plugin steps the simulation inside @c update
+    ///   (@c clock: @c plugin); the host still chooses the pace
+    ///   (@ref Pacer).
     [[nodiscard]] bool ownsClock() const
     {
         return m_owns_clock;

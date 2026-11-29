@@ -27,7 +27,7 @@
 #include "RobotIK/Common/Signal.hpp"
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
-#include "RobotIK/Robot/Sensors/Measurements.hpp"
+#include "RobotIK/Hal/Measurements.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
 
 #include <array>
@@ -150,13 +150,13 @@ public:
 /// Where the camera is and how it samples.
 ///
 /// @code
-/// robotik::CameraConfig config;
+/// robotik::CameraDesc config;
 /// config.parent = "link6";
 /// config.intrinsics = robotik::CameraIntrinsics::fromFov(320, 240,
 /// Radians(0.9)); config.frequency = 15.0; config.depth = true;
 /// @endcode
 // ****************************************************************************
-struct CameraConfig
+struct CameraDesc
 {
     /// Link carrying the camera; empty for the robot base.
     std::string parent;
@@ -181,7 +181,7 @@ struct CameraConfig
 ///
 /// @code
 /// auto& camera = runtime.addSensor<robotik::Camera>(
-///     "wrist_camera", robotik::CameraConfig{ .parent = "link6" });
+///     "wrist_camera", robotik::CameraDesc{ .parent = "link6" });
 /// camera.source(&renderer_camera);
 /// camera.onFrame([&](robotik::CameraFrame const& p_frame) {
 ///     pipeline.process(p_frame);
@@ -199,7 +199,7 @@ public:
     /// @param p_name Camera name, also its resource name.
     /// @param p_config Mount, intrinsics, rate, depth and noise.
     // -------------------------------------------------------------------------
-    Camera(std::string p_name, CameraConfig p_config = {});
+    Camera(std::string p_name, CameraDesc p_config = {});
 
     /// Emitted after every capture with the new frame, to the slots in
     /// connection order.
@@ -264,7 +264,7 @@ public:
     }
 
     /// @return The configuration.
-    [[nodiscard]] CameraConfig const& config() const
+    [[nodiscard]] CameraDesc const& config() const
     {
         return m_config;
     }
@@ -283,7 +283,7 @@ protected:
 private:
 
     /// Mount, intrinsics, rate, depth and noise.
-    CameraConfig m_config;
+    CameraDesc m_config;
     /// Image source, not owned.
     FrameSource* m_source = nullptr;
     /// Last captured frame.

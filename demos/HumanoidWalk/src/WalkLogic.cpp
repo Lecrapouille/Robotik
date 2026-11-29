@@ -9,11 +9,11 @@
 #include "WalkSkills.hpp"
 
 #include "RobotIK/Common/Config.hpp"
-#include "RobotIK/Robot/Backends/MujocoBackend.hpp"
+#include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/SceneView.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
-#include "RobotIK/Task/Metrics.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Common/Metrics.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 #include <cmath>
 #include <limits>
@@ -39,12 +39,12 @@ robotik::Seconds WalkLogic::physicsStep()
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::setup(robotik::RoboticCell& p_cell, robotik::SceneView* p_view)
+void WalkLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
 {
-    robotik::RoboticCellDescription const& scenario = p_cell.description();
-    m_base = robotik::firstRobot(scenario.world).id + "." + BASE_LINK;
+    robotik::CellDesc const& cell = p_mission.cell().getDesc();
+    m_base = robotik::firstRobot(cell).id + "." + BASE_LINK;
     std::filesystem::path const& urdf =
-        robotik::firstRobot(scenario.world).model;
+        robotik::firstRobot(cell).model;
     WalkContract contract =
         WalkContract::load(urdf.parent_path() / "walk.yaml");
 
@@ -52,7 +52,7 @@ void WalkLogic::setup(robotik::RoboticCell& p_cell, robotik::SceneView* p_view)
     robotik::MujocoOptions options;
     options.floating_base = true;
     options.floor = true;
-    options.floor_friction = scenario.world.floor_friction;
+    options.floor_friction = cell.floor_friction;
     options.timestep = physicsStep();
     options.gravity_compensation = false;
     for (std::size_t i = 0; i < contract.joints.size(); ++i)
@@ -61,7 +61,7 @@ void WalkLogic::setup(robotik::RoboticCell& p_cell, robotik::SceneView* p_view)
     }
     auto physics = std::make_unique<robotik::MujocoBackend>(std::move(options));
     (void)physics->load(urdf);
-    robotik::RobotRuntime& robot = p_cell.runtime();
+    robotik::RobotRuntime& robot = p_mission.cell().runtime();
     robot.connect(std::move(physics));
 
     // The PD gains of the policy, no slew: the policy targets are smooth.
@@ -79,7 +79,7 @@ void WalkLogic::setup(robotik::RoboticCell& p_cell, robotik::SceneView* p_view)
         body.joints.push_back(id);
     }
 
-    robotik::ConfigNode const& parameters = scenario.parameters;
+    robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
     m_command = { robotik::require(parameters.number("vx", 0.3)),
                   robotik::require(parameters.number("vy", 0.0)),
                   robotik::require(parameters.number("yaw_rate", 0.3)) };
@@ -93,13 +93,13 @@ void WalkLogic::setup(robotik::RoboticCell& p_cell, robotik::SceneView* p_view)
     std::filesystem::path const model = urdf.parent_path() / "walk.onnx";
     m_policy = std::make_unique<WalkPolicy>(model, std::move(contract));
 
-    robotik::SkillDescription describe;
+    robotik::SkillSpec describe;
     describe.priority = SKILL_PRIORITY;
     describe.resources = { robot.getResources().require("body") };
     describe.name = "Stand";
-    p_cell.skills().add<StandSkill>(describe, body, posture, stand);
+    p_mission.skills().add<StandSkill>(describe, body, posture, stand);
     describe.name = "Walk";
-    m_walk = p_cell.skills().add<WalkSkill>(
+    m_walk = p_mission.skills().add<WalkSkill>(
         describe, body, *m_policy, m_command, walk, period);
 
     if (p_view != nullptr)
@@ -135,10 +135,10 @@ void WalkLogic::paintGround(robotik::SceneView& p_view)
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed /*p_seed*/)
+void WalkLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 {
     m_policy->reset();
-    robotik::Pose const base = p_cell.requirePose(m_base);
+    robotik::Pose const base = p_mission.cell().requirePose(m_base);
     m_height = base.position.z;
     m_height_min = base.position.z;
     m_distance = 0.0;
@@ -150,15 +150,15 @@ void WalkLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed /*p_seed*/)
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::observe(robotik::RoboticCell const& p_cell,
+void WalkLogic::observe(robotik::Mission const& p_mission,
                         robotik::Seconds /*p_dt*/)
 {
-    robotik::Pose const base = p_cell.requirePose(m_base);
+    robotik::Pose const base = p_mission.cell().requirePose(m_base);
     m_height = base.position.z;
     m_height_min = std::min(m_height_min, base.position.z);
 
     bool const walking =
-        p_cell.skills().state(m_walk) == robotik::SkillState::Running;
+        p_mission.skills().state(m_walk) == robotik::SkillState::Running;
     double const yaw = robotik::yaw(base.rotation).value();
     double const x = base.position.x;
     double const y = base.position.y;
@@ -167,7 +167,7 @@ void WalkLogic::observe(robotik::RoboticCell const& p_cell,
         m_distance += std::hypot(x - m_last_x, y - m_last_y);
         m_yaw_turned +=
             std::remainder(yaw - m_last_yaw, 2.0 * std::numbers::pi);
-        double const now = p_cell.time().value();
+        double const now = p_mission.time().value();
         if (m_path.empty() || now >= m_next_sample)
         {
             m_path.push_back({ x, y });
@@ -217,7 +217,7 @@ double WalkLogic::commandedRadius() const
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::measure(robotik::RoboticCell const& /*p_cell*/,
+void WalkLogic::measure(robotik::Mission const& /*p_mission*/,
                         robotik::Metrics& p_metrics) const
 {
     p_metrics.set("humanoid.height_min", m_height_min);

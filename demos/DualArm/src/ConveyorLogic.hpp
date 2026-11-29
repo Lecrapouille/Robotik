@@ -13,7 +13,7 @@
 #include "Conveyor.hpp"
 
 #include "RobotIK/Robot/Robot.hpp"
-#include "RobotIK/Task/ScenarioLogic.hpp"
+#include "RobotIK/Mission/ScenarioLogic.hpp"
 
 #include <string>
 #include <vector>
@@ -29,20 +29,20 @@ class ConveyorLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::RoboticCell& p_cell,
+    void setup(robotik::Mission& p_mission,
                robotik::SceneView* p_view) override;
-    void reset(robotik::RoboticCell& p_cell, robotik::Seed p_seed) override;
+    void reset(robotik::Mission& p_mission, robotik::Seed p_seed) override;
     void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
-    void observe(robotik::RoboticCell const& p_cell,
+    void observe(robotik::Mission const& p_mission,
                  robotik::Seconds p_dt) override;
-    void measure(robotik::RoboticCell const& p_cell,
+    void measure(robotik::Mission const& p_mission,
                  robotik::Metrics& p_metrics) const override;
 
 private:
 
-    void addArmSkills(robotik::RoboticCell& p_cell,
+    void addArmSkills(robotik::Mission& p_mission,
                       robotik::Robot const& p_robot);
-    void addPlanning(robotik::RoboticCell& p_cell);
+    void addPlanning(robotik::Mission& p_mission);
 
 private:
 

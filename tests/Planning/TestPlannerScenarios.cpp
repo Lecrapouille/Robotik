@@ -53,7 +53,7 @@ run(robotik::Simulation& p_simulation, robotik::Seed p_seed, double p_limit)
             << check.text << ": " << check.detail << " at "
             << check.time.value() << " s";
     }
-    robotik::PlanExecutor const* executor = p_simulation.cell().planner();
+    robotik::PlanExecutor const* executor = p_simulation.mission().planner();
     EXPECT_NE(executor, nullptr);
     if (executor != nullptr)
     {
@@ -83,8 +83,8 @@ TEST(PlannerScenario, PickAndPlacePlansFromTheGoalAndReplays)
     auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario(
             "demos/PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"), &logic));
     robotik::Simulation& simulation = opened.simulation();
-    ASSERT_NE(simulation.cell().planner(), nullptr);
-    EXPECT_EQ(simulation.cell().planner()->objects().size(), 2U);
+    ASSERT_NE(simulation.mission().planner(), nullptr);
+    EXPECT_EQ(simulation.mission().planner()->objects().size(), 2U);
 
     PlannedRun const first = run(simulation, robotik::Seed{ 42 }, 60.0);
     EXPECT_EQ(first.outcome, robotik::Simulation::Outcome::ControllerSucceeded);
@@ -95,12 +95,12 @@ TEST(PlannerScenario, PickAndPlacePlansFromTheGoalAndReplays)
         << first.plans[0];
     EXPECT_NE(first.plans[0].find("(place red_cube box)"), std::string::npos)
         << first.plans[0];
-    EXPECT_EQ(simulation.cell().planner()->done(),
-              simulation.cell().planner()->plan().size());
+    EXPECT_EQ(simulation.mission().planner()->done(),
+              simulation.mission().planner()->plan().size());
 
     // The generated tree runs the bound skills, then checks each step.
     std::string const& tree =
-        simulation.cell().planner()->history().front().tree;
+        simulation.mission().planner()->history().front().tree;
     EXPECT_NE(tree.find("\"Grasp(red_cube)\""), std::string::npos) << tree;
     EXPECT_NE(tree.find("\"Check 2. (pick red_cube)\""), std::string::npos)
         << tree;
@@ -128,14 +128,14 @@ TEST(PlannerScenario, PickAndPlaceReplansAroundACameraFailure)
         << result.causes[1];
     EXPECT_NE(result.causes[1].find("unavailable"), std::string::npos)
         << result.causes[1];
-    EXPECT_GE(simulation.cell().planner()->replans(), 1U);
+    EXPECT_GE(simulation.mission().planner()->replans(), 1U);
 
     // --report: the plans and the replans are in the run record.
     robotik::RunRecord const record =
         robotik::captureRun(simulation, "default", {});
     EXPECT_TRUE(record.planner.used);
     EXPECT_EQ(record.planner.plans.size(), result.plans.size());
-    EXPECT_EQ(record.planner.replans, simulation.cell().planner()->replans());
+    EXPECT_EQ(record.planner.replans, simulation.mission().planner()->replans());
     EXPECT_EQ(record.planner.plans[1].cause, result.causes[1]);
     ASSERT_FALSE(record.planner.plans.front().steps.empty());
     EXPECT_EQ(record.planner.plans.front().steps.front(), "(detect red_cube)");
@@ -168,7 +168,7 @@ TEST(PlannerScenario, PainterLaysTheLayersInOrder)
     EXPECT_LT(black, blue) << plan;
     EXPECT_LT(blue, gold) << plan;
     // Four dips, each followed by a rinse: the goal wants a clean brush.
-    EXPECT_EQ(simulation.cell().planner()->plan().size(), 12U) << plan;
+    EXPECT_EQ(simulation.mission().planner()->plan().size(), 12U) << plan;
 }
 
 TEST(PlannerScenario, PickAndPlaceGrowsATreeFromTheGoal)
@@ -190,7 +190,7 @@ TEST(PlannerScenario, PickAndPlaceGrowsATreeFromTheGoal)
               "(holding red_cube) is false: put 1 action(s) under it");
     EXPECT_EQ(first.plans[2], "(place red_cube box)(pick red_cube)");
 
-    robotik::PlanExecutor const& executor = *simulation.cell().planner();
+    robotik::PlanExecutor const& executor = *simulation.mission().planner();
     EXPECT_EQ(executor.done(), 2U);
     ASSERT_EQ(executor.backchain().actions.size(), 2U);
     EXPECT_EQ(executor.backchain().conditions[0].achievers,
@@ -239,36 +239,36 @@ TEST(PlannerScenario, BeliefAssertionsSeeAWrongLabelWhenItHappens)
     auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario(
             "demos/PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"), &logic));
     robotik::Simulation& simulation = opened.simulation();
-    robotik::RoboticCell& cell = simulation.cell();
+    robotik::Mission& mission = simulation.mission();
     robotik::Condition const agrees =
-        cell.compile("(= (believed (holding red_cube)) "
+        mission.compile("(= (believed (holding red_cube)) "
                      "(holding gripper red_cube))")
             .take();
     robotik::Condition const error =
-        cell.compile("(belief_error red_cube)").take();
-    EXPECT_FALSE(cell.compile("(believed (no_such_predicate x))"));
-    EXPECT_FALSE(cell.compile("(believed holding red_cube)"));
+        mission.compile("(belief_error red_cube)").take();
+    EXPECT_FALSE(mission.compile("(believed (no_such_predicate x))"));
+    EXPECT_FALSE(mission.compile("(believed holding red_cube)"));
 
     // Before the grasp: the robot sees the cube where it is.
     simulation.reset(robotik::Seed{ 42 });
     simulation.step(robotik::Seconds(0.01));
-    robotik::Evaluation const seen = robotik::evaluate(error, cell.metrics());
+    robotik::Evaluation const seen = robotik::evaluate(error, mission.metrics());
     ASSERT_TRUE(seen.known) << seen.detail;
     EXPECT_LT(seen.value, 1e-6);
 
     // Step until the cup holds the cube and says so.
-    auto* cup = cell.robot().getActuators().first<robotik::VacuumGripper>();
+    auto* cup = mission.cell().robot().getActuators().first<robotik::VacuumGripper>();
     ASSERT_NE(cup, nullptr);
     while (cup->label().empty() && simulation.time() < robotik::Seconds(30.0))
     {
         simulation.step(robotik::Seconds(0.01));
     }
     ASSERT_EQ(cup->label(), "red_cube");
-    EXPECT_TRUE(robotik::evaluate(agrees, cell.metrics()).holds);
+    EXPECT_TRUE(robotik::evaluate(agrees, mission.metrics()).holds);
     // Carried: nobody tracks its belief.
-    EXPECT_FALSE(robotik::evaluate(error, cell.metrics()).known);
+    EXPECT_FALSE(robotik::evaluate(error, mission.metrics()).known);
 
     // A wrong label: the robot believes it holds something else.
     cup->label("box");
-    EXPECT_FALSE(robotik::evaluate(agrees, cell.metrics()).holds);
+    EXPECT_FALSE(robotik::evaluate(agrees, mission.metrics()).holds);
 }

@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "RobotIK/Task/Scheduler.hpp"
+#include "RobotIK/Autonomy/SkillScheduler.hpp"
 
 #include "Colors.hpp"
 

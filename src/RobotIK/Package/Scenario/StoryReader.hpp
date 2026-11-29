@@ -19,7 +19,7 @@
 
 #include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Task/Story/StoryDescription.hpp"
+#include "RobotIK/Mission/Story/StorySpec.hpp"
 
 namespace robotik
 {

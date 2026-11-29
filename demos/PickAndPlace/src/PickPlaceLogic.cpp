@@ -12,13 +12,13 @@
 #include "PickPlacePlanning.hpp"
 #include "PickPlaceSkills.hpp"
 #include "RobotIK/Robot/Components/Objects.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 static constexpr double APPROACH_CLEARANCE = 0.10;
 static constexpr double TRANSIT_CLEARANCE = 0.22;
 static constexpr int SKILL_PRIORITY = 100;
 
-void PickPlaceLogic::setup(robotik::RoboticCell& p_cell,
+void PickPlaceLogic::setup(robotik::Mission& p_mission,
                            robotik::SceneView* /*p_view*/)
 {
     if (!m_skills)
@@ -27,27 +27,27 @@ void PickPlaceLogic::setup(robotik::RoboticCell& p_cell,
     }
 
     // Perception: map each prop colour to a Detect(label) target.
-    std::vector<robotik::EntitySpec const*> props;
-    for (robotik::EntitySpec const& entity :
-         p_cell.description().world.entities)
+    std::vector<robotik::EntityDesc const*> props;
+    for (robotik::EntityDesc const& entity :
+         p_mission.cell().getDesc().entities)
     {
-        if (entity.type == robotik::EntitySpec::Type::Prop)
+        if (entity.type == robotik::EntityDesc::Type::Prop)
         {
             props.push_back(&entity);
         }
     }
-    for (robotik::EntitySpec const* prop : props)
+    for (robotik::EntityDesc const* prop : props)
     {
         if (m_detector == nullptr)
         {
-            m_detector = &p_cell.perception().add<ColorDetector>();
+            m_detector = &p_mission.perception().add<ColorDetector>();
         }
         m_detector->add(prop->id, prop->shape->color);
     }
 
-    robotik::ResourceManager const& resources = p_cell.robot().getResources();
-    robotik::ActuatorSet const& actuators = p_cell.robot().getActuators();
-    robotik::SkillScheduler& skills = p_cell.skills();
+    robotik::ResourceManager const& resources = p_mission.cell().robot().getResources();
+    robotik::ActuatorSet const& actuators = p_mission.cell().robot().getActuators();
+    robotik::SkillScheduler& skills = p_mission.skills();
 
     std::vector<robotik::ResourceRequirement> arm;
     if (auto const* group = actuators.first<robotik::JointGroup>())
@@ -60,7 +60,7 @@ void PickPlaceLogic::setup(robotik::RoboticCell& p_cell,
         gripper.push_back(resources.require(vacuum->name()));
     }
     std::vector<robotik::ResourceRequirement> camera;
-    if (robotik::Camera const* found = p_cell.camera())
+    if (robotik::Camera const* found = p_mission.cell().camera())
     {
         camera.push_back(
             resources.require(found->name(), robotik::Access::Shared));
@@ -69,7 +69,7 @@ void PickPlaceLogic::setup(robotik::RoboticCell& p_cell,
     auto describe = [](std::string p_name,
                        std::vector<robotik::ResourceRequirement> p_resources)
     {
-        robotik::SkillDescription description;
+        robotik::SkillSpec description;
         description.name = std::move(p_name);
         description.resources = std::move(p_resources);
         description.priority = SKILL_PRIORITY;
@@ -79,7 +79,7 @@ void PickPlaceLogic::setup(robotik::RoboticCell& p_cell,
     skills.add<robotik::ReleaseSkill>(describe("Release", gripper));
 
     // One skill family per prop; containers also get Transit (carry height).
-    for (robotik::EntitySpec const* prop : props)
+    for (robotik::EntityDesc const* prop : props)
     {
         std::string const& name = prop->id;
         skills.add<robotik::DetectSkill>(
@@ -87,7 +87,7 @@ void PickPlaceLogic::setup(robotik::RoboticCell& p_cell,
         // An open box: its walls, from the world file, set how deep the
         // cup goes.
         std::optional<robotik::ecs::Shape> container;
-        if (prop->shape->type == robotik::ShapeSpec::Type::Container)
+        if (prop->shape->type == robotik::ShapeDesc::Type::Container)
         {
             robotik::Vector3 const& size = prop->shape->size;
             container =
@@ -110,7 +110,7 @@ void PickPlaceLogic::setup(robotik::RoboticCell& p_cell,
                                            std::string{},
                                            container);
 
-        robotik::SkillDescription grasp =
+        robotik::SkillSpec grasp =
             describe("Grasp(" + name + ")", gripper);
         grasp.wait = false;
         grasp.preconditions.push_back(
@@ -122,7 +122,7 @@ void PickPlaceLogic::setup(robotik::RoboticCell& p_cell,
                   return vacuum != nullptr && !vacuum->holding();
               } });
         skills.add<robotik::GraspSkill>(std::move(grasp), name);
-        if (prop->shape->type == robotik::ShapeSpec::Type::Container)
+        if (prop->shape->type == robotik::ShapeDesc::Type::Container)
         {
             skills.add<robotik::ApproachSkill>(
                 describe("Transit(" + name + ")", arm),
@@ -135,6 +135,6 @@ void PickPlaceLogic::setup(robotik::RoboticCell& p_cell,
 
     if (m_planner)
     {
-        registerPlanning(p_cell.planning());
+        registerPlanning(p_mission.planning());
     }
 }

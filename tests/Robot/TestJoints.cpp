@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Robot/Backends/RobotBackend.hpp"
+#include "RobotIK/Hal/RobotBackend.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
@@ -69,12 +69,12 @@ class OwnClock final: public robotik::RobotBackend
 public:
 
     explicit OwnClock(double p_rate) : m_rate(p_rate) {}
-    void attach(robotik::RobotRuntime& /*p_robot*/) override {}
-    void reset(robotik::RobotRuntime& /*p_robot*/) override
+    void attach(robotik::RobotIo& /*p_robot*/) override {}
+    void reset(robotik::RobotIo& /*p_robot*/) override
     {
         m_time = 0.0;
     }
-    void step(robotik::RobotRuntime& /*p_robot*/,
+    void step(robotik::RobotIo& /*p_robot*/,
               robotik::Seconds p_dt) override
     {
         m_time += m_rate * p_dt.value();

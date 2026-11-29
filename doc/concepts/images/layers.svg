@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 700" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
-<title id="title">The four layers of RobotIK</title>
-<desc id="desc">Package: files and plugins, Simulation, RunReport, the YAML files, assertions, plugin ABI. Task: a job in C++, RoboticCell, ScenarioLogic, SkillScheduler, skills, WorldModel, planning, grasp, learning. Robot: one robot, Robot, RobotRuntime, joints, sensors, actuators, resources, backends, asset packs. Common: units, poses, Result, Signal, Config, Random. Each layer uses only the layers below it.</desc>
+<title id="title">The layers of RobotIK</title>
+<desc id="desc">From the top: Package (files and plugins, Simulation, RunReport, assertions, plugin ABI). Mission (a job: Mission, MissionSpec, ScenarioLogic, faults, story, learning). Then two layers side by side that do not see each other: Cell (robots and objects in one physics, CellDesc, RoboticCell, grasps, ground truth) and Autonomy (what decides: skills, scheduler, beliefs, perception, planning). Robot (one robot: Robot, RobotRuntime, joints, sensors, actuators, kinematics). Backends (MuJoCo, later hardware drivers). Hal (RobotBackend, RobotIo, PhysicsWorld, Clock, Pacer). Common (units, poses, Result, Signal, Config, conditions). Each layer uses only the layers below it.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
 <style>
 text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
@@ -20,28 +20,45 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="500" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="700" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Each layer uses only the layers below it</text>
-<rect x="32" y="64" width="836" height="90" rx="10" class="box"/>
-<text x="52" y="96">Package</text>
-<text x="150" y="96" class="note">files and plugins</text>
-<text x="52" y="122" class="small">Simulation (scenario = cell + verdict), RunReport, World / Scenario / Experiment YAML,</text>
-<text x="52" y="140" class="small">Assertions, plugin ABI</text>
-<path d="M450 154 L450 168" class="arrow"/>
-<rect x="32" y="170" width="836" height="90" rx="10" class="box"/>
-<text x="52" y="202">Task</text>
-<text x="150" y="202" class="note">a job in C++</text>
-<text x="52" y="228" class="small">RoboticCell (step loop, controllers, truth), ScenarioLogic, SkillScheduler, skills, WorldModel,</text>
-<text x="52" y="246" class="small">Planning (PDDL), Grasp, Learning</text>
-<path d="M450 260 L450 274" class="arrow"/>
-<rect x="32" y="276" width="836" height="90" rx="10" class="box"/>
-<text x="52" y="308">Robot</text>
-<text x="150" y="308" class="note">one robot</text>
-<text x="52" y="334" class="small">Robot, RobotRuntime, StandaloneRobot, joints, sensors, actuators, resources, backends (MuJoCo,</text>
-<text x="52" y="352" class="small">Pinocchio), asset packs</text>
-<path d="M450 366 L450 380" class="arrow"/>
-<rect x="32" y="382" width="836" height="90" rx="10" class="box"/>
-<text x="52" y="414">Common</text>
-<text x="150" y="414" class="note">small tools</text>
-<text x="52" y="440" class="small">units and poses (from Compages), Result, Signal, Config, Random</text>
+<rect x="32" y="64" width="836" height="70" rx="10" class="box"/>
+<text x="52" y="92">Package</text>
+<text x="165" y="92" class="note">files and plugins</text>
+<text x="52" y="116" class="small">Simulation (scenario = mission + verdict), RunReport, YAML files, assertions, plugin ABI</text>
+<path d="M450 134 L450 150" class="arrow"/>
+<rect x="32" y="150" width="836" height="70" rx="10" class="box"/>
+<text x="52" y="178">Mission</text>
+<text x="165" y="178" class="note">a job in C++</text>
+<text x="52" y="202" class="small">Mission (controller, scheduler, beliefs), MissionSpec, ScenarioLogic, faults, story, learning</text>
+<path d="M450 220 L450 236" class="arrow"/>
+<rect x="32" y="236" width="408" height="70" rx="10" class="box"/>
+<text x="52" y="264">Cell</text>
+<text x="126" y="264" class="note">what exists</text>
+<text x="52" y="288" class="small">RoboticCell, CellDesc, grasps, truth</text>
+<rect x="460" y="236" width="408" height="70" rx="10" class="box"/>
+<text x="480" y="264">Autonomy</text>
+<text x="606" y="264" class="note">what decides</text>
+<text x="480" y="288" class="small">skills, scheduler, beliefs, planning (no truth)</text>
+<path d="M236 306 L236 322" class="arrow"/>
+<path d="M664 306 L664 322" class="arrow"/>
+<rect x="32" y="322" width="836" height="70" rx="10" class="box"/>
+<text x="52" y="350">Robot</text>
+<text x="139" y="350" class="note">one robot</text>
+<text x="52" y="374" class="small">Robot, RobotRuntime, StandaloneRobot, joints, sensors, actuators, kinematics, assets</text>
+<path d="M450 392 L450 408" class="arrow"/>
+<rect x="32" y="408" width="836" height="70" rx="10" class="box"/>
+<text x="52" y="436">Backends</text>
+<text x="178" y="436" class="note">engines and drivers</text>
+<text x="52" y="460" class="small">MujocoBackend (later: hardware drivers); they never see a robot class</text>
+<path d="M450 478 L450 494" class="arrow"/>
+<rect x="32" y="494" width="836" height="70" rx="10" class="box"/>
+<text x="52" y="522">Hal</text>
+<text x="113" y="522" class="note">what a backend sees</text>
+<text x="52" y="546" class="small">RobotBackend, RobotIo, PhysicsWorld, JointTypes, Measurements, Clock, Pacer</text>
+<path d="M450 564 L450 580" class="arrow"/>
+<rect x="32" y="580" width="836" height="70" rx="10" class="box"/>
+<text x="52" y="608">Common</text>
+<text x="152" y="608" class="note">small tools</text>
+<text x="52" y="632" class="small">units and poses (from Compages), Result, Signal, Config, Random, Condition, Metrics</text>
 </svg>

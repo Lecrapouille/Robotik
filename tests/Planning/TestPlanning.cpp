@@ -7,11 +7,11 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Task/Planning/PlanExecutor.hpp"
-#include "RobotIK/Task/Planning/PlanningEngine.hpp"
+#include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
+#include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
 #include "RobotIK/Robot/Resources.hpp"
-#include "RobotIK/Task/Scheduler.hpp"
-#include "RobotIK/Task/Skills/SkillNodes.hpp"
+#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -51,20 +51,9 @@ static std::filesystem::path writeDomain(char const* p_name, char const* p_text)
 }
 
 /// A tiny world: a cube, a bin and a prop the planner ignores.
-static robotik::WorldDescription world()
+static std::vector<robotik::PlanningEntity> world()
 {
-    robotik::WorldDescription world;
-    world.id = "cell";
-    robotik::EntitySpec cube;
-    cube.id = "Red_Cube";
-    cube.kind = "cube";
-    robotik::EntitySpec bin;
-    bin.id = "bin";
-    bin.kind = "place";
-    robotik::EntitySpec decor;
-    decor.id = "lamp";
-    world.entities = { cube, bin, decor };
-    return world;
+    return { { "Red_Cube", "cube" }, { "bin", "place" }, { "lamp", "" } };
 }
 
 /// Observers for every predicate, bindings for every action.
@@ -254,8 +243,8 @@ TEST(Planning, ExecutorListsEveryProblemOfTheSetup)
     partial.clear();
     partial.bind("pick", { "Pick({0})" });
 
-    robotik::WorldDescription bad_world = world();
-    bad_world.entities[1].kind = "shelf";
+    std::vector<robotik::PlanningEntity> bad_world = world();
+    bad_world[1].kind = "shelf";
 
     robotik::PlannerSpec bad_spec =
         spec(writeDomain("robotik_blocks.pddl", BLOCKS));
@@ -264,7 +253,7 @@ TEST(Planning, ExecutorListsEveryProblemOfTheSetup)
                       robotik::parseLiteral("(at red_cube)").take() };
 
     auto message = [&](robotik::PlannerSpec const& p_spec,
-                       robotik::WorldDescription const& p_world,
+                       std::vector<robotik::PlanningEntity> const& p_world,
                        robotik::PlanningDomain const& p_domain)
     {
         try

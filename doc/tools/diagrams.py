@@ -235,31 +235,38 @@ for t, l, k in libs:
 s.legend(["lib", "future"])
 s.save(f"{C}/robotik-backends.svg")
 
-# Concept 06: the layers
-s = Svg(900, 500, "The four layers of RobotIK",
-        "Package: files and plugins, Simulation, RunReport, the YAML files, assertions, plugin ABI. Task: a job in C++, RoboticCell, ScenarioLogic, SkillScheduler, skills, WorldModel, planning, grasp, learning. Robot: one robot, Robot, RobotRuntime, joints, sensors, actuators, resources, backends, asset packs. Common: units, poses, Result, Signal, Config, Random. Each layer uses only the layers below it.",
+# Concept 06: the layers (a diamond: Cell and Autonomy side by side)
+s = Svg(900, 700, "The layers of RobotIK",
+        "From the top: Package (files and plugins, Simulation, RunReport, assertions, plugin ABI). Mission (a job: Mission, MissionSpec, ScenarioLogic, faults, story, learning). Then two layers side by side that do not see each other: Cell (robots and objects in one physics, CellDesc, RoboticCell, grasps, ground truth) and Autonomy (what decides: skills, scheduler, beliefs, perception, planning). Robot (one robot: Robot, RobotRuntime, joints, sensors, actuators, kinematics). Backends (MuJoCo, later hardware drivers). Hal (RobotBackend, RobotIo, PhysicsWorld, Clock, Pacer). Common (units, poses, Result, Signal, Config, conditions). Each layer uses only the layers below it.",
         "Each layer uses only the layers below it")
-layers = [("Package", "files and plugins", "Simulation (scenario = cell + verdict), RunReport, World / Scenario / Experiment YAML, Assertions, plugin ABI"),
-          ("Task", "a job in C++", "RoboticCell (step loop, controllers, truth), ScenarioLogic, SkillScheduler, skills, WorldModel, Planning (PDDL), Grasp, Learning"),
-          ("Robot", "one robot", "Robot, RobotRuntime, StandaloneRobot, joints, sensors, actuators, resources, backends (MuJoCo, Pinocchio), asset packs"),
-          ("Common", "small tools", "units and poses (from Compages), Result, Signal, Config, Random")]
+
+def layer(x, y, w, title, sub, line):
+    s.box(x, y, w, 70, None, [], "box")
+    s.text(x + 20, y + 28, title, None)
+    s.text(x + 20 + 13 * len(title) + 22, y + 28, sub, "note")
+    s.text(x + 20, y + 52, line, "small")
+
+rows = [("Package", "files and plugins", "Simulation (scenario = mission + verdict), RunReport, YAML files, assertions, plugin ABI"),
+        ("Mission", "a job in C++", "Mission (controller, scheduler, beliefs), MissionSpec, ScenarioLogic, faults, story, learning")]
 y = 64
-for i, (t, sub, l) in enumerate(layers):
-    s.box(32, y, 836, 90, None, [], "box")
-    s.text(52, y + 32, t, None); s.text(150, y + 32, sub, "note")
-    words = l.split(" "); line = ""; ly = y + 58
-    out = []
-    for w in words:
-        if len(line) + len(w) > 95:
-            out.append(line); line = w
-        else:
-            line = (line + " " + w).strip()
-    out.append(line)
-    for k, o in enumerate(out[:2]):
-        s.text(52, y + 58 + k * 18, o, "small")
-    if i < 3:
-        s.arrow([(450, y + 90), (450, y + 104)])
-    y += 106
+for title, sub, line in rows:
+    layer(32, y, 836, title, sub, line)
+    s.arrow([(450, y + 70), (450, y + 86)])
+    y += 86
+layer(32, y, 408, "Cell", "what exists", "RoboticCell, CellDesc, grasps, truth")
+layer(460, y, 408, "Autonomy", "what decides", "skills, scheduler, beliefs, planning (no truth)")
+s.arrow([(236, y + 70), (236, y + 86)])
+s.arrow([(664, y + 70), (664, y + 86)])
+y += 86
+lower = [("Robot", "one robot", "Robot, RobotRuntime, StandaloneRobot, joints, sensors, actuators, kinematics, assets"),
+         ("Backends", "engines and drivers", "MujocoBackend (later: hardware drivers); they never see a robot class"),
+         ("Hal", "what a backend sees", "RobotBackend, RobotIo, PhysicsWorld, JointTypes, Measurements, Clock, Pacer"),
+         ("Common", "small tools", "units and poses (from Compages), Result, Signal, Config, Random, Condition, Metrics")]
+for i, (title, sub, line) in enumerate(lower):
+    layer(32, y, 836, title, sub, line)
+    if i < len(lower) - 1:
+        s.arrow([(450, y + 70), (450, y + 86)])
+    y += 86
 s.save(f"{C}/layers.svg")
 
 # Concept 06: backends of a session
@@ -370,13 +377,13 @@ s.save(f"{G}/rl-loop.svg")
 
 # RL: inside the environment
 s = Svg(900, 440, "Inside a RobotIK environment",
-        "The action vector goes through the ActionAdapter, which turns it into commands for the RoboticCell. The cell runs for one control period. The ObservationBuilder turns sensors and beliefs into the observation vector. The RewardEvaluator gives the reward and Success or Failure.",
+        "The action vector goes through the ActionAdapter, which turns it into commands for the Mission. The mission runs for one control period. The ObservationBuilder turns sensors and beliefs into the observation vector. The RewardEvaluator gives the reward and Success or Failure.",
         "Inside a RobotIK environment")
 s.box(60, 70, 260, 50, "action (vector)", [], "box", center=True)
 s.box(580, 70, 260, 50, "observation (vector)", [], "box", center=True)
 s.box(60, 160, 260, 70, "ActionAdapter", ["vector → commands"], "yours", center=True)
 s.box(580, 160, 260, 70, "ObservationBuilder", ["sensors, beliefs → vector"], "yours", center=True)
-s.box(320, 280, 260, 64, "RoboticCell", ["held for control_period"], "box", center=True)
+s.box(320, 280, 260, 64, "Mission", ["held for control_period"], "box", center=True)
 s.box(320, 370, 260, 56, "RewardEvaluator", ["reward, Success / Failure"], "yours", center=True)
 s.arrow([(190, 120), (190, 155)])
 s.arrow([(190, 230), (190, 312), (315, 312)])
@@ -388,19 +395,19 @@ s.save(f"{G}/rl-environment.svg")
 
 # Architecture: one step
 s = Svg(900, 640, "One simulation step",
-        "Simulation::step steps the RoboticCell, then decides if the run ends, then updates the assertions. RoboticCell::step updates the faults, ticks the controller, updates the scheduler, steps every robot session, updates the grasps, the perception, the ground truth, then calls the scenario logic.",
+        "Simulation::step steps the Mission, then decides if the run ends, then updates the assertions. Mission::step updates the faults, ticks the controller, updates the scheduler, then steps its RoboticCell (every robot, the physics, the bodies, the sensors and their perception, the grasps, the contacts), writes the truth beliefs, moves the story, then calls the scenario logic.",
         "Simulation::step(dt), in this order")
 steps = [
     ("FaultInjector::update", "faults on / off: resources available or not"),
     ("controller tick", "behavior tree or plan: requests and cancels skills"),
     ("SkillScheduler::update", "admit, preempt, tick the skills"),
-    ("RobotRuntime prepare / advance / sense", "every robot: actuators, one physics step, sensors"),
-    ("GraspModel::update", "what the grippers hold"),
-    ("observe()", "perception → WorldModel (or the truth: fidelity)"),
-    ("track / syncBodies", "ground truth of the bodies, contacts"),
+    ("RoboticCell::step", "robots, physics, bodies, sensors → beliefs"),
+    ("  then, in the cell", "grasps (what the grippers hold), contacts"),
+    ("truth beliefs", "the props at truth or noisy_truth fidelity"),
+    ("Story::step", "the people of the story move and talk"),
     ("ScenarioLogic act / simulate / observe", "then status, if there is no controller"),
 ]
-s.box(32, 64, 836, 420, "RoboticCell::step(dt)", [], "box")
+s.box(32, 64, 836, 420, "Mission::step(dt)", [], "box")
 y = 108
 for i, (a, b) in enumerate(steps):
     k = "yours" if a.startswith("ScenarioLogic") else "box"
@@ -435,7 +442,7 @@ st = [
     ("setup(scenario id)", "create the ScenarioLogic (ScenarioPlugin), menus, panels"),
     ("Simulation built", "world + scenario; ScenarioLogic::setup, then reset"),
     ("start", ""),
-    ("loop", "RoboticCell::step → act, simulate, observe → Plugin::update(dt)"),
+    ("loop", "Mission::step → act, simulate, observe → Plugin::update(dt)"),
     ("stop", "the simulation still exists"),
     ("shutdown", "the simulation is destroyed: free the scenario logic; the .so can stay loaded"),
 ]

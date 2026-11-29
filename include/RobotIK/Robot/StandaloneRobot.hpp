@@ -9,15 +9,14 @@
 /// The shortest way to get a moving robot: one call, no world to create, no
 /// physics engine to plug.
 ///
-/// From tests/Robot/TestStandaloneRobot.cpp:
+/// In a function that returns a @c robotik::Result (a test writes
+/// @c robotik::require instead, see tests/Robot/TestStandaloneRobot.cpp):
 /// @code
-/// auto arm = robotik::StandaloneRobot::open("robotik.robots.robot_6axis");
-/// if (!arm)
-///     return fail(arm.error());              // a message telling what to fix
-/// robotik::JointSet& joints = arm.value().robot().getJoints();
+/// ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.robot_6axis"));
+/// robotik::JointSet& joints = arm.robot().getJoints();
 /// joints.moveTo(joints.requireRevolute("joint2"), robotik::Radians(0.3));
 /// for (int i = 0; i < 200; ++i)
-///     arm.value().runtime().step(robotik::Seconds(0.01)); // MuJoCo moves it
+///     arm.runtime().step(robotik::Seconds(0.01)); // MuJoCo moves it
 /// @endcode
 ///
 /// This is the first layer of RobotIK: one robot, its joints, sensors and
@@ -32,12 +31,13 @@
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Robot/Backends/MujocoBackend.hpp"
+#include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include "Compages/World/World.hpp"
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -65,6 +65,11 @@ namespace robotik
 /// // An arm without physics: the joints move when the code places them.
 /// auto arm = robotik::StandaloneRobot::open("robotik.robots.robot_6axis",
 ///                               { .physics = std::nullopt });
+/// // Another backend: a driver of real motors, a kinematic model.
+/// auto real = robotik::StandaloneRobot::open(
+///     "robotik.robots.robot_6axis",
+///     { .backend = [](std::filesystem::path const&, robotik::ToolMount const&)
+///       { return std::make_unique<MyDriver>("/dev/ttyUSB0"); } });
 /// @endcode
 // ****************************************************************************
 class StandaloneRobot final
@@ -87,6 +92,12 @@ public:
         /// @c std::nullopt for none: the joints then move only when the
         /// code places them (kinematics, tests of sensors).
         std::optional<MujocoOptions> physics = MujocoOptions{};
+        /// Builds another backend than MuJoCo (a driver of real motors, a
+        /// kinematic model), from the URDF and the tool of the robot. When
+        /// it is given, @ref physics is not used. Empty by default.
+        std::function<std::unique_ptr<RobotBackend>(
+            std::filesystem::path const& p_urdf, ToolMount const& p_tool)>
+            backend;
     };
 
     // -------------------------------------------------------------------------

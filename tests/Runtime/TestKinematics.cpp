@@ -7,12 +7,12 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Robot/Backends/MujocoBackend.hpp"
+#include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Task/Perception/WorldModel.hpp"
-#include "RobotIK/Task/RobotContext.hpp"
-#include "RobotIK/Task/Skills/MotionSkills.hpp"
+#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 
 #include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/World.hpp"

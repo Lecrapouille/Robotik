@@ -9,7 +9,7 @@
 
 #include "RobotIK/Robot/StandaloneRobot.hpp"
 #include "RobotIK/Package/StandaloneSimulation.hpp"
-#include "RobotIK/Task/StandaloneCell.hpp"
+#include "RobotIK/Mission/StandaloneMission.hpp"
 
 #include <type_traits>
 
@@ -19,9 +19,9 @@ static_assert(std::is_move_constructible_v<robotik::StandaloneRobot>);
 static_assert(!std::is_move_assignable_v<robotik::StandaloneRobot>);
 static_assert(!std::is_copy_constructible_v<robotik::StandaloneRobot>);
 static_assert(!std::is_default_constructible_v<robotik::StandaloneRobot>);
-static_assert(std::is_move_constructible_v<robotik::StandaloneCell>);
-static_assert(!std::is_move_assignable_v<robotik::StandaloneCell>);
-static_assert(!std::is_default_constructible_v<robotik::StandaloneCell>);
+static_assert(std::is_move_constructible_v<robotik::StandaloneMission>);
+static_assert(!std::is_move_assignable_v<robotik::StandaloneMission>);
+static_assert(!std::is_default_constructible_v<robotik::StandaloneMission>);
 static_assert(std::is_move_constructible_v<robotik::StandaloneSimulation>);
 static_assert(!std::is_move_assignable_v<robotik::StandaloneSimulation>);
 static_assert(!std::is_default_constructible_v<robotik::StandaloneSimulation>);
@@ -29,15 +29,14 @@ static_assert(!std::is_default_constructible_v<robotik::StandaloneSimulation>);
 // ----------------------------------------------------------------------------
 TEST(StandaloneRobot, MovesAJointInAFewLines)
 {
-    auto arm = robotik::StandaloneRobot::open(
-        repoFile("data/packs/robotik.robots/robot_6axis.urdf").string());
-    ASSERT_TRUE(arm) << arm.error();
-    robotik::JointSet& joints = arm.value().robot().getJoints();
+    robotik::StandaloneRobot arm = robotik::require(robotik::StandaloneRobot::open(
+        repoFile("data/packs/robotik.robots/robot_6axis.urdf").string()));
+    robotik::JointSet& joints = arm.robot().getJoints();
     robotik::Revolute const joint = joints.requireRevolute("joint2");
     joints.moveTo(joint, robotik::Radians(0.3));
     for (int i = 0; i < 400; ++i)
     {
-        arm.value().runtime().step(robotik::Seconds(0.01));
+        arm.runtime().step(robotik::Seconds(0.01));
     }
     EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
 }
@@ -165,15 +164,15 @@ TEST(StandaloneRobot, AToolIsMountedTheSameWayInEveryPart)
 }
 
 // ----------------------------------------------------------------------------
-TEST(StandaloneCell, TheToolMountComesFromTheAttachBlock)
+TEST(StandaloneMission, TheToolMountComesFromTheAttachBlock)
 {
-    robotik::WorldDescription world;
-    robotik::EntitySpec arm;
+    robotik::CellDesc world;
+    robotik::EntityDesc arm;
     arm.id = "arm";
-    arm.type = robotik::EntitySpec::Type::Robot;
-    robotik::EntitySpec drill;
+    arm.type = robotik::EntityDesc::Type::Robot;
+    robotik::EntityDesc drill;
     drill.id = "drill";
-    drill.type = robotik::EntitySpec::Type::Tool;
+    drill.type = robotik::EntityDesc::Type::Tool;
     drill.model = "drill.urdf";
     drill.attach = robotik::Attachment{ "arm", "link6", "", {} };
     world.entities = { arm, drill };

@@ -1,85 +1,165 @@
-# 🏭 `RoboticCell`, `Simulation`, `StandaloneCell` and `StandaloneSimulation`
+# 🏭 The cell, the mission and the simulation
 
 [⏫ API reference](README.md)
 
-Header: `RobotIK/Task/RoboticCell.hpp`. The robot cell: robots, objects, one physics, the controller and the beliefs. The scenario logic receives it. A C++ program can build one from a `RoboticCellDescription`, without any file ([Three programs, one per layer](../../tutorials/02-three-programs.md)). `RobotIK/Task/StandaloneCell.hpp` builds the cell and its world in one call (see [`StandaloneCell`](#-standalonecell) below). `RobotIK/Package/Simulation.hpp` builds the cell from a scenario file and judges the run (marked *Simulation* below); `StandaloneSimulation` does it headless, in one call (see [`StandaloneSimulation`](#-standalonesimulation) below).
+A `RoboticCell` contains the robots, the objects and their shared physics.
+It gives access to ground truth: where objects really are and what the grippers hold.
+A `Mission` owns a cell and runs the robot decisions: skills, a controller and beliefs about the world.
+A `Simulation` owns a mission and evaluates a scenario: assertions, time limit and stop conditions.
 
-**The parts**
+## 🧭 Choose the layer
+
+| You need to… | Use | Description |
+|--------------|-----|-------------|
+| Move one robot, with your own control loop | [`StandaloneRobot`](robot.md#-get-a-robot-in-one-call) | A model and its setup |
+| Move robots and objects together, with your own control loop | `StandaloneCell` | `CellDesc`: entities, devices, physics fidelity and assets |
+| Run skills, a behavior tree or a plan | `StandaloneMission` | `CellDesc` and `MissionSpec`: controller, perception, faults, story and parameters |
+| Run a scenario and obtain an assertion verdict | `StandaloneSimulation` | `Scenario`: a cell description, a mission specification and the conditions that judge the run |
+
+The standalone classes create a private ECS world (the entities managed by Compages) and run without a window.
+If your application already owns a world, construct `RoboticCell`, `Mission` or `Simulation` with that world.
+The world must outlive the object that uses it.
+
+| Class | Header |
+|-------|--------|
+| `RoboticCell`, `StandaloneCell` | `RobotIK/Cell/RoboticCell.hpp`, `RobotIK/Cell/StandaloneCell.hpp` |
+| `Mission`, `StandaloneMission` | `RobotIK/Mission/Mission.hpp`, `RobotIK/Mission/StandaloneMission.hpp` |
+| `Simulation`, `StandaloneSimulation` | `RobotIK/Package/Simulation.hpp`, `RobotIK/Package/StandaloneSimulation.hpp` |
+
+See [Four programs, one per layer](../../tutorials/02-three-programs.md) for complete examples.
+For every method and its contract, run `make doc`, then open `doc/doxygen/html/index.html`.
+
+## 🧭 `Mission`: what the robots do
 
 | Method | Returns |
 |--------|---------|
-| `robot()` | `Robot&` of the first robot, as its skills see it: joints, sensors (read only), actuators, kinematics |
-| `robot(id)`, `robots()` | One robot by its entity id (or null), every robot in file order (`Robot const*`) |
-| `runtime()`, `runtime(id)`, `runtimes()` | The same robots, as `RobotRuntime`: true base, backend, entities, writable sensors (for `simulate` and `observe`) |
+| `cell()` | `RoboticCell&`: the robots, the objects, the physics and the truth |
 | `skills()` | `SkillScheduler&` |
-| `worldModel()` | `WorldModel&`: the beliefs |
+| `worldModel()` | `WorldModel&`: beliefs shared by the robots |
 | `perception()` | `PerceptionPipeline&`: add detectors here |
 | `faults()` | `FaultInjector&` |
-| `context()`, `requireContext(id)` | `RobotContext&`: what skills receive (first robot, or robot `id`; an unknown id throws) |
-| `beliefFrame()` | Frame of the beliefs: the robot base when alone, the world with several robots |
-| `physicsOptions()` | Options of the physics the core builds after `ScenarioLogic::setup`: tune them there (floating base, gravity compensation, step, `armature`, `damping`, `exact_inertia`); the world still adds its bodies and floor (MicroDuck) |
-| `worldFrame()` | Entity of the Z-up frame of the world: hang on it what stays in the world, not on a robot root that a floating base moves |
-| `factory()` | `bt::NodeFactory&`: register custom tree nodes (include `RobotIK/Task/Skills/SkillNodes.hpp`) |
-| `camera()` | `Camera*`: the first camera, or null |
-| `description()` | `RoboticCellDescription const&`: what the cell was built from (world, trajectories, parameters, …) |
+| `context()`, `requireContext(id)` | `RobotContext&`: the context passed to skills for the first robot or robot `id`; an unknown id throws |
+| `beliefFrame()` | The frame used for beliefs: the base frame for one robot, or the world frame for several robots |
+| `factory()` | `bt::NodeFactory&`: register custom tree nodes (include `RobotIK/Autonomy/Skills/SkillNodes.hpp`) |
+| `getSpec()` | `MissionSpec const&` (controller, trajectories, parameters, …) |
 | `logic()` | `ScenarioLogic*` |
-| `planning()` | `PlanningDomain&`: observers and bindings of the PDDL planner ([The PDDL planner: reference](../pddl-planner.md)) |
+| `planning()` | `PlanningDomain&`: observers and bindings for the PDDL planner ([The PDDL planner: reference](../pddl-planner.md)) |
 | `planner()` | `PlanExecutor*`: the planner controller, or null |
 
-**Time and run**
+## ⏱ Time and execution
 
-| Method | Does |
-|--------|------|
-| `run(skill, limit)` | Requests the skill and steps until it ends; returns its `SkillState` |
-| `run(limit)` | Steps until the controller ends (tree, plan or scenario logic status); returns `Status` |
-| `achieve(PlannerSpec)` | Plans toward the goal and runs the plan (a `planner:` block does the same); throws when domain, goal and bindings disagree |
-| `status()` | `robotik::Status` of the controller (`IDLE` before the first tick) |
-| `time()` | Simulated time (`Seconds`) |
-| `seed()` | Seed of the current episode |
-| `reset(Seed)`, `reset()` | New episode (scenario seed by default) |
-| `step(Seconds dt)` | One step (see [One simulation step](../../concepts/architecture/01-decision-path.md#-one-simulation-step)) |
-| `status()`, `stopController()` | State of the controller (tree, plan or scenario logic); stop ticking it |
-| `perceptionOf("id")`, `perceptionSummary()` | Perception fidelity of an object (`truth`, `noisy_truth`, `sensed`) and of the run |
-| *Simulation* `finished()`, `outcome()` | Has the run ended, and why (`ControllerSucceeded`, `Timeout`, `StopCondition`, …) |
-| *Simulation* `checks()`, `passed()` | The assertion verdicts |
-| *Simulation* `ended`, `assertionChanged` | Signals: the run ended, an assertion changed color |
+These methods belong to `Mission`. A mission has no scenario time limit or assertion verdict.
+Use `Simulation::step` to evaluate those conditions as the mission advances.
+With a plugin, use `StandaloneSimulation::step` so that the plugin also receives its update.
 
-**Ground truth** (for metrics and assertions, never for skills)
+| Method | Behaviour |
+|--------|-----------|
+| `run(skill, limit)` | Requests a registered `SkillId` and steps until it ends or the duration limit expires; returns its `SkillState` |
+| `run(limit)` | Steps until the controller succeeds, fails, or reaches the duration limit; returns the current `Status` |
+| `achieve(PlannerSpec)` | Installs the planner for a goal; call `step` or `run` to execute it. Throws if the planner setup is inconsistent or a behavior tree is configured |
+| `status()` | The controller’s `robotik::Status` (`IDLE` before the first tick) |
+| `time()` | Time of the mission (`Seconds`): the clock of the cell |
+| `seed()` | The seed for the current episode |
+| `reset(Seed)`, `reset()` | Starts a new episode; uses `MissionSpec::seed` when no seed is supplied |
+| `step(Seconds dt)` | Advances the mission by one step (see [One simulation step](../../concepts/architecture/01-decision-path.md#-one-simulation-step)) |
+| `stopController()` | Stops ticking the tree or planner until reset; the scheduler, physics and scenario logic continue |
+| `perceptionOf("id")`, `perceptionSummary()` | Perception fidelity for one object (`truth`, `noisy_truth`, `sensed`), or a summary for the run |
+
+Both `run` overloads accept a step duration as the last argument, with a default of `0.01_s`.
+The limit is a duration from the current mission time.
+At the limit, a skill can still be `Waiting` or `Running`; the controller can still be `IDLE` or `RUNNING`.
+Reaching this limit does not cancel the skill or create a scenario verdict.
+
+The cell supplies one clock for the mission, its contexts, its trees and its planner.
+By default, a `SimulatedClock` follows the physics.
+`cell.useClock(clock)` selects another clock; the caller owns it, and the cell resets it at the start of each episode.
+For hardware, the decision tick uses the time measured since the previous tick.
+A clock that does not advance skips the controller and scheduler tick; `stalledSteps()` counts these steps.
+
+| Method on `Simulation` | Behaviour |
+|------------------------|-----------|
+| `mission()`, `cell()` | Access to the owned mission or its cell |
+| `step(dt)`, `reset(seed)`, `reset()` | Advances and evaluates the scenario, or starts a new episode |
+| `finished()`, `outcome()` | Whether the run has ended, and why (`ControllerSucceeded`, `Timeout`, `StopCondition`, …) |
+| `checks()`, `passed()` | The assertion verdicts and the overall verdict |
+| `ended`, `assertionChanged` | Signals emitted when the run ends or an assertion changes colour |
+
+## 📏 Measures on the mission
 
 | Method | Returns |
 |--------|---------|
-| `requirePose("id")`, `requirePose("id.link")` | Current true pose of an entity or a frame; an unknown name throws |
+| `requireQuery("(distance a b)")` | `std::optional<double>`: the value, or `std::nullopt` if unknown now; an invalid expression throws |
+| `requireQuery("skill_succeeded", { "Pick" })` | `std::optional<double>`: a mission or cell query, by name and arguments, without parsing a condition string |
+| `compile("(inside a b)")` | Compiles a condition once (`Result<Condition>`); evaluate it later with `robotik::evaluate(c, mission.metrics())` |
+| `evaluate("(inside a b)")` | `Evaluation`: value, verdict and whether the answer is known; an invalid condition gives a diagnostic in `detail` |
+| `metrics()` | `time`, `controller.success`, the planner counters and the plugin metrics |
+| `requireTrajectory("name")`, `requireTrajectory("name", robot)` | A trajectory of the scenario; the poses of a cartesian one are moved into the base frame of the robot ([Waypoints and trajectories](../../concepts/08-waypoints-and-trajectories.md)) |
+
+## 🏭 `RoboticCell`: what exists
+
+A cell owns one [`RobotRuntime`](robot.md) per robot.
+`robot()` gives the interface used by skills; `runtime()` gives access to the backend and writable measurements.
+From a const cell, both interfaces are read only.
+
+| Method | Returns |
+|--------|---------|
+| `robot()` | `Robot&` for the first robot, as seen by its skills: joints, read-only sensors, actuators, and kinematics |
+| `robot(id)`, `robots()` | A robot selected by its entity id (or null), or all robots in file order (`Robot const*`) |
+| `runtime()`, `runtime(id)`, `runtimes()` | The corresponding `RobotRuntime` objects: true base pose, backend, entities, and writable sensors; access is read-only from a const mission |
+| `connect()` | Builds the default shared physics if no backend was connected; call once before stepping a directly constructed cell |
+| `step(dt)`, `reset(seed)` | Advances the physical world, or starts a new episode; use the owning mission or simulation when present |
+| `getResources()` | The `ResourceManager` shared by all robots of the cell |
+| `physicsOptions()` | Physics options applied after `ScenarioLogic::setup`. Set them there: floating base, gravity compensation, time step, `armature`, `damping`, and `exact_inertia`. The world still supplies its bodies and floor |
+| `worldFrame()` | The entity for the world frame, with the z-axis pointing up. Attach objects fixed in the world here; a floating robot’s root moves |
+| `camera()` | `Camera*`: the first camera, or null |
+| `getDesc()` | `CellDesc const&` (entities, physics fidelity, assets) |
+| `time()`, `getClock()`, `useClock(clock)` | Elapsed time, the current clock, or selection of another clock |
+
+## 🌍 Ground truth (on the cell)
+
+Use ground truth for metrics, assertions and RL rewards.
+Skills and planner observers read beliefs through `RobotContext`; they cannot access the cell.
+See [Truth and belief](../../concepts/architecture/05-truth-and-belief.md).
+
+The pose methods below return poses in the world frame, with the z-axis pointing up.
+`requirePose` reads the current truth, `initialPose` reads the truth captured at reset,
+and `requireDescribedPose` reads the nominal layout before randomization.
+
+| Method | Returns |
+|--------|---------|
+| `requirePose("id")`, `requirePose("id.link")` | The current true pose of an entity or frame; an unknown name throws |
 | `initialPose("id")` | Pose at the start of the episode |
-| `requireQuery("(distance a b)")` | Any value of a condition; throws on an unknown name or entity |
-| `requireQuery("inside", { "a", "b" })` | A world query from C++, without text |
-| `addQuery({ name, min_args, max_args, answer })` | A query of the plugin, usable in conditions |
-| `compile("(inside a b)")` | A condition read once (`Result<Condition>`), then `robotik::evaluate(c, cell.metrics())` |
-| `evaluate("(inside a b)")` | A full condition now, with value and verdict |
-| `entity("id")` | The Compages ECS entity, or an empty handle |
-| `decorate(Shape)` | Adds a visual-only object (no collision, unknown to assertions) |
+| `requireQuery("inside", { "a", "b" })` | `std::optional<double>`: the current answer, or `std::nullopt` when unavailable; invalid names or arguments throw |
+| `addQuery({ name, min_args, max_args, answer })` | Registers a plugin query for use in conditions |
+| `held(gripper)` | The entity a gripper holds |
+| `entity("id")` | The Compages ECS entity, or an empty handle; find it by id at each use |
+| `decorate(Shape)` | Adds an object for display only; it has no collisions and assertions cannot refer to it |
+| `requireDescribedPose("id")` | The entity’s pose as specified in the world file |
 
-**Description** (what the world file says; for planning)
+## 🧳 `StandaloneCell`, `StandaloneMission`, `StandaloneSimulation` (and `StandaloneRobot`)
 
-| Method | Returns |
-|--------|---------|
-| `requireDescribedPose("id")` | Pose of the entity as written in the world file |
-| `requireWaypoints("name")` | A cartesian trajectory of the scenario, in the robot base frame |
+Each layer has a standalone class with similar ownership rules. `open` returns a [`Result`](result.md), and `step(dt)` delegates to the owned object. Each instance owns a private ECS world, which is destroyed last. Instances can be move-constructed, but cannot be copied or assigned.
 
-## 🧳 `StandaloneCell`, `StandaloneSimulation` (and `StandaloneRobot`)
-
-Three classes, one per layer, with the same shape: `open` returns a `Result`, the ECS world is private and destroyed last, `step(dt)` makes time pass, and the class moves but is never assigned or copied. Use them in a program without a window: a test, the headless host, the application of a demo, an RL environment. The simulator does not use them: its world is shared with the rendering.
+Use these classes in programs without a window, such as tests, the headless host, demo applications, or RL environments. The simulator shares its world with the renderer and manages that world separately.
 
 | Class | Layer | Owns | Scenario logic |
 |-------|-------|------|----------------|
 | [`StandaloneRobot`](robot.md#-get-a-robot-in-one-call) | Robot | the world and one `RobotRuntime` | none |
-| `StandaloneCell` | Task | the world and a `RoboticCell` | given in C++, not owned |
-| `StandaloneSimulation` | Package | the world, a `Simulation`, and the plugin library when there is one | given in C++ (`open`), or the one of a plugin, owned (`openPlugin`) |
+| `StandaloneCell` | Cell | the world and a `RoboticCell` (physics built, first episode started) | none: no job, the program moves the robots |
+| `StandaloneMission` | Mission | the world and a `Mission` (with its `RoboticCell`) | supplied in C++; owned by the caller |
+| `StandaloneSimulation` | Package | the world, a `Simulation`, and the plugin library when there is one | supplied in C++ and owned by the caller (`open`), or created and owned by the plugin (`openPlugin`) |
 
 ```mermaid
 classDiagram
     direction LR
     class StandaloneCell {
-        +open(description, logic)$ Result
+        +open(desc, seed)$ Result
+        +cell() RoboticCell&
+        +step(dt)
+    }
+    class StandaloneMission {
+        +open(desc, spec, logic)$ Result
+        +mission() Mission&
         +cell() RoboticCell&
         +step(dt)
     }
@@ -92,47 +172,183 @@ classDiagram
     }
     StandaloneCell *-- World : destroyed last
     StandaloneCell *-- RoboticCell
+    StandaloneMission *-- World : destroyed last
+    StandaloneMission *-- Mission
+    Mission *-- RoboticCell
     StandaloneSimulation *-- World : destroyed last
     StandaloneSimulation *-- PluginSession : openPlugin only
     StandaloneSimulation *-- Simulation : destroyed first
-    Simulation *-- RoboticCell
+    Simulation *-- Mission
     PluginSession ..> ScenarioLogic : creates, frees
     Simulation ..> ScenarioLogic : calls
 ```
 
-### 🧳 `StandaloneCell`
+## 🏗 Creation and reset
 
-Header: `RobotIK/Task/StandaloneCell.hpp`. A cell built from a `RoboticCellDescription` in C++, without YAML files.
+`StandaloneMission::open` and `Simulation` both build a `Mission`. The mission builds its cell first, lets the scenario logic set it up, and only then connects the backend and starts the first episode. The creation of each robot in the cell is in [How a robot is created](robot.md#-how-a-robot-is-created).
 
-```cpp
-auto opened = robotik::StandaloneCell::open(std::move(description), &logic);
-robotik::RoboticCell& cell = opened.value().cell();
-opened.value().step(robotik::Seconds(0.01));
+```mermaid
+sequenceDiagram
+    participant App as Your program
+    participant SM as StandaloneMission
+    participant M as Mission
+    participant Cell as RoboticCell
+    participant Logic as ScenarioLogic
+    App->>SM: open(desc, spec, &logic)
+    SM->>SM: validate(desc, spec)
+    SM->>M: Mission(world, desc, spec, nullptr, logic)
+    M->>Cell: RoboticCell(world, desc, view)
+    Note over Cell: one RobotRuntime per robot, devices, records
+    M->>M: scheduler, faults, localization, one RobotContext per robot
+    M->>M: connect the cameras to the perception
+    M->>Logic: setup(mission, view)
+    Note over Logic: adds skills, detectors; may set physicsOptions() or a backend
+    M->>Cell: connect()
+    Note over Cell: MuJoCo backend if none, hold(home)
+    M->>M: skills of the spec, tree nodes
+    opt spec.controller.planner
+        M->>M: achieve(planner)
+    end
+    opt actors or story events
+        M->>M: create the Story
+    end
+    M->>M: reset()
+    M-->>SM: mission
+    SM-->>App: Result#lt;StandaloneMission#gt;
 ```
 
-The scenario logic is not owned: it must outlive the cell. A cell cannot load a plugin library: plugins are packages, one layer above. Use `StandaloneSimulation::openPlugin` for that.
+`Mission::reset(seed)` starts an episode, at the end of the constructor and each time a program calls it:
 
-### 🎬 `StandaloneSimulation`
+```mermaid
+sequenceDiagram
+    participant M as Mission
+    participant Sched as SkillScheduler
+    participant Cell as RoboticCell
+    participant WM as WorldModel
+    participant Story
+    participant Exec as PlanExecutor
+    participant Logic as ScenarioLogic
+    M->>Cell: getResources().restoreAll()
+    M->>Sched: reset()
+    M->>M: faults and perception random from the seed
+    M->>Cell: reset(seed)
+    Note over Cell: release grasps, seed the sensors, randomize the true poses
+    M->>WM: clear(), add each prop at its described pose
+    opt a story
+        M->>Story: reset(mission, view, seed)
+    end
+    M->>M: loadTree()
+    opt a planner
+        M->>Exec: reset(seed)
+    end
+    M->>Logic: reset(mission, seed)
+```
 
-Header: `RobotIK/Package/StandaloneSimulation.hpp`. A scenario, its verdict and its world, headless; with `openPlugin`, also the plugin library of the scenario.
+`StandaloneSimulation::openPlugin` loads the plugin before it builds the `Simulation`, which builds the mission as above:
+
+```mermaid
+sequenceDiagram
+    participant App as Your program
+    participant SS as StandaloneSimulation
+    participant PS as PluginSession
+    participant Sim as Simulation
+    participant M as Mission
+    App->>SS: openPlugin(file, setup)
+    SS->>PS: setHeadless(true), scan(setup.plugins)
+    SS->>PS: prepare(file)
+    Note over PS: finds plugin.yaml, loads the library, creates the ScenarioLogic
+    PS-->>SS: Ready, or an error
+    SS->>SS: loadScenario(file, assets) or setup.scenario(assets)
+    SS->>Sim: Simulation(world, scenario, nullptr, plugin.logic())
+    Sim->>M: Mission(world, cell, mission, view, logic)
+    Sim->>Sim: compile the assertions and stop_when
+    Note over Sim: a typo is a load error
+    SS->>PS: attach(simulation)
+    SS->>PS: start()
+    SS-->>App: Result#lt;StandaloneSimulation#gt;
+```
+
+`StandaloneCell::open(desc, seed)` is shorter: `validate(desc)`, `RoboticCell(world, desc)`, `connect()`, `reset(seed)`. It builds the default shared MuJoCo backend. To connect another backend before `connect()`, construct the cell directly or use `ScenarioLogic::setup`.
+
+## 🧳 `StandaloneMission`
+
+`StandaloneMission::open(desc, spec = {}, logic = nullptr)` builds a cell and its mission without a scenario file.
+The empty `MissionSpec` leaves the program in control of which skills to request.
+
+The following excerpt uses the robot and cube from `LayerExamples.TaskRunsOneSkill`
+in `tests/Examples/TestLayerExamples.cpp`. Run it from the repository root so that the model path resolves.
 
 ```cpp
-// The scenario logic of a plugin package: found from the file, loaded, owned.
-auto opened = robotik::StandaloneSimulation::openPlugin("lib/robotik/plugins/HelloWorld/scenarios/reach.scenario.yaml");
-if (!opened)
-    return fail(opened.error());          // not a package, a missing dependency, a bad world
-robotik::Simulation& simulation = opened.value().simulation();
+#include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
+#include "RobotIK/Mission/StandaloneMission.hpp"
+
+// Inside a function that returns a robotik::Result.
+robotik::EntityDesc arm;
+arm.id = "arm";
+arm.type = robotik::EntityDesc::Type::Robot;
+arm.model = "data/packs/robotik.robots/robot_6axis.urdf";
+robotik::EntityDesc cube;
+cube.id = "cube";
+cube.shape = robotik::ShapeDesc{};
+cube.pose.position = robotik::Vector3(0.4, 0.2, 0.02);
+robotik::CellDesc description;
+description.entities = { arm, cube };
+
+ROBOTIK_TRY_LET(opened, robotik::StandaloneMission::open(std::move(description)));
+robotik::Mission& mission = opened.mission();
+auto const raise = mission.skills().add<robotik::MoveJointSkill>(
+    { .name = "Raise" }, "joint2", 0.5);
+robotik::SkillState const state = mission.run(raise, robotik::Seconds(10.0));
+```
+
+To supply scenario logic, pass it as the third argument:
+`StandaloneMission::open(std::move(description), std::move(spec), &logic)`.
+Declare the logic before the opened mission, so that it outlives the mission.
+The mission calls `setup` and the first `reset` before `open` returns.
+
+The callbacks have different access rights:
+
+| Callback | Receives | Use |
+|----------|----------|-----|
+| `setup`, `reset` | `Mission&` | Register skills and detectors, configure the cell, initialize the episode |
+| `act` | `RobotContext&` | Command from measurements and beliefs |
+| `simulate` | `RoboticCell&` | Simulate what the world does by itself |
+| `observe`, `measure` | `Mission const&` | Read the truth and publish metrics |
+
+See [`ScenarioLogic`](scenario-logic.md) for the callback signatures.
+Plugin loading belongs to the Package layer: use `StandaloneSimulation::openPlugin` to load a plugin library.
+
+## 🎬 `StandaloneSimulation`
+
+`StandaloneSimulation` runs a scenario without a window and owns its simulation and world.
+With `openPlugin`, it also manages the plugin library and its scenario logic.
+Build the package with `make robotik_hello_world` before running this example.
+
+```cpp
+#include "RobotIK/Package/StandaloneSimulation.hpp"
+
+// Find the plugin package from the scenario path and load its scenario logic.
+// Inside a function that returns a robotik::Result, from the repository root.
+ROBOTIK_TRY_LET(opened, robotik::StandaloneSimulation::openPlugin(
+    "build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/reach.scenario.yaml"));
+robotik::Simulation& simulation = opened.simulation();
 while (!simulation.finished())
-    opened.value().step(robotik::Seconds(0.01));   // the simulation, then Plugin::update
+{
+    opened.step(robotik::Seconds(0.01));
+}
+bool const passed = simulation.passed();
 ```
 
-| Member | Does |
-|--------|------|
-| `open(scenario, logic)`, `open(file, logic)` | A scenario (or its file) with a scenario logic written in C++, not owned |
-| `openPlugin(file, setup)` | Finds the package of the file, loads its library, creates its scenario logic, builds the simulation, starts the plugin |
-| `step(dt)` | Steps the simulation (unless the plugin owns the clock), then calls the plugin |
-| `simulation()`, `plugin()`, `getWorld()` | The simulation; the `PluginSession` (null after `open`); the world |
+| Member | Behaviour |
+|--------|-----------|
+| `open(scenario, logic)`, `open(file, logic)` | Creates a simulation from a scenario object or file, with scenario logic supplied and owned by the caller |
+| `openPlugin(file, setup)` | Finds the package containing the file, loads its library, creates its scenario logic, builds the simulation, and starts the plugin |
+| `step(dt)` | Steps the simulation unless the plugin controls the clock, then calls the plugin’s update method |
+| `simulation()`, `plugin()`, `getWorld()` | Returns the simulation, the `PluginSession` (null when created with `open`), or the world |
 
-`PluginSetup` has two fields: `plugins`, one more folder to search for packages (tests), and `scenario`, a function that reads the scenario with the asset packs of the package (an experiment case applies its overrides there; empty reads the file).
+`StandaloneSimulation::PluginSetup` has two fields:
 
-The order of destruction is the one a plugin needs: the simulation first, then the plugin frees its scenario logic and closes its library, then the world. Each `openPlugin` loads the library again, so a run never inherits the state of the previous one.
+- `plugins` adds a folder to the package search path, for example in tests.
+- `scenario` supplies a function to load the scenario with the package’s asset packs. Experiment cases use it to apply overrides. If no function is supplied, `openPlugin` reads the file directly.
+
+Destruction follows the order required by the plugin. First, the simulation is destroyed. Then, the plugin frees its scenario logic and closes its library. The world is destroyed last. Each instance manages its own plugin session.

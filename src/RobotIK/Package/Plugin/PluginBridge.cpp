@@ -8,7 +8,7 @@
 #include "RobotIK/Package/Plugin/PluginAPI.hpp"
 
 #include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Task/ScenarioLogic.hpp"
+#include "RobotIK/Mission/ScenarioLogic.hpp"
 
 namespace robotik
 {

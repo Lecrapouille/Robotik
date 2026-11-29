@@ -12,14 +12,14 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 </style>
 <rect width="900" height="350" rx="16" fill="#f5f8fc"/>
 
-<text x="32" y="40" class="heading">Task · The cell runs the skill for you</text>
+<text x="32" y="40" class="heading">Mission · The mission runs the skill for you</text>
 <rect x="32" y="75" width="245" height="80" rx="10" class="box"/>
 <text x="50" y="108">add&lt;MoveJointSkill&gt;</text>
 <text x="50" y="135" class="small">Register “Raise”</text>
 <path d="M277 115H325" class="arrow"/>
 <rect x="330" y="75" width="235" height="80" rx="10" class="box"/>
 <text x="350" y="108">run(raise, 10 s)</text>
-<text x="350" y="135" class="small">Start + step the cell</text>
+<text x="350" y="135" class="small">Start + step the mission</text>
 <path d="M565 115H615" class="arrow"/>
 <rect x="620" y="75" width="248" height="80" rx="10" class="box"/>
 <text x="640" y="108">Raise → joint2</text>

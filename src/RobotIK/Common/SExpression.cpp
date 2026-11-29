@@ -8,7 +8,7 @@
 #include "RobotIK/Common/SExpression.hpp"
 
 #include <algorithm>
-#include <stdexcept>
+#include <utility>
 
 namespace robotik
 {
@@ -25,33 +25,33 @@ public:
     explicit SExpressionReader(std::string_view p_text) : m_text(p_text) {}
 
     /// Reads the whole text as one expression.
-    /// @throws std::runtime_error "column N: why".
-    SExpression readAll()
+    /// @return The expression, or "column N: why".
+    Result<SExpression> readAll()
     {
         skipBlanks();
         if (m_at == m_text.size())
         {
-            fail(m_at, "empty condition");
+            return fail(m_at, "empty condition");
         }
-        SExpression expression = read();
+        SExpression expression;
+        ROBOTIK_TRY_ASSIGN(expression, read());
         skipBlanks();
         if (m_at != m_text.size())
         {
-            fail(m_at,
-                 m_text[m_at] == ')'
-                     ? "one ')' too many"
-                     : "one expression only (put several in (and ...))");
+            return fail(m_at,
+                        m_text[m_at] == ')'
+                            ? "one ')' too many"
+                            : "one expression only (put several in (and ...))");
         }
         return expression;
     }
 
 private:
 
-    /// Throws the error of the character at @p_offset.
-    [[noreturn]] static void fail(std::size_t p_offset, std::string const& p_why)
+    /// The error of the character at @p_offset.
+    static Failure fail(std::size_t p_offset, std::string const& p_why)
     {
-        throw std::runtime_error("column " + std::to_string(p_offset + 1U) +
-                                 ": " + p_why);
+        return failure("column " + std::to_string(p_offset + 1U) + ": " + p_why);
     }
 
     /// True for a character that ends a word.
@@ -87,7 +87,7 @@ private:
     }
 
     /// Reads the expression that starts at the cursor (blanks skipped).
-    SExpression read()
+    Result<SExpression> read()
     {
         SExpression node;
         node.begin = m_at;
@@ -99,22 +99,24 @@ private:
             skipBlanks();
             while (m_at < m_text.size() && m_text[m_at] != ')')
             {
-                node.items.push_back(read());
+                SExpression item;
+                ROBOTIK_TRY_ASSIGN(item, read());
+                node.items.push_back(std::move(item));
                 skipBlanks();
             }
             if (m_at == m_text.size())
             {
-                fail(node.begin, "this '(' is not closed");
+                return fail(node.begin, "this '(' is not closed");
             }
             if (node.items.empty())
             {
-                fail(node.begin, "empty list ()");
+                return fail(node.begin, "empty list ()");
             }
             ++m_at;
         }
         else if (c == ')')
         {
-            fail(m_at, "')' without '('");
+            return fail(m_at, "')' without '('");
         }
         else if (c == '"')
         {
@@ -123,7 +125,7 @@ private:
             std::size_t const close = m_text.find('"', m_at);
             if (close == std::string_view::npos)
             {
-                fail(node.begin, "this '\"' is not closed");
+                return fail(node.begin, "this '\"' is not closed");
             }
             node.text = std::string(m_text.substr(m_at, close - m_at));
             m_at = close + 1U;
@@ -150,14 +152,7 @@ private:
 
 Result<SExpression> parseSExpression(std::string_view p_text)
 {
-    try
-    {
-        return SExpressionReader(p_text).readAll();
-    }
-    catch (std::runtime_error const& error)
-    {
-        return failure(error.what());
-    }
+    return SExpressionReader(p_text).readAll();
 }
 
 /// Number of single-letter edits from @p_a to @p_b (Levenshtein distance).

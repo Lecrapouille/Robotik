@@ -9,9 +9,9 @@
 #include "DuckSkills.hpp"
 
 #include "RobotIK/Common/Config.hpp"
-#include "RobotIK/Robot/Backends/MujocoBackend.hpp"
-#include "RobotIK/Task/Metrics.hpp"
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Common/Metrics.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -24,13 +24,13 @@
 /// Skill priority, as the other plugins.
 #define SKILL_PRIORITY 100
 // ----------------------------------------------------------------------------
-void DuckLogic::setup(robotik::RoboticCell& p_cell,
+void DuckLogic::setup(robotik::Mission& p_mission,
                       robotik::SceneView* /*p_view*/)
 {
-    robotik::RoboticCellDescription const& scenario = p_cell.description();
-    m_base = robotik::firstRobot(scenario.world).id + "." + TRUNK;
+    robotik::CellDesc const& cell = p_mission.cell().getDesc();
+    m_base = robotik::firstRobot(cell).id + "." + TRUNK;
     std::filesystem::path const& urdf =
-        robotik::firstRobot(scenario.world).model;
+        robotik::firstRobot(cell).model;
     DuckContract contract =
         DuckContract::load(urdf.parent_path() / "walk.yaml");
     m_step = robotik::Seconds(contract.physics_step);
@@ -38,7 +38,7 @@ void DuckLogic::setup(robotik::RoboticCell& p_cell,
     // A free base on a floor, no gravity compensation. The rotors are far
     // below the default floor, so the given inertia is kept as written. The
     // core builds the physics after setup, with the room of the world.
-    robotik::MujocoOptions& options = p_cell.physicsOptions();
+    robotik::MujocoOptions& options = p_mission.cell().physicsOptions();
     options.floating_base = true;
     options.floor = true;
     options.timestep = m_step;
@@ -49,7 +49,7 @@ void DuckLogic::setup(robotik::RoboticCell& p_cell,
         options.armature.emplace(contract.joints[i], contract.armature[i]);
         options.damping.emplace(contract.joints[i], contract.damping[i]);
     }
-    robotik::RobotRuntime& robot = p_cell.runtime();
+    robotik::RobotRuntime& robot = p_mission.cell().runtime();
 
     // The position gain of the policy, no slew: the policy targets are the
     // whole command. Viscosity is the MuJoCo damping, not this kd (it is 0).
@@ -66,7 +66,7 @@ void DuckLogic::setup(robotik::RoboticCell& p_cell,
         body.joints.push_back(id);
     }
 
-    robotik::ConfigNode const& parameters = scenario.parameters;
+    robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
     m_command = { robotik::require(parameters.number("vx", 0.25)),
                   robotik::require(parameters.number("vy", 0.0)),
                   robotik::require(parameters.number("yaw_rate", 0.0)) };
@@ -90,10 +90,10 @@ void DuckLogic::setup(robotik::RoboticCell& p_cell,
     std::filesystem::path const model = urdf.parent_path() / "walk.onnx";
     m_policy = std::make_unique<DuckPolicy>(model, std::move(contract));
 
-    robotik::SkillDescription describe;
+    robotik::SkillSpec describe;
     describe.priority = SKILL_PRIORITY;
     describe.resources = { robot.getResources().require("body") };
-    robotik::SkillScheduler& skills = p_cell.skills();
+    robotik::SkillScheduler& skills = p_mission.skills();
     describe.name = "Stand";
     skills.add<StandSkill>(describe, body, posture, stand);
     describe.name = "Walk";
@@ -106,10 +106,10 @@ void DuckLogic::setup(robotik::RoboticCell& p_cell,
 }
 
 // ----------------------------------------------------------------------------
-void DuckLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed /*p_seed*/)
+void DuckLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 {
     m_policy->reset();
-    robotik::Pose const base = p_cell.requirePose(m_base);
+    robotik::Pose const base = p_mission.cell().requirePose(m_base);
     m_height = base.position.z;
     m_height_min = base.position.z;
     m_distance = 0.0;
@@ -120,10 +120,10 @@ void DuckLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed /*p_seed*/)
 }
 
 // ----------------------------------------------------------------------------
-void DuckLogic::observe(robotik::RoboticCell const& p_cell,
+void DuckLogic::observe(robotik::Mission const& p_mission,
                         robotik::Seconds /*p_dt*/)
 {
-    robotik::Pose const base = p_cell.requirePose(m_base);
+    robotik::Pose const base = p_mission.cell().requirePose(m_base);
     m_height = base.position.z;
     m_height_min = std::min(m_height_min, base.position.z);
     double const x = base.position.x;
@@ -134,7 +134,7 @@ void DuckLogic::observe(robotik::RoboticCell const& p_cell,
 }
 
 // ----------------------------------------------------------------------------
-void DuckLogic::measure(robotik::RoboticCell const& /*p_cell*/,
+void DuckLogic::measure(robotik::Mission const& /*p_mission*/,
                         robotik::Metrics& p_metrics) const
 {
     p_metrics.set("duck.height_min", m_height_min);

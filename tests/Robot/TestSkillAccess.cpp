@@ -16,7 +16,7 @@
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
-#include "RobotIK/Task/RobotContext.hpp"
+#include "RobotIK/Autonomy/RobotContext.hpp"
 
 #include <type_traits>
 

@@ -15,18 +15,20 @@ RobotIK is not a monolithic simulator. It assembles specialised libraries and ke
 | [Pinocchio](https://github.com/stack-of-tasks/pinocchio) | Forward kinematics, Jacobians, inverse kinematics | `Kinematics` |
 | [MuJoCo](https://github.com/google-deepmind/mujoco) | Dynamics, contacts, integration | `MujocoBackend` |
 | [Compages](https://github.com/Lecrapouille/Compages) | ECS world (entities, transforms), 3D rendering | `compages::world::World`, `SceneView` |
-| [BlackThorn](https://github.com/Lecrapouille/BlackThorn) | Behavior trees | `RoboticCell::factory()`, `SkillNodes.hpp` |
+| [BlackThorn](https://github.com/Lecrapouille/BlackThorn) | Behavior trees | `Mission::factory()`, `SkillNodes.hpp` |
 | OpenCV, AprilTag | Image processing (only in some plugins) | detectors of the plugins |
 
 RobotIK provides the layer that combines them. It does not want to become a second Pinocchio or a second MuJoCo.
 
-### 🧅 Three layers
+### 🧅 The layers
 
-Like Compages (GPU, world, renderer), RobotIK is cut in layers. Each layer works without the ones above it, so a project takes the smallest one it needs (examples in [Three programs, one per layer](../../tutorials/02-three-programs.md)):
+Like Compages (GPU, world, renderer), RobotIK is cut in layers. Each layer works without the ones above it, so a project takes the smallest one it needs (examples in [Four programs, one per layer](../../tutorials/02-three-programs.md)):
 
-![The layers Package, Task, Robot and Common, each one on top of the next, with their main classes.](../images/layers.svg)
+![The layers from the top: Package, Mission, then Cell and Autonomy side by side, then Robot, Backends, Hal and Common, with their main classes.](../images/layers.svg)
 
-`make check-layers` (`tests/scripts/check_layers.py`) lets the compiler check the layers. It compiles every header and source alone, with an include path where only the allowed layers exist: an include towards a higher layer is "file not found", however the line is written. A header that forgets one of its own includes fails the same way. `Task/Skills` and `Task/Planning` are compiled without `Task/RoboticCell.hpp` and `Robot/RobotRuntime.hpp`: they cannot call the truth API (`RoboticCell::requirePose`, `RoboticCell::requireQuery`...) nor reach the simulator (`RobotRuntime::getWorld`, `RobotRuntime::getBackend`), because the classes are not defined there. A future split stays possible: `Package` could become `Scenario` (files) and `App` (plugins, hosts) without touching the layers below.
+The layers, from the bottom: `Common` (helpers), `Hal` (what a backend implements: `RobotBackend`, `RobotIo`, `PhysicsWorld`, `Clock`), `Backends` (MuJoCo, later the hardware drivers; they never see a robot class), `Robot` (one robot), then two layers side by side: `Cell` (the world of several robots and objects, and its ground truth) and `Autonomy` (what decides: skills, scheduler, beliefs, plans). `Mission` puts a cell and its autonomy together, and `Package` reads the files and loads the plugins. `Cell` and `Autonomy` do not see each other.
+
+`make check-layers` (`tests/scripts/check_layers.py`) lets the compiler check the layers. It compiles every header and source alone, with an include path where only the layers it depends on exist: an include towards a higher layer is "file not found", however the line is written. A header that forgets one of its own includes fails the same way. `Autonomy` is compiled without `Cell/`, `Backends/` and `Robot/RobotRuntime.hpp`: a skill or a planner cannot call the truth API (`RoboticCell::requirePose`, `RoboticCell::requireQuery`...) nor reach the simulator (`RobotRuntime::getWorld`, `RobotRuntime::getBackend`), because the classes are not defined there. A future split stays possible: `Package` could become `Scenario` (files) and `App` (plugins, hosts) without touching the layers below.
 
 Contracts between modules are written at the top of each header (`@par Contract`: what it promises, what it expects, how it reports an error). Errors from files and users are a `Result`; a mistake in the code throws. Events are `Signal`s: `SkillScheduler::changed`, `Camera::frames`, `Simulation::assertionChanged` and `Simulation::ended`; the plugin session listens to them instead of polling.
 

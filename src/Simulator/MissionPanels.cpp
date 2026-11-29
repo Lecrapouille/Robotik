@@ -156,7 +156,7 @@ static void resourceTable(App& p_app)
     robotik::Simulation& simulation = *p_app.simulation;
     robotik::ResourceManager& resources =
         simulation.cell().runtime().getResources();
-    robotik::SkillScheduler const& skills = simulation.cell().skills();
+    robotik::SkillScheduler const& skills = simulation.mission().skills();
     std::vector<ManualFault>& manual = p_app.ui.manual_faults;
     std::vector<bool>& picked = p_app.ui.fault_pick;
     picked.resize(resources.size(), false);
@@ -319,7 +319,7 @@ static void faultForm(App& p_app)
 /// The fault plan of the scenario: past entries greyed out.
 static void scenarioFaults(App& p_app)
 {
-    robotik::FaultInjector& injector = p_app.simulation->cell().faults();
+    robotik::FaultInjector& injector = p_app.simulation->mission().faults();
     if (injector.scheduled().empty() && injector.random().empty())
     {
         ImGui::TextDisabled("The scenario injects no fault.");

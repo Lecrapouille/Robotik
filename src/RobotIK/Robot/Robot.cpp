@@ -77,6 +77,51 @@ Pose Robot::poseFrom(BaseState const& p_base, LinkRef const& p_link) const
                : p_base.pose * m_kinematics.framePose(p_link.m_frame);
 }
 
+std::vector<double> Robot::jointsOf(std::span<double const> p_q) const
+{
+    std::vector<double> targets(m_joints.size());
+    for (JointId id = 0; id < m_joints.size(); ++id)
+    {
+        int const index = m_model.q_indices[id];
+        targets[id] = index >= 0 ? p_q[static_cast<std::size_t>(index)]
+                                 : m_joints.position(id);
+    }
+    return targets;
+}
+
+std::vector<double> Robot::configurationAt(JointPosture const& p_posture,
+                                           bool p_strict) const
+{
+    std::span<double const> const measured = m_kinematics.configuration();
+    std::vector<double> q(measured.begin(), measured.end());
+    auto set = [&](std::string const& p_name, double p_value)
+    {
+        JointId const id = m_joints.find(p_name);
+        if (id == NO_JOINT)
+        {
+            if (p_strict)
+            {
+                throw std::invalid_argument("Robot '" + m_id +
+                                            "': unknown joint " + p_name);
+            }
+            return;
+        }
+        if (int const index = m_model.q_indices[id]; index >= 0)
+        {
+            q[static_cast<std::size_t>(index)] = p_value;
+        }
+    };
+    for (auto const& [name, angle] : p_posture.angles)
+    {
+        set(name, angle.value());
+    }
+    for (auto const& [name, length] : p_posture.lengths)
+    {
+        set(name, length.value());
+    }
+    return q;
+}
+
 std::optional<std::vector<double>>
 Robot::inverseKinematics(std::string const& p_frame,
                          Pose const& p_target,
@@ -88,14 +133,29 @@ Robot::inverseKinematics(std::string const& p_frame,
     {
         return std::nullopt;
     }
-    std::vector<double> targets(m_joints.size());
-    for (JointId id = 0; id < m_joints.size(); ++id)
+    return jointsOf(*solution);
+}
+
+std::optional<std::vector<double>>
+Robot::inverseKinematics(std::string const& p_frame,
+                         Pose const& p_target,
+                         JointPosture const& p_seed,
+                         IkGoal p_goal) const
+{
+    std::vector<double> const seed = configurationAt(p_seed, false);
+    auto solution = m_kinematics.solveIK(p_frame, p_target, seed, p_goal);
+    if (!solution)
     {
-        int const index = m_model.q_indices[id];
-        targets[id] = index >= 0 ? (*solution)[static_cast<std::size_t>(index)]
-                                 : m_joints.position(id);
+        return std::nullopt;
     }
-    return targets;
+    return jointsOf(*solution);
+}
+
+Pose Robot::requireFramePose(std::string const& p_frame,
+                             JointPosture const& p_posture) const
+{
+    return m_kinematics.requireFramePose(p_frame,
+                                         configurationAt(p_posture, true));
 }
 
 void Robot::updateKinematics()

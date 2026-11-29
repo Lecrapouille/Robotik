@@ -9,44 +9,44 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Task/StandaloneCell.hpp"
+#include "RobotIK/Mission/StandaloneMission.hpp"
 
 #include <limits>
 #include <stdexcept>
 
 /// The 6-axis arm and a free cube 1 m above the floor, rigid physics.
-static robotik::RoboticCellDescription fallingCube()
+static robotik::CellDesc fallingCube()
 {
-    robotik::EntitySpec arm;
+    robotik::EntityDesc arm;
     arm.id = "arm";
-    arm.type = robotik::EntitySpec::Type::Robot;
+    arm.type = robotik::EntityDesc::Type::Robot;
     arm.model = repoFile("data/packs/robotik.robots/robot_6axis.urdf");
-    robotik::EntitySpec cube;
+    robotik::EntityDesc cube;
     cube.id = "cube";
-    cube.type = robotik::EntitySpec::Type::Body;
-    cube.shape = robotik::ShapeSpec{};
-    cube.physics = robotik::EntitySpec::Physics::Free;
+    cube.type = robotik::EntityDesc::Type::Body;
+    cube.shape = robotik::ShapeDesc{};
+    cube.physics = robotik::EntityDesc::Physics::Free;
     cube.pose.position = { 1.0, 0.0, 1.0 };
-    robotik::RoboticCellDescription description;
-    description.world.floor = true;
-    description.world.entities = { arm, cube };
+    robotik::CellDesc description;
+    description.floor = true;
+    description.entities = { arm, cube };
     description.physics.fidelity = robotik::PhysicsFidelity::Rigid;
     return description;
 }
 
 TEST(StepTime, AStepThatDoesNotMoveTheClockIsRefused)
 {
-    auto opened = robotik::StandaloneCell::open(fallingCube());
+    auto opened = robotik::StandaloneMission::open(fallingCube());
     ASSERT_TRUE(opened) << opened.error();
-    robotik::RoboticCell& cell = opened.value().cell();
+    robotik::Mission& mission = opened.value().mission();
     double const nan = std::numeric_limits<double>::quiet_NaN();
-    EXPECT_THROW(cell.step(robotik::Seconds(0.0)), std::invalid_argument);
-    EXPECT_THROW(cell.step(robotik::Seconds(-0.01)), std::invalid_argument);
-    EXPECT_THROW(cell.step(robotik::Seconds(nan)), std::invalid_argument);
-    EXPECT_THROW((void)cell.run(robotik::Seconds(1.0), robotik::Seconds(0.0)),
+    EXPECT_THROW(mission.step(robotik::Seconds(0.0)), std::invalid_argument);
+    EXPECT_THROW(mission.step(robotik::Seconds(-0.01)), std::invalid_argument);
+    EXPECT_THROW(mission.step(robotik::Seconds(nan)), std::invalid_argument);
+    EXPECT_THROW((void)mission.run(robotik::Seconds(1.0), robotik::Seconds(0.0)),
                  std::invalid_argument);
-    EXPECT_THROW((void)cell.run(robotik::Seconds(-1.0)), std::invalid_argument);
-    EXPECT_EQ(cell.time(), robotik::Seconds(0.0));
+    EXPECT_THROW((void)mission.run(robotik::Seconds(-1.0)), std::invalid_argument);
+    EXPECT_EQ(mission.time(), robotik::Seconds(0.0));
 }
 
 TEST(StepTime, ThePhysicsCoversTheTimeOfTheStep)
@@ -58,7 +58,7 @@ TEST(StepTime, ThePhysicsCoversTheTimeOfTheStep)
     double const steps[2] = { 0.01, 0.0025 };
     for (int i = 0; i < 2; ++i)
     {
-        auto opened = robotik::StandaloneCell::open(fallingCube());
+        auto opened = robotik::StandaloneMission::open(fallingCube());
         ASSERT_TRUE(opened) << opened.error();
         robotik::RoboticCell& cell = opened.value().cell();
         while (cell.time().value() < 0.1 - 1e-9)

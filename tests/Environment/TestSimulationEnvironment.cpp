@@ -9,8 +9,8 @@
 
 #include "PickPlaceControl.hpp"
 
-#include "RobotIK/Task/Learning/EpisodeLog.hpp"
-#include "RobotIK/Task/Learning/SimulationEnvironment.hpp"
+#include "RobotIK/Mission/Learning/EpisodeLog.hpp"
+#include "RobotIK/Mission/Learning/SimulationEnvironment.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 
 #include <sstream>
@@ -45,7 +45,7 @@ public:
     }
 
     void apply(std::span<float const> /*p_action*/,
-               robotik::RoboticCell& /*p_cell*/) override
+               robotik::Mission& /*p_mission*/) override
     {
         if (++m_calls == 3)
         {
@@ -61,7 +61,7 @@ private:
 TEST(SimulationEnvironment, SpacesAreNamedBoundedAndHonest)
 {
     robotik::SimulationEnvironment environment(
-        scenario(), pickPlaceParts(), timing(20));
+        scenario().cell, scenario().mission, pickPlaceParts(), timing(20));
     robotik::Space const observation = environment.observationSpace();
     ASSERT_EQ(environment.observationSize(), PICK_PLACE_OBSERVATIONS);
     EXPECT_EQ(environment.actionSize(), PICK_PLACE_ACTIONS);
@@ -80,7 +80,7 @@ TEST(SimulationEnvironment, SpacesAreNamedBoundedAndHonest)
 TEST(SimulationEnvironment, ResetReplaysAndSeedsDiffer)
 {
     robotik::SimulationEnvironment environment(
-        scenario(), pickPlaceParts(), timing(20));
+        scenario().cell, scenario().mission, pickPlaceParts(), timing(20));
     std::vector<float> first(environment.observationSize());
     std::vector<float> again(environment.observationSize());
     std::vector<float> other(environment.observationSize());
@@ -97,7 +97,7 @@ TEST(SimulationEnvironment, ResetReplaysAndSeedsDiffer)
 TEST(SimulationEnvironment, TimeLimitTruncatesWithoutEndingTheTask)
 {
     robotik::SimulationEnvironment environment(
-        scenario(), pickPlaceParts(), timing(3));
+        scenario().cell, scenario().mission, pickPlaceParts(), timing(3));
     std::vector<float> observation(environment.observationSize());
     std::vector<float> const still(environment.actionSize(), 0.0F);
     environment.reset(robotik::Seed{ 1 }, observation);
@@ -119,7 +119,7 @@ TEST(SimulationEnvironment, ATechnicalErrorAbortsTheEpisode)
     robotik::SimulationEnvironment::Parts parts = pickPlaceParts();
     parts.action = std::make_unique<Fragile>();
     robotik::SimulationEnvironment environment(
-        scenario(), std::move(parts), timing(20));
+        scenario().cell, scenario().mission, std::move(parts), timing(20));
     std::vector<float> observation(environment.observationSize());
     std::vector<float> const action(environment.actionSize(), 0.0F);
     environment.reset(robotik::Seed{ 1 }, observation);
@@ -138,12 +138,12 @@ TEST(SimulationEnvironment, InvalidPartsOrTimingAreRefused)
     robotik::SimulationEnvironment::Parts missing = pickPlaceParts();
     missing.reward.reset();
     EXPECT_THROW(robotik::SimulationEnvironment(
-                     scenario(), std::move(missing), timing(10)),
+                     scenario().cell, scenario().mission, std::move(missing), timing(10)),
                  std::invalid_argument);
     robotik::EnvironmentTiming odd = timing(10);
     odd.control_period = robotik::Seconds(0.015);
     EXPECT_THROW(
-        robotik::SimulationEnvironment(scenario(), pickPlaceParts(), odd),
+        robotik::SimulationEnvironment(scenario().cell, scenario().mission, pickPlaceParts(), odd),
         std::invalid_argument);
 }
 

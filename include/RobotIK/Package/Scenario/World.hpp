@@ -8,7 +8,7 @@
 /// @file World.hpp
 /// Reads a world file: what physically exists at the start of a run.
 ///
-/// The data it fills (@ref robotik::WorldDescription) is plain C++ in the Task
+/// The data it fills (@ref robotik::CellDesc) is plain C++ in the Task
 /// layer; this file only knows the YAML format below.
 ///
 /// A world file lists entities. The URDF of a model describes its structure;
@@ -62,7 +62,7 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Robot/Assets/AssetResolver.hpp"
-#include "RobotIK/Task/RoboticCellDescription.hpp"
+#include "RobotIK/Mission/MissionSpec.hpp"
 
 #include <filesystem>
 
@@ -76,7 +76,7 @@ namespace robotik
 /// @param p_assets Resolves the model names.
 /// @return The world; the error names the entity and the field at fault.
 // ----------------------------------------------------------------------------
-[[nodiscard]] Result<WorldDescription> readWorld(ConfigNode const& p_world,
+[[nodiscard]] Result<CellDesc> readWorld(ConfigNode const& p_world,
                                          std::filesystem::path const& p_directory,
                                          AssetResolver const& p_assets);
 
@@ -86,7 +86,7 @@ namespace robotik
 /// @param p_assets Resolves the model names.
 /// @return The world; the error names the file and the field at fault.
 // ----------------------------------------------------------------------------
-[[nodiscard]] Result<WorldDescription> loadWorld(std::filesystem::path const& p_path,
+[[nodiscard]] Result<CellDesc> loadWorld(std::filesystem::path const& p_path,
                                          AssetResolver const& p_assets);
 
 } // namespace robotik

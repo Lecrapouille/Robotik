@@ -13,7 +13,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Task/RoboticCellDescription.hpp"
+#include "RobotIK/Mission/MissionSpec.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -199,7 +199,7 @@ struct FlyScenario
     /// @throws std::runtime_error when the world has no food.
     // ------------------------------------------------------------------------
     [[nodiscard]] static FlyScenario
-    from(robotik::RoboticCellDescription const& p_scenario);
+    from(robotik::CellDesc const& p_cell, robotik::MissionSpec const& p_spec);
 };
 
 /// URDF prefixes of the six legs, fore to hind, left then right.

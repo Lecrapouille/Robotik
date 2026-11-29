@@ -34,7 +34,7 @@ static Vector3 rotationVector(Quaternion p_q)
     return axis * (angle / sine);
 }
 
-Imu::Imu(std::string p_name, ImuConfig p_config)
+Imu::Imu(std::string p_name, ImuDesc p_config)
     : Sensor(std::move(p_name), p_config.frequency),
       m_config(std::move(p_config))
 {

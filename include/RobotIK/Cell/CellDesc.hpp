@@ -1,0 +1,418 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+/// @file CellDesc.hpp
+/// What a robot cell is made of, written in C++: the robots, the tools, the
+/// objects and the people, their sensors and actuators, and how finely the
+/// physics simulates them.
+///
+/// A *cell* is the place where robots work (the word industry uses for a
+/// robotised work station). This description is plain data: a program fills
+/// it in a few lines, or the Package layer reads it from a world file. It is
+/// what exists and is built once; what the robots must do is a
+/// @ref robotik::MissionSpec.
+///
+/// Frames are Z-up, in metres and radians. A tool that is not attached is in
+/// storage: it is not built, but a host may mount it instead of another.
+///
+/// @par Contract
+/// - Promises: plain data and free functions; nothing here reads a file.
+/// - Expects: entity ids are unique in the world; a robot named by a device
+///   exists.
+/// - Errors: @c validate and @c mountTool return a @c Result.
+#pragma once
+
+#include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Hal/ToolMount.hpp"
+#include "RobotIK/Robot/Assets/AssetResolver.hpp"
+#include "RobotIK/Robot/Fidelity.hpp"
+#include "RobotIK/Robot/Robot.hpp"
+#include "RobotIK/Robot/Sensors/Camera.hpp"
+#include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
+#include "RobotIK/Robot/Sensors/Imu.hpp"
+#include "RobotIK/Robot/Sensors/RangeScanner.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <limits>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace robotik
+{
+
+// ****************************************************************************
+/// A sensor carried by a robot or a tool.
+///
+/// @code
+/// sensors:
+///   wrist_camera: { type: camera, parent: link6, position: [0.05, 0, 0],
+///                   fov: 70, resolution: [320, 240], frequency: 15, noise:
+///                   0.01 }
+///   imu: { type: imu, parent: base_link, frequency: 200, latency: 0.002,
+///          accelerometer: { sigma: 0.02, bias: 0.05, saturation: [-160, 160]
+///          }, gyroscope: 0.001 }
+///   lidar: { type: range, parent: base_link, beams: 180, fov: 360,
+///            max_range: 10, frequency: 10, noise: { sigma: 0.01, resolution:
+///            0.001 } }
+///   wrist_ft: { type: force_torque, link: link6, frequency: 500,
+///               force: 0.5, torque: 0.02 }
+/// @endcode
+/// A noise channel is a standard deviation, or a @ref NoiseModel map.
+/// Angles are in degrees (fov), times in seconds, lengths in metres.
+// ****************************************************************************
+struct SensorDesc
+{
+    // ------------------------------------------------------------------------
+    /// Kind of sensor (@c type: in the YAML).
+    // ------------------------------------------------------------------------
+    enum class Type : std::uint8_t
+    {
+        Camera,      ///< @c camera: @ref Camera.
+        Imu,         ///< @c imu: @ref Imu.
+        Range,       ///< @c range: @ref RangeScanner.
+        ForceTorque, ///< @c force_torque: @ref ForceTorqueSensor.
+    };
+
+    /// Sensor name, also its resource name.
+    std::string name;
+    /// Kind of sensor; only the matching config below is used.
+    Type type = Type::Camera;
+    /// Configuration of a camera.
+    CameraDesc camera;
+    /// Configuration of an IMU.
+    ImuDesc imu;
+    /// Configuration of a range scanner.
+    RangeScannerDesc range;
+    /// Configuration of a force/torque sensor.
+    ForceTorqueDesc force_torque;
+};
+
+// ****************************************************************************
+/// An actuator of a robot or a tool; also the name of its resource.
+///
+/// @code
+/// actuators:
+///   arm: { type: joint_group, joints: [joint1, joint2, joint3] }
+///   left_motor: { type: motor, joint: left_wheel_joint }
+///   vacuum: { type: vacuum, parent: tool_tip, length: 0.02 }
+/// @endcode
+// ****************************************************************************
+struct ActuatorDesc
+{
+    // ------------------------------------------------------------------------
+    /// Kind of actuator (@c type: in the YAML).
+    // ------------------------------------------------------------------------
+    enum class Type : std::uint8_t
+    {
+        JointGroup, ///< @ref JointGroup.
+        Motor,      ///< @ref Motor.
+        Vacuum,     ///< @ref VacuumGripper.
+    };
+
+    /// Actuator name, also its resource name.
+    std::string name;
+    /// Kind of actuator.
+    Type type = Type::JointGroup;
+    /// Joint group members (empty: all) or the motor joint.
+    std::vector<std::string> joints;
+    /// Vacuum cup link (empty: the robot work frame).
+    std::string link;
+    /// Flange to cup tip distance of a vacuum gripper.
+    Length length{ 0.0 };
+};
+
+// ****************************************************************************
+/// Primitive geometry of a body or a prop.
+///
+/// @code
+/// shape: { type: container, size: [0.20, 0.15, 0.08] }
+/// color: [0.2, 0.4, 0.9]          # on the entity, next to shape
+/// @endcode
+// ****************************************************************************
+struct ShapeDesc
+{
+    enum class Type : std::uint8_t
+    {
+        Box,       ///< Solid cuboid.
+        Container, ///< Open-top bin: floor slab and four walls.
+    };
+
+    /// Box or container.
+    Type type = Type::Box;
+    /// Full extents along X, Y, Z (m).
+    Vector3 size = Vector3(0.04, 0.04, 0.04);
+    /// RGB color in [0, 1].
+    std::array<float, 3> color{ 0.8F, 0.8F, 0.8F };
+};
+
+// ****************************************************************************
+/// Placement of an entity relative to a frame of another one.
+///
+/// @code
+/// attach: { parent: robot.flange, frame: tool_mount }   # parent "robot",
+/// parent_frame "flange" attach: { parent: easel.canvas_mount, transform: {
+/// position: [0.011, 0, 0.251] } }
+/// @endcode
+// ****************************************************************************
+struct Attachment
+{
+    /// Entity id.
+    std::string parent;
+    /// Link of the parent (empty: its origin).
+    std::string parent_frame;
+    /// Own link that lands on the parent frame (empty: own origin).
+    std::string frame;
+    /// Offset of @ref frame in the parent frame.
+    Pose transform{ Vector3::ZERO, Quaternion{} };
+};
+
+// ****************************************************************************
+/// One entity of the world (see the file comment for the YAML).
+///
+/// @code
+/// for (robotik::EntityDesc const& e : world.entities)
+///     if (e.type == robotik::EntityDesc::Type::Prop)
+///         std::cout << e.id << " at " << e.pose.position.x << '\n';
+/// @endcode
+// ****************************************************************************
+struct ActorDesc
+{
+    /// Height of the body (m); places the default @c head frame.
+    double height = 1.75;
+    /// Radius of the body seen from above (m): @c (at a b) counts from it.
+    double radius = 0.25;
+    /// Speed of @c walk (m/s).
+    double walk_speed = 1.3;
+    /// Speed of @c run (m/s).
+    double run_speed = 3.0;
+    /// Fastest turn (rad/s).
+    double turn_rate = 3.0;
+    /// Tightest circle it walks on (m). The legs keep stepping while it
+    /// turns: a person does not spin on the spot.
+    double turn_radius = 0.4;
+    /// Turn of the model about Z so that it faces +X (rad).
+    double model_yaw = 0.0;
+    /// Scale of the model.
+    double model_scale = 1.0;
+    /// Time a clip takes to fade into the next one (s).
+    double fade = 0.3;
+    /// Clip of the model file for each role: idle, walk, run, talk, and any
+    /// name a @c play action uses. A role without a clip plays nothing.
+    std::map<std::string, std::string, std::less<>> clips;
+    /// Named points of the body, in its frame (m): @c visitor.head. The
+    /// @c head frame is there by default, at 93 % of the height.
+    std::map<std::string, Vector3, std::less<>> frames;
+};
+
+// ****************************************************************************
+struct EntityDesc
+{
+    // ------------------------------------------------------------------------
+    /// Role of the entity (@c type: in the YAML).
+    // ------------------------------------------------------------------------
+    enum class Type : std::uint8_t
+    {
+        Robot, ///< The controlled robot.
+        Tool,  ///< Hangs from the robot flange by its tool_mount link.
+        Body,  ///< Rigid body simulated by the physics backend.
+        Prop,  ///< Kinematic object: still unless the grasp system moves it.
+        Actor, ///< A person or a vehicle moved by the story (no physics).
+    };
+
+    // ------------------------------------------------------------------------
+    /// How the physics backend treats the entity (@c physics:).
+    // ------------------------------------------------------------------------
+    enum class Physics : std::uint8_t
+    {
+        None,  ///< Not in the physics backend.
+        Fixed, ///< Collides, never moves.
+        Free,  ///< Six degrees of freedom.
+    };
+
+    /// Entity id, unique in the world.
+    std::string id;
+    /// Role of the entity.
+    Type type = Type::Prop;
+    /// Type of the entity for the planner (a type of the PDDL domain), or
+    /// empty: the planner does not see it.
+    std::string kind;
+    /// Asset id or path, as written.
+    std::string model_ref;
+    /// URDF file, empty for a primitive.
+    std::filesystem::path model;
+    /// Primitive geometry, when there is no model.
+    std::optional<ShapeDesc> shape;
+    /// World pose; ignored when @ref attach is set.
+    Pose pose{ Vector3::ZERO, Quaternion{} };
+    /// Where it hangs from, or nothing (placed by @ref pose).
+    std::optional<Attachment> attach;
+    /// How the physics backend treats it.
+    Physics physics = Physics::None;
+    /// Mass of a primitive body (kg).
+    double mass = 1.0;
+    /// Sliding friction; negative keeps the URDF value.
+    double friction = -1.0;
+    /// Uniform offsets [min, max] per axis (m), drawn at each reset.
+    std::array<std::array<double, 2>, 3> randomize{};
+
+    // --- Robot and tool
+    // -------------------------------------------------------
+    /// Joint positions held at reset (robot).
+    JointPosture home;
+    /// Sensors carried.
+    std::vector<SensorDesc> sensors;
+    /// Actuators carried.
+    std::vector<ActuatorDesc> actuators;
+    /// Entities a tool works on (a drill on its workpiece): its contacts
+    /// with them are not collisions.
+    std::vector<std::string> touches;
+
+    // --- Actor
+    // ---------------------------------------------------------------
+    /// How an actor looks and moves (type actor only).
+    ActorDesc actor;
+};
+
+// ****************************************************************************
+/// What physically exists at the start of a run: robots, tools, bodies and
+/// props, where they are and what they hang from.
+///
+/// Read from a world file by @c loadWorld (Package layer), or built in C++.
+///
+/// @code
+/// robotik::CellDesc world;
+/// world.entities.push_back({ .id = "arm", .type = robotik::EntityDesc::Type::Robot,
+///                            .model = "arm.urdf" });
+/// robotik::EntityDesc const& robot = robotik::firstRobot(world);
+/// (void)robotik::mountTool(world, "gripper");  // swap the tool of the first robot
+/// @endcode
+// ****************************************************************************
+struct PhysicsSpec
+{
+    /// Level of everything not in @ref overrides.
+    PhysicsFidelity fidelity = PhysicsFidelity::Abstract;
+    /// Level per world entity or actuator id.
+    std::map<std::string, PhysicsFidelity, std::less<>> overrides;
+};
+
+// -------------------------------------------------------------------------
+/// @param p_id Entity or actuator id.
+/// @return Its level.
+// -------------------------------------------------------------------------
+[[nodiscard]] inline PhysicsFidelity fidelityOf(PhysicsSpec const& p_physics, std::string_view p_id)
+{
+    auto const found = p_physics.overrides.find(p_id);
+    return found == p_physics.overrides.end() ? p_physics.fidelity : found->second;
+}
+
+// -------------------------------------------------------------------------
+/// @param p_a Id of one side.
+/// @param p_b Id of the other side.
+/// @return Level of an interaction: the most detailed of its two sides.
+// -------------------------------------------------------------------------
+[[nodiscard]] inline PhysicsFidelity fidelityBetween(PhysicsSpec const& p_physics, std::string_view p_a,
+                                   std::string_view p_b)
+{
+    return std::max(fidelityOf(p_physics, p_a), fidelityOf(p_physics, p_b));
+}
+
+// ****************************************************************************
+/// Everything a @ref RoboticCell is built from.
+///
+/// @code
+/// robotik::RoboticCellDescription cell;
+/// cell.id = "demo";
+/// cell.world.entities.push_back({ .id = "arm", .type = robotik::EntityDesc::Type::Robot,
+///                                 .model = "arm.urdf" });
+/// cell.controller.behavior_tree = "pick.bt.yaml";
+/// cell.faults.push_back({ Seconds(3.0), "camera", true });
+/// @endcode
+// ****************************************************************************
+struct CellDesc
+{
+    /// World id.
+    std::string id;
+    /// A floor plane is built.
+    bool floor = false;
+    /// Sliding friction of the floor.
+    double floor_friction = 1.0;
+    /// Every entity, in file order.
+    std::vector<EntityDesc> entities;
+    /// Physics fidelity of the entities (the scenario chooses it).
+    PhysicsSpec physics;
+    /// Packs the models were resolved with; scenario logics resolve their own
+    /// models with it.
+    AssetResolver assets;
+};
+
+// ----------------------------------------------------------------------------
+/// @param p_world World to search.
+/// @param p_id Entity id.
+/// @return The entity, or null.
+// ----------------------------------------------------------------------------
+[[nodiscard]] EntityDesc const* findEntity(CellDesc const& p_world, std::string_view p_id);
+
+// ----------------------------------------------------------------------------
+/// @param p_world A world with one robot at least (the readers check it).
+/// @return The first robot entity.
+// ----------------------------------------------------------------------------
+[[nodiscard]] EntityDesc const& firstRobot(CellDesc const& p_world);
+
+// ----------------------------------------------------------------------------
+/// @param p_world World to search.
+/// @return Every robot entity, in file order.
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::vector<EntityDesc const*> robotsOf(CellDesc const& p_world);
+
+// ----------------------------------------------------------------------------
+/// @param p_world World to search.
+/// @param p_robot Robot id; empty for the first robot.
+/// @return Tool attached to the flange of that robot, or null.
+// ----------------------------------------------------------------------------
+[[nodiscard]] EntityDesc const* mountedTool(CellDesc const& p_world,
+                                            std::string_view p_robot = {});
+
+// ----------------------------------------------------------------------------
+/// The tool of a robot as the runtime and the physics mount it: its URDF,
+/// and the links of its @c attach: block (@c parent: @c robot.flange,
+/// @c frame: @c tool_mount); a missing link name keeps the default of
+/// @ref ToolMount.
+/// @param p_world World to search.
+/// @param p_robot Robot id; empty for the first robot.
+/// @return The mount, without URDF when the robot has no tool.
+// ----------------------------------------------------------------------------
+[[nodiscard]] ToolMount toolMountOf(CellDesc const& p_world,
+                                    std::string_view p_robot = {});
+
+// ----------------------------------------------------------------------------
+/// Changes the tool of a robot. The previous tool of that robot goes back to
+/// storage.
+/// @param p_world World to change.
+/// @param p_id Tool id; empty removes the tool.
+/// @param p_robot Robot id; empty for the first robot.
+/// @return Fails for an unknown tool or robot.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<void> mountTool(CellDesc& p_world,
+                                     std::string_view p_id,
+                                     std::string_view p_robot = {});
+
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<void> validate(CellDesc const& p_world);
+
+// ----------------------------------------------------------------------------
+/// Checks the world (see @ref validate(CellDesc const&)) and that
+/// every physics override names an entity or an actuator of it.
+/// @param p_description The cell to check.
+/// @return Fails with the first broken rule.
+} // namespace robotik

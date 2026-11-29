@@ -7,16 +7,16 @@
 
 #include "WaveLogic.hpp"
 
-#include "RobotIK/Task/RoboticCell.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-void WaveLogic::reset(robotik::RoboticCell& p_cell, robotik::Seed /*p_seed*/)
+void WaveLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 {
     // Find the joint once: act() runs at each step and uses the handle.
     // A typed handle: its angle is in radians, the compiler checks it.
-    m_base = p_cell.robot().getJoints().requireRevolute("joint1");
+    m_base = p_mission.cell().robot().getJoints().requireRevolute("joint1");
     m_swing = 0.0;
     m_tool_y = 0.0;
 }
@@ -38,7 +38,7 @@ void WaveLogic::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/)
     m_tool_y = robot.requireFramePose(robot.getTool()).position.y;
 }
 
-void WaveLogic::measure(robotik::RoboticCell const& /*p_cell*/,
+void WaveLogic::measure(robotik::Mission const& /*p_mission*/,
                         robotik::Metrics& p_metrics) const
 {
     p_metrics.set("wave.swing", m_swing);
