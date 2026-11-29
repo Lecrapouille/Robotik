@@ -440,13 +440,13 @@ static Result<StoryAction> actionOf(std::string const& p_where,
             action.branches.push_back(std::move(branch));
         }
     }
-    else if (keyword == "parallel")
+    else if (keyword == "parallel" || keyword == "race")
     {
         // Each branch is one action, or a list of actions played in order.
-        action.type = Type::Parallel;
+        action.type = keyword == "parallel" ? Type::Parallel : Type::Race;
         if (!value.isSequence() || value.items().size() < 2U)
         {
-            return fail(where, "parallel takes a list of two branches at least");
+            return fail(where, keyword + " takes a list of two branches at least");
         }
         for (std::size_t i = 0; i < value.items().size(); ++i)
         {

@@ -170,7 +170,7 @@ enum class EventPhase : std::uint8_t
 /// @endcode
 ///
 /// Limits: no path planning (an actor walks straight, through walls and
-/// robots); one event per actor at a time (its @c parallel branches play
+/// robots); one event per actor at a time (its @c parallel and @c race branches play
 /// together, on different channels: body, voice, face).
 // ****************************************************************************
 class Story

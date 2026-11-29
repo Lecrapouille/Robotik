@@ -779,3 +779,64 @@ story:
     ASSERT_FALSE(role);
     EXPECT_NE(role.error().find("is not a x.story.yaml file"), std::string::npos) << role.error();
 }
+
+TEST(Story, ARaceEndsWithItsFirstBranch)
+{
+    robotik::Scenario const scenario = scenarioWith(R"(
+  story:
+    variables: { welcomed: 0, ignored: 0, first: 0, second: 0 }
+    behaviors:
+      impatient:
+        parameters: [ welcome, words ]
+        actions:
+          - race:
+              - wait_until: (> (story_var ${welcome}) 0)
+              - [ { wait: 1.0 }, { say: { id: "${words}", text: "Is anybody here?" } }, { walk_to: [6.0, 4.0] } ]
+    events:
+      - { id: welcome, start: (> time 0.5), actions: [ { set: { welcomed: 1 } } ] }
+      # Welcomed at 0.5 s: the first branch wins, the visitor never speaks.
+      - { id: visitor_waits, actor: visitor,
+          actions: [ { call: { behavior: impatient, args: { welcome: welcomed, words: anybody } } } ] }
+      # Nobody welcomes the child: it speaks, walks away, and the race ends there.
+      - { id: child_waits, actor: child,
+          actions: [ { call: { behavior: impatient, args: { welcome: ignored, words: hello } } } ] }
+      # A branch that fails ends the race as failed.
+      - id: gives_up
+        actions:
+          - race:
+              - wait_until: { condition: (> time 100), timeout: 0.3 }
+              - wait: 2
+      # Both branches end in the first step: the first in the list wins.
+      - { id: tie, actions: [ { race: [ { set: { first: 1 } }, { set: { second: 1 } } ] } ] }
+  assertions:
+    - { condition: (event_done visitor_waits), at: 0.6 }
+    - { condition: (not (said visitor anybody)), at: 3.0 }
+    - { condition: (said child hello), at: 1.5 }
+    # It speaks from 1.0 s to 2.6 s, then walks 2 m at 0.9 m/s.
+    - { condition: (and (event_running child_waits) (> (actor_speed child) 0)), at: 3.5 }
+    - { condition: (event_done child_waits), at: 6.0 }
+    - { condition: (event_failed gives_up), at: 0.5 }
+    - { condition: (and (= (story_var first) 1) (= (story_var second) 0)), at: 0.1 }
+)").take();
+    auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    runFor(simulation, 6.5);
+    EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+    EXPECT_NE(logOf(simulation).find("visitor_waits: race won by branch 1"), std::string::npos);
+    EXPECT_NE(logOf(simulation).find("gives_up: race won by branch 1 (failed)"), std::string::npos);
+
+    auto error = [](std::string const& p_story)
+    {
+        robotik::Result<robotik::Scenario> const read = scenarioWith(p_story);
+        return read ? buildError(p_story) : read.error();
+    };
+    EXPECT_NE(error(R"(
+  story:
+    events: [ { id: a, actor: visitor, actions: [ { race: [ { wait: 1 } ] } ] } ]
+)").find("race takes a list of two branches at least"), std::string::npos);
+    EXPECT_NE(error(R"(
+  story:
+    events: [ { id: a, actor: visitor, actions: [ { race: [ { walk_to: robot }, { turn_to: robot } ] } ] } ]
+)").find("both use the body"), std::string::npos);
+}
