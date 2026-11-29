@@ -24,6 +24,9 @@ static constexpr int YOLOX_SIZE = 416;
 static constexpr float YOLOX_PAD = 114.0F;
 /// Side of the square input of YuNet.
 static constexpr int YUNET_SIZE = 640;
+/// An identity seen on a track less than this ago (s) is not given to
+/// another track: the tracker drops a track after 1 s unseen.
+static constexpr double BUSY_IDENTITY_S = 1.0;
 /// Side of the aligned face of SFace.
 static constexpr int SFACE_SIZE = 112;
 /// Where the five points of a face fall in the 112 pixel square of SFace
@@ -368,6 +371,7 @@ void FaceIdentity::reset()
 {
     m_identities.clear();
     m_track_identity.clear();
+    m_identity_seen.clear();
     m_last = robotik::Seconds(-1e9);
 }
 
@@ -480,12 +484,21 @@ std::array<float, 128> FaceIdentity::embed(robotik::Image const& p_image, Face c
     return feature;
 }
 
-int FaceIdentity::identify(std::array<float, 128> const& p_feature, int p_track)
+int FaceIdentity::identify(std::array<float, 128> const& p_feature, int p_track,
+                           robotik::Seconds p_now)
 {
     Identity* best = nullptr;
     float best_cosine = m_settings.match;
     for (Identity& identity : m_identities)
     {
+        // Seen just now on another track: this face is someone else (the
+        // faces of the people of the simulation look alike).
+        if (auto const seen = m_identity_seen.find(identity.id);
+            seen != m_identity_seen.end() && seen->second.second != p_track &&
+            p_now - seen->second.first < robotik::Seconds(BUSY_IDENTITY_S))
+        {
+            continue;
+        }
         float cosine = 0.0F;
         float norm = 0.0F;
         for (std::size_t i = 0; i < p_feature.size(); ++i)
@@ -554,6 +567,7 @@ void FaceIdentity::detect(robotik::CameraFrame const& p_frame,
         if (auto const told = m_track_identity.find(track); told != m_track_identity.end())
         {
             person.id = told->second;
+            m_identity_seen[told->second] = { p_frame.stamp, track };
             continue;
         }
         // The face whose centre is in the upper half of the box.
@@ -566,8 +580,9 @@ void FaceIdentity::detect(robotik::CameraFrame const& p_frame,
                                 cy <= 0.5F * float(person.box[1] + person.box[3]);
             if (inside && face.box[2] - face.box[0] >= float(m_settings.min_face))
             {
-                int const identity = identify(embed(image, face), track);
+                int const identity = identify(embed(image, face), track, p_frame.stamp);
                 m_track_identity[track] = identity;
+                m_identity_seen[identity] = { p_frame.stamp, track };
                 person.id = identity;
                 break;
             }

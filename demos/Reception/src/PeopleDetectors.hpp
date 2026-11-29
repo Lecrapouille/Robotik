@@ -147,7 +147,8 @@ private:
 
     std::vector<Face> findFaces(robotik::Image const& p_image, Region const& p_region);
     std::array<float, 128> embed(robotik::Image const& p_image, Face const& p_face);
-    int identify(std::array<float, 128> const& p_feature, int p_track);
+    int identify(std::array<float, 128> const& p_feature, int p_track,
+                 robotik::Seconds p_now);
 
     std::unique_ptr<OnnxModel> m_faces;
     std::unique_ptr<OnnxModel> m_embedder;
@@ -155,6 +156,10 @@ private:
     std::vector<Identity> m_identities;
     /// Identity of each track already told.
     std::map<int, int> m_track_identity;
+    /// When each identity was last seen, and on which track: a person is
+    /// not in two places, so a face that looks like a person seen now on
+    /// another track is someone else.
+    std::map<int, std::pair<robotik::Seconds, int>> m_identity_seen;
     std::vector<float> m_input;
     std::unique_ptr<ResizeTables> m_tables;
     /// Time of the last search of faces.
