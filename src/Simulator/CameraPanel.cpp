@@ -67,6 +67,9 @@ pictureOf(App& p_app, robotik::Camera const& p_camera, std::size_t p_index)
     return picture;
 }
 
+/// Longest time the last boxes stay drawn while the detector finds none.
+static constexpr double HOLD_DETECTIONS_S = 0.3;
+
 /// The detections of the perception, over the picture of the first camera
 /// drawn at @p_at with the width @p_width; a dark veil on a camera in fault.
 static void
@@ -88,17 +91,34 @@ overlay(App& p_app, robotik::Camera const& p_camera, ImVec2 p_at, ImVec2 p_size)
     }
     float const zoom =
         p_size.x / static_cast<float>(p_camera.intrinsics().width);
-    for (robotik::Detection const& item :
-         simulation.mission().perception().detections().items)
+    // A detector may skip images: keep the last boxes until it runs again,
+    // a short while only, so a box does not stay where nobody is.
+    UiState& ui = p_app.ui;
+    std::vector<robotik::Detection> const& found =
+        simulation.mission().perception().detections().items;
+    double const now = simulation.time().value();
+    if (!found.empty())
+    {
+        ui.held_detections = found;
+        ui.held_at = now;
+    }
+    else if (now - ui.held_at > HOLD_DETECTIONS_S || now < ui.held_at)
+    {
+        ui.held_detections.clear();
+    }
+    for (robotik::Detection const& item : ui.held_detections)
     {
         ImVec2 const top(p_at.x + static_cast<float>(item.box[0]) * zoom,
                          p_at.y + static_cast<float>(item.box[1]) * zoom);
         ImVec2 const end(p_at.x + static_cast<float>(item.box[2] + 1) * zoom,
                          p_at.y + static_cast<float>(item.box[3] + 1) * zoom);
         draw->AddRect(top, end, IM_COL32(80, 255, 120, 255), 0.0F, 0, 2.0F);
+        // A tracked person shows its belief name (person_3).
+        std::string const name =
+            item.id >= 0 ? item.label + "_" + std::to_string(item.id) : item.label;
         draw->AddText(ImVec2(top.x, std::max(p_at.y, top.y - 16.0F)),
                       IM_COL32(80, 255, 120, 255),
-                      item.label.c_str());
+                      name.c_str());
     }
 }
 

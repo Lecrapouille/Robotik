@@ -427,6 +427,11 @@ struct UiState
     std::size_t inset_index = 0;
     /// Cameras: show the depth of a depth camera instead of its colours.
     bool camera_depth = false;
+    /// Cameras: the last detections drawn, kept while a detector that does
+    /// not run at each image (10 Hz on a 30 Hz camera) gives none, so the
+    /// boxes do not blink; and the time they were found.
+    std::vector<robotik::Detection> held_detections;
+    double held_at = -1.0;
     /// Joints drawn in the plots.
     std::vector<bool> plotted;
     /// Joint controls start with position only; other columns stay optional.
