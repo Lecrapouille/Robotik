@@ -8,13 +8,15 @@ Each person of people.json becomes one GLB file: the body with its skin,
 eyes, eyebrows, eyelashes, teeth, tongue, hair and clothes, the Mixamo
 skeleton of MPFB (52 joints), the face units of ARKit and the visemes of
 Microsoft as morph targets, and the clips of a file with a Mixamo skeleton
-(Idle, Walk, Run of Soldier.glb), moved onto the new body.
+(idle, walk and run of Xbot.glb, named Idle, Walk, Run), moved onto the new
+body. Xbot walks as a person does; the clips of Soldier.glb are those of a
+soldier on guard (shoulders forward, legs apart).
 
 Run it with Blender, MPFB installed (Edit > Preferences > Get Extensions):
 
     blender -b --python make_people.py -- \\
         --people people.json --packs ~/.cache/robotik/mpfb-packs \\
-        --clips ../data/people/Soldier.glb --out ../data/people
+        --clips ../data/people/Xbot.glb --out ../data/people
 
 --packs is a folder of MakeHuman asset pack zips (CC0): the ones that are not
 installed in MPFB yet are installed first. --only woman,child makes some of
@@ -45,6 +47,9 @@ try:
     from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 except ImportError as error:
     sys.exit("MPFB is not installed or not enabled in this Blender: " + str(error))
+
+# The clips kept, by their name in lower case, and their name in the GLB.
+CLIPS = {"idle": "Idle", "walk": "Walk", "run": "Run"}
 
 HIPS = "mixamorig:Hips"
 LEFT_LEG = "mixamorig:LeftUpLeg"
@@ -156,6 +161,18 @@ def head_world(armature, bone):
     return armature.matrix_world @ armature.data.bones[bone].head_local
 
 
+def bone_direction(armature, bone):
+    """Where a bone points at rest, in the world: toward the head of the
+    child that goes on its chain (the spine, the neck, the middle finger, or
+    its only child), else toward its tail. A glTF file has no tails: Blender
+    makes them up (all up for Xbot.glb), so the tail alone would lie."""
+    chain = [c for c in bone.children if any(k in c.name for k in ("Spine", "Neck", "Head", "Middle1"))]
+    if not chain and len(bone.children) == 1:
+        chain = list(bone.children)
+    end = chain[0].head_local if chain else bone.tail_local
+    return (armature.matrix_world.to_3x3() @ (end - bone.head_local)).normalized()
+
+
 def rotation_of(matrix):
     """The rotation of a matrix that may hold a scale."""
     return matrix.to_3x3().normalized().to_quaternion()
@@ -207,8 +224,8 @@ def retarget(source, target, action, name):
     start_t = {}
     for n in mapped:
         sb, tb = source.data.bones[n], target.data.bones[n]
-        direction_s = (world_s.to_3x3() @ (sb.tail_local - sb.head_local)).normalized()
-        direction_t = (world_t.to_3x3() @ (tb.tail_local - tb.head_local)).normalized()
+        direction_s = bone_direction(source, sb)
+        direction_t = bone_direction(target, tb)
         start_t[n] = direction_t.rotation_difference(direction_s) @ rotation_of(world_t @ tb.matrix_local)
     hips_s = head_world(source, HIPS)
     hips_t = head_world(target, HIPS)
@@ -278,8 +295,8 @@ def add_clips(target, path):
                 obj.animation_data.nla_tracks.remove(track)
     names = []
     for action in actions:
-        name = action.name.split("|")[-1].split(".")[0]
-        if name.lower() == "tpose":
+        name = CLIPS.get(action.name.split("|")[-1].split(".")[0].lower())
+        if name is None:
             continue
         frames = retarget(source, target, action, name)
         names.append(name + " (" + str(frames) + " frames)")
