@@ -91,6 +91,7 @@ A `microphone` sensor of the world file hears the sentences of the story said wi
 - The tracker matches on the floor only. Two people who cross closer than the gate may swap their ids until a face repairs it.
 - The distance from the box height assumes a standing adult of 1.7 m, and a box not cut by the edge of the image.
 - No detector runs headless: the scenario must ask for a mock (`blind: truth`).
+- The person detector runs 10 times a second and the face search twice a second, on the part of the image above the shoulders of the people not told yet. On a 30 Hz camera this keeps the simulator at real time (about 0.1 s of computing per simulated second). A child close behind an adult may stay inside the box of the adult and be missed.
 - The microphone has no noise and never misses a word. Its speaker is the nearest belief, which may be wrong when two people talk side by side.
 
 ## 📁 Source

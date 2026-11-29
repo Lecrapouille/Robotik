@@ -38,6 +38,12 @@ namespace reception
 {
 
 struct OnnxModel;
+struct Region;
+
+// ****************************************************************************
+/// The tables of a resize, kept from frame to frame (no allocation).
+// ****************************************************************************
+struct ResizeTables;
 
 // ****************************************************************************
 /// Finds the people in the colour image with YOLOX (Apache-2.0).
@@ -57,6 +63,10 @@ public:
     {
         float threshold = 0.3F; ///< Smallest score kept.
         float overlap = 0.45F;  ///< Intersection over union of a duplicate.
+        /// Time between two runs (s): the camera gives 30 images a second,
+        /// the tracker predicts between two runs. 0.1 s: about 0.1 s of
+        /// computing per simulated second.
+        double period = 0.1;
     };
 
     /// @param p_model The file yolox_nano.onnx (or yolox_s.onnx).
@@ -71,6 +81,9 @@ private:
     std::unique_ptr<OnnxModel> m_model;
     Settings m_settings;
     std::vector<float> m_input;
+    std::unique_ptr<ResizeTables> m_tables;
+    /// Time of the last run.
+    robotik::Seconds m_last{ -1e9 };
 };
 
 // ****************************************************************************
@@ -94,6 +107,8 @@ public:
         float face_threshold = 0.6F; ///< Smallest face score kept.
         float match = 0.363F;        ///< Cosine of the same person (SFace).
         int min_face = 24;           ///< Smallest face width (pixels).
+        /// Time between two searches of faces (s), while a track has none.
+        double period = 0.5;
     };
 
     /// @param p_faces The file of YuNet; @param p_embedder the file of SFace.
@@ -130,7 +145,7 @@ private:
         int count;
     };
 
-    std::vector<Face> findFaces(robotik::Image const& p_image);
+    std::vector<Face> findFaces(robotik::Image const& p_image, Region const& p_region);
     std::array<float, 128> embed(robotik::Image const& p_image, Face const& p_face);
     int identify(std::array<float, 128> const& p_feature, int p_track);
 
@@ -141,6 +156,9 @@ private:
     /// Identity of each track already told.
     std::map<int, int> m_track_identity;
     std::vector<float> m_input;
+    std::unique_ptr<ResizeTables> m_tables;
+    /// Time of the last search of faces.
+    robotik::Seconds m_last{ -1e9 };
 };
 
 } // namespace reception
