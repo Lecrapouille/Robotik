@@ -22,7 +22,7 @@
 
 /// Bump it when a default layout or default editors change: the layouts and
 /// the open editors saved in simulator.ini are then rebuilt once.
-static constexpr unsigned LAYOUT_VERSION = 23U;
+static constexpr unsigned LAYOUT_VERSION = 24U;
 
 /// Title, shortcut and hint of one workspace.
 struct WorkspaceInfo
@@ -593,10 +593,10 @@ static void layout(Workspace p_workspace,
         }
         case Workspace::Robot:
         {
-            // The body: a small scene above its joint plots on the left,
-            // the joint controls and the Teach Pendant on the right.
-            ImGuiID const right = split(center, ImGuiDir_Right, 0.48F);
+            // The body: the scene beside the joint controls and the Teach
+            // Pendant above, the joint plots along the whole width below.
             ImGuiID const bottom = split(center, ImGuiDir_Down, 0.50F);
+            ImGuiID const right = split(center, ImGuiDir_Right, 0.48F);
             dockRest(center, right, bottom, center);
             front(p_front, "Joints");
             break;

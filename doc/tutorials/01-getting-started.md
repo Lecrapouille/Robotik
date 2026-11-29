@@ -117,7 +117,7 @@ The top buttons select a **layout preset**. **Ctrl+1** to **Ctrl+4** select the 
 | Preset | Default editors | Use it to |
 |--------|-----------------|-----------|
 | **Plugin** | Plugin, Files, Package details, Assets | Read the package, scenario, world, experiments and asset packs. Files shows YAML, PDDL and other files as text. Package details has no tabs of its own: it follows the tab read in Files (Scenario, World, Experiment); Behavior tree opens Execution graph; Planner opens its own editor. Right-click the folder name in Plugin to copy its path or read it again. |
-| **Robot** | left: small 3D scene above Joint plots (one line of controls: measurement, joints, time window); right: **Joints**, Teach Pendant | The body: inspect joints and limits, move the robot by hand. |
+| **Robot** | top: small 3D scene, beside it **Joints** and Teach Pendant; below, along the whole width: Joint plots (one line of controls: measurement, joints, time window) | The body: inspect joints and limits, move the robot by hand. |
 | **Mission** | Execution graph as a list and Planner when used (tabs in the middle); right: small 3D scene, then **Resources**, Assertions and plugin panels; below: **Timeline**, Events | The execution, and running skills by hand. Without a tree or a plan, the scene takes the middle and the list of skills sits on the right. |
 | **Autonomy** | above: 3D scene and Cameras, the same size; below: World model and Perception side by side | Compare beliefs with the truth and with what the cameras see. |
 
