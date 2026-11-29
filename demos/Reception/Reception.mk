@@ -52,6 +52,17 @@ face_detection_yunet_2023mar.onnx.SHA256 := 8f2383e4dd3cfbb4553ea8718107fc042321
 face_recognition_sface_2021dec.onnx.URL := https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx
 face_recognition_sface_2021dec.onnx.SHA256 := 0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79
 
+# Xbot.glb of three.js: a Mixamo character whose clips idle, walk and run
+# move as a person does. make_people.py moves them onto the people.
+RECEPTION_CLIPS := $(RECEPTION_DIR)/data/people/Xbot.glb
+RECEPTION_CLIPS_URL := https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Xbot.glb
+RECEPTION_CLIPS_SHA256 := 002f8d269de68e5dce3d25195caf390d1aa359bbfaae3fcf4c8dc78ec36c3ba5
+
+$(RECEPTION_CLIPS):
+	@mkdir -p $(dir $@)
+	curl -fsSL -o $@ $(RECEPTION_CLIPS_URL)
+	@echo "$(RECEPTION_CLIPS_SHA256)  $@" | sha256sum -c --quiet - || (rm -f $@; false)
+
 robotik_reception.STAGE_DEPENDS := $(RECEPTION_SOLDIER) $(RECEPTION_PEOPLE) \
     $(addprefix $(RECEPTION_MODELS_DIR)/,$(RECEPTION_MODELS))
 
@@ -70,11 +81,11 @@ $(RECEPTION_PEOPLE): | $(RECEPTION_SOLDIER)
 	@cp $(RECEPTION_SOLDIER) $@
 
 .PHONY: reception-people
-reception-people: $(RECEPTION_SOLDIER)
+reception-people: $(RECEPTION_SOLDIER) $(RECEPTION_CLIPS)
 	@mkdir -p $(RECEPTION_PACKS)
 	@for u in $(RECEPTION_PACK_URLS); do f=$(RECEPTION_PACKS)/$$(basename $$u); \
 	    test -s $$f || curl -fsSL -o $$f https://files.makehumancommunity.org/$$u || exit 1; done
 	blender -b --python $(RECEPTION_DIR)/people/make_people.py -- \
 	    --people $(RECEPTION_DIR)/people/people.json --packs $(RECEPTION_PACKS) \
-	    --clips $(RECEPTION_SOLDIER) --out $(RECEPTION_DIR)/data/people
+	    --clips $(RECEPTION_CLIPS) --out $(RECEPTION_DIR)/data/people
 	$(MAKE) robotik_reception

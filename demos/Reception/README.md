@@ -32,11 +32,11 @@ The first run downloads three asset packs of MakeHuman into `~/.cache/robotik/mp
 
 - the Mixamo skeleton of MPFB (52 joints);
 - the 52 face units of ARKit (`eyeBlinkLeft`, `mouthSmileLeft`...) and the visemes as morph targets, for the expressions of a face;
-- the clips Idle, Walk and Run of `Soldier.glb`, moved onto the new body by [people/make_people.py](people/make_people.py). Each bone turns in the world as its Mixamo bone does, from a rest where it points the same way.
+- the clips idle, walk and run of `Xbot.glb` (three.js), named Idle, Walk and Run, moved onto the new body by [people/make_people.py](people/make_people.py). Each bone turns in the world as its Mixamo bone does, from a rest where it points the same way: toward the head of the next bone of its chain, because a glTF file has no bone ends (Blender makes them all point up for `Xbot.glb`). The clips of `Soldier.glb` are those of a soldier on guard: shoulders forward, legs apart.
 
 ## 🚧 Limits
 
-- The clips come from a Mixamo character, so their license is not checked. The Idle clip is a soldier on guard, not a visitor who waits.
+- The clips come from a Mixamo character, so their license is not checked.
 - The renderer does not show the morph targets yet: the faces keep the neutral expression.
 - The detectors are trained on photos; no run in the simulator has checked them on the rendered people yet.
 - The robot does not move its body: it cannot guide a visitor yet.
