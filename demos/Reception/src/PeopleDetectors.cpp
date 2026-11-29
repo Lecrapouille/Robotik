@@ -148,26 +148,107 @@ static float sample(robotik::Image const& p_image, int p_step,
     return top * (1.0F - fy) + bottom * fy;
 }
 
-/// Fills a 3 x side x side tensor with the image scaled by @p p_scale from
-/// the top left corner (letterbox), channels in BGR order.
-static void letterbox(robotik::Image const& p_image, int p_side, float p_scale,
-                      float p_pad, std::vector<float>& p_out)
+/// A part of an image, in pixels: the networks see only this part.
+struct Region
+{
+    float x = 0.0F; ///< Left.
+    float y = 0.0F; ///< Top.
+    float w = 0.0F; ///< Width.
+    float h = 0.0F; ///< Height.
+};
+
+/// One axis of a bilinear resize: for each output pixel, the two source
+/// pixels and the weight of the second one; -1 outside the region.
+struct Axis
+{
+    std::vector<int> first;
+    std::vector<int> second;
+    std::vector<float> weight;
+};
+
+/// The table of one axis: output pixel i reads the source at
+/// start + (i + 0.5) / scale - 0.5, inside [start, start + length).
+static void fillAxis(Axis& p_axis, int p_side, float p_start, float p_length,
+                     float p_scale, int p_size)
+{
+    std::size_t const n = std::size_t(p_side);
+    p_axis.first.assign(n, -1);
+    p_axis.second.assign(n, -1);
+    p_axis.weight.assign(n, 0.0F);
+    float const last = std::min(p_start + p_length, float(p_size)) - 1.0F;
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        float const u = p_start + (float(i) + 0.5F) / p_scale - 0.5F;
+        if (u < p_start - 0.5F || u > last + 0.5F)
+        {
+            continue;
+        }
+        float const clamped = std::clamp(u, std::max(p_start, 0.0F), std::max(last, 0.0F));
+        int const a = int(clamped);
+        p_axis.first[i] = a;
+        p_axis.second[i] = std::min(a + 1, p_size - 1);
+        p_axis.weight[i] = clamped - float(a);
+    }
+}
+
+/// Fills a 3 x side x side tensor with the region of the image scaled by
+/// @p p_scale into the top left corner (letterbox); the rest is @p p_pad.
+/// Channels in BGR order, or RGB when @p p_rgb. The two tables are made
+/// once per call, so each output pixel costs four reads per channel.
+static void letterbox(robotik::Image const& p_image, Region const& p_region,
+                      int p_side, float p_scale, float p_pad, bool p_rgb,
+                      std::vector<float>& p_out, Axis& p_columns, Axis& p_rows)
 {
     int const step = channels(p_image);
     std::size_t const plane = std::size_t(p_side) * std::size_t(p_side);
-    p_out.resize(3U * plane);
-    for (int y = 0; y < p_side; ++y)
+    p_out.assign(3U * plane, p_pad);
+    fillAxis(p_columns, p_side, p_region.x, p_region.w, p_scale, int(p_image.width()));
+    fillAxis(p_rows, p_side, p_region.y, p_region.h, p_scale, int(p_image.height()));
+    // Output planes in network order: plane k reads source channel order[k].
+    std::array<std::size_t, 3> const order =
+        p_rgb ? std::array<std::size_t, 3>{ 0U, 1U, 2U } : std::array<std::size_t, 3>{ 2U, 1U, 0U };
+    for (std::size_t y = 0; y < std::size_t(p_side); ++y)
     {
-        for (int x = 0; x < p_side; ++x)
+        if (p_rows.first[y] < 0)
         {
-            float const u = (float(x) + 0.5F) / p_scale - 0.5F;
-            float const v = (float(y) + 0.5F) / p_scale - 0.5F;
-            std::size_t const i = std::size_t(y) * std::size_t(p_side) + std::size_t(x);
-            p_out[i] = sample(p_image, step, u, v, 2, p_pad);             // B
-            p_out[plane + i] = sample(p_image, step, u, v, 1, p_pad);     // G
-            p_out[2U * plane + i] = sample(p_image, step, u, v, 0, p_pad); // R
+            continue;
+        }
+        std::uint8_t const* top = p_image.row<std::uint8_t>(std::uint32_t(p_rows.first[y]));
+        std::uint8_t const* bottom = p_image.row<std::uint8_t>(std::uint32_t(p_rows.second[y]));
+        float const fy = p_rows.weight[y];
+        float* const out = p_out.data() + y * std::size_t(p_side);
+        for (std::size_t x = 0; x < std::size_t(p_side); ++x)
+        {
+            if (p_columns.first[x] < 0)
+            {
+                continue;
+            }
+            std::size_t const a = std::size_t(p_columns.first[x] * step);
+            std::size_t const b = std::size_t(p_columns.second[x] * step);
+            float const fx = p_columns.weight[x];
+            for (std::size_t k = 0; k < 3U; ++k)
+            {
+                std::size_t const c = order[k];
+                float const up = float(top[a + c]) + (float(top[b + c]) - float(top[a + c])) * fx;
+                float const down =
+                    float(bottom[a + c]) + (float(bottom[b + c]) - float(bottom[a + c])) * fx;
+                out[k * plane + x] = up + (down - up) * fy;
+            }
         }
     }
+}
+
+/// The tables of the two axes.
+struct ResizeTables
+{
+    Axis columns;
+    Axis rows;
+};
+
+/// The whole image as a region.
+static Region whole(robotik::Image const& p_image)
+{
+    return { 0.0F, 0.0F, float(p_image.width()), float(p_image.height()) };
 }
 
 /// Intersection over union of two boxes x0, y0, x1, y1.
@@ -205,7 +286,7 @@ static std::vector<std::size_t> suppress(std::vector<std::array<float, 4>> const
 
 // ============================================================================
 YoloxPersons::YoloxPersons(std::filesystem::path const& p_model, Settings p_settings)
-    : m_model(open(p_model)), m_settings(p_settings)
+    : m_model(open(p_model)), m_settings(p_settings), m_tables(std::make_unique<ResizeTables>())
 {
 }
 
@@ -215,13 +296,16 @@ void YoloxPersons::detect(robotik::CameraFrame const& p_frame,
                           robotik::Detections& p_detections)
 {
     robotik::Image const& image = p_frame.rgb;
-    if (image.empty() || channels(image) == 0)
+    if (image.empty() || channels(image) == 0 ||
+        p_frame.stamp - m_last < robotik::Seconds(m_settings.period))
     {
         return;
     }
+    m_last = p_frame.stamp;
     float const scale = std::min(float(YOLOX_SIZE) / float(image.width()),
                                  float(YOLOX_SIZE) / float(image.height()));
-    letterbox(image, YOLOX_SIZE, scale, YOLOX_PAD, m_input);
+    letterbox(image, whole(image), YOLOX_SIZE, scale, YOLOX_PAD, false, m_input,
+              m_tables->columns, m_tables->rows);
     std::vector<Ort::Value> out = m_model->run(m_input, YOLOX_SIZE);
     float const* rows = out.front().GetTensorData<float>();
     std::size_t const width = 85U; // 4 box + objectness + 80 classes
@@ -271,7 +355,10 @@ void YoloxPersons::detect(robotik::CameraFrame const& p_frame,
 FaceIdentity::FaceIdentity(std::filesystem::path const& p_faces,
                            std::filesystem::path const& p_embedder,
                            Settings p_settings)
-    : m_faces(open(p_faces)), m_embedder(open(p_embedder)), m_settings(p_settings)
+    : m_faces(open(p_faces)),
+      m_embedder(open(p_embedder)),
+      m_settings(p_settings),
+      m_tables(std::make_unique<ResizeTables>())
 {
 }
 
@@ -281,13 +368,16 @@ void FaceIdentity::reset()
 {
     m_identities.clear();
     m_track_identity.clear();
+    m_last = robotik::Seconds(-1e9);
 }
 
-std::vector<FaceIdentity::Face> FaceIdentity::findFaces(robotik::Image const& p_image)
+std::vector<FaceIdentity::Face> FaceIdentity::findFaces(robotik::Image const& p_image,
+                                                       Region const& p_region)
 {
-    float const scale = std::min(float(YUNET_SIZE) / float(p_image.width()),
-                                 float(YUNET_SIZE) / float(p_image.height()));
-    letterbox(p_image, YUNET_SIZE, scale, 0.0F, m_input);
+    // The region is scaled up to the input when it is small: a face far
+    // away gets more pixels than in the whole image.
+    float const scale = std::min(float(YUNET_SIZE) / p_region.w, float(YUNET_SIZE) / p_region.h);
+    letterbox(p_image, p_region, YUNET_SIZE, scale, 0.0F, false, m_input, m_tables->columns, m_tables->rows);
     std::vector<Ort::Value> out = m_faces->run(m_input, YUNET_SIZE);
     std::vector<std::array<float, 4>> boxes;
     std::vector<float> scores;
@@ -310,8 +400,8 @@ std::vector<FaceIdentity::Face> FaceIdentity::findFaces(robotik::Image const& p_
             }
             float const c = float(i % cols);
             float const r = float(i / cols);
-            float const cx = (c + box[4 * i + 0]) * float(stride) / scale;
-            float const cy = (r + box[4 * i + 1]) * float(stride) / scale;
+            float const cx = p_region.x + (c + box[4 * i + 0]) * float(stride) / scale;
+            float const cy = p_region.y + (r + box[4 * i + 1]) * float(stride) / scale;
             float const w = std::exp(box[4 * i + 2]) * float(stride) / scale;
             float const h = std::exp(box[4 * i + 3]) * float(stride) / scale;
             boxes.push_back({ cx - 0.5F * w, cy - 0.5F * h, cx + 0.5F * w, cy + 0.5F * h });
@@ -320,8 +410,8 @@ std::vector<FaceIdentity::Face> FaceIdentity::findFaces(robotik::Image const& p_
             for (std::size_t k = 0; k < 5U; ++k)
             {
                 std::size_t const at = 10U * std::size_t(i) + 2U * k;
-                p[2U * k] = (kps[at] + c) * float(stride) / scale;
-                p[2U * k + 1U] = (kps[at + 1U] + r) * float(stride) / scale;
+                p[2U * k] = p_region.x + (kps[at] + c) * float(stride) / scale;
+                p[2U * k + 1U] = p_region.y + (kps[at + 1U] + r) * float(stride) / scale;
             }
             points.push_back(p);
         }
@@ -434,17 +524,25 @@ void FaceIdentity::detect(robotik::CameraFrame const& p_frame,
     {
         return;
     }
-    // Only tracks that are not told yet need a face.
-    bool any = false;
+    // Only tracks that are not told yet need a face, and the faces are
+    // looked for in the upper half of their boxes only, a few times a
+    // second.
+    float x0 = float(image.width()), y0 = float(image.height()), x1 = 0.0F, y1 = 0.0F;
     for (robotik::Detection const& d : p_detections.items)
     {
-        any = any || (d.label == robotik::PERSON_LABEL && d.id > 0 &&
-                      !m_track_identity.contains(d.id));
+        if (d.label == robotik::PERSON_LABEL && d.id > 0 && !m_track_identity.contains(d.id))
+        {
+            x0 = std::min(x0, float(d.box[0]));
+            y0 = std::min(y0, float(d.box[1]));
+            x1 = std::max(x1, float(d.box[2] + 1));
+            y1 = std::max(y1, 0.5F * float(d.box[1] + d.box[3]) + 1.0F);
+        }
     }
     std::vector<Face> faces;
-    if (any)
+    if (x1 > x0 && y1 > y0 && p_frame.stamp - m_last >= robotik::Seconds(m_settings.period))
     {
-        faces = findFaces(image);
+        m_last = p_frame.stamp;
+        faces = findFaces(image, { x0, y0, x1 - x0, y1 - y0 });
     }
     for (robotik::Detection& person : p_detections.items)
     {
