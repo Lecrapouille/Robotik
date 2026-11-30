@@ -1,9 +1,18 @@
 ---
 name: robotik-plugin
-description: Create, rename or extend a RobotIK plugin (demos/<Name>/ with plugin.yaml, Makefile, src/Plugin.cpp, scenario logics). Use when adding a demo, a scenario to a plugin, a menu/panel/key binding, or debugging "scenario is not in a plugin package", id mismatch, library not found.
+description: Create, rename or extend a RobotIK plugin (a folder under demos/ with plugin.yaml, Makefile, src/Plugin.cpp, scenario logics). Use when adding a demo, a scenario to a plugin, a menu/panel/key binding, or debugging "scenario is not in a plugin package", id mismatch, library not found.
 ---
 
 # RobotIK plugin
+
+## Check the required information
+
+Before making changes, check that the request and the available project sources
+provide all information needed for the task. Read the relevant files first.
+If required information is still missing or ambiguous, ask the user precise
+questions and wait for their answers before making changes that depend on them.
+Do not replace missing information with assumptions. Work that does not depend
+on those answers can continue.
 
 Template to copy: `doc/tutorials/HelloWorld/` (4 lessons: ScenarioLogic only, joints/FK,
 IK, skill + behavior tree; panel, menu, key 'H'). Reference demo with

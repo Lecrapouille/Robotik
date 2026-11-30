@@ -5,6 +5,15 @@ description: Write or fix RobotIK world (worlds/*.world.yaml), scenario (scenari
 
 # RobotIK YAML
 
+## Check the required information
+
+Before making changes, check that the request and the available project sources
+provide all information needed for the task. Read the relevant files first.
+If required information is still missing or ambiguous, ask the user precise
+questions and wait for their answers before making changes that depend on them.
+Do not replace missing information with assumptions. Work that does not depend
+on those answers can continue.
+
 World = what exists. Scenario = what happens, when it stops, what is
 checked. Experiment = variants × seeds. Paths are relative to the package root (folder of plugin.yaml); `..` and symlinks are allowed but the canonical path must stay in the package; absolute paths are refused.
 Scenario/experiment files must be listed in the plugin `plugin.yaml`.

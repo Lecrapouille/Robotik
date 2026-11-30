@@ -5,6 +5,15 @@ description: Write a RobotIK skill (robotik::Skill), register it on the SkillSch
 
 # RobotIK skills and behavior trees
 
+## Check the required information
+
+Before making changes, check that the request and the available project sources
+provide all information needed for the task. Read the relevant files first.
+If required information is still missing or ambiguous, ask the user precise
+questions and wait for their answers before making changes that depend on them.
+Do not replace missing information with assumptions. Work that does not depend
+on those answers can continue.
+
 Tree decides *what*, scheduler decides *if now*, skill knows *how*.
 
 ## Skill

@@ -5,6 +5,15 @@ description: Edit or extend the RobotIK documentation in doc/ (tutorials, guides
 
 # RobotIK documentation
 
+## Check the required information
+
+Before making changes, check that the request and the available project sources
+provide all information needed for the task. Read the relevant files first.
+If required information is still missing or ambiguous, ask the user precise
+questions and wait for their answers before making changes that depend on them.
+Do not replace missing information with assumptions. Work that does not depend
+on those answers can continue.
+
 Audience: people with no robotics background, often French. The goal: pages
 that read as if an experienced developer explained what they understood,
 not as if a tool described a repository. Few good pages beat many thin ones.
