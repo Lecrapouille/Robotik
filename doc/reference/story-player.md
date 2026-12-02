@@ -55,7 +55,7 @@ A wrong message gets `{"error": "..."}` and changes nothing; the program goes on
 
 ## 🐍 Clients in other languages
 
-A client in Python or in another language lives in its own repository: this repository has the C++ only. The messages of this page are the contract between the two programs. `make check-story` plays a short session of the Reception story and checks the answers.
+A client in Python or in another language lives in its own repository: this repository has the C++ only. The Python client is `pyrobotik.story`, in [PyRobotIK](https://github.com/Lecrapouille/PyRobotIK). The messages of this page are the contract between the two programs. `make check-story` plays a short session of the Reception story and checks the answers.
 
 ## 🔍 Conditions
 
