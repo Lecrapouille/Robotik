@@ -161,7 +161,8 @@ std::vector<ConditionQuery> storyQueries(StorySpec const& p_spec,
         if (auto const place = story->places.find(p_target);
             place != story->places.end())
         {
-            return place->second;
+            return placePoint(place->second,
+                              place->second.of.empty() ? Pose{} : p_pose(place->second.of));
         }
         return p_pose(p_target).position;
     };

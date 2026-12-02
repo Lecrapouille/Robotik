@@ -138,7 +138,7 @@ TEST(Story, ReadsEveryActionKeyword)
 )").take();
     robotik::StorySpec const& story = scenario.mission.story;
     ASSERT_EQ(story.events.size(), 2U);
-    EXPECT_DOUBLE_EQ(story.places.at("desk_front").x, 2.2);
+    EXPECT_DOUBLE_EQ(story.places.at("desk_front").point.x, 2.2);
     EXPECT_DOUBLE_EQ(story.variables.at("checked_in"), 0.0);
     robotik::StoryEvent const& event = story.events[0];
     EXPECT_EQ(event.repeat, 0U);
@@ -1122,4 +1122,55 @@ TEST(Story, PlaysOnAWorldWithoutMission)
     // The story moves its actors only.
     EXPECT_DOUBLE_EQ(world.requirePose("robot").position.x, 0.0);
     EXPECT_DOUBLE_EQ(world.requirePose("child").position.x, 6.0);
+}
+
+TEST(Story, APlaceFollowsItsEntity)
+{
+    robotik::Scenario const scenario = scenarioWith(R"(
+  story:
+    places:
+      in_front_of_robot: { of: robot, at: [1.0, 0.0] }
+    events:
+      - { id: come, actor: visitor, actions: [ { walk_to: in_front_of_robot } ] }
+)").take();
+    robotik::ConditionVocabulary const vocabulary{ { "time" }, {} };
+    std::vector<robotik::CustomStoryAction> const none;
+    robotik::Story story(
+        scenario.mission.story,
+        scenario.cell,
+        [&vocabulary](std::string_view p_text)
+        { return robotik::compileCondition(p_text, vocabulary); },
+        none);
+
+    // The robot at (2, 2) faces +Y: the place is 1 m in front of it, at (2, 3).
+    PointWorld world;
+    world.poses["robot"] = robotik::Pose{
+        robotik::Vector3(2.0, 2.0, 0.0),
+        robotik::Quaternion::fromAngleAxis(robotik::Radians(1.5707963), robotik::Vector3(0.0, 0.0, 1.0))
+    };
+    world.placeActor("visitor", robotik::Vector3(6.0, 0.0, 0.0), robotik::Radians(3.14159));
+    world.placeActor("child", robotik::Vector3(6.0, 2.0, 0.0), robotik::Radians(0.0));
+    story.reset(world, robotik::Seed{ 1U });
+    robotik::Vector3 const place = story.requirePlace(world, "in_front_of_robot");
+    EXPECT_NEAR(place.x, 2.0, 1e-6);
+    EXPECT_NEAR(place.y, 3.0, 1e-6);
+
+    robotik::Seconds const dt(0.01);
+    while (world.time < robotik::Seconds(10.0))
+    {
+        world.time += dt;
+        story.step(world, dt);
+    }
+    EXPECT_EQ(story.requireCompletions("come"), 1U);
+    robotik::Vector3 const at = world.requirePose("visitor").position;
+    EXPECT_NEAR(at.x, 2.0, 0.11);
+    EXPECT_NEAR(at.y, 3.0, 0.11);
+
+    // A place must follow an entity of the world.
+    robotik::Result<robotik::Scenario> const lost = scenarioWith(R"(
+  story:
+    places: { lost: { of: nobody, at: [1.0, 0.0] } }
+)");
+    ASSERT_FALSE(lost);
+    EXPECT_NE(lost.error().find("'of: nobody' is no entity of the world"), std::string::npos);
 }

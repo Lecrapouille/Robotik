@@ -39,7 +39,7 @@ scenario:
 
 | Key | Value | Default |
 |-----|-------|---------|
-| `places` | Named points of the floor, `name: [x, y]` or `[x, y, z]` (m, world frame). A target may name them | none |
+| `places` | Named points of the floor, `name: [x, y]` or `[x, y, z]` (m, world frame), or `name: { of: entity, at: [x, y] }`: a point that follows an entity, in its frame (x forward, y left), turned by its heading only, such as a spot in front of a robot that moves. A target may name them | none |
 | `variables` | Story variables and their value at the start, `name: number`. Actions `set` and `add` change them; conditions read them with `(story_var name)` | none |
 | `behaviors` | Lists of actions written once, with parameters; an event plays one with `call` ([Behaviors](#-behaviors-written-once)) | none |
 | `imports` | `x.story.yaml` files of the package, read first: their places, variables and behaviors | none |

@@ -261,8 +261,9 @@ public:
     [[nodiscard]] bool isPlace(std::string_view p_name) const;
     /// @return Weight of a face expression of an actor, 0 when not shown.
     [[nodiscard]] double expression(std::string_view p_actor, std::string_view p_name) const;
-    /// @return Point of a place; throws when unknown.
-    [[nodiscard]] Vector3 requirePlace(std::string_view p_name) const;
+    /// @return Point of a place now (a place may follow an entity of
+    ///   @p_world); throws when unknown.
+    [[nodiscard]] Vector3 requirePlace(StoryWorld const& p_world, std::string_view p_name) const;
 
 private:
 
@@ -351,6 +352,7 @@ private:
     [[nodiscard]] std::size_t actorIndex(std::string_view p_actor) const;
     [[nodiscard]] bool holds(Condition const& p_condition) const;
     [[nodiscard]] Vector3 where(StoryWorld const& p_world, StoryTarget const& p_target) const;
+    [[nodiscard]] Vector3 placeOf(StoryWorld const& p_world, StoryPlace const& p_place) const;
     [[nodiscard]] Vector3 positionOf(StoryWorld const& p_world, ActorState const& p_actor) const;
     void place(StoryWorld& p_world, ActorState& p_actor, Vector3 const& p_at) const;
     void fire(EventState& p_event);

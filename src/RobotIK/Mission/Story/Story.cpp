@@ -415,7 +415,7 @@ Vector3 Story::where(StoryWorld const& p_world,
     if (auto const place = m_spec.places.find(p_target.reference);
         place != m_spec.places.end())
     {
-        return place->second;
+        return placeOf(p_world, place->second);
     }
     return p_world.requirePose(p_target.reference).position;
 }
@@ -1152,7 +1152,7 @@ double Story::expression(std::string_view p_actor,
     return actor.expression == p_name ? actor.expression_weight : 0.0;
 }
 
-Vector3 Story::requirePlace(std::string_view p_name) const
+Vector3 Story::requirePlace(StoryWorld const& p_world, std::string_view p_name) const
 {
     auto const found = m_spec.places.find(p_name);
     if (found == m_spec.places.end())
@@ -1160,7 +1160,27 @@ Vector3 Story::requirePlace(std::string_view p_name) const
         throw std::invalid_argument("the story has no place '" +
                                     std::string(p_name) + "'");
     }
-    return found->second;
+    return placeOf(p_world, found->second);
+}
+
+Vector3 Story::placeOf(StoryWorld const& p_world, StoryPlace const& p_place) const
+{
+    return placePoint(p_place, p_place.of.empty() ? Pose{} : p_world.requirePose(p_place.of));
+}
+
+// ----------------------------------------------------------------------------
+Vector3 placePoint(StoryPlace const& p_place, Pose const& p_of)
+{
+    if (p_place.of.empty())
+    {
+        return p_place.point;
+    }
+    double const heading = yawOf(p_of.rotation);
+    double const cosine = std::cos(heading);
+    double const sine = std::sin(heading);
+    return Vector3(p_of.position.x + cosine * p_place.point.x - sine * p_place.point.y,
+                   p_of.position.y + sine * p_place.point.x + cosine * p_place.point.y,
+                   p_place.point.z);
 }
 
 } // namespace robotik
