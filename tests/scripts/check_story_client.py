@@ -29,6 +29,11 @@ def main(executable: str, scenario: str) -> None:
         assert ("woman", "hello") in heard, heard
         assert ("woman", "thanks") in heard, heard
         assert abs(answer.actors["woman"].position[0] - 8.0) > 1.0, answer.actors["woman"]
+        assert not answer.finished and answer.passed is None, answer.outcome
+        assert any("reception.gaze_error" in name for name, _ in answer.skipped), answer.skipped
+        assert any(check.name == "(said woman hello)" and check.ok for check in answer.checks), answer.checks
+        answer = story.conclude()
+        assert answer.outcome == "concluded" and answer.passed is False, answer.checks
         try:
             story.step(0.0)
         except StoryError as error:

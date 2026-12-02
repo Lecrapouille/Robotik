@@ -9,7 +9,7 @@ make RobotIK-Story
 ./build/linux-gcc-debug/bin/RobotIK-Story my_package/scenarios/greeter.scenario.yaml
 ```
 
-The scenario is in a package (a folder with a `plugin.yaml`), as for the other hosts. Only its world and its story are read: no physics, no robot runs, no controller, no assertion. No plugin library is loaded, so a story cannot use the [actions of a plugin](story-file.md#-actions-of-a-plugin). The asset packs of the packages are read, so the world may name a model of another plugin.
+The scenario is in a package (a folder with a `plugin.yaml`), as for the other hosts. Only its world, its story and its end (`assertions`, `timeout`, `stop_when`) are read: no physics, no robot runs, no controller. No plugin library is loaded, so a story cannot use the [actions of a plugin](story-file.md#-actions-of-a-plugin). The asset packs of the packages are read, so the world may name a model of another plugin.
 
 ## 📨 Messages to RobotIK-Story
 
@@ -17,6 +17,7 @@ The scenario is in a package (a folder with a `plugin.yaml`), as for the other h
 |------|------|--------------|
 | `reset` | `seed`, `time`, `poses`, `values` | Builds the story again and puts the actors where the world file places them. Send it first, and to start again |
 | `step` | `time`, `poses`, `values`, `said` | Plays the story from the time of the last message to `time` |
+| `conclude` | | Ends the run now: every pending assertion gets its final verdict. The other program sends it when it stops before the scenario ends |
 | `quit` | | Ends the program, without an answer. The end of the input does the same |
 
 | Key | Value | Default |
@@ -43,6 +44,12 @@ Each `reset` and `step` gets one line:
 | `actors` | Each actor: `id`, `position` `[x, y, z]` (m, world frame), `heading` about Z (rad), `shown` (false: it left the world), `clip` and `speed` (the clip to play and the speed of the body, m/s), `speech` (what it says now, empty when it is silent), `expression` and `weight` (its face) |
 | `said` | The sentences the actors started since the last answer: `speaker`, `id`, `text`, `to` |
 | `log` | The lines of the story since the last answer ("6.40 s woman says ...") |
+| `checks` | Each assertion of the scenario: `name`, `phase`, `verdict` (`pending`, `passed`, `failed`), `ok` (passed, or pending and true now), `detail`, `time` |
+| `skipped` | The assertions, and the `stop_when`, that read what only a RobotIK mission measures (a metric of a plugin, a query on a simulated robot): `name` and `reason`. They are not judged |
+| `outcome` | `running`, or why the run ended: `timeout`, `stop_when`, `assertion_failed` (an assertion with `stop: true`), `concluded` |
+| `passed` | `null` while it runs, then `true` when every assertion passed |
+
+The run ends as in the other hosts: the verdicts are then final, and the story goes on playing if the other program sends more steps.
 
 A wrong message gets `{"error": "..."}` and changes nothing; the program goes on. A scenario that cannot be read stops the program with the exit code 1 and a message on the error stream.
 
@@ -64,7 +71,7 @@ Without its path, the client takes `ROBOTIK_STORY`, then `RobotIK-Story` on the 
 
 ## 🔍 Conditions
 
-The conditions of the story read `time`, the `values` and the [queries of the story](story-file.md#-queries-of-the-story). A query on an entity (`at`, `heading_error`, `said`) reads the poses of the messages; a frame (`visitor.head`) is read as its entity.
+The conditions of the story and of the assertions read `time`, the `values` and the [queries of the story](story-file.md#-queries-of-the-story). A query on an entity (`at`, `heading_error`, `said`) reads the poses of the messages; a frame (`visitor.head`) is read as its entity.
 
 ## 🚧 Limits
 
