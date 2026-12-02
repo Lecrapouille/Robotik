@@ -818,7 +818,7 @@ std::vector<ConditionQuery> Mission::missionQueries() const
     std::vector<ConditionQuery> const story_queries = storyQueries(
         m_spec.story,
         m_cell.getDesc(),
-        [this] { return static_cast<Story const*>(m_story.get()); },
+        [this]() noexcept { return static_cast<Story const*>(m_story.get()); },
         [this](std::string_view p_id) { return m_cell.requirePose(p_id); });
     queries.insert(queries.end(), story_queries.begin(), story_queries.end());
     return queries;
