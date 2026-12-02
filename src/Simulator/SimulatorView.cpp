@@ -58,10 +58,11 @@ RenderedCamera::RenderedCamera(
 {
     compages::world::Entity const active = p_scene.activeCamera();
 
-    m_entity = p_scene.camera(p_camera.name()).parent(p_link);
+    m_entity = p_scene.camera(p_camera.getName()).parent(p_link);
     sync(p_camera);
     auto& lens = m_entity.get<compages::world::Camera>();
-    lens.fov = units::angle::radian_t(p_camera.intrinsics().fov().value());
+    lens.fov =
+        units::angle::radian_t(p_camera.getIntrinsics().getFov().value());
     lens.near_plane = 0.03F;
     lens.far_plane = 20.0F;
     // The robot does not see the helps drawn for the operator.
@@ -75,7 +76,7 @@ RenderedCamera::RenderedCamera(
 bool RenderedCamera::capture(robotik::Camera const& p_camera,
                              robotik::CameraFrame& p_frame)
 {
-    robotik::CameraIntrinsics const& intrinsics = p_camera.intrinsics();
+    robotik::CameraIntrinsics const& intrinsics = p_camera.getIntrinsics();
     if (auto sized = m_target.resize(intrinsics.width, intrinsics.height); !sized)
     {
         std::cerr << "Robot camera: " << sized.error() << '\n';
@@ -98,7 +99,7 @@ bool RenderedCamera::capture(robotik::Camera const& p_camera,
     }
     for (std::uint32_t y = 0; y < intrinsics.height; ++y)
     {
-        auto* row = p_frame.rgb.row<std::uint8_t>(y);
+        auto* row = p_frame.rgb.getRow<std::uint8_t>(y);
         std::byte const* from = bytes.data() + std::size_t(y) * intrinsics.width * 4U;
         for (std::uint32_t x = 0; x < intrinsics.width; ++x)
         {
@@ -109,7 +110,7 @@ bool RenderedCamera::capture(robotik::Camera const& p_camera,
     }
     // An RGB-D camera: the distance along the optical axis, in metres
     // (+infinity where nothing was drawn).
-    if (p_camera.config().depth)
+    if (p_camera.getConfig().depth)
     {
         auto metres = m_target.readDepth(m_entity.get<compages::world::Camera>());
         if (!metres)
@@ -119,8 +120,9 @@ bool RenderedCamera::capture(robotik::Camera const& p_camera,
         p_frame.depth.resize(intrinsics.width, intrinsics.height, robotik::PixelFormat::Depth32F);
         for (std::uint32_t y = 0; y < intrinsics.height; ++y)
         {
-            std::memcpy(p_frame.depth.row<float>(y),
-                        metres.value().data() + std::size_t(y) * intrinsics.width,
+            std::memcpy(p_frame.depth.getRow<float>(y),
+                        metres.value().data() +
+                            std::size_t(y) * intrinsics.width,
                         std::size_t(intrinsics.width) * sizeof(float));
         }
     }
@@ -134,7 +136,7 @@ bool RenderedCamera::capture(robotik::Camera const& p_camera,
 void RenderedCamera::sync(robotik::Camera const& p_camera)
 {
     // Compages cameras look down their -Z, optical frames down their +Z.
-    robotik::Pose const& mount = p_camera.config().mount;
+    robotik::Pose const& mount = p_camera.getConfig().mount;
     robotik::Quaternion const rotation =
         (mount.rotation *
          robotik::Quaternion::fromAngleAxis(robotik::Radians(std::numbers::pi), { 1.0, 0.0, 0.0 }))
@@ -150,8 +152,8 @@ void RenderedCamera::sync(robotik::Camera const& p_camera)
 }
 
 compages::world::Entity
-SimulatorView::model(compages::world::World& /*p_world*/,
-                     std::filesystem::path const& p_urdf)
+SimulatorView::loadModel(compages::world::World& /*p_world*/,
+                         std::filesystem::path const& p_urdf)
 {
     auto loaded = m_scene.loadFile(p_urdf);
     if (!loaded)
@@ -162,8 +164,8 @@ SimulatorView::model(compages::world::World& /*p_world*/,
 }
 
 compages::world::Entity
-SimulatorView::robot(compages::world::World& /*p_world*/,
-                     std::filesystem::path const& p_urdf)
+SimulatorView::loadRobot(compages::world::World& /*p_world*/,
+                         std::filesystem::path const& p_urdf)
 {
     auto loaded = m_scene.loadFile(p_urdf);
     if (!loaded)
@@ -173,8 +175,8 @@ SimulatorView::robot(compages::world::World& /*p_world*/,
     return loaded.value();
 }
 
-void SimulatorView::object(compages::world::Entity p_entity,
-                           robotik::ecs::Shape const& p_object)
+void SimulatorView::drawObject(compages::world::Entity p_entity,
+                               robotik::ecs::Shape const& p_object)
 {
     auto const look = compages::renderer::color(
         p_object.color[0], p_object.color[1], p_object.color[2]);
@@ -207,10 +209,10 @@ void SimulatorView::object(compages::world::Entity p_entity,
         return;
     }
     // Open-top bin: same wall thickness (m) as scene::innerBounds /
-    // CONTAINER_WALL_M. The parts do not overlap: two faces in the same plane
+    // CONTAINER_WALL. The parts do not overlap: two faces in the same plane
     // would flicker. North and south run the full length, east and west fit
     // between them, the floor fits inside the four walls.
-    float const wall = static_cast<float>(robotik::ecs::CONTAINER_WALL_M);
+    float const wall = static_cast<float>(robotik::ecs::CONTAINER_WALL.value());
     float const inner_x = std::max(x - 2.0F * wall, 0.0F);
     float const inner_y = std::max(y - 2.0F * wall, 0.0F);
     part("_floor", 0.0F, 0.0F, (wall - z) * 0.5F, inner_x, inner_y, wall);
@@ -259,28 +261,32 @@ std::filesystem::path floorGrid()
     return path;
 }
 
-robotik::FrameSource* SimulatorView::camera(robotik::Camera& p_camera,
-                                            compages::world::Entity p_link)
+robotik::FrameSource*
+SimulatorView::makeFrameSource(robotik::Camera& p_camera,
+                               compages::world::Entity p_link)
 {
     m_cameras.push_back(std::make_unique<RenderedCamera>(
         m_scene, p_camera, p_link));
     return m_cameras.back().get();
 }
 
-void SimulatorView::ground(robotik::Image const& p_image,
-                           double p_width,
-                           double p_height)
+void SimulatorView::paintGround(robotik::Image const& p_image,
+                                robotik::Length p_width,
+                                robotik::Length p_height)
 {
-    if (p_image.format() != robotik::PixelFormat::RGB8 || p_image.empty())
+    double const width = p_width.value();
+    double const height = p_height.value();
+    if (p_image.getFormat() != robotik::PixelFormat::RGB8 || p_image.isEmpty())
     {
         return;
     }
     m_ground_file =
         std::filesystem::temp_directory_path() / "robotik_ground.ppm";
     std::ofstream file(m_ground_file, std::ios::binary);
-    file << "P6\n" << p_image.width() << ' ' << p_image.height() << "\n255\n";
-    file.write(reinterpret_cast<char const*>(p_image.data()),
-               static_cast<std::streamsize>(p_image.bytes().size()));
+    file << "P6\n"
+         << p_image.getWidth() << ' ' << p_image.getHeight() << "\n255\n";
+    file.write(reinterpret_cast<char const*>(p_image.getData()),
+               static_cast<std::streamsize>(p_image.getBytes().size()));
     if (!file)
     {
         return;
@@ -293,16 +299,18 @@ void SimulatorView::ground(robotik::Image const& p_image,
         .rotation(robotik::Radians(-0.5F * std::numbers::pi_v<float>),
                   compages::Vector3f(1.0F, 0.0F, 0.0F))
         .position(0.0F, 0.0F, 0.0F)
-        .scale(static_cast<float>(p_width), static_cast<float>(p_height), 1.0F);
+        .scale(static_cast<float>(width), static_cast<float>(height), 1.0F);
     noShadow(ground);
     m_grounded = true;
 }
 
 bool SimulatorView::openCanvas(compages::world::Entity p_parent,
-                               double p_width,
-                               double p_height)
+                               robotik::Length p_width,
+                               robotik::Length p_height)
 {
-    if (!p_parent || p_width < 1e-4 || p_height < 1e-4)
+    double const width = p_width.value();
+    double const height = p_height.value();
+    if (!p_parent || width < 1e-4 || height < 1e-4)
     {
         return false;
     }
@@ -316,26 +324,27 @@ bool SimulatorView::openCanvas(compages::world::Entity p_parent,
     }
     // Unit plane faces +Z and lies in XY. This quaternion sends that +Z onto
     // the parent's +X (the painted normal) and the plane's +Y onto +Z.
-    m_sheet = m_scene.plane("CanvasPaint")
-                  .parent(p_parent)
-                  .position(0.012F, 0.0F, 0.0F)
-                  .rotation(compages::Quatf(0.5F, 0.5F, 0.5F, 0.5F))
-                  .scale(static_cast<float>(p_width),
-                         static_cast<float>(p_height),
-                         1.0F);
+    m_sheet =
+        m_scene.plane("CanvasPaint")
+            .parent(p_parent)
+            .position(0.012F, 0.0F, 0.0F)
+            .rotation(compages::Quatf(0.5F, 0.5F, 0.5F, 0.5F))
+            .scale(static_cast<float>(width), static_cast<float>(height), 1.0F);
     m_paint.applyLook(m_scene, m_sheet.id());
-    m_sheet_width = p_width;
-    m_sheet_height = p_height;
+    m_sheet_width = width;
+    m_sheet_height = height;
     m_sheet_ready = true;
     return true;
 }
 
-void SimulatorView::ink(double p_y,
-                        double p_z,
+void SimulatorView::ink(robotik::Length p_y,
+                        robotik::Length p_z,
                         float p_red,
                         float p_green,
                         float p_blue)
 {
+    double const y = p_y.value();
+    double const z = p_z.value();
     if (!m_sheet_ready)
     {
         return;
@@ -345,8 +354,8 @@ void SimulatorView::ink(double p_y,
         static_cast<std::uint8_t>(p_green * 255.0F),
         static_cast<std::uint8_t>(p_blue * 255.0F));
     // Mapping covers the unit plane (-0.5..0.5). Scale turns that into metres.
-    float const u = static_cast<float>(p_y / m_sheet_width);
-    float const v = static_cast<float>(p_z / m_sheet_height);
+    float const u = static_cast<float>(y / m_sheet_width);
+    float const v = static_cast<float>(z / m_sheet_height);
     m_paint.paintLocal({ u, v, 0.0F }, color, 0.035F);
     (void)m_paint.sync();
 }
@@ -370,17 +379,17 @@ bool SimulatorView::showFrame(std::size_t p_index,
                               bool p_depth)
 {
     robotik::Image const& image = p_frame.rgb;
-    if (image.format() != robotik::PixelFormat::RGB8 || image.empty())
+    if (image.getFormat() != robotik::PixelFormat::RGB8 || image.isEmpty())
     {
         return false;
     }
     robotik::Image const& depth = p_frame.depth;
-    bool const show_depth = p_depth && !depth.empty() &&
-                            depth.format() == robotik::PixelFormat::Depth32F;
+    bool const show_depth = p_depth && !depth.isEmpty() &&
+                            depth.getFormat() == robotik::PixelFormat::Depth32F;
     (void)frameTarget(p_index);
     ShownPicture& target = *m_frames[p_index];
-    std::uint32_t const width = image.width();
-    std::uint32_t const height = image.height();
+    std::uint32_t const width = image.getWidth();
+    std::uint32_t const height = image.getHeight();
     bool const same_size = target.width == width && target.height == height;
     if (same_size && target.sequence == p_frame.sequence && target.depth == show_depth)
     {
@@ -398,13 +407,14 @@ bool SimulatorView::showFrame(std::size_t p_index,
         std::byte* out = m_pixels.data() + (height - 1U - y) * stride;
         if (!show_depth)
         {
-            std::memcpy(out, image.row<std::uint8_t>(y), stride);
+            std::memcpy(out, image.getRow<std::uint8_t>(y), stride);
             continue;
         }
-        float const* metres = depth.row<float>(y * depth.height() / height);
+        float const* metres =
+            depth.getRow<float>(y * depth.getHeight() / height);
         for (std::uint32_t x = 0; x < width; ++x)
         {
-            float const d = metres[x * depth.width() / width];
+            float const d = metres[x * depth.getWidth() / width];
             float const t = std::isfinite(d) && d > 0.0F
                                 ? 1.0F - std::clamp((d - DEPTH_NEAR_M) / (DEPTH_FAR_M - DEPTH_NEAR_M),
                                                     0.0F, 1.0F)
@@ -432,10 +442,10 @@ SimulatorView::ActorModel* SimulatorView::actorModel(compages::world::Entity p_e
     return found == m_actors.end() ? nullptr : &found->second;
 }
 
-void SimulatorView::actor(compages::world::Entity p_entity,
-                          std::filesystem::path const& p_model,
-                          double p_yaw,
-                          double p_scale)
+void SimulatorView::drawActor(compages::world::Entity p_entity,
+                              std::filesystem::path const& p_model,
+                              robotik::Radians p_yaw,
+                              double p_scale)
 {
     auto loaded = m_scene.loadFile(p_model);
     if (!loaded)
@@ -450,7 +460,7 @@ void SimulatorView::actor(compages::world::Entity p_entity,
         robotik::Radians(2.0 * std::numbers::pi / 3.0),
         compages::vector::normalize(compages::Vector3f(1.0F, 1.0F, 1.0F)));
     compages::Quatf const turn = compages::Quatf::fromAngleAxis(
-        robotik::Radians(p_yaw), compages::Vector3f(0.0F, 0.0F, 1.0F));
+        p_yaw, compages::Vector3f(0.0F, 0.0F, 1.0F));
     auto const scale = static_cast<float>(p_scale);
     actor.scale = compages::Vector3f(scale, scale, scale);
     actor.model.parent(p_entity).position(0.0F, 0.0F, 0.0F).rotation(turn * axes).scale(scale);
@@ -469,8 +479,9 @@ void SimulatorView::animate(compages::world::Entity p_entity,
                             std::string const& p_clip,
                             robotik::Seconds p_fade,
                             bool p_loop,
-                            double p_ground_speed)
+                            robotik::LinearVelocity p_ground_speed)
 {
+    double const ground_speed = p_ground_speed.value();
     ActorModel* actor = actorModel(p_entity);
     if (actor == nullptr || p_clip.empty() || actor->missing.contains(p_clip))
     {
@@ -490,7 +501,7 @@ void SimulatorView::animate(compages::world::Entity p_entity,
     }
     animator->loop = p_loop;
     float speed = 1.0F;
-    if (p_ground_speed > 0.0)
+    if (ground_speed > 0.0)
     {
         // The feet stay on the floor: the clip goes as fast as the body.
         auto stride = actor->strides.find(p_clip);
@@ -501,7 +512,7 @@ void SimulatorView::animate(compages::world::Entity p_entity,
         }
         if (stride->second > 1e-3)
         {
-            speed = static_cast<float>(p_ground_speed / stride->second);
+            speed = static_cast<float>(ground_speed / stride->second);
         }
     }
     animator->speed = speed;
@@ -509,8 +520,9 @@ void SimulatorView::animate(compages::world::Entity p_entity,
 
 void SimulatorView::say(compages::world::Entity p_entity,
                         std::string const& p_text,
-                        double p_height)
+                        robotik::Length p_height)
 {
+    double const height = p_height.value();
     ActorModel* actor = actorModel(p_entity);
     if (actor == nullptr || !m_font)
     {
@@ -521,7 +533,7 @@ void SimulatorView::say(compages::world::Entity p_entity,
         actor->bubble.remove<compages::renderer::Tooltip>();
         return;
     }
-    actor->bubble.position(0.0F, 0.0F, static_cast<float>(p_height));
+    actor->bubble.position(0.0F, 0.0F, static_cast<float>(height));
     actor->bubble.set(compages::renderer::Tooltip{ .title = p_entity.name(),
                                                    .text = p_text,
                                                    .color = { 0.10F, 0.10F, 0.12F },
@@ -531,7 +543,7 @@ void SimulatorView::say(compages::world::Entity p_entity,
                                                    .pixels = 14.0F });
 }
 
-void SimulatorView::shown(compages::world::Entity p_entity, bool p_shown)
+void SimulatorView::setShown(compages::world::Entity p_entity, bool p_shown)
 {
     ActorModel* actor = actorModel(p_entity);
     if (actor == nullptr)

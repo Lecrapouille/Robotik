@@ -56,18 +56,18 @@ robotik::Robot const* teammate(robotik::RobotContext const& p_context,
 
 robotik::VacuumGripper* cupOf(robotik::Robot& p_robot)
 {
-    return p_robot.getActuators().first<robotik::VacuumGripper>();
+    return p_robot.getActuators().findFirst<robotik::VacuumGripper>();
 }
 
 robotik::VacuumGripper const* cupOf(robotik::Robot const& p_robot)
 {
-    return p_robot.getActuators().first<robotik::VacuumGripper>();
+    return p_robot.getActuators().findFirst<robotik::VacuumGripper>();
 }
 
 std::string heldObject(robotik::Robot const& p_robot)
 {
     robotik::VacuumGripper const* cup = cupOf(p_robot);
-    return cup != nullptr && cup->holding() ? cup->label() : std::string{};
+    return cup != nullptr && cup->isHolding() ? cup->getLabel() : std::string{};
 }
 
 // ----------------------------------------------------------------------------
@@ -100,9 +100,10 @@ Status HoverSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         double const top =
             inBase(p_context, robotik::Vector3(0.0, 0.0, robotik::top(*object)))
                 .z;
-        double const height = top + m_clearance.value() + cup->length().value();
+        double const height =
+            top + m_clearance.value() + cup->getLength().value();
         robotik::Pose const target{ { at.x, at.y, height }, pointingDown(at) };
-        m_move = robotik::MoveTCPSkill(cup->link(), target);
+        m_move = robotik::MoveTCPSkill(cup->getLink(), target);
         m_planned = true;
     }
     Status const status = m_move.tick(p_context, p_dt);
@@ -131,17 +132,17 @@ Status GraspSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     {
         return fail("no_gripper", "no vacuum cup on the robot");
     }
-    cup->suction(true);
+    cup->setSuction(true);
     // The vacuum holds: the cup took what it was sent to take.
-    if (cup->holding())
+    if (cup->isHolding())
     {
-        cup->label(m_object);
+        cup->setLabel(m_object);
         return Status::SUCCESS;
     }
     m_waited += p_dt;
     if (m_waited > m_timeout)
     {
-        cup->suction(false);
+        cup->setSuction(false);
         return fail("grasp_not_confirmed", "suction holds nothing");
     }
     return Status::RUNNING;
@@ -150,9 +151,9 @@ Status GraspSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 void GraspSkill::cancel(robotik::RobotContext& p_context)
 {
     if (robotik::VacuumGripper* cup = cupOf(p_context.robot);
-        cup != nullptr && !cup->holding())
+        cup != nullptr && !cup->isHolding())
     {
-        cup->suction(false);
+        cup->setSuction(false);
     }
 }
 
@@ -165,8 +166,8 @@ Status ReleaseSkill::tick(robotik::RobotContext& p_context,
     {
         return fail("no_gripper", "no vacuum cup on the robot");
     }
-    cup->suction(false);
-    if (!cup->holding())
+    cup->setSuction(false);
+    if (!cup->isHolding())
     {
         return Status::SUCCESS;
     }

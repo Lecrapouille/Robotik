@@ -174,7 +174,7 @@ static std::string phaseText(robotik::SkillScheduler const& p_skills,
             }
             if (p_run.blocker != robotik::NO_RESOURCE)
             {
-                return "waits: " + p_resources.name(p_run.blocker);
+                return "waits: " + p_resources.getName(p_run.blocker);
             }
             return "waits";
         case robotik::SkillState::Failed:
@@ -255,7 +255,7 @@ static std::string phaseSentence(robotik::Simulation const& p_simulation,
         text += robotik::toString(run.reason);
         if (run.blocker != robotik::NO_RESOURCE)
         {
-            text += ": " + resources.name(run.blocker);
+            text += ": " + resources.getName(run.blocker);
         }
     }
     double const end =
@@ -299,7 +299,7 @@ static std::string momentSentence(robotik::Simulation const& p_simulation,
             waiting += skills.name(run.skill);
             if (run.blocker != robotik::NO_RESOURCE)
             {
-                waiting += " (" + resources.name(run.blocker) + ")";
+                waiting += " (" + resources.getName(run.blocker) + ")";
             }
         }
         else
@@ -391,18 +391,20 @@ static std::vector<Row> rowsOf(App const& p_app)
             rows.push_back({ RowKind::Skill, id, skills.name(id), robot });
         }
     }
-    if (resources.size() > 0U)
+    if (resources.countResources() > 0U)
     {
-        rows.push_back({ RowKind::Resources,
-                         0,
-                         "Resources (" + std::to_string(resources.size()) + ")",
-                         {} });
+        rows.push_back(
+            { RowKind::Resources,
+              0,
+              "Resources (" + std::to_string(resources.countResources()) + ")",
+              {} });
         if (view.resources_open)
         {
-            for (robotik::ResourceId id = 0; id < resources.size(); ++id)
+            for (robotik::ResourceId id = 0; id < resources.countResources();
+                 ++id)
             {
                 rows.push_back(
-                    { RowKind::Resource, id, resources.name(id), {} });
+                    { RowKind::Resource, id, resources.getName(id), {} });
             }
         }
     }
@@ -485,27 +487,27 @@ static std::string holdersLine(robotik::SkillScheduler const& p_skills,
                                robotik::ResourceManager const& p_resources)
 {
     std::string text;
-    for (robotik::ResourceId id = 0; id < p_resources.size(); ++id)
+    for (robotik::ResourceId id = 0; id < p_resources.countResources(); ++id)
     {
         std::string who;
-        if (!p_resources.available(id))
+        if (!p_resources.isAvailable(id))
         {
             who = "FAULT";
         }
-        else if (p_resources.owner(id) != robotik::NO_OWNER)
+        else if (p_resources.getOwner(id) != robotik::NO_OWNER)
         {
-            who = skillOwnerName(p_skills, p_resources.owner(id));
+            who = skillOwnerName(p_skills, p_resources.getOwner(id));
         }
-        else if (p_resources.users(id) > 0U)
+        else if (p_resources.countUsers(id) > 0U)
         {
-            who = "shared by " + std::to_string(p_resources.users(id));
+            who = "shared by " + std::to_string(p_resources.countUsers(id));
         }
         if (who.empty())
         {
             continue;
         }
         text += text.empty() ? "" : " · ";
-        text += p_resources.name(id) + ": " + who;
+        text += p_resources.getName(id) + ": " + who;
     }
     return text.empty() ? std::string("all free") : text;
 }
@@ -716,13 +718,13 @@ void sampleTimeline(App& p_app)
     // Resource faults: the manager knows only the present.
     robotik::ResourceManager const& resources =
         simulation.cell().robot().getResources();
-    for (robotik::ResourceId id = 0; id < resources.size(); ++id)
+    for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
     {
         auto open = std::ranges::find_if(
             memory.faults,
             [id](FaultSpan const& p_span)
             { return p_span.open && p_span.resource == id; });
-        if (!resources.available(id))
+        if (!resources.isAvailable(id))
         {
             if (open == memory.faults.end())
             {
@@ -929,7 +931,7 @@ void timelineView(App& p_app)
         // Backgrounds, labels, and the clickable names.
         std::vector<std::size_t> const last = lastPhases(trace, skills.size());
         std::vector<float> skill_y(skills.size(), -1.0F);
-        std::vector<float> resource_y(resources.size(), -1.0F);
+        std::vector<float> resource_y(resources.countResources(), -1.0F);
         std::vector<std::pair<std::string, float>> folded_y;
         float resources_y = -1.0F;
         for (std::size_t r = 0; r < rows.size(); ++r)
@@ -972,7 +974,7 @@ void timelineView(App& p_app)
                     skills.state(static_cast<robotik::SkillId>(row.index))));
             }
             else if (row.kind == RowKind::Resource &&
-                     !resources.available(
+                     !resources.isAvailable(
                          static_cast<robotik::ResourceId>(row.index)))
             {
                 color = red;
@@ -1147,7 +1149,7 @@ void timelineView(App& p_app)
         }
 
         // Resources: held by the running phases of the skills needing them.
-        for (robotik::ResourceId id = 0; id < resources.size(); ++id)
+        for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
         {
             float const y = resource_y[id];
             if (y < 0.0F)
@@ -1213,7 +1215,7 @@ void timelineView(App& p_app)
                 mouse.x >= x0 && mouse.x <= x1)
             {
                 ImGui::SetTooltip("%s in fault from %.2f s%s",
-                                  resources.name(span.resource).c_str(),
+                                  resources.getName(span.resource).c_str(),
                                   span.start,
                                   span.open ? " (still)" : "");
             }

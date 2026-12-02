@@ -257,18 +257,22 @@ TEST(PlannerScenario, BeliefAssertionsSeeAWrongLabelWhenItHappens)
     EXPECT_LT(seen.value, 1e-6);
 
     // Step until the cup holds the cube and says so.
-    auto* cup = mission.cell().robot().getActuators().first<robotik::VacuumGripper>();
+    auto* cup = mission.cell()
+                    .robot()
+                    .getActuators()
+                    .findFirst<robotik::VacuumGripper>();
     ASSERT_NE(cup, nullptr);
-    while (cup->label().empty() && simulation.time() < robotik::Seconds(30.0))
+    while (cup->getLabel().empty() &&
+           simulation.time() < robotik::Seconds(30.0))
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    ASSERT_EQ(cup->label(), "red_cube");
+    ASSERT_EQ(cup->getLabel(), "red_cube");
     EXPECT_TRUE(robotik::evaluate(agrees, mission.metrics()).holds);
     // Carried: nobody tracks its belief.
     EXPECT_FALSE(robotik::evaluate(error, mission.metrics()).known);
 
     // A wrong label: the robot believes it holds something else.
-    cup->label("box");
+    cup->setLabel("box");
     EXPECT_FALSE(robotik::evaluate(agrees, mission.metrics()).holds);
 }

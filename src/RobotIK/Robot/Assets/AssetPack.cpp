@@ -13,7 +13,7 @@ namespace robotik
 {
 
 // -------------------------------------------------------------------------
-bool licenseVerified(AssetPack const& p_pack)
+bool isLicenseVerified(AssetPack const& p_pack)
 {
     return !p_pack.license.empty() && p_pack.license != "NOASSERTION";
 }
@@ -55,7 +55,8 @@ Result<AssetPack> loadAssetPack(std::filesystem::path const& p_manifest)
 }
 
 // ----------------------------------------------------------------------------
-std::filesystem::path model(AssetPack const& p_pack, std::string const& p_key)
+std::filesystem::path findModel(AssetPack const& p_pack,
+                                std::string const& p_key)
 {
     auto const found = p_pack.models.find(p_key);
     return found == p_pack.models.end() ? std::filesystem::path{}

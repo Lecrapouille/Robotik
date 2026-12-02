@@ -17,7 +17,7 @@ namespace robotik
 {
 
 // ----------------------------------------------------------------------------
-std::vector<std::filesystem::path> AssetResolver::standardRoots()
+std::vector<std::filesystem::path> AssetResolver::getStandardRoots()
 {
     std::vector<std::filesystem::path> roots;
     if (char const* env = std::getenv("ROBOTIK_DATA"); env != nullptr)
@@ -50,7 +50,7 @@ std::vector<std::filesystem::path> AssetResolver::standardRoots()
 AssetResolver AssetResolver::standard()
 {
     AssetResolver resolver;
-    for (std::filesystem::path const& root : standardRoots())
+    for (std::filesystem::path const& root : getStandardRoots())
     {
         resolver.addRoot(root);
     }
@@ -121,9 +121,9 @@ AssetPack const* AssetResolver::find(std::string_view p_id) const
 }
 
 // -----------------------------------------------------------------------------
-AssetPack const* AssetResolver::require(std::string_view p_id,
-                                        Version const& p_minimum,
-                                        std::string& p_why) const
+AssetPack const* AssetResolver::findCompatible(std::string_view p_id,
+                                               Version const& p_minimum,
+                                               std::string& p_why) const
 {
     AssetPack const* pack = find(p_id);
     if (pack == nullptr)
@@ -142,7 +142,8 @@ AssetPack const* AssetResolver::require(std::string_view p_id,
 }
 
 // -----------------------------------------------------------------------------
-Result<std::filesystem::path> AssetResolver::model(std::string_view p_id) const
+Result<std::filesystem::path>
+AssetResolver::resolveModel(std::string_view p_id) const
 {
     AssetPack const* best = nullptr;
     for (AssetPack const& pack : m_packs)
@@ -167,7 +168,7 @@ Result<std::filesystem::path> AssetResolver::model(std::string_view p_id) const
         return failure(message);
     }
     std::string const key(p_id.substr(best->id.size() + 1U));
-    std::filesystem::path file = robotik::model(*best, key);
+    std::filesystem::path file = robotik::findModel(*best, key);
     if (file.empty())
     {
         return failure("Pack '" + best->id + "' has no model '" + key + "'");
@@ -190,7 +191,7 @@ AssetResolver::resolve(std::string const& p_reference,
     {
         return std::filesystem::path((p_base / p_reference).lexically_normal());
     }
-    return model(p_reference);
+    return resolveModel(p_reference);
 }
 
 } // namespace robotik

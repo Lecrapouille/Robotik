@@ -35,10 +35,10 @@ public:
     bool capture(robotik::Camera const& p_camera,
                  robotik::CameraFrame& p_frame) override
     {
-        auto const& intrinsics = p_camera.intrinsics();
+        auto const& intrinsics = p_camera.getIntrinsics();
         p_frame.rgb.resize(
             intrinsics.width, intrinsics.height, robotik::PixelFormat::RGB8);
-        for (std::uint8_t& byte : p_frame.rgb.bytes())
+        for (std::uint8_t& byte : p_frame.rgb.getBytes())
         {
             byte = 128U;
         }
@@ -118,8 +118,8 @@ TEST(CameraIntrinsics, RayAndProjectAreInverse)
     auto const intrinsics = robotik::CameraIntrinsics::fromFov(
         320U, 240U, robotik::Radians(70.0 * std::numbers::pi / 180.0));
     EXPECT_NEAR(
-        intrinsics.fov().value(), 70.0 * std::numbers::pi / 180.0, 1e-12);
-    robotik::Vector3 const ray = intrinsics.ray(40.0, 200.0);
+        intrinsics.getFov().value(), 70.0 * std::numbers::pi / 180.0, 1e-12);
+    robotik::Vector3 const ray = intrinsics.getRay(40.0, 200.0);
     auto const pixel = intrinsics.project(ray * 2.0);
     ASSERT_TRUE(pixel);
     EXPECT_NEAR((*pixel)[0], 40.0, 1e-9);
@@ -136,13 +136,13 @@ TEST(Camera, SamplesAtItsFrequencyFromItsSource)
     config.frequency = 10.0;
     config.mount = downward();
     auto& camera = robot.addSensor<robotik::Camera>("camera", config);
-    EXPECT_TRUE(robot.getResources().available("camera"));
+    EXPECT_TRUE(robot.getResources().isAvailable("camera"));
 
     robot.step(robotik::Seconds(0.01));
-    EXPECT_EQ(camera.samples(), 0U) << "no source, no frame";
+    EXPECT_EQ(camera.countSamples(), 0U) << "no source, no frame";
 
     FlatSource source;
-    camera.source(&source);
+    camera.setSource(&source);
     int frames = 0;
     camera.onFrame([&frames](robotik::CameraFrame const&) noexcept
                    { ++frames; });
@@ -152,7 +152,7 @@ TEST(Camera, SamplesAtItsFrequencyFromItsSource)
     }
     EXPECT_NEAR(source.captures, 10, 1);
     EXPECT_EQ(frames, source.captures);
-    EXPECT_EQ(camera.frame().rgb.width(), config.intrinsics.width);
+    EXPECT_EQ(camera.getFrame().rgb.getWidth(), config.intrinsics.width);
 
     robot.getResources().fail("camera");
     int const before = source.captures;

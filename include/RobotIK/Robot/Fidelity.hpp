@@ -99,7 +99,9 @@ enum class LocalizationFidelity
     Plugin,
 };
 
+// ----------------------------------------------------------------------------
 /// @return "truth" or "plugin", the word of the scenario file.
+// ----------------------------------------------------------------------------
 [[nodiscard]] constexpr char const*
 toString(LocalizationFidelity p_localization)
 {

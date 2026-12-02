@@ -92,7 +92,7 @@ struct EpisodeClock
 ///     const&,
 ///                  std::span<float> p_obs) override
 ///     {
-///         auto const q = p_mission.robot().getJoints().positions();
+///         auto const q = p_mission.robot().getJoints().getPositions();
 ///         p_obs[0] = float(q[0]);
 ///         p_obs[1] = float(q[1]);
 ///     }

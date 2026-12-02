@@ -201,7 +201,7 @@ robotik::Status FollowLineSkill::tick(robotik::RobotContext& p_context,
         m_seen = detections.stamp;
         robotik::Vector3 const ray =
             detections.camera.rotation *
-            detections.intrinsics.ray(line->center[0], line->center[1]);
+            detections.intrinsics.getRay(line->center[0], line->center[1]);
         double const floor = -m_wheels.model.height;
         if (ray.z < -1e-6)
         {

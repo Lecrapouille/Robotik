@@ -71,7 +71,7 @@ std::size_t JointHistory::latest() const
 void JointHistory::record(robotik::Simulation const& p_simulation)
 {
     robotik::JointSet const& joints = p_simulation.cell().robot().getJoints();
-    std::size_t const size = joints.size();
+    std::size_t const size = joints.countJoints();
     if (position.size() != size || time.size() != CAPACITY)
     {
         clear();
@@ -101,10 +101,10 @@ void JointHistory::record(robotik::Simulation const& p_simulation)
     time[slot] = now;
     for (robotik::JointId id = 0; id < size; ++id)
     {
-        float const speed = static_cast<float>(joints.velocity(id));
-        position[id][slot] = static_cast<float>(joints.position(id));
+        float const speed = static_cast<float>(joints.getVelocity(id));
+        position[id][slot] = static_cast<float>(joints.getPosition(id));
         velocity[id][slot] = speed;
-        effort[id][slot] = static_cast<float>(joints.effort(id));
+        effort[id][slot] = static_cast<float>(joints.getEffort(id));
         float accel = 0.0F;
         if (previous != CAPACITY && now > time[previous])
         {
@@ -130,7 +130,7 @@ static void report(robotik::Simulation const& p_simulation)
                   << robotik::toString(run.state) << ' '
                   << robotik::toString(run.reason)
                   << (run.blocker != robotik::NO_RESOURCE
-                          ? " " + resources.name(run.blocker)
+                          ? " " + resources.getName(run.blocker)
                           : "")
                   << '\n';
     }
@@ -291,7 +291,8 @@ void App::load(bool p_keep_tool)
         ui.selection = { SelectionKind::Robot,
                          simulation->cell().robots().front()->getId() };
     seed = simulation->seed().value;
-    ui.plotted.assign(simulation->cell().robot().getJoints().size(), false);
+    ui.plotted.assign(simulation->cell().robot().getJoints().countJoints(),
+                      false);
     if (!ui.plotted.empty())
         ui.plotted.front() = true;
     ui.place_plugin_panels = true;

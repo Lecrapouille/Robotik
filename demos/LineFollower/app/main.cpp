@@ -85,11 +85,15 @@ static cv::Mat drawMap(FloorMap const& p_floor,
 {
     robotik::Image const& image = p_floor.image();
     cv::Mat map;
-    cv::resize(cv::Mat(static_cast<int>(image.height()),
-                       static_cast<int>(image.width()),
+    cv::resize(cv::Mat(static_cast<int>(image.getHeight()),
+                       static_cast<int>(image.getWidth()),
                        CV_8UC3,
-                       const_cast<std::uint8_t*>(image.bytes().data())),
-               map, {}, MAP_VIEW_SCALE, MAP_VIEW_SCALE, cv::INTER_AREA);
+                       const_cast<std::uint8_t*>(image.getBytes().data())),
+               map,
+               {},
+               MAP_VIEW_SCALE,
+               MAP_VIEW_SCALE,
+               cv::INTER_AREA);
     auto draw = [&](std::vector<Pose2> const& p_path, cv::Scalar const& p_color)
     {
         std::vector<cv::Point> points;

@@ -20,9 +20,9 @@ static robotik::JointSet oneJoint(double p_speed_ratio)
     robotik::RevoluteLimits limits;
     limits.velocity = robotik::AngularVelocity(2.0);
     robotik::Revolute const joint = joints.add("joint", limits);
-    joints.gains(joint.id).kp = 100.0;
-    joints.gains(joint.id).kd = 0.0;
-    joints.gains(joint.id).speed_ratio = p_speed_ratio;
+    joints.getGains(joint.id).kp = 100.0;
+    joints.getGains(joint.id).kd = 0.0;
+    joints.getGains(joint.id).speed_ratio = p_speed_ratio;
     joints.moveTo(joint.id, 1.0);
     return joints;
 }
@@ -32,7 +32,7 @@ TEST(Joints, PositionLoopSlewsTheReference)
     // 2 rad/s x 0.5 x 1 ms: the reference moves 1 mrad toward the target.
     robotik::JointSet joints = oneJoint(0.5);
     joints.control(robotik::Seconds(0.001));
-    EXPECT_NEAR(joints.effort(0), 100.0 * 0.001, 1e-9);
+    EXPECT_NEAR(joints.getEffort(0), 100.0 * 0.001, 1e-9);
 }
 
 TEST(Joints, InfiniteSpeedRatioAimsAtTheTargetAtOnce)
@@ -40,7 +40,7 @@ TEST(Joints, InfiniteSpeedRatioAimsAtTheTargetAtOnce)
     robotik::JointSet joints =
         oneJoint(std::numeric_limits<double>::infinity());
     joints.control(robotik::Seconds(0.001));
-    EXPECT_NEAR(joints.effort(0), 100.0, 1e-9);
+    EXPECT_NEAR(joints.getEffort(0), 100.0, 1e-9);
 }
 
 TEST(Joints, ReachedNeedsTheJointToBeSlow)
@@ -54,12 +54,12 @@ TEST(Joints, ReachedNeedsTheJointToBeSlow)
     robot.measureJoint(robot.robot().getJoints().requireRevolute(0),
                        robotik::Radians(0.5),
                        robotik::AngularVelocity(1.0));
-    EXPECT_FALSE(joints.reached(0, 0.01));
-    EXPECT_TRUE(joints.reached(0, 0.01, 2.0));
+    EXPECT_FALSE(joints.hasReached(0, 0.01));
+    EXPECT_TRUE(joints.hasReached(0, 0.01, 2.0));
     robot.measureJoint(robot.robot().getJoints().requireRevolute(0),
                        robotik::Radians(0.5),
                        robotik::AngularVelocity(0.01));
-    EXPECT_TRUE(joints.reached(0, 0.01));
+    EXPECT_TRUE(joints.hasReached(0, 0.01));
 }
 
 /// A hardware-like backend: its clock moves by its own steps, not by the dt
@@ -122,8 +122,9 @@ TEST(JointPosture, AnAngleOnAJointThatSlidesIsRefused)
     runtime.hold({ .angles = { { "joint1", 0.4_rad } },
                    .lengths = { { "end_effector", 0.05_m } } });
     robotik::JointSet const& joints = runtime.robot().getJoints();
-    EXPECT_NEAR(joints.position(joints.require("joint1")), 0.4, 1e-12);
-    EXPECT_NEAR(joints.position(joints.require("end_effector")), 0.05, 1e-12);
+    EXPECT_NEAR(joints.getPosition(joints.require("joint1")), 0.4, 1e-12);
+    EXPECT_NEAR(
+        joints.getPosition(joints.require("end_effector")), 0.05, 1e-12);
 
     EXPECT_THROW(runtime.hold({ .angles = { { "end_effector", 0.1_rad } } }),
                  std::invalid_argument);

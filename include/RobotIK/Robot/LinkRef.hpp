@@ -49,24 +49,32 @@ class Robot;
 // ****************************************************************************
 class LinkRef
 {
+    // The robot alone makes a handle and reads it.
+    friend class Robot;
+
 public:
 
-    /// A handle that names no link; @ref Robot::getWorldPose refuses it.
+    // -------------------------------------------------------------------------
+    /// Builds a handle that names no link; @ref Robot::getWorldPose refuses
+    /// it. Get a real one from @ref Robot::requireLink.
+    // -------------------------------------------------------------------------
     LinkRef() = default;
 
 private:
 
-    friend class Robot;
-
     /// Value of @ref m_frame for the robot base.
     static constexpr std::size_t BASE = std::numeric_limits<std::size_t>::max();
 
+    // -------------------------------------------------------------------------
     /// @param p_robot Serial number of the robot that made it.
     /// @param p_frame Index of the link in the kinematic model, or @ref BASE.
+    // -------------------------------------------------------------------------
     LinkRef(std::uint64_t p_robot, std::size_t p_frame)
         : m_robot(p_robot), m_frame(p_frame)
     {
     }
+
+private:
 
     /// Serial number of the robot that made it; 0 for none.
     std::uint64_t m_robot = 0;

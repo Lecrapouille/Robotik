@@ -41,7 +41,7 @@ static std::string reasonText(robotik::ResourceManager const& p_resources,
     std::string text = robotik::toString(p_run.reason);
     if (p_run.blocker != robotik::NO_RESOURCE)
     {
-        text += ": " + p_resources.name(p_run.blocker);
+        text += ": " + p_resources.getName(p_run.blocker);
     }
     return text;
 }
@@ -161,7 +161,7 @@ static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
     TimelineMemory const& memory = p_app.ui.timeline_memory;
     for (FaultSpan const& span : memory.faults)
     {
-        std::string const& name = resources.name(span.resource);
+        std::string const& name = resources.getName(span.resource);
         p_events.push_back({ span.start, RunEventKind::Resource, true, RED,
                              name + " in fault", SelectionKind::Resource,
                              name });

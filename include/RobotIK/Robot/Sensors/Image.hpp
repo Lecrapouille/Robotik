@@ -58,18 +58,20 @@ enum class PixelFormat : std::uint8_t
 // ****************************************************************************
 /// Owning image with rows stored top to bottom and no padding.
 ///
-/// @ref resize keeps the allocation when the size does not grow, so a camera
-/// reuses the same memory frame after frame. Third-party libraries can wrap
-/// the buffer without a copy, e.g. in a demo:
+/// Why its own type: the detectors and the cameras share images without
+/// depending on OpenGL, OpenCV or a driver. @ref resize keeps the memory
+/// when the size does not grow, so a camera reuses the same buffer frame
+/// after frame. Another library can wrap the buffer without a copy, as a
+/// demo does:
 /// @code
-/// cv::Mat view(int(image.height()), int(image.width()), CV_8UC3,
-/// image.data());
+/// cv::Mat view(int(image.getHeight()), int(image.getWidth()), CV_8UC3,
+///              image.getData());
 /// @endcode
 ///
 /// Reading a pixel:
 /// @code
 /// robotik::Image image(640, 480, robotik::PixelFormat::RGB8);
-/// std::uint8_t const* p = image.row(y) + 3 * x;
+/// std::uint8_t const* p = image.getRow(y) + 3 * x;
 /// std::uint8_t red = p[0], green = p[1], blue = p[2];
 /// @endcode
 // ****************************************************************************
@@ -77,7 +79,9 @@ class Image
 {
 public:
 
-    /// Empty image ("no data").
+    // -------------------------------------------------------------------------
+    /// Builds an empty image ("no data").
+    // -------------------------------------------------------------------------
     Image() = default;
 
     // -------------------------------------------------------------------------
@@ -91,7 +95,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Changes the geometry; contents are unspecified afterwards.
+    /// Changes the size and the pixel layout. The old pixels are not kept:
+    /// write every pixel after it.
     /// @param p_width Width in pixels.
     /// @param p_height Height in pixels.
     /// @param p_format Pixel layout.
@@ -107,7 +112,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Releases the pixels (an empty image means "no data").
+    /// Releases the pixels: an empty image means "no data" (a camera
+    /// without a source).
     // -------------------------------------------------------------------------
     void clear()
     {
@@ -117,7 +123,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Typed pointer on one row (e.g. @c row<float>(y) for depth).
+    /// Gives the pixels of one row, read as @p T (for example
+    /// @c getRow<float>(y) for a depth image).
     /// @tparam T Type of one channel.
     /// @param p_y Row index, 0 at the top.
     /// @return The first channel of the first pixel of the row.
@@ -126,72 +133,95 @@ public:
     /// number of @c T. Checked by an assert in debug builds.
     // -------------------------------------------------------------------------
     template <typename T = std::uint8_t>
-    [[nodiscard]] T* row(std::uint32_t p_y)
+    [[nodiscard]] T* getRow(std::uint32_t p_y)
     {
-        void* const first = m_pixels.data() + p_y * stride();
+        void* const first = m_pixels.data() + p_y * getStride();
         assert(reinterpret_cast<std::uintptr_t>(first) % alignof(T) == 0);
         return static_cast<T*>(first);
     }
 
-    /// @copydoc row(std::uint32_t)
+    // -------------------------------------------------------------------------
+    /// @copydoc getRow(std::uint32_t)
+    // -------------------------------------------------------------------------
     template <typename T = std::uint8_t>
-    [[nodiscard]] T const* row(std::uint32_t p_y) const
+    [[nodiscard]] T const* getRow(std::uint32_t p_y) const
     {
-        void const* const first = m_pixels.data() + p_y * stride();
+        void const* const first = m_pixels.data() + p_y * getStride();
         assert(reinterpret_cast<std::uintptr_t>(first) % alignof(T) == 0);
         return static_cast<T const*>(first);
     }
 
-    /// @return The first byte of the top-left pixel.
-    [[nodiscard]] std::uint8_t* data()
+    // -------------------------------------------------------------------------
+    /// @return The first byte of the top-left pixel, to give the buffer to
+    ///   another library without a copy.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::uint8_t* getData()
     {
         return m_pixels.data();
     }
 
-    /// @copydoc data()
-    [[nodiscard]] std::uint8_t const* data() const
+    // -------------------------------------------------------------------------
+    /// @copydoc getData()
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::uint8_t const* getData() const
     {
         return m_pixels.data();
     }
 
-    /// @return Every byte of the image, row after row.
-    [[nodiscard]] std::span<std::uint8_t> bytes()
+    // -------------------------------------------------------------------------
+    /// @return Every byte of the image, row after row, to fill or copy it
+    ///   at once.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<std::uint8_t> getBytes()
     {
         return m_pixels;
     }
 
-    /// @copydoc bytes()
-    [[nodiscard]] std::span<std::uint8_t const> bytes() const
+    // -------------------------------------------------------------------------
+    /// @copydoc getBytes()
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<std::uint8_t const> getBytes() const
     {
         return m_pixels;
     }
 
-    /// @return True when the image holds no pixel.
-    [[nodiscard]] bool empty() const
+    // -------------------------------------------------------------------------
+    /// @return True when the image holds no pixel: no data (a camera
+    ///   without a source, an RGB camera asked for depth).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isEmpty() const
     {
         return m_pixels.empty();
     }
 
-    /// @return Width in pixels.
-    [[nodiscard]] std::uint32_t width() const
+    // -------------------------------------------------------------------------
+    /// @return The number of pixels in a row.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::uint32_t getWidth() const
     {
         return m_width;
     }
 
-    /// @return Height in pixels.
-    [[nodiscard]] std::uint32_t height() const
+    // -------------------------------------------------------------------------
+    /// @return The number of rows.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::uint32_t getHeight() const
     {
         return m_height;
     }
 
-    /// @return Pixel layout.
-    [[nodiscard]] PixelFormat format() const
+    // -------------------------------------------------------------------------
+    /// @return The pixel layout: how to read the bytes of a pixel.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] PixelFormat getFormat() const
     {
         return m_format;
     }
 
-    /// @return Bytes per row.
-    [[nodiscard]] std::size_t stride() const
+    // -------------------------------------------------------------------------
+    /// @return The number of bytes of one row (no padding).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::size_t getStride() const
     {
         return std::size_t(m_width) * bytesPerPixel(m_format);
     }

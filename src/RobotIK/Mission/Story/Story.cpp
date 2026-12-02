@@ -356,8 +356,8 @@ void Story::reset(Mission& p_cell, SceneView* p_view, Seed p_seed)
         if (p_view != nullptr)
         {
             compages::world::Entity entity = p_cell.cell().entity(actor.id);
-            p_view->shown(entity, true);
-            p_view->say(entity, {}, 0.0);
+            p_view->setShown(entity, true);
+            p_view->say(entity, {}, Length(0.0));
         }
     }
     show(p_cell, p_view);
@@ -888,7 +888,7 @@ Story::Outcome Story::play(Mission& p_cell,
                 {
                     m_view->say(p_cell.cell().entity(actor->id),
                                 p_action.text,
-                                actor->spec->height + 0.25);
+                                Length(actor->spec->height + 0.25));
                 }
             }
             // Beside a branch that moves the body, it only speaks.
@@ -937,7 +937,7 @@ Story::Outcome Story::play(Mission& p_cell,
             actor->shown = p_action.value > 0.0;
             if (m_view != nullptr)
             {
-                m_view->shown(p_cell.cell().entity(actor->id), actor->shown);
+                m_view->setShown(p_cell.cell().entity(actor->id), actor->shown);
             }
             note(p_cell, actor->id + (actor->shown ? " enters" : " leaves"));
             return Outcome::Done;
@@ -1068,7 +1068,7 @@ void Story::show(Mission& p_cell, SceneView* p_view)
             actor.speaking_until = Seconds(-1.0);
             if (p_view != nullptr)
             {
-                p_view->say(p_cell.cell().entity(actor.id), {}, 0.0);
+                p_view->say(p_cell.cell().entity(actor.id), {}, Length(0.0));
             }
         }
         if (actor.expression_until.value() >= 0.0 &&
@@ -1093,11 +1093,14 @@ void Story::show(Mission& p_cell, SceneView* p_view)
         std::string const name =
             clip != actor.spec->clips.end() ? clip->second : role;
         bool const moving = role == "walk" || role == "run";
-        p_view->animate(entity, name, Seconds(actor.spec->fade), actor.loop,
-                        moving ? actor.speed : 0.0);
+        p_view->animate(entity,
+                        name,
+                        Seconds(actor.spec->fade),
+                        actor.loop,
+                        LinearVelocity(moving ? actor.speed : 0.0));
         if (!actor.face_set && !actor.expression.empty())
         {
-            p_view->expression(
+            p_view->setExpression(
                 entity, actor.expression, actor.expression_weight);
             actor.face_set = true;
         }

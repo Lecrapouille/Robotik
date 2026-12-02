@@ -212,9 +212,10 @@ void perceptionPanel(App& p_app)
     }
     ImGui::TextDisabled(
         "Detections of %s, frame #%llu",
-        camera->name().c_str(),
-        static_cast<unsigned long long>(camera->frame().sequence));
-    if (!simulation.cell().robot().getResources().available(camera->name()))
+        camera->getName().c_str(),
+        static_cast<unsigned long long>(camera->getFrame().sequence));
+    if (!simulation.cell().robot().getResources().isAvailable(
+            camera->getName()))
     {
         ImGui::SameLine();
         badge("CAMERA FAULT", RED);

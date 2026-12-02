@@ -82,7 +82,7 @@ JointId JointSet::require(std::string_view p_name) const
 
 Revolute JointSet::requireRevolute(JointId p_id) const
 {
-    if (p_id >= size() || m_types[p_id] == JointType::Prismatic)
+    if (p_id >= countJoints() || m_types[p_id] == JointType::Prismatic)
     {
         throw std::invalid_argument("Joint " + std::to_string(p_id) +
                                     " is not revolute");
@@ -92,7 +92,7 @@ Revolute JointSet::requireRevolute(JointId p_id) const
 
 Prismatic JointSet::requirePrismatic(JointId p_id) const
 {
-    if (p_id >= size() || m_types[p_id] != JointType::Prismatic)
+    if (p_id >= countJoints() || m_types[p_id] != JointType::Prismatic)
     {
         throw std::invalid_argument("Joint " + std::to_string(p_id) +
                                     " is not prismatic");
@@ -165,7 +165,9 @@ void JointSet::release(JointId p_id)
     m_targets[p_id] = 0.0;
 }
 
-bool JointSet::reached(JointId p_id, double p_tolerance, double p_speed) const
+bool JointSet::hasReached(JointId p_id,
+                          double p_tolerance,
+                          double p_speed) const
 {
     return m_modes[p_id] == JointMode::Position &&
            std::abs(m_positions[p_id] - m_targets[p_id]) <= p_tolerance &&

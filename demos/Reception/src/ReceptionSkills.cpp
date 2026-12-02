@@ -41,10 +41,10 @@ void LookAtSkill::drive(robotik::RobotContext& p_context,
                         double p_dt)
 {
     robotik::JointSet& joints = p_context.robot.getJoints();
-    robotik::RevoluteLimits const limits = joints.limits(p_joint);
+    robotik::RevoluteLimits const limits = joints.getLimits(p_joint);
     double const goal =
         std::clamp(p_goal, limits.lower.value(), limits.upper.value());
-    double const now = joints.position(p_joint).value();
+    double const now = joints.getPosition(p_joint).value();
     double const error = goal - now;
     if (std::abs(error) < m_settings.dead_band)
     {
@@ -97,9 +97,9 @@ robotik::Status LookAtSkill::tick(robotik::RobotContext& p_context,
         robot.requireFramePose(m_settings.pitch_link).inverse() * target;
     robotik::JointSet const& joints = robot.getJoints();
     double const yaw =
-        joints.position(m_yaw).value() + std::atan2(in_yaw.y, in_yaw.x);
+        joints.getPosition(m_yaw).value() + std::atan2(in_yaw.y, in_yaw.x);
     double const pitch =
-        joints.position(m_pitch).value() +
+        joints.getPosition(m_pitch).value() +
         std::atan2(-in_pitch.z, std::hypot(in_pitch.x, in_pitch.y));
     drive(p_context, m_yaw, yaw, dt);
     drive(p_context, m_pitch, pitch, dt);
@@ -131,7 +131,7 @@ void SaySkill::reset()
 robotik::Status SaySkill::tick(robotik::RobotContext& p_context,
                                robotik::Seconds /*p_dt*/)
 {
-    auto* voice = p_context.robot.getActuators().first<robotik::Speaker>();
+    auto* voice = p_context.robot.getActuators().findFirst<robotik::Speaker>();
     if (voice == nullptr)
     {
         return fail("no_speaker", "the robot has no speaker");
@@ -149,7 +149,7 @@ robotik::Status SaySkill::tick(robotik::RobotContext& p_context,
 void SaySkill::cancel(robotik::RobotContext& p_context)
 {
     // The words stop at once.
-    if (auto* voice = p_context.robot.getActuators().first<robotik::Speaker>())
+    if (auto* voice = p_context.robot.getActuators().findFirst<robotik::Speaker>())
     {
         voice->disable(p_context.robot);
     }
@@ -166,7 +166,7 @@ static bool asked(robotik::Robot const& p_robot,
     {
         return false;
     }
-    auto const* ear = p_robot.getSensors().first<robotik::Microphone>();
+    auto const* ear = p_robot.getSensors().findFirst<robotik::Microphone>();
     if (ear == nullptr)
     {
         return false;

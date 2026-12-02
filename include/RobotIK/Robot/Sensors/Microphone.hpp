@@ -24,6 +24,7 @@
 /// - Limits: no noise, no missed word, no overlap of voices.
 #pragma once
 
+#include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
 
 #include <span>
@@ -39,8 +40,8 @@ namespace robotik
 // ****************************************************************************
 struct MicrophoneDesc
 {
-    /// A sentence said farther from the robot is not heard (m).
-    double range = 5.0;
+    /// A sentence said farther from the robot is not heard.
+    Length range{ 5.0 };
 };
 
 // ****************************************************************************
@@ -53,7 +54,7 @@ struct MicrophoneDesc
 /// with @ref getHeard.
 ///
 /// @code
-/// auto const* ear = robot.getSensors().first<robotik::Microphone>();
+/// auto const* ear = robot.getSensors().findFirst<robotik::Microphone>();
 /// for (robotik::Microphone::Heard const& sentence : ear->getHeard())
 ///     if (sentence.id == "question")
 ///         answer(sentence.speaker);
@@ -81,15 +82,18 @@ public:
         std::string to;
     };
 
+    // -------------------------------------------------------------------------
     /// @param p_name Sensor name, also its resource name.
     /// @param p_config How far it hears.
+    // -------------------------------------------------------------------------
     Microphone(std::string p_name, MicrophoneDesc p_config)
         : Sensor(std::move(p_name), 0.0), m_config(p_config)
     {
     }
 
     // -------------------------------------------------------------------------
-    /// Adds a sentence heard (the mission calls it; see the file comment).
+    /// Adds a sentence heard. The mission calls it at each step, a skill
+    /// cannot (see the file comment).
     /// @param p_sentence The sentence.
     // -------------------------------------------------------------------------
     void hear(Heard p_sentence)
@@ -100,7 +104,8 @@ public:
     // -------------------------------------------------------------------------
     /// @param p_speaker Who said it.
     /// @param p_id Id of the sentence.
-    /// @return True when the microphone heard this sentence of this speaker.
+    /// @return True when the microphone heard this sentence of this speaker
+    ///   since the reset: what @c (heard speaker id) reads.
     // -------------------------------------------------------------------------
     [[nodiscard]] bool hasHeard(std::string_view p_speaker,
                                 std::string_view p_id) const
@@ -116,7 +121,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Every sentence heard since the reset, in order.
+    /// @return Every sentence heard since the reset, in the order said: a
+    ///   skill reads the words and the speaker from it.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::span<Heard const> getHeard() const
     {
@@ -124,7 +130,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return How far it hears.
+    /// @return The configuration given at construction (how far it hears).
     // -------------------------------------------------------------------------
     [[nodiscard]] MicrophoneDesc const& getConfig() const
     {
@@ -133,7 +139,7 @@ public:
 
 protected:
 
-    /// Nothing to sample from the robot: the mission writes what is heard.
+    /// Samples nothing from the robot: the mission writes what is heard.
     bool sample(RobotRuntime const& /*p_robot*/, Seconds /*p_now*/) override
     {
         return false;

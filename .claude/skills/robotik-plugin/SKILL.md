@@ -103,6 +103,17 @@ canvas (`text`, `textColored`, `button`, `checkbox`,
   handles, never a bare `double` for a quantity; write values with
   `using namespace robotik::literals;` (`0.01_m`, `2.0_s`).
 - Names: `getX`/`setX`/`isX`/`hasX`/`countX`, actions are verbs (AGENTS.md).
+- `friend` declarations go at the top of the class body, before `public:`,
+  never after a `private:`; one `//` line says why:
+  ```cpp
+  class VacuumGripper final: public Actuator
+  {
+      // The runtime writes the measured vacuum (RobotRuntime::measureHolding).
+      friend class RobotRuntime;
+
+  public:
+      ...
+  ```
 - Must run headless (no view, no camera image → `perception: { blind: truth }`).
 - `host.clock: plugin` (or `clock: plugin` on one scenario entry) → `update(dt)` must advance the simulation itself.
 - Models are asset ids (`robotik.robots.robot_6axis`), never paths; a

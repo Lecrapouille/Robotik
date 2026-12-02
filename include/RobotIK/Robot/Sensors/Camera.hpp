@@ -8,18 +8,18 @@
 /// @file Camera.hpp
 /// Robot camera sensor, its frames and the source that fills them.
 ///
-/// RobotIK owns the camera concept; it does not render nor grab images. A
-/// @ref robotik::FrameSource does: the simulator renders with Compages, a demo
-///     grabs a
-/// USB camera, a test synthesizes pixels. Consumers only see @ref
-/// robotik::CameraFrame (CPU images), never OpenGL, OpenCV or a driver.
+/// RobotIK owns the idea of a camera; it does not render nor grab images. A
+/// @ref robotik::FrameSource does: the simulator renders with Compages, a
+/// demo grabs a USB camera, a test makes pixels. The code that reads the
+/// images sees only @ref robotik::CameraFrame (images in memory), never
+/// OpenGL, OpenCV or a driver.
 ///
 /// Optical frame convention (OpenCV, AprilTag, ROS): @c +Z looks forward,
 /// @c +X goes right in the image and @c +Y goes down.
 ///
 /// @par Contract
-/// - Promises: @c frames is emitted once per captured frame; nothing is emitted
-///   when no @ref robotik::FrameSource is connected (headless).
+/// - Promises: @c frames is emitted once per captured frame; nothing is
+///   emitted when no @ref robotik::FrameSource is connected (headless).
 /// - Expects: the source fills the image in the size of the intrinsics.
 #pragma once
 
@@ -40,12 +40,15 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// Pinhole model: image size, focal lengths and principal point (px).
+/// How the camera turns a point in front of it into a pixel (pinhole
+/// model): the size of the image, the focal lengths and the pixel where the
+/// optical axis meets the image (principal point). All in pixels.
 ///
 /// @code
 /// auto const k = robotik::CameraIntrinsics::fromFov(640, 480, Radians(1.0));
-/// robotik::Vector3 const ray = k.ray(320.0, 240.0);       // straight ahead:
-/// +Z if (auto const px = k.project(robotik::Vector3(0.1, 0.0, 1.0)))
+/// // The middle pixel looks straight ahead: +Z.
+/// robotik::Vector3 const ray = k.getRay(320.0, 240.0);
+/// if (auto const px = k.project(robotik::Vector3(0.1, 0.0, 1.0)))
 ///     std::cout << (*px)[0] << ", " << (*px)[1] << '\n';
 /// @endcode
 // ****************************************************************************
@@ -59,7 +62,8 @@ struct CameraIntrinsics
     double cy = 120.0;          ///< Principal point, row (px).
 
     // -------------------------------------------------------------------------
-    /// Builds square pixels with a centered principal point.
+    /// Builds the intrinsics of a simple camera: square pixels, optical axis
+    /// in the middle of the image.
     /// @param p_width Image width (px).
     /// @param p_height Image height (px).
     /// @param p_fov Vertical field of view.
@@ -68,34 +72,38 @@ struct CameraIntrinsics
     [[nodiscard]] static CameraIntrinsics
     fromFov(std::uint32_t p_width, std::uint32_t p_height, Radians p_fov);
 
-    /// @return The vertical field of view.
-    [[nodiscard]] Radians fov() const;
-
     // -------------------------------------------------------------------------
-    /// @param p_u Column (px).
-    /// @param p_v Row (px).
-    /// @return Unit ray through the pixel, in the optical frame.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Vector3 ray(double p_u, double p_v) const;
-
-    // -------------------------------------------------------------------------
+    /// Finds the pixel where a point is seen.
     /// @param p_point Point in the optical frame (m).
     /// @return Its pixel (column, row), or nothing when it is behind the
     ///   camera.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<std::array<double, 2>>
     project(Vector3 const& p_point) const;
+
+    // -------------------------------------------------------------------------
+    /// @param p_u Column (px).
+    /// @param p_v Row (px).
+    /// @return The direction seen through the pixel, a unit vector in the
+    ///   optical frame: cast it to find what the pixel shows.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Vector3 getRay(double p_u, double p_v) const;
+
+    // -------------------------------------------------------------------------
+    /// @return The vertical angle that the image covers (field of view).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Radians getFov() const;
 };
 
 // ****************************************************************************
 /// One capture: images plus where and when they were taken.
 ///
 /// @code
-/// robotik::CameraFrame const& f = camera.frame();
-/// if (f.valid && !f.depth.empty())
+/// robotik::CameraFrame const& f = camera.getFrame();
+/// if (f.valid && !f.depth.isEmpty())
 /// {
 ///     std::uint32_t const middle = f.intrinsics.height / 2;
-///     float const z = f.depth.row<float>(middle)[f.intrinsics.width / 2];
+///     float const z = f.depth.getRow<float>(middle)[f.intrinsics.width / 2];
 /// }
 /// @endcode
 // ****************************************************************************
@@ -114,18 +122,19 @@ struct CameraFrame: Measurement
 class Camera;
 
 // ****************************************************************************
-/// Fills a @ref CameraFrame — renderer, driver or synthetic generator.
+/// Fills a @ref CameraFrame: a renderer, a camera driver, or a test that
+/// makes pixels. The camera asks its source at each of its samples.
 ///
 /// @code
 /// class GrayTest final : public robotik::FrameSource
 /// {
 /// public:
-///     bool capture(robotik::Camera const&, robotik::CameraFrame& p_frame)
-///     override
+///     bool capture(robotik::Camera const&,
+///                  robotik::CameraFrame& p_frame) override
 ///     {
 ///         auto const& k = p_frame.intrinsics;
 ///         p_frame.rgb.resize(k.width, k.height, robotik::PixelFormat::RGB8);
-///         std::ranges::fill(p_frame.rgb.bytes(), std::uint8_t(128));
+///         std::ranges::fill(p_frame.rgb.getBytes(), std::uint8_t(128));
 ///         return true;
 ///     }
 /// };
@@ -152,8 +161,10 @@ public:
 /// @code
 /// robotik::CameraDesc config;
 /// config.parent = "link6";
-/// config.intrinsics = robotik::CameraIntrinsics::fromFov(320, 240,
-/// Radians(0.9)); config.frequency = 15.0; config.depth = true;
+/// config.intrinsics =
+///     robotik::CameraIntrinsics::fromFov(320, 240, Radians(0.9));
+/// config.frequency = 15.0;
+/// config.depth = true;
 /// @endcode
 // ****************************************************************************
 struct CameraDesc
@@ -182,7 +193,7 @@ struct CameraDesc
 /// @code
 /// auto& camera = runtime.addSensor<robotik::Camera>(
 ///     "wrist_camera", robotik::CameraDesc{ .parent = "link6" });
-/// camera.source(&renderer_camera);
+/// camera.setSource(&renderer_camera);
 /// camera.onFrame([&](robotik::CameraFrame const& p_frame) {
 ///     pipeline.process(p_frame);
 /// });
@@ -217,60 +228,73 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Last captured frame (empty images before the first capture).
+    /// Marks the current frame invalid: the resource of the camera failed.
     // -------------------------------------------------------------------------
-    [[nodiscard]] CameraFrame const& frame() const
-    {
-        return m_frame;
-    }
-
-    /// Marks the current frame invalid (the sensor resource failed).
     void invalidate() override
     {
         m_frame.valid = false;
     }
 
     // -------------------------------------------------------------------------
-    /// Reseeds the noise generator (episode reset).
-    /// @param p_seed Same seed, same noise.
+    /// @return The last captured frame, for code that reads it when it needs
+    ///   it instead of waiting for @ref frames. Empty images before the
+    ///   first capture.
     // -------------------------------------------------------------------------
-    void seed(Seed p_seed)
+    [[nodiscard]] CameraFrame const& getFrame() const
+    {
+        return m_frame;
+    }
+
+    // -------------------------------------------------------------------------
+    /// Restarts the noise generator (a new run): the same seed gives the
+    /// same noise.
+    /// @param p_seed Seed of the noise.
+    // -------------------------------------------------------------------------
+    void setSeed(Seed p_seed)
     {
         m_random = Random(p_seed);
     }
 
     // -------------------------------------------------------------------------
-    /// Moves the camera on its link (scenario logic / calibration).
+    /// Moves the camera on its link (a scenario logic, a calibration). The
+    /// next sample sees from there.
     /// @param p_mount Optical frame in the parent link.
     // -------------------------------------------------------------------------
-    void mount(Pose const& p_mount)
+    void setMount(Pose const& p_mount)
     {
         m_config.mount = p_mount;
     }
 
     // -------------------------------------------------------------------------
-    /// Connects the image source.
+    /// Connects what gives the images. Headless, there is none and the
+    /// camera captures nothing.
     /// @param p_source Source, not owned; null disconnects.
     // -------------------------------------------------------------------------
-    void source(FrameSource* p_source)
+    void setSource(FrameSource* p_source)
     {
         m_source = p_source;
     }
 
-    /// @return The image source, or null.
-    [[nodiscard]] FrameSource* source() const
+    // -------------------------------------------------------------------------
+    /// @return What gives the images, or null (headless).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] FrameSource* getSource() const
     {
         return m_source;
     }
 
-    /// @return The configuration.
-    [[nodiscard]] CameraDesc const& config() const
+    // -------------------------------------------------------------------------
+    /// @return The mount, intrinsics, rate, depth and noise of the camera.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] CameraDesc const& getConfig() const
     {
         return m_config;
     }
 
-    /// @return The image geometry.
-    [[nodiscard]] CameraIntrinsics const& intrinsics() const
+    // -------------------------------------------------------------------------
+    /// @return The image geometry, to turn a pixel into a direction.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] CameraIntrinsics const& getIntrinsics() const
     {
         return m_config.intrinsics;
     }

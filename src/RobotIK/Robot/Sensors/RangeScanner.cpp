@@ -68,7 +68,7 @@ RangeScanner::RangeScanner(std::string p_name, RangeScannerDesc p_config)
     m_config.noise.min = std::max(m_config.noise.min, 0.0);
     m_config.noise.max =
         std::min(m_config.noise.max, m_config.max_range.value());
-    m_scans.latency(m_config.latency);
+    m_scans.setLatency(m_config.latency);
 }
 
 void RangeScanner::restart()
@@ -85,7 +85,7 @@ void RangeScanner::deliver(Seconds p_now)
     }
     if (compages::world::Entity holder = m_holder)
     {
-        holder.set(m_scans.current());
+        holder.set(m_scans.getCurrent());
     }
 }
 
@@ -158,8 +158,8 @@ bool RangeScanner::sample(RobotRuntime const& p_robot, Seconds p_now)
     scan.increment = Radians(increment);
     scan.max_range = m_config.max_range;
     scan.stamp = p_now;
-    scan.frame = name();
-    scan.sequence = samples() + 1U;
+    scan.frame = getName();
+    scan.sequence = countSamples() + 1U;
     scan.valid = true;
     m_scans.push(p_now, std::move(scan));
     return true;

@@ -39,4 +39,4 @@ p_mission.perception().add<RedBlobDetector>();
 
 `WorldObject`: `name`, `position`, `size`, `confidence`, `seen` (time), `observations`, `observed()`, `top()`.
 
-Other sensors (`RobotIK/Robot/Sensors/`): `Imu`, `RangeScanner`, `ForceTorqueSensor`. All derive from `Sensor` (`name()`, `frequency()`, `samples()`, `stamp()`), and their readings derive from `Measurement` (time stamp, frame, sequence, validity). A skill reads them through `Robot::getSensors()`, read only; the runtime adds them (`RobotRuntime::addSensor`) and sets their image source and noise seed.
+Other sensors (`RobotIK/Robot/Sensors/`): `Imu`, `RangeScanner`, `ForceTorqueSensor`. All derive from `Sensor` (`getName()`, `getFrequency()`, `countSamples()`, `getStamp()`), and their readings derive from `Measurement` (time stamp, frame, sequence, validity). A skill reads them through `Robot::getSensors()`, read only; the runtime adds them (`RobotRuntime::addSensor`) and sets their image source and noise seed.

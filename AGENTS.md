@@ -129,7 +129,7 @@ sources. At run time the hosts find the built packages with
   and `JointSet` knows no entity (checked in
   `tests/Robot/TestSkillAccess.cpp`). `Autonomy/` is compiled without
   `RobotRuntime.hpp`. A vacuum cup measures
-  `holding()`; what it holds is the `label` the grasp skill wrote (the
+  `isHolding()`; what it holds is the `label` the grasp skill wrote (the
   entity is truth: `RoboticCell::held`). What is measured is written by
   the runtime only (`measureJoint`, `measureHolding`, `measureBase`,
   faults, `addSensor`, `addActuator`).
@@ -269,9 +269,12 @@ instead of marking it ✅.
   `hasX()` answer a bool, `countX()` gives a number of items; an action is
   a verb (`record`, `play`, `jogTool`). One name is one meaning: no getter
   and setter overloads with the same name. A data type used by one class
-  only is nested in it (`CartesianTrajectory::Path`). The older headers still
-  use bare names (`JointSet::position()`, `Sensor::name()`): ROADMAP.md lists the migration;
-  new and changed code follows the rule.
+  only is nested in it (`CartesianTrajectory::Path`). The headers above
+  `Robot/` still use bare names (`RoboticCell::seed()`,
+  `SkillScheduler::name()`): ROADMAP.md lists the migration; new and
+  changed code follows the rule.
+- `friend` declarations go first in the class body, before `public:`, with
+  no `private:` above them and a `//` comment that says why.
 - Order of the public part of a class: types, constants and constructors
   first, then the methods from the most used to the least used (the main
   actions, then the rare ones), then the getters and setters last.

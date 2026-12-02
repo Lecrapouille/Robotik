@@ -26,9 +26,9 @@ void PainterLogic::setup(robotik::Mission& p_mission,
     robotik::ResourceManager const& resources = p_mission.cell().robot().getResources();
     robotik::ActuatorSet const& actuators = p_mission.cell().robot().getActuators();
     std::vector<robotik::ResourceRequirement> arm;
-    if (auto const* group = actuators.first<robotik::JointGroup>())
+    if (auto const* group = actuators.findFirst<robotik::JointGroup>())
     {
-        arm.push_back(resources.require(group->name()));
+        arm.push_back(resources.require(group->getName()));
     }
     auto describe = [&](std::string p_name)
     {
@@ -65,9 +65,9 @@ void PainterLogic::setup(robotik::Mission& p_mission,
     if (gains.isMap())
     {
         robotik::JointSet& joints = p_mission.cell().robot().getJoints();
-        for (robotik::JointId id = 0; id < joints.size(); ++id)
+        for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
         {
-            robotik::JointGains& gain = joints.gains(id);
+            robotik::JointGains& gain = joints.getGains(id);
             gain.kp = robotik::require(gains.number("kp", gain.kp));
             gain.kd = robotik::require(gains.number("kd", gain.kd));
             gain.speed_ratio =
@@ -90,7 +90,8 @@ void PainterLogic::setup(robotik::Mission& p_mission,
             throw std::runtime_error(
                 "The painter world needs a 'canvas' entity");
         }
-        p_view->openCanvas(canvas, 0.40, 0.50);
+        p_view->openCanvas(
+            canvas, robotik::Length(0.40), robotik::Length(0.50));
     }
 }
 
@@ -188,5 +189,6 @@ void PainterLogic::simulate(robotik::RoboticCell& p_cell,
     float green = 0.0F;
     float blue = 0.0F;
     painter::colorRgb(m_stroke.color, red, green, blue);
-    m_view->ink(local.y, local.z, red, green, blue);
+    m_view->ink(
+        robotik::Length(local.y), robotik::Length(local.z), red, green, blue);
 }

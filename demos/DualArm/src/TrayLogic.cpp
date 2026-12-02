@@ -89,10 +89,10 @@ void TrayLogic::setup(robotik::Mission& p_mission,
     {
         robotik::Robot& robot = runtime->robot();
         robotik::JointSet& joints = robot.getJoints();
-        for (robotik::JointId id = 0; id < joints.size(); ++id)
+        for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
         {
-            joints.gains(id).kp = STIFF_KP;
-            joints.gains(id).kd = STIFF_KD;
+            joints.getGains(id).kp = STIFF_KP;
+            joints.getGains(id).kd = STIFF_KD;
         }
         if (cupOf(robot) != nullptr)
         {
@@ -111,12 +111,13 @@ void TrayLogic::addCarrierSkills(robotik::Mission& p_mission,
 {
     robotik::ResourceManager const& resources = p_robot.getResources();
     std::vector<robotik::ResourceRequirement> arm;
-    if (auto const* group = p_robot.getActuators().first<robotik::JointGroup>())
+    if (auto const* group =
+            p_robot.getActuators().findFirst<robotik::JointGroup>())
     {
-        arm.push_back(resources.require(group->name()));
+        arm.push_back(resources.require(group->getName()));
     }
     std::vector<robotik::ResourceRequirement> const cup = { resources.require(
-        cupOf(p_robot)->name()) };
+        cupOf(p_robot)->getName()) };
 
     // The cup points up: it slides under the tray between the rails, at the
     // height it waits at, then rises to its bottom face.
@@ -160,9 +161,10 @@ void TrayLogic::addDrillSkills(robotik::Mission& p_mission,
                                robotik::Robot const& p_robot)
 {
     std::vector<robotik::ResourceRequirement> arm;
-    if (auto const* group = p_robot.getActuators().first<robotik::JointGroup>())
+    if (auto const* group =
+            p_robot.getActuators().findFirst<robotik::JointGroup>())
     {
-        arm.push_back(p_robot.getResources().require(group->name()));
+        arm.push_back(p_robot.getResources().require(group->getName()));
     }
     // The path is a trajectory of the scenario, drawn in the frame of the tray.
     auto const& trajectories = p_mission.getSpec().trajectories;
@@ -234,7 +236,8 @@ void TrayLogic::addPlanning(robotik::Mission& p_mission)
                        // The vacuum, not the label: an arm without a cup
                        // holds nothing.
                        robotik::VacuumGripper const* cup = cupOf(*arm);
-                       return robotik::truth(cup == nullptr || !cup->holding());
+                       return robotik::truth(cup == nullptr ||
+                                             !cup->isHolding());
                    });
     domain.observe(
         "holding",

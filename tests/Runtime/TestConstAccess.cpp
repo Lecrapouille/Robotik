@@ -29,9 +29,10 @@ static_assert(
 static_assert(CONST_RESULT<decltype(std::declval<Actuators const&>()
                                         .find<robotik::VacuumGripper>("cup"))>);
 static_assert(CONST_RESULT<decltype(std::declval<Actuators const&>()
-                                        .first<robotik::VacuumGripper>())>);
-static_assert(!CONST_RESULT<decltype(std::declval<Actuators&>()
-                                         .first<robotik::VacuumGripper>())>);
+                                        .findFirst<robotik::VacuumGripper>())>);
+static_assert(
+    !CONST_RESULT<decltype(std::declval<Actuators&>()
+                               .findFirst<robotik::VacuumGripper>())>);
 static_assert(CONST_RESULT<
               decltype(std::declval<robotik::Mission const&>().planner())>);
 static_assert(CONST_RESULT<
@@ -65,7 +66,7 @@ template <typename R>
 concept WritesMeasures =
     requires(R& p_robot) { p_robot.getJoints().measure(0, 0.0, 0.0); } ||
     requires(R& p_robot) { p_robot.getJoints().place(0, 0.0); } ||
-    requires(R& p_robot) { p_robot.getJoints().home(0, 0.0); } ||
+    requires(R& p_robot) { p_robot.getJoints().setHome(0, 0.0); } ||
     requires(R& p_robot) { p_robot.getResources().fail("arm"); } ||
     requires(R& p_robot) { p_robot.getResources().restoreAll(); } ||
     requires(R& p_robot) {

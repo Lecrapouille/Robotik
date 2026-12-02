@@ -67,7 +67,7 @@ for (int i = 0; i < 400; ++i)
 {
     arm.runtime().step(robotik::Seconds(0.01));
 }
-EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
+EXPECT_NEAR(joints.getPosition(joint).value(), 0.3, 0.02);
 ```
 
 `requireRevolute` finds the joint `joint2` in the model and returns a handle. Keep the handle: the next calls use it without a search by name. If the name is wrong, `requireRevolute` throws, because a name written in the code is a mistake of the programmer.
@@ -92,7 +92,7 @@ for (int i = 0; i < 300; ++i)
     opened.step(0.01_s);
 }
 // The physics moved the arm and dropped the cube; no skill ran.
-EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
+EXPECT_NEAR(joints.getPosition(joint).value(), 0.3, 0.02);
 EXPECT_LT(cell.requirePose("cube").position.z, 0.1);
 ```
 

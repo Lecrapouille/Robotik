@@ -94,7 +94,7 @@ static std::string detailOf(App const& p_app, std::string const& p_name)
     for (robotik::ResourceRequirement const& need : description.resources)
     {
         text += (&need == &description.resources.front() ? "  " : " ") +
-                mission.cell().robot().getResources().name(need.id);
+                mission.cell().robot().getResources().getName(need.id);
     }
     return text;
 }
@@ -592,7 +592,7 @@ static void skillCells(App& p_app, robotik::SkillId p_id)
     std::string needs;
     for (robotik::ResourceRequirement const& need : description.resources)
     {
-        needs += (needs.empty() ? "" : " ") + resources.name(need.id);
+        needs += (needs.empty() ? "" : " ") + resources.getName(need.id);
     }
     ImGui::TextDisabled("%s", needs.c_str());
     ImGui::TableNextColumn();

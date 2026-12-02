@@ -98,7 +98,7 @@ ConditionVocabulary beliefVocabulary(RobotContext const& p_context,
           [context](Arguments const& p_args) -> std::optional<double>
           {
               SensorSet const& sensors = context->robot.getSensors();
-              for (std::size_t i = 0; i < sensors.size(); ++i)
+              for (std::size_t i = 0; i < sensors.countDevices(); ++i)
               {
                   auto const* ear =
                       dynamic_cast<Microphone const*>(&sensors[i]);

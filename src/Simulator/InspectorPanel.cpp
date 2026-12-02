@@ -172,17 +172,17 @@ static char const* resourceState(robotik::ResourceManager const& p_resources,
                                  robotik::ResourceId p_id,
                                  ImVec4& p_color)
 {
-    if (!p_resources.available(p_id))
+    if (!p_resources.isAvailable(p_id))
     {
         p_color = RED;
         return "FAULT";
     }
-    if (p_resources.owner(p_id) != robotik::NO_OWNER)
+    if (p_resources.getOwner(p_id) != robotik::NO_OWNER)
     {
         p_color = ORANGE;
         return "held";
     }
-    if (p_resources.users(p_id) > 0U)
+    if (p_resources.countUsers(p_id) > 0U)
     {
         p_color = BLUE;
         return "shared";
@@ -198,7 +198,7 @@ holders(robotik::SkillScheduler const& p_skills,
         robotik::ResourceId p_id)
 {
     std::vector<robotik::SkillId> found;
-    robotik::OwnerId const owner = p_resources.owner(p_id);
+    robotik::OwnerId const owner = p_resources.getOwner(p_id);
     for (robotik::SkillId id = 0; id < p_skills.size(); ++id)
     {
         if (p_skills.state(id) != robotik::SkillState::Running)
@@ -311,7 +311,8 @@ static void skillView(App& p_app, robotik::SkillId p_id)
             ImGui::PushID(static_cast<int>(need.id));
             factName(&need == &description.resources.front() ? "Resources"
                                                              : "");
-            itemLink(p_app, SelectionKind::Resource, resources.name(need.id));
+            itemLink(
+                p_app, SelectionKind::Resource, resources.getName(need.id));
             ImGui::SameLine();
             ImGui::TextDisabled(need.access == robotik::Access::Shared
                                     ? "shared,"
@@ -323,7 +324,7 @@ static void skillView(App& p_app, robotik::SkillId p_id)
                 holders(skills, resources, need.id);
             bool const other = std::ranges::any_of(
                 held, [p_id](robotik::SkillId p_h) { return p_h != p_id; });
-            if (!resources.available(need.id) || !other)
+            if (!resources.isAvailable(need.id) || !other)
             {
                 ImGui::TextColored(color, "%s", word);
             }
@@ -409,7 +410,7 @@ static void skillView(App& p_app, robotik::SkillId p_id)
             {
                 ImGui::Text("%s: %s",
                             robotik::toString(run.reason),
-                            resources.name(run.blocker).c_str());
+                            resources.getName(run.blocker).c_str());
             }
             else
             {
@@ -450,7 +451,7 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
 
     ImVec4 color;
     char const* word = resourceState(resources, p_id, color);
-    header(p_app, "RESOURCE", resources.name(p_id), word, color);
+    header(p_app, "RESOURCE", resources.getName(p_id), word, color);
 
     std::vector<robotik::SkillId> const held = holders(skills, resources, p_id);
     std::vector<robotik::SkillId> waiting;
@@ -473,9 +474,9 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
         }
     }
     bool const outside =
-        held.empty() && (resources.owner(p_id) != robotik::NO_OWNER ||
-                         resources.users(p_id) > 0U);
-    if (!resources.available(p_id))
+        held.empty() && (resources.getOwner(p_id) != robotik::NO_OWNER ||
+                         resources.countUsers(p_id) > 0U);
+    if (!resources.isAvailable(p_id))
     {
         sentence(RED,
                  "In fault: the skills that need it wait or fail until it "
@@ -595,36 +596,38 @@ static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
         ImGui::TableSetupColumn("##joint", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableSetupColumn("##range", ImGuiTableColumnFlags_WidthStretch);
-        for (robotik::JointId id = 0; id < joints.size(); ++id)
+        for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
         {
             bool const linear = joints.isPrismatic(id);
             double lower = 0.0;
             double upper = 0.0;
             if (linear)
             {
-                auto const limits = joints.limits(joints.requirePrismatic(id));
+                auto const limits =
+                    joints.getLimits(joints.requirePrismatic(id));
                 lower = limits.lower.value();
                 upper = limits.upper.value();
             }
             else
             {
-                auto const limits = joints.limits(joints.requireRevolute(id));
+                auto const limits =
+                    joints.getLimits(joints.requireRevolute(id));
                 lower = limits.lower.value();
                 upper = limits.upper.value();
             }
-            double const position = joints.position(id);
+            double const position = joints.getPosition(id);
             if (!std::isfinite(lower) || !std::isfinite(upper))
             {
                 lower = position - std::numbers::pi;
                 upper = position + std::numbers::pi;
             }
             bool const commanded =
-                joints.mode(id) == robotik::JointMode::Position;
+                joints.getMode(id) == robotik::JointMode::Position;
             ImGui::PushID(static_cast<int>(id));
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(joints.name(id).c_str());
+            ImGui::TextUnformatted(joints.getName(id).c_str());
             ImGui::TableNextColumn();
             ImGui::Text(linear ? "%.3f m" : "%.1f°",
                         linear ? position
@@ -633,11 +636,11 @@ static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
             rangeBar(position,
                      lower,
                      upper,
-                     commanded ? joints.target(id) : position,
+                     commanded ? joints.getTarget(id) : position,
                      commanded,
                      "",
-                     joints.mode(id) == robotik::JointMode::Disabled ? RED
-                                                                     : BLUE);
+                     joints.getMode(id) == robotik::JointMode::Disabled ? RED
+                                                                        : BLUE);
             ImGui::PopID();
         }
         endTable();
@@ -850,9 +853,9 @@ static void overview(App& p_app)
     }
     factName("In fault");
     bool fault = false;
-    for (robotik::ResourceId id = 0; id < resources.size(); ++id)
+    for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
     {
-        if (resources.available(id))
+        if (resources.isAvailable(id))
         {
             continue;
         }
@@ -862,7 +865,7 @@ static void overview(App& p_app)
         }
         fault = true;
         ImGui::PushStyleColor(ImGuiCol_TextLink, RED);
-        itemLink(p_app, SelectionKind::Resource, resources.name(id));
+        itemLink(p_app, SelectionKind::Resource, resources.getName(id));
         ImGui::PopStyleColor();
     }
     if (!fault)

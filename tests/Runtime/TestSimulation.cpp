@@ -218,7 +218,7 @@ TEST(Simulation, SurvivesACameraFailure)
     Outcome const outcome = run(simulation, robotik::Seed{ 7 });
     EXPECT_TRUE(outcome.passed);
     EXPECT_FALSE(
-        simulation.cell().robot().getResources().available("wrist_camera"));
+        simulation.cell().robot().getResources().isAvailable("wrist_camera"));
 }
 
 TEST(Simulation, FailedAssertionDoesNotStopTheRun)

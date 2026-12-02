@@ -42,7 +42,8 @@ void ReachLogic::act(robotik::RobotContext& p_context,
 {
     robotik::Robot& robot = p_context.robot;
     robotik::JointSet& joints = robot.getJoints();
-    for (robotik::JointId id = 0; id < joints.size() && id < m_solution.size();
+    for (robotik::JointId id = 0;
+         id < joints.countJoints() && id < m_solution.size();
          ++id)
     {
         joints.moveTo(id, m_solution[id]);

@@ -1075,7 +1075,7 @@ std::string PlanExecutor::stepFailure(RobotContext const& p_context) const
         if (ResourceId const blocker = m_skills.blocker(id);
             blocker != NO_RESOURCE)
         {
-            text += ": " + p_context.robot.getResources().name(blocker);
+            text += ": " + p_context.robot.getResources().getName(blocker);
         }
         return text + ")";
     }

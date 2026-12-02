@@ -127,14 +127,14 @@ void ConveyorLogic::addArmSkills(robotik::Mission& p_mission,
     robotik::ResourceManager const& resources = p_robot.getResources();
     robotik::ActuatorSet const& actuators = p_robot.getActuators();
     std::vector<robotik::ResourceRequirement> arm;
-    if (auto const* group = actuators.first<robotik::JointGroup>())
+    if (auto const* group = actuators.findFirst<robotik::JointGroup>())
     {
-        arm.push_back(resources.require(group->name()));
+        arm.push_back(resources.require(group->getName()));
     }
     std::vector<robotik::ResourceRequirement> cup;
-    if (auto const* vacuum = actuators.first<robotik::VacuumGripper>())
+    if (auto const* vacuum = actuators.findFirst<robotik::VacuumGripper>())
     {
-        cup.push_back(resources.require(vacuum->name()));
+        cup.push_back(resources.require(vacuum->getName()));
     }
 
     // "left.Hover(p1)": one family per robot, named after its id.
@@ -239,7 +239,8 @@ void ConveyorLogic::addPlanning(robotik::Mission& p_mission)
                        // The vacuum, not the label: an arm without a cup
                        // holds nothing.
                        robotik::VacuumGripper const* cup = cupOf(*arm);
-                       return robotik::truth(cup == nullptr || !cup->holding());
+                       return robotik::truth(cup == nullptr ||
+                                             !cup->isHolding());
                    });
     domain.observe(
         "holding",

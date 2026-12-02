@@ -35,12 +35,12 @@ holdersOf(robotik::SkillScheduler const& p_skills,
           robotik::ResourceId p_id)
 {
     std::vector<std::string> names;
-    if (p_resources.owner(p_id) != robotik::NO_OWNER)
+    if (p_resources.getOwner(p_id) != robotik::NO_OWNER)
     {
-        names.push_back(skillOwnerName(p_skills, p_resources.owner(p_id)));
+        names.push_back(skillOwnerName(p_skills, p_resources.getOwner(p_id)));
         return names;
     }
-    std::uint16_t const shared = p_resources.users(p_id);
+    std::uint16_t const shared = p_resources.countUsers(p_id);
     if (shared == 0U)
     {
         return names;
@@ -109,20 +109,20 @@ static std::string joined(std::vector<std::string> const& p_names,
 static char const* accessOf(robotik::ResourceManager const& p_resources,
                             robotik::ResourceId p_id)
 {
-    return !p_resources.available(p_id)                   ? "in fault"
-           : p_resources.owner(p_id) != robotik::NO_OWNER ? "exclusive"
-           : p_resources.users(p_id) > 0U                 ? "shared"
-                                                          : "free";
+    return !p_resources.isAvailable(p_id)                    ? "in fault"
+           : p_resources.getOwner(p_id) != robotik::NO_OWNER ? "exclusive"
+           : p_resources.countUsers(p_id) > 0U               ? "shared"
+                                                             : "free";
 }
 
 /// Color of a resource from its fault and its leases.
 static ImVec4 colorOf(robotik::ResourceManager const& p_resources,
                       robotik::ResourceId p_id)
 {
-    return !p_resources.available(p_id)                   ? RED
-           : p_resources.owner(p_id) != robotik::NO_OWNER ? ORANGE
-           : p_resources.users(p_id) > 0U                 ? BLUE
-                                                          : GREY;
+    return !p_resources.isAvailable(p_id)                    ? RED
+           : p_resources.getOwner(p_id) != robotik::NO_OWNER ? ORANGE
+           : p_resources.countUsers(p_id) > 0U               ? BLUE
+                                                             : GREY;
 }
 
 /// Restores the resources whose timed fault is over.
@@ -159,7 +159,7 @@ static void resourceTable(App& p_app)
     robotik::SkillScheduler const& skills = simulation.mission().skills();
     std::vector<ManualFault>& manual = p_app.ui.manual_faults;
     std::vector<bool>& picked = p_app.ui.fault_pick;
-    picked.resize(resources.size(), false);
+    picked.resize(resources.countResources(), false);
     double const now = simulation.time().value();
 
     if (beginTable("resource_table",
@@ -178,10 +178,10 @@ static void resourceTable(App& p_app)
                                 ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("##restore", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableHeadersRow();
-        for (robotik::ResourceId id = 0; id < resources.size(); ++id)
+        for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
         {
-            std::string const& name = resources.name(id);
-            bool const available = resources.available(id);
+            std::string const& name = resources.getName(id);
+            bool const available = resources.isAvailable(id);
             auto const by_hand =
                 std::ranges::find_if(manual,
                                      [&](ManualFault const& p_fault)
@@ -253,7 +253,7 @@ static void faultForm(App& p_app)
         simulation.cell().runtime().getResources();
     std::vector<ManualFault>& manual = p_app.ui.manual_faults;
     std::vector<bool>& picked = p_app.ui.fault_pick;
-    picked.resize(resources.size(), false);
+    picked.resize(resources.countResources(), false);
     double const now = simulation.time().value();
 
     // Actions on the ticked resources.
@@ -283,17 +283,18 @@ static void faultForm(App& p_app)
     if (ImGui::Button(apply))
     {
         double const duration = static_cast<double>(p_app.ui.fault_duration);
-        for (robotik::ResourceId id = 0; id < resources.size(); ++id)
+        for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
         {
             if (!picked[id])
             {
                 continue;
             }
             resources.fail(id);
-            std::erase_if(manual,
-                          [&](ManualFault const& p_fault)
-                          { return p_fault.resource == resources.name(id); });
-            manual.push_back({ resources.name(id),
+            std::erase_if(
+                manual,
+                [&](ManualFault const& p_fault)
+                { return p_fault.resource == resources.getName(id); });
+            manual.push_back({ resources.getName(id),
                                now,
                                duration > 0.0 ? now + duration : 0.0 });
             picked[id] = false;
@@ -303,9 +304,9 @@ static void faultForm(App& p_app)
     ImGui::EndDisabled();
     ImGui::SameLine();
     bool any = false;
-    for (robotik::ResourceId id = 0; id < resources.size(); ++id)
+    for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
     {
-        any = any || !resources.available(id);
+        any = any || !resources.isAvailable(id);
     }
     ImGui::BeginDisabled(!any);
     if (ImGui::Button("Restore all"))

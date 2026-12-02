@@ -38,7 +38,7 @@ namespace robotik
 /// Always check @ref valid first: a failed sensor keeps its last values.
 ///
 /// @code
-/// robotik::ImuReading const& r = imu.reading();
+/// robotik::ImuReading const& r = imu.getReading();
 /// if (r.valid && r.stamp > last_used)
 ///     use(r);
 /// @endcode
@@ -77,7 +77,7 @@ struct Twist
 /// Force and torque applied at the origin of a frame.
 ///
 /// @code
-/// robotik::Wrench const& w = ft.reading().wrench;
+/// robotik::Wrench const& w = ft.getReading().wrench;
 /// bool const contact = robotik::norm(w.force) > 2.0;
 /// @endcode
 // ****************************************************************************
@@ -110,7 +110,7 @@ struct BaseState
 /// One inertial measurement, in the sensor frame.
 ///
 /// @code
-/// robotik::ImuReading const& r = imu.reading();
+/// robotik::ImuReading const& r = imu.getReading();
 /// double const spin = r.angular_velocity.z; // rad/s about the sensor Z
 /// @endcode
 // ****************************************************************************
@@ -154,7 +154,7 @@ struct RangeScanReading: Measurement
 /// Wrench a link receives from its parent link.
 ///
 /// @code
-/// double const fz = ft.reading().wrench.force.z;
+/// double const fz = ft.getReading().wrench.force.z;
 /// @endcode
 // ****************************************************************************
 struct ForceTorqueReading: Measurement

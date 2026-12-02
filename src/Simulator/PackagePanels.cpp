@@ -51,7 +51,7 @@ static bool beginFields(char const* p_id)
 /// The license of a pack: green when somebody wrote it down.
 static void licenseBadge(robotik::AssetPack const& p_pack)
 {
-    if (robotik::licenseVerified(p_pack))
+    if (robotik::isLicenseVerified(p_pack))
     {
         ImGui::TextColored(GREEN, "%s", p_pack.license.c_str());
     }
@@ -212,7 +212,7 @@ static void dependencies(App& p_app, robotik::PluginPackage const& p_package)
 
     if (!p_package.resources.empty())
     {
-        for (robotik::AssetPack const& pack : assets.packs())
+        for (robotik::AssetPack const& pack : assets.getPacks())
         {
             if (inside(p_package.resources, pack.root))
             {
@@ -240,7 +240,7 @@ static void dependencies(App& p_app, robotik::PluginPackage const& p_package)
         ImGui::TableNextColumn();
         std::string why;
         if (robotik::AssetPack const* pack =
-                assets.require(requirement.id, requirement.version, why))
+                assets.findCompatible(requirement.id, requirement.version, why))
         {
             licenseBadge(*pack);
         }
@@ -1066,7 +1066,7 @@ void assetsPanel(App& p_app)
     robotik::AssetResolver const& assets = p_app.plugins.assets();
     robotik::PluginPackage const* package =
         p_app.plugins.catalog().matchScenario(p_app.scenario_path).package;
-    if (assets.packs().empty())
+    if (assets.getPacks().empty())
     {
         emptyState(
             "No asset pack found.\nSet ROBOTIK_DATA or build the project.");
@@ -1076,12 +1076,12 @@ void assetsPanel(App& p_app)
 
     std::size_t models = 0;
     std::size_t unchecked = 0;
-    for (robotik::AssetPack const& pack : assets.packs())
+    for (robotik::AssetPack const& pack : assets.getPacks())
     {
         models += pack.models.size();
-        unchecked += robotik::licenseVerified(pack) ? 0U : 1U;
+        unchecked += robotik::isLicenseVerified(pack) ? 0U : 1U;
     }
-    ImGui::Text("%zu packs, %zu models", assets.packs().size(), models);
+    ImGui::Text("%zu packs, %zu models", assets.getPacks().size(), models);
     if (unchecked > 0U)
     {
         ImGui::SameLine();
@@ -1113,8 +1113,9 @@ void assetsPanel(App& p_app)
         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
         ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
     float const errors_height =
-        assets.errors().empty() ? 0.0F
-                                : ImGui::GetTextLineHeightWithSpacing() * 4.0F;
+        assets.getErrors().empty()
+            ? 0.0F
+            : ImGui::GetTextLineHeightWithSpacing() * 4.0F;
     if (beginTable("packs", 4, flags, ImVec2(0.0F, -errors_height)))
     {
         ImGui::TableSetupScrollFreeze(0, 1);
@@ -1125,7 +1126,7 @@ void assetsPanel(App& p_app)
             "License", ImGuiTableColumnFlags_WidthStretch, 1.2F);
         ImGui::TableSetupColumn("Models", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableHeadersRow();
-        for (robotik::AssetPack const& pack : assets.packs())
+        for (robotik::AssetPack const& pack : assets.getPacks())
         {
             bool const used = usedByRun(p_app, package, pack);
             if (only_used && !used)
@@ -1233,10 +1234,10 @@ void assetsPanel(App& p_app)
         }
         endTable();
     }
-    if (!assets.errors().empty())
+    if (!assets.getErrors().empty())
     {
         ImGui::SeparatorText("Problems");
-        for (std::string const& error : assets.errors())
+        for (std::string const& error : assets.getErrors())
         {
             ImGui::TextColored(RED, "%s", error.c_str());
         }

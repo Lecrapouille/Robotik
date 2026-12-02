@@ -7,9 +7,11 @@ Headers: `RobotIK/Robot/Resources.hpp`, `RobotIK/Mission/Faults.hpp`.
 | `ResourceManager` | Does |
 |-------------------|------|
 | `require(name, Access)` | A `ResourceRequirement` for a `SkillSpec`. `Access::Exclusive` (default) or `Access::Shared` |
-| `find(name)`, `name(id)`, `size()` | Lookup |
-| `available(name or id)` | False while in fault |
+| `acquire(requirements)`, `findConflict(requirements)` | Reserve all or nothing; why not |
 | `fail(name)`, `restore(name)`, `restoreAll()` | Inject / clear a fault by hand |
+| `find(name)`, `getName(id)`, `countResources()` | Lookup |
+| `isAvailable(name or id)` | False while in fault |
+| `getOwner(id)`, `countUsers(id)` | Who holds a resource |
 
 `FaultInjector` applies the `faults:` of the scenario (`at`, `rate`) at each step. You rarely need it directly.
 

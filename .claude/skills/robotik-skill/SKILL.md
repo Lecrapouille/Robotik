@@ -40,7 +40,7 @@ target)` + `goal(pose)` (IK once per goal), `MoveJointSkill(joint, target)`,
 `MoveJointsSkill({{"joint1", 0.5}})`, `HomeSkill(group)`; each takes
 `(…, tolerance = 1e-2, speed = SETTLED_SPEED)`: infinity = pass through.
 Joints: prefer `joints.requireRevolute("j")` / `requirePrismatic` (typed,
-Radians / Length) in a public API; `joints.find("j")` (id, doubles) only inside; `moveTo`, `spin`, `push`, `reached(j, tol[, speed])` (also
+Radians / Length) in a public API; `joints.find("j")` (id, doubles) only inside; `moveTo`, `spin`, `push`, `hasReached(j, tol[, speed])` (also
 |velocity| <= SETTLED_SPEED), `hold()`. Path through waypoints:
 `MoveTCPSkill::speed(inf)` on the inner points (Painter `follow`).
 Writes are checked: commanding a joint/pump whose resource another skill
@@ -50,10 +50,10 @@ resource is writable; a ScenarioLogic that must keep joints takes a lease
 Resumable: a preempted skill (wait = true) starts again from `reset()`:
 reset clears all run state, tick reads joints/beliefs now.
 Example: `doc/tutorials/HelloWorld/src/WaveSkill.cpp`; bigger: `demos/Painter/src/PainterSkills.cpp`.
-Vacuum cup: `holding()` is measured (the vacuum), not what is held. The
-grasp skill writes what it went to take with `cup->label("red_cube")` once
-`holding()` is true; losing the vacuum clears it. Observers read
-`holding()` for "hand empty" and `label()` for "holding X". The entity really
+Vacuum cup: `isHolding()` is measured (the vacuum), not what is held. The
+grasp skill writes what it went to take with `cup->setLabel("red_cube")` once
+`isHolding()` is true; losing the vacuum clears it. Observers read
+`isHolding()` for "hand empty" and `getLabel()` for "holding X". The entity really
 held is truth: `RoboticCell::held(cup)`, for metrics and the simulator only.
 
 ## Register (in ScenarioLogic::setup)

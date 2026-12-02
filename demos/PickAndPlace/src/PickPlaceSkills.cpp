@@ -31,9 +31,10 @@ static constexpr robotik::Length MAX_FINAL_APPROACH_CLEARANCE{ 0.03 };
 static robotik::Length carriedHalfHeight(WorldModel const& p_beliefs,
                                          VacuumGripper const& p_gripper)
 {
-    WorldObject const* held = p_gripper.holding() && !p_gripper.label().empty()
-                                  ? p_beliefs.find(p_gripper.label())
-                                  : nullptr;
+    WorldObject const* held =
+        p_gripper.isHolding() && !p_gripper.getLabel().empty()
+            ? p_beliefs.find(p_gripper.getLabel())
+            : nullptr;
     if (held == nullptr || held->size.z <= 0.0)
     {
         return DEFAULT_CUBE_HALF_HEIGHT;
@@ -74,19 +75,19 @@ tcpHeightOverOpenBox(ecs::Shape const& p_box,
     robotik::Length const half = carriedHalfHeight(p_beliefs, p_gripper);
     robotik::Length const above = clearanceAboveCavity(p_clearance);
     return robotik::Length(inner->floor_z) + half * 2.0 + above +
-           p_gripper.length();
+           p_gripper.getLength();
 }
 
 VacuumGripper* findGripper(Robot& p_robot, std::string const& p_name)
 {
-    return p_name.empty() ? p_robot.getActuators().first<VacuumGripper>()
+    return p_name.empty() ? p_robot.getActuators().findFirst<VacuumGripper>()
                           : p_robot.getActuators().find<VacuumGripper>(p_name);
 }
 
 VacuumGripper const* findGripper(Robot const& p_robot,
                                  std::string const& p_name)
 {
-    return p_name.empty() ? p_robot.getActuators().first<VacuumGripper>()
+    return p_name.empty() ? p_robot.getActuators().findFirst<VacuumGripper>()
                           : p_robot.getActuators().find<VacuumGripper>(p_name);
 }
 
@@ -128,7 +129,7 @@ Status ApproachSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
         Vector3 at = object->position;
         double const yaw = std::atan2(at.y, at.x);
         robotik::Length height =
-            robotik::Length(top(*object)) + m_clearance + gripper->length();
+            robotik::Length(top(*object)) + m_clearance + gripper->getLength();
 
         // If the object is a box, calculate the TCP height above the inner
         // floor.
@@ -152,7 +153,7 @@ Status ApproachSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
         };
 
         // Create the move skill.
-        m_move = MoveTCPSkill(gripper->link(), target);
+        m_move = MoveTCPSkill(gripper->getLink(), target);
         m_planned = true;
     }
 
@@ -185,12 +186,12 @@ Status GraspSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
     }
 
     // Turn on the vacuum.
-    gripper->suction(true);
+    gripper->setSuction(true);
 
     // Success when the vacuum holds: the cup took the object it was sent to.
-    if (gripper->holding())
+    if (gripper->isHolding())
     {
-        gripper->label(m_object);
+        gripper->setLabel(m_object);
         return Status::SUCCESS;
     }
 
@@ -198,7 +199,7 @@ Status GraspSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
     m_waited += p_dt;
     if (m_waited > m_timeout)
     {
-        gripper->suction(false);
+        gripper->setSuction(false);
         return fail("grasp_not_confirmed",
                     "suction holds nothing after " +
                         std::to_string(m_timeout.value()) + " s");
@@ -211,17 +212,17 @@ Status GraspSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
 void GraspSkill::cancel(RobotContext& p_context)
 {
     if (VacuumGripper* gripper = findGripper(p_context.robot, m_gripper);
-        gripper != nullptr && !gripper->holding())
+        gripper != nullptr && !gripper->isHolding())
     {
-        gripper->suction(false);
+        gripper->setSuction(false);
     }
 }
 
 std::string heldObject(Robot const& p_robot, std::string const& p_name)
 {
     VacuumGripper const* gripper = findGripper(p_robot, p_name);
-    return gripper != nullptr && gripper->holding() ? gripper->label()
-                                                    : std::string{};
+    return gripper != nullptr && gripper->isHolding() ? gripper->getLabel()
+                                                      : std::string{};
 }
 
 ReleaseSkill::ReleaseSkill(std::string p_gripper, robotik::Seconds p_timeout)
@@ -239,8 +240,8 @@ Status ReleaseSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
     }
 
     // Turn off the vacuum.
-    gripper->suction(false);
-    if (!gripper->holding())
+    gripper->setSuction(false);
+    if (!gripper->isHolding())
     {
         return Status::SUCCESS;
     }

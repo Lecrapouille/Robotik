@@ -50,7 +50,7 @@ TEST(StandaloneCell, RobotsAndObjectsMoveWithoutAJob)
         opened.step(0.01_s);
     }
     // The physics moved the arm and dropped the cube; no skill ran.
-    EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
+    EXPECT_NEAR(joints.getPosition(joint).value(), 0.3, 0.02);
     EXPECT_LT(cell.requirePose("cube").position.z, 0.1);
     EXPECT_NEAR(cell.time().value(), 3.0, 1e-6);
 }
@@ -110,5 +110,5 @@ TEST(StandaloneRobot, BuildsTheBackendItIsGiven)
     robotik::Revolute const joint = joints.requireRevolute("joint2");
     joints.moveTo(joint, 0.4_rad);
     arm.step(0.01_s);
-    EXPECT_NEAR(joints.position(joint).value(), 0.4, 1e-9);
+    EXPECT_NEAR(joints.getPosition(joint).value(), 0.4, 1e-9);
 }

@@ -58,7 +58,7 @@ void DuckLogic::setup(robotik::Mission& p_mission,
     for (std::size_t i = 0; i < contract.joints.size(); ++i)
     {
         robotik::JointId const id = joints.require(contract.joints[i]);
-        robotik::JointGains& gains = joints.gains(id);
+        robotik::JointGains& gains = joints.getGains(id);
         gains.kp = contract.kp[i];
         gains.kd = contract.kd[i];
         gains.speed_ratio = std::numeric_limits<double>::infinity();

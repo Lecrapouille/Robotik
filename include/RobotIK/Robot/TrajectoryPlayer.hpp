@@ -148,28 +148,51 @@ public:
 private:
 
     // -------------------------------------------------------------------------
-    /// Rest-to-rest curve of degree 5 from 0 to 1.
+    /// Smooth curve from 0 to 1 that starts and ends at zero speed and zero
+    /// acceleration (a polynomial of degree 5, "quintic").
     // -------------------------------------------------------------------------
     [[nodiscard]] static double quintic(double p_tau);
 
+    // -------------------------------------------------------------------------
     /// Checks the trajectory, finds the joints and the link once.
+    // -------------------------------------------------------------------------
     bool prepare(Robot const& p_robot, Trajectory p_trajectory);
+
+    // -------------------------------------------------------------------------
     /// Starts the move to waypoint @ref m_cursor; false stops the replay.
+    // -------------------------------------------------------------------------
     bool begin(Robot const& p_robot);
+
+    // -------------------------------------------------------------------------
     /// Joint targets now (where the commanded joints are going).
+    // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<double> command(Robot const& p_robot) const;
+
+    // -------------------------------------------------------------------------
     /// Inverse kinematics from a joint vector; false when it fails.
+    // -------------------------------------------------------------------------
     bool solve(Robot const& p_robot,
                Pose const& p_pose,
                std::vector<double> const& p_from,
                std::vector<double>& p_result) const;
+
+    // -------------------------------------------------------------------------
     /// Duration of a move from @ref m_start to @ref m_goal.
+    // -------------------------------------------------------------------------
     [[nodiscard]] double durationOf(Robot const& p_robot,
                                     std::optional<Seconds> p_asked) const;
+
+    // -------------------------------------------------------------------------
     /// Sends targets, inside the joint limits.
+    // -------------------------------------------------------------------------
     static void apply(Robot& p_robot, std::vector<double> const& p_positions);
+
+    // -------------------------------------------------------------------------
     /// Ends the replay with an error.
+    // -------------------------------------------------------------------------
     void fail(std::string p_error);
+
+private:
 
     /// The trajectory being played.
     Trajectory m_trajectory;
@@ -179,20 +202,30 @@ private:
     std::vector<std::vector<std::pair<JointId, double>>> m_seeds;
     /// Link moved by a cartesian trajectory.
     std::string m_link;
-    /// Joints at the start and at the end of the move.
+    /// Joints at the start of the move.
     std::vector<double> m_start;
+    /// Joints at the end of the move.
     std::vector<double> m_goal;
-    /// Link at the start and at the end of a linear move.
+    /// Link at the start of a linear move.
     Pose m_from{};
+    /// Link at the end of a linear move.
     Pose m_to{};
     /// The current move follows a straight line of the link.
     bool m_linear = false;
+    /// Time since the start of the move (s).
     double m_time = 0.0;
+    /// Duration of the move (s).
     double m_duration = 0.0;
+    /// A replay runs.
     bool m_playing = false;
+    /// The replay goes through all the waypoints (@ref play), not one
+    /// (@ref goTo).
     bool m_sequence = false;
+    /// After the last waypoint, go back to the first.
     bool m_loop = false;
+    /// Waypoint the robot goes to, or -1.
     int m_cursor = -1;
+    /// Why the last command failed (see @ref getError).
     std::string m_error;
 };
 

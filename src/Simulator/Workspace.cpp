@@ -797,12 +797,12 @@ static std::string alertOf(App const& p_app, Workspace p_workspace)
         }
         robotik::ResourceManager const& resources =
             simulation.cell().robot().getResources();
-        for (std::size_t i = 0; i < resources.size(); ++i)
+        for (std::size_t i = 0; i < resources.countResources(); ++i)
         {
             robotik::ResourceId const id = static_cast<robotik::ResourceId>(i);
-            if (!resources.available(id))
+            if (!resources.isAvailable(id))
             {
-                line("Resource in fault: " + resources.name(id));
+                line("Resource in fault: " + resources.getName(id));
             }
         }
     }
@@ -1048,12 +1048,13 @@ static void statusBar(App& p_app)
                 simulation.cell().robot().getResources();
             std::size_t faults = 0;
             std::string first;
-            for (robotik::ResourceId id = 0; id < resources.size(); ++id)
+            for (robotik::ResourceId id = 0; id < resources.countResources();
+                 ++id)
             {
-                if (!resources.available(id))
+                if (!resources.isAvailable(id))
                 {
                     faults += 1U;
-                    first = first.empty() ? resources.name(id) : first;
+                    first = first.empty() ? resources.getName(id) : first;
                 }
             }
             if (faults > 0U)

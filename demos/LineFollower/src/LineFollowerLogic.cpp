@@ -57,12 +57,12 @@ void LineFollowerLogic::bindCamera(robotik::Mission& p_mission)
     double const pitch = CAMERA_PITCH_DEG * std::numbers::pi / 180.0;
     double const c = std::cos(pitch);
     double const s = std::sin(pitch);
-    camera->mount(robotik::Pose{
+    camera->setMount(robotik::Pose{
         { 0.2, 0.0, 0.2 },
         robotik::Quaternion::fromBasis(
             { 0.0, -1.0, 0.0 }, { -s, 0.0, -c }, { c, 0.0, -s }) });
     m_source = std::make_unique<FloorCamera>(*m_floor, *m_drive);
-    camera->source(m_source.get());
+    camera->setSource(m_source.get());
     camera->onFrame(
         [this, &p_mission](robotik::CameraFrame const& p_frame)
         {
@@ -130,9 +130,9 @@ void LineFollowerLogic::setup(robotik::Mission& p_mission,
     if (p_view != nullptr)
     {
         robotik::Image const& image = m_floor->image();
-        double const width = image.width() * 0.004;
-        double const height = image.height() * 0.004;
-        p_view->ground(image, width, height);
+        robotik::Length const width(image.getWidth() * 0.004);
+        robotik::Length const height(image.getHeight() * 0.004);
+        p_view->paintGround(image, width, height);
     }
 }
 
@@ -178,8 +178,8 @@ void LineFollowerLogic::act(robotik::RobotContext& /*p_context*/,
     // Odometry: what the robot measures of its own wheels.
     if (m_left != nullptr && m_navigation != nullptr)
     {
-        m_navigation->odometry(m_left->velocity().value(),
-                               m_right->velocity().value(),
+        m_navigation->odometry(m_left->getVelocity().value(),
+                               m_right->getVelocity().value(),
                                p_dt.value());
     }
 }

@@ -50,44 +50,42 @@ enum class IkGoal : std::uint8_t
     Orientation, ///< Orientation only; the position is free.
 };
 // A part goal out of reach gives the closest reachable one (least
-// squares), not a failure: check the direction first (movableAxes).
+// squares), not a failure: check the direction first (requireMovableAxes).
 
 // ****************************************************************************
-/// Analytical kinematics backend built on Pinocchio.
+/// The geometry of one robot, computed by Pinocchio from its URDF.
 ///
-/// A <em>backend</em> is a thin adapter around an external library that owns
-/// one URDF instance and exposes a stable API for the rest of the stack.
-/// @ref Robot owns this class for FK and IK; time stepping is done by a
-/// @ref RobotBackend such as @ref MujocoBackend.
+/// Why: a skill must know where the tool is for given joint values
+/// (forward kinematics, FK), and which joint values put the tool at a wanted
+/// pose (inverse kinematics, IK). These answers come from the geometry
+/// only, so they are the same in simulation and on a real robot. This class
+/// moves nothing and steps no time; a @ref RobotBackend does that.
 ///
-/// Pinocchio builds a rigid-body model from URDF and runs fast analytical
-/// kinematics (no contact simulation). This wrapper hides @c pinocchio::Model
-/// and @c pinocchio::Data and maps RobotIK joint and link names to Pinocchio
-/// indices.
+/// How: it hides @c pinocchio::Model and @c pinocchio::Data and maps the
+/// joint and link names of the URDF to the indexes of Pinocchio. The words
+/// of Pinocchio, kept in the method names:
+/// @li @b q: the values of all the joints (@ref countQ numbers). A joint
+///     that turns or slides takes one value (rad or m); a free base or a
+///     ball joint takes several. Read and write it with
+///     @ref getConfiguration.
+/// @li @b v: the speeds of the joints (@ref countV numbers), used by the
+///     Jacobians of the IK. @ref countQ and @ref countV differ when the
+///     model has a free base (its rotation is a quaternion: 4 values, 3
+///     speeds).
+/// @li @b FK: @ref updateKinematics computes every link from @b q;
+///     @ref requireFramePose reads one link.
+/// @li @b IK: @ref solveIK moves @b q step by step (damped least squares on
+///     the Jacobian of the link) until the link reaches the target.
 ///
-/// @par Pinocchio configuration (see also method names below)
-/// @li @b q — generalized coordinates (@c model.nq scalars). Revolute and
-///     prismatic joints use one entry each (rad or m); floating bases and
-///     spherical joints use several consecutive entries. Stored internally and
-///     exposed via @ref configuration.
-/// @li @b v — generalized velocities (@c model.nv scalars), aligned with
-///     velocity degrees of freedom. Updated through @ref velocity; used when
-///     differential kinematics or IK Jacobians are needed.
-/// @li @b nq / @b nv — sizes of @b q and @b v (@ref nq, @ref nv). They differ
-///     when the model uses quaternions or other redundant position parameters.
-/// @li @b FK — forward kinematics: @ref updateKinematics propagates @b q to
-///     every frame placement; @ref requireFramePose reads one link pose in the base
-///     frame.
-/// @li @b IK — inverse kinematics: @ref solveIK iterates damped least squares
-///     on the frame Jacobian toward a @ref Pose target.
+/// Limits: no contact, no mass, no collision; the robot owns one instance on
+/// its measured joints (@ref Robot::getKinematics).
 ///
-/// @par Example
 /// @code
 /// robotik::Kinematics kin("arm.urdf");
-/// std::ranges::copy(seed_q, kin.configuration().begin());
+/// std::ranges::copy(seed_q, kin.getConfiguration().begin());
 /// kin.updateKinematics();
 /// robotik::Pose tcp = kin.requireFramePose("link6");
-/// if (auto q = kin.solveIK("link6", target_pose, kin.configuration()))
+/// if (auto q = kin.solveIK("link6", target_pose, kin.getConfiguration()))
 ///     applyJointTargets(*q);
 /// @endcode
 // ****************************************************************************
@@ -95,42 +93,45 @@ class Kinematics
 {
 public:
 
-    Kinematics(Kinematics const&) = delete;
-    Kinematics& operator=(Kinematics const&) = delete;
-
     // -------------------------------------------------------------------------
-    /// Builds the Pinocchio model from URDF.
-    /// @param p_urdf Path to URDF file.
+    /// Builds the Pinocchio model from a URDF file.
+    /// @param p_urdf Path to the URDF file.
     /// @param p_tool Tool mounted on the robot, or none: adds the frame
     ///   @c tcp of the tool on the flange.
-    /// @throws std::runtime_error if Pinocchio cannot parse the file.
+    /// @throws std::runtime_error if Pinocchio cannot read the file.
     // -------------------------------------------------------------------------
     explicit Kinematics(std::filesystem::path const& p_urdf,
                         ToolMount const& p_tool = {});
 
     // -------------------------------------------------------------------------
-    /// Releases model and data.
+    /// Releases the model and its data.
     // -------------------------------------------------------------------------
     ~Kinematics();
 
+    Kinematics(Kinematics const&) = delete;
+    Kinematics& operator=(Kinematics const&) = delete;
+
     // -------------------------------------------------------------------------
-    /// Runs forward kinematics and updates frame placements. Call it after
-    /// changing @ref configuration and before @ref requireFramePose.
+    /// Computes where every link is for the current @b q (forward
+    /// kinematics). Call it after a change of @ref getConfiguration and
+    /// before @ref requireFramePose: the poses are not updated alone.
     // -------------------------------------------------------------------------
     void updateKinematics();
 
     // -------------------------------------------------------------------------
-    /// Damped least-squares IK: moves @b q step by step until the frame
-    /// reaches the target.
-    /// @param p_frame Link or frame name (e.g. tool link).
-    /// @param p_target Desired pose in the robot base frame.
-    /// @param p_seed Initial @b q; if size mismatches @ref nq, internal @b q is
-    ///   used.
-    /// @return Joint vector on success, or empty if iteration did not converge.
-    // -------------------------------------------------------------------------
+    /// Finds the joint values that put a link at a pose (inverse
+    /// kinematics): moves @b q step by step from @p_seed. The model keeps
+    /// its own @b q.
+    /// @param p_frame Link or frame name (for example the tool link).
+    /// @param p_target Pose wanted, in the robot base frame.
+    /// @param p_seed Start of the search; when its size is not
+    ///   @ref countQ, the search starts from the current @b q.
     /// @param p_goal What to place: the whole pose, or a part of it (the
-    ///   other part of @p_target is ignored). A part goal returns the
-    ///   closest reachable one when the target is out of reach.
+    ///   other part of @p_target is not used). A part goal out of reach
+    ///   gives the closest reachable one, not a failure.
+    /// @return The joint values (@ref countQ numbers), or nothing if the
+    ///   search did not converge (a pose out of reach).
+    // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<std::vector<double>>
     solveIK(std::string const& p_frame,
             Pose const& p_target,
@@ -138,38 +139,40 @@ public:
             IkGoal p_goal = IkGoal::Whole) const;
 
     // -------------------------------------------------------------------------
-    /// Reads the pose of a frame after @ref updateKinematics.
-    /// @param p_frame Link or operational frame name.
+    /// Reads where a link is, as computed by the last @ref updateKinematics.
+    /// @param p_frame Link or frame name.
     /// @return The pose in the robot base frame.
     /// @throws std::invalid_argument if the frame is unknown.
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose requireFramePose(std::string const& p_frame) const;
 
     // -------------------------------------------------------------------------
-    /// Pose of a frame for a configuration, without changing the one of the
-    /// model (forward kinematics on a copy of the data).
-    /// @param p_frame Link or operational frame name.
-    /// @param p_q Configuration, of size @ref nq.
+    /// Computes where a link would be for other joint values, without
+    /// changing the @b q of the model (forward kinematics on a copy of the
+    /// data).
+    /// @param p_frame Link or frame name.
+    /// @param p_q Joint values, @ref countQ numbers.
     /// @return The pose in the robot base frame.
     /// @throws std::invalid_argument if the frame is unknown or @p_q has not
-    ///   the size @ref nq.
+    ///   @ref countQ numbers.
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose requireFramePose(std::string const& p_frame,
                                         std::span<double const> p_q) const;
 
     // -------------------------------------------------------------------------
-    /// Same as @ref requireFramePose, with no search by
-    /// name.
-    /// @param p_frame Frame index from @ref frameId.
+    /// Same as @ref requireFramePose, with no search by name: for code that
+    /// reads the same link at every step.
+    /// @param p_frame Frame index from @ref getFrameId.
     /// @return The pose in the robot base frame.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose framePose(std::size_t p_frame) const;
+    [[nodiscard]] Pose getFramePose(std::size_t p_frame) const;
 
     // -------------------------------------------------------------------------
-    /// Directions in which a frame can move now, from the current @b q: a
+    /// Directions in which a link can move now, from the current @b q: a
     /// direction is movable when its joints can produce it (it lies in the
-    /// span of the frame Jacobian). Axes of the base frame, about the frame
-    /// origin: X, Y, Z translations then X, Y, Z rotations.
+    /// span of the Jacobian of the link). The teach pendant greys the other
+    /// directions. Axes of the base frame, about the origin of the link:
+    /// X, Y, Z translations then X, Y, Z rotations.
     /// @param p_frame Link or frame name.
     /// @param p_goal @c Whole: a move keeps the rest of the pose (a
     ///   translation keeps the orientation). @c Position or @c Orientation:
@@ -181,8 +184,8 @@ public:
     requireMovableAxes(std::string const& p_frame, IkGoal p_goal) const;
 
     // -------------------------------------------------------------------------
-    /// Degrees of freedom of the joints between the base and a frame: six
-    /// or more can place its whole pose, none cannot move it.
+    /// Counts the joint axes between the base and a link (its degrees of
+    /// freedom): six or more can place its whole pose, none cannot move it.
     /// @param p_frame Link or frame name.
     /// @return The count; 0 for the base and the links fixed to it.
     /// @throws std::invalid_argument for an unknown frame.
@@ -191,73 +194,83 @@ public:
     requireChainDofs(std::string const& p_frame) const;
 
     // -------------------------------------------------------------------------
-    /// @return Names of the link frames, in model order (the root excluded).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<std::string> linkFrames() const;
-
-    // -------------------------------------------------------------------------
     /// @param p_name Joint name from the URDF.
-    /// @return True if @p_name is a Pinocchio joint in the model.
+    /// @return True if the model has this joint (a fixed joint of the URDF
+    ///   is not a joint of the model).
     // -------------------------------------------------------------------------
     [[nodiscard]] bool hasJoint(std::string const& p_name) const;
 
     // -------------------------------------------------------------------------
     /// @param p_name Frame name.
-    /// @return True if @p_name is a frame (link) in the model.
+    /// @return True if the model has this link or frame: check a name read
+    ///   from a file before a @c require call.
     // -------------------------------------------------------------------------
     [[nodiscard]] bool hasFrame(std::string const& p_name) const;
 
     // -------------------------------------------------------------------------
-    /// @param p_name Joint name.
-    /// @return First index in @b q for the joint, or -1.
+    /// @return The joint values @b q, writable: write them, then call
+    ///   @ref updateKinematics.
     // -------------------------------------------------------------------------
-    [[nodiscard]] int qIndex(std::string const& p_name) const;
+    [[nodiscard]] std::span<double> getConfiguration();
+
+    // -------------------------------------------------------------------------
+    /// @copydoc getConfiguration()
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<double const> getConfiguration() const;
+
+    // -------------------------------------------------------------------------
+    /// @return The joint speeds @b v (@ref countV numbers), writable.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<double> getVelocity();
+
+    // -------------------------------------------------------------------------
+    /// @copydoc getVelocity()
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<double const> getVelocity() const;
+
+    // -------------------------------------------------------------------------
+    /// @return The names of the links, in the order of the model (the root
+    ///   excluded): the choices of a list in the interface.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<std::string> getLinkFrames() const;
 
     // -------------------------------------------------------------------------
     /// @param p_name Joint name.
-    /// @return First index in @b v for the joint, or -1.
+    /// @return The index of the joint in @b q, or -1 when it is not a joint
+    ///   of one value (unknown, free base, ball joint).
     // -------------------------------------------------------------------------
-    [[nodiscard]] int vIndex(std::string const& p_name) const;
+    [[nodiscard]] int getQIndex(std::string const& p_name) const;
 
     // -------------------------------------------------------------------------
     /// @param p_name Joint name.
-    /// @return Pinocchio joint id.
+    /// @return The index of the joint in @b v, or -1 when it is not a joint
+    ///   of one value.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::size_t jointId(std::string const& p_name) const;
+    [[nodiscard]] int getVIndex(std::string const& p_name) const;
 
     // -------------------------------------------------------------------------
-    /// @param p_name Frame name.
-    /// @return Pinocchio frame index.
+    /// @param p_name Joint name; check it with @ref hasJoint first.
+    /// @return The Pinocchio joint id (the number of joints of the model when
+    ///   the name is unknown).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::size_t frameId(std::string const& p_name) const;
+    [[nodiscard]] std::size_t getJointId(std::string const& p_name) const;
 
     // -------------------------------------------------------------------------
-    /// Internal @b q, written in place before @ref updateKinematics.
-    /// @return The @ref nq entries.
+    /// @param p_name Frame name; check it with @ref hasFrame first.
+    /// @return The Pinocchio frame index, for @ref getFramePose (the number
+    ///   of frames of the model when the name is unknown).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<double> configuration();
-
-    /// @copydoc configuration()
-    [[nodiscard]] std::span<double const> configuration() const;
+    [[nodiscard]] std::size_t getFrameId(std::string const& p_name) const;
 
     // -------------------------------------------------------------------------
-    /// Internal @b v.
-    /// @return The @ref nv entries.
+    /// @return The number of joint values in @b q (@c model.nq of Pinocchio).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<double> velocity();
-
-    /// @copydoc velocity()
-    [[nodiscard]] std::span<double const> velocity() const;
+    [[nodiscard]] std::size_t countQ() const;
 
     // -------------------------------------------------------------------------
-    /// @return Number of generalized coordinates (@c model.nq).
+    /// @return The number of joint speeds in @b v (@c model.nv of Pinocchio).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::size_t nq() const;
-
-    // -------------------------------------------------------------------------
-    /// @return Number of velocity DoFs (@c model.nv).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] std::size_t nv() const;
+    [[nodiscard]] std::size_t countV() const;
 
 private:
 

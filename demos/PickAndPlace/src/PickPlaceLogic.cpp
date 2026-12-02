@@ -50,20 +50,20 @@ void PickPlaceLogic::setup(robotik::Mission& p_mission,
     robotik::SkillScheduler& skills = p_mission.skills();
 
     std::vector<robotik::ResourceRequirement> arm;
-    if (auto const* group = actuators.first<robotik::JointGroup>())
+    if (auto const* group = actuators.findFirst<robotik::JointGroup>())
     {
-        arm.push_back(resources.require(group->name()));
+        arm.push_back(resources.require(group->getName()));
     }
     std::vector<robotik::ResourceRequirement> gripper;
-    if (auto const* vacuum = actuators.first<robotik::VacuumGripper>())
+    if (auto const* vacuum = actuators.findFirst<robotik::VacuumGripper>())
     {
-        gripper.push_back(resources.require(vacuum->name()));
+        gripper.push_back(resources.require(vacuum->getName()));
     }
     std::vector<robotik::ResourceRequirement> camera;
     if (robotik::Camera const* found = p_mission.cell().camera())
     {
         camera.push_back(
-            resources.require(found->name(), robotik::Access::Shared));
+            resources.require(found->getName(), robotik::Access::Shared));
     }
 
     auto describe = [](std::string p_name,
@@ -119,7 +119,7 @@ void PickPlaceLogic::setup(robotik::Mission& p_mission,
               {
                   robotik::VacuumGripper const* vacuum =
                       robotik::findGripper(p_context.robot, std::string{});
-                  return vacuum != nullptr && !vacuum->holding();
+                  return vacuum != nullptr && !vacuum->isHolding();
               } });
         skills.add<robotik::GraspSkill>(std::move(grasp), name);
         if (prop->shape->type == robotik::ShapeDesc::Type::Container)

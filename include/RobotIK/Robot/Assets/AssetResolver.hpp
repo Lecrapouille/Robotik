@@ -20,14 +20,14 @@
 ///
 /// @code
 /// robotik::AssetResolver assets = robotik::AssetResolver::standard();
-/// auto const urdf = assets.model("robotik.tools.vacuum");
+/// auto const urdf = assets.resolveModel("robotik.tools.vacuum");
 /// if (urdf)
 ///     load(urdf.value());
 /// @endcode
 ///
 /// @par Contract
-/// - Promises: @c model and @c resolve return a @c Result — an unknown id or a
-///   missing file is a message listing where it looked.
+/// - Promises: @c resolveModel and @c resolve return a @c Result: an unknown
+///   id or a missing file is a message that lists where it looked.
 /// - Expects: pack ids are unique; the first pack found for an id wins.
 
 #pragma once
@@ -51,14 +51,14 @@ namespace robotik
 /// not copy the URDF of another one. The resolver finds the pack of an id in
 /// its roots (the standard ones, plus the folders a host adds), and checks
 /// the version that a package asks for (same major version, not older). A
-/// missing pack or an unknown id is a message, not an exception. A reference with a
-/// @c / or ending in @c .urdf is a path instead, relative to the folder of
-/// the file that names it.
+/// missing pack or an unknown id is a message, not an exception. A reference
+/// with a @c / or ending in @c .urdf is a path instead, relative to the
+/// folder of the file that names it.
 ///
 /// @code
 /// robotik::AssetResolver assets = robotik::AssetResolver::standard();
 /// assets.addRoot("demos/PickAndPlace/data");
-/// for (std::string const& error : assets.errors())
+/// for (std::string const& error : assets.getErrors())
 ///     std::cerr << error << '\n';
 /// auto urdf = assets.resolve("robotik.robots.abb.irb2400", scenario_folder);
 /// @endcode
@@ -68,36 +68,16 @@ class AssetResolver
 public:
 
     // -------------------------------------------------------------------------
-    /// @return A resolver over the default roots (see the file description).
+    /// @return A resolver over the default roots (see the file description):
+    ///   what a host builds first, before it adds the folders of its
+    ///   plugins.
     // -------------------------------------------------------------------------
     [[nodiscard]] static AssetResolver standard();
 
     // -------------------------------------------------------------------------
-    /// @return The default roots that exist on this machine, in search order.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] static std::vector<std::filesystem::path> standardRoots();
-
-    // -------------------------------------------------------------------------
-    /// Loads the pack at a root, or every pack one level below it.
-    /// Unreadable manifests are kept in @ref errors, not thrown.
-    /// @param p_root A pack folder or a folder of packs.
-    // -------------------------------------------------------------------------
-    void addRoot(std::filesystem::path const& p_root);
-
-    // -------------------------------------------------------------------------
-    /// Gives the file of a model. The longest pack id prefixing @p_id wins,
-    /// so @c robotik.robots.abb.irb2400 picks the pack
-    /// @c robotik.robots.abb over @c robotik.robots.
-    /// @param p_id Model id, @c <pack-id>.<key>.
-    /// @return Absolute file of the model; fails when no pack provides it.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Result<std::filesystem::path>
-    model(std::string_view p_id) const;
-
-    // -------------------------------------------------------------------------
-    /// Gives the file named by a scenario field. A reference holding a slash
-    /// or ending in @c .urdf is a path; anything else is a model identifier
-    /// (see @ref model).
+    /// Gives the file named by a field of a world file. A reference holding
+    /// a slash or ending in @c .urdf is a path; anything else is a model
+    /// id (see @ref resolveModel).
     /// @param p_reference Path or model id written in the YAML.
     /// @param p_base Folder a relative path starts from.
     /// @return The file; fails when a model id is unknown.
@@ -107,6 +87,24 @@ public:
             std::filesystem::path const& p_base) const;
 
     // -------------------------------------------------------------------------
+    /// Gives the file of a model. The longest pack id prefixing @p_id wins,
+    /// so @c robotik.robots.abb.irb2400 picks the pack
+    /// @c robotik.robots.abb over @c robotik.robots.
+    /// @param p_id Model id, @c <pack-id>.<key>.
+    /// @return Absolute file of the model; fails when no pack provides it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<std::filesystem::path>
+    resolveModel(std::string_view p_id) const;
+
+    // -------------------------------------------------------------------------
+    /// Loads the pack at a root, or every pack one level below it. A
+    /// manifest that cannot be read is kept in @ref getErrors, not thrown:
+    /// one bad pack does not stop the others.
+    /// @param p_root A pack folder or a folder of packs.
+    // -------------------------------------------------------------------------
+    void addRoot(std::filesystem::path const& p_root);
+
+    // -------------------------------------------------------------------------
     /// Finds a pack by its id.
     /// @param p_id Pack id (e.g. @c robotik.tools).
     /// @return The pack, or null.
@@ -114,36 +112,46 @@ public:
     [[nodiscard]] AssetPack const* find(std::string_view p_id) const;
 
     // -------------------------------------------------------------------------
-    /// Finds a pack and checks its version.
+    /// Finds a pack whose version a package accepts: the same major
+    /// version, not older than @p_minimum.
     /// @param p_id Pack id.
     /// @param p_minimum Oldest version accepted (same major version).
     /// @param p_why Receives the reason of a refusal.
-    /// @return The pack when its version satisfies @p_minimum, null
-    ///   otherwise.
+    /// @return The pack, or null when it is missing or its version does not
+    ///   fit (then @p_why says why).
     // -------------------------------------------------------------------------
-    [[nodiscard]] AssetPack const* require(std::string_view p_id,
-                                           Version const& p_minimum,
-                                           std::string& p_why) const;
+    [[nodiscard]] AssetPack const* findCompatible(std::string_view p_id,
+                                                  Version const& p_minimum,
+                                                  std::string& p_why) const;
 
     // -------------------------------------------------------------------------
-    /// @return Every pack found, in search order.
+    /// @return Every pack found, in search order: the credits list them.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<AssetPack> const& packs() const
+    [[nodiscard]] std::vector<AssetPack> const& getPacks() const
     {
         return m_packs;
     }
 
     // -------------------------------------------------------------------------
-    /// @return Manifest errors and version conflicts met while scanning.
+    /// @return The manifest errors and version conflicts met while scanning:
+    ///   a host prints them at start.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<std::string> const& errors() const
+    [[nodiscard]] std::vector<std::string> const& getErrors() const
     {
         return m_errors;
     }
 
+    // -------------------------------------------------------------------------
+    /// @return The default roots that exist on this machine, in search
+    ///   order.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static std::vector<std::filesystem::path> getStandardRoots();
+
 private:
 
+    // -------------------------------------------------------------------------
     /// Loads one pack and checks it against the packs already known.
+    // -------------------------------------------------------------------------
     void addPack(std::filesystem::path const& p_root);
 
     /// Packs found, in search order.

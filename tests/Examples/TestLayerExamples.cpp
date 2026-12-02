@@ -45,8 +45,9 @@ TEST(LayerExamples, TaskRunsOneSkill)
               robotik::SkillState::Succeeded);
 
     robotik::JointSet const& joints = mission.cell().robot().getJoints();
-    EXPECT_NEAR(
-        joints.position(joints.requireRevolute("joint2")).value(), 0.5, 0.02);
+    EXPECT_NEAR(joints.getPosition(joints.requireRevolute("joint2")).value(),
+                0.5,
+                0.02);
     EXPECT_NEAR(
         mission.cell().requirePose("cube").position.x, 0.4, 1e-6); // truth, for a measure
 }

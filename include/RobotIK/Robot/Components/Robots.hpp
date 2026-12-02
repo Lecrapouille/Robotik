@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file RobotComponents.hpp
+/// @file Robots.hpp
 /// Markers put on the root entity of a robot, so a viewer or a query can find
 /// the robots of a world and tell which robot a link belongs to.
 ///

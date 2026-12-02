@@ -51,17 +51,17 @@ TEST(TeachPendant, QuinticReturnsToTheRecordedJoints)
     EXPECT_EQ(home, 0U);
     ASSERT_TRUE(
         pendant.jogJoint(robot, robot.getJoints().requireRevolute(0), 0.4_rad));
-    EXPECT_NEAR(robot.getJoints().target(0), 0.4, 1e-12);
+    EXPECT_NEAR(robot.getJoints().getTarget(0), 0.4, 1e-12);
 
     robotik::TrajectoryPlayer player;
     ASSERT_TRUE(player.goTo(robot, pendant.getTrajectory(), 0));
     EXPECT_TRUE(player.isPlaying());
     player.update(robot, robotik::Seconds(0.5));
-    EXPECT_NEAR(robot.getJoints().target(0), 0.2, 1e-9);
+    EXPECT_NEAR(robot.getJoints().getTarget(0), 0.2, 1e-9);
     EXPECT_TRUE(player.isPlaying());
 
     player.update(robot, robotik::Seconds(0.5));
-    EXPECT_NEAR(robot.getJoints().target(0), 0.0, 1e-9);
+    EXPECT_NEAR(robot.getJoints().getTarget(0), 0.0, 1e-9);
     EXPECT_FALSE(player.isPlaying());
 }
 
@@ -92,7 +92,8 @@ TEST(TeachPendant, AnyLinkCanBeTheMovedFrame)
 {
     robotik::StandaloneRobot arm = readyArm(false);
     robotik::Robot& robot = arm.robot();
-    std::vector<std::string> const links = robot.getKinematics().linkFrames();
+    std::vector<std::string> const links =
+        robot.getKinematics().getLinkFrames();
     ASSERT_NE(std::ranges::find(links, "link3"), links.end());
 
     robotik::TeachPendant pendant;
@@ -120,9 +121,9 @@ TEST(TeachPendant, ImpossibleMoveOfALinkFailsWithoutCrash)
     EXPECT_FALSE(pendant.jogTool(
         robot, { 0.01_m, 0.0_m, 0.0_m }, robotik::Vector3rad::ZERO));
     EXPECT_FALSE(pendant.getError().empty());
-    for (robotik::JointId id = 0; id < robot.getJoints().size(); ++id)
+    for (robotik::JointId id = 0; id < robot.getJoints().countJoints(); ++id)
     {
-        EXPECT_TRUE(std::isfinite(robot.getJoints().target(id)));
+        EXPECT_TRUE(std::isfinite(robot.getJoints().getTarget(id)));
     }
     // A rotation about z is possible.
     EXPECT_TRUE(pendant.jogTool(
@@ -226,8 +227,8 @@ TEST(TeachPendant, AWaypointOfOtherJointsIsRefusedWithTheSameCount)
     robotik::RobotRuntime first(world, assetFile("robotik.robots.robot_6axis"));
     robotik::RobotRuntime second(world,
                                  assetFile("robotik.robots.abb.irb2400"));
-    ASSERT_EQ(first.robot().getJoints().size(),
-              second.robot().getJoints().size());
+    ASSERT_EQ(first.robot().getJoints().countJoints(),
+              second.robot().getJoints().countJoints());
     robotik::TeachPendant pendant;
     (void)pendant.record(first.robot(), "home", 1.0_s);
     EXPECT_EQ(pendant.getTrajectory().waypoints[0].posture.angles.size(), 6U);
@@ -247,10 +248,10 @@ static robotik::JointPosture commanded(robotik::Robot const& p_robot)
 {
     robotik::JointPosture posture;
     robotik::JointSet const& joints = p_robot.getJoints();
-    for (robotik::JointId id = 0; id < joints.size(); ++id)
+    for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
     {
         posture.angles[p_robot.getModel().joints[id]] =
-            robotik::Radians(joints.target(id));
+            robotik::Radians(joints.getTarget(id));
     }
     return posture;
 }
@@ -347,8 +348,8 @@ TEST(TrajectoryPlayer, AMoveWithoutDurationUsesTheSpeedLimits)
         time += 0.01;
     }
     EXPECT_FALSE(player.isPlaying());
-    EXPECT_NEAR(robot.getJoints().target(0), 0.5, 1e-9);
+    EXPECT_NEAR(robot.getJoints().getTarget(0), 0.5, 1e-9);
     // The other joints keep their value.
-    EXPECT_NEAR(robot.getJoints().target(1), 0.3, 1e-9);
+    EXPECT_NEAR(robot.getJoints().getTarget(1), 0.3, 1e-9);
     EXPECT_GE(time, robotik::TrajectoryPlayer::MIN_DURATION.value());
 }

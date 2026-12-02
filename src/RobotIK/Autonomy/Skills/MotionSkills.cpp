@@ -23,11 +23,11 @@ static std::vector<JointId> jointsOf(Robot const& p_robot,
         if (auto const* group =
                 p_robot.getActuators().find<JointGroup>(p_group))
         {
-            return { group->joints().begin(), group->joints().end() };
+            return { group->getJoints().begin(), group->getJoints().end() };
         }
         return {};
     }
-    std::vector<JointId> joints(p_robot.getJoints().size());
+    std::vector<JointId> joints(p_robot.getJoints().countJoints());
     for (std::size_t i = 0; i < joints.size(); ++i)
     {
         joints[i] = static_cast<JointId>(i);
@@ -70,8 +70,8 @@ Status HomeSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
     bool reached = true;
     for (JointId const id : m_joints)
     {
-        joints.moveTo(id, joints.home(id));
-        reached = reached && joints.reached(id, m_tolerance, m_speed);
+        joints.moveTo(id, joints.getHome(id));
+        reached = reached && joints.hasReached(id, m_tolerance, m_speed);
     }
     return reached ? Status::SUCCESS : Status::RUNNING;
 }
@@ -109,8 +109,8 @@ Status MoveJointSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
         }
     }
     joints.moveTo(m_joint, m_target);
-    return joints.reached(m_joint, m_tolerance, m_speed) ? Status::SUCCESS
-                                                : Status::RUNNING;
+    return joints.hasReached(m_joint, m_tolerance, m_speed) ? Status::SUCCESS
+                                                            : Status::RUNNING;
 }
 
 void MoveJointSkill::cancel(RobotContext& p_context)
@@ -148,7 +148,7 @@ Status MoveJointsSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
             {
                 return fail("unknown_joint", "no joint " + name);
             }
-            if (joints.type(id) == JointType::Prismatic)
+            if (joints.getType(id) == JointType::Prismatic)
             {
                 return fail("wrong_unit", name + " slides: give it a Length");
             }
@@ -162,7 +162,7 @@ Status MoveJointsSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
             {
                 return fail("unknown_joint", "no joint " + name);
             }
-            if (joints.type(id) != JointType::Prismatic)
+            if (joints.getType(id) != JointType::Prismatic)
             {
                 return fail("wrong_unit", name + " turns: give it Radians");
             }
@@ -178,7 +178,8 @@ Status MoveJointsSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
     for (std::size_t i = 0; i < m_joints.size(); ++i)
     {
         joints.moveTo(m_joints[i], m_goals[i]);
-        reached = reached && joints.reached(m_joints[i], m_tolerance, m_speed);
+        reached =
+            reached && joints.hasReached(m_joints[i], m_tolerance, m_speed);
     }
     return reached ? Status::SUCCESS : Status::RUNNING;
 }
@@ -228,10 +229,10 @@ Status MoveTCPSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
 
     JointSet& joints = robot.getJoints();
     bool reached = true;
-    for (JointId id = 0; id < joints.size(); ++id)
+    for (JointId id = 0; id < joints.countJoints(); ++id)
     {
         joints.moveTo(id, m_solution[id]);
-        reached = reached && joints.reached(id, m_tolerance, m_speed);
+        reached = reached && joints.hasReached(id, m_tolerance, m_speed);
     }
     return reached ? Status::SUCCESS : Status::RUNNING;
 }

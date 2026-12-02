@@ -158,10 +158,10 @@ TEST_F(SchedulerTest, RunsUntilSuccessAndReleases)
     EXPECT_EQ(skills.state(id), SkillState::Waiting);
     update();
     EXPECT_EQ(skills.state(id), SkillState::Running);
-    EXPECT_EQ(robot.getResources().owner(arm().id), id);
+    EXPECT_EQ(robot.getResources().getOwner(arm().id), id);
     update(2);
     EXPECT_EQ(skills.state(id), SkillState::Succeeded);
-    EXPECT_EQ(robot.getResources().owner(arm().id), robotik::NO_OWNER);
+    EXPECT_EQ(robot.getResources().getOwner(arm().id), robotik::NO_OWNER);
     ASSERT_EQ(skills.trace().size(), 1U);
     EXPECT_EQ(skills.trace()[0].state, SkillState::Succeeded);
 }
@@ -366,7 +366,7 @@ TEST_F(SchedulerTest, CancelIsCooperative)
     update();
     EXPECT_EQ(skills.state(id), SkillState::Cancelled);
     EXPECT_EQ(skills.reason(id), SkillReason::Cancelled);
-    EXPECT_EQ(robot.getResources().owner(arm().id), robotik::NO_OWNER);
+    EXPECT_EQ(robot.getResources().getOwner(arm().id), robotik::NO_OWNER);
 }
 
 TEST_F(SchedulerTest, ResourcesHeldWhileStopping)
@@ -380,7 +380,7 @@ TEST_F(SchedulerTest, ResourcesHeldWhileStopping)
     skills.request(next);
     update(); // preempted: stopping 1/3, the arm stays held
     EXPECT_EQ(skills.state(slow), SkillState::Stopping);
-    EXPECT_EQ(robot.getResources().owner(arm().id), slow);
+    EXPECT_EQ(robot.getResources().getOwner(arm().id), slow);
     EXPECT_EQ(skills.state(next), SkillState::Waiting);
     EXPECT_EQ(skills.reason(next), SkillReason::Preempting);
     update(2); // stopping 2/3, then 3/3: safe, the arm goes to Next
@@ -388,7 +388,7 @@ TEST_F(SchedulerTest, ResourcesHeldWhileStopping)
     EXPECT_EQ(skills.state(slow), SkillState::Waiting);
     EXPECT_EQ(skills.reason(slow), SkillReason::Busy);
     EXPECT_EQ(skills.state(next), SkillState::Running);
-    EXPECT_EQ(robot.getResources().owner(arm().id), next);
+    EXPECT_EQ(robot.getResources().getOwner(arm().id), next);
 }
 
 TEST_F(SchedulerTest, StopTimeoutForcesTheEnd)
@@ -404,7 +404,7 @@ TEST_F(SchedulerTest, StopTimeoutForcesTheEnd)
     update(); // 0.03 s > 0.025 s
     EXPECT_EQ(skills.state(slow), SkillState::Cancelled);
     EXPECT_TRUE(skills.trace().back().forced);
-    EXPECT_EQ(robot.getResources().owner(arm().id), robotik::NO_OWNER);
+    EXPECT_EQ(robot.getResources().getOwner(arm().id), robotik::NO_OWNER);
 }
 
 TEST_F(SchedulerTest, UrgentSkillDoesNotWaitForStopping)
@@ -714,7 +714,7 @@ TEST_F(GuardedJoints, SkillWritesUnderItsLease)
     skills.request(push);
     EXPECT_NO_THROW(skills.update(context));
     EXPECT_EQ(skills.state(push), SkillState::Running);
-    EXPECT_DOUBLE_EQ(robot.robot().getJoints().target(0), 0.3);
+    EXPECT_DOUBLE_EQ(robot.robot().getJoints().getTarget(0), 0.3);
 }
 
 TEST_F(GuardedJoints, WriteToHeldJointThrows)
@@ -761,7 +761,7 @@ TEST_F(GuardedJoints, SafeStateIsWrittenWhoeverHoldsTheJoints)
 
 TEST_F(SchedulerTest, MoveJointWaitsForTheJointToSlowDown)
 {
-    std::string const joint = robot.robot().getJoints().name(0);
+    std::string const joint = robot.robot().getJoints().getName(0);
     robotik::MoveJointSkill settle(joint, 0.5);
     robotik::MoveJointSkill pass(
         joint, 0.5, 1e-2, std::numeric_limits<double>::infinity());

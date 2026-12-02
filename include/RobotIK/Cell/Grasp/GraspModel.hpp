@@ -41,7 +41,7 @@ class VacuumGripper;
 
 // ****************************************************************************
 /// Which entity each gripper of the cell holds: the truth behind
-/// @c VacuumGripper::holding().
+/// @c VacuumGripper::isHolding().
 ///
 /// Why not in the gripper: a skill sees the gripper, and the entity held is
 /// the truth (on hardware, nobody knows it). The cell owns one instance; the
@@ -51,9 +51,9 @@ class VacuumGripper;
 ///
 /// @code
 /// robotik::HeldObjects held;
-/// held.hold(robot, cup, cube.id()); // cup.holding() is now true
+/// held.hold(robot, cup, cube.id()); // cup.isHolding() is now true
 /// compages::world::EntityId const what = held.of(cup);
-/// held.drop(robot, cup);            // cup.holding() is false again
+/// held.drop(robot, cup);            // cup.isHolding() is false again
 /// @endcode
 // ****************************************************************************
 class HeldObjects

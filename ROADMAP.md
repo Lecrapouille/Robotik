@@ -18,10 +18,18 @@ failure; a demo or test shows it; the docs give its dependencies and limits;
 
 - [ ] Rename the accessors of the public headers to `get`/`set`/`is`/`has`/`count`
   (AGENTS.md, Style), first `include/`, then the plugins and the docs
-  (doc/reference/api/README.md). Done: `TeachPendant`, `Robot`, `RobotRuntime`. This leaves the bare names
+  (doc/reference/api/README.md). Done: every header of `include/RobotIK/Robot/`
+  (`RobotRuntime::robot()` and `StandaloneRobot::robot()/runtime()` keep
+  the words of `RoboticCell`; rename them together). Next: `Hal/`,
+  `Cell/`, `Autonomy/`, `Mission/`, `Package/`. This leaves the bare names
   of Compages on purpose. In the same pass, replace the bare `double` of a
   physical quantity in a public API by its SI type (AGENTS.md); done:
-  `TeachPendant`, `RobotRuntime::measureJoint/placeJoint`.
+  `TeachPendant`, `RobotRuntime::measureJoint/placeJoint`, `SceneView`,
+  `MicrophoneDesc::range`, `ecs::CONTAINER_WALL`. Left in `Robot/`: the
+  sampling rates (`Sensor`, `*Desc::frequency`, in Hz: Compages has no
+  frequency type yet), `VacuumGripper::getTip` (a `Vector3` that a `Pose`
+  multiplies), and the joint values of mixed kinds (`JointId` overloads,
+  `JointGroup`, `JointGains`, IK solutions), in rad or m by design.
 
 ### Execution and control
 
@@ -54,7 +62,7 @@ failure; a demo or test shows it; the docs give its dependencies and limits;
       scenario "the cup lets go of a too heavy object". Today
       `physics.fidelity: contact` is refused at load (`Scenario.cpp`).
 - [ ] `fingers` actuator with friction contact, and a common gripper
-      interface (`holding()` knows only the vacuum cup). Then remove the
+      interface (`isHolding()` knows only the vacuum cup). Then remove the
       vacuum assumptions of the core (see 19).
 - [ ] Humanoid `abstract` level: a kinematic base that follows the command,
       never falls.
@@ -417,7 +425,7 @@ The following headers need consumer changes or a split before moving:
 | `Package/Plugin/PluginSession.hpp` | Private orchestration after task 19 | Migrate Headless and App to the owning simulation entry point and a private host adapter |
 | `Task/TreeTypes.hpp` | Confine to optional BT extension | Move factory/tree access out of the default cell interface; retain extension declarations used by SkillNodes |
 
-`AssetPack.hpp` should remain public as metadata: `AssetResolver::packs`, `find`
+`AssetPack.hpp` should remain public as metadata: `AssetResolver::getPacks`, `find`
 and `require` expose it. Its load function can move to an optional asset-author
 header. Hiding the struct now would break the resolver's useful inspection API.
 

@@ -175,13 +175,15 @@ public:
     [[nodiscard]] LinkRef requireLink(std::string const& p_name) const;
 
     // -------------------------------------------------------------------------
-    /// Solves the inverse kinematics from the measured joints.
+    /// Finds the joint values that put a link at a pose (inverse
+    /// kinematics), starting from the measured joints. The robot does not
+    /// move: give the result to @ref JointSet::moveTo.
     /// @param p_frame Link to place.
     /// @param p_target Pose wanted, in the robot base frame.
-    /// @return Joint positions indexed by @ref JointId in the SI unit of each
-    ///   joint, or nothing if the solver does not converge.
     /// @param p_goal The whole pose, or only its position or orientation
     ///   (a link with fewer than six joints above it).
+    /// @return Joint positions indexed by @ref JointId in the SI unit of each
+    ///   joint, or nothing if the solver does not converge.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<std::vector<double>>
     inverseKinematics(std::string const& p_frame,
@@ -189,8 +191,8 @@ public:
                       IkGoal p_goal = IkGoal::Whole) const;
 
     // -------------------------------------------------------------------------
-    /// Solves the inverse kinematics from a chosen posture instead of the
-    /// measured joints. The solver goes to the solution closest to
+    /// Finds the joint values that put a link at a pose, starting from a
+    /// chosen posture instead of the measured joints. The solver goes to the solution closest to
     /// @p_seed: give the posture of a taught waypoint (elbow up) to keep
     /// its shape.
     /// @param p_frame Link to place.
@@ -249,7 +251,7 @@ public:
 
     // -------------------------------------------------------------------------
     /// @return The actuators: a skill commands them (to add one: @ref
-    /// RobotRuntime::addActuator).
+    ///   RobotRuntime::addActuator).
     // -------------------------------------------------------------------------
     [[nodiscard]] ActuatorSet& getActuators()
     {
@@ -265,9 +267,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Resources of the robot, read only; shared with the other
-    /// robots of a world. The scheduler reserves them; faults and devices
-    /// change them through @ref RobotRuntime::getResources.
+    /// @return The resources of the robot, read only; shared with the other
+    ///   robots of a world. The scheduler reserves them; faults and devices
+    ///   change them through @ref RobotRuntime::getResources.
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceManager const& getResources() const
     {
@@ -275,10 +277,10 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Estimated base pose and velocity in the world (see @ref
-    /// LocalizationFidelity): the true base with @c localization: @c truth,
-    /// what the localization of the plugin wrote otherwise. A robot bolted
-    /// to a table keeps its start pose.
+    /// @return The estimated base pose and velocity in the world (see @ref
+    ///   LocalizationFidelity): the true base with @c localization: @c truth,
+    ///   what the localization of the plugin wrote otherwise. A robot bolted
+    ///   to a table keeps its start pose.
     // -------------------------------------------------------------------------
     [[nodiscard]] BaseState const& getBase() const
     {
@@ -286,7 +288,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Analytical model (Pinocchio), read only.
+    /// @return The geometry of the robot (Pinocchio), read only: for the
+    ///   joint indexes and the links that the methods above do not give.
     // -------------------------------------------------------------------------
     [[nodiscard]] Kinematics const& getKinematics() const
     {
@@ -302,7 +305,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Name of the URDF robot.
+    /// @return The name in the URDF; two copies of a model share it (see
+    ///   @ref getId).
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& getName() const
     {
@@ -310,9 +314,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Id of the robot in its world (the entity id of the world file);
-    /// the URDF name until @ref setId. Two copies of a model share the name,
-    /// not the id.
+    /// @return The id of the robot in its world (the entity id of the world
+    ///   file); the URDF name until @ref RobotRuntime::setId. Two copies of a
+    ///   model share the name, not the id.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& getId() const
     {
@@ -320,8 +324,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Work frame: @c tcp when a tool is mounted, otherwise @c tool0,
-    /// @c end_effector, or the last moving link.
+    /// @return The work frame: @c tcp when a tool is mounted, otherwise
+    ///   @c tool0, @c end_effector, or the last moving link.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& getTool() const
     {

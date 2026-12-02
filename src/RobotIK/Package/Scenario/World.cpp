@@ -219,12 +219,13 @@ static Result<SensorDesc> readSensor(std::string const& p_where,
     {
         ROBOTIK_TRY(p_node.checkKeys({ "type", "range" }, p_where));
         spec.type = SensorDesc::Type::Microphone;
-        ROBOTIK_TRY_ASSIGN(spec.microphone.range,
-                           p_node.number("range", spec.microphone.range));
-        if (spec.microphone.range <= 0.0)
+        double range = spec.microphone.range.value();
+        ROBOTIK_TRY_ASSIGN(range, p_node.number("range", range));
+        if (range <= 0.0)
         {
             return fail(p_where, "range must be positive");
         }
+        spec.microphone.range = Length(range);
     }
     else
     {
@@ -446,7 +447,8 @@ static Result<void> readEntity(EntityDesc& p_spec,
         }
         else
         {
-            ROBOTIK_TRY_ASSIGN(spec.model, p_assets.model(spec.model_ref));
+            ROBOTIK_TRY_ASSIGN(spec.model,
+                               p_assets.resolveModel(spec.model_ref));
         }
     }
     if (p_node.has("shape"))

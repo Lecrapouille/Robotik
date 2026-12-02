@@ -79,7 +79,7 @@ robotik::Status WaveSkill::tick(robotik::RobotContext& p_context,
     robotik::JointSet& joints = p_context.robot.getJoints();
     robotik::Radians const target((m_waves % 2 == 0) ? 0.5 : -0.5);
     joints.moveTo(m_base, target);
-    if (joints.reached(m_base, robotik::Radians(0.02)))
+    if (joints.hasReached(m_base, robotik::Radians(0.02)))
     {
         ++m_waves;
     }

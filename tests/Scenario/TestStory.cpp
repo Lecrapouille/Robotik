@@ -621,8 +621,10 @@ public:
 
     void act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/) override
     {
-        auto const* ear = p_context.robot.getSensors().first<robotik::Microphone>();
-        auto* voice = p_context.robot.getActuators().first<robotik::Speaker>();
+        auto const* ear =
+            p_context.robot.getSensors().findFirst<robotik::Microphone>();
+        auto* voice =
+            p_context.robot.getActuators().findFirst<robotik::Speaker>();
         ASSERT_NE(ear, nullptr);
         ASSERT_NE(voice, nullptr);
         heard_far = heard_far || ear->hasHeard("child", "far");
@@ -694,7 +696,11 @@ world:
     EXPECT_TRUE(logic.answered);
     EXPECT_FALSE(logic.heard_far) << "the child is 6.3 m away, the range is 4 m";
     // The robot does not hear itself; it hears a sentence when it ends.
-    auto const* ear = simulation.mission().cell().robot().getSensors().first<robotik::Microphone>();
+    auto const* ear = simulation.mission()
+                          .cell()
+                          .robot()
+                          .getSensors()
+                          .findFirst<robotik::Microphone>();
     ASSERT_NE(ear, nullptr);
     EXPECT_FALSE(ear->hasHeard("robot", "hello"));
     EXPECT_TRUE(ear->hasHeard("visitor", "thanks"));
