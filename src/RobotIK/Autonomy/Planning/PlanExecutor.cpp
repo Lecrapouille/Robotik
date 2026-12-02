@@ -9,10 +9,10 @@
 #include "RobotIK/Autonomy/Perception/WorldModel.hpp"
 #include "RobotIK/Autonomy/Planning/PlanGraph.hpp"
 
-#include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Autonomy/RobotContext.hpp"
 #include "RobotIK/Autonomy/SkillScheduler.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
+#include "RobotIK/Robot/Robot.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -542,7 +542,8 @@ void PlanExecutor::plan(RobotContext const& p_context, std::string p_cause)
         {
             // The only wall clock of a run: say it, a CI must not trust it.
             why += " after " +
-                   std::to_string(static_cast<long>(result.milliseconds)) +
+                   std::to_string(
+                       static_cast<long>(result.elapsed.value() * 1000.0)) +
                    " ms; the result depends on the machine";
         }
         // A wrong problem will not get better by waiting.

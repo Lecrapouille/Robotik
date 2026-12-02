@@ -86,8 +86,9 @@ public:
         {
             ++m_samples;
             m_stamp = p_now;
-            m_due =
-                m_frequency > 0.0 ? p_now + Seconds(1.0 / m_frequency) : p_now;
+            m_due = m_frequency > Frequency(0.0)
+                        ? p_now + Seconds(1.0 / m_frequency.value())
+                        : p_now;
         }
         deliver(p_now);
     }
@@ -127,7 +128,7 @@ public:
     /// @return How many samples the sensor takes in one second (Hz); 0 takes
     ///   one at every update.
     // -------------------------------------------------------------------------
-    [[nodiscard]] double getFrequency() const
+    [[nodiscard]] Frequency getFrequency() const
     {
         return m_frequency;
     }
@@ -156,7 +157,7 @@ protected:
     /// @param p_name Sensor name, unique in the world.
     /// @param p_frequency Sampling rate in Hz; 0 samples at every update.
     // -------------------------------------------------------------------------
-    Sensor(std::string p_name, double p_frequency)
+    Sensor(std::string p_name, Frequency p_frequency)
         : m_name(std::move(p_name)), m_frequency(p_frequency)
     {
     }
@@ -195,7 +196,7 @@ private:
     /// Sensor and resource name.
     std::string m_name;
     /// Sampling rate in Hz.
-    double m_frequency = 0.0;
+    Frequency m_frequency{ 0.0 };
     /// Number of samples since the last rewind.
     std::uint64_t m_samples = 0;
     /// Time of the last sample.

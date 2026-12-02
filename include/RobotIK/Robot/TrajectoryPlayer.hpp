@@ -179,8 +179,8 @@ private:
     // -------------------------------------------------------------------------
     /// Duration of a move from @ref m_start to @ref m_goal.
     // -------------------------------------------------------------------------
-    [[nodiscard]] double durationOf(Robot const& p_robot,
-                                    std::optional<Seconds> p_asked) const;
+    [[nodiscard]] Seconds durationOf(Robot const& p_robot,
+                                     std::optional<Seconds> p_asked) const;
 
     // -------------------------------------------------------------------------
     /// Sends targets, inside the joint limits.
@@ -213,9 +213,9 @@ private:
     /// The current move follows a straight line of the link.
     bool m_linear = false;
     /// Time since the start of the move (s).
-    double m_time = 0.0;
+    Seconds m_time{ 0.0 };
     /// Duration of the move (s).
-    double m_duration = 0.0;
+    Seconds m_duration{ 0.0 };
     /// A replay runs.
     bool m_playing = false;
     /// The replay goes through all the waypoints (@ref play), not one

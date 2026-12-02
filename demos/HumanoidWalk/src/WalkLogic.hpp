@@ -9,8 +9,8 @@
 
 #include "WalkPolicy.hpp"
 
-#include "RobotIK/Mission/ScenarioLogic.hpp"
 #include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Mission/ScenarioLogic.hpp"
 
 #include <array>
 #include <memory>
@@ -49,7 +49,7 @@ public:
     /// Command of the Walk skill: forward (m/s), lateral (m/s), yaw
     /// rate (rad/s). Starts from the scenario parameters; a panel may change it
     /// while the robot walks.
-    [[nodiscard]] std::array<double, 3>& command()
+    [[nodiscard]] robotik::PlanarVelocity& command()
     {
         return m_command;
     }
@@ -79,7 +79,7 @@ private:
     void paintGround(robotik::SceneView& p_view);
 
     robotik::SkillId m_walk = robotik::NO_SKILL;
-    std::array<double, 3> m_command{};
+    robotik::PlanarVelocity m_command{};
 
     // Episode statistics.
     double m_height = 0.0;

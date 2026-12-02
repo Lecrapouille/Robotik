@@ -20,6 +20,9 @@
 /// - Expects: each sensor owns its generator, seeded from the cell seed.
 #pragma once
 
+#include <algorithm>
+#include <type_traits>
+
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Random.hpp"
 
@@ -31,29 +34,47 @@
 namespace robotik
 {
 
+namespace noise_detail
+{
+/// Numeric boundary of the seeded noise generator, in the channel base unit.
+template <class Quantity>
+[[nodiscard]] double value(Quantity p_value)
+{
+    if constexpr (std::is_arithmetic_v<Quantity>)
+    {
+        return p_value;
+    }
+    else
+    {
+        return p_value.value();
+    }
+}
+} // namespace noise_detail
+
 // ****************************************************************************
 /// Degradation of one measured channel, in the unit of the channel.
 ///
 /// @code
-/// robotik::NoiseModel range = robotik::gaussianNoise(0.01); // 1 cm
-/// range.resolution = 0.001;                                 // 1 mm steps
-/// range.min = 0.0;
-/// range.max = 10.0;
-/// double const measured = robotik::applyNoise(range, true_distance, rng);
+/// auto range = robotik::gaussianNoise(Length(0.01)); // 1 cm
+/// range.resolution = Length(0.001);                                 // 1 mm steps
+/// range.min = Length(0.0);
+/// range.max = Length(10.0);
+/// Length const measured = robotik::applyNoise(range, Length(1.0), rng);
 /// @endcode
 // ****************************************************************************
+template <class Quantity = double>
 struct NoiseModel
 {
     /// Standard deviation of the white gaussian noise.
-    double sigma = 0.0;
+    Quantity sigma{ 0.0 };
     /// Constant offset added to the true value.
-    double bias = 0.0;
+    Quantity bias{ 0.0 };
     /// Quantization step; zero for a continuous output.
-    double resolution = 0.0;
+    Quantity resolution{ 0.0 };
     /// Lowest output (saturation).
-    double min = -std::numeric_limits<double>::infinity();
+    Quantity min{ -std::numeric_limits<double>::infinity() };
     /// Highest output (saturation).
-    double max = std::numeric_limits<double>::infinity();
+    Quantity max{ std::numeric_limits<double>::infinity() };
 };
 
 // ----------------------------------------------------------------------------
@@ -61,9 +82,10 @@ struct NoiseModel
 /// @param p_sigma Standard deviation, in the unit of the channel.
 /// @return A model without bias, quantization nor saturation.
 // ----------------------------------------------------------------------------
-[[nodiscard]] inline NoiseModel gaussianNoise(double p_sigma)
+template <class Quantity>
+[[nodiscard]] inline NoiseModel<Quantity> gaussianNoise(Quantity p_sigma)
 {
-    NoiseModel model;
+    NoiseModel<Quantity> model;
     model.sigma = p_sigma;
     return model;
 }
@@ -72,11 +94,14 @@ struct NoiseModel
 /// @return True when the model changes nothing and draws no random number:
 ///   turning a noise off does not shift the noise of the other sensors.
 // ----------------------------------------------------------------------------
-[[nodiscard]] inline bool isIdeal(NoiseModel const& p_model)
+template <class Quantity>
+[[nodiscard]] inline bool isIdeal(NoiseModel<Quantity> const& p_model)
 {
-    return p_model.sigma <= 0.0 && std::fpclassify(p_model.bias) == FP_ZERO &&
-           p_model.resolution <= 0.0 && std::isinf(p_model.min) &&
-           std::isinf(p_model.max);
+    return p_model.sigma <= Quantity(0.0) &&
+           std::fpclassify(noise_detail::value(p_model.bias)) == FP_ZERO &&
+           p_model.resolution <= Quantity(0.0) &&
+           std::isinf(noise_detail::value(p_model.min)) &&
+           std::isinf(noise_detail::value(p_model.max));
 }
 
 // ----------------------------------------------------------------------------
@@ -87,20 +112,24 @@ struct NoiseModel
 /// @param p_random Generator of the sensor.
 /// @return The measured value.
 // ----------------------------------------------------------------------------
-[[nodiscard]] inline double
-applyNoise(NoiseModel const& p_model, double p_value, Random& p_random)
+template <class Quantity>
+[[nodiscard]] inline Quantity applyNoise(NoiseModel<Quantity> const& p_model,
+                                         Quantity p_value,
+                                         Random& p_random)
 {
-    double value = p_value + p_model.bias;
-    if (p_model.sigma > 0.0)
+    double value = noise_detail::value(p_value + p_model.bias);
+    if (p_model.sigma > Quantity(0.0))
     {
-        value = p_random.normal(value, p_model.sigma);
+        value = p_random.normal(value, noise_detail::value(p_model.sigma));
     }
-    if (p_model.resolution > 0.0)
+    if (p_model.resolution > Quantity(0.0))
     {
-        value = p_model.resolution * std::round(value / p_model.resolution);
+        double const step = noise_detail::value(p_model.resolution);
+        value = step * std::round(value / step);
     }
-    return value < p_model.min ? p_model.min
-                               : (value > p_model.max ? p_model.max : value);
+    return Quantity(std::clamp(value,
+                               noise_detail::value(p_model.min),
+                               noise_detail::value(p_model.max)));
 }
 
 // ----------------------------------------------------------------------------
@@ -111,12 +140,17 @@ applyNoise(NoiseModel const& p_model, double p_value, Random& p_random)
 /// @param p_random Generator of the sensor.
 /// @return The measured vector.
 // ----------------------------------------------------------------------------
-[[nodiscard]] inline Vector3
-applyNoise(NoiseModel const& p_model, Vector3 const& p_value, Random& p_random)
+template <class Quantity>
+[[nodiscard]] inline Vector3 applyNoise(NoiseModel<Quantity> const& p_model,
+                                        Vector3 const& p_value,
+                                        Random& p_random)
 {
-    double const x = applyNoise(p_model, p_value.x, p_random);
-    double const y = applyNoise(p_model, p_value.y, p_random);
-    double const z = applyNoise(p_model, p_value.z, p_random);
+    double const x =
+        noise_detail::value(applyNoise(p_model, Quantity(p_value.x), p_random));
+    double const y =
+        noise_detail::value(applyNoise(p_model, Quantity(p_value.y), p_random));
+    double const z =
+        noise_detail::value(applyNoise(p_model, Quantity(p_value.z), p_random));
     return { x, y, z };
 }
 

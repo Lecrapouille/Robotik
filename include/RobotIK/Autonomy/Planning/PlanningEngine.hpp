@@ -17,6 +17,8 @@
 /// - Expects: a PDDL problem as text.
 #pragma once
 
+#include "RobotIK/Common/Math.hpp"
+
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
 
 #include <chrono>
@@ -87,7 +89,7 @@ struct PlanningResult
     /// Number of states the search expanded.
     std::size_t expanded = 0U;
     /// Time spent planning (wall clock).
-    double milliseconds = 0.0;
+    Seconds elapsed{ 0.0 };
 };
 
 // ------------------------------------------------------------------------

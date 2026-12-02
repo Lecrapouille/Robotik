@@ -14,8 +14,8 @@
 
 #include "Ui.hpp"
 
-#include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
+#include "RobotIK/Package/Simulation.hpp"
 
 #include <imgui.h>
 
@@ -229,7 +229,7 @@ static void historyTable(App& p_app, robotik::PlanExecutor const& p_executor)
         ImGui::TableNextColumn();
         ImGui::TextDisabled("%zu exp, %.1f ms",
                             record.result.expanded,
-                            record.result.milliseconds);
+                            record.result.elapsed.value() * 1000.0);
     }
     endTable();
 }

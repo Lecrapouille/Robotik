@@ -9,9 +9,9 @@
 
 #include "PickPlaceLogic.hpp"
 
-#include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Package/Scenario/World.hpp"
+#include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/Noise.hpp"
 
@@ -72,7 +72,7 @@ TEST(Imu, ReadingHasAHeaderALatencyAndGoesInvalidOnFailure)
         world, assetFile("robotik.robots.simple_revolute_robot"));
     robotik::ImuDesc config;
     config.parent = "base_link";
-    config.frequency = 100.0;
+    config.frequency = robotik::Frequency(100.0);
     config.latency = robotik::Seconds(0.03);
     robotik::Imu& imu = robot.addSensor<robotik::Imu>("imu", config);
 
@@ -125,12 +125,12 @@ entities:
     EXPECT_TRUE(sensors[0].camera.depth);
     EXPECT_EQ(sensors[1].type, robotik::SensorDesc::Type::Imu);
     EXPECT_DOUBLE_EQ(sensors[1].imu.latency.value(), 0.002);
-    EXPECT_DOUBLE_EQ(sensors[1].imu.accelerometer.bias, 0.05);
-    EXPECT_DOUBLE_EQ(sensors[1].imu.accelerometer.max, 160.0);
-    EXPECT_DOUBLE_EQ(sensors[1].imu.gyroscope.sigma, 0.001);
+    EXPECT_DOUBLE_EQ(sensors[1].imu.accelerometer.bias.value(), 0.05);
+    EXPECT_DOUBLE_EQ(sensors[1].imu.accelerometer.max.value(), 160.0);
+    EXPECT_DOUBLE_EQ(sensors[1].imu.gyroscope.sigma.value(), 0.001);
     EXPECT_EQ(sensors[2].type, robotik::SensorDesc::Type::Range);
     EXPECT_EQ(sensors[2].range.beams, 90U);
-    EXPECT_DOUBLE_EQ(sensors[2].range.noise.resolution, 0.001);
+    EXPECT_DOUBLE_EQ(sensors[2].range.noise.resolution.value(), 0.001);
     EXPECT_EQ(sensors[3].type, robotik::SensorDesc::Type::ForceTorque);
     EXPECT_EQ(sensors[3].force_torque.link, "link6");
 
@@ -157,8 +157,9 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
                 repoFile("demos/PickAndPlace/scenarios/"
                          "pick_and_place.scenario.yaml"))
                 .take();
-        EXPECT_TRUE(robotik::overrideValue(source, "scenario.perception.blind",
-                        robotik::ConfigNode(p_policy)));
+        EXPECT_TRUE(robotik::overrideValue(source,
+                                           "scenario.perception.blind",
+                                           robotik::ConfigNode(p_policy)));
         return robotik::readScenario(source, testAssets()).take();
     };
     {

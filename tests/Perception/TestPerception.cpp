@@ -7,13 +7,13 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Autonomy/Perception/Detector.hpp"
 #include "RobotIK/Autonomy/Perception/Localization.hpp"
 #include "RobotIK/Autonomy/Perception/PersonTracker.hpp"
 #include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Common/Random.hpp"
+#include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Robot/Sensors/Camera.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -133,7 +133,7 @@ TEST(Camera, SamplesAtItsFrequencyFromItsSource)
     robotik::RobotRuntime robot(
         world, assetFile("robotik.robots.simple_revolute_robot"));
     robotik::CameraDesc config;
-    config.frequency = 10.0;
+    config.frequency = robotik::Frequency(10.0);
     config.mount = downward();
     auto& camera = robot.addSensor<robotik::Camera>("camera", config);
     EXPECT_TRUE(robot.getResources().isAvailable("camera"));
@@ -196,7 +196,7 @@ TEST(WorldModel, MonocularDetectionLandsOnTheTopPlane)
 TEST(WorldModel, GateRejectsOutliers)
 {
     robotik::WorldModel beliefs;
-    beliefs.gate(0.1);
+    beliefs.setGate(robotik::Length(0.1));
     beliefs.add("cube", { 0.4, 0.2, 0.02 }, { 0.04, 0.04, 0.04 });
     EXPECT_TRUE(beliefs.observe(
         "cube", { 0.43, 0.18, 0.5 }, 1.0F, robotik::Seconds(1.0)));
@@ -216,28 +216,38 @@ TEST(WorldModel, APersonHasASmoothedVelocity)
     // Walks toward the origin at 1 m/s along -x, seen every 0.1 s.
     for (int i = 0; i <= 10; ++i)
     {
-        beliefs.observePerson("visitor", { 5.0 - 0.1 * i, 0.0, 0.0 }, 0.9F,
+        beliefs.observePerson("visitor",
+                              { 5.0 - 0.1 * i, 0.0, 0.0 },
+                              0.9F,
                               robotik::Seconds(0.1 * i));
     }
     robotik::WorldPerson const* person = beliefs.findPerson("visitor");
     ASSERT_NE(person, nullptr);
     EXPECT_EQ(person->observations, 11U);
     EXPECT_NEAR(person->velocity.x, -1.0, 1e-9);
-    EXPECT_NEAR(robotik::approachSpeed(*person, robotik::Vector3::ZERO), 1.0, 1e-9);
-    EXPECT_NEAR(robotik::floorDistance(*person, robotik::Vector3::ZERO), 4.0, 1e-9);
+    EXPECT_NEAR(robotik::approachSpeed(*person, robotik::Vector3::ZERO).value(),
+                1.0,
+                1e-9);
+    EXPECT_NEAR(robotik::floorDistance(*person, robotik::Vector3::ZERO).value(),
+                4.0,
+                1e-9);
     // Seen from behind it, the person goes away.
-    EXPECT_NEAR(robotik::approachSpeed(*person, { 10.0, 0.0, 0.0 }), -1.0, 1e-9);
+    EXPECT_NEAR(robotik::approachSpeed(*person, { 10.0, 0.0, 0.0 }).value(),
+                -1.0,
+                1e-9);
     // Passes sideways: no approach.
-    EXPECT_NEAR(robotik::approachSpeed(*person, { 4.0, 3.0, 0.0 }), 0.0, 1e-9);
+    EXPECT_NEAR(
+        robotik::approachSpeed(*person, { 4.0, 3.0, 0.0 }).value(), 0.0, 1e-9);
     beliefs.forgetPerson("visitor");
     EXPECT_TRUE(beliefs.persons().empty());
 }
 
 /// A frame of people seen at @p p_points (optical frame = frame of the
 /// beliefs), each with confidence @p p_confidence.
-static robotik::Detections peopleAt(double p_time,
-                                    std::vector<robotik::Vector3> const& p_points,
-                                    float p_confidence = 0.9F)
+static robotik::Detections
+peopleAt(double p_time,
+         std::vector<robotik::Vector3> const& p_points,
+         float p_confidence = 0.9F)
 {
     robotik::Detections frame;
     frame.stamp = robotik::Seconds(p_time);
@@ -288,7 +298,7 @@ TEST(PersonTracker, TwoPeopleWhoCrossKeepTheirIds)
 {
     robotik::PersonTracker tracker;
     double const dt = 1.0 / 30.0;
-    int left = 0;  // id of the person who starts on the left
+    int left = 0; // id of the person who starts on the left
     int right = 0;
     for (int i = 0; i < 120; ++i)
     {

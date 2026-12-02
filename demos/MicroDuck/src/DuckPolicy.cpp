@@ -49,7 +49,8 @@ static std::vector<double> numbers(robotik::ConfigNode const& p_node,
 // ----------------------------------------------------------------------------
 DuckContract DuckContract::load(std::filesystem::path const& p_path)
 {
-    robotik::Result<robotik::ConfigNode> loaded = robotik::ConfigNode::load(p_path);
+    robotik::Result<robotik::ConfigNode> loaded =
+        robotik::ConfigNode::load(p_path);
     if (!loaded)
     {
         throw std::runtime_error(loaded.error());
@@ -82,7 +83,9 @@ DuckContract DuckContract::load(std::filesystem::path const& p_path)
         throw std::runtime_error("walk.observations must be 61");
     }
     std::vector<double> const command = numbers(walk, "max_command", 3U);
-    std::ranges::copy(command, contract.max_command.begin());
+    contract.max_command = { robotik::LinearVelocity(command[0]),
+                             robotik::LinearVelocity(command[1]),
+                             robotik::AngularVelocity(command[2]) };
     return contract;
 }
 
@@ -193,7 +196,9 @@ std::span<double const> DuckPolicy::act(DuckInput const& p_input)
     {
         put(action);
     }
-    for (double value : p_input.command)
+    for (double value : { p_input.command.forward.value(),
+                          p_input.command.lateral.value(),
+                          p_input.command.yaw.value() })
     {
         put(value);
     }

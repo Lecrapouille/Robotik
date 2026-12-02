@@ -234,8 +234,7 @@ public:
     /// @return True when every joint is within @p_tolerance of its target and
     ///   slower than @p_speed (see @ref JointSet::hasReached).
     // -------------------------------------------------------------------------
-    [[nodiscard]] bool hasReached(double p_tolerance,
-                                  double p_speed = SETTLED_SPEED) const;
+    [[nodiscard]] bool hasReached(JointTolerance const& p_tolerance = {}) const;
 
     // -------------------------------------------------------------------------
     /// Servos every joint of the group where it is now.

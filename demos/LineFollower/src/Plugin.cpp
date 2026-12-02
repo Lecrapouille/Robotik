@@ -30,8 +30,10 @@ public:
     void setup(robotik::Host& p_host, std::string_view p_scenario) override
     {
         ScenarioPlugin::setup(p_host, p_scenario);
-        p_host.addPanel("line", "Line follower",
-                        [this](robotik::Canvas const& p_canvas) { draw(p_canvas); });
+        p_host.addPanel("line",
+                        "Line follower",
+                        [this](robotik::Canvas const& p_canvas)
+                        { draw(p_canvas); });
     }
 
 private:
@@ -50,11 +52,10 @@ private:
               << line->navigation().rejected << "  error mean "
               << (1000.0 * line->fixErrorMean()) << " mm";
         p_canvas.text(fixes.str());
-        double const perimeter = line->track().perimeter();
+        double const perimeter = line->track().getPerimeter().value();
         std::ostringstream laps;
         laps << "Laps "
-             << (perimeter > 0.0 ? line->followProgress() / perimeter
-                                 : 0.0)
+             << (perimeter > 0.0 ? line->followProgress() / perimeter : 0.0)
              << "  cross-track max " << (1000.0 * line->crossTrackMax())
              << " mm";
         p_canvas.text(laps.str());
@@ -62,9 +63,9 @@ private:
         {
             Pose2 const& truth = line->drive()->truth();
             std::ostringstream pose;
-            pose << "Truth " << truth.x << " " << truth.y << "   estimate "
-                 << line->navigation().estimate.x << " "
-                 << line->navigation().estimate.y;
+            pose << "Truth " << truth.x.value() << " " << truth.y.value()
+                 << "   estimate " << line->navigation().estimate.x.value()
+                 << " " << line->navigation().estimate.y.value();
             p_canvas.text(pose.str());
         }
     }

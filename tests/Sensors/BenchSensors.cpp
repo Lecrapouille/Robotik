@@ -29,7 +29,7 @@ TEST(SensorBench, DISABLED_ManySensorsOnOneRobot)
     {
         robotik::ImuDesc config;
         config.parent = "link6";
-        config.frequency = 0.0; // every step
+        config.frequency = robotik::Frequency(0.0); // every step
         (void)arm.value().runtime().addSensor<robotik::Imu>(
             "imu" + std::to_string(i), config);
     }
@@ -37,7 +37,7 @@ TEST(SensorBench, DISABLED_ManySensorsOnOneRobot)
     {
         robotik::RangeScannerDesc config;
         config.beams = 32;
-        config.frequency = 0.0;
+        config.frequency = robotik::Frequency(0.0);
         (void)arm.value().runtime().addSensor<robotik::RangeScanner>(
             "lidar" + std::to_string(i), config);
     }

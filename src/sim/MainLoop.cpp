@@ -67,7 +67,7 @@ void runMainLoop(Window& p_window, App& p_app)
             // Two clocks: the routines see the time the simulation moved
             // (zero while paused), the camera rig the time of the wall.
             double const before = p_app.simulation->time().value();
-            p_app.advance(elapsed);
+            p_app.advance(robotik::Seconds(elapsed));
             compages::si::Seconds simulated(0.0);
             compages::si::Seconds now(0.0);
             if (p_app.simulation)

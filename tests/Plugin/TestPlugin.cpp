@@ -11,10 +11,10 @@
 
 #include <algorithm>
 
-#include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/Plugin/PluginManager.hpp"
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Package/Simulation.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -111,8 +111,7 @@ TEST(PluginCatalog, ReadsTheLibrariesAndTheirLicense)
     EXPECT_EQ(walk->thirdparties[0].description,
               "LimX HU_D04 humanoid: URDF and meshes");
     EXPECT_EQ(walk->thirdparties[2].name, "onnxruntime");
-    EXPECT_EQ(walk->thirdparties[2].url,
-              "https://onnxruntime.ai");
+    EXPECT_EQ(walk->thirdparties[2].url, "https://onnxruntime.ai");
     EXPECT_EQ(walk->thirdparties[2].license, "MIT");
 }
 
@@ -149,11 +148,16 @@ TEST(PluginCatalog, RejectsPathsThatLeaveThePackage)
 
 TEST(Scenario, ModelIdResolvesThroughTheAssetPacks)
 {
-    robotik::Scenario const scenario = robotik::loadScenario(
-        repo("doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml"), testAssets()).take();
+    robotik::Scenario const scenario =
+        robotik::loadScenario(
+            repo("doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml"),
+            testAssets())
+            .take();
     EXPECT_EQ(scenario.mission.id, "hello");
-    EXPECT_EQ(robotik::firstRobot(scenario.cell).model.filename(), "robot_6axis.urdf");
-    EXPECT_TRUE(std::filesystem::exists(robotik::firstRobot(scenario.cell).model));
+    EXPECT_EQ(robotik::firstRobot(scenario.cell).model.filename(),
+              "robot_6axis.urdf");
+    EXPECT_TRUE(
+        std::filesystem::exists(robotik::firstRobot(scenario.cell).model));
 }
 
 TEST(PluginCatalog, ReadsTheResourcesAndHostSections)
@@ -262,7 +266,7 @@ TEST(PluginSession, LifecycleKeepsTheLibraryAcrossScenarios)
     EXPECT_EQ(session.start(), ROBOTIK_PLUGIN_OK);
     // 'H' is a key press and a home request.
     session.publishKey('H');
-    session.afterStep(0.01);
+    session.afterStep(robotik::Seconds(0.01));
     EXPECT_NE(drawPanel(session.host()).find("scenario hello"),
               std::string::npos);
     EXPECT_NE(drawPanel(session.host()).find("updates=1 keys=1 homes=1"),
@@ -284,8 +288,9 @@ TEST(PluginSession, LifecycleKeepsTheLibraryAcrossScenarios)
     robotik::PluginHost host;
     ASSERT_EQ(manager.create(host.api()), ROBOTIK_PLUGIN_OK);
     EXPECT_EQ(manager.setup("broken"), ROBOTIK_PLUGIN_ERR_SETUP);
-    EXPECT_EQ(host.error(), "unknown scenario 'broken' (this plugin runs: "
-                            "hello, wave, reach, skills)");
+    EXPECT_EQ(host.error(),
+              "unknown scenario 'broken' (this plugin runs: "
+              "hello, wave, reach, skills)");
     EXPECT_TRUE(host.menus().empty());
     manager.shutdown();
     manager.destroy();
@@ -435,7 +440,6 @@ TEST(StandaloneSimulation, AScenarioOutsideAPackageIsAMessage)
     auto const opened = robotik::StandaloneSimulation::openPlugin(
         repo("tests/Plugin/fixtures/no_package.scenario.yaml"));
     ASSERT_FALSE(opened);
-    EXPECT_NE(opened.error().find("not in a plugin package"),
-              std::string::npos)
+    EXPECT_NE(opened.error().find("not in a plugin package"), std::string::npos)
         << opened.error();
 }

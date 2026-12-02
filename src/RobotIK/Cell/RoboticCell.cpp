@@ -99,14 +99,14 @@ static UrdfLinks readLinks(std::filesystem::path const& p_urdf)
 }
 
 /// Solid box inertia at the centre (kg.m^2).
-static Vector3 boxInertia(double p_mass, Vector3 const& p_size)
+static Vector3 boxInertia(Mass p_mass, Vector3 const& p_size)
 {
     double const x2 = p_size.x * p_size.x;
     double const y2 = p_size.y * p_size.y;
     double const z2 = p_size.z * p_size.z;
-    return { p_mass * (y2 + z2) / 12.0,
-             p_mass * (x2 + z2) / 12.0,
-             p_mass * (x2 + y2) / 12.0 };
+    return { p_mass.value() * (y2 + z2) / 12.0,
+             p_mass.value() * (x2 + z2) / 12.0,
+             p_mass.value() * (x2 + y2) / 12.0 };
 }
 
 /// While the vacuum holds a prop, flag wall penetration (counts as a robot
@@ -157,7 +157,6 @@ static void trackPropPenetration(RobotRuntime& p_robot,
         });
 }
 
-
 /// "easel.canvas_mount" -> { "easel", "canvas_mount" }.
 static std::pair<std::string_view, std::string_view>
 splitReference(std::string_view p_reference)
@@ -188,7 +187,8 @@ static Vector3 halfSize(EntityDesc const& p_spec)
 }
 
 // ----------------------------------------------------------------------------
-compages::world::EntityId RoboticCell::held(VacuumGripper const& p_gripper) const
+compages::world::EntityId
+RoboticCell::held(VacuumGripper const& p_gripper) const
 {
     return m_held->of(p_gripper);
 }
@@ -557,15 +557,16 @@ void RoboticCell::connectBackend()
             physics->addBox(
                 FreeBox{ spec.id,
                          spec.shape->size,
-                         spec.mass,
+                         spec.mass.value(),
                          boxInertia(spec.mass, spec.shape->size),
                          record.nominal,
                          spec.friction < 0.0 ? 1.0 : spec.friction });
         }
         else
         {
-            ChainOptions chain{ free, record.nominal, spec.friction,
-                                spec.id + "/" };
+            ChainOptions chain{
+                free, record.nominal, spec.friction, spec.id + "/"
+            };
             (void)physics->load(spec.model, chain);
         }
     }
@@ -624,7 +625,7 @@ void RoboticCell::addRigidProps(MujocoBackend& p_physics)
         {
             p_physics.addBox(FreeBox{ spec.id,
                                       size,
-                                      spec.mass,
+                                      spec.mass.value(),
                                       boxInertia(spec.mass, size),
                                       record.nominal,
                                       friction });
@@ -1267,10 +1268,14 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
         }
         return angleBetween(now.rotation, record.initial.rotation);
     };
-    queries.push_back({ "pose_error", 1U, 1U,
+    queries.push_back({ "pose_error",
+                        1U,
+                        1U,
                         [error](Arguments const& p_args)
                         { return error(p_args, false); } });
-    queries.push_back({ "orientation_error", 1U, 1U,
+    queries.push_back({ "orientation_error",
+                        1U,
+                        1U,
                         [error](Arguments const& p_args)
                         { return error(p_args, true); } });
 
@@ -1284,7 +1289,9 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
                         } });
 
     queries.push_back(
-        { "inside", 2U, 2U,
+        { "inside",
+          2U,
+          2U,
           [this, boolean](Arguments const& p_args) -> std::optional<double>
           {
               Record const& object = require(p_args[0]);
@@ -1356,42 +1363,47 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
                        std::abs(a.y - b.y) <= ha.y + hb.y + ON_TOLERANCE_M &&
                        std::abs(a.z - b.z) <= ha.z + hb.z + ON_TOLERANCE_M);
     };
-    queries.push_back({ "touching", 2U, 2U,
+    queries.push_back({ "touching",
+                        2U,
+                        2U,
                         [contact](Arguments const& p_args)
                         { return contact(p_args, false); } });
-    queries.push_back({ "on", 2U, 2U,
+    queries.push_back({ "on",
+                        2U,
+                        2U,
                         [contact](Arguments const& p_args)
                         { return contact(p_args, true); } });
 
-    queries.push_back(
-        { "collision_count", 1U, 1U,
-          [this](Arguments const& p_args) -> std::optional<double>
-          {
-              Record const& record = require(p_args[0]);
-              int count = record.peak_contacts;
-              if (record.spec->type == EntityDesc::Type::Robot &&
-                  m_prop_penetration.contains(record.spec->id))
-              {
-                  ++count;
-              }
-              return static_cast<double>(count);
-          } });
+    queries.push_back({ "collision_count",
+                        1U,
+                        1U,
+                        [this](Arguments const& p_args) -> std::optional<double>
+                        {
+                            Record const& record = require(p_args[0]);
+                            int count = record.peak_contacts;
+                            if (record.spec->type == EntityDesc::Type::Robot &&
+                                m_prop_penetration.contains(record.spec->id))
+                            {
+                                ++count;
+                            }
+                            return static_cast<double>(count);
+                        } });
 
     queries.push_back(
-        { "tool_is_attached", 2U, 2U,
+        { "tool_is_attached",
+          2U,
+          2U,
           [this, boolean](Arguments const& p_args) -> std::optional<double>
           {
-              EntityDesc const* tool =
-                  findEntity(m_desc, p_args[0]);
+              EntityDesc const* tool = findEntity(m_desc, p_args[0]);
               if (tool == nullptr || tool->type != EntityDesc::Type::Tool)
               {
                   throw std::invalid_argument("'" + p_args[0] +
                                               "' is not a tool");
               }
               EntityDesc const* mounted =
-                  tool->attach
-                      ? mountedTool(m_desc, tool->attach->parent)
-                      : nullptr;
+                  tool->attach ? mountedTool(m_desc, tool->attach->parent)
+                               : nullptr;
               bool const attached =
                   mounted == tool &&
                   p_args[1] == mounted->attach->parent + "." +
@@ -1400,7 +1412,9 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
           } });
 
     queries.push_back(
-        { "joint_limits_respected", 1U, 1U,
+        { "joint_limits_respected",
+          1U,
+          1U,
           [this](Arguments const& p_args) -> std::optional<double>
           {
               EntityDesc const& spec = *require(p_args[0]).spec;
@@ -1439,7 +1453,9 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
           } });
 
     queries.push_back(
-        { "holding", 1U, 2U,
+        { "holding",
+          1U,
+          2U,
           [this, boolean](Arguments const& p_args) -> std::optional<double>
           {
               VacuumGripper const* gripper = nullptr;

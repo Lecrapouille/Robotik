@@ -48,7 +48,7 @@ public:
     /// Command of the Walk skill: forward (m/s), lateral (m/s), yaw
     /// rate (rad/s). Starts from the scenario parameters; a panel may change it
     /// while the duck walks.
-    [[nodiscard]] std::array<double, 3>& command()
+    [[nodiscard]] robotik::PlanarVelocity& command()
     {
         return m_command;
     }
@@ -76,10 +76,10 @@ private:
     std::string m_base;
     robotik::Seconds m_step{ 0.005 };
 
-    std::array<double, 3> m_command{};
+    robotik::PlanarVelocity m_command{};
     /// Fixed commands of Forward and TurnLeft.
-    std::array<double, 3> m_forward{};
-    std::array<double, 3> m_turn{};
+    robotik::PlanarVelocity m_forward{};
+    robotik::PlanarVelocity m_turn{};
 
     double m_height = 0.0;
     double m_height_min = 0.0;

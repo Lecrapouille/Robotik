@@ -119,9 +119,10 @@ TEST(FaultInjector, ScheduledAndRandomFaultsAreReplayable)
         ResourceManager resources;
         resources.add("camera");
         resources.add("gripper");
-        robotik::FaultInjector faults({ { robotik::Seconds(0.5), "camera", true },
-                                        { robotik::Seconds(1.0), "camera", false } },
-                                      { { "gripper", 0.5 } });
+        robotik::FaultInjector faults(
+            { { robotik::Seconds(0.5), "camera", true },
+              { robotik::Seconds(1.0), "camera", false } },
+            { { "gripper", robotik::Frequency(0.5) } });
         faults.reset(p_seed);
         std::vector<int> history;
         robotik::Seconds const dt(0.01);

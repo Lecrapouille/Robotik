@@ -45,13 +45,13 @@ struct ForceTorqueDesc
     /// Link whose wrench from its parent link is measured.
     std::string link;
     /// Sampling rate in Hz.
-    double frequency = 500.0;
+    Frequency frequency{ 500.0 };
     /// Delay between a capture and its delivery.
     Seconds latency{ 0.0 };
     /// Force channels (SI: N).
-    NoiseModel force;
+    NoiseModel<Force> force;
     /// Torque channels (SI: N.m).
-    NoiseModel torque;
+    NoiseModel<Torque> torque;
 };
 
 // ****************************************************************************

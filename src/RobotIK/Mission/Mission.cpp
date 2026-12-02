@@ -84,7 +84,9 @@ public:
     // ------------------------------------------------------------------------
     /// Moves the entity of the actor in the cell.
     // ------------------------------------------------------------------------
-    void placeActor(std::string_view p_id, Vector3 const& p_at, Radians p_heading) override
+    void placeActor(std::string_view p_id,
+                    Vector3 const& p_at,
+                    Radians p_heading) override
     {
         // The actors hang from the Z-up frame of the world: their local pose
         // is the world one.
@@ -93,8 +95,8 @@ public:
             .position(static_cast<float>(p_at.x),
                       static_cast<float>(p_at.y),
                       static_cast<float>(p_at.z))
-            .rotation(compages::Quatf::fromAngleAxis(p_heading,
-                                                     compages::Vector3f(0.0F, 0.0F, 1.0F)));
+            .rotation(compages::Quatf::fromAngleAxis(
+                p_heading, compages::Vector3f(0.0F, 0.0F, 1.0F)));
     }
 
     // ------------------------------------------------------------------------
@@ -108,7 +110,10 @@ public:
     {
         if (m_view != nullptr)
         {
-            m_view->animate(m_mission.cell().entity(p_id), p_clip, p_fade, p_loop,
+            m_view->animate(m_mission.cell().entity(p_id),
+                            p_clip,
+                            p_fade,
+                            p_loop,
                             p_ground_speed);
         }
     }
@@ -116,7 +121,9 @@ public:
     // ------------------------------------------------------------------------
     /// Shows the sentence in the view, if any.
     // ------------------------------------------------------------------------
-    void showSpeech(std::string_view p_id, std::string const& p_text, Length p_above) override
+    void showSpeech(std::string_view p_id,
+                    std::string const& p_text,
+                    Length p_above) override
     {
         if (m_view != nullptr)
         {
@@ -127,11 +134,14 @@ public:
     // ------------------------------------------------------------------------
     /// Shows the face expression in the view, if any.
     // ------------------------------------------------------------------------
-    void setExpression(std::string_view p_id, std::string const& p_name, double p_weight) override
+    void setExpression(std::string_view p_id,
+                       std::string const& p_name,
+                       double p_weight) override
     {
         if (m_view != nullptr)
         {
-            m_view->setExpression(m_mission.cell().entity(p_id), p_name, p_weight);
+            m_view->setExpression(
+                m_mission.cell().entity(p_id), p_name, p_weight);
         }
     }
 
@@ -194,8 +204,8 @@ Mission::Mission(compages::world::World& p_world,
     // --- Where the beliefs about each prop come from. -----------------------
     bool const blind = m_cell.isBlind();
     // Beliefs a scenario logic adds itself follow the default level.
-    m_any_sensed = fidelityOf(m_spec.perception, "", blind) ==
-                   PerceptionFidelity::Sensed;
+    m_any_sensed =
+        fidelityOf(m_spec.perception, "", blind) == PerceptionFidelity::Sensed;
     for (EntityDesc const& entity : m_cell.getDesc().entities)
     {
         if (entity.type != EntityDesc::Type::Prop &&
@@ -219,7 +229,7 @@ Mission::Mission(compages::world::World& p_world,
     m_cell.connect();
     if (m_any_sensed)
     {
-        m_world_model.gate(WORLD_MODEL_GATE_M);
+        m_world_model.setGate(Length(WORLD_MODEL_GATE_M));
     }
 
     addSkills();
@@ -235,11 +245,11 @@ Mission::Mission(compages::world::World& p_world,
         { return p_entity.type == EntityDesc::Type::Actor; });
     if (actors || !m_spec.story.events.empty())
     {
-        m_story = std::make_unique<Story>(m_spec.story,
-                                          m_cell.getDesc(),
-                                          [this](std::string_view p_text)
-                                          { return compile(p_text); },
-                                          m_story_actions);
+        m_story = std::make_unique<Story>(
+            m_spec.story,
+            m_cell.getDesc(),
+            [this](std::string_view p_text) { return compile(p_text); },
+            m_story_actions);
     }
     reset();
 }
@@ -250,18 +260,23 @@ void Mission::addStoryAction(CustomStoryAction p_action)
 {
     if (m_story)
     {
-        throw std::logic_error("addStoryAction('" + p_action.keyword +
-                               "'): the story is built; add it in ScenarioLogic::setup");
+        throw std::logic_error(
+            "addStoryAction('" + p_action.keyword +
+            "'): the story is built; add it in ScenarioLogic::setup");
     }
-    if (std::ranges::find(STORY_KEYWORDS, p_action.keyword) != STORY_KEYWORDS.end() ||
-        std::ranges::find(m_story_actions, p_action.keyword, &CustomStoryAction::keyword) !=
-            m_story_actions.end())
+    if (std::ranges::find(STORY_KEYWORDS, p_action.keyword) !=
+            STORY_KEYWORDS.end() ||
+        std::ranges::find(m_story_actions,
+                          p_action.keyword,
+                          &CustomStoryAction::keyword) != m_story_actions.end())
     {
-        throw std::invalid_argument("the story already has an action '" + p_action.keyword + "'");
+        throw std::invalid_argument("the story already has an action '" +
+                                    p_action.keyword + "'");
     }
     if (p_action.keyword.empty() || !p_action.play)
     {
-        throw std::invalid_argument("a story action needs a keyword and a play function");
+        throw std::invalid_argument(
+            "a story action needs a keyword and a play function");
     }
     m_story_actions.push_back(std::move(p_action));
 }
@@ -282,7 +297,8 @@ void Mission::connectPerception()
             camera->onFrame(
                 [this, &runtime](CameraFrame const& p_frame)
                 {
-                    Detections const& detections = m_perception.process(p_frame);
+                    Detections const& detections =
+                        m_perception.process(p_frame);
                     if (m_cell.runtimes().size() == 1U)
                     {
                         m_world_model.update(detections);
@@ -290,7 +306,8 @@ void Mission::connectPerception()
                     }
                     // Shared beliefs live in the world frame.
                     Detections lifted = detections;
-                    lifted.camera = runtime.robot().getBase().pose * lifted.camera;
+                    lifted.camera =
+                        runtime.robot().getBase().pose * lifted.camera;
                     m_world_model.update(lifted);
                 });
         }
@@ -464,7 +481,8 @@ void Mission::observe()
         if (entity.type == EntityDesc::Type::Prop)
         {
             m_world_model.place(entity.id,
-                                to_base * m_cell.requirePose(entity.id).position,
+                                to_base *
+                                    m_cell.requirePose(entity.id).position,
                                 time());
         }
     }
@@ -492,12 +510,11 @@ void Mission::speak()
                 }
                 if (m_story)
                 {
-                    m_story->addUtterance(
-                        Utterance{ sentence.time,
-                                          runtime->robot().getId(),
-                                          std::move(sentence.id),
-                                          std::move(sentence.text),
-                                          std::move(sentence.to) });
+                    m_story->addUtterance(Utterance{ sentence.time,
+                                                     runtime->robot().getId(),
+                                                     std::move(sentence.id),
+                                                     std::move(sentence.text),
+                                                     std::move(sentence.to) });
                 }
             }
         }
@@ -554,8 +571,11 @@ void Mission::hear()
                 if (ear != nullptr && sensors.isAvailable(i) &&
                     distance <= ear->getConfig().range.value())
                 {
-                    ear->hear({ sentence.time, speaker, sentence.id,
-                                sentence.text, sentence.to });
+                    ear->hear({ sentence.time,
+                                speaker,
+                                sentence.id,
+                                sentence.text,
+                                sentence.to });
                 }
             }
         }
@@ -590,8 +610,11 @@ void Mission::perceiveTruth()
         {
             if (actor)
             {
-                m_world_model.observePerson(entity.id, to_base * truth, 1.0F,
-                                            time(), BeliefSource::Truth);
+                m_world_model.observePerson(entity.id,
+                                            to_base * truth,
+                                            1.0F,
+                                            time(),
+                                            BeliefSource::Truth);
             }
             else
             {
@@ -605,19 +628,22 @@ void Mission::perceiveTruth()
         for (std::unique_ptr<RobotRuntime> const& robot : m_cell.runtimes())
         {
             near = near || norm(truth - robot->getTrueBase().pose.position) <=
-                               noise.range;
+                               noise.range.value();
         }
         if (!near || m_perception_random.chance(noise.dropout))
         {
             continue;
         }
-        truth.x = m_perception_random.normal(truth.x, noise.sigma);
-        truth.y = m_perception_random.normal(truth.y, noise.sigma);
-        truth.z = m_perception_random.normal(truth.z, noise.sigma);
+        truth.x = m_perception_random.normal(truth.x, noise.sigma.value());
+        truth.y = m_perception_random.normal(truth.y, noise.sigma.value());
+        truth.z = m_perception_random.normal(truth.z, noise.sigma.value());
         if (actor)
         {
-            m_world_model.observePerson(entity.id, to_base * truth, 1.0F,
-                                        time(), BeliefSource::NoisyTruth);
+            m_world_model.observePerson(entity.id,
+                                        to_base * truth,
+                                        1.0F,
+                                        time(),
+                                        BeliefSource::NoisyTruth);
         }
         else
         {
@@ -719,11 +745,10 @@ std::vector<ConditionQuery> Mission::missionQueries() const
             {
                 continue;
             }
-            bool const hit = p_kind == 0
-                                 ? run.state != SkillState::Waiting
-                                 : run.state == (p_kind == 1
-                                                     ? SkillState::Succeeded
-                                                     : SkillState::Failed);
+            bool const hit =
+                p_kind == 0 ? run.state != SkillState::Waiting
+                            : run.state == (p_kind == 1 ? SkillState::Succeeded
+                                                        : SkillState::Failed);
             if (hit)
             {
                 return 1.0;
@@ -731,13 +756,19 @@ std::vector<ConditionQuery> Mission::missionQueries() const
         }
         return 0.0;
     };
-    queries.push_back({ "skill_started", 1U, 1U,
+    queries.push_back({ "skill_started",
+                        1U,
+                        1U,
                         [skill](Arguments const& p_args)
                         { return skill(p_args, 0); } });
-    queries.push_back({ "skill_succeeded", 1U, 1U,
+    queries.push_back({ "skill_succeeded",
+                        1U,
+                        1U,
                         [skill](Arguments const& p_args)
                         { return skill(p_args, 1); } });
-    queries.push_back({ "skill_failed", 1U, 1U,
+    queries.push_back({ "skill_failed",
+                        1U,
+                        1U,
                         [skill](Arguments const& p_args)
                         { return skill(p_args, 2); } });
 
@@ -794,8 +825,7 @@ std::vector<ConditionQuery> Mission::missionQueries() const
               }
               WorldObject const* belief = m_world_model.find(p_args[0]);
               if (belief == nullptr || !observed(*belief) ||
-                  time() - belief->seen >
-                      m_spec.perception.max_age)
+                  time() - belief->seen > m_spec.perception.max_age)
               {
                   return std::nullopt;
               }
@@ -837,12 +867,8 @@ void Mission::achieve(PlannerSpec p_spec)
     {
         entities.push_back({ entity.id, entity.kind });
     }
-    auto executor = std::make_unique<PlanExecutor>(p_spec,
-                                                   entities,
-                                                   m_planning,
-                                                   m_spec.id,
-                                                   *m_factory,
-                                                   *m_scheduler);
+    auto executor = std::make_unique<PlanExecutor>(
+        p_spec, entities, m_planning, m_spec.id, *m_factory, *m_scheduler);
     executor->clock(treeClock());
     executor->maxAge(m_spec.perception.max_age);
     executor->reset(m_seed);
@@ -909,8 +935,9 @@ void Mission::addSkills()
     {
         ResourceManager const& resources = robot->getResources();
         ActuatorSet const& actuators = robot->robot().getActuators();
-        std::string const scope =
-            m_cell.runtimes().size() > 1U ? robot->robot().getId() + "." : std::string();
+        std::string const scope = m_cell.runtimes().size() > 1U
+                                      ? robot->robot().getId() + "."
+                                      : std::string();
 
         std::vector<ResourceRequirement> arm;
         if (auto const* group = actuators.findFirst<JointGroup>())
@@ -941,13 +968,14 @@ void Mission::addSkills()
 }
 Pose Mission::beliefFrame() const
 {
-    return m_cell.runtimes().size() == 1U ? m_cell.runtime().robot().getBase().pose
-                                 : Pose{ Vector3::ZERO, Quaternion{} };
+    return m_cell.runtimes().size() == 1U
+               ? m_cell.runtime().robot().getBase().pose
+               : Pose{ Vector3::ZERO, Quaternion{} };
 }
 Pose Mission::trueBeliefFrame() const
 {
     return m_cell.runtimes().size() == 1U ? m_cell.runtime().getTrueBase().pose
-                                 : Pose{ Vector3::ZERO, Quaternion{} };
+                                          : Pose{ Vector3::ZERO, Quaternion{} };
 }
 RobotContext& Mission::requireContext(std::string_view p_id)
 {
@@ -1020,9 +1048,11 @@ void Mission::loadTree()
         RobotContext const& context = m_contexts.front();
         BeliefThresholds thresholds;
         thresholds.max_age = m_spec.perception.max_age;
-        Result<void> const registered = registerConditions(
-            *m_factory, texts, beliefVocabulary(context, thresholds),
-            [&context] { return beliefMetrics(context); });
+        Result<void> const registered =
+            registerConditions(*m_factory,
+                               texts,
+                               beliefVocabulary(context, thresholds),
+                               [&context] { return beliefMetrics(context); });
         if (!registered)
         {
             throw std::runtime_error("Behavior tree '" + file.string() +
@@ -1060,7 +1090,7 @@ TreeClock Mission::treeClock() const
     };
 }
 Trajectory Mission::requireTrajectory(std::string_view p_name,
-                                     std::string_view p_robot) const
+                                      std::string_view p_robot) const
 {
     auto const found = m_spec.trajectories.find(p_name);
     if (found == m_spec.trajectories.end())
@@ -1102,8 +1132,7 @@ Metrics Mission::metrics() const
 {
     Metrics metrics;
     metrics.set("time", time().value());
-    metrics.set("controller.success",
-                m_status == Status::SUCCESS ? 1.0 : 0.0);
+    metrics.set("controller.success", m_status == Status::SUCCESS ? 1.0 : 0.0);
     if (m_executor)
     {
         metrics.set("planner.plans",

@@ -28,10 +28,10 @@
 ///   turns it into a load error); a timeout fails the event, not the run.
 #pragma once
 
-#include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Common/Condition.hpp"
+#include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Metrics.hpp"
+#include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Mission/Story/StorySpec.hpp"
 #include "RobotIK/Mission/Story/StoryWorld.hpp"
 
@@ -146,11 +146,11 @@ struct Utterance
 // ****************************************************************************
 enum class EventPhase : std::uint8_t
 {
-    Waiting,   ///< Its start condition has not become true (or not again).
-    Pending,   ///< Started, but its actor plays another event.
-    Delaying,  ///< Started, waiting its @c delay.
-    Running,   ///< Playing its actions.
-    Finished,  ///< Done as many times as @c repeat allows.
+    Waiting,  ///< Its start condition has not become true (or not again).
+    Pending,  ///< Started, but its actor plays another event.
+    Delaying, ///< Started, waiting its @c delay.
+    Running,  ///< Playing its actions.
+    Finished, ///< Done as many times as @c repeat allows.
 };
 
 // ****************************************************************************
@@ -237,32 +237,37 @@ public:
     /// @return Times the event started; throws when unknown.
     [[nodiscard]] std::uint32_t requireStarts(std::string_view p_event) const;
     /// @return Times the event played all its actions; throws when unknown.
-    [[nodiscard]] std::uint32_t requireCompletions(std::string_view p_event) const;
+    [[nodiscard]] std::uint32_t
+    requireCompletions(std::string_view p_event) const;
     /// @return Times an action of the event passed its timeout.
     [[nodiscard]] std::uint32_t requireFailures(std::string_view p_event) const;
     /// @return Times the event was cancelled (stop_when, stop, interrupt).
-    [[nodiscard]] std::uint32_t requireCancellations(std::string_view p_event) const;
+    [[nodiscard]] std::uint32_t
+    requireCancellations(std::string_view p_event) const;
     /// @return Value of a story variable; throws when unknown.
     [[nodiscard]] double requireVariable(std::string_view p_name) const;
     /// @return True when @p_speaker said the sentence @p_id.
-    [[nodiscard]] bool said(std::string_view p_speaker, std::string_view p_id) const;
+    [[nodiscard]] bool said(std::string_view p_speaker,
+                            std::string_view p_id) const;
     /// @return Speed of an actor now (m/s); throws when it is no actor.
-    [[nodiscard]] double requireSpeed(std::string_view p_actor) const;
+    [[nodiscard]] LinearVelocity requireSpeed(std::string_view p_actor) const;
     /// @return True while an actor is in the world (see the show action).
     [[nodiscard]] bool requireShown(std::string_view p_actor) const;
     /// @return True while an actor speaks.
     [[nodiscard]] bool requireSpeaking(std::string_view p_actor) const;
     /// @return Heading of an actor about Z (rad).
-    [[nodiscard]] double requireHeading(std::string_view p_actor) const;
+    [[nodiscard]] Radians requireHeading(std::string_view p_actor) const;
     /// @return True when @p_id names an actor.
     [[nodiscard]] bool isActor(std::string_view p_id) const;
     /// @return True when @p_name is a place of the story.
     [[nodiscard]] bool isPlace(std::string_view p_name) const;
     /// @return Weight of a face expression of an actor, 0 when not shown.
-    [[nodiscard]] double expression(std::string_view p_actor, std::string_view p_name) const;
+    [[nodiscard]] double expression(std::string_view p_actor,
+                                    std::string_view p_name) const;
     /// @return Point of a place now (a place may follow an entity of
     ///   @p_world); throws when unknown.
-    [[nodiscard]] Vector3 requirePlace(StoryWorld const& p_world, std::string_view p_name) const;
+    [[nodiscard]] Vector3 requirePlace(StoryWorld const& p_world,
+                                       std::string_view p_name) const;
 
 private:
 
@@ -280,8 +285,8 @@ private:
     {
         bool begun = false;
         Seconds elapsed{ 0.0 };
-        double length = 0.0;      ///< drawn duration of a wait
-        std::size_t point = 0U;   ///< next point of follow_path
+        Seconds length{ 0.0 };     ///< drawn duration of a wait
+        std::size_t point = 0U;    ///< next point of follow_path
         std::vector<Track> tracks; ///< branches of a parallel, one each
     };
 
@@ -300,9 +305,9 @@ private:
         std::optional<Condition> start;
         std::optional<Condition> stop_when;
         EventPhase phase = EventPhase::Waiting;
-        bool armed = false;        ///< start became true; waits for after/actor
-        bool previous = false;     ///< start held at the last step
-        bool forced = false;       ///< a start action: no wait for after
+        bool armed = false;    ///< start became true; waits for after/actor
+        bool previous = false; ///< start held at the last step
+        bool forced = false;   ///< a start action: no wait for after
         std::uint32_t starts = 0U;
         std::uint32_t completions = 0U;
         std::uint32_t failures = 0U;
@@ -318,17 +323,17 @@ private:
     {
         std::string id;
         ActorDesc const* spec = nullptr;
-        double heading = 0.0;
-        double speed = 0.0;      ///< m/s this step
+        Radians heading{ 0.0 };
+        LinearVelocity speed{ 0.0 }; ///< m/s this step
         bool shown = true;
-        std::string role;        ///< clip role this step
+        std::string role; ///< clip role this step
         bool loop = true;
         std::size_t owner = NONE; ///< event playing it
         Seconds speaking_until{ -1.0 };
         std::string expression;
         double expression_weight = 0.0;
         Seconds expression_until{ -1.0 };
-        bool face_set = false;   ///< the view was told the expression
+        bool face_set = false; ///< the view was told the expression
     };
 
     /// How an event ends, for its counters.
@@ -350,14 +355,16 @@ private:
     [[nodiscard]] std::size_t eventIndex(std::string_view p_event) const;
     [[nodiscard]] std::size_t actorIndex(std::string_view p_actor) const;
     [[nodiscard]] bool holds(Condition const& p_condition) const;
-    [[nodiscard]] Vector3 where(StoryWorld const& p_world, StoryTarget const& p_target) const;
-    [[nodiscard]] Vector3 placeOf(StoryWorld const& p_world, StoryPlace const& p_place) const;
-    [[nodiscard]] Vector3 positionOf(StoryWorld const& p_world, ActorState const& p_actor) const;
-    void place(StoryWorld& p_world, ActorState& p_actor, Vector3 const& p_at) const;
+    [[nodiscard]] Vector3 where(StoryWorld const& p_world,
+                                StoryTarget const& p_target) const;
+    [[nodiscard]] Vector3 placeOf(StoryWorld const& p_world,
+                                  StoryPlace const& p_place) const;
+    [[nodiscard]] Vector3 positionOf(StoryWorld const& p_world,
+                                     ActorState const& p_actor) const;
+    void
+    place(StoryWorld& p_world, ActorState& p_actor, Vector3 const& p_at) const;
     void fire(EventState& p_event);
-    void finish(EventState& p_event,
-                Ending p_ending,
-                std::string const& p_how);
+    void finish(EventState& p_event, Ending p_ending, std::string const& p_how);
     void advance(StoryWorld& p_world, EventState& p_event, Seconds p_dt);
     [[nodiscard]] Outcome run(StoryWorld& p_world,
                               EventState& p_event,
@@ -376,16 +383,17 @@ private:
                                StoryAction const& p_action,
                                Seconds p_dt);
     [[nodiscard]] unsigned channelsOf(StoryAction const& p_action) const;
-    [[nodiscard]] unsigned channelsOf(std::vector<StoryAction> const& p_actions) const;
+    [[nodiscard]] unsigned
+    channelsOf(std::vector<StoryAction> const& p_actions) const;
     void checkParallel(StoryAction const& p_action, std::string const& p_where);
     void quiet(std::vector<StoryAction> const& p_actions);
     [[nodiscard]] bool walk(StoryWorld& p_world,
                             ActorState& p_actor,
                             Vector3 const& p_goal,
-                            double p_stop,
-                            double p_speed,
+                            Length p_stop,
+                            LinearVelocity p_speed,
                             Seconds p_dt) const;
-    bool turn(ActorState& p_actor, double p_heading, Seconds p_dt) const;
+    bool turn(ActorState& p_actor, Radians p_heading, Seconds p_dt) const;
     void show(StoryWorld& p_world);
     void note(Seconds p_time, std::string const& p_line);
 

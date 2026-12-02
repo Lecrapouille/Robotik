@@ -103,7 +103,8 @@ public:
     /// @param p_path File to read.
     /// @return The root node; fails when the file cannot be parsed.
     // -------------------------------------------------------------------------
-    [[nodiscard]] static Result<ConfigNode> load(std::filesystem::path const& p_path);
+    [[nodiscard]] static Result<ConfigNode>
+    load(std::filesystem::path const& p_path);
 
     // -------------------------------------------------------------------------
     /// Parses YAML text (tests, inline values).
@@ -281,6 +282,23 @@ public:
     /// @return This map read as a pose (see @ref pose), without checking its
     ///   keys: a sensor mount shares its map with other keys.
     [[nodiscard]] Result<Pose> asPose() const;
+
+    // -------------------------------------------------------------------------
+    /// Reads an SI quantity from a number expressed in its base unit.
+    /// @param p_key Map key.
+    /// @param p_default Quantity when the key is missing.
+    /// @return The quantity, or the same input error as @ref number.
+    /// @code
+    /// auto period = node.quantity("period", Seconds(0.01));
+    /// @endcode
+    // -------------------------------------------------------------------------
+    template <class Quantity>
+    [[nodiscard]] Result<Quantity> quantity(std::string_view p_key,
+                                            Quantity p_default) const
+    {
+        ROBOTIK_TRY_LET(value, number(p_key, p_default.value()));
+        return Quantity(value);
+    }
 
     // --- Edition ------------------------------------------------------------
 

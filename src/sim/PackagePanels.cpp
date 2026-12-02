@@ -150,12 +150,14 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
     std::string const controller =
         scenario.mission.controller.planner
             ? "PDDL planner, " +
-                  scenario.mission.controller.planner->domain.filename().string()
+                  scenario.mission.controller.planner->domain.filename()
+                      .string()
         : scenario.mission.controller.behavior_tree.empty()
             ? std::string("scenario logic (C++)")
             : scenario.mission.controller.behavior_tree.filename().string();
     field("controller", "%s", controller.c_str());
-    field("seed", "%llu", static_cast<unsigned long long>(scenario.mission.seed));
+    field(
+        "seed", "%llu", static_cast<unsigned long long>(scenario.mission.seed));
     field("timeout", "%.0f s", scenario.timeout.value());
     if (!scenario.stop_when.empty())
     {
@@ -603,7 +605,7 @@ static void experimentCases(App& p_app, robotik::Experiment const& p_experiment)
                           sizeof(line),
                           "%s fails at %.3g per second",
                           fault.resource.c_str(),
-                          fault.rate);
+                          fault.rate.value());
             changes.emplace_back(line);
         }
         if (changes.empty())

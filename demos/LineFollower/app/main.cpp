@@ -16,9 +16,8 @@
 #include "Floor.hpp"
 #include "LineFollowerLogic.hpp"
 
-#include "RobotIK/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
-
+#include "RobotIK/Package/StandaloneSimulation.hpp"
 
 #include <opencv2/imgproc.hpp>
 
@@ -99,7 +98,8 @@ static cv::Mat drawMap(FloorMap const& p_floor,
         std::vector<cv::Point> points;
         for (Pose2 const& pose : p_path)
         {
-            auto const [u, v] = p_floor.pixel(pose.x, pose.y);
+            auto const [u, v] = p_floor.pixel(robotik::Length(pose.x.value()),
+                                              robotik::Length(pose.y.value()));
             points.emplace_back(static_cast<int>(u * MAP_VIEW_SCALE),
                                 static_cast<int>(v * MAP_VIEW_SCALE));
         }
@@ -110,20 +110,26 @@ static cv::Mat drawMap(FloorMap const& p_floor,
         cv::polylines(map, points, false, p_color, 2);
         Pose2 const& last = p_path.back();
         cv::Point const tip(
-            points.back().x + static_cast<int>(20.0 * std::cos(last.yaw)),
-            points.back().y - static_cast<int>(20.0 * std::sin(last.yaw)));
+            points.back().x +
+                static_cast<int>(20.0 * std::cos(last.yaw.value())),
+            points.back().y -
+                static_cast<int>(20.0 * std::sin(last.yaw.value())));
         cv::arrowedLine(map, points.back(), tip, p_color, 2);
     };
-    draw(p_truth, cv::Scalar(0, 180, 0));      // RGB: green
-    draw(p_estimate, cv::Scalar(230, 0, 0));   // RGB: red
+    draw(p_truth, cv::Scalar(0, 180, 0));    // RGB: green
+    draw(p_estimate, cv::Scalar(230, 0, 0)); // RGB: red
     return map;
 }
 
 /// Writes an RGB picture in a PNG file, or throws.
 static void savePng(std::filesystem::path const& p_path, cv::Mat const& p_rgb)
 {
-    if (stbi_write_png(p_path.string().c_str(), p_rgb.cols, p_rgb.rows, 3,
-                       p_rgb.data, static_cast<int>(p_rgb.step)) == 0)
+    if (stbi_write_png(p_path.string().c_str(),
+                       p_rgb.cols,
+                       p_rgb.rows,
+                       3,
+                       p_rgb.data,
+                       static_cast<int>(p_rgb.step)) == 0)
     {
         throw std::runtime_error("cannot write " + p_path.string());
     }
@@ -190,14 +196,16 @@ int main(int argc, char** argv)
         bool const passed = simulation.passed();
         Pose2 const& truth = logic.drive()->truth();
         double const final_error =
-            std::hypot(logic.navigation().estimate.x - truth.x,
-                       logic.navigation().estimate.y - truth.y);
+            std::hypot(logic.navigation().estimate.x.value() - truth.x.value(),
+                       logic.navigation().estimate.y.value() - truth.y.value());
         std::cout << "tag fixes      " << logic.navigation().fixes << " ("
                   << logic.navigation().rejected << " rejected)  error mean "
                   << 1000.0 * logic.fixErrorMean() << " mm  max "
                   << 1000.0 * logic.fixErrorMax() << " mm\n"
                   << "laps           "
-                  << logic.followProgress() / logic.track().perimeter() << '\n'
+                  << logic.followProgress() /
+                         logic.track().getPerimeter().value()
+                  << '\n'
                   << "final estimate error " << 1000.0 * final_error << " mm\n"
                   << (passed ? "[PASS]" : "[FAIL]") << " seed=" << options.seed
                   << " time=" << simulation.time().value() << " s (wall "

@@ -21,8 +21,8 @@
 
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Hal/Measurements.hpp"
-#include "RobotIK/Robot/Sensors/Noise.hpp"
 #include "RobotIK/Robot/LinkRef.hpp"
+#include "RobotIK/Robot/Sensors/Noise.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
 
 #include "Compages/World/Entity.hpp"
@@ -49,13 +49,13 @@ struct ImuDesc
     /// Sensor frame in the parent link frame.
     Pose mount;
     /// Sampling rate in Hz.
-    double frequency = 100.0;
+    Frequency frequency{ 100.0 };
     /// Delay between a capture and its delivery.
     Seconds latency{ 0.0 };
     /// Specific force channels (SI: m/s^2).
-    NoiseModel accelerometer;
+    NoiseModel<LinearAcceleration> accelerometer;
     /// Angular velocity channels (SI: rad/s).
-    NoiseModel gyroscope;
+    NoiseModel<AngularVelocity> gyroscope;
 };
 
 // ****************************************************************************

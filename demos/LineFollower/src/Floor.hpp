@@ -21,8 +21,8 @@
 struct FloorTag
 {
     int id = 0;
-    double x = 0.0;
-    double y = 0.0;
+    robotik::Length x{ 0.0 };
+    robotik::Length y{ 0.0 };
 };
 
 // Top-down picture of the floor: the track line and the tags, the map the
@@ -35,16 +35,19 @@ public:
     // expects it.
     FloorMap(Track const& p_track,
              std::vector<FloorTag> p_tags,
-             double p_tag_size,
-             double p_resolution = 0.004);
+             robotik::Length p_tag_size,
+             robotik::Length p_resolution = robotik::Length(0.004));
 
     // Color under a map point (bilinear).
-    void sample(double p_x, double p_y, std::uint8_t* p_rgb) const;
+    void
+    sample(robotik::Length p_x, robotik::Length p_y, std::uint8_t* p_rgb) const;
 
     // Pixel coordinates of a map point in @ref image.
-    [[nodiscard]] std::array<double, 2> pixel(double p_x, double p_y) const
+    [[nodiscard]] std::array<double, 2> pixel(robotik::Length p_x,
+                                              robotik::Length p_y) const
     {
-        return { (p_x - m_x0) / m_resolution, (m_y1 - p_y) / m_resolution };
+        return { ((p_x - m_x0) / m_resolution).value(),
+                 ((m_y1 - p_y) / m_resolution).value() };
     }
 
     [[nodiscard]] robotik::Image const& image() const
@@ -58,17 +61,17 @@ public:
         return m_landmarks;
     }
 
-    [[nodiscard]] double tagSize() const
+    [[nodiscard]] robotik::Length getTagSize() const
     {
         return m_tag_size;
     }
 
 private:
 
-    double m_tag_size;
-    double m_resolution;
-    double m_x0;
-    double m_y1;
+    robotik::Length m_tag_size;
+    robotik::Length m_resolution;
+    robotik::Length m_x0;
+    robotik::Length m_y1;
     robotik::Image m_image;
     std::vector<robotik::Landmark> m_landmarks;
 };

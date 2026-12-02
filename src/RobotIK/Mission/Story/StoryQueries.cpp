@@ -20,10 +20,11 @@ namespace robotik
 {
 
 // ----------------------------------------------------------------------------
-std::vector<ConditionQuery> storyQueries(StorySpec const& p_spec,
-                                         CellDesc const& p_desc,
-                                         std::function<Story const*()> p_story,
-                                         std::function<Pose(std::string_view)> p_pose)
+std::vector<ConditionQuery>
+storyQueries(StorySpec const& p_spec,
+             CellDesc const& p_desc,
+             std::function<Story const*()> p_story,
+             std::function<Pose(std::string_view)> p_pose)
 {
     std::vector<ConditionQuery> queries;
     using Arguments = std::vector<std::string>;
@@ -78,18 +79,18 @@ std::vector<ConditionQuery> storyQueries(StorySpec const& p_spec,
                        return boolean(phase == EventPhase::Running ||
                                       phase == EventPhase::Delaying);
                    }));
-    queries.push_back(
-        eventQuery("event_done",
-                   [boolean](Story const& p_played, std::string const& p_id)
-                   { return boolean(p_played.requireCompletions(p_id) > 0U); }));
+    queries.push_back(eventQuery(
+        "event_done",
+        [boolean](Story const& p_played, std::string const& p_id)
+        { return boolean(p_played.requireCompletions(p_id) > 0U); }));
     queries.push_back(
         eventQuery("event_failed",
                    [boolean](Story const& p_played, std::string const& p_id)
                    { return boolean(p_played.requireFailures(p_id) > 0U); }));
-    queries.push_back(
-        eventQuery("event_cancelled",
-                   [boolean](Story const& p_played, std::string const& p_id)
-                   { return boolean(p_played.requireCancellations(p_id) > 0U); }));
+    queries.push_back(eventQuery(
+        "event_cancelled",
+        [boolean](Story const& p_played, std::string const& p_id)
+        { return boolean(p_played.requireCancellations(p_id) > 0U); }));
     queries.push_back(eventQuery(
         "event_count",
         [](Story const& p_played, std::string const& p_id)
@@ -107,18 +108,20 @@ std::vector<ConditionQuery> storyQueries(StorySpec const& p_spec,
                                               p_args[0] + "'");
               }
               Story const* const played = p_story();
-              return played != nullptr ? played->requireVariable(p_args[0]) : found->second;
+              return played != nullptr ? played->requireVariable(p_args[0])
+                                       : found->second;
           } });
-    queries.push_back(
-        { "said",
-          2U,
-          2U,
-          [p_story, p_pose, boolean](Arguments const& p_args) -> std::optional<double>
-          {
-              static_cast<void>(p_pose(p_args[0]));
-              Story const* const played = p_story();
-              return boolean(played != nullptr && played->said(p_args[0], p_args[1]));
-          } });
+    queries.push_back({ "said",
+                        2U,
+                        2U,
+                        [p_story, p_pose, boolean](
+                            Arguments const& p_args) -> std::optional<double>
+                        {
+                            static_cast<void>(p_pose(p_args[0]));
+                            Story const* const played = p_story();
+                            return boolean(played != nullptr &&
+                                           played->said(p_args[0], p_args[1]));
+                        } });
     auto actorQuery = [p_story, actor](char const* p_name, auto p_answer)
     {
         return ConditionQuery{
@@ -145,7 +148,7 @@ std::vector<ConditionQuery> storyQueries(StorySpec const& p_spec,
     queries.push_back(
         actorQuery("actor_speed",
                    [](Story const& p_played, std::string const& p_id)
-                   { return p_played.requireSpeed(p_id); }));
+                   { return p_played.requireSpeed(p_id).value(); }));
     queries.push_back(
         { "expression",
           2U,
@@ -154,7 +157,9 @@ std::vector<ConditionQuery> storyQueries(StorySpec const& p_spec,
           {
               actor(p_args[0]);
               Story const* const played = p_story();
-              return played != nullptr ? played->expression(p_args[0], p_args[1]) : 0.0;
+              return played != nullptr
+                         ? played->expression(p_args[0], p_args[1])
+                         : 0.0;
           } });
     // Where a target of the story is: a place, an entity, entity.frame.
     auto point = [p_pose, story](std::string const& p_target)
@@ -162,8 +167,9 @@ std::vector<ConditionQuery> storyQueries(StorySpec const& p_spec,
         if (auto const place = story->places.find(p_target);
             place != story->places.end())
         {
-            return placePoint(place->second,
-                              place->second.of.empty() ? Pose{} : p_pose(place->second.of));
+            return placePoint(
+                place->second,
+                place->second.of.empty() ? Pose{} : p_pose(place->second.of));
         }
         return p_pose(p_target).position;
     };

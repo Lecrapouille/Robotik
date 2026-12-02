@@ -103,7 +103,7 @@ class Story;
 ///     robotik::require(robotik::StandaloneMission::open(std::move(desc)));
 /// robotik::Mission& mission = opened.mission();
 /// auto const raise = mission.skills().add<robotik::MoveJointSkill>(
-///     { .name = "Raise" }, "joint2", 0.5);
+///     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
 /// mission.run(raise, robotik::Seconds(10.0));         // SkillState::Succeeded
 /// mission.cell().requirePose("cube").position.x;      // truth, for a measure
 /// @endcode
@@ -181,7 +181,7 @@ public:
     ///
     /// @code
     /// auto const raise = mission.skills().add<robotik::MoveJointSkill>(
-    ///     { .name = "Raise" }, "joint2", 0.5);
+    ///     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
     /// mission.run(raise, robotik::Seconds(10.0));   // SkillState::Succeeded
     /// @endcode
     ///
@@ -520,8 +520,9 @@ public:
     /// @throws std::invalid_argument for an unknown trajectory, robot or
     ///   frame.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Trajectory requireTrajectory(std::string_view p_name,
-                                               std::string_view p_robot = {}) const;
+    [[nodiscard]] Trajectory
+    requireTrajectory(std::string_view p_name,
+                      std::string_view p_robot = {}) const;
 
     // --- Getters -------------------------------------------------------------
 

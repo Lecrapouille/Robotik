@@ -63,10 +63,10 @@ struct StepFootprint
     ActionSchema::Phase end;
     /// Resources of the skills the step runs.
     std::vector<ResourceRequirement> resources;
-    /// Time of the start in the plan.
-    double start_time = 0.0;
-    /// Time of the end in the plan.
-    double end_time = 0.0;
+    /// Start coordinate: seconds for a temporal plan, rank for a sequential plan.
+    double start_coordinate = 0.0;
+    /// End coordinate in the same scale as start_coordinate.
+    double end_coordinate = 0.0;
 };
 
 // ****************************************************************************

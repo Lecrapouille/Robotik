@@ -66,7 +66,7 @@ public:
         /// Time between two runs (s): the camera gives 30 images a second,
         /// the tracker predicts between two runs. 0.1 s: about 0.1 s of
         /// computing per simulated second.
-        double period = 0.1;
+        robotik::Seconds period{ 0.1 };
     };
 
     /// @param p_model The file yolox_nano.onnx (or yolox_s.onnx).
@@ -108,7 +108,7 @@ public:
         float match = 0.363F;        ///< Cosine of the same person (SFace).
         int min_face = 24;           ///< Smallest face width (pixels).
         /// Time between two searches of faces (s), while a track has none.
-        double period = 0.5;
+        robotik::Seconds period{ 0.5 };
     };
 
     /// @param p_faces The file of YuNet; @param p_embedder the file of SFace.
@@ -133,8 +133,8 @@ private:
 
     struct Face
     {
-        std::array<float, 4> box;      ///< x0, y0, x1, y1 (pixels).
-        std::array<float, 10> points;  ///< Five points x, y.
+        std::array<float, 4> box;     ///< x0, y0, x1, y1 (pixels).
+        std::array<float, 10> points; ///< Five points x, y.
         float score;
     };
 
@@ -145,9 +145,12 @@ private:
         int count;
     };
 
-    std::vector<Face> findFaces(robotik::Image const& p_image, Region const& p_region);
-    std::array<float, 128> embed(robotik::Image const& p_image, Face const& p_face);
-    int identify(std::array<float, 128> const& p_feature, int p_track,
+    std::vector<Face> findFaces(robotik::Image const& p_image,
+                                Region const& p_region);
+    std::array<float, 128> embed(robotik::Image const& p_image,
+                                 Face const& p_face);
+    int identify(std::array<float, 128> const& p_feature,
+                 int p_track,
                  robotik::Seconds p_now);
 
     std::unique_ptr<OnnxModel> m_faces;

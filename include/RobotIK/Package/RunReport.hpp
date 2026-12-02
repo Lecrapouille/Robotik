@@ -41,7 +41,7 @@ class Simulation;
 struct PlanSummary
 {
     /// Simulated time of the search (s).
-    double time = 0.0;
+    Seconds time{ 0.0 };
     /// "start", or what went wrong with the previous plan.
     std::string cause;
     /// Solved, Unsolvable, NoPlanFound, TimedOut or Invalid.
@@ -51,7 +51,7 @@ struct PlanSummary
     /// Number of states the search expanded.
     std::size_t expanded = 0;
     /// Time spent planning (wall clock).
-    double milliseconds = 0.0;
+    Seconds elapsed{ 0.0 };
 };
 
 // ****************************************************************************
@@ -97,7 +97,7 @@ struct RunRecord
     /// How the run ended (e.g. "controller succeeded", "timeout").
     std::string outcome;
     /// Simulated time at the end (s).
-    double time = 0.0;
+    Seconds time{ 0.0 };
     /// True when every assertion holds.
     bool passed = false;
     /// The simulator gave the beliefs of a prop or more (see

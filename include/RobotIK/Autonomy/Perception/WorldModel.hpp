@@ -87,9 +87,9 @@ struct WorldObject
 // -------------------------------------------------------------------------
 /// @return Height of the top face (center plus half the extent).
 // -------------------------------------------------------------------------
-[[nodiscard]] inline double top(WorldObject const& p_object)
+[[nodiscard]] inline Length top(WorldObject const& p_object)
 {
-    return p_object.position.z + 0.5 * p_object.size.z;
+    return Length(p_object.position.z + 0.5 * p_object.size.z);
 }
 
 // ****************************************************************************
@@ -133,13 +133,13 @@ struct WorldPerson
 /// @return m/s; positive when the person comes nearer, negative when the
 ///   person goes away, zero when the person is on the point.
 // -------------------------------------------------------------------------
-[[nodiscard]] double approachSpeed(WorldPerson const& p_person,
-                                   Vector3 const& p_point);
+[[nodiscard]] LinearVelocity approachSpeed(WorldPerson const& p_person,
+                                           Vector3 const& p_point);
 
 // -------------------------------------------------------------------------
 /// Distance from a person to a point on the floor plane (m).
 // -------------------------------------------------------------------------
-[[nodiscard]] double floorDistance(WorldPerson const& p_person,
+[[nodiscard]] Length floorDistance(WorldPerson const& p_person,
                                    Vector3 const& p_point);
 
 // ****************************************************************************
@@ -198,7 +198,7 @@ public:
     /// teleport an object. Unbounded by default.
     /// @param p_distance Largest accepted jump (m).
     // -------------------------------------------------------------------------
-    void gate(double p_distance)
+    void setGate(Length p_distance)
     {
         m_gate = p_distance;
     }
@@ -206,7 +206,7 @@ public:
     // -------------------------------------------------------------------------
     /// @return The largest accepted jump (m).
     // -------------------------------------------------------------------------
-    [[nodiscard]] double gate() const
+    [[nodiscard]] Length getGate() const
     {
         return m_gate;
     }
@@ -338,7 +338,7 @@ private:
     /// Facts the robot wrote (@ref remember).
     std::map<std::string, double, std::less<>> m_memory;
     /// Largest accepted jump (m).
-    double m_gate = std::numeric_limits<double>::infinity();
+    Length m_gate{ std::numeric_limits<double>::infinity() };
 };
 
 } // namespace robotik

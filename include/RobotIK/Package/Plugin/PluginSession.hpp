@@ -19,12 +19,12 @@
 /// - Expects: the tear-down order above.
 #pragma once
 
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
 #include "RobotIK/Package/Plugin/PluginCatalog.hpp"
 #include "RobotIK/Package/Plugin/PluginHost.hpp"
+#include "RobotIK/Robot/Assets/AssetResolver.hpp"
 
-#include "RobotIK/Common/Signal.hpp"
 #include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Common/Signal.hpp"
 
 #include <cstdint>
 #include <filesystem>
@@ -200,7 +200,7 @@ public:
     /// that changed. Call it after each simulation step.
     /// @param p_dt Duration of the step (s).
     // -------------------------------------------------------------------------
-    void afterStep(double p_dt);
+    void afterStep(Seconds p_dt);
 
     /// Sends a key event (if the plugin subscribed to it).
     void publishKey(std::int32_t p_code);

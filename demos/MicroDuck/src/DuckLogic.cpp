@@ -8,8 +8,8 @@
 #include "DuckLogic.hpp"
 #include "DuckSkills.hpp"
 
-#include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 
@@ -29,8 +29,7 @@ void DuckLogic::setup(robotik::Mission& p_mission,
 {
     robotik::CellDesc const& cell = p_mission.cell().getDesc();
     m_base = robotik::firstRobot(cell).id + "." + TRUNK;
-    std::filesystem::path const& urdf =
-        robotik::firstRobot(cell).model;
+    std::filesystem::path const& urdf = robotik::firstRobot(cell).model;
     DuckContract contract =
         DuckContract::load(urdf.parent_path() / "walk.yaml");
     m_step = robotik::Seconds(contract.physics_step);
@@ -67,15 +66,20 @@ void DuckLogic::setup(robotik::Mission& p_mission,
     }
 
     robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
-    m_command = { robotik::require(parameters.number("vx", 0.25)),
-                  robotik::require(parameters.number("vy", 0.0)),
-                  robotik::require(parameters.number("yaw_rate", 0.0)) };
-    m_forward = { robotik::require(parameters.number("forward_speed", 0.25)),
-                  0.0,
-                  0.0 };
-    m_turn = { 0.0,
-               0.0,
-               robotik::require(parameters.number("turn_rate", 0.8)) };
+    m_command = { robotik::require(
+                      parameters.quantity("vx", robotik::LinearVelocity(0.25))),
+                  robotik::require(
+                      parameters.quantity("vy", robotik::LinearVelocity(0.0))),
+                  robotik::require(parameters.quantity(
+                      "yaw_rate", robotik::AngularVelocity(0.0))) };
+    m_forward = { robotik::require(parameters.quantity(
+                      "forward_speed", robotik::LinearVelocity(0.25))),
+                  robotik::LinearVelocity(0.0),
+                  robotik::AngularVelocity(0.0) };
+    m_turn = { robotik::LinearVelocity(0.0),
+               robotik::LinearVelocity(0.0),
+               robotik::require(parameters.quantity(
+                   "turn_rate", robotik::AngularVelocity(0.8))) };
     robotik::Seconds const stand(
         robotik::require(parameters.number("stand_duration", 0.02)));
     robotik::Seconds const walk(

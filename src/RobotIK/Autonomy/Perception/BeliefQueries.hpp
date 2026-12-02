@@ -37,9 +37,9 @@ struct BeliefThresholds
     /// A person not seen for longer is not seen any more.
     Seconds max_age{ 1.0 };
     /// @c approaching: speed toward the robot (m/s) at least.
-    double approach_speed = 0.25;
+    LinearVelocity approach_speed{ 0.25 };
     /// @c approaching: distance (m) at most.
-    double approach_range = 5.0;
+    Length approach_range{ 5.0 };
 };
 
 // ----------------------------------------------------------------------------

@@ -29,10 +29,10 @@
 #include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Robot/Fidelity.hpp"
-#include "RobotIK/Robot/Trajectory.hpp"
 #include "RobotIK/Mission/Faults.hpp"
 #include "RobotIK/Mission/Story/StorySpec.hpp"
+#include "RobotIK/Robot/Fidelity.hpp"
+#include "RobotIK/Robot/Trajectory.hpp"
 
 #include <cstdint>
 #include <filesystem>
@@ -79,7 +79,6 @@ struct ControllerSpec
     std::optional<PlannerSpec> planner;
 };
 
-
 // ****************************************************************************
 /// How the true position is degraded at the @c noisy_truth level.
 ///
@@ -92,11 +91,11 @@ struct ControllerSpec
 struct TruthNoise
 {
     /// Gaussian noise on each axis (m).
-    double sigma = 0.0;
+    Length sigma{ 0.0 };
     /// Chance that an object is not seen at a step, in [0, 1].
     double dropout = 0.0;
     /// Objects farther than this from every robot base are not seen (m).
-    double range = std::numeric_limits<double>::infinity();
+    Length range{ std::numeric_limits<double>::infinity() };
 };
 
 // ****************************************************************************
@@ -134,7 +133,6 @@ struct PerceptionSpec
 [[nodiscard]] PerceptionFidelity fidelityOf(PerceptionSpec const& p_perception,
                                             std::string_view p_id,
                                             bool p_blind);
-
 
 // ****************************************************************************
 /// Section @c physics: of a scenario.
@@ -194,7 +192,7 @@ struct MissionSpec
 /// @param p_world The world to check.
 /// @return Fails with the first broken rule, named by world and entity.
 // ----------------------------------------------------------------------------
-[[nodiscard]] Result<void>
-validate(CellDesc const& p_cell, MissionSpec const& p_mission);
+[[nodiscard]] Result<void> validate(CellDesc const& p_cell,
+                                    MissionSpec const& p_mission);
 
 } // namespace robotik

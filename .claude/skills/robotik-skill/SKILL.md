@@ -36,13 +36,13 @@ public:
 — no simulator, no ground truth. Read objects with
 `p_context.world_model.find("cube")` (`observed()`, `position`, `size`,
 `confidence`). Reuse inside skills: `MoveTCPSkill(frame = robot.getTool(),
-target)` + `goal(pose)` (IK once per goal), `MoveJointSkill(joint, target)`,
+target)` + `setGoal(pose)` (IK once per goal), `MoveJointSkill(joint, target)`,
 `MoveJointsSkill({{"joint1", 0.5}})`, `HomeSkill(group)`; each takes
 `(…, tolerance = 1e-2, speed = SETTLED_SPEED)`: infinity = pass through.
 Joints: prefer `joints.requireRevolute("j")` / `requirePrismatic` (typed,
 Radians / Length) in a public API; `joints.find("j")` (id, doubles) only inside; `moveTo`, `spin`, `push`, `hasReached(j, tol[, speed])` (also
 |velocity| <= SETTLED_SPEED), `hold()`. Path through waypoints:
-`MoveTCPSkill::speed(inf)` on the inner points (Painter `follow`).
+`MoveTCPSkill::setSettlingSpeed(AngularVelocity(inf), LinearVelocity(inf))` on the inner points (Painter `follow`).
 Writes are checked: commanding a joint/pump whose resource another skill
 holds throws `std::logic_error` (WriterScope set by the scheduler). A free
 resource is writable; a ScenarioLogic that must keep joints takes a lease

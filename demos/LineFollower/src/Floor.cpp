@@ -26,31 +26,33 @@ extern "C"
 
 FloorMap::FloorMap(Track const& p_track,
                    std::vector<FloorTag> p_tags,
-                   double p_tag_size,
-                   double p_resolution)
-    : m_tag_size(p_tag_size), m_resolution(p_resolution)
+                   robotik::Length p_tag_size,
+                   robotik::Length p_resolution)
+    : m_tag_size(p_tag_size.value()), m_resolution(p_resolution.value())
 {
-    double const half_x =
-        0.5 * p_track.straight + p_track.radius + FLOOR_MARGIN_M;
-    double const half_y = p_track.radius + FLOOR_MARGIN_M;
-    m_x0 = -half_x;
-    m_y1 = half_y;
-    auto const width =
-        static_cast<std::uint32_t>(std::ceil(2.0 * half_x / p_resolution));
-    auto const height =
-        static_cast<std::uint32_t>(std::ceil(2.0 * half_y / p_resolution));
+    double const half_x = 0.5 * p_track.straight.value() +
+                          p_track.radius.value() + FLOOR_MARGIN_M;
+    double const half_y = p_track.radius.value() + FLOOR_MARGIN_M;
+    m_x0 = robotik::Length(-half_x);
+    m_y1 = robotik::Length(half_y);
+    auto const width = static_cast<std::uint32_t>(
+        std::ceil(2.0 * half_x / p_resolution.value()));
+    auto const height = static_cast<std::uint32_t>(
+        std::ceil(2.0 * half_y / p_resolution.value()));
     m_image.resize(width, height, robotik::PixelFormat::RGB8);
 
     for (std::uint32_t row = 0; row < height; ++row)
     {
         std::uint8_t* pixel = m_image.getRow<std::uint8_t>(row);
-        double const y = m_y1 - (row + 0.5) * p_resolution;
+        double const y = m_y1.value() - (row + 0.5) * p_resolution.value();
         for (std::uint32_t col = 0; col < width; ++col, pixel += 3)
         {
-            double const x = m_x0 + (col + 0.5) * p_resolution;
-            Track::Point const near = p_track.closest(x, y);
+            double const x = m_x0.value() + (col + 0.5) * p_resolution.value();
+            Track::Point const near =
+                p_track.closest(robotik::Length(x), robotik::Length(y));
             bool const line =
-                std::hypot(x - near.x, y - near.y) <= 0.5 * p_track.width;
+                std::hypot(x - near.x.value(), y - near.y.value()) <=
+                0.5 * p_track.width.value();
             std::uint8_t const grey = line ? LINE_GREY : FLOOR_GREY;
             pixel[0] = grey;
             pixel[1] = grey;
@@ -61,16 +63,18 @@ FloorMap::FloorMap(Track const& p_track,
     // Tag image: one byte per module, white outer border included. Its
     // columns go along the map X axis and its rows along -Y.
     apriltag_family_t* family = tag36h11_create();
-    double const module = p_tag_size / family->width_at_border;
+    double const module = p_tag_size.value() / family->width_at_border;
     double const total = family->total_width;
     for (FloorTag const& tag : p_tags)
     {
         image_u8_t* picture =
             apriltag_to_image(family, static_cast<uint32_t>(tag.id));
         auto const [c0, r0] =
-            pixel(tag.x - 0.5 * total * module, tag.y + 0.5 * total * module);
+            pixel(robotik::Length(tag.x.value() - 0.5 * total * module),
+                  robotik::Length(tag.y.value() + 0.5 * total * module));
         auto const [c1, r1] =
-            pixel(tag.x + 0.5 * total * module, tag.y - 0.5 * total * module);
+            pixel(robotik::Length(tag.x.value() + 0.5 * total * module),
+                  robotik::Length(tag.y.value() - 0.5 * total * module));
         for (auto row = static_cast<std::uint32_t>(std::max(r0, 0.0));
              row < std::min<std::uint32_t>(
                        height, static_cast<std::uint32_t>(r1 + 1.0));
@@ -81,12 +85,14 @@ FloorMap::FloorMap(Track const& p_track,
                            width, static_cast<std::uint32_t>(c1 + 1.0));
                  ++col)
             {
-                double const x = m_x0 + (col + 0.5) * p_resolution;
-                double const y = m_y1 - (row + 0.5) * p_resolution;
+                double const x =
+                    m_x0.value() + (col + 0.5) * p_resolution.value();
+                double const y =
+                    m_y1.value() - (row + 0.5) * p_resolution.value();
                 int const u = static_cast<int>(
-                    std::floor((x - tag.x) / module + 0.5 * total));
+                    std::floor((x - tag.x.value()) / module + 0.5 * total));
                 int const v = static_cast<int>(
-                    std::floor((tag.y - y) / module + 0.5 * total));
+                    std::floor((tag.y.value() - y) / module + 0.5 * total));
                 if (u < 0 || v < 0 || u >= picture->width ||
                     v >= picture->height)
                 {
@@ -106,15 +112,19 @@ FloorMap::FloorMap(Track const& p_track,
         // tag, i.e. down into the floor.
         m_landmarks.push_back(
             { tag.id,
-              robotik::Pose{ { tag.x, tag.y, 0.0 },
-                             robotik::Quaternion::fromAngleAxis(robotik::Radians(std::numbers::pi), { 1.0, 0.0, 0.0 }) } });
+              robotik::Pose{ { tag.x.value(), tag.y.value(), 0.0 },
+                             robotik::Quaternion::fromAngleAxis(
+                                 robotik::Radians(std::numbers::pi),
+                                 { 1.0, 0.0, 0.0 }) } });
     }
     tag36h11_destroy(family);
 }
 
-void FloorMap::sample(double p_x, double p_y, std::uint8_t* p_rgb) const
+void FloorMap::sample(robotik::Length p_x,
+                      robotik::Length p_y,
+                      std::uint8_t* p_rgb) const
 {
-    auto const [u, v] = pixel(p_x, p_y);
+    auto const [u, v] = pixel(robotik::Length(p_x), robotik::Length(p_y));
     double const fu = u - 0.5;
     double const fv = v - 0.5;
     auto const width = static_cast<int>(m_image.getWidth());
@@ -178,9 +188,10 @@ bool FloorCamera::capture(robotik::Camera const& p_camera,
                 continue;
             }
             double const t = -optical.position.z / direction.z;
-            m_floor.sample(optical.position.x + t * direction.x,
-                           optical.position.y + t * direction.y,
-                           pixel);
+            m_floor.sample(
+                robotik::Length(optical.position.x + t * direction.x),
+                robotik::Length(optical.position.y + t * direction.y),
+                pixel);
         }
     }
     return true;

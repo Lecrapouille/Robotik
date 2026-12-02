@@ -57,7 +57,7 @@ struct RandomFault
     /// Name of the resource.
     std::string resource;
     /// Mean number of failures per second.
-    double rate = 0.0;
+    Frequency rate{ 0.0 };
 };
 
 // ****************************************************************************

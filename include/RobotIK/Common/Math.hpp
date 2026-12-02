@@ -8,10 +8,9 @@
 /// @file Math.hpp
 /// Physical units, positions and rotations, as RobotIK names them.
 ///
-/// Nothing is defined here: the types come from Compages, the 3D library
-/// RobotIK draws and stores its world with, so a robot and its picture use
-/// the same numbers. This header only gives them short names in the
-/// @c robotik namespace.
+/// The quantity types come from the units library used by Compages, so a
+/// robot and its picture use the same units. This header gives them short
+/// names and groups the three quantities of a planar velocity command.
 ///
 /// A unit is part of the type: a duration cannot be added to a length, and
 /// a function asking for an angle cannot be given metres by mistake.
@@ -47,6 +46,30 @@ using compages::si::LinearVelocity;      ///< Speed (m/s).
 using compages::si::Radians;             ///< Angle (rad).
 using compages::si::Seconds;             ///< Duration (s).
 using compages::si::Torque;              ///< Torque (N.m).
+
+using Lengthf =
+    ::units::unit_t<::units::length::meters, float>; ///< Float distance buffer.
+using Mass = ::units::mass::kilogram_t;              ///< Mass (kg).
+using Frequency = ::units::frequency::hertz_t; ///< Cycles per second (Hz).
+using LinearAcceleration = ::units::acceleration::meters_per_second_squared_t;
+using MomentOfInertia = ::units::unit_t<
+    ::units::compound_unit<::units::mass::kilograms,
+                           ::units::squared<::units::length::meters>>>;
+
+// ****************************************************************************
+/// Velocity command on a floor plane, expressed in the robot base frame.
+/// Keeping the turn rate separate prevents treating it as a linear speed.
+/// @code
+/// robotik::PlanarVelocity command{ LinearVelocity(0.3), LinearVelocity(0.0),
+///                                  AngularVelocity(0.5) };
+/// @endcode
+// ****************************************************************************
+struct PlanarVelocity
+{
+    LinearVelocity forward{}; ///< Speed along base X.
+    LinearVelocity lateral{}; ///< Speed along base Y.
+    AngularVelocity yaw{};    ///< Turn rate about base Z.
+};
 
 /// Position (m) or direction, in double precision.
 using Vector3 = compages::Vector3g;

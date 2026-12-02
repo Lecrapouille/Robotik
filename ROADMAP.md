@@ -25,9 +25,10 @@ failure; a demo or test shows it; the docs give its dependencies and limits;
   of Compages on purpose. In the same pass, replace the bare `double` of a
   physical quantity in a public API by its SI type (AGENTS.md); done:
   `TeachPendant`, `RobotRuntime::measureJoint/placeJoint`, `SceneView`,
-  `MicrophoneDesc::range`, `ecs::CONTAINER_WALL`. Left in `Robot/`: the
-  sampling rates (`Sensor`, `*Desc::frequency`, in Hz: Compages has no
-  frequency type yet), `VacuumGripper::getTip` (a `Vector3` that a `Pose`
+  `MicrophoneDesc::range`, `ecs::CONTAINER_WALL`, actor and story quantities,
+  perception distances, raycasts, sensor rates and noise channels, report
+  durations and mixed-joint arrival thresholds. Left in `Robot/`:
+  `VacuumGripper::getTip` (a `Vector3` that a `Pose`
   multiplies), and the joint values of mixed kinds (`JointId` overloads,
   `JointGroup`, `JointGains`, IK solutions), in rad or m by design.
 

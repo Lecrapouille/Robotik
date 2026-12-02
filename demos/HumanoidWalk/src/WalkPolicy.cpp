@@ -49,7 +49,8 @@ static float clip(double p_value, double p_bound)
 // ----------------------------------------------------------------------------
 WalkContract WalkContract::load(std::filesystem::path const& p_path)
 {
-    robotik::Result<robotik::ConfigNode> loaded = robotik::ConfigNode::load(p_path);
+    robotik::Result<robotik::ConfigNode> loaded =
+        robotik::ConfigNode::load(p_path);
     if (!loaded)
     {
         throw std::runtime_error(loaded.error());
@@ -83,7 +84,9 @@ WalkContract WalkContract::load(std::filesystem::path const& p_path)
     contract.scale_dof_vel =
         robotik::require(walk.number("scale_dof_vel", contract.scale_dof_vel));
     std::vector<double> const command = numbers(walk, "max_command", 3U);
-    std::ranges::copy(command, contract.max_command.begin());
+    contract.max_command = { robotik::LinearVelocity(command[0]),
+                             robotik::LinearVelocity(command[1]),
+                             robotik::AngularVelocity(command[2]) };
 
     if (contract.observations != static_cast<int>(9U + 3U * count))
     {
@@ -179,7 +182,9 @@ void WalkPolicy::observe(WalkInput const& p_input)
     {
         obs.push_back(clip(v, c.clip_observations));
     }
-    for (double v : p_input.command)
+    for (double v : { p_input.command.forward.value(),
+                      p_input.command.lateral.value(),
+                      p_input.command.yaw.value() })
     {
         obs.push_back(clip(v, c.clip_observations));
     }

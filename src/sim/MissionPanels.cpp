@@ -343,7 +343,7 @@ static void scenarioFaults(App& p_app)
     for (robotik::RandomFault const& fault : injector.random())
     {
         ImGui::BulletText(
-            "random  %s  %.3f / s", fault.resource.c_str(), fault.rate);
+            "random  %s  %.3f / s", fault.resource.c_str(), fault.rate.value());
     }
 }
 

@@ -92,9 +92,10 @@ struct StoryAction;
 /// The keywords of the built-in actions. Any other keyword of a story file
 /// is a @ref StoryAction::Type::Custom action.
 inline constexpr std::array<std::string_view, 20> STORY_KEYWORDS = {
-    "walk_to", "run_to", "follow_path", "follow", "turn_to", "wait",
-    "wait_until", "say", "play", "expression", "teleport", "show",
-    "hide", "set", "add", "start", "stop", "choose", "parallel", "race"
+    "walk_to",  "run_to",     "follow_path", "follow",   "turn_to",
+    "wait",     "wait_until", "say",         "play",     "expression",
+    "teleport", "show",       "hide",        "set",      "add",
+    "start",    "stop",       "choose",      "parallel", "race"
 };
 
 // ****************************************************************************
@@ -156,29 +157,29 @@ struct StoryAction
     /// Walk or run.
     Gait gait = Gait::Walk;
     /// Speed (m/s), or nothing: the speed of the gait.
-    std::optional<double> speed;
+    std::optional<LinearVelocity> speed;
     /// @c walk_to stops this far from the target (m), body radius added;
     /// @c follow keeps this distance.
-    double distance = 0.0;
+    Length distance{ 0.0 };
     /// @c follow: 0 behind the target, +1 at its left, -1 at its right
     /// (@c beside: left | right), @ref distance away from it.
     int beside = 0;
     /// @c follow_path starts again at the first point; @c play loops.
     bool loop = false;
     /// @c turn_to a heading (rad) instead of a target.
-    std::optional<double> heading;
+    std::optional<Radians> heading;
 
     // --- Time --------------------------------------------------------------
     /// @c wait, @c play, @c say, @c expression: how long (s). For @c wait,
     /// with @ref duration_max, a time drawn in [duration, duration_max].
-    double duration = 0.0;
+    Seconds duration{ 0.0 };
     /// Upper bound of a drawn time; 0: not drawn.
-    double duration_max = 0.0;
+    Seconds duration_max{ 0.0 };
     /// @c wait_until, @c follow: the condition that ends it (PDDL notation).
     std::string condition;
     /// Gives up after this time (s); 0: never. @c walk_to, @c follow_path,
     /// @c wait_until: the event fails. @c follow: the action ends normally.
-    double timeout = 0.0;
+    Seconds timeout{ 0.0 };
 
     // --- Speech, clips, variables -------------------------------------------
     /// @c say: id of the sentence, for @c (said who id); @c set/@c add: the
@@ -234,7 +235,7 @@ struct StoryEvent
     /// Events that must be done before it starts.
     std::vector<std::string> after;
     /// Time between the start and the first action (s).
-    double delay = 0.0;
+    Seconds delay{ 0.0 };
     /// Times it may run; 0: no limit. It starts again on the next rising
     /// edge of @ref start.
     std::uint32_t repeat = 1U;

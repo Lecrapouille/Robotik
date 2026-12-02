@@ -61,9 +61,9 @@ public:
         /// Longest Cartesian step (m) between two IK targets. Each target
         /// is reached in joint space: without small steps the brush draws
         /// arcs, not lines. Zero: the waypoints only.
-        double step = 0.002;
+        robotik::Length step{ 0.002 };
         /// Joint tolerance (rad) to go on to the next target.
-        double tolerance = 2e-2;
+        robotik::Radians tolerance{ 2e-2 };
     };
 
     MarkSkill(Stroke& p_stroke, Strokes p_strokes, Settings p_settings);

@@ -15,13 +15,12 @@
 
 #include "PickPlaceControl.hpp"
 
+#include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Mission/Learning/EpisodeLog.hpp"
 #include "RobotIK/Mission/Learning/SimulationEnvironment.hpp"
-#include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Package/Simulation.hpp"
 
-#include <stdexcept>
 #include <algorithm>
 #include <bit>
 #include <chrono>
@@ -30,6 +29,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -133,8 +133,8 @@ static bool parse(int argc, char** argv, Options& p_options)
 static std::unique_ptr<robotik::SimulationEnvironment>
 makeEnvironment(Options const& p_options)
 {
-    robotik::Result<robotik::Scenario> loaded =
-        robotik::loadScenario(p_options.scenario, robotik::AssetResolver::standard());
+    robotik::Result<robotik::Scenario> loaded = robotik::loadScenario(
+        p_options.scenario, robotik::AssetResolver::standard());
     if (!loaded)
     {
         throw std::runtime_error(loaded.error());
@@ -300,7 +300,7 @@ int main(int argc, char** argv)
             log.master_seed = options.seed;
             log.observation = sample->observationSpace();
             log.action = sample->actionSpace();
-            log.control_period = sample->timing().control_period.value();
+            log.control_period = sample->timing().control_period;
             log.max_steps = sample->timing().max_steps;
             std::ofstream file(options.log);
             robotik::writeEpisodeLog(log, file, report.episodes);

@@ -9,14 +9,14 @@
 
 #include <limits>
 
-#include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Autonomy/Perception/BeliefQueries.hpp"
 #include "RobotIK/Autonomy/Perception/WorldModel.hpp"
 #include "RobotIK/Autonomy/RobotContext.hpp"
 #include "RobotIK/Autonomy/SkillScheduler.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
+#include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -427,8 +427,7 @@ TEST_F(SchedulerTest, UrgentSkillDoesNotWaitForStopping)
 
 TEST_F(SchedulerTest, TwoRequestsAreTwoRuns)
 {
-    auto const id =
-        skills.add<CountdownSkill>(describe("Move", { arm() }), 2);
+    auto const id = skills.add<CountdownSkill>(describe("Move", { arm() }), 2);
     robotik::RunId const first = skills.request(id);
     robotik::RunId const second = skills.request(id);
     EXPECT_NE(first, second);
@@ -467,8 +466,7 @@ TEST_F(SchedulerTest, CancellingOneTicketKeepsTheOther)
 
 TEST_F(SchedulerTest, OldTicketIsUnknownAfterReset)
 {
-    auto const id =
-        skills.add<CountdownSkill>(describe("Move", { arm() }), 1);
+    auto const id = skills.add<CountdownSkill>(describe("Move", { arm() }), 1);
     robotik::RunId const old = skills.request(id);
     update(2);
     skills.reset();
@@ -514,7 +512,8 @@ TEST_F(SchedulerTest, TreeNodeWritesWhyItsRunEnded)
     bt::NodeFactory factory;
     robotik::registerSkills(factory, skills);
     auto board = std::make_shared<bt::Blackboard>();
-    auto built = bt::Builder::fromText(factory, R"(
+    auto built = bt::Builder::fromText(factory,
+                                       R"(
 BehaviorTree:
   Action:
     name: Grasp
@@ -546,10 +545,13 @@ TEST_F(SchedulerTest, AConditionOnTheBeliefsStopsItsBranch)
         "(and (approaching ${person}) (not (memory greeted)))"
     };
     ASSERT_TRUE(robotik::registerConditions(
-        factory, texts, robotik::beliefVocabulary(context),
+        factory,
+        texts,
+        robotik::beliefVocabulary(context),
         [this] { return robotik::beliefMetrics(context); }));
     auto board = std::make_shared<bt::Blackboard>();
-    auto built = bt::Builder::fromText(factory, R"yaml(
+    auto built = bt::Builder::fromText(factory,
+                                       R"yaml(
 BehaviorTree:
   ReactiveSequence:
     children:
@@ -570,8 +572,8 @@ BehaviorTree:
     for (int i = 0; i < 5; ++i)
     {
         beliefs.observePerson("woman", { x, 0.0, 0.0 }, 1.0F, context.time);
-        EXPECT_EQ(tree->tick(), i == 0 ? bt::Status::FAILURE
-                                       : bt::Status::RUNNING)
+        EXPECT_EQ(tree->tick(),
+                  i == 0 ? bt::Status::FAILURE : bt::Status::RUNNING)
             << "tick " << i;
         update();
         x -= 1.0 * context.dt.value();
@@ -653,7 +655,8 @@ TEST_F(SchedulerTest, ACompositeSkillPassesOnTheFailureOfItsChild)
 
     private:
 
-        robotik::MoveJointSkill m_child{ "no_such_joint", 0.0 };
+        robotik::MoveJointSkill m_child{ "no_such_joint",
+                                         robotik::Radians(0.0) };
     };
     auto const id = skills.add<Outer>(describe("Outer", {}));
     robotik::RunId const run = skills.request(id);
@@ -762,9 +765,12 @@ TEST_F(GuardedJoints, SafeStateIsWrittenWhoeverHoldsTheJoints)
 TEST_F(SchedulerTest, MoveJointWaitsForTheJointToSlowDown)
 {
     std::string const joint = robot.robot().getJoints().getName(0);
-    robotik::MoveJointSkill settle(joint, 0.5);
+    robotik::MoveJointSkill settle(joint, robotik::Radians(0.5));
     robotik::MoveJointSkill pass(
-        joint, 0.5, 1e-2, std::numeric_limits<double>::infinity());
+        joint,
+        robotik::Radians(0.5),
+        robotik::Radians(1e-2),
+        robotik::AngularVelocity(std::numeric_limits<double>::infinity()));
     settle.reset();
     pass.reset();
     robot.measureJoint(

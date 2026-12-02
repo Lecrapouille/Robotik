@@ -7,12 +7,12 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
-#include "RobotIK/Robot/Kinematics.hpp"
-#include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Autonomy/Perception/WorldModel.hpp"
 #include "RobotIK/Autonomy/RobotContext.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
+#include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Robot/Kinematics.hpp"
+#include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/World.hpp"
@@ -154,7 +154,8 @@ TEST(RobotRuntime, MoveJointReachesTheCommand)
     robot.connect(std::move(physics));
     robotik::WorldModel beliefs;
     robotik::RobotContext context{ robot.robot(), beliefs, {}, {} };
-    robotik::MoveJointSkill skill("revolute_joint", 0.5, 0.05);
+    robotik::MoveJointSkill skill(
+        "revolute_joint", robotik::Radians(0.5), robotik::Radians(0.05));
     skill.reset();
 
     robotik::Status status = robotik::Status::RUNNING;
@@ -187,4 +188,21 @@ TEST(RobotRuntime, FailedActuatorIsDisabled)
     robot.step(robotik::Seconds(0.01));
     EXPECT_EQ(robot.robot().getJoints().getMode(motor.getJoint().id),
               robotik::JointMode::Disabled);
+}
+
+TEST(RobotRuntime, MoveJointRejectsATargetWithTheWrongUnit)
+{
+    compages::world::World world;
+    robotik::RobotRuntime robot(
+        world, assetFile("robotik.robots.simple_revolute_robot"));
+    robotik::WorldModel beliefs;
+    robotik::RobotContext context{ robot.robot(), beliefs };
+    robotik::MoveJointSkill skill("revolute_joint", robotik::Length(0.1));
+    EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
+              robotik::Status::FAILURE);
+    EXPECT_EQ(skill.failure().code, "wrong_unit");
+    skill.setGoal(robotik::Radians(0.5));
+    skill.reset();
+    EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
+              robotik::Status::RUNNING);
 }

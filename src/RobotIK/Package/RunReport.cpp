@@ -8,8 +8,8 @@
 #include "RobotIK/Package/RunReport.hpp"
 
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
-#include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Mission/Story/Story.hpp"
+#include "RobotIK/Package/Simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -78,11 +78,12 @@ RunRecord captureRun(Simulation const& p_simulation,
     record.scenario = p_simulation.scenario().mission.id;
     record.seed = p_simulation.seed().value;
     record.outcome = toString(p_simulation.outcome());
-    record.time = p_simulation.time().value();
+    record.time = p_simulation.time();
     record.passed = p_simulation.passed();
     record.oracle = p_simulation.mission().oracle();
     record.perception = p_simulation.mission().perceptionSummary();
-    record.localization = toString(p_simulation.scenario().mission.localization);
+    record.localization =
+        toString(p_simulation.scenario().mission.localization);
     PhysicsSpec const& physics = p_simulation.scenario().cell.physics;
     record.physics = toString(physics.fidelity);
     for (auto const& [id, level] : physics.overrides)
@@ -100,7 +101,7 @@ RunRecord captureRun(Simulation const& p_simulation,
         for (PlanningRecord const& plan : planner->history())
         {
             PlanSummary entry;
-            entry.time = plan.time.value();
+            entry.time = plan.time;
             entry.cause = plan.cause;
             entry.result = toString(plan.result.status);
             for (GroundAction const& step : plan.result.steps)
@@ -108,7 +109,7 @@ RunRecord captureRun(Simulation const& p_simulation,
                 entry.steps.push_back(toString(Atom{ step.name, step.args }));
             }
             entry.expanded = plan.result.expanded;
-            entry.milliseconds = plan.result.milliseconds;
+            entry.elapsed = plan.result.elapsed;
             summary.plans.push_back(std::move(entry));
         }
     }
@@ -149,7 +150,7 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
             p_out << " error: " << run.error << '\n';
             continue;
         }
-        p_out << " " << run.outcome << " at " << run.time << " s"
+        p_out << " " << run.outcome << " at " << run.time.value() << " s"
               << (run.oracle ? " (perception " + run.perception + ")" : "")
               << (run.physics.empty() || run.physics == "abstract"
                       ? ""
@@ -192,8 +193,8 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
             }
         }
     }
-    p_out << p_report.experiment << ": " << passed_runs << '/' << p_report.runs.size()
-          << " runs passed\n";
+    p_out << p_report.experiment << ": " << passed_runs << '/'
+          << p_report.runs.size() << " runs passed\n";
 }
 
 void writeJson(RunReport const& p_report, std::ostream& p_out)
@@ -209,7 +210,7 @@ void writeJson(RunReport const& p_report, std::ostream& p_out)
               << "      \"scenario\": " << quoted(run.scenario) << ",\n"
               << "      \"seed\": " << run.seed << ",\n"
               << "      \"outcome\": " << quoted(run.outcome) << ",\n"
-              << "      \"time\": " << number(run.time) << ",\n"
+              << "      \"time\": " << number(run.time.value()) << ",\n"
               << "      \"passed\": " << (run.passed ? "true" : "false")
               << ",\n"
               << "      \"perception\": " << quoted(run.perception) << ",\n"
@@ -232,11 +233,12 @@ void writeJson(RunReport const& p_report, std::ostream& p_out)
             {
                 PlanSummary const& plan = planner.plans[p];
                 p_out << (p == 0U ? "\n" : ",\n")
-                      << "          { \"time\": " << number(plan.time)
+                      << "          { \"time\": " << number(plan.time.value())
                       << ", \"cause\": " << quoted(plan.cause)
                       << ", \"result\": " << quoted(plan.result)
                       << ", \"expanded\": " << plan.expanded
-                      << ", \"milliseconds\": " << number(plan.milliseconds)
+                      << ", \"milliseconds\": "
+                      << number(plan.elapsed.value() * 1000.0)
                       << ", \"steps\": [";
                 for (std::size_t k = 0; k < plan.steps.size(); ++k)
                 {
@@ -252,7 +254,8 @@ void writeJson(RunReport const& p_report, std::ostream& p_out)
             p_out << "      \"story\": [";
             for (std::size_t k = 0; k < run.story.size(); ++k)
             {
-                p_out << (k == 0U ? "\n        " : ",\n        ") << quoted(run.story[k]);
+                p_out << (k == 0U ? "\n        " : ",\n        ")
+                      << quoted(run.story[k]);
             }
             p_out << "\n      ],\n";
         }

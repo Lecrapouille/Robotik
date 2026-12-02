@@ -222,13 +222,15 @@ void PluginSession::attach(Simulation* p_simulation)
     // own update, as before.
     m_check_link = ScopedConnection<std::size_t, bool>(
         p_simulation->assertionChanged,
-        [this](std::size_t p_index, bool p_green) { m_pending_checks.emplace_back(p_index, p_green); });
+        [this](std::size_t p_index, bool p_green)
+        { m_pending_checks.emplace_back(p_index, p_green); });
     SkillScheduler& skills = p_simulation->mission().skills();
     m_skill_link = ScopedConnection<SkillId, SkillState>(
         skills.changed,
         [this, &skills](SkillId p_id, SkillState p_state)
         {
-            if (p_state == SkillState::Succeeded || p_state == SkillState::Failed)
+            if (p_state == SkillState::Succeeded ||
+                p_state == SkillState::Failed)
             {
                 m_pending_skills.emplace_back(skills.name(p_id), p_state);
             }
@@ -268,11 +270,11 @@ void PluginSession::setPaused(bool p_paused)
     }
 }
 
-void PluginSession::afterStep(double p_dt)
+void PluginSession::afterStep(Seconds p_dt)
 {
     if (m_manager->state() == PluginState::Running)
     {
-        m_manager->update(p_dt);
+        m_manager->update(p_dt.value());
     }
     emitRuntimeEvents();
 }
@@ -351,8 +353,9 @@ void PluginSession::emitRuntimeEvents()
     }
     for (auto const& [name, state] : m_pending_skills)
     {
-        publishKind(state == SkillState::Succeeded ? ROBOTIK_EVENT_SKILL_COMPLETED
-                                                   : ROBOTIK_EVENT_SKILL_FAILED,
+        publishKind(state == SkillState::Succeeded
+                        ? ROBOTIK_EVENT_SKILL_COMPLETED
+                        : ROBOTIK_EVENT_SKILL_FAILED,
                     name,
                     0);
     }

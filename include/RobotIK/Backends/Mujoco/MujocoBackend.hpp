@@ -20,10 +20,10 @@
 ///   throws @c std::runtime_error when the cell is built.
 #pragma once
 
+#include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Hal/PhysicsWorld.hpp"
 #include "RobotIK/Hal/RobotBackend.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
-#include "RobotIK/Common/Math.hpp"
 
 #include <filesystem>
 #include <memory>
@@ -346,16 +346,16 @@ public:
     /// Casts a ray with @c mj_ray against every geom except the robot ones
     /// (see @ref PhysicsWorld::raycast).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::optional<double> raycast(Vector3 const& p_origin,
+    [[nodiscard]] std::optional<Length> raycast(Vector3 const& p_origin,
                                                 Vector3 const& p_direction,
-                                                double p_max) const override;
+                                                Length p_max) const override;
 
     /// Same as @ref raycast, ignoring the robot of chain prefix @p_prefix
     /// (the robot carrying the sensor) instead of the first one.
-    [[nodiscard]] std::optional<double>
+    [[nodiscard]] std::optional<Length>
     raycast(Vector3 const& p_origin,
             Vector3 const& p_direction,
-            double p_max,
+            Length p_max,
             std::string const& p_prefix) const;
 
     // -------------------------------------------------------------------------

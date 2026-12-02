@@ -106,8 +106,8 @@ StepFootprint footprint(ActionSchema const& p_action,
     result.start = { ground(p_action.start.reads),
                      ground(p_action.start.writes) };
     result.end = { ground(p_action.end.reads), ground(p_action.end.writes) };
-    result.start_time = p_step.start;
-    result.end_time = p_step.start + p_step.duration;
+    result.start_coordinate = p_step.start;
+    result.end_coordinate = p_step.start + p_step.duration;
     return result;
 }
 
@@ -124,8 +124,8 @@ std::vector<StepOrder> orderSteps(std::span<StepFootprint const> p_steps)
     }
     auto time = [&](PlanEvent const& p_event)
     {
-        return p_event.end ? p_steps[p_event.step].end_time
-                           : p_steps[p_event.step].start_time;
+        return p_event.end ? p_steps[p_event.step].end_coordinate
+                           : p_steps[p_event.step].start_coordinate;
     };
     std::ranges::stable_sort(
         events,
