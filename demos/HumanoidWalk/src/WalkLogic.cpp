@@ -70,7 +70,7 @@ void WalkLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
     for (std::size_t i = 0; i < contract.joints.size(); ++i)
     {
         robotik::JointId const id = joints.require(contract.joints[i]);
-        robotik::JointGains& gains = joints.gains(id);
+        robotik::JointGains& gains = joints.getGains(id);
         gains.kp = contract.kp[i];
         gains.kd = contract.kd[i];
         gains.speed_ratio = std::numeric_limits<double>::infinity();
@@ -116,22 +116,22 @@ void WalkLogic::paintGround(robotik::SceneView& p_view)
     constexpr std::uint32_t PIXELS = 8U;
     robotik::Image ground(
         TILES * PIXELS, TILES * PIXELS, robotik::PixelFormat::RGB8);
-    std::span<std::uint8_t> bytes = ground.bytes();
-    for (std::uint32_t row = 0; row < ground.height(); ++row)
+    std::span<std::uint8_t> bytes = ground.getBytes();
+    for (std::uint32_t row = 0; row < ground.getHeight(); ++row)
     {
-        for (std::uint32_t column = 0; column < ground.width(); ++column)
+        for (std::uint32_t column = 0; column < ground.getWidth(); ++column)
         {
             bool const dark = ((row / PIXELS) + (column / PIXELS)) % 2U == 0U;
             std::uint8_t const level = dark ? 96U : 140U;
-            std::size_t const at = 3U * (row * ground.width() + column);
+            std::size_t const at = 3U * (row * ground.getWidth() + column);
             bytes[at] = level;
             bytes[at + 1U] = level;
             bytes[at + 2U] = static_cast<std::uint8_t>(level + 8U);
         }
     }
-    p_view.ground(ground,
-                  static_cast<double>(GROUND_SIZE_M),
-                  static_cast<double>(GROUND_SIZE_M));
+    p_view.paintGround(ground,
+                       robotik::Length(static_cast<double>(GROUND_SIZE_M)),
+                       robotik::Length(static_cast<double>(GROUND_SIZE_M)));
 }
 
 // ----------------------------------------------------------------------------

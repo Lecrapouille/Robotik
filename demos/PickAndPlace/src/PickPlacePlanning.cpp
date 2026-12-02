@@ -51,7 +51,7 @@ void registerPlanning(robotik::PlanningDomain& p_domain)
                          }
                          // The vacuum, not the label: a cup holding an
                          // object nobody named is not empty.
-                         return robotik::truth(!gripper->holding());
+                         return robotik::truth(!gripper->isHolding());
                      });
     // Inside the footprint of the bin, not held. Height is ignored: right
     // after the release the object is still falling. Not observed lately:

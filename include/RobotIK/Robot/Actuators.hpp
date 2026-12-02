@@ -6,18 +6,22 @@
 // See LICENSING.md for details.
 
 /// @file Actuators.hpp
-/// Things that act on the robot or the world: motors, joint groups,
-/// grippers.
+/// The parts of a robot that act: motors, groups of joints, suction cups,
+/// loudspeakers.
 ///
-/// A joint is kinematics (an axis and limits); an actuator is a device that
-/// drives one or several joints, or the world (suction). Each actuator is a
-/// resource of the same name, reserved by skills and disabled on failure.
+/// A joint is geometry (an axis and limits); an actuator is a device that
+/// drives one or several joints, or acts on the world (suction, sound).
+/// Each actuator is a resource of the same name: a skill reserves it before
+/// it commands it, and a fault on that name puts it in a safe state.
 ///
 /// @par Contract
 /// - Promises: while the resource of an actuator is unavailable, the robot
 ///   calls its @c disable before each physics step (a gripper lets go).
-/// - Expects: joint names of a @ref robotik::JointGroup exist in the robot.
-/// - Errors: an unknown joint name throws @c std::invalid_argument.
+/// - Expects: the joint names of a @ref robotik::JointGroup exist in the
+///   robot.
+/// - Errors: an unknown joint name throws @c std::invalid_argument; a
+///   command to an actuator that another skill holds throws
+///   @c std::logic_error.
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
@@ -37,9 +41,13 @@ class RobotRuntime;
 // ****************************************************************************
 /// Base class of the actuators.
 ///
-/// An actuator is added with @c runtime.addActuator<T>(name, ...); the set
-/// calls @ref bind, and the robot calls @ref disable when its resource
-/// fails.
+/// Why: the robot must put every actuator in a safe state when its resource
+/// fails, whatever the actuator is. So each actuator says how with
+/// @ref disable.
+///
+/// How: @c runtime.addActuator<T>(name, ...) builds the actuator, declares
+/// its resource, then calls @ref bind. The robot calls @ref disable before
+/// each step while the resource is failed.
 ///
 /// @code
 /// class Buzzer final : public robotik::Actuator
@@ -58,9 +66,10 @@ public:
     virtual ~Actuator() = default;
 
     // -------------------------------------------------------------------------
-    /// Resolves joints and frames once the robot is loaded.
+    /// Finds the joints and the links of the actuator, once the robot is
+    /// loaded. Does nothing by default.
     /// @param p_robot Robot carrying the actuator.
-    /// @throws std::invalid_argument on unknown names.
+    /// @throws std::invalid_argument on an unknown name.
     // -------------------------------------------------------------------------
     virtual void bind(Robot& /*p_robot*/)
     {
@@ -68,7 +77,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// The resource failed: switch to a safe state.
+    /// Puts the actuator in a safe state: its resource failed. Called before
+    /// each physics step while the resource stays failed, so it must be
+    /// cheap. Does nothing by default.
     /// @param p_robot Robot carrying the actuator.
     // -------------------------------------------------------------------------
     virtual void disable(Robot& /*p_robot*/)
@@ -76,15 +87,20 @@ public:
         /* no-op */
     }
 
-    /// @return Actuator name, also the name of its resource.
-    [[nodiscard]] std::string const& name() const
+    // -------------------------------------------------------------------------
+    /// @return The name of the actuator, also the name of its resource: a
+    ///   skill reserves it with this name.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::string const& getName() const
     {
         return m_name;
     }
 
 protected:
 
+    // -------------------------------------------------------------------------
     /// @param p_name Actuator name, unique in the world.
+    // -------------------------------------------------------------------------
     explicit Actuator(std::string p_name) : m_name(std::move(p_name)) {}
 
 private:
@@ -94,7 +110,10 @@ private:
 };
 
 // ****************************************************************************
-/// One rotary motor driving one revolute joint (a wheel, a pan axis).
+/// One motor that turns one joint (a wheel, the pan axis of a head).
+///
+/// Why: a skill reserves the motor by its name, not the joint, so two
+/// skills cannot drive the same wheel at once.
 ///
 /// @code
 /// auto& left = runtime.addActuator<robotik::Motor>("left_motor",
@@ -108,58 +127,87 @@ public:
 
     // -------------------------------------------------------------------------
     /// @param p_name Motor name, also its resource name.
-    /// @param p_joint Name of the revolute joint it drives.
+    /// @param p_joint Name of the joint that turns.
     // -------------------------------------------------------------------------
     Motor(std::string p_name, std::string p_joint);
 
-    /// Finds the joint.
-    void bind(Robot& p_robot) override;
-    /// A failed motor delivers no torque.
-    void disable(Robot& p_robot) override;
-
-    /// Servos the joint to an angle.
+    // -------------------------------------------------------------------------
+    /// Servos the joint to an angle (see @ref JointSet::moveTo).
+    // -------------------------------------------------------------------------
     void moveTo(Radians p_position);
-    /// Turns the joint at a speed.
+
+    // -------------------------------------------------------------------------
+    /// Turns the joint at a constant speed until the next command.
+    // -------------------------------------------------------------------------
     void spin(AngularVelocity p_velocity);
-    /// Applies a raw torque.
+
+    // -------------------------------------------------------------------------
+    /// Applies a torque with no loop (see @ref JointSet::push).
+    // -------------------------------------------------------------------------
     void push(Torque p_effort);
-    /// Zero speed.
+
+    // -------------------------------------------------------------------------
+    /// Commands a zero speed: the joint brakes and stays where it stops.
+    // -------------------------------------------------------------------------
     void stop();
 
-    /// @return The joint driven.
-    [[nodiscard]] Revolute joint() const
+    // -------------------------------------------------------------------------
+    /// Finds the joint by its name.
+    /// @throws std::invalid_argument if the joint is unknown or slides.
+    // -------------------------------------------------------------------------
+    void bind(Robot& p_robot) override;
+
+    // -------------------------------------------------------------------------
+    /// Removes the torque: a failed motor lets its joint turn freely.
+    // -------------------------------------------------------------------------
+    void disable(Robot& p_robot) override;
+
+    // -------------------------------------------------------------------------
+    /// @return The angle of the joint, as measured.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Radians getPosition() const;
+
+    // -------------------------------------------------------------------------
+    /// @return The speed of the joint, as measured.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] AngularVelocity getVelocity() const;
+
+    // -------------------------------------------------------------------------
+    /// @return The torque that the last control step asked of the motor.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Torque getEffort() const;
+
+    // -------------------------------------------------------------------------
+    /// @return The joint that the motor turns, to read it in the
+    ///   @ref JointSet.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Revolute getJoint() const
     {
         return m_joint;
     }
-
-    /// @return The measured angle.
-    [[nodiscard]] Radians position() const;
-    /// @return The measured speed.
-    [[nodiscard]] AngularVelocity velocity() const;
-    /// @return The torque of the last control step.
-    [[nodiscard]] Torque effort() const;
 
 private:
 
     /// Name of the joint driven.
     std::string m_joint_name;
-    /// Joint resolved by @ref bind.
+    /// Joint found by @ref bind.
     Revolute m_joint;
     /// Joints of the robot, set by @ref bind.
     JointSet* m_joints = nullptr;
 };
 
 // ****************************************************************************
-/// A set of joints commanded together (an arm, a head...).
+/// Several joints commanded together (an arm, a head), under one name.
 ///
-/// Targets are given in the SI base unit of each joint (rad or m), in the
-/// order of @ref joints, like an IK solution.
+/// Why: a skill that moves an arm reserves "arm", not six joints one by one.
+/// The targets are given in the SI base unit of each joint (rad or m), in
+/// the order of @ref getJoints, like a solution of the inverse kinematics.
 ///
 /// @code
 /// auto& arm = runtime.addActuator<robotik::JointGroup>(
 ///     "arm", std::vector<std::string>{ "joint1", "joint2", "joint3" });
 /// arm.moveTo(std::vector<double>{ 0.0, 0.4, -0.2 });
-/// if (arm.reached(0.01)) { ... }
+/// if (arm.hasReached(0.01)) { ... }
 /// @endcode
 // ****************************************************************************
 class JointGroup final: public Actuator
@@ -172,155 +220,199 @@ public:
     // -------------------------------------------------------------------------
     JointGroup(std::string p_name, std::vector<std::string> p_joints = {});
 
-    /// Finds the joints.
+    // -------------------------------------------------------------------------
+    /// Servos every joint of the group toward its target.
+    /// @param p_positions One target per joint, in the order of
+    ///   @ref getJoints (rad or m).
+    // -------------------------------------------------------------------------
+    void moveTo(std::span<double const> p_positions);
+
+    // -------------------------------------------------------------------------
+    /// Tells whether the move of every joint is done.
+    /// @param p_tolerance Largest error (rad or m).
+    /// @param p_speed Largest speed (rad/s or m/s).
+    /// @return True when every joint is within @p_tolerance of its target and
+    ///   slower than @p_speed (see @ref JointSet::hasReached).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool hasReached(double p_tolerance,
+                                  double p_speed = SETTLED_SPEED) const;
+
+    // -------------------------------------------------------------------------
+    /// Servos every joint of the group where it is now.
+    // -------------------------------------------------------------------------
+    void hold();
+
+    // -------------------------------------------------------------------------
+    /// Finds the joints by their names, and guards them by the resource of
+    /// the group.
+    /// @throws std::invalid_argument on an unknown joint name.
+    // -------------------------------------------------------------------------
     void bind(Robot& p_robot) override;
-    /// A failed group brakes where it is.
+
+    // -------------------------------------------------------------------------
+    /// Holds every joint where it is: a failed group brakes.
+    // -------------------------------------------------------------------------
     void disable(Robot& p_robot) override;
 
     // -------------------------------------------------------------------------
-    /// Servos every joint of the group.
-    /// @param p_positions One target per joint of the group, in @ref joints
-    ///   order.
+    /// @return The joints of the group, in the order of the targets of
+    ///   @ref moveTo.
     // -------------------------------------------------------------------------
-    void moveTo(std::span<double const> p_positions);
-    /// Servos every joint of the group where it is.
-    void hold();
-    /// @return True when every joint is within @p_tolerance of its target and
-    ///   slower than @p_speed (see @ref JointSet::reached).
-    [[nodiscard]] bool reached(double p_tolerance,
-                               double p_speed = SETTLED_SPEED) const;
-
-    /// @return The joints of the group, in command order.
-    [[nodiscard]] std::span<JointId const> joints() const
+    [[nodiscard]] std::span<JointId const> getJoints() const
     {
         return m_joints;
     }
 
-    /// @return True when @p_joint belongs to the group.
-    [[nodiscard]] bool contains(JointId p_joint) const;
+    // -------------------------------------------------------------------------
+    /// @return True when @p_joint is in the group: a skill that reserves the
+    ///   group may command it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool hasJoint(JointId p_joint) const;
 
 private:
 
     /// Joint names given at construction.
     std::vector<std::string> m_names;
-    /// Joints resolved by @ref bind.
+    /// Joints found by @ref bind.
     std::vector<JointId> m_joints;
     /// Joints of the robot, set by @ref bind.
     JointSet* m_set = nullptr;
 };
 
 // ****************************************************************************
-/// Suction cup mounted along +Z of a link.
+/// A suction cup mounted along +Z of a link.
 ///
-/// The command is the suction. That something is held is measured (vacuum
-/// sensor on hardware, contact model in simulation, see @ref GraspModel).
+/// The command is the suction. That something is held is measured (a vacuum
+/// sensor on hardware, a contact model in simulation, see @ref GraspModel).
 /// What is held is not measured: a vacuum sensor cannot tell a red cube from
 /// a blue one. The skill that took the object writes its name with
-/// @ref label, because the program knows what it went to take. The label is
-/// the same in simulation and on hardware. When the vacuum is lost, the label
-/// is cleared. A wrong label (the cup took another object) is found by the
-/// assertions of the scenario, which read the truth.
+/// @ref setLabel, because the program knows what it went to take. The label
+/// is the same in simulation and on hardware. When the vacuum is lost, the
+/// label is cleared. A wrong label (the cup took another object) is found
+/// by the assertions of the scenario, which read the truth.
 ///
 /// @code
-/// auto* cup = robot.getActuators().first<robotik::VacuumGripper>();
-/// cup->suction(true);           // the grasp model attaches what touches it
-/// if (cup->holding())
-///     cup->label("red_cube");   // what the program went to take
-/// cup->suction(false);          // release; the label goes with the vacuum
+/// auto* cup = robot.getActuators().findFirst<robotik::VacuumGripper>();
+/// cup->setSuction(true);          // the grasp model attaches what touches it
+/// if (cup->isHolding())
+///     cup->setLabel("red_cube");  // what the program went to take
+/// cup->setSuction(false);         // release; the label goes with the vacuum
 /// @endcode
 // ****************************************************************************
 class VacuumGripper final: public Actuator
 {
+    // The runtime writes the measured vacuum (RobotRuntime::measureHolding).
+    friend class RobotRuntime;
+
 public:
 
     // -------------------------------------------------------------------------
     /// @param p_name Gripper name, also its resource name.
-    /// @param p_link Flange link; empty uses the robot tool frame.
-    /// @param p_length Flange to cup tip distance along +Z.
+    /// @param p_link Flange link; empty uses the work frame of the robot.
+    /// @param p_length Distance from the flange to the tip of the cup,
+    ///   along +Z.
     // -------------------------------------------------------------------------
     VacuumGripper(std::string p_name,
                   std::string p_link = {},
                   Length p_length = Length(0.06));
 
-    /// Checks the flange link.
+    // -------------------------------------------------------------------------
+    /// Checks that the flange link exists.
+    /// @throws std::invalid_argument on an unknown link.
+    // -------------------------------------------------------------------------
     void bind(Robot& p_robot) override;
-    /// A failed pump drops what it holds.
+
+    // -------------------------------------------------------------------------
+    /// Stops the pump: a failed gripper drops what it holds.
+    // -------------------------------------------------------------------------
     void disable(Robot& p_robot) override;
 
-    /// Turns the pump on (true) or off (false).
-    /// @throws std::logic_error when another owner holds the gripper (see
-    ///   @ref ResourceManager::checkWrite).
-    void suction(bool p_on)
-    {
-        if (m_resources != nullptr)
-        {
-            m_resources->checkWrite(m_resource, name());
-        }
-        m_suction = p_on;
-    }
+    // -------------------------------------------------------------------------
+    /// @param p_robot Robot carrying the gripper.
+    /// @return Where the flange is, in the robot base frame.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Pose getFlange(Robot const& p_robot) const;
 
-    /// @return True when an object is held (measured).
-    [[nodiscard]] bool holding() const
+    // -------------------------------------------------------------------------
+    /// @param p_robot Robot carrying the gripper.
+    /// @param p_extra Distance beyond the cup, along +Z of the flange (a
+    ///   point inside the object held).
+    /// @return Where the tip of the cup is, plus @p_extra, in the robot base
+    ///   frame (m).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Vector3 getTip(Robot const& p_robot,
+                                 Length p_extra = Length(0.0)) const;
+
+    // -------------------------------------------------------------------------
+    /// @return True when the vacuum sensor says that an object is held.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isHolding() const
     {
         return m_holding;
     }
 
     // -------------------------------------------------------------------------
-    /// @param p_robot Robot carrying the gripper.
-    /// @return Flange pose in the robot base frame.
+    /// Turns the pump on or off. Off releases the object at once.
+    /// @param p_on True to suck.
+    /// @throws std::logic_error when another skill holds the gripper (see
+    ///   @ref ResourceManager::checkWrite).
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose flange(Robot const& p_robot) const;
+    void setSuction(bool p_on)
+    {
+        if (m_resources != nullptr)
+        {
+            m_resources->checkWrite(m_resource, getName());
+        }
+        m_suction = p_on;
+    }
 
     // -------------------------------------------------------------------------
-    /// @param p_robot Robot carrying the gripper.
-    /// @param p_extra Distance beyond the cup, along +Z of the flange.
-    /// @return Cup tip in the robot base frame, @p_extra beyond the cup.
+    /// @return True when the pump is commanded on (it may hold nothing).
     // -------------------------------------------------------------------------
-    [[nodiscard]] Vector3 tip(Robot const& p_robot,
-                              Length p_extra = Length(0.0)) const;
-
-    /// @return True when the pump is commanded on.
-    [[nodiscard]] bool suction() const
+    [[nodiscard]] bool isSuctionOn() const
     {
         return m_suction;
     }
 
     // -------------------------------------------------------------------------
     /// Names the object held, as the program knows it (see the class
-    /// comment). Call it after @ref holding becomes true.
+    /// comment). Call it after @ref isHolding becomes true.
     /// @param p_object Name of the object, as in the beliefs.
     // -------------------------------------------------------------------------
-    void label(std::string p_object)
+    void setLabel(std::string p_object)
     {
         m_label = std::move(p_object);
     }
 
-    /// @return Name given by @ref label, or empty when nothing is held or
+    // -------------------------------------------------------------------------
+    /// @return The name given by @ref setLabel; empty when nothing is held or
     ///   the program did not say what it took.
-    [[nodiscard]] std::string const& label() const
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::string const& getLabel() const
     {
         return m_label;
     }
 
-    /// @return The flange link; empty for the robot tool frame.
-    [[nodiscard]] std::string const& link() const
+    // -------------------------------------------------------------------------
+    /// @return The flange link; empty for the work frame of the robot.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::string const& getLink() const
     {
         return m_link;
     }
 
-    /// @return The flange to cup tip distance.
-    [[nodiscard]] Length length() const
+    // -------------------------------------------------------------------------
+    /// @return The distance from the flange to the tip of the cup.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Length getLength() const
     {
         return m_length;
     }
 
 private:
 
-    // The runtime writes the measured vacuum (RobotRuntime::measureHolding).
-    friend class RobotRuntime;
-
     // -------------------------------------------------------------------------
-    /// Writes the measured vacuum. Losing the vacuum clears the @ref label.
+    /// Writes the measured vacuum. Losing the vacuum clears the label.
     /// @param p_holding True when an object is held.
     // -------------------------------------------------------------------------
     void measureHolding(bool p_holding)
@@ -331,6 +423,8 @@ private:
         }
         m_holding = p_holding;
     }
+
+private:
 
     /// Flange link; empty for the tool frame.
     std::string m_link;
@@ -351,15 +445,15 @@ private:
 // ****************************************************************************
 /// A loudspeaker: the robot says a sentence.
 ///
-/// Why: a reception robot greets and answers. How: a skill calls @ref say;
-/// in a simulation the mission puts the sentence in the list of what was
+/// Why: a reception robot greets and answers. How: a skill calls @ref say.
+/// In a simulation the mission puts the sentence in the list of what was
 /// said, as for the actors of the story, so that `(said robot hello)` can
 /// start an event and a microphone can hear it. On a robot, a text to
 /// speech engine (Piper) reads @ref takeSaid. The speaker is busy while
-/// the words last, at 2.5 words a second.
+/// the words last, at @ref WORDS_PER_SECOND.
 ///
 /// @code
-/// auto* voice = p_context.robot.getActuators().first<robotik::Speaker>();
+/// auto* voice = p_context.robot.getActuators().findFirst<robotik::Speaker>();
 /// if (!voice->isSpeaking(p_context.time))
 ///     voice->say("hello", "Hello, can I help you?", "woman", p_context.time);
 /// @endcode
@@ -383,25 +477,30 @@ public:
         std::string to;
     };
 
-    /// Words said in one second.
+    /// Words said in one second: gives the time a sentence lasts.
     static constexpr double WORDS_PER_SECOND = 2.5;
 
+    // -------------------------------------------------------------------------
     /// @param p_name Speaker name, also its resource name.
+    // -------------------------------------------------------------------------
     explicit Speaker(std::string p_name) : Actuator(std::move(p_name)) {}
 
     // -------------------------------------------------------------------------
     /// Says a sentence: the speaker is busy for the time of its words (one
-    /// second at least).
+    /// second at least). A sentence said while busy is said too; it does
+    /// not wait.
     /// @param p_id Id of the sentence.
     /// @param p_text The words.
     /// @param p_to Whom it is said to, or empty.
     /// @param p_now Clock of the robot.
     // -------------------------------------------------------------------------
-    void say(std::string p_id, std::string p_text, std::string p_to, Seconds p_now);
+    void
+    say(std::string p_id, std::string p_text, std::string p_to, Seconds p_now);
 
     // -------------------------------------------------------------------------
     /// @param p_now Clock of the robot.
-    /// @return True while the words of the last sentence last.
+    /// @return True while the words of the last sentence last: wait before
+    ///   the next one.
     // -------------------------------------------------------------------------
     [[nodiscard]] bool isSpeaking(Seconds p_now) const
     {
@@ -417,7 +516,9 @@ public:
         return std::exchange(m_pending, {});
     }
 
-    /// Stops the words at once.
+    // -------------------------------------------------------------------------
+    /// Stops the words at once and forgets the sentences not read yet.
+    // -------------------------------------------------------------------------
     void disable(Robot& /*p_robot*/) override
     {
         m_until = Seconds(0.0);

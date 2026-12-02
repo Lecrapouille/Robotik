@@ -24,10 +24,11 @@
 /// forget its frame.
 template <class R>
 concept CanChangeCamera = requires(R& p_robot) {
-    p_robot.getSensors().template first<robotik::Camera>()->seed(
+    p_robot.getSensors().template findFirst<robotik::Camera>()->setSeed(
         robotik::Seed{ 1U });
-    p_robot.getSensors().template first<robotik::Camera>()->source(nullptr);
-    p_robot.getSensors().template first<robotik::Camera>()->invalidate();
+    p_robot.getSensors().template findFirst<robotik::Camera>()->setSource(
+        nullptr);
+    p_robot.getSensors().template findFirst<robotik::Camera>()->invalidate();
 };
 
 /// The holder can add an actuator.
@@ -46,8 +47,9 @@ concept CanReachWorld = requires(R& p_robot) { p_robot.getWorld(); } ||
 
 /// The joint set gives the entity of a joint.
 template <class J>
-concept JointsGiveEntity =
-    requires(J& p_joints) { p_joints.link(robotik::JointId{ 0 }); };
+concept JointsGiveEntity = requires(J& p_joints) {
+    p_joints.getLink(robotik::JointId{ 0 });
+} || requires(J& p_joints) { p_joints.getJointLink(robotik::JointId{ 0 }); };
 
 static_assert(!CanChangeCamera<robotik::Robot>);
 static_assert(CanChangeCamera<robotik::RobotRuntime>);

@@ -37,15 +37,15 @@ JointPosture measurePosture(Robot const& p_robot)
     JointSet const& joints = p_robot.getJoints();
     std::vector<std::string> const& names = p_robot.getModel().joints;
     JointPosture posture;
-    for (JointId id = 0; id < joints.size() && id < names.size(); ++id)
+    for (JointId id = 0; id < joints.countJoints() && id < names.size(); ++id)
     {
         if (joints.isPrismatic(id))
         {
-            posture.lengths[names[id]] = Length(joints.position(id));
+            posture.lengths[names[id]] = Length(joints.getPosition(id));
         }
         else
         {
-            posture.angles[names[id]] = Radians(joints.position(id));
+            posture.angles[names[id]] = Radians(joints.getPosition(id));
         }
     }
     return posture;
@@ -169,7 +169,8 @@ Result<JointTrajectory> toJoint(Robot const& p_robot,
                            " cannot reach this pose (IK did not converge)");
         }
         JointPosture posture;
-        for (JointId id = 0; id < joints.size() && id < names.size(); ++id)
+        for (JointId id = 0; id < joints.countJoints() && id < names.size();
+             ++id)
         {
             if (joints.isPrismatic(id))
             {

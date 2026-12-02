@@ -25,11 +25,11 @@ std::optional<ContainerInner> innerBounds(ecs::Shape const& p_object,
     double const half_z = 0.5 * p_object.size[2].value();
     ContainerInner inner;
     inner.center = p_center;
-    inner.half_x =
-        std::max(0.0, 0.5 * p_object.size[0].value() - ecs::CONTAINER_WALL_M);
-    inner.half_y =
-        std::max(0.0, 0.5 * p_object.size[1].value() - ecs::CONTAINER_WALL_M);
-    inner.floor_z = p_center.z - half_z + ecs::CONTAINER_WALL_M;
+    inner.half_x = std::max(
+        0.0, 0.5 * p_object.size[0].value() - ecs::CONTAINER_WALL.value());
+    inner.half_y = std::max(
+        0.0, 0.5 * p_object.size[1].value() - ecs::CONTAINER_WALL.value());
+    inner.floor_z = p_center.z - half_z + ecs::CONTAINER_WALL.value();
     inner.rim_z = p_center.z + half_z;
     return inner;
 }

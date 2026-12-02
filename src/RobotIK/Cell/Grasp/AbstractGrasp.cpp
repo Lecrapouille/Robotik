@@ -163,7 +163,7 @@ void AbstractGrasp::update(RobotRuntime& p_robot, HeldObjects& p_held)
 {
     compages::world::World& world = p_robot.getWorld();
     ActuatorSet& actuators = p_robot.robot().getActuators();
-    for (std::size_t i = 0; i < actuators.size(); ++i)
+    for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
         auto* gripper = dynamic_cast<VacuumGripper*>(&actuators[i]);
         if (gripper == nullptr)
@@ -183,14 +183,14 @@ void AbstractGrasp::update(RobotRuntime& p_robot, HeldObjects& p_held)
             continue;
         }
 
-        if (gripper->suction() && !held_id.valid())
+        if (gripper->isSuctionOn() && !held_id.valid())
         {
             held_id = touched(world,
                               p_robot.getTrueBase().pose *
-                                  gripper->tip(p_robot.robot()));
+                                  gripper->getTip(p_robot.robot()));
             p_held.hold(p_robot, *gripper, held_id);
         }
-        else if (!gripper->suction() && held_id.valid())
+        else if (!gripper->isSuctionOn() && held_id.valid())
         {
             compages::world::Entity held = world.entity(held_id);
             p_held.drop(p_robot, *gripper);
@@ -212,7 +212,7 @@ void AbstractGrasp::update(RobotRuntime& p_robot, HeldObjects& p_held)
             }
             Length const half = shape->size[2] * 0.5;
             Vector3 const center = p_robot.getTrueBase().pose *
-                                   gripper->tip(p_robot.robot(), half);
+                                   gripper->getTip(p_robot.robot(), half);
             held.position(static_cast<float>(center.x),
                           static_cast<float>(center.y),
                           static_cast<float>(center.z));

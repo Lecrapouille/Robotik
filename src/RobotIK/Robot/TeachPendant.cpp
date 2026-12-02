@@ -27,9 +27,9 @@ static Position clampJoint(JointSet const& p_joints,
                            JointHandle<Position> p_joint,
                            Position p_value)
 {
-    JointLimits<Position> const limits = p_joints.limits(p_joint);
-    return bounded(limits) ? std::clamp(p_value, limits.lower, limits.upper)
-                           : p_value;
+    JointLimits<Position> const limits = p_joints.getLimits(p_joint);
+    return isBounded(limits) ? std::clamp(p_value, limits.lower, limits.upper)
+                             : p_value;
 }
 
 // ----------------------------------------------------------------------------
@@ -41,9 +41,9 @@ static Position jogged(JointSet const& p_joints,
                        JointHandle<Position> p_joint,
                        Position p_delta)
 {
-    Position const from(p_joints.mode(p_joint.id) == JointMode::Position
-                            ? p_joints.target(p_joint.id)
-                            : p_joints.position(p_joint.id));
+    Position const from(p_joints.getMode(p_joint.id) == JointMode::Position
+                            ? p_joints.getTarget(p_joint.id)
+                            : p_joints.getPosition(p_joint.id));
     return clampJoint(p_joints, p_joint, from + p_delta);
 }
 
@@ -51,7 +51,8 @@ static Position jogged(JointSet const& p_joints,
 void TeachPendant::apply(Robot& p_robot, std::vector<double> const& p_positions)
 {
     JointSet& joints = p_robot.getJoints();
-    std::size_t const count = std::min(joints.size(), p_positions.size());
+    std::size_t const count =
+        std::min(joints.countJoints(), p_positions.size());
     for (JointId id = 0; id < count; ++id)
     {
         if (joints.isPrismatic(id))
@@ -73,7 +74,7 @@ void TeachPendant::apply(Robot& p_robot, std::vector<double> const& p_positions)
 bool TeachPendant::jogJoint(Robot& p_robot, Revolute p_joint, Radians p_delta)
 {
     JointSet& joints = p_robot.getJoints();
-    if (!p_joint || p_joint.id >= joints.size())
+    if (!p_joint || p_joint.id >= joints.countJoints())
     {
         m_error = "Unknown joint";
         return false;
@@ -87,7 +88,7 @@ bool TeachPendant::jogJoint(Robot& p_robot, Revolute p_joint, Radians p_delta)
 bool TeachPendant::jogJoint(Robot& p_robot, Prismatic p_joint, Length p_delta)
 {
     JointSet& joints = p_robot.getJoints();
-    if (!p_joint || p_joint.id >= joints.size())
+    if (!p_joint || p_joint.id >= joints.countJoints())
     {
         m_error = "Unknown joint";
         return false;

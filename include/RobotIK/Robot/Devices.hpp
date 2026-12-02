@@ -52,7 +52,7 @@ class RobotRuntime;
 ///
 /// @code
 /// auto& camera = runtime.addSensor<robotik::Camera>("wrist_camera", config);
-/// auto* gripper = robot.getActuators().first<robotik::VacuumGripper>();
+/// auto* gripper = robot.getActuators().findFirst<robotik::VacuumGripper>();
 /// auto const* imu = robot.getSensors().find<robotik::Imu>("imu");
 /// @endcode
 ///
@@ -61,6 +61,9 @@ class RobotRuntime;
 template <typename Base>
 class DeviceSet final
 {
+    // The runtime alone adds a device (see the class comment).
+    friend class RobotRuntime;
+
 public:
 
     // -------------------------------------------------------------------------
@@ -76,30 +79,8 @@ public:
     DeviceSet& operator=(DeviceSet const&) = delete;
 
     // -------------------------------------------------------------------------
-    /// Finds a device by its name.
-    /// @param p_name Device name.
-    /// @return The device, or null.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Base* find(std::string_view p_name)
-    {
-        return const_cast<Base*>(std::as_const(*this).find(p_name));
-    }
-
-    /// @copydoc find(std::string_view)
-    [[nodiscard]] Base const* find(std::string_view p_name) const
-    {
-        for (auto const& device : m_devices)
-        {
-            if (device->name() == p_name)
-            {
-                return device.get();
-            }
-        }
-        return nullptr;
-    }
-
-    // -------------------------------------------------------------------------
-    /// Finds a device by its name and type.
+    /// Finds a device by its name and its type: the usual way, when the
+    /// world file names the device.
     /// @tparam T Expected device type.
     /// @param p_name Device name.
     /// @return The device, or null when absent or of another type.
@@ -110,7 +91,9 @@ public:
         return dynamic_cast<T*>(find(p_name));
     }
 
+    // -------------------------------------------------------------------------
     /// @copydoc find(std::string_view)
+    // -------------------------------------------------------------------------
     template <std::derived_from<Base> T>
     [[nodiscard]] T const* find(std::string_view p_name) const
     {
@@ -118,19 +101,22 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Finds the first device of a type.
+    /// Finds the first device of a type: for a robot that has one of them
+    /// (one gripper, one speaker), so the code does not repeat its name.
     /// @tparam T Wanted device type.
     /// @return The first device of type @p T, or null.
     // -------------------------------------------------------------------------
     template <std::derived_from<Base> T>
-    [[nodiscard]] T* first()
+    [[nodiscard]] T* findFirst()
     {
-        return const_cast<T*>(std::as_const(*this).template first<T>());
+        return const_cast<T*>(std::as_const(*this).template findFirst<T>());
     }
 
-    /// @copydoc first()
+    // -------------------------------------------------------------------------
+    /// @copydoc findFirst()
+    // -------------------------------------------------------------------------
     template <std::derived_from<Base> T>
-    [[nodiscard]] T const* first() const
+    [[nodiscard]] T const* findFirst() const
     {
         for (auto const& device : m_devices)
         {
@@ -143,25 +129,35 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @param p_index Index of the device.
-    /// @return The resource of the device.
+    /// Finds a device by its name, whatever its type.
+    /// @param p_name Device name.
+    /// @return The device, or null.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ResourceId resource(std::size_t p_index) const
+    [[nodiscard]] Base* find(std::string_view p_name)
     {
-        return m_ids[p_index];
+        return const_cast<Base*>(std::as_const(*this).find(p_name));
     }
 
     // -------------------------------------------------------------------------
-    /// @param p_index Index of the device.
-    /// @return False when the resource of the device has failed.
+    /// @copydoc find(std::string_view)
     // -------------------------------------------------------------------------
-    [[nodiscard]] bool available(std::size_t p_index) const
+    [[nodiscard]] Base const* find(std::string_view p_name) const
     {
-        return m_resources.available(m_ids[p_index]);
+        for (auto const& device : m_devices)
+        {
+            if (device->getName() == p_name)
+            {
+                return device.get();
+            }
+        }
+        return nullptr;
     }
 
     // -------------------------------------------------------------------------
-    /// @param p_index Index in insertion order, below @ref size.
+    /// Gives a device by its place in the list, for code that walks all the
+    /// devices.
+    /// @param p_index Index in the order the devices were added, below
+    ///   @ref countDevices.
     /// @return The device.
     // -------------------------------------------------------------------------
     [[nodiscard]] Base& operator[](std::size_t p_index)
@@ -169,23 +165,44 @@ public:
         return *m_devices[p_index];
     }
 
+    // -------------------------------------------------------------------------
     /// @copydoc operator[](std::size_t)
+    // -------------------------------------------------------------------------
     [[nodiscard]] Base const& operator[](std::size_t p_index) const
     {
         return *m_devices[p_index];
     }
 
     // -------------------------------------------------------------------------
-    /// @return The number of devices.
+    /// @param p_index Index of the device, below @ref countDevices.
+    /// @return False when the resource of the device has failed: the device
+    ///   is in its safe state and gives no reading.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::size_t size() const
+    [[nodiscard]] bool isAvailable(std::size_t p_index) const
+    {
+        return m_resources.isAvailable(m_ids[p_index]);
+    }
+
+    // -------------------------------------------------------------------------
+    /// @param p_index Index of the device, below @ref countDevices.
+    /// @return The resource of the device, to reserve it or fail it without
+    ///   a search by name.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] ResourceId getResource(std::size_t p_index) const
+    {
+        return m_ids[p_index];
+    }
+
+    // -------------------------------------------------------------------------
+    /// @return The number of devices: the indexes go from 0 to this number
+    ///   minus one.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::size_t countDevices() const
     {
         return m_devices.size();
     }
 
 private:
-
-    friend class RobotRuntime;
 
     // -------------------------------------------------------------------------
     /// Builds a device in place and registers its resource. A device with a
@@ -199,14 +216,14 @@ private:
     T& add(Args&&... p_args)
     {
         auto device = std::make_unique<T>(std::forward<Args>(p_args)...);
-        if (find(device->name()) != nullptr)
+        if (find(device->getName()) != nullptr)
         {
-            throw std::invalid_argument("Duplicated device '" + device->name() +
-                                        "'");
+            throw std::invalid_argument("Duplicated device '" +
+                                        device->getName() + "'");
         }
         // The resource exists before bind: an actuator guards its joints
         // with it.
-        ResourceId const resource = m_resources.add(device->name());
+        ResourceId const resource = m_resources.add(device->getName());
         if constexpr (requires { device->bind(m_robot); })
         {
             device->bind(m_robot);
@@ -216,6 +233,8 @@ private:
         m_devices.push_back(std::move(device));
         return added;
     }
+
+private:
 
     /// Robot carrying the devices.
     Robot& m_robot;

@@ -51,18 +51,18 @@ TEST(BackendHealth, ALostLinkFailsTheActuatorsUntilItIsBack)
 
     runtime.step(0.01_s);
     EXPECT_TRUE(runtime.getHealth().ok);
-    EXPECT_TRUE(resources.available("arm"));
+    EXPECT_TRUE(resources.isAvailable("arm"));
 
     driver.link = false;
     runtime.step(0.01_s);
     EXPECT_FALSE(runtime.getHealth().ok);
     EXPECT_EQ(runtime.getHealth().why, "link lost");
-    EXPECT_FALSE(resources.available("arm"));
+    EXPECT_FALSE(resources.isAvailable("arm"));
 
     driver.link = true;
     runtime.step(0.01_s);
     EXPECT_TRUE(runtime.getHealth().ok);
-    EXPECT_TRUE(resources.available("arm"));
+    EXPECT_TRUE(resources.isAvailable("arm"));
 }
 
 // ----------------------------------------------------------------------------
@@ -81,5 +81,5 @@ TEST(BackendHealth, AFaultOfTheScenarioStaysAfterTheLinkIsBack)
     runtime.step(0.01_s);
     driver.link = true;
     runtime.step(0.01_s);
-    EXPECT_FALSE(runtime.robot().getResources().available("arm"));
+    EXPECT_FALSE(runtime.robot().getResources().isAvailable("arm"));
 }

@@ -189,14 +189,15 @@ void FlyLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
     }
     // A meadow under the arena, then the beams of the eyes and the trail.
     robotik::Image meadow(2U, 2U, robotik::PixelFormat::RGB8);
-    for (std::size_t i = 0; i < meadow.bytes().size(); i += 3U)
+    for (std::size_t i = 0; i < meadow.getBytes().size(); i += 3U)
     {
-        meadow.bytes()[i] = 140;
-        meadow.bytes()[i + 1U] = 158;
-        meadow.bytes()[i + 2U] = 97;
+        meadow.getBytes()[i] = 140;
+        meadow.getBytes()[i + 1U] = 158;
+        meadow.getBytes()[i + 2U] = 97;
     }
     double const extent = 2.0 * (std::max(arena.x, arena.y) + 2.0);
-    p_view->ground(meadow, extent, extent);
+    p_view->paintGround(
+        meadow, robotik::Length(extent), robotik::Length(extent));
 
     std::array<std::array<float, 3>, 3> const colors = {
         { { 0.95F, 0.75F, 0.2F },

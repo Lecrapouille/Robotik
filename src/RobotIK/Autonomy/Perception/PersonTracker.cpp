@@ -109,7 +109,7 @@ std::optional<Vector3> PersonTracker::locate(Detection const& p_detection,
         return std::nullopt;
     }
     Vector3 const ray =
-        lens.ray(p_detection.center[0], p_detection.center[1]);
+        lens.getRay(p_detection.center[0], p_detection.center[1]);
     if (ray.z <= 1e-9)
     {
         return std::nullopt;

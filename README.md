@@ -140,7 +140,7 @@ A **skill** is one thing the robot knows how to do: detect an object, approach i
 Status GraspSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
     VacuumGripper* gripper = findGripper(p_context.robot, m_gripper);
-    gripper->suction(true);                                    // turn on the vacuum
+    gripper->setSuction(true);                                   // turn on the vacuum
     if (heldObject(p_context.robot, m_gripper) == m_object)
         return Status::SUCCESS;                                // the cube is held
     ...                                                        // RUNNING, or FAILURE after 0.5 s

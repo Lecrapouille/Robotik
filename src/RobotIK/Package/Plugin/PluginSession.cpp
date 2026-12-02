@@ -58,7 +58,7 @@ bool PluginSession::dependenciesMet(PluginPackage const& p_package)
     for (PackRequirement const& pack : p_package.packs)
     {
         std::string why;
-        if (m_assets.require(pack.id, pack.version, why) == nullptr)
+        if (m_assets.findCompatible(pack.id, pack.version, why) == nullptr)
         {
             fallback(p_package.id + ": " + why);
             return false;

@@ -43,7 +43,7 @@ FloorMap::FloorMap(Track const& p_track,
 
     for (std::uint32_t row = 0; row < height; ++row)
     {
-        std::uint8_t* pixel = m_image.row<std::uint8_t>(row);
+        std::uint8_t* pixel = m_image.getRow<std::uint8_t>(row);
         double const y = m_y1 - (row + 0.5) * p_resolution;
         for (std::uint32_t col = 0; col < width; ++col, pixel += 3)
         {
@@ -94,7 +94,7 @@ FloorMap::FloorMap(Track const& p_track,
                 }
                 std::uint8_t const value =
                     picture->buf[v * picture->stride + u];
-                std::uint8_t* out = m_image.row<std::uint8_t>(row) + 3 * col;
+                std::uint8_t* out = m_image.getRow<std::uint8_t>(row) + 3 * col;
                 out[0] = value;
                 out[1] = value;
                 out[2] = value;
@@ -117,8 +117,8 @@ void FloorMap::sample(double p_x, double p_y, std::uint8_t* p_rgb) const
     auto const [u, v] = pixel(p_x, p_y);
     double const fu = u - 0.5;
     double const fv = v - 0.5;
-    auto const width = static_cast<int>(m_image.width());
-    auto const height = static_cast<int>(m_image.height());
+    auto const width = static_cast<int>(m_image.getWidth());
+    auto const height = static_cast<int>(m_image.getHeight());
     int const u0 = static_cast<int>(std::floor(fu));
     int const v0 = static_cast<int>(std::floor(fv));
     if (u0 < 0 || v0 < 0 || u0 + 1 >= width || v0 + 1 >= height)
@@ -131,9 +131,10 @@ void FloorMap::sample(double p_x, double p_y, std::uint8_t* p_rgb) const
     double const a = fu - u0;
     double const b = fv - v0;
     std::uint8_t const* top =
-        m_image.row<std::uint8_t>(static_cast<std::uint32_t>(v0)) + 3 * u0;
+        m_image.getRow<std::uint8_t>(static_cast<std::uint32_t>(v0)) + 3 * u0;
     std::uint8_t const* bottom =
-        m_image.row<std::uint8_t>(static_cast<std::uint32_t>(v0 + 1)) + 3 * u0;
+        m_image.getRow<std::uint8_t>(static_cast<std::uint32_t>(v0 + 1)) +
+        3 * u0;
     for (int c = 0; c < 3; ++c)
     {
         double const value = (1.0 - b) * ((1.0 - a) * top[c] + a * top[3 + c]) +
@@ -145,7 +146,7 @@ void FloorMap::sample(double p_x, double p_y, std::uint8_t* p_rgb) const
 bool FloorCamera::capture(robotik::Camera const& p_camera,
                           robotik::CameraFrame& p_frame)
 {
-    robotik::CameraIntrinsics const& intrinsics = p_camera.intrinsics();
+    robotik::CameraIntrinsics const& intrinsics = p_camera.getIntrinsics();
     if (m_width != intrinsics.width || m_height != intrinsics.height)
     {
         m_width = intrinsics.width;
@@ -155,7 +156,7 @@ bool FloorCamera::capture(robotik::Camera const& p_camera,
         {
             for (std::uint32_t u = 0; u < m_width; ++u)
             {
-                m_rays[v * m_width + u] = intrinsics.ray(u, v);
+                m_rays[v * m_width + u] = intrinsics.getRay(u, v);
             }
         }
     }
@@ -164,7 +165,7 @@ bool FloorCamera::capture(robotik::Camera const& p_camera,
     p_frame.rgb.resize(m_width, m_height, robotik::PixelFormat::RGB8);
     for (std::uint32_t v = 0; v < m_height; ++v)
     {
-        std::uint8_t* pixel = p_frame.rgb.row<std::uint8_t>(v);
+        std::uint8_t* pixel = p_frame.rgb.getRow<std::uint8_t>(v);
         robotik::Vector3 const* ray = m_rays.data() + v * m_width;
         for (std::uint32_t u = 0; u < m_width; ++u, pixel += 3)
         {

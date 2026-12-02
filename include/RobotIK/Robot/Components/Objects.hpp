@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file ObjectComponents.hpp
+/// @file Objects.hpp
 /// Objects of the world spawned from a scenario (ground truth).
 ///
 /// These components are the truth of the simulator: metrics, assertions and
@@ -26,15 +26,15 @@
 namespace robotik::ecs
 {
 
-/// Wall thickness in metres for @ref Shape::Type::CONTAINER (rendering, @ref
-/// RobotIK/Cell/Grasp/ContainerBounds.hpp).
-inline constexpr double CONTAINER_WALL_M = 0.005;
+/// Thickness of the walls of a @ref Shape::Type::CONTAINER: the drawing and
+/// the inside of the box (RobotIK/Cell/Grasp/ContainerBounds.hpp) use it.
+inline constexpr Length CONTAINER_WALL{ 0.005 };
 
 // ****************************************************************************
-/// Primitive object of the world (prop or primitive body).
+/// A simple object of the world file: a box or an open bin.
 ///
-/// Pose is the Compages transform on an entity parented to the Z-up world
-/// frame (coordinates in the world frame).
+/// Its pose is the Compages transform of its entity, whose parent is the
+/// world frame (Z up): the coordinates are in the world frame.
 ///
 /// @code
 /// robotik::ecs::Shape cube;
@@ -66,8 +66,8 @@ struct Shape
 };
 
 // ****************************************************************************
-/// Marks a @ref Shape moved by the physics backend: the grasp system and the
-/// container rules leave it alone.
+/// Marks a @ref Shape moved by the physics engine: the grasp models and the
+/// rules of the containers leave it alone.
 ///
 /// @code
 /// entity.add<robotik::ecs::PhysicsBody>(robotik::ecs::PhysicsBody{ "box" });

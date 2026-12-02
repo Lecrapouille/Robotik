@@ -92,38 +92,41 @@ public:
     {
     }
 
-    compages::world::Entity robot(compages::world::World& p_world,
-                                  std::filesystem::path const& p_urdf) override;
-    compages::world::Entity model(compages::world::World& p_world,
-                                  std::filesystem::path const& p_urdf) override;
-    void object(compages::world::Entity p_entity,
-                robotik::ecs::Shape const& p_object) override;
-    robotik::FrameSource* camera(robotik::Camera& p_camera,
-                                 compages::world::Entity p_link) override;
-    void ground(robotik::Image const& p_image,
-                double p_width,
-                double p_height) override;
+    compages::world::Entity
+    loadRobot(compages::world::World& p_world,
+              std::filesystem::path const& p_urdf) override;
+    compages::world::Entity
+    loadModel(compages::world::World& p_world,
+              std::filesystem::path const& p_urdf) override;
+    void drawObject(compages::world::Entity p_entity,
+                    robotik::ecs::Shape const& p_object) override;
+    robotik::FrameSource*
+    makeFrameSource(robotik::Camera& p_camera,
+                    compages::world::Entity p_link) override;
+    void paintGround(robotik::Image const& p_image,
+                     robotik::Length p_width,
+                     robotik::Length p_height) override;
     bool openCanvas(compages::world::Entity p_parent,
-                    double p_width,
-                    double p_height) override;
-    void ink(double p_y,
-             double p_z,
+                    robotik::Length p_width,
+                    robotik::Length p_height) override;
+    void ink(robotik::Length p_y,
+             robotik::Length p_z,
              float p_red,
              float p_green,
              float p_blue) override;
-    void actor(compages::world::Entity p_entity,
-               std::filesystem::path const& p_model,
-               double p_yaw,
-               double p_scale) override;
+    void drawActor(compages::world::Entity p_entity,
+                   std::filesystem::path const& p_model,
+                   robotik::Radians p_yaw,
+                   double p_scale) override;
     void animate(compages::world::Entity p_entity,
                  std::string const& p_clip,
                  robotik::Seconds p_fade,
                  bool p_loop,
-                 double p_ground_speed) override;
+                 robotik::LinearVelocity p_ground_speed) override;
     void say(compages::world::Entity p_entity,
              std::string const& p_text,
-             double p_height) override;
-    void shown(compages::world::Entity p_entity, bool p_shown) override;
+             robotik::Length p_height) override;
+    void setShown(compages::world::Entity p_entity, bool p_shown) override;
 
     /// Marks @p_entity as a help for the operator: the 3D view shows
     /// it, the robot cameras never see it (it would fool perception). Its

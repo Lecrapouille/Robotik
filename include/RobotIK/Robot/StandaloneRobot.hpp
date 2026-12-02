@@ -19,14 +19,14 @@
 ///     arm.runtime().step(robotik::Seconds(0.01)); // MuJoCo moves it
 /// @endcode
 ///
-/// This is the first layer of RobotIK: one robot, its joints, sensors and
-/// physics. The layers above add a job to do (Task) and files to describe it
-/// (Package); nothing here needs them.
+/// This is the Robot layer of RobotIK: one robot, its joints, sensors and
+/// physics. The layers above add other robots and objects (Cell), a job to
+/// do (Mission) and files to describe it (Package); nothing here needs them.
 ///
 /// @par Contract
-/// - Promises: @c StandaloneRobot::open returns a @c Result — a missing model or a wrong
-///   URDF is a message, not an exception. The world lives longer than the
-///   robot, whatever the caller does: both are private.
+/// - Promises: @c StandaloneRobot::open returns a @c Result: a missing model
+///   or a wrong URDF is a message, not an exception. The world lives longer
+///   than the robot, whatever the caller does: both are private.
 /// - Expects: a model id (@c pack.key) or a path to a URDF file.
 #pragma once
 
@@ -64,7 +64,7 @@ namespace robotik
 ///                                          .floor = true } });
 /// // An arm without physics: the joints move when the code places them.
 /// auto arm = robotik::StandaloneRobot::open("robotik.robots.robot_6axis",
-///                               { .physics = std::nullopt });
+///                                           { .physics = std::nullopt });
 /// // Another backend: a driver of real motors, a kinematic model.
 /// auto real = robotik::StandaloneRobot::open(
 ///     "robotik.robots.robot_6axis",
@@ -110,14 +110,17 @@ public:
     [[nodiscard]] static Result<StandaloneRobot>
     open(std::string const& p_model, Setup const& p_setup);
 
+    // -------------------------------------------------------------------------
     /// @copydoc open(std::string const&, Setup const&)
     /// With the default @ref Setup: a bolted robot, no tool, MuJoCo.
+    // -------------------------------------------------------------------------
     [[nodiscard]] static Result<StandaloneRobot>
     open(std::string const& p_model);
 
     // -------------------------------------------------------------------------
     /// One control period: the physics moves the joints, then the sensors
     /// read (see @ref RobotRuntime::step).
+    /// @param p_dt Duration of the step.
     // -------------------------------------------------------------------------
     void step(Seconds p_dt)
     {
@@ -139,7 +142,9 @@ public:
         return m_runtime->robot();
     }
 
+    // -------------------------------------------------------------------------
     /// @copydoc robot()
+    // -------------------------------------------------------------------------
     [[nodiscard]] Robot const& robot() const
     {
         return m_runtime->robot();
@@ -154,7 +159,9 @@ public:
         return *m_runtime;
     }
 
+    // -------------------------------------------------------------------------
     /// @copydoc runtime()
+    // -------------------------------------------------------------------------
     [[nodiscard]] RobotRuntime const& runtime() const
     {
         return *m_runtime;

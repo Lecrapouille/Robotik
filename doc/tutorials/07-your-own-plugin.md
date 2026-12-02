@@ -120,7 +120,7 @@ public:
         robotik::JointSet& joints = p_context.robot.getJoints();
         robotik::Radians const target(m_down ? 0.8 : 0.2);
         joints.moveTo(m_joint, target);
-        if (joints.reached(m_joint, robotik::Radians(0.02)))
+        if (joints.hasReached(m_joint, robotik::Radians(0.02)))
         {
             m_count += m_down ? 0 : 1;   // one nod = down, then up
             m_down = !m_down;

@@ -131,7 +131,7 @@ static void printTrace(robotik::Simulation const& p_simulation)
             std::cout << " (" << robotik::toString(run.reason);
             if (run.blocker != robotik::NO_RESOURCE)
             {
-                std::cout << ": " << resources.name(run.blocker);
+                std::cout << ": " << resources.getName(run.blocker);
             }
             else if (!run.failure.code.empty())
             {

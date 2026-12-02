@@ -119,32 +119,32 @@ Kinematics::Kinematics(std::filesystem::path const& p_urdf,
 
 Kinematics::~Kinematics() = default;
 
-std::size_t Kinematics::nq() const
+std::size_t Kinematics::countQ() const
 {
     return static_cast<std::size_t>(m_impl->model.nq);
 }
 
-std::size_t Kinematics::nv() const
+std::size_t Kinematics::countV() const
 {
     return static_cast<std::size_t>(m_impl->model.nv);
 }
 
-std::span<double> Kinematics::configuration()
+std::span<double> Kinematics::getConfiguration()
 {
     return { m_impl->q.data(), static_cast<std::size_t>(m_impl->q.size()) };
 }
 
-std::span<double const> Kinematics::configuration() const
+std::span<double const> Kinematics::getConfiguration() const
 {
     return { m_impl->q.data(), static_cast<std::size_t>(m_impl->q.size()) };
 }
 
-std::span<double> Kinematics::velocity()
+std::span<double> Kinematics::getVelocity()
 {
     return { m_impl->v.data(), static_cast<std::size_t>(m_impl->v.size()) };
 }
 
-std::span<double const> Kinematics::velocity() const
+std::span<double const> Kinematics::getVelocity() const
 {
     return { m_impl->v.data(), static_cast<std::size_t>(m_impl->v.size()) };
 }
@@ -161,12 +161,12 @@ bool Kinematics::hasJoint(std::string const& p_name) const
     return m_impl->model.existJointName(p_name);
 }
 
-std::size_t Kinematics::jointId(std::string const& p_name) const
+std::size_t Kinematics::getJointId(std::string const& p_name) const
 {
     return static_cast<std::size_t>(m_impl->model.getJointId(p_name));
 }
 
-int Kinematics::qIndex(std::string const& p_name) const
+int Kinematics::getQIndex(std::string const& p_name) const
 {
     if (!hasJoint(p_name))
     {
@@ -180,7 +180,7 @@ int Kinematics::qIndex(std::string const& p_name) const
     return m_impl->model.idx_qs[id];
 }
 
-int Kinematics::vIndex(std::string const& p_name) const
+int Kinematics::getVIndex(std::string const& p_name) const
 {
     if (!hasJoint(p_name))
     {
@@ -199,7 +199,7 @@ bool Kinematics::hasFrame(std::string const& p_name) const
     return m_impl->model.existFrame(p_name);
 }
 
-std::vector<std::string> Kinematics::linkFrames() const
+std::vector<std::string> Kinematics::getLinkFrames() const
 {
     std::vector<std::string> names;
     for (pinocchio::Frame const& frame : m_impl->model.frames)
@@ -212,7 +212,7 @@ std::vector<std::string> Kinematics::linkFrames() const
     return names;
 }
 
-std::size_t Kinematics::frameId(std::string const& p_name) const
+std::size_t Kinematics::getFrameId(std::string const& p_name) const
 {
     return static_cast<std::size_t>(m_impl->model.getFrameId(p_name));
 }
@@ -223,7 +223,7 @@ Pose Kinematics::requireFramePose(std::string const& p_frame) const
     {
         throw std::invalid_argument("Unknown Pinocchio frame: " + p_frame);
     }
-    return framePose(
+    return getFramePose(
         static_cast<std::size_t>(m_impl->model.getFrameId(p_frame)));
 }
 
@@ -234,11 +234,11 @@ Pose Kinematics::requireFramePose(std::string const& p_frame,
     {
         throw std::invalid_argument("Unknown Pinocchio frame: " + p_frame);
     }
-    if (p_q.size() != nq())
+    if (p_q.size() != countQ())
     {
-        throw std::invalid_argument("configuration of size " +
-                                    std::to_string(p_q.size()) +
-                                    ", the model has " + std::to_string(nq()));
+        throw std::invalid_argument(
+            "configuration of size " + std::to_string(p_q.size()) +
+            ", the model has " + std::to_string(countQ()));
     }
     Eigen::VectorXd const q = Eigen::Map<Eigen::VectorXd const>(
         p_q.data(), static_cast<Eigen::Index>(p_q.size()));
@@ -254,7 +254,7 @@ Pose Kinematics::requireFramePose(std::string const& p_frame,
                  { rotation.w(), rotation.x(), rotation.y(), rotation.z() } };
 }
 
-Pose Kinematics::framePose(std::size_t p_frame) const
+Pose Kinematics::getFramePose(std::size_t p_frame) const
 {
     pinocchio::SE3 const& placement = m_impl->data->oMf[p_frame];
     Eigen::Quaterniond const rotation(placement.rotation());
@@ -276,7 +276,7 @@ Kinematics::solveIK(std::string const& p_frame,
     }
 
     Eigen::VectorXd q = m_impl->q;
-    if (p_seed.size() == nq())
+    if (p_seed.size() == countQ())
     {
         q = Eigen::Map<Eigen::VectorXd const>(
             p_seed.data(), static_cast<Eigen::Index>(p_seed.size()));

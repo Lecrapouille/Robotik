@@ -24,7 +24,7 @@ std::vector<robotik::Camera*> robotCameras(App& p_app)
     }
     robotik::SensorSet& sensors =
         p_app.simulation->cell().runtime().getSensors();
-    for (std::size_t i = 0; i < sensors.size(); ++i)
+    for (std::size_t i = 0; i < sensors.countDevices(); ++i)
     {
         if (auto* camera = dynamic_cast<robotik::Camera*>(&sensors[i]))
         {
@@ -53,7 +53,7 @@ pictureOf(App& p_app, robotik::Camera const& p_camera, std::size_t p_index)
         return picture;
     }
     SimulatorView& view = *p_app.scene_view;
-    if (view.showFrame(p_index, p_camera.frame(), p_app.ui.camera_depth))
+    if (view.showFrame(p_index, p_camera.getFrame(), p_app.ui.camera_depth))
     {
         ShownPicture const& shown = view.frameTarget(p_index);
         picture = { &shown.color, shown.width, shown.height };
@@ -77,7 +77,8 @@ overlay(App& p_app, robotik::Camera const& p_camera, ImVec2 p_at, ImVec2 p_size)
 {
     robotik::Simulation& simulation = *p_app.simulation;
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    if (!simulation.cell().robot().getResources().available(p_camera.name()))
+    if (!simulation.cell().robot().getResources().isAvailable(
+            p_camera.getName()))
     {
         draw->AddRectFilled(p_at,
                             ImVec2(p_at.x + p_size.x, p_at.y + p_size.y),
@@ -90,7 +91,7 @@ overlay(App& p_app, robotik::Camera const& p_camera, ImVec2 p_at, ImVec2 p_size)
         return;
     }
     float const zoom =
-        p_size.x / static_cast<float>(p_camera.intrinsics().width);
+        p_size.x / static_cast<float>(p_camera.getIntrinsics().width);
     // A detector may skip images: keep the last boxes until it runs again,
     // a short while only, so a box does not stay where nobody is.
     UiState& ui = p_app.ui;
@@ -131,22 +132,22 @@ static void cameraCell(App& p_app,
                        ImVec2 p_cell)
 {
     robotik::Simulation& simulation = *p_app.simulation;
-    bool const available =
-        simulation.cell().robot().getResources().available(p_camera.name());
-    ImGui::TextUnformatted(p_camera.name().c_str());
+    bool const available = simulation.cell().robot().getResources().isAvailable(
+        p_camera.getName());
+    ImGui::TextUnformatted(p_camera.getName().c_str());
     ImGui::SameLine();
     ImGui::TextDisabled(
         "%ux%u  fov %.0f°  #%llu",
-        p_camera.intrinsics().width,
-        p_camera.intrinsics().height,
-        p_camera.intrinsics().fov().value() * 180.0 / std::numbers::pi,
-        static_cast<unsigned long long>(p_camera.frame().sequence));
+        p_camera.getIntrinsics().width,
+        p_camera.getIntrinsics().height,
+        p_camera.getIntrinsics().getFov().value() * 180.0 / std::numbers::pi,
+        static_cast<unsigned long long>(p_camera.getFrame().sequence));
     if (!available)
     {
         ImGui::SameLine();
         badge("FAULT", RED);
     }
-    if (!p_camera.frame().depth.empty())
+    if (!p_camera.getFrame().depth.isEmpty())
     {
         ImGui::SameLine();
         ImGui::PushID(static_cast<int>(p_index));
@@ -274,7 +275,7 @@ void cameraInset(App& p_app, ImVec2 p_view_at, ImVec2 p_view_size)
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(5.0F, 1.0F));
     ImGui::SetCursorScreenPos(ImVec2(min.x + 6.0F, min.y + 3.0F));
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(camera.name().c_str());
+    ImGui::TextUnformatted(camera.getName().c_str());
     float const buttons = cameras.size() > 1U ? 4.0F : 2.0F;
     ImGui::SameLine();
     ImGui::SetCursorScreenPos(

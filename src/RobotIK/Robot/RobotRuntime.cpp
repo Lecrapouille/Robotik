@@ -147,7 +147,7 @@ static compages::world::Entity loadTool(compages::world::World& p_world,
 {
     if (p_view != nullptr)
     {
-        return p_view->model(p_world, p_urdf);
+        return p_view->loadModel(p_world, p_urdf);
     }
     auto loaded = compages::world::loadUrdf(p_world, p_urdf);
     if (!loaded)
@@ -195,7 +195,7 @@ static compages::world::Entity loadRobot(compages::world::World& p_world,
 {
     if (p_view != nullptr)
     {
-        return p_view->robot(p_world, p_urdf);
+        return p_view->loadRobot(p_world, p_urdf);
     }
     auto loaded = compages::world::loadUrdf(p_world, p_urdf);
     if (!loaded)
@@ -299,8 +299,8 @@ RobotRuntime::RobotRuntime(compages::world::World& p_world,
             addJoint(m_robot.m_joints, joint.name, link);
             m_links.push_back(link);
             model.joints.push_back(joint.name);
-            model.q_indices.push_back(kinematics.qIndex(joint.name));
-            model.v_indices.push_back(kinematics.vIndex(joint.name));
+            model.q_indices.push_back(kinematics.getQIndex(joint.name));
+            model.v_indices.push_back(kinematics.getVIndex(joint.name));
             if (p_frames)
             {
                 model.tool = joint.child;
@@ -364,22 +364,22 @@ void RobotRuntime::propagate()
 void RobotRuntime::publishJoints() const
 {
     JointSet const& joints = m_robot.m_joints;
-    for (JointId id = 0; id < joints.size(); ++id)
+    for (JointId id = 0; id < joints.countJoints(); ++id)
     {
         compages::world::Entity link = m_links[id];
         if (auto* revolute = link.find<compages::world::RevoluteJoint>())
         {
-            revolute->state.position.value = Radians(joints.position(id));
+            revolute->state.position.value = Radians(joints.getPosition(id));
             revolute->state.velocity.value =
-                AngularVelocity(joints.velocity(id));
-            revolute->state.effort.value = Torque(joints.effort(id));
+                AngularVelocity(joints.getVelocity(id));
+            revolute->state.effort.value = Torque(joints.getEffort(id));
         }
         else if (auto* prismatic = link.find<compages::world::PrismaticJoint>())
         {
-            prismatic->state.position.value = Length(joints.position(id));
+            prismatic->state.position.value = Length(joints.getPosition(id));
             prismatic->state.velocity.value =
-                LinearVelocity(joints.velocity(id));
-            prismatic->state.effort.value = Force(joints.effort(id));
+                LinearVelocity(joints.getVelocity(id));
+            prismatic->state.effort.value = Force(joints.getEffort(id));
         }
     }
 }
@@ -429,23 +429,23 @@ void RobotRuntime::hold(JointPosture const& p_posture)
     for (auto const& [name, angle] : p_posture.angles)
     {
         JointId const id = joints.require(name);
-        if (joints.type(id) == JointType::Prismatic)
+        if (joints.getType(id) == JointType::Prismatic)
         {
             throw std::invalid_argument("Joint '" + name +
                                         "' slides: give it a Length");
         }
-        joints.home(id, angle.value());
+        joints.setHome(id, angle.value());
         joints.place(id, angle.value());
     }
     for (auto const& [name, length] : p_posture.lengths)
     {
         JointId const id = joints.require(name);
-        if (joints.type(id) != JointType::Prismatic)
+        if (joints.getType(id) != JointType::Prismatic)
         {
             throw std::invalid_argument("Joint '" + name +
                                         "' turns: give it Radians");
         }
-        joints.home(id, length.value());
+        joints.setHome(id, length.value());
         joints.place(id, length.value());
     }
     m_robot.m_joints.hold();
@@ -476,16 +476,16 @@ void RobotRuntime::reset()
     m_time = Seconds{};
     m_robot.m_base = BaseState{ m_start, {} };
     m_true_base = m_robot.m_base;
-    for (JointId id = 0; id < m_robot.m_joints.size(); ++id)
+    for (JointId id = 0; id < m_robot.m_joints.countJoints(); ++id)
     {
-        m_robot.m_joints.place(id, m_robot.m_joints.home(id));
+        m_robot.m_joints.place(id, m_robot.m_joints.getHome(id));
     }
     if (m_backend)
     {
         m_backend->reset(*m_io);
         takeMeasuredBase();
     }
-    for (std::size_t i = 0; i < m_robot.m_sensors.size(); ++i)
+    for (std::size_t i = 0; i < m_robot.m_sensors.countDevices(); ++i)
     {
         m_robot.m_sensors[i].rewind();
     }
@@ -511,9 +511,9 @@ void RobotRuntime::prepare(Seconds /*p_dt*/)
 {
     // A safe state is written whoever holds the actuator.
     WriterScope const safety(*m_robot.m_resources, SAFETY);
-    for (std::size_t i = 0; i < m_robot.m_actuators.size(); ++i)
+    for (std::size_t i = 0; i < m_robot.m_actuators.countDevices(); ++i)
     {
-        if (!m_robot.m_actuators.available(i))
+        if (!m_robot.m_actuators.isAvailable(i))
         {
             m_robot.m_actuators[i].disable(m_robot);
         }
@@ -544,10 +544,10 @@ void RobotRuntime::checkHealth()
     {
         // Lost: the actuators are failed resources, so the next prepare
         // puts them in their safe state and the skills see a fault.
-        for (std::size_t i = 0; i < actuators.size(); ++i)
+        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
         {
-            ResourceId const id = actuators.resource(i);
-            if (resources.available(id))
+            ResourceId const id = actuators.getResource(i);
+            if (resources.isAvailable(id))
             {
                 resources.fail(id);
                 m_health_failed.push_back(id);
@@ -571,9 +571,9 @@ void RobotRuntime::sense()
     propagate();
     m_world.update();
 
-    for (std::size_t i = 0; i < m_robot.m_sensors.size(); ++i)
+    for (std::size_t i = 0; i < m_robot.m_sensors.countDevices(); ++i)
     {
-        if (m_robot.m_sensors.available(i))
+        if (m_robot.m_sensors.isAvailable(i))
         {
             m_robot.m_sensors[i].update(*this, m_time);
         }

@@ -26,7 +26,7 @@ TEST(Kinematics, NeutralPoseOfRevoluteArm)
 {
     robotik::Kinematics kinematics(
         assetFile("robotik.robots.simple_revolute_robot"));
-    EXPECT_EQ(kinematics.nq(), 1U);
+    EXPECT_EQ(kinematics.countQ(), 1U);
     ASSERT_TRUE(kinematics.hasFrame("arm_link"));
     robotik::Pose const pose = kinematics.requireFramePose("arm_link");
     EXPECT_NEAR(pose.position.z, 0.05, 1e-6);
@@ -37,7 +37,7 @@ TEST(RobotRuntime, LoadsJointsFromUrdf)
 {
     compages::world::World world;
     robotik::RobotRuntime robot(world, assetFile("robotik.robots.robot_6axis"));
-    EXPECT_EQ(robot.robot().getJoints().size(), 6U);
+    EXPECT_EQ(robot.robot().getJoints().countJoints(), 6U);
     EXPECT_EQ(robot.robot().getJoints().find("joint3"), 2U);
     EXPECT_EQ(robot.robot().getJoints().find("nope"), robotik::NO_JOINT);
     EXPECT_FALSE(robot.robot().getTool().empty());
@@ -51,7 +51,7 @@ TEST(RobotRuntime, GripperJointsJoinTheArm)
                                 assetFile("robotik.robots.robot_6axis"),
                                 nullptr,
                                 { .urdf = assetFile("robotik.tools.gripper") });
-    EXPECT_EQ(robot.robot().getJoints().size(), 8U);
+    EXPECT_EQ(robot.robot().getJoints().countJoints(), 8U);
     EXPECT_NE(robot.robot().getJoints().find("gripper_finger_left_joint"),
               robotik::NO_JOINT);
     EXPECT_NE(robot.robot().getJoints().find("gripper_finger_right_joint"),
@@ -69,14 +69,16 @@ public:
     {
     }
 
-    compages::world::Entity robot(compages::world::World& /*p_world*/,
-                                  std::filesystem::path const& p_urdf) override
+    compages::world::Entity
+    loadRobot(compages::world::World& /*p_world*/,
+              std::filesystem::path const& p_urdf) override
     {
         return load(p_urdf);
     }
 
-    compages::world::Entity model(compages::world::World& /*p_world*/,
-                                  std::filesystem::path const& p_urdf) override
+    compages::world::Entity
+    loadModel(compages::world::World& /*p_world*/,
+              std::filesystem::path const& p_urdf) override
     {
         return load(p_urdf);
     }
@@ -105,7 +107,7 @@ TEST(RobotRuntime, GripperJointsJoinTheArmInTheScene)
                                 assetFile("robotik.robots.robot_6axis"),
                                 &view,
                                 { .urdf = assetFile("robotik.tools.gripper") });
-    EXPECT_EQ(robot.robot().getJoints().size(), 8U);
+    EXPECT_EQ(robot.robot().getJoints().countJoints(), 8U);
     EXPECT_TRUE(robot.robot().getJoints().isPrismatic(
         robot.robot().getJoints().find("gripper_finger_left_joint")));
     EXPECT_TRUE(robot.robot().getJoints().isPrismatic(
@@ -165,7 +167,7 @@ TEST(RobotRuntime, MoveJointReachesTheCommand)
         robot.step(step);
     }
     EXPECT_EQ(status, robotik::Status::SUCCESS);
-    EXPECT_NEAR(robot.robot().getJoints().position(0), 0.5, 0.05);
+    EXPECT_NEAR(robot.robot().getJoints().getPosition(0), 0.5, 0.05);
 }
 
 TEST(RobotRuntime, FailedActuatorIsDisabled)
@@ -175,14 +177,14 @@ TEST(RobotRuntime, FailedActuatorIsDisabled)
         assetFile("robotik.robots.simple_diff_drive_robot");
     robotik::RobotRuntime robot(world, urdf);
     auto& motor = robot.addActuator<robotik::Motor>(
-        "left_motor", robot.robot().getJoints().name(0));
-    EXPECT_TRUE(robot.getResources().available("left_motor"));
+        "left_motor", robot.robot().getJoints().getName(0));
+    EXPECT_TRUE(robot.getResources().isAvailable("left_motor"));
 
     motor.spin(robotik::AngularVelocity(2.0));
-    EXPECT_EQ(robot.robot().getJoints().mode(motor.joint().id),
+    EXPECT_EQ(robot.robot().getJoints().getMode(motor.getJoint().id),
               robotik::JointMode::Velocity);
     robot.getResources().fail("left_motor");
     robot.step(robotik::Seconds(0.01));
-    EXPECT_EQ(robot.robot().getJoints().mode(motor.joint().id),
+    EXPECT_EQ(robot.robot().getJoints().getMode(motor.getJoint().id),
               robotik::JointMode::Disabled);
 }

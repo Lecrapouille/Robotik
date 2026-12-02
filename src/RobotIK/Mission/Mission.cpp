@@ -154,7 +154,7 @@ void Mission::connectPerception()
     {
         RobotRuntime& runtime = *robot;
         SensorSet& sensors = runtime.getSensors();
-        for (std::size_t i = 0; i < sensors.size(); ++i)
+        for (std::size_t i = 0; i < sensors.countDevices(); ++i)
         {
             auto* camera = dynamic_cast<Camera*>(&sensors[i]);
             if (camera == nullptr)
@@ -323,10 +323,10 @@ static bool canSee(RoboticCell& p_cell, bool p_without_sensor)
     for (std::unique_ptr<RobotRuntime> const& robot : p_cell.runtimes())
     {
         SensorSet const& sensors = robot->getSensors();
-        for (std::size_t i = 0; i < sensors.size(); ++i)
+        for (std::size_t i = 0; i < sensors.countDevices(); ++i)
         {
             any = true;
-            sees = sees || sensors.available(i);
+            sees = sees || sensors.isAvailable(i);
         }
     }
     return sees || (!any && p_without_sensor);
@@ -355,7 +355,7 @@ void Mission::speak()
     for (std::unique_ptr<RobotRuntime> const& runtime : m_cell.runtimes())
     {
         ActuatorSet& actuators = runtime->robot().getActuators();
-        for (std::size_t i = 0; i < actuators.size(); ++i)
+        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
         {
             auto* voice = dynamic_cast<Speaker*>(&actuators[i]);
             if (voice == nullptr)
@@ -367,7 +367,8 @@ void Mission::speak()
                 if (m_view != nullptr)
                 {
                     m_view->say(m_cell.entity(runtime->robot().getId()),
-                                sentence.text, ROBOT_SPEECH_HEIGHT_M);
+                                sentence.text,
+                                Length(ROBOT_SPEECH_HEIGHT_M));
                 }
                 if (m_story)
                 {
@@ -427,11 +428,11 @@ void Mission::hear()
             Vector3 const at = runtime->getTrueBase().pose.position;
             double const distance = std::hypot(from.x - at.x, from.y - at.y);
             SensorSet& sensors = runtime->getSensors();
-            for (std::size_t i = 0; i < sensors.size(); ++i)
+            for (std::size_t i = 0; i < sensors.countDevices(); ++i)
             {
                 auto* ear = dynamic_cast<Microphone*>(&sensors[i]);
-                if (ear != nullptr && sensors.available(i) &&
-                    distance <= ear->getConfig().range)
+                if (ear != nullptr && sensors.isAvailable(i) &&
+                    distance <= ear->getConfig().range.value())
                 {
                     ear->hear({ sentence.time, speaker, sentence.id,
                                 sentence.text, sentence.to });
@@ -545,7 +546,7 @@ std::string Mission::perceptionSummary() const
     // A microphone hears the words of the story: a mock of the recognizer.
     for (RobotRuntime const* runtime : m_cell.runtimes())
     {
-        if (runtime->getSensors().first<Microphone>() != nullptr)
+        if (runtime->getSensors().findFirst<Microphone>() != nullptr)
         {
             text += ", microphones: perfect transcript";
             break;
@@ -681,7 +682,7 @@ std::vector<ConditionQuery> Mission::missionQueries() const
               for (RobotRuntime const* robot : m_cell.runtimes())
               {
                   ActuatorSet const& actuators = robot->robot().getActuators();
-                  for (std::size_t i = 0; i < actuators.size(); ++i)
+                  for (std::size_t i = 0; i < actuators.countDevices(); ++i)
                   {
                       auto const* cup =
                           dynamic_cast<VacuumGripper const*>(&actuators[i]);
@@ -787,14 +788,15 @@ void Mission::addSkills()
             m_cell.runtimes().size() > 1U ? robot->robot().getId() + "." : std::string();
 
         std::vector<ResourceRequirement> arm;
-        if (auto const* group = actuators.first<JointGroup>())
+        if (auto const* group = actuators.findFirst<JointGroup>())
         {
-            arm.push_back(resources.require(group->name()));
+            arm.push_back(resources.require(group->getName()));
         }
         std::vector<ResourceRequirement> everything;
-        for (std::size_t i = 0; i < actuators.size(); ++i)
+        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
         {
-            everything.push_back({ actuators.resource(i), Access::Exclusive });
+            everything.push_back(
+                { actuators.getResource(i), Access::Exclusive });
         }
         if (!arm.empty())
         {

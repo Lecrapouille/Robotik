@@ -17,7 +17,7 @@ ForceTorqueSensor::ForceTorqueSensor(std::string p_name,
     : Sensor(std::move(p_name), p_config.frequency),
       m_config(std::move(p_config))
 {
-    m_readings.latency(m_config.latency);
+    m_readings.setLatency(m_config.latency);
 }
 
 void ForceTorqueSensor::restart()
@@ -34,7 +34,7 @@ void ForceTorqueSensor::deliver(Seconds p_now)
     }
     if (compages::world::Entity holder = m_holder)
     {
-        holder.set(m_readings.current());
+        holder.set(m_readings.getCurrent());
     }
 }
 
@@ -54,7 +54,7 @@ bool ForceTorqueSensor::sample(RobotRuntime const& p_robot, Seconds p_now)
     ForceTorqueReading reading;
     reading.stamp = p_now;
     reading.frame = m_config.link;
-    reading.sequence = samples() + 1U;
+    reading.sequence = countSamples() + 1U;
     reading.valid = true;
     reading.wrench.force = applyNoise(m_config.force, wrench->force, m_random);
     reading.wrench.torque =

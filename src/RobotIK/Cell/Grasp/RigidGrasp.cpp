@@ -38,7 +38,7 @@ void RigidGrasp::update(RobotRuntime& p_robot, HeldObjects& p_held)
     }
     compages::world::World& world = p_robot.getWorld();
     ActuatorSet& actuators = p_robot.robot().getActuators();
-    for (std::size_t i = 0; i < actuators.size(); ++i)
+    for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
         auto* gripper = dynamic_cast<VacuumGripper*>(&actuators[i]);
         if (gripper == nullptr)
@@ -62,16 +62,16 @@ void RigidGrasp::update(RobotRuntime& p_robot, HeldObjects& p_held)
             }
         }
 
-        if (!gripper->suction() && held != nullptr)
+        if (!gripper->isSuctionOn() && held != nullptr)
         {
             // Release: the weld goes, the object falls.
-            (void)physics->weld(weldName(gripper->name(), held->id), false);
+            (void)physics->weld(weldName(gripper->getName(), held->id), false);
             p_held.drop(p_robot, *gripper);
         }
-        else if (gripper->suction() && !held_id.valid())
+        else if (gripper->isSuctionOn() && !held_id.valid())
         {
             Vector3 const tip =
-                p_robot.getTrueBase().pose * gripper->tip(p_robot.robot());
+                p_robot.getTrueBase().pose * gripper->getTip(p_robot.robot());
             Graspable const* best = nullptr;
             double best_gap = CONTACT_DISTANCE_M;
             compages::world::EntityId best_id{};
@@ -100,7 +100,7 @@ void RigidGrasp::update(RobotRuntime& p_robot, HeldObjects& p_held)
                 }
             }
             if (best != nullptr &&
-                physics->weld(weldName(gripper->name(), best->id), true))
+                physics->weld(weldName(gripper->getName(), best->id), true))
             {
                 p_held.hold(p_robot, *gripper, best_id);
             }

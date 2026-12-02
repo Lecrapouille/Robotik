@@ -57,5 +57,5 @@ inline robotik::AssetResolver const& testAssets()
 /// File of the model @p_id of the repository packs.
 inline std::filesystem::path assetFile(std::string_view p_id)
 {
-    return testAssets().model(p_id).take();
+    return testAssets().resolveModel(p_id).take();
 }

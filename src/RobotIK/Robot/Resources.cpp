@@ -152,7 +152,7 @@ void ResourceManager::restoreAll()
     std::ranges::fill(m_failed, std::uint8_t(0U));
 }
 
-Conflict ResourceManager::conflict(
+Conflict ResourceManager::findConflict(
     std::span<ResourceRequirement const> p_requirements) const
 {
     for (ResourceRequirement const& requirement : p_requirements)
@@ -162,7 +162,7 @@ Conflict ResourceManager::conflict(
         {
             return { id, NO_OWNER, true, true };
         }
-        if (!available(id))
+        if (!isAvailable(id))
         {
             return { id, NO_OWNER, true };
         }
@@ -186,7 +186,7 @@ ResourceManager::acquire(std::span<ResourceRequirement const> p_requirements,
     std::vector<ResourceRequirement> const requirements =
         normalize(p_requirements);
     if (requirements.size() > ResourceLease::CAPACITY ||
-        conflict(requirements))
+        findConflict(requirements))
     {
         return lease;
     }
@@ -223,7 +223,7 @@ void ResourceManager::refuseWrite(ResourceId p_id, std::string_view p_what) cons
 
 void ResourceManager::release(ResourceLease& p_lease)
 {
-    for (ResourceRequirement const& requirement : p_lease.resources())
+    for (ResourceRequirement const& requirement : p_lease.getResources())
     {
         if (requirement.access == Access::Exclusive)
         {

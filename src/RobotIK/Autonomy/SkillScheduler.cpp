@@ -89,7 +89,7 @@ SkillId SkillScheduler::add(SkillSpec p_description,
     }
     for (ResourceRequirement const& requirement : p_description.resources)
     {
-        if (requirement.id >= m_resources.size())
+        if (requirement.id >= m_resources.countResources())
         {
             throw std::invalid_argument("Skill '" + p_description.name +
                                         "' needs an unknown resource");
@@ -501,12 +501,12 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
          m_descriptions[p_by].resources)
     {
         ResourceId const id = requirement.id;
-        if (!m_resources.available(id))
+        if (!m_resources.isAvailable(id))
         {
             p_blocker = id;
             return false;
         }
-        if (OwnerId const owner = m_resources.owner(id); owner != NO_OWNER)
+        if (OwnerId const owner = m_resources.getOwner(id); owner != NO_OWNER)
         {
             if (!preemptible(owner))
             {
@@ -517,7 +517,7 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
             continue;
         }
         if (requirement.access == Access::Shared ||
-            m_resources.users(id) == 0U)
+            m_resources.countUsers(id) == 0U)
         {
             continue;
         }
@@ -526,7 +526,8 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
         std::uint16_t found = 0U;
         for (SkillId holder = 0; holder < m_skills.size(); ++holder)
         {
-            for (ResourceRequirement const& held : m_leases[holder].resources())
+            for (ResourceRequirement const& held :
+                 m_leases[holder].getResources())
             {
                 if (held.id != id)
                 {
@@ -541,7 +542,7 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
                 ++found;
             }
         }
-        if (found < m_resources.users(id))
+        if (found < m_resources.countUsers(id))
         {
             p_blocker = id;
             return false;
@@ -560,7 +561,7 @@ void SkillScheduler::admit(SkillId p_id)
 
     for (ResourceRequirement const& requirement : description.resources)
     {
-        if (!m_resources.available(requirement.id))
+        if (!m_resources.isAvailable(requirement.id))
         {
             m_blockers[p_id] = requirement.id;
             finish(p_id, SkillState::Failed, SkillReason::Unavailable, now);
@@ -593,7 +594,7 @@ void SkillScheduler::admit(SkillId p_id)
     // holder of every conflict can be preempted.
     // An urgent skill (Stop) stops them at once; the others let them stop.
     ResourceId blocker = NO_RESOURCE;
-    if (m_resources.conflict(description.resources))
+    if (m_resources.findConflict(description.resources))
     {
         if (victims(p_id, blocker))
         {
@@ -608,7 +609,7 @@ void SkillScheduler::admit(SkillId p_id)
                      SkillReason::Preempted,
                      description.urgent);
             }
-            if (m_resources.conflict(description.resources))
+            if (m_resources.findConflict(description.resources))
             {
                 // Some victims are still stopping: wait for them.
                 m_blockers[p_id] = m_victims.front().resource;
@@ -618,7 +619,8 @@ void SkillScheduler::admit(SkillId p_id)
             }
         }
     }
-    if (blocker == NO_RESOURCE && !m_resources.conflict(description.resources))
+    if (blocker == NO_RESOURCE &&
+        !m_resources.findConflict(description.resources))
     {
         m_leases[p_id] = m_resources.acquire(description.resources, p_id);
         m_states[p_id] = SkillState::Running;
@@ -690,7 +692,7 @@ void SkillScheduler::update(std::span<RobotContext> p_contexts)
         for (ResourceRequirement const& requirement :
              m_descriptions[id].resources)
         {
-            if (!m_resources.available(requirement.id))
+            if (!m_resources.isAvailable(requirement.id))
             {
                 // The resource is gone: no stopping phase can use it.
                 m_blockers[id] = requirement.id;

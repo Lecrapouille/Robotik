@@ -75,7 +75,8 @@ public:
 
     // -------------------------------------------------------------------------
     /// Samples the sensor if its period elapsed since the last sample, then
-    /// publishes what its latency lets through.
+    /// publishes what its latency lets through. The robot calls it at every
+    /// step; a slower sensor skips the steps between two samples.
     /// @param p_robot Robot carrying the sensor (kinematics for the mount).
     /// @param p_now Robot clock.
     // -------------------------------------------------------------------------
@@ -92,8 +93,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// The sensor resource failed: the published reading becomes invalid
-    /// until the next sample.
+    /// Marks the published reading invalid: the resource of the sensor
+    /// failed. The robot calls it; the next sample makes it valid again.
+    /// Does nothing by default.
     // -------------------------------------------------------------------------
     virtual void invalidate()
     {
@@ -101,7 +103,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Forgets the sampling history (episode reset).
+    /// Forgets the samples taken (a new run): the next update samples at
+    /// once.
     // -------------------------------------------------------------------------
     void rewind()
     {
@@ -112,33 +115,37 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Sensor name, also the name of its resource.
+    /// @return The name of the sensor, also the name of its resource: a
+    ///   skill finds it and reserves it with this name.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& name() const
+    [[nodiscard]] std::string const& getName() const
     {
         return m_name;
     }
 
     // -------------------------------------------------------------------------
-    /// @return Sampling frequency in Hz (0 samples at every update).
+    /// @return How many samples the sensor takes in one second (Hz); 0 takes
+    ///   one at every update.
     // -------------------------------------------------------------------------
-    [[nodiscard]] double frequency() const
+    [[nodiscard]] double getFrequency() const
     {
         return m_frequency;
     }
 
     // -------------------------------------------------------------------------
-    /// @return Number of samples produced so far.
+    /// @return The number of samples taken since the last @ref rewind: a
+    ///   test checks the rate with it.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::uint64_t samples() const
+    [[nodiscard]] std::uint64_t countSamples() const
     {
         return m_samples;
     }
 
     // -------------------------------------------------------------------------
-    /// @return Time of the last sample (negative before the first one).
+    /// @return When the last sample was taken; negative before the first
+    ///   one. Its age tells if the reading is fresh.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Seconds stamp() const
+    [[nodiscard]] Seconds getStamp() const
     {
         return m_stamp;
     }

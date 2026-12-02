@@ -1,9 +1,9 @@
-/// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
-/// Copyright (c) 2020-2026 Quentin Quadrat
-///
-/// This file is part of RobotIK. It is available under the GNU GPL v3 or,
-/// for users who cannot use the GPL, under a commercial license.
-/// See LICENSING.md for details.
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
 
 /// @file AssetPack.hpp
 /// A folder of reusable files for robot projects (robot models, tools,
@@ -55,8 +55,8 @@ namespace robotik
 /// auto const pack =
 ///     robotik::loadAssetPack("data/packs/robotik.tools/pack.yaml");
 /// // tool_vacuum.urdf:
-/// std::filesystem::path urdf = robotik::model(pack, "vacuum");
-/// if (!robotik::licenseVerified(pack))
+/// std::filesystem::path urdf = robotik::findModel(pack, "vacuum");
+/// if (!robotik::isLicenseVerified(pack))
 ///     std::cerr << pack.id << ": license not checked\n";
 /// @endcode
 // ****************************************************************************
@@ -78,28 +78,29 @@ struct AssetPack
     std::map<std::string, std::filesystem::path, std::less<>> models;
 };
 
-// -------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// Reads a pack manifest.
 /// @param p_manifest Path of a @c pack.yaml.
 /// @return The pack, with absolute paths; fails when a required field is
 ///   missing, or a model file does not exist or leaves the pack folder.
-// -------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 [[nodiscard]] Result<AssetPack> loadAssetPack(std::filesystem::path const& p_manifest);
 
-// -------------------------------------------------------------------------
-/// Tells whether somebody wrote down the license of the assets.
+// ----------------------------------------------------------------------------
+/// Tells whether somebody wrote down the license of the assets: the credits
+/// warn about a pack whose license nobody checked.
 /// @param p_pack Pack to inspect.
 /// @return False when the license is empty or @c NOASSERTION.
-// -------------------------------------------------------------------------
-[[nodiscard]] bool licenseVerified(AssetPack const& p_pack);
+// ----------------------------------------------------------------------------
+[[nodiscard]] bool isLicenseVerified(AssetPack const& p_pack);
 
-// -------------------------------------------------------------------------
-/// Gives the file of one model.
+// ----------------------------------------------------------------------------
+/// Gives the file of one model of a pack.
 /// @param p_pack Pack that owns the model.
 /// @param p_key Model key in the pack (e.g. @c vacuum, not the full name).
 /// @return Absolute file of the model, or empty when the pack has none.
-// -------------------------------------------------------------------------
-[[nodiscard]] std::filesystem::path model(AssetPack const& p_pack,
-                                          std::string const& p_key);
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::filesystem::path findModel(AssetPack const& p_pack,
+                                              std::string const& p_key);
 
 } // namespace robotik

@@ -89,12 +89,12 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
 {
     robotik::Robot& robot = p_context.robot;
     auto const* imu = robot.getSensors().find<robotik::Imu>(m_body.imu);
-    if (imu == nullptr || !imu->reading().valid)
+    if (imu == nullptr || !imu->getReading().valid)
     {
         damp(robot.getJoints(), m_body.joints);
         return fail("no_imu_reading", "the IMU gives no valid reading");
     }
-    robotik::ImuReading const& reading = imu->reading();
+    robotik::ImuReading const& reading = imu->getReading();
     robotik::Vector3 const gravity =
         reading.orientation.conjugate() * robotik::Vector3(0.0, 0.0, -1.0);
     if (gravity.z > FALLEN_GRAVITY_Z)
@@ -110,8 +110,8 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
         robotik::JointSet& joints = robot.getJoints();
         for (std::size_t i = 0; i < m_body.joints.size(); ++i)
         {
-            m_positions[i] = joints.position(m_body.joints[i]);
-            m_velocities[i] = joints.velocity(m_body.joints[i]);
+            m_positions[i] = joints.getPosition(m_body.joints[i]);
+            m_velocities[i] = joints.getVelocity(m_body.joints[i]);
         }
         std::array<double, 3> command{};
         std::array<double, 3> const& limit = m_policy.contract().max_command;

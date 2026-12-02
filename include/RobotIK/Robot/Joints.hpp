@@ -6,32 +6,34 @@
 // See LICENSING.md for details.
 
 /// @file Joints.hpp
-/// Joint state, commands, limits and low-level loops of one robot.
+/// The joints of one robot: what they measure, what they are told to do,
+/// their limits, and the small loop that drives each motor.
 ///
 /// Two views of the same joints:
-/// @li @ref robotik::JointSet — the hot data, one contiguous array per quantity
-///     indexed by @ref robotik::JointId, walked by control loops and backends
-///     at 1 kHz;
+/// @li @ref robotik::JointSet: the data read at every physics step, one
+///     array per quantity, indexed by @ref robotik::JointId. Control loops
+///     and backends walk it at 1 kHz;
 /// @li the Compages joint components (@c compages::world::RevoluteJoint,
-///     @c PrismaticJoint) on the link entities — limits loaded from the URDF,
-///     and a mirror of the measured state (position, velocity, effort) for
-///     rendering and inspection, refreshed after each step by the
-///     @ref robotik::RobotRuntime. The joint set does not know the entities:
-///     a skill that holds it cannot reach the world.
+///     @c PrismaticJoint) on the link entities: the limits read from the
+///     URDF, and a copy of the measured state for the drawing and the
+///     inspector, written by the @ref robotik::RobotRuntime after each step.
+///     The joint set does not know the entities: a skill that holds it
+///     cannot reach the world.
 ///
-/// The public API is typed with SI units: a revolute joint is addressed by a
-/// @ref robotik::Revolute handle and speaks @c Radians, @c AngularVelocity and
-/// @c Torque; a prismatic joint by a @ref robotik::Prismatic handle and speaks
-/// @c Length, @c LinearVelocity and @c Force. Code that walks joints of
-/// mixed types (IK solutions, backends, postures) uses @ref robotik::JointId
-/// and the SI base unit of each joint (rad or m), as Pinocchio and MuJoCo do.
+/// The public API is typed with SI units. A joint that turns (revolute) is
+/// named by a @ref robotik::Revolute handle and takes @c Radians,
+/// @c AngularVelocity and @c Torque; a joint that slides (prismatic) by a
+/// @ref robotik::Prismatic handle and takes @c Length, @c LinearVelocity and
+/// @c Force. Code that walks joints of both kinds (an inverse kinematics
+/// solution, a backend, a posture) uses @ref robotik::JointId and the SI base
+/// unit of each joint (rad or m), as Pinocchio and MuJoCo do.
 ///
 /// @par Contract
 /// - Promises: positions, velocities and efforts are in SI units; a typed
 ///   handle (@ref robotik::Revolute, @ref robotik::Prismatic) cannot be used
 ///   with the wrong unit.
-/// - Expects: names resolved once (@c revolute, @c prismatic, @c require), then
-///   ids used in loops.
+/// - Expects: names found once (@c requireRevolute, @c requirePrismatic,
+///   @c require), then the handles used in loops.
 /// - Errors: an unknown name, or a revolute name asked as prismatic, throws
 ///   @c std::invalid_argument: it is a mistake in the code.
 #pragma once
@@ -55,8 +57,8 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// Units of a joint, from its position unit (same unit triplets as the
-/// Compages joint states).
+/// Units of a joint, found from the unit of its position (the same three
+/// units as the Compages joint states).
 ///
 /// @code
 /// using V = robotik::VelocityOf<Radians>; // AngularVelocity
@@ -68,7 +70,9 @@ namespace robotik
 template <class Position>
 struct JointUnits;
 
-/// Units of a revolute joint: rad, rad/s, N.m.
+// ****************************************************************************
+/// Units of a joint that turns: rad, rad/s, N.m.
+// ****************************************************************************
 template <>
 struct JointUnits<Radians>
 {
@@ -77,7 +81,9 @@ struct JointUnits<Radians>
     using Effort = Torque;                        ///< Effort unit.
 };
 
-/// Units of a prismatic joint: m, m/s, N.
+// ****************************************************************************
+/// Units of a joint that slides: m, m/s, N.
+// ****************************************************************************
 template <>
 struct JointUnits<Length>
 {
@@ -95,10 +101,10 @@ template <class Position>
 using EffortOf = typename JointUnits<Position>::Effort;
 
 // ****************************************************************************
-/// URDF limits of a joint. Infinite values mean unlimited.
+/// Limits of a joint, read from the URDF. An infinite value means no limit.
 ///
 /// @code
-/// robotik::RevoluteLimits const l = joints.limits(elbow);
+/// robotik::RevoluteLimits const l = joints.getLimits(elbow);
 /// Radians const middle = 0.5 * (l.lower + l.upper);
 /// @endcode
 ///
@@ -118,26 +124,30 @@ struct JointLimits
 };
 
 // ----------------------------------------------------------------------------
+/// Tells whether a position can be clamped to the limits: a continuous
+/// joint (a wheel) has none.
 /// @param p_limits Limits of a joint.
 /// @return True when the position range is finite and not empty.
 // ----------------------------------------------------------------------------
 template <class Position>
-[[nodiscard]] bool bounded(JointLimits<Position> const& p_limits)
+[[nodiscard]] bool isBounded(JointLimits<Position> const& p_limits)
 {
     return p_limits.upper > p_limits.lower &&
            p_limits.upper.value() < std::numeric_limits<double>::infinity();
 }
 
-/// Limits of a revolute joint.
+/// Limits of a joint that turns.
 using RevoluteLimits = JointLimits<Radians>;
-/// Limits of a prismatic joint.
+/// Limits of a joint that slides.
 using PrismaticLimits = JointLimits<Length>;
 
 // ****************************************************************************
-/// Low-level loop tuning (SI, per unit of the joint).
+/// Tuning of the small loop that drives one motor (a PD loop: a spring
+/// toward the target, plus a damper). The units depend on the kind of the
+/// joint, so the fields stay plain numbers.
 ///
 /// @code
-/// robotik::JointGains& g = joints.gains(joints.require("joint1"));
+/// robotik::JointGains& g = joints.getGains(joints.require("joint1"));
 /// g.kp = 300.0;   // stiffer
 /// g.kd = 20.0;
 /// g.speed_ratio = std::numeric_limits<double>::infinity(); // no slew
@@ -145,20 +155,21 @@ using PrismaticLimits = JointLimits<Length>;
 // ****************************************************************************
 struct JointGains
 {
-    /// Position loop stiffness (N.m/rad or N/m).
+    /// Stiffness of the position loop (N.m/rad or N/m).
     double kp = 150.0;
-    /// Position loop damping (N.m.s/rad or N.s/m).
+    /// Damping of the position loop (N.m.s/rad or N.s/m).
     double kd = 15.0;
-    /// Largest reference slew as a fraction of the velocity limit.
-    /// Infinity: no slew, the PD loop aims at the target at once (targets
-    /// already smooth, e.g. from a learned policy).
+    /// Largest speed of the reference, as a fraction of the speed limit.
+    /// Infinity: the reference jumps to the target at once (targets that
+    /// are already smooth, for example from a learned policy).
     double speed_ratio = 0.5;
-    /// Velocity loop gain (N.m.s/rad or N.s/m).
+    /// Gain of the velocity loop (N.m.s/rad or N.s/m).
     double velocity_kp = 5.0;
 };
 
-/// Largest speed (rad/s or m/s) at which a joint counts as arrived, by default
-/// (see @ref JointSet::reached).
+/// Largest speed (rad/s or m/s) at which a joint counts as arrived, by
+/// default (see @ref JointSet::hasReached). A plain number: the unit
+/// depends on the kind of the joint.
 inline constexpr double SETTLED_SPEED = 0.05;
 
 // ****************************************************************************
@@ -193,7 +204,8 @@ struct JointPosture
 };
 
 // ----------------------------------------------------------------------------
-/// @return True when the posture names no joint.
+/// @return True when the posture names no joint: the robot keeps where it
+///   is.
 // ----------------------------------------------------------------------------
 [[nodiscard]] inline bool isEmpty(JointPosture const& p_posture)
 {
@@ -211,56 +223,55 @@ struct JointPosture
 readJointTypes(std::filesystem::path const& p_urdf);
 
 // ****************************************************************************
-/// All joints of a robot.
+/// All the joints of a robot: what they measure and what they are told.
 ///
-/// Skills write commands (@ref moveTo, @ref spin, @ref push); the backend
-/// runs @ref control, writes the measurements with
-/// @ref RobotRuntime::measureJoint, and the runtime copies them to the drawn
-/// links. A skill cannot write a measurement, a home or a placed position:
-/// those are private, reached through the runtime only.
+/// Why: a skill sends commands to the joints and reads what they measure,
+/// in the same way on a simulated arm and on a real one. A skill cannot
+/// write a measurement, a home or a placed position: these methods are
+/// private, and only the @ref RobotRuntime reaches them. So a skill cannot
+/// lie to itself about where the arm is.
+///
+/// How: a skill writes commands (@ref moveTo, @ref spin, @ref push). At each
+/// physics step the backend runs @ref control, which turns each command
+/// into a motor effort, then writes the measurements with
+/// @ref RobotRuntime::measureJoint.
+///
+/// Fast data: one array per quantity (structure of arrays), so a loop over
+/// all the joints reads memory in order. Find a handle once by its name,
+/// then use the handle at every step.
 ///
 /// @code
 /// robotik::JointSet& joints = robot.getJoints();
+/// // Once: find the joints by their names.
 /// robotik::Revolute const elbow = joints.requireRevolute("joint3");
-/// joints.moveTo(elbow, Radians(0.8));
-/// if (joints.reached(elbow, Radians(0.01))) { ... }
 /// robotik::Revolute const wheel = joints.requireRevolute("left_wheel_joint");
+/// // At each step: send the commands, then read when the move is done.
+/// joints.moveTo(elbow, Radians(0.8));
 /// joints.spin(wheel, AngularVelocity(3.0));
+/// if (joints.hasReached(elbow, Radians(0.01))) { ... }
 /// @endcode
 // ****************************************************************************
 class JointSet
 {
+    // The runtime writes what is measured (the backend through
+    // RobotRuntime::measureJoint, the reset); a skill only commands.
+    friend class Robot;
+    friend class RobotRuntime;
+    // The actuators say which resource guards their joints.
+    friend class Motor;
+    friend class JointGroup;
+
 public:
 
     // -------------------------------------------------------------------------
-    /// Appends a revolute joint.
-    /// @param p_name Joint name, unique in the robot.
-    /// @param p_limits Position, speed and torque limits.
-    /// @param p_continuous True for a joint without position limits.
-    /// @return The handle of the new joint.
-    /// @throws std::invalid_argument if the name is taken.
-    // -------------------------------------------------------------------------
-    Revolute add(std::string p_name,
-                 RevoluteLimits const& p_limits,
-                 bool p_continuous = false);
-
-    // -------------------------------------------------------------------------
-    /// Appends a prismatic joint.
-    /// @param p_name Joint name, unique in the robot.
-    /// @param p_limits Position, speed and force limits.
-    /// @return The handle of the new joint.
-    /// @throws std::invalid_argument if the name is taken.
-    // -------------------------------------------------------------------------
-    Prismatic add(std::string p_name, PrismaticLimits const& p_limits);
-
-    // --- Commands (typed) ---------------------------------------------------
-
-    // -------------------------------------------------------------------------
-    /// Servos a joint toward a position (position mode). The reference moves
-    /// at @ref JointGains::speed_ratio of the speed limit; the effort is
-    /// clamped to the limit.
-    /// @param p_joint Typed handle.
+    /// Servos a joint toward a position (position mode). The reference
+    /// moves toward the target at @ref JointGains::speed_ratio of the speed
+    /// limit, so the joint does not jump; the effort is clamped to the
+    /// limit.
+    /// @param p_joint Joint that turns or slides.
     /// @param p_position Target position.
+    /// @throws std::logic_error when another skill holds the actuator of
+    ///   the joint (see @ref ResourceManager::checkWrite).
     // -------------------------------------------------------------------------
     template <class Position>
     void moveTo(JointHandle<Position> p_joint, Position p_position)
@@ -269,8 +280,28 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Turns a joint at a speed (velocity mode), e.g. a wheel.
-    /// @param p_joint Typed handle.
+    /// Tells whether a move is done. A joint that passes through its target
+    /// at full speed has not arrived: it also has to be slow enough to stay
+    /// there.
+    /// @param p_joint Joint that turns or slides.
+    /// @param p_tolerance Largest accepted error.
+    /// @param p_speed Largest accepted speed (absolute value).
+    /// @return True in position mode once |position - target| <= @p_tolerance
+    ///   and |velocity| <= @p_speed; false in the other modes.
+    // -------------------------------------------------------------------------
+    template <class Position>
+    [[nodiscard]] bool hasReached(JointHandle<Position> p_joint,
+                                  Position p_tolerance,
+                                  VelocityOf<Position> p_speed =
+                                      VelocityOf<Position>(SETTLED_SPEED)) const
+    {
+        return hasReached(p_joint.id, p_tolerance.value(), p_speed.value());
+    }
+
+    // -------------------------------------------------------------------------
+    /// Turns a joint at a constant speed (velocity mode), for example a
+    /// wheel. The joint keeps the speed until the next command.
+    /// @param p_joint Joint that turns or slides.
     /// @param p_velocity Target speed.
     // -------------------------------------------------------------------------
     template <class Position>
@@ -280,8 +311,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Applies a raw effort (effort mode).
-    /// @param p_joint Typed handle.
+    /// Applies a torque or a force with no loop (effort mode): for a learned
+    /// policy, or a joint that must give way.
+    /// @param p_joint Joint that turns or slides.
     /// @param p_effort Torque or force; @ref control clamps it to the limit.
     // -------------------------------------------------------------------------
     template <class Position>
@@ -291,103 +323,183 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// A joint that passes through its target at full speed has not arrived:
-    /// it also has to be slow enough to stay there.
-    /// @param p_joint Typed handle.
-    /// @param p_tolerance Largest accepted error.
-    /// @param p_speed Largest accepted speed (absolute value).
-    /// @return True in position mode once |position - target| <= @p_tolerance
-    ///   and |velocity| <= @p_speed.
+    /// @ref moveTo for code that walks joints of both kinds.
+    /// @param p_id Joint.
+    /// @param p_position Target in the unit of the joint (rad or m).
     // -------------------------------------------------------------------------
-    template <class Position>
-    [[nodiscard]] bool reached(JointHandle<Position> p_joint,
-                               Position p_tolerance,
-                               VelocityOf<Position> p_speed =
-                                   VelocityOf<Position>(SETTLED_SPEED)) const
-    {
-        return reached(p_joint.id, p_tolerance.value(), p_speed.value());
-    }
-
-    /// @return The home position of @p_joint (used by the @c Home skill).
-    template <class Position>
-    [[nodiscard]] Position home(JointHandle<Position> p_joint) const
-    {
-        return Position(m_homes[p_joint.id]);
-    }
-
-    // --- Backend side -------------------------------------------------------
+    void moveTo(JointId p_id, double p_position);
 
     // -------------------------------------------------------------------------
-    /// Runs the low-level loop of every joint and stores the efforts (see
-    /// @ref efforts). Backends call it at their physics rate.
-    /// @param p_dt Duration of the physics step.
+    /// @ref hasReached for code that walks joints of both kinds.
+    /// @param p_id Joint.
+    /// @param p_tolerance Largest error (rad or m).
+    /// @param p_speed Largest speed (rad/s or m/s).
     // -------------------------------------------------------------------------
-    void control(Seconds p_dt);
+    [[nodiscard]] bool hasReached(JointId p_id,
+                                  double p_tolerance,
+                                  double p_speed = SETTLED_SPEED) const;
 
     // -------------------------------------------------------------------------
-    /// @param p_name Joint name.
+    /// @ref spin for code that walks joints of both kinds.
+    /// @param p_id Joint.
+    /// @param p_velocity Target speed (rad/s or m/s).
+    // -------------------------------------------------------------------------
+    void spin(JointId p_id, double p_velocity);
+
+    // -------------------------------------------------------------------------
+    /// @ref push for code that walks joints of both kinds.
+    /// @param p_id Joint.
+    /// @param p_effort Torque or force (N.m or N).
+    // -------------------------------------------------------------------------
+    void push(JointId p_id, double p_effort);
+
+    // -------------------------------------------------------------------------
+    /// Servos a joint where it is now: the end of a move, a brake.
+    /// @param p_id Joint.
+    // -------------------------------------------------------------------------
+    void hold(JointId p_id);
+
+    // -------------------------------------------------------------------------
+    /// Servos every joint where it is now (a failed group of joints brakes
+    /// with it).
+    // -------------------------------------------------------------------------
+    void hold();
+
+    // -------------------------------------------------------------------------
+    /// Removes any effort on a joint: it becomes free and falls with
+    /// gravity.
+    /// @param p_id Joint.
+    // -------------------------------------------------------------------------
+    void release(JointId p_id);
+
+    // -------------------------------------------------------------------------
+    /// Finds a joint that turns, once, for code that commands it at every
+    /// step.
+    /// @param p_name Joint name in the URDF.
+    /// @return The handle.
+    /// @throws std::invalid_argument if the name is unknown or the joint
+    ///   slides.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Revolute requireRevolute(std::string_view p_name) const;
+
+    // -------------------------------------------------------------------------
+    /// Finds a joint that slides, once, for code that commands it at every
+    /// step.
+    /// @param p_name Joint name in the URDF.
+    /// @return The handle.
+    /// @throws std::invalid_argument if the name is unknown or the joint
+    ///   turns.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Prismatic requirePrismatic(std::string_view p_name) const;
+
+    // -------------------------------------------------------------------------
+    /// Gives the typed handle of a joint met in a loop over the ids.
+    /// @param p_id Joint.
+    /// @return The handle.
+    /// @throws std::invalid_argument if the joint slides.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Revolute requireRevolute(JointId p_id) const;
+
+    // -------------------------------------------------------------------------
+    /// Gives the typed handle of a joint met in a loop over the ids.
+    /// @param p_id Joint.
+    /// @return The handle.
+    /// @throws std::invalid_argument if the joint turns.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Prismatic requirePrismatic(JointId p_id) const;
+
+    // -------------------------------------------------------------------------
+    /// Finds a joint whose name may be missing (a joint named in a file).
+    /// @param p_name Joint name in the URDF.
     /// @return The joint, or @ref NO_JOINT.
     // -------------------------------------------------------------------------
     [[nodiscard]] JointId find(std::string_view p_name) const;
 
     // -------------------------------------------------------------------------
-    /// @param p_name Joint name.
+    /// Finds a joint of either kind by a name written in the code.
+    /// @param p_name Joint name in the URDF.
     /// @return The joint.
-    /// @throws std::invalid_argument if unknown.
+    /// @throws std::invalid_argument if the name is unknown.
     // -------------------------------------------------------------------------
     [[nodiscard]] JointId require(std::string_view p_name) const;
 
     // -------------------------------------------------------------------------
-    /// Typed handle of a revolute or continuous joint.
-    /// @param p_name Joint name.
-    /// @return The handle.
-    /// @throws std::invalid_argument if unknown or prismatic.
+    /// Appends a joint that turns. The runtime calls it when it loads the
+    /// URDF; a test calls it to build joints without a robot.
+    /// @param p_name Joint name, unique in the robot.
+    /// @param p_limits Position, speed and torque limits.
+    /// @param p_continuous True for a joint without position limits (a
+    ///   wheel).
+    /// @return The handle of the new joint.
+    /// @throws std::invalid_argument if the name is taken.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Revolute requireRevolute(std::string_view p_name) const;
+    Revolute add(std::string p_name,
+                 RevoluteLimits const& p_limits,
+                 bool p_continuous = false);
 
     // -------------------------------------------------------------------------
-    /// Typed handle of a prismatic joint.
-    /// @param p_name Joint name.
-    /// @return The handle.
-    /// @throws std::invalid_argument if unknown or revolute.
+    /// Appends a joint that slides (see the other @ref add).
+    /// @param p_name Joint name, unique in the robot.
+    /// @param p_limits Position, speed and force limits.
+    /// @return The handle of the new joint.
+    /// @throws std::invalid_argument if the name is taken.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Prismatic requirePrismatic(std::string_view p_name) const;
+    Prismatic add(std::string p_name, PrismaticLimits const& p_limits);
 
-    /// @copydoc requireRevolute(std::string_view) const
-    /// @param p_id Joint id.
-    [[nodiscard]] Revolute requireRevolute(JointId p_id) const;
+    // -------------------------------------------------------------------------
+    /// Runs the loop of every joint once: turns each command into an effort,
+    /// clamped to the limit (see @ref getEfforts). The backend calls it at
+    /// each physics step, before it moves the joints.
+    /// @param p_dt Duration of the physics step.
+    // -------------------------------------------------------------------------
+    void control(Seconds p_dt);
 
-    /// @copydoc requirePrismatic(std::string_view) const
-    /// @param p_id Joint id.
-    [[nodiscard]] Prismatic requirePrismatic(JointId p_id) const;
-
-    // --- Description --------------------------------------------------------
-
-    /// @return The name of joint @p_id.
-    [[nodiscard]] std::string const& name(JointId p_id) const
+    // -------------------------------------------------------------------------
+    /// @return Where the joint is now, as the encoder measured it.
+    // -------------------------------------------------------------------------
+    template <class Position>
+    [[nodiscard]] Position getPosition(JointHandle<Position> p_joint) const
     {
-        return m_names[p_id];
-    }
-
-    /// @return The kind of joint @p_id.
-    [[nodiscard]] JointType type(JointId p_id) const
-    {
-        return m_types[p_id];
-    }
-
-    /// @return True when joint @p_id slides (unit m).
-    [[nodiscard]] bool isPrismatic(JointId p_id) const
-    {
-        return m_types[p_id] == JointType::Prismatic;
+        return Position(m_positions[p_joint.id]);
     }
 
     // -------------------------------------------------------------------------
-    /// @param p_joint Typed handle.
-    /// @return The limits of the joint, in its units.
+    /// @return How fast the joint moves now, as measured.
+    // -------------------------------------------------------------------------
+    template <class Position>
+    [[nodiscard]] VelocityOf<Position>
+    getVelocity(JointHandle<Position> p_joint) const
+    {
+        return VelocityOf<Position>(m_velocities[p_joint.id]);
+    }
+
+    // -------------------------------------------------------------------------
+    /// @return The torque or force that the last @ref control asked of the
+    ///   motor.
+    // -------------------------------------------------------------------------
+    template <class Position>
+    [[nodiscard]] EffortOf<Position>
+    getEffort(JointHandle<Position> p_joint) const
+    {
+        return EffortOf<Position>(m_efforts[p_joint.id]);
+    }
+
+    // -------------------------------------------------------------------------
+    /// @return The position that the @c Home skill and a reset go back to.
+    // -------------------------------------------------------------------------
+    template <class Position>
+    [[nodiscard]] Position getHome(JointHandle<Position> p_joint) const
+    {
+        return Position(m_homes[p_joint.id]);
+    }
+
+    // -------------------------------------------------------------------------
+    /// @return The URDF limits of the joint, in its units: clamp a target
+    ///   with them before a @ref moveTo.
     // -------------------------------------------------------------------------
     template <class Position>
     [[nodiscard]] JointLimits<Position>
-    limits(JointHandle<Position> p_joint) const
+    getLimits(JointHandle<Position> p_joint) const
     {
         Bounds const& bounds = m_bounds[p_joint.id];
         return { Position(bounds.lower),
@@ -396,127 +508,137 @@ public:
                  EffortOf<Position>(bounds.effort) };
     }
 
-    /// @return The loop tuning of joint @p_id, to change it in place.
-    [[nodiscard]] JointGains& gains(JointId p_id)
-    {
-        return m_gains[p_id];
-    }
-
-    // --- Measured state (typed) ---------------------------------------------
-
-    /// @return The measured position of @p_joint.
-    template <class Position>
-    [[nodiscard]] Position position(JointHandle<Position> p_joint) const
-    {
-        return Position(m_positions[p_joint.id]);
-    }
-
-    /// @return The measured speed of @p_joint.
-    template <class Position>
-    [[nodiscard]] VelocityOf<Position>
-    velocity(JointHandle<Position> p_joint) const
-    {
-        return VelocityOf<Position>(m_velocities[p_joint.id]);
-    }
-
-    /// @return Effort produced by the last @ref control call.
-    template <class Position>
-    [[nodiscard]] EffortOf<Position> effort(JointHandle<Position> p_joint) const
-    {
-        return EffortOf<Position>(m_efforts[p_joint.id]);
-    }
-
-    // --- Mixed joints: SI base unit of each joint (rad or m) ----------------
-
-    /// Untyped @ref moveTo — @p_position in rad or m.
-    void moveTo(JointId p_id, double p_position);
-    /// Untyped @ref spin — @p_velocity in rad/s or m/s.
-    void spin(JointId p_id, double p_velocity);
-    /// Untyped @ref push — @p_effort in N.m or N.
-    void push(JointId p_id, double p_effort);
-    /// Untyped @ref reached(JointHandle, Position, VelocityOf<Position>) const.
-    [[nodiscard]] bool reached(JointId p_id,
-                               double p_tolerance,
-                               double p_speed = SETTLED_SPEED) const;
-
-    /// Servos joint @p_id where it is.
-    void hold(JointId p_id);
-    /// Servos every joint where it is.
-    void hold();
-    /// Removes any effort on joint @p_id (the joint becomes free).
-    void release(JointId p_id);
-
-    /// @return Measured positions, indexed by @ref JointId.
-    [[nodiscard]] std::span<double const> positions() const
-    {
-        return m_positions;
-    }
-
-    /// @return Measured speeds, indexed by @ref JointId.
-    [[nodiscard]] std::span<double const> velocities() const
-    {
-        return m_velocities;
-    }
-
-    /// @return Efforts of the last @ref control, indexed by @ref JointId.
-    [[nodiscard]] std::span<double const> efforts() const
-    {
-        return m_efforts;
-    }
-
-    /// @return Measured position of joint @p_id (rad or m).
-    [[nodiscard]] double position(JointId p_id) const
+    // -------------------------------------------------------------------------
+    /// @return The measured position of joint @p_id, in its unit (rad or m).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] double getPosition(JointId p_id) const
     {
         return m_positions[p_id];
     }
 
-    /// @return Measured speed of joint @p_id.
-    [[nodiscard]] double velocity(JointId p_id) const
+    // -------------------------------------------------------------------------
+    /// @return The measured speed of joint @p_id (rad/s or m/s).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] double getVelocity(JointId p_id) const
     {
         return m_velocities[p_id];
     }
 
-    /// @return Effort of joint @p_id at the last @ref control.
-    [[nodiscard]] double effort(JointId p_id) const
+    // -------------------------------------------------------------------------
+    /// @return The effort of joint @p_id at the last @ref control (N.m or N).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] double getEffort(JointId p_id) const
     {
         return m_efforts[p_id];
     }
 
-    /// @return Home position of joint @p_id.
-    [[nodiscard]] double home(JointId p_id) const
+    // -------------------------------------------------------------------------
+    /// @return The home position of joint @p_id (rad or m).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] double getHome(JointId p_id) const
     {
         return m_homes[p_id];
     }
 
-    /// @return How the command of joint @p_id is read.
-    [[nodiscard]] JointMode mode(JointId p_id) const
+    // -------------------------------------------------------------------------
+    /// @return The measured positions of all the joints, indexed by
+    ///   @ref JointId: the start of an inverse kinematics search.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<double const> getPositions() const
+    {
+        return m_positions;
+    }
+
+    // -------------------------------------------------------------------------
+    /// @return The measured speeds of all the joints, indexed by
+    ///   @ref JointId.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<double const> getVelocities() const
+    {
+        return m_velocities;
+    }
+
+    // -------------------------------------------------------------------------
+    /// @return The efforts of the last @ref control, indexed by
+    ///   @ref JointId: what the backend applies to the motors.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<double const> getEfforts() const
+    {
+        return m_efforts;
+    }
+
+    // -------------------------------------------------------------------------
+    /// @return The name of joint @p_id in the URDF, for messages and files.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::string const& getName(JointId p_id) const
+    {
+        return m_names[p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    /// @return The kind of joint @p_id: it gives the unit of its values.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] JointType getType(JointId p_id) const
+    {
+        return m_types[p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    /// @return True when joint @p_id slides (its unit is m, not rad).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isPrismatic(JointId p_id) const
+    {
+        return m_types[p_id] == JointType::Prismatic;
+    }
+
+    // -------------------------------------------------------------------------
+    /// @return How @ref control reads the command of joint @p_id: a
+    ///   position, a speed or an effort.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] JointMode getMode(JointId p_id) const
     {
         return m_modes[p_id];
     }
 
-    /// @return Setpoint of the current mode (position, velocity or effort).
-    [[nodiscard]] double target(JointId p_id) const
+    // -------------------------------------------------------------------------
+    /// @return The last command of joint @p_id, in the unit of its
+    ///   @ref getMode (a position, a speed or an effort).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] double getTarget(JointId p_id) const
     {
         return m_targets[p_id];
     }
 
     // -------------------------------------------------------------------------
-    /// @return The number of joints.
+    /// @return The loop tuning of joint @p_id, writable: change it in place
+    ///   before the first step (see @ref JointGains).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::size_t size() const
+    [[nodiscard]] JointGains& getGains(JointId p_id)
+    {
+        return m_gains[p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    /// @return The number of moving joints: the ids go from 0 to this
+    ///   number minus one.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::size_t countJoints() const
     {
         return m_names.size();
     }
 
 private:
 
-    // The runtime writes what is measured (the backend through
-    // RobotRuntime::measureJoint, the reset); a skill only commands.
-    friend class Robot;
-    friend class RobotRuntime;
-    // The actuators say which resource guards their joints.
-    friend class Motor;
-    friend class JointGroup;
+    // -------------------------------------------------------------------------
+    /// Limits in SI base units.
+    // -------------------------------------------------------------------------
+    struct Bounds
+    {
+        double lower;    ///< Lowest position.
+        double upper;    ///< Highest position.
+        double velocity; ///< Largest speed.
+        double effort;   ///< Largest effort.
+    };
 
     // -------------------------------------------------------------------------
     /// Guards a joint by a resource: a command to it is then checked with
@@ -537,7 +659,9 @@ private:
         }
     }
 
+    // -------------------------------------------------------------------------
     /// Checks that the current writer may command joint @p_id.
+    // -------------------------------------------------------------------------
     void checkWrite(JointId p_id) const
     {
         if (m_arbiter != nullptr && m_guards[p_id] != NO_RESOURCE)
@@ -565,37 +689,33 @@ private:
     // -------------------------------------------------------------------------
     void place(JointId p_id, double p_position);
 
-    /// Sets the home position of joint @p_id to @p_position.
-    void home(JointId p_id, double p_position)
+    // -------------------------------------------------------------------------
+    /// Sets the home position of joint @p_id to @p_position (rad or m).
+    // -------------------------------------------------------------------------
+    void setHome(JointId p_id, double p_position)
     {
         m_homes[p_id] = p_position;
     }
 
     // -------------------------------------------------------------------------
-    /// Limits in SI base units.
-    // -------------------------------------------------------------------------
-    struct Bounds
-    {
-        double lower;    ///< Lowest position.
-        double upper;    ///< Highest position.
-        double velocity; ///< Largest speed.
-        double effort;   ///< Largest effort.
-    };
-
     /// Appends a joint to every array; throws if the name is taken.
+    // -------------------------------------------------------------------------
     JointId
     append(std::string p_name, JointType p_type, Bounds const& p_bounds);
 
 private:
 
-    // Cold data.
+    // Cold data:
+
     /// Joint names.
     std::vector<std::string> m_names;
     /// Loop tuning.
     std::vector<JointGains> m_gains;
     /// Home positions.
     std::vector<double> m_homes;
-    // Hot data, walked every physics step.
+
+    // Hot data, walked every physics step:
+
     /// Joint kinds.
     std::vector<JointType> m_types;
     /// Command modes.

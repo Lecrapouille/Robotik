@@ -27,9 +27,9 @@ static Position clampJoint(JointSet const& p_joints,
                            JointHandle<Position> p_joint,
                            Position p_value)
 {
-    JointLimits<Position> const limits = p_joints.limits(p_joint);
-    return bounded(limits) ? std::clamp(p_value, limits.lower, limits.upper)
-                           : p_value;
+    JointLimits<Position> const limits = p_joints.getLimits(p_joint);
+    return isBounded(limits) ? std::clamp(p_value, limits.lower, limits.upper)
+                             : p_value;
 }
 
 // ----------------------------------------------------------------------------
@@ -93,12 +93,12 @@ double TrajectoryPlayer::quintic(double p_tau)
 std::vector<double> TrajectoryPlayer::command(Robot const& p_robot) const
 {
     JointSet const& joints = p_robot.getJoints();
-    std::vector<double> values(joints.size());
-    for (JointId id = 0; id < joints.size(); ++id)
+    std::vector<double> values(joints.countJoints());
+    for (JointId id = 0; id < joints.countJoints(); ++id)
     {
-        values[id] = joints.mode(id) == JointMode::Position
-                         ? joints.target(id)
-                         : joints.position(id);
+        values[id] = joints.getMode(id) == JointMode::Position
+                         ? joints.getTarget(id)
+                         : joints.getPosition(id);
     }
     return values;
 }
@@ -108,7 +108,8 @@ void TrajectoryPlayer::apply(Robot& p_robot,
                              std::vector<double> const& p_positions)
 {
     JointSet& joints = p_robot.getJoints();
-    std::size_t const count = std::min(joints.size(), p_positions.size());
+    std::size_t const count =
+        std::min(joints.countJoints(), p_positions.size());
     for (JointId id = 0; id < count; ++id)
     {
         if (joints.isPrismatic(id))
@@ -134,7 +135,7 @@ bool TrajectoryPlayer::solve(Robot const& p_robot,
 {
     Robot::Model const& model = p_robot.getModel();
     std::span<double const> const measured =
-        p_robot.getKinematics().configuration();
+        p_robot.getKinematics().getConfiguration();
     std::vector<double> q(measured.begin(), measured.end());
     for (std::size_t id = 0; id < p_from.size() && id < model.q_indices.size();
          ++id)
@@ -173,12 +174,12 @@ double TrajectoryPlayer::durationOf(Robot const& p_robot,
     JointSet const& joints = p_robot.getJoints();
     double duration = 0.0;
     bool limited = false;
-    for (JointId id = 0; id < joints.size(); ++id)
+    for (JointId id = 0; id < joints.countJoints(); ++id)
     {
         double const speed =
             joints.isPrismatic(id)
-                ? joints.limits(joints.requirePrismatic(id)).velocity.value()
-                : joints.limits(joints.requireRevolute(id)).velocity.value();
+                ? joints.getLimits(joints.requirePrismatic(id)).velocity.value()
+                : joints.getLimits(joints.requireRevolute(id)).velocity.value();
         if (!std::isfinite(speed) || speed <= 0.0)
         {
             continue;
@@ -302,7 +303,7 @@ bool TrajectoryPlayer::begin(Robot const& p_robot)
             JointPosture now;
             Robot::Model const& model = p_robot.getModel();
             JointSet const& joints = p_robot.getJoints();
-            for (JointId id = 0; id < joints.size(); ++id)
+            for (JointId id = 0; id < joints.countJoints(); ++id)
             {
                 if (joints.isPrismatic(id))
                 {

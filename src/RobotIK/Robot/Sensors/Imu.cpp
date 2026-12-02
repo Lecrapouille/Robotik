@@ -38,7 +38,7 @@ Imu::Imu(std::string p_name, ImuDesc p_config)
     : Sensor(std::move(p_name), p_config.frequency),
       m_config(std::move(p_config))
 {
-    m_readings.latency(m_config.latency);
+    m_readings.setLatency(m_config.latency);
 }
 
 void Imu::restart()
@@ -57,7 +57,7 @@ void Imu::deliver(Seconds p_now)
     }
     if (compages::world::Entity holder = m_holder)
     {
-        holder.set(m_readings.current());
+        holder.set(m_readings.getCurrent());
     }
 }
 
@@ -94,8 +94,8 @@ bool Imu::sample(RobotRuntime const& p_robot, Seconds p_now)
 
     ImuReading reading;
     reading.stamp = p_now;
-    reading.frame = name();
-    reading.sequence = samples() + 1U;
+    reading.frame = getName();
+    reading.sequence = countSamples() + 1U;
     reading.valid = true;
     reading.acceleration =
         applyNoise(m_config.accelerometer, specific_force, m_random);

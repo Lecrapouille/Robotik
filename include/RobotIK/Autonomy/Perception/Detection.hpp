@@ -73,7 +73,7 @@ struct Detection
 ///
 /// @code
 /// robotik::Detections frame;
-/// detector.detect(camera.frame(), frame);
+/// detector.detect(camera.getFrame(), frame);
 /// if (robotik::Detection const* cube = frame.find("red_cube"))
 ///     std::cout << "cube at pixel " << cube->center[0] << '\n';
 /// world_model.update(frame);

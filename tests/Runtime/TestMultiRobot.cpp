@@ -149,14 +149,15 @@ TEST(Simulation, TwoRobotsShareOnePhysics)
 
     // Moving the right arm leaves the left one where it is.
     robotik::JointId const joint = right->robot().getJoints().find("joint1");
-    double const left_before = left->robot().getJoints().position(joint);
+    double const left_before = left->robot().getJoints().getPosition(joint);
     right->robot().getJoints().moveTo(joint, 0.5);
     for (int i = 0; i < 200; ++i)
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    EXPECT_NEAR(right->robot().getJoints().position(joint), 0.5, 0.02);
-    EXPECT_NEAR(left->robot().getJoints().position(joint), left_before, 1e-3);
+    EXPECT_NEAR(right->robot().getJoints().getPosition(joint), 0.5, 0.02);
+    EXPECT_NEAR(
+        left->robot().getJoints().getPosition(joint), left_before, 1e-3);
     EXPECT_NEAR(left->getTime().value(),
                 right->getTime().value(),
                 1e-12);

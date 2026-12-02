@@ -32,7 +32,7 @@ namespace robotik
 /// Moves the joints of a group (all joints by default) to their home.
 ///
 /// The home of a joint is set by the world file (@c home:) or by
-/// @ref JointSet::home.
+/// @ref JointSet::getHome.
 ///
 /// @code
 /// scheduler.add<robotik::HomeSkill>(
@@ -47,7 +47,7 @@ public:
     /// @param p_group @ref JointGroup name; empty for every joint.
     /// @param p_tolerance Largest error (rad or m) to call a joint reached.
     /// @param p_speed Largest joint speed (rad/s or m/s) to call it reached
-    ///   (see @ref JointSet::reached).
+    ///   (see @ref JointSet::hasReached).
     // -------------------------------------------------------------------------
     explicit HomeSkill(std::string p_group = {},
                        double p_tolerance = 1e-2,
@@ -93,7 +93,7 @@ public:
     /// @param p_target Target position (rad or m).
     /// @param p_tolerance Largest error to call the target reached.
     /// @param p_speed Largest joint speed (rad/s or m/s) to call it reached
-    ///   (see @ref JointSet::reached).
+    ///   (see @ref JointSet::hasReached).
     // -------------------------------------------------------------------------
     MoveJointSkill(std::string p_joint,
                    double p_target,
@@ -151,7 +151,7 @@ public:
     ///   fails the skill with the code @c wrong_unit.
     /// @param p_tolerance Largest error to call a joint reached.
     /// @param p_speed Largest joint speed (rad/s or m/s) to call it reached
-    ///   (see @ref JointSet::reached).
+    ///   (see @ref JointSet::hasReached).
     // -------------------------------------------------------------------------
     explicit MoveJointsSkill(JointPosture p_targets,
                              double p_tolerance = 1e-2,
@@ -203,7 +203,7 @@ public:
     /// @param p_target Pose of the frame in the robot base frame.
     /// @param p_tolerance Largest joint error to call the pose reached.
     /// @param p_speed Largest joint speed (rad/s or m/s) to call it reached
-    ///   (see @ref JointSet::reached).
+    ///   (see @ref JointSet::hasReached).
     // -------------------------------------------------------------------------
     explicit MoveTCPSkill(std::string p_frame = {},
                           Pose const& p_target = {},
@@ -218,7 +218,7 @@ public:
 
     // -------------------------------------------------------------------------
     /// Sets the largest joint speed to call the pose reached (see
-    /// @ref JointSet::reached). Infinity passes through a waypoint of a
+    /// @ref JointSet::hasReached). Infinity passes through a waypoint of a
     /// path without stopping; the last waypoint keeps @ref SETTLED_SPEED.
     /// @param p_speed Speed in rad/s or m/s.
     // -------------------------------------------------------------------------

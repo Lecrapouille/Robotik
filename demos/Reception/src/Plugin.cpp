@@ -54,7 +54,7 @@ public:
         // there is none and the scenario asks for the truth instead).
         robotik::AssetResolver const& assets = p_mission.cell().getDesc().assets;
         auto model = [&assets](char const* p_key)
-        { return robotik::require(assets.model(std::string("robotik.reception.") + p_key)); };
+        { return robotik::require(assets.resolveModel(std::string("robotik.reception.") + p_key)); };
         robotik::PerceptionPipeline& eyes = p_mission.perception();
         eyes.add<reception::YoloxPersons>(model("person_detector"),
                                           reception::YoloxPersons::Settings{});

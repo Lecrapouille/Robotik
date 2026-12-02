@@ -61,11 +61,11 @@ static bool servo(robotik::RobotContext& p_context,
         return false;
     }
     robotik::JointGroup const* arm =
-        robot.getActuators().first<robotik::JointGroup>();
+        robot.getActuators().findFirst<robotik::JointGroup>();
     robotik::JointSet& joints = robot.getJoints();
-    for (robotik::JointId id = 0; id < joints.size(); ++id)
+    for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
     {
-        if (arm == nullptr || arm->contains(id))
+        if (arm == nullptr || arm->hasJoint(id))
         {
             joints.moveTo(id, (*solution)[id]);
         }
@@ -196,8 +196,8 @@ Status TraceSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     }
     robotik::Pose const carrier = holder->requireWorldPose(holder->getTool());
     auto const* sensor =
-        p_context.robot.getSensors().first<robotik::ForceTorqueSensor>();
-    if (sensor == nullptr || !sensor->reading().valid)
+        p_context.robot.getSensors().findFirst<robotik::ForceTorqueSensor>();
+    if (sensor == nullptr || !sensor->getReading().valid)
     {
         return sensor == nullptr
                    ? fail("no_force_sensor", "no force sensor on the robot")
@@ -222,7 +222,7 @@ Status TraceSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 
     // Force of the contact along the tool, pushing it back (N): the tool
     // points down, the tray pushes it up.
-    double const felt = (sensor->reading().wrench.force - m_tare).z;
+    double const felt = (sensor->getReading().wrench.force - m_tare).z;
 
     // Where the tool goes now: over the path, or on it and pressing.
     double const dt = p_dt.value();
@@ -238,7 +238,7 @@ Status TraceSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
             if ((tool - above).norm() < APPROACH_TOLERANCE)
             {
                 // Nothing touches yet: what the sensor reads is the tool.
-                m_tare = sensor->reading().wrench.force;
+                m_tare = sensor->getReading().wrench.force;
                 m_phase = Phase::Descend;
             }
             break;

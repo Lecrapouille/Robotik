@@ -64,8 +64,12 @@ struct RangeScannerDesc
 };
 
 // ****************************************************************************
-/// 2D lidar casting its beams through the backend
-/// (@ref RobotBackend::raycast) and against the scene objects of the world.
+/// A planar lidar: it measures the distance to the first obstacle along
+/// each beam of a fan, to see walls and obstacles around a mobile robot.
+///
+/// How: in simulation it casts each beam in the physics
+/// (@ref PhysicsWorld::raycast) and against the objects of the world, then
+/// adds the noise.
 ///
 /// @code
 /// auto& lidar = runtime.addSensor<robotik::RangeScanner>(
@@ -85,18 +89,19 @@ public:
     RangeScanner(std::string p_name, RangeScannerDesc p_config = {});
 
     // -------------------------------------------------------------------------
-    /// Marks the current scan invalid (the sensor resource failed).
+    /// Marks the current scan invalid: the resource of the sensor failed.
     // -------------------------------------------------------------------------
     void invalidate() override
     {
-        m_scans.current().valid = false;
+        m_scans.getCurrent().valid = false;
     }
 
     // -------------------------------------------------------------------------
-    /// Restarts the noise generator.
-    /// @param p_seed Same seed, same noise.
+    /// Restarts the noise generator (a new run): the same seed gives the
+    /// same noise.
+    /// @param p_seed Seed of the noise.
     // -------------------------------------------------------------------------
-    void seed(Seed p_seed)
+    void setSeed(Seed p_seed)
     {
         m_random = Random(p_seed);
     }
@@ -106,13 +111,14 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] RangeScanReading const& getReading() const
     {
-        return m_scans.current();
+        return m_scans.getCurrent();
     }
 
     // -------------------------------------------------------------------------
-    /// @return The configuration given at construction.
+    /// @return The configuration given at construction (mount, rate,
+    ///   latency, noise).
     // -------------------------------------------------------------------------
-    [[nodiscard]] RangeScannerDesc const& config() const
+    [[nodiscard]] RangeScannerDesc const& getConfig() const
     {
         return m_config;
     }

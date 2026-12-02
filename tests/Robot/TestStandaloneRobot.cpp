@@ -38,7 +38,7 @@ TEST(StandaloneRobot, MovesAJointInAFewLines)
     {
         arm.runtime().step(robotik::Seconds(0.01));
     }
-    EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
+    EXPECT_NEAR(joints.getPosition(joint).value(), 0.3, 0.02);
 }
 
 // ----------------------------------------------------------------------------
@@ -149,7 +149,7 @@ TEST(StandaloneRobot, AToolIsMountedTheSameWayInEveryPart)
         { .tool = { .urdf = assetFile("robotik.tools.gripper") } });
     ASSERT_TRUE(arm) << arm.error();
     robotik::Robot const& robot = arm.value().robot();
-    EXPECT_EQ(robot.getJoints().size(), 8U);
+    EXPECT_EQ(robot.getJoints().countJoints(), 8U);
     EXPECT_EQ(robot.getTool(), "tcp");
     EXPECT_NE(arm.value().runtime().getPhysics(), nullptr);
     arm.value().runtime().step(0.01_s);

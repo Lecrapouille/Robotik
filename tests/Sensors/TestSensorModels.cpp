@@ -22,7 +22,7 @@ TEST(NoiseModel, IdealChannelDrawsNothing)
     robotik::Random used(robotik::Seed{ 3 });
     robotik::Random untouched(robotik::Seed{ 3 });
     robotik::NoiseModel const ideal;
-    EXPECT_TRUE(robotik::ideal(ideal));
+    EXPECT_TRUE(robotik::isIdeal(ideal));
     EXPECT_DOUBLE_EQ(applyNoise(ideal, 1.25, used), 1.25);
     // The stream was not consumed: both generators still agree.
     EXPECT_DOUBLE_EQ(used.uniform(), untouched.uniform());
@@ -53,16 +53,16 @@ TEST(NoiseModel, BiasResolutionAndSaturation)
 TEST(LatencyBuffer, DeliversAfterTheLatencyWithTheCaptureStamp)
 {
     robotik::LatencyBuffer<robotik::ImuReading> buffer;
-    buffer.latency(robotik::Seconds(0.05));
+    buffer.setLatency(robotik::Seconds(0.05));
     robotik::ImuReading reading;
     reading.stamp = robotik::Seconds(0.01);
     reading.valid = true;
     buffer.push(reading.stamp, reading);
     EXPECT_FALSE(buffer.advance(robotik::Seconds(0.05)));
-    EXPECT_FALSE(buffer.current().valid);
+    EXPECT_FALSE(buffer.getCurrent().valid);
     EXPECT_TRUE(buffer.advance(robotik::Seconds(0.06)));
-    EXPECT_TRUE(buffer.current().valid);
-    EXPECT_DOUBLE_EQ(buffer.current().stamp.value(), 0.01);
+    EXPECT_TRUE(buffer.getCurrent().valid);
+    EXPECT_DOUBLE_EQ(buffer.getCurrent().stamp.value(), 0.01);
 }
 
 TEST(Imu, ReadingHasAHeaderALatencyAndGoesInvalidOnFailure)
@@ -78,19 +78,20 @@ TEST(Imu, ReadingHasAHeaderALatencyAndGoesInvalidOnFailure)
 
     robot.step(robotik::Seconds(0.01));
     robot.step(robotik::Seconds(0.01));
-    EXPECT_FALSE(imu.reading().valid) << "nothing delivered within the latency";
+    EXPECT_FALSE(imu.getReading().valid)
+        << "nothing delivered within the latency";
     robot.step(robotik::Seconds(0.01));
     robot.step(robotik::Seconds(0.01));
-    ASSERT_TRUE(imu.reading().valid);
-    EXPECT_EQ(imu.reading().frame, "imu");
-    EXPECT_EQ(imu.reading().sequence, 1U);
-    EXPECT_DOUBLE_EQ(imu.reading().stamp.value(), 0.01);
+    ASSERT_TRUE(imu.getReading().valid);
+    EXPECT_EQ(imu.getReading().frame, "imu");
+    EXPECT_EQ(imu.getReading().sequence, 1U);
+    EXPECT_DOUBLE_EQ(imu.getReading().stamp.value(), 0.01);
     // At rest the accelerometer reads the reaction to gravity, upward.
-    EXPECT_NEAR(imu.reading().acceleration.z, 9.80665, 1e-6);
+    EXPECT_NEAR(imu.getReading().acceleration.z, 9.80665, 1e-6);
 
     robot.getResources().fail("imu");
     robot.step(robotik::Seconds(0.01));
-    EXPECT_FALSE(imu.reading().valid);
+    EXPECT_FALSE(imu.getReading().valid);
 }
 
 TEST(World, EverySensorTypeIsDeclaredInYaml)

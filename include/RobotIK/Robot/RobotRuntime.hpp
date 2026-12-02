@@ -20,7 +20,7 @@
 /// @par Contract
 /// - Promises: a skill cannot reach what this class holds: the
 ///   @ref robotik::Robot does not store it, and @c make @c check-layers
-///   compiles @c Task/Skills and @c Task/Planning without this header.
+///   compiles @c Autonomy/ without this header.
 /// - Expects: one @ref robotik::RobotRuntime::step per control period.
 /// - Errors: an unknown joint name throws @c std::invalid_argument; a URDF
 ///   that cannot be read throws @c std::runtime_error (use
@@ -166,7 +166,8 @@ public:
     // -------------------------------------------------------------------------
     /// Second part of @ref step: the backend moves the joints, then the
     /// clock of the robot takes the time of the backend (a real robot has
-    /// its own clock), or adds @p p_dt when the backend has none.
+    /// its own clock), or adds @p_dt when the backend has none.
+    /// @param p_dt Duration of the step.
     // -------------------------------------------------------------------------
     void advance(Seconds p_dt);
 
@@ -229,7 +230,8 @@ public:
     /// @param p_joint Joint that turns (@c Revolute) or slides
     ///   (@c Prismatic): the unit of the values follows.
     /// @param p_position Measured position (@c Radians or @c Length).
-    /// @param p_velocity Measured speed (rad/s or m/s).
+    /// @param p_velocity Measured speed (@c AngularVelocity or
+    ///   @c LinearVelocity).
     // -------------------------------------------------------------------------
     template <class Position>
     void measureJoint(JointHandle<Position> p_joint,
@@ -307,11 +309,13 @@ public:
     // -------------------------------------------------------------------------
     /// Same as @ref getTrueWorldPose, found by name each time: slower, for
     /// code that runs once. An empty name gives the base itself.
+    /// @param p_frame Link name; empty for the base.
     /// @throws std::invalid_argument if the frame is unknown.
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose requireTrueWorldPose(std::string const& p_frame) const;
 
     // -------------------------------------------------------------------------
+    /// @param p_name Link name.
     /// @return The drawn entity of a link, to hang something on it (a
     ///   marker, a camera); an empty handle when there is no such link.
     // -------------------------------------------------------------------------
@@ -329,6 +333,7 @@ public:
     // -------------------------------------------------------------------------
     /// Gives the robot its name in the world file ("left_arm"), so two
     /// copies of the same URDF are told apart (see @ref Robot::getId).
+    /// @param p_id Entity id of the world file.
     // -------------------------------------------------------------------------
     void setId(std::string p_id)
     {
@@ -339,6 +344,7 @@ public:
     /// Chooses who writes the base pose that the skills read: a copy of the
     /// truth (a mock, the default) or a localization algorithm of the
     /// plugin (see @ref LocalizationFidelity).
+    /// @param p_localization Truth (a mock) or plugin.
     // -------------------------------------------------------------------------
     void setLocalization(LocalizationFidelity p_localization)
     {
@@ -471,7 +477,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The drawn link entity that carries joint @p p_joint (empty
+    /// @return The drawn link entity that carries joint @p_joint (empty
     ///   when it has none).
     // -------------------------------------------------------------------------
     [[nodiscard]] compages::world::Entity getJointLink(JointId p_joint) const
@@ -508,8 +514,10 @@ private:
     // -------------------------------------------------------------------------
     void checkHealth();
 
+    // -------------------------------------------------------------------------
     /// After a backend call: applies the base the backend measured, if any
     /// (the localization decides what the skills read).
+    // -------------------------------------------------------------------------
     void takeMeasuredBase();
 
 private:

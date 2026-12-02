@@ -258,8 +258,8 @@ public:
 
     // -------------------------------------------------------------------------
     /// Truth: the entity a gripper holds. A skill only knows that the cup
-    /// holds something (@c VacuumGripper::holding) and what it says it took
-    /// (@c VacuumGripper::label).
+    /// holds something (@c VacuumGripper::isHolding) and what it says it took
+    /// (@c VacuumGripper::getLabel).
     /// @param p_gripper A gripper of a robot of the cell.
     /// @return The entity held, or an invalid id.
     // -------------------------------------------------------------------------

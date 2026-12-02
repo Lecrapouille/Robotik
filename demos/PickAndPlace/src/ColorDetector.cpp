@@ -63,12 +63,12 @@ void ColorDetector::detect(robotik::CameraFrame const& p_frame,
                            robotik::Detections& p_detections)
 {
     robotik::Image const& image = p_frame.rgb;
-    if (image.format() != robotik::PixelFormat::RGB8 || image.empty())
+    if (image.getFormat() != robotik::PixelFormat::RGB8 || image.isEmpty())
     {
         return;
     }
-    std::uint32_t const width = image.width();
-    std::uint32_t const height = image.height();
+    std::uint32_t const width = image.getWidth();
+    std::uint32_t const height = image.getHeight();
     std::uint32_t const count = width * height;
     m_mask.resize(count);
 
@@ -78,7 +78,7 @@ void ColorDetector::detect(robotik::CameraFrame const& p_frame,
         Hsv const want = hsv(target.color[0], target.color[1], target.color[2]);
         for (std::uint32_t y = 0; y < height; ++y)
         {
-            std::uint8_t const* pixel = image.row<std::uint8_t>(y);
+            std::uint8_t const* pixel = image.getRow<std::uint8_t>(y);
             std::uint8_t* mask = m_mask.data() + y * width;
             for (std::uint32_t x = 0; x < width; ++x, pixel += 3)
             {

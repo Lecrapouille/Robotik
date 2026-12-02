@@ -55,17 +55,19 @@ struct ForceTorqueDesc
 };
 
 // ****************************************************************************
-/// Wrench measured through the backend (@ref RobotBackend::wrench). A backend
-/// that cannot measure wrenches leaves the sensor without samples.
+/// A sensor of the push and the twist (the wrench) that a link receives
+/// from its parent link: to feel a contact, a gripper that touches a table,
+/// a foot that hits the ground.
 ///
-/// Useful to feel a contact: a gripper that touches a table, a foot that hits
-/// the ground.
+/// How: in simulation it reads the wrench from the physics
+/// (@ref PhysicsWorld::wrench), then adds the noise. Without a physics (on
+/// hardware, or a kinematic backend) the sensor takes no sample.
 ///
 /// @code
-/// auto& ft = runtime.addSensor<robotik::ForceTorqueSensor>("wrist_ft",
-/// config);
+/// auto& ft =
+///     runtime.addSensor<robotik::ForceTorqueSensor>("wrist_ft", config);
 /// // later, in a skill:
-/// if (ft.reading().valid && ft.reading().wrench.force.z > 5.0)
+/// if (ft.getReading().valid && ft.getReading().wrench.force.z > 5.0)
 ///     return robotik::Status::SUCCESS; // touched
 /// @endcode
 // ****************************************************************************
@@ -80,18 +82,19 @@ public:
     ForceTorqueSensor(std::string p_name, ForceTorqueDesc p_config);
 
     // -------------------------------------------------------------------------
-    /// Marks the current reading invalid (the sensor resource failed).
+    /// Marks the current reading invalid: the resource of the sensor failed.
     // -------------------------------------------------------------------------
     void invalidate() override
     {
-        m_readings.current().valid = false;
+        m_readings.getCurrent().valid = false;
     }
 
     // -------------------------------------------------------------------------
-    /// Restarts the noise generator.
-    /// @param p_seed Same seed, same noise.
+    /// Restarts the noise generator (a new run): the same seed gives the
+    /// same noise.
+    /// @param p_seed Seed of the noise.
     // -------------------------------------------------------------------------
-    void seed(Seed p_seed)
+    void setSeed(Seed p_seed)
     {
         m_random = Random(p_seed);
     }
@@ -100,15 +103,16 @@ public:
     /// @return Last delivered reading, in the frame of the measured link.
     ///   Check @c valid before use.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ForceTorqueReading const& reading() const
+    [[nodiscard]] ForceTorqueReading const& getReading() const
     {
-        return m_readings.current();
+        return m_readings.getCurrent();
     }
 
     // -------------------------------------------------------------------------
-    /// @return The configuration given at construction.
+    /// @return The configuration given at construction (mount, rate,
+    ///   latency, noise).
     // -------------------------------------------------------------------------
-    [[nodiscard]] ForceTorqueDesc const& config() const
+    [[nodiscard]] ForceTorqueDesc const& getConfig() const
     {
         return m_config;
     }

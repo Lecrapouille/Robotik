@@ -23,17 +23,17 @@ TEST(ResourceManager, ExclusiveLeaseBlocksOthers)
     robotik::ResourceLease lease =
         resources.acquire({ resources.require("arm") }, 1U);
     ASSERT_TRUE(lease);
-    EXPECT_EQ(resources.owner(arm), 1U);
+    EXPECT_EQ(resources.getOwner(arm), 1U);
 
     robotik::Conflict const conflict =
-        resources.conflict(std::vector{ resources.require("arm") });
+        resources.findConflict(std::vector{ resources.require("arm") });
     ASSERT_TRUE(conflict);
     EXPECT_EQ(conflict.resource, arm);
     EXPECT_EQ(conflict.owner, 1U);
     EXPECT_FALSE(resources.acquire({ resources.require("arm") }, 2U));
 
     lease.release();
-    EXPECT_EQ(resources.owner(arm), robotik::NO_OWNER);
+    EXPECT_EQ(resources.getOwner(arm), robotik::NO_OWNER);
     EXPECT_TRUE(resources.acquire({ resources.require("arm") }, 2U));
 }
 
@@ -47,13 +47,13 @@ TEST(ResourceManager, SharedLeasesCoexist)
         resources.acquire({ resources.require("camera", Access::Shared) }, 2U);
     EXPECT_TRUE(a);
     EXPECT_TRUE(b);
-    EXPECT_EQ(resources.users(camera), 2U);
+    EXPECT_EQ(resources.countUsers(camera), 2U);
     EXPECT_FALSE(resources.acquire({ resources.require("camera") }, 3U));
     {
         robotik::ResourceLease moved = std::move(a);
         EXPECT_FALSE(a);
     }
-    EXPECT_EQ(resources.users(camera), 1U);
+    EXPECT_EQ(resources.countUsers(camera), 1U);
 }
 
 TEST(ResourceManager, InvalidIdIsAConflict)
@@ -64,12 +64,12 @@ TEST(ResourceManager, InvalidIdIsAConflict)
          { robotik::NO_RESOURCE, static_cast<robotik::ResourceId>(arm + 1U) })
     {
         std::vector<robotik::ResourceRequirement> const needs{ { id } };
-        robotik::Conflict const conflict = resources.conflict(needs);
+        robotik::Conflict const conflict = resources.findConflict(needs);
         EXPECT_TRUE(conflict);
         EXPECT_TRUE(conflict.invalid);
         EXPECT_FALSE(resources.acquire(needs, 1U));
     }
-    EXPECT_EQ(resources.owner(arm), robotik::NO_OWNER);
+    EXPECT_EQ(resources.getOwner(arm), robotik::NO_OWNER);
 }
 
 TEST(ResourceManager, DuplicatedRequirementIsMerged)
@@ -89,12 +89,12 @@ TEST(ResourceManager, DuplicatedRequirementIsMerged)
 
     robotik::ResourceLease lease = resources.acquire(needs, 1U);
     ASSERT_TRUE(lease);
-    EXPECT_EQ(lease.resources().size(), 2U);
-    EXPECT_EQ(resources.owner(camera), 1U);
-    EXPECT_EQ(resources.users(camera), 0U);
+    EXPECT_EQ(lease.getResources().size(), 2U);
+    EXPECT_EQ(resources.getOwner(camera), 1U);
+    EXPECT_EQ(resources.countUsers(camera), 0U);
     lease.release();
-    EXPECT_EQ(resources.owner(camera), robotik::NO_OWNER);
-    EXPECT_EQ(resources.owner(arm), robotik::NO_OWNER);
+    EXPECT_EQ(resources.getOwner(camera), robotik::NO_OWNER);
+    EXPECT_EQ(resources.getOwner(arm), robotik::NO_OWNER);
 }
 
 TEST(ResourceManager, FailedResourceIsUnavailable)
@@ -102,13 +102,13 @@ TEST(ResourceManager, FailedResourceIsUnavailable)
     ResourceManager resources;
     resources.add("gripper");
     resources.fail("gripper");
-    EXPECT_FALSE(resources.available("gripper"));
+    EXPECT_FALSE(resources.isAvailable("gripper"));
     robotik::Conflict const conflict =
-        resources.conflict(std::vector{ resources.require("gripper") });
+        resources.findConflict(std::vector{ resources.require("gripper") });
     EXPECT_TRUE(conflict.unavailable);
     EXPECT_FALSE(resources.acquire({ resources.require("gripper") }));
     resources.restoreAll();
-    EXPECT_TRUE(resources.available("gripper"));
+    EXPECT_TRUE(resources.isAvailable("gripper"));
     EXPECT_THROW((void)resources.require("unknown"), std::invalid_argument);
 }
 
@@ -128,8 +128,8 @@ TEST(FaultInjector, ScheduledAndRandomFaultsAreReplayable)
         for (int i = 1; i <= 300; ++i)
         {
             faults.update(resources, robotik::Seconds(i * 0.01), dt);
-            history.push_back((resources.available("camera") ? 1 : 0) +
-                              (resources.available("gripper") ? 2 : 0));
+            history.push_back((resources.isAvailable("camera") ? 1 : 0) +
+                              (resources.isAvailable("gripper") ? 2 : 0));
         }
         return history;
     };

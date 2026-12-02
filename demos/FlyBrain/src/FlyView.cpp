@@ -41,8 +41,9 @@ public:
     // ------------------------------------------------------------------------
     /// Loads the URDF into the window scene.
     // ------------------------------------------------------------------------
-    compages::world::Entity robot(compages::world::World& /*p_world*/,
-                                  std::filesystem::path const& p_urdf) override
+    compages::world::Entity
+    loadRobot(compages::world::World& /*p_world*/,
+              std::filesystem::path const& p_urdf) override
     {
         auto loaded = m_scene.loadFile(p_urdf);
         if (!loaded)

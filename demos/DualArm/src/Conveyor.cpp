@@ -48,7 +48,8 @@ void Conveyor::reset()
 
 void Conveyor::simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
 {
-    if (!m_running || m_jammed || !p_cell.robot().getResources().available(RESOURCE))
+    if (!m_running || m_jammed ||
+        !p_cell.robot().getResources().isAvailable(RESOURCE))
     {
         return;
     }

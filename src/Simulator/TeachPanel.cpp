@@ -230,17 +230,17 @@ static void triggerTool(App& p_app, robotik::Robot& p_robot)
     if (mounted == "vacuum")
     {
         robotik::VacuumGripper* gripper =
-            p_robot.getActuators().first<robotik::VacuumGripper>();
+            p_robot.getActuators().findFirst<robotik::VacuumGripper>();
         if (gripper == nullptr)
         {
             ImGui::TextDisabled("Trigger: no suction cup");
             return;
         }
-        bool on = gripper->suction();
+        bool on = gripper->isSuctionOn();
         if (ImGui::Checkbox("Trigger", &on))
         {
             takeArm(p_app);
-            gripper->suction(on);
+            gripper->setSuction(on);
         }
         return;
     }
@@ -248,20 +248,20 @@ static void triggerTool(App& p_app, robotik::Robot& p_robot)
     {
         bool closed = true;
         bool any = false;
-        for (robotik::JointId id = 0; id < joints.size(); ++id)
+        for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
         {
             if (!joints.isPrismatic(id))
             {
                 continue;
             }
             any = true;
-            auto const limits = joints.limits(joints.requirePrismatic(id));
+            auto const limits = joints.getLimits(joints.requirePrismatic(id));
             double const mid =
                 0.5 * (limits.lower.value() + limits.upper.value());
             double const commanded =
-                joints.mode(id) == robotik::JointMode::Position
-                    ? joints.target(id)
-                    : joints.position(id);
+                joints.getMode(id) == robotik::JointMode::Position
+                    ? joints.getTarget(id)
+                    : joints.getPosition(id);
             closed = closed && commanded <= mid;
         }
         if (!any)
@@ -271,13 +271,14 @@ static void triggerTool(App& p_app, robotik::Robot& p_robot)
         if (ImGui::Checkbox("Trigger", &closed))
         {
             takeArm(p_app);
-            for (robotik::JointId id = 0; id < joints.size(); ++id)
+            for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
             {
                 if (!joints.isPrismatic(id))
                 {
                     continue;
                 }
-                auto const limits = joints.limits(joints.requirePrismatic(id));
+                auto const limits =
+                    joints.getLimits(joints.requirePrismatic(id));
                 joints.moveTo(
                     id, closed ? limits.lower.value() : limits.upper.value());
             }
@@ -299,8 +300,9 @@ static void triggerTool(App& p_app, robotik::Robot& p_robot)
             ImGui::TextDisabled("Trigger: no spindle");
             return;
         }
-        bool spinning = joints.mode(spindle) == robotik::JointMode::Velocity &&
-                        std::abs(joints.target(spindle)) > 1e-3;
+        bool spinning =
+            joints.getMode(spindle) == robotik::JointMode::Velocity &&
+            std::abs(joints.getTarget(spindle)) > 1e-3;
         if (ImGui::Checkbox("Trigger", &spinning))
         {
             takeArm(p_app);
@@ -310,7 +312,7 @@ static void triggerTool(App& p_app, robotik::Robot& p_robot)
             }
             else
             {
-                double speed = joints.limits(joints.requireRevolute(spindle))
+                double speed = joints.getLimits(joints.requireRevolute(spindle))
                                    .velocity.value();
                 if (!(speed > 0.0))
                 {
@@ -390,7 +392,7 @@ static void frameChoice(App& p_app)
         pendant.setFrame({});
     }
     ImGui::Separator();
-    for (std::string const& link : robot.getKinematics().linkFrames())
+    for (std::string const& link : robot.getKinematics().getLinkFrames())
     {
         // The base and the links fixed to it: no joint moves them.
         if (link == robot.getTool() ||

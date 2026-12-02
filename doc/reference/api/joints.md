@@ -14,20 +14,21 @@ robotik::Prismatic const k = joints.requirePrismatic("rail");  // typed handle, 
 
 | Method | Does |
 |--------|------|
-| `size()` | Number of joints; ids are `0 … size()-1` |
-| `find(name)` / `require(name)` | Id, or `NO_JOINT` / throws |
-| `requireRevolute(name or id)`, `requirePrismatic(name or id)` | Typed handle; throws if absent or of the other kind |
-| `type(id)`, `isPrismatic(id)` | Kind of joint (`JointType`: `Revolute`, `Continuous`, `Prismatic`) |
-| `limits(handle)` | `lower`, `upper`, `velocity`, `effort`; `bounded(limits)` |
-| `position(j)`, `velocity(j)`, `effort(j)` | Measured state |
-| `home(j)` | Home position (written by `RobotRuntime::hold`) |
 | `moveTo(j, position)` | **Position command** (a target; the controller moves toward it) |
+| `hasReached(j, tolerance)` | In position mode and close to the target |
 | `spin(j, velocity)` | Velocity command |
 | `push(j, effort)` | Effort (torque or force) command |
-| `reached(j, tolerance)` | In position mode and close to the target |
 | `hold(j)`, `hold()` | Stay where you are |
 | `release(j)` | Stop commanding (no effort) |
-| `target(id)`, `mode(id)` | Current command |
+| `requireRevolute(name or id)`, `requirePrismatic(name or id)` | Typed handle; throws if absent or of the other kind |
+| `find(name)` / `require(name)` | Id, or `NO_JOINT` / throws |
+| `getPosition(j)`, `getVelocity(j)`, `getEffort(j)` | Measured state |
+| `getHome(j)` | Home position (written by `RobotRuntime::hold`) |
+| `getLimits(handle)` | `lower`, `upper`, `velocity`, `effort`; `isBounded(limits)` |
+| `getName(id)`, `getType(id)`, `isPrismatic(id)` | Name and kind of joint (`JointType`: `Revolute`, `Continuous`, `Prismatic`) |
+| `getTarget(id)`, `getMode(id)` | Current command |
+| `getGains(id)` | Tuning of the loop of the joint, writable |
+| `countJoints()` | Number of joints; ids are `0 … countJoints()-1` |
 
 A skill writes commands only. The measures are written by the runtime (`RobotRuntime::measureJoint`).
 
