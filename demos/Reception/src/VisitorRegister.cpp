@@ -13,6 +13,7 @@
 namespace reception
 {
 
+// -----------------------------------------------------------------------------
 /// Refuses empty or non-text fields instead of treating them as defaults.
 static robotik::Result<std::string> readText(robotik::ConfigNode const& p_node,
                                              std::string_view p_key)
@@ -26,6 +27,7 @@ static robotik::Result<std::string> readText(robotik::ConfigNode const& p_node,
     return field.scalar();
 }
 
+// -----------------------------------------------------------------------------
 robotik::Result<void>
 VisitorRegister::configure(robotik::ConfigNode const& p_node)
 {
@@ -86,6 +88,7 @@ VisitorRegister::configure(robotik::ConfigNode const& p_node)
     return robotik::success();
 }
 
+// -----------------------------------------------------------------------------
 VisitorRegister::Reply VisitorRegister::checkIn(std::string_view p_text,
                                                 robotik::Seconds p_now)
 {
@@ -118,11 +121,13 @@ VisitorRegister::Reply VisitorRegister::checkIn(std::string_view p_text,
              *match };
 }
 
+// -----------------------------------------------------------------------------
 void VisitorRegister::reset()
 {
     m_arrivals.clear();
 }
 
+// -----------------------------------------------------------------------------
 std::size_t VisitorRegister::countArrivals() const
 {
     return m_arrivals.size();

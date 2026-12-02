@@ -18,6 +18,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// Copies a YAML node into the config tree the scenario keeps.
 static ConfigNode copy(bt::YamlNode const& p_node)
 {
@@ -50,6 +51,7 @@ static ConfigNode copy(bt::YamlNode const& p_node)
     return ConfigNode(std::move(text));
 }
 
+// -----------------------------------------------------------------------------
 /// Empty node returned when a queried key is missing.
 static ConfigNode const& nullNode()
 {
@@ -57,6 +59,7 @@ static ConfigNode const& nullNode()
     return empty;
 }
 
+// -----------------------------------------------------------------------------
 /// Parses a sequence index, or nothing when the text is not one.
 static std::optional<std::size_t> index(std::string_view p_text)
 {
@@ -70,6 +73,7 @@ static std::optional<std::size_t> index(std::string_view p_text)
     return value;
 }
 
+// -----------------------------------------------------------------------------
 Result<ConfigNode> ConfigNode::load(std::filesystem::path const& p_path)
 {
     auto parsed = bt::YamlDocument::parseFile(p_path.string());
@@ -80,6 +84,7 @@ Result<ConfigNode> ConfigNode::load(std::filesystem::path const& p_path)
     return copy(parsed.getValue().root());
 }
 
+// -----------------------------------------------------------------------------
 Result<ConfigNode> ConfigNode::parse(std::string const& p_text)
 {
     auto parsed = bt::YamlDocument::parseText(p_text);
@@ -90,11 +95,13 @@ Result<ConfigNode> ConfigNode::parse(std::string const& p_text)
     return copy(parsed.getValue().root());
 }
 
+// -----------------------------------------------------------------------------
 bool ConfigNode::has(std::string_view p_key) const
 {
     return !at(p_key).isNull();
 }
 
+// -----------------------------------------------------------------------------
 ConfigNode const& ConfigNode::at(std::string_view p_key) const
 {
     for (auto const& [key, value] : m_entries)
@@ -107,6 +114,7 @@ ConfigNode const& ConfigNode::at(std::string_view p_key) const
     return nullNode();
 }
 
+// -----------------------------------------------------------------------------
 Result<void>
 ConfigNode::checkKeys(std::initializer_list<std::string_view> p_keys,
                       std::string_view p_where) const
@@ -139,6 +147,7 @@ ConfigNode::checkKeys(std::initializer_list<std::string_view> p_keys,
     return success();
 }
 
+// -----------------------------------------------------------------------------
 ConfigNode const& ConfigNode::item(std::string_view p_id) const
 {
     for (ConfigNode const& item : m_items)
@@ -156,6 +165,7 @@ ConfigNode const& ConfigNode::item(std::string_view p_id) const
     return nullNode();
 }
 
+// -----------------------------------------------------------------------------
 std::string ConfigNode::text(std::string_view p_key,
                              std::string_view p_default) const
 {
@@ -163,6 +173,7 @@ std::string ConfigNode::text(std::string_view p_key,
     return value.isScalar() ? value.scalar() : std::string(p_default);
 }
 
+// -----------------------------------------------------------------------------
 std::optional<double> ConfigNode::asNumber() const
 {
     if (!isScalar())
@@ -182,6 +193,7 @@ std::optional<double> ConfigNode::asNumber() const
     return value;
 }
 
+// -----------------------------------------------------------------------------
 Result<double> ConfigNode::number(std::string_view p_key,
                                   double p_default) const
 {
@@ -199,6 +211,7 @@ Result<double> ConfigNode::number(std::string_view p_key,
     return *parsed;
 }
 
+// -----------------------------------------------------------------------------
 Result<std::uint32_t> ConfigNode::count(std::string_view p_key,
                                         std::uint32_t p_default) const
 {
@@ -218,6 +231,7 @@ Result<std::uint32_t> ConfigNode::count(std::string_view p_key,
     return static_cast<std::uint32_t>(*parsed);
 }
 
+// -----------------------------------------------------------------------------
 Result<bool> ConfigNode::flag(std::string_view p_key, bool p_default) const
 {
     ConfigNode const& value = at(p_key);
@@ -238,6 +252,7 @@ Result<bool> ConfigNode::flag(std::string_view p_key, bool p_default) const
                    "'");
 }
 
+// -----------------------------------------------------------------------------
 Result<Vector3> ConfigNode::vector3(std::string_view p_key,
                                     Vector3 p_default) const
 {
@@ -262,6 +277,7 @@ Result<Vector3> ConfigNode::vector3(std::string_view p_key,
     return Vector3{ *x, *y, *z };
 }
 
+// -----------------------------------------------------------------------------
 Result<std::array<double, 2>> ConfigNode::range(std::string_view p_key) const
 {
     ConfigNode const& value = at(p_key);
@@ -283,6 +299,7 @@ Result<std::array<double, 2>> ConfigNode::range(std::string_view p_key) const
     return std::array<double, 2>{ *low, *high };
 }
 
+// -----------------------------------------------------------------------------
 std::vector<std::string> ConfigNode::strings(std::string_view p_key) const
 {
     ConfigNode const& value = at(p_key);
@@ -301,6 +318,7 @@ std::vector<std::string> ConfigNode::strings(std::string_view p_key) const
     return result;
 }
 
+// -----------------------------------------------------------------------------
 Result<Pose> ConfigNode::pose(std::string_view p_key) const
 {
     ConfigNode const& value = at(p_key);
@@ -313,6 +331,7 @@ Result<Pose> ConfigNode::pose(std::string_view p_key) const
     return value.asPose();
 }
 
+// -----------------------------------------------------------------------------
 Result<Pose> ConfigNode::asPose() const
 {
     Pose pose{ Vector3::ZERO, Quaternion{} };
@@ -346,6 +365,7 @@ Result<Pose> ConfigNode::asPose() const
     return pose;
 }
 
+// -----------------------------------------------------------------------------
 ConfigNode* ConfigNode::child(std::string_view p_segment)
 {
     if (m_kind == Kind::Map || m_kind == Kind::Null)
@@ -378,6 +398,7 @@ ConfigNode* ConfigNode::child(std::string_view p_segment)
     return nullptr;
 }
 
+// -----------------------------------------------------------------------------
 Result<void> ConfigNode::set(std::string_view p_path, ConfigNode p_value)
 {
     ConfigNode* node = this;
@@ -400,12 +421,14 @@ Result<void> ConfigNode::set(std::string_view p_path, ConfigNode p_value)
     return success();
 }
 
+// -----------------------------------------------------------------------------
 void ConfigNode::push(ConfigNode p_value)
 {
     m_kind = Kind::Sequence;
     m_items.push_back(std::move(p_value));
 }
 
+// -----------------------------------------------------------------------------
 void ConfigNode::put(std::string p_key, ConfigNode p_value)
 {
     m_kind = Kind::Map;

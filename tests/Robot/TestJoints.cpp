@@ -12,7 +12,10 @@
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include <limits>
+#include <stdexcept>
+#include <vector>
 
+// -----------------------------------------------------------------------------
 /// A single revolute joint with the given speed ratio.
 static robotik::JointSet oneJoint(double p_speed_ratio)
 {
@@ -27,6 +30,7 @@ static robotik::JointSet oneJoint(double p_speed_ratio)
     return joints;
 }
 
+// -----------------------------------------------------------------------------
 TEST(Joints, PositionLoopSlewsTheReference)
 {
     // 2 rad/s x 0.5 x 1 ms: the reference moves 1 mrad toward the target.
@@ -35,6 +39,7 @@ TEST(Joints, PositionLoopSlewsTheReference)
     EXPECT_NEAR(joints.getEffort(0), 100.0 * 0.001, 1e-9);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Joints, InfiniteSpeedRatioAimsAtTheTargetAtOnce)
 {
     robotik::JointSet joints =
@@ -43,6 +48,54 @@ TEST(Joints, InfiniteSpeedRatioAimsAtTheTargetAtOnce)
     EXPECT_NEAR(joints.getEffort(0), 100.0, 1e-9);
 }
 
+// -----------------------------------------------------------------------------
+/// One joint that turns ("elbow") and one that slides ("finger").
+static robotik::JointSet turnAndSlide()
+{
+    robotik::JointSet joints;
+    (void)joints.add("elbow", robotik::RevoluteLimits{});
+    (void)joints.add("finger", robotik::PrismaticLimits{});
+    return joints;
+}
+
+// -----------------------------------------------------------------------------
+TEST(Joints, MoveToAListGivesEachJointItsTarget)
+{
+    robotik::JointSet joints = turnAndSlide();
+    std::vector<double> const q{ 0.5, 0.02 };
+    joints.moveTo(q);
+    EXPECT_EQ(joints.getMode(0), robotik::JointMode::Position);
+    EXPECT_DOUBLE_EQ(joints.getTarget(0), 0.5);
+    EXPECT_DOUBLE_EQ(joints.getTarget(1), 0.02);
+    std::vector<double> const short_list{ 0.5 };
+    EXPECT_THROW(joints.moveTo(short_list), std::invalid_argument);
+}
+
+// -----------------------------------------------------------------------------
+TEST(JointPosture, PostureOfNamesAnglesAndLengths)
+{
+    robotik::JointSet const joints = turnAndSlide();
+    std::vector<double> const q{ 0.5, 0.02 };
+    robotik::JointPosture const posture = robotik::postureOf(joints, q);
+    ASSERT_EQ(posture.angles.size(), 1U);
+    ASSERT_EQ(posture.lengths.size(), 1U);
+    EXPECT_DOUBLE_EQ(posture.angles.at("elbow").value(), 0.5);
+    EXPECT_DOUBLE_EQ(posture.lengths.at("finger").value(), 0.02);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Math, DistancesHaveAUnit)
+{
+    robotik::Vector3 const a(0.0, 0.0, 0.0);
+    robotik::Vector3 const b(3.0, 4.0, 12.0);
+    EXPECT_DOUBLE_EQ(robotik::distance(a, b).value(), 13.0);
+    EXPECT_DOUBLE_EQ(robotik::planarDistance(a, b).value(), 5.0);
+    robotik::Pose const from{ a, robotik::Quaternion{} };
+    robotik::Pose const to{ b, robotik::Quaternion{} };
+    EXPECT_DOUBLE_EQ(robotik::distance(from, to).value(), 13.0);
+}
+
+// -----------------------------------------------------------------------------
 TEST(Joints, ReachedNeedsTheJointToBeSlow)
 {
     // A joint passing through its target at speed has not arrived.
@@ -68,17 +121,22 @@ class OwnClock final: public robotik::RobotBackend
 {
 public:
 
+    // -----------------------------------------------------------------------------
     explicit OwnClock(double p_rate) : m_rate(p_rate) {}
+    // -----------------------------------------------------------------------------
     void attach(robotik::RobotIo& /*p_robot*/) override {}
+    // -----------------------------------------------------------------------------
     void reset(robotik::RobotIo& /*p_robot*/) override
     {
         m_time = 0.0;
     }
+    // -----------------------------------------------------------------------------
     void step(robotik::RobotIo& /*p_robot*/,
               robotik::Seconds p_dt) override
     {
         m_time += m_rate * p_dt.value();
     }
+    // -----------------------------------------------------------------------------
     [[nodiscard]] std::optional<robotik::Seconds> time() const override
     {
         return robotik::Seconds(m_time);
@@ -90,6 +148,7 @@ private:
     double m_time = 0.0;
 };
 
+// -----------------------------------------------------------------------------
 TEST(Clock, ComesFromTheBackend)
 {
     compages::world::World world;
@@ -101,6 +160,7 @@ TEST(Clock, ComesFromTheBackend)
     EXPECT_NEAR(robot.getTime().value(), 0.04, 1e-12);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Clock, CountsTheStepsWithoutABackendClock)
 {
     compages::world::World world;

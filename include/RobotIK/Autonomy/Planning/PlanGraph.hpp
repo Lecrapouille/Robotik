@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file PlanGraph.hpp
-/// Which steps of a plan must stay in order, and which may run at the same
-/// time (partial order).
+/// Finds which parts of a plan must run in order and which can run together.
+/// This is called a partial order.
 ///
 /// Each step has two events: its start (its skills begin; its precondition,
 /// or @c at @c start / @c over @c all condition, must hold) and its end (its

@@ -15,6 +15,7 @@
 #include "Compages/World/Controllers/Controls.hpp"
 #include "RobotIK/Common/Math.hpp"
 
+// -----------------------------------------------------------------------------
 /// Limits of the camera rig: from a few centimetres to a few metres for a
 /// robot cell, or what the package asks.
 static void tuneViewRig(compages::world::World& p_world,
@@ -37,6 +38,7 @@ static void tuneViewRig(compages::world::World& p_world,
 #define SIMULATOR_DT_S 0.01
 #define SIMULATOR_MAX_STEPS_PER_FRAME 8
 
+// -----------------------------------------------------------------------------
 static std::string readText(std::filesystem::path const& p_path)
 {
     std::ifstream file(p_path);
@@ -48,6 +50,7 @@ static std::string readText(std::filesystem::path const& p_path)
                        std::istreambuf_iterator<char>());
 }
 
+// -----------------------------------------------------------------------------
 void JointHistory::clear()
 {
     time.clear();
@@ -59,6 +62,7 @@ void JointHistory::clear()
     count = 0;
 }
 
+// -----------------------------------------------------------------------------
 std::size_t JointHistory::latest() const
 {
     if (count == 0)
@@ -68,6 +72,7 @@ std::size_t JointHistory::latest() const
     return (head + count - 1U) % CAPACITY;
 }
 
+// -----------------------------------------------------------------------------
 void JointHistory::record(robotik::Simulation const& p_simulation)
 {
     robotik::JointSet const& joints = p_simulation.cell().robot().getJoints();
@@ -114,6 +119,7 @@ void JointHistory::record(robotik::Simulation const& p_simulation)
     }
 }
 
+// -----------------------------------------------------------------------------
 static void report(robotik::Simulation const& p_simulation)
 {
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
@@ -151,6 +157,7 @@ static void report(robotik::Simulation const& p_simulation)
               << " s checks=" << passed << '/' << checks.size() << std::endl;
 }
 
+// -----------------------------------------------------------------------------
 App::~App()
 {
     // The members go in reverse order: the session, declared first, would
@@ -162,6 +169,7 @@ App::~App()
     plugins.release();
 }
 
+// -----------------------------------------------------------------------------
 void App::load(bool p_keep_tool)
 {
     error.clear();
@@ -299,9 +307,9 @@ void App::load(bool p_keep_tool)
     ui.focus_plugin_panel = true;
     history.record(*simulation);
 
-    // Compages world is Y-up. The robot stands on XZ after the URDF
-    // conversion; look at the table from above-front. A package may override
-    // it.
+    // Compages uses Y pointing up. After converting the robot model, the robot
+    // stands on the XZ plane. View the table from above and in front. A package
+    // can replace this camera setting.
     robotik::PluginPackage const* package =
         plugins.catalog().matchScenario(scenario_path).package;
     bool const has_view = package != nullptr && package->has_view;
@@ -351,6 +359,7 @@ void App::load(bool p_keep_tool)
     playing = false;
 }
 
+// -----------------------------------------------------------------------------
 void App::reset(std::uint64_t p_seed)
 {
     if (!simulation)
@@ -369,6 +378,7 @@ void App::reset(std::uint64_t p_seed)
     m_reported = false;
 }
 
+// -----------------------------------------------------------------------------
 void App::advance(robotik::Seconds p_elapsed)
 {
     if (!simulation)
@@ -393,6 +403,7 @@ void App::advance(robotik::Seconds p_elapsed)
     }
 }
 
+// -----------------------------------------------------------------------------
 void App::step(robotik::Seconds p_elapsed)
 {
     if (owns_clock)

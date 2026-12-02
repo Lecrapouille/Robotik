@@ -13,6 +13,7 @@
 
 #include "Compages/World/World.hpp"
 
+// -----------------------------------------------------------------------------
 /// A 6-axis arm without physics, with a vacuum cup on its tool frame.
 static robotik::StandaloneRobot armWithCup()
 {

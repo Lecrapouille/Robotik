@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Detection.hpp
-/// What a detector saw in one image (not yet world knowledge).
+/// Describes what an image reader found, before the robot adds it to its
+/// knowledge of the world.
 ///
 /// A detection lives in image space and, at best, in the camera frame. Turning
 /// it into robot or world coordinates is the job of @ref robotik::WorldModel or
@@ -38,8 +39,9 @@ inline constexpr char const* PERSON_LABEL = "person";
 // ****************************************************************************
 /// One observation in an image.
 ///
-/// A color detector fills the label, the box and the center; a depth camera
-/// adds @ref position; a fiducial detector adds @ref id and @ref pose.
+/// A colour detector gives the label, image box and centre. A depth camera adds
+/// @ref position. A detector of printed reference markers adds @ref id and @ref
+/// pose.
 ///
 /// @code
 /// robotik::Detection seen;
@@ -53,7 +55,8 @@ struct Detection
 {
     /// Class or object name (e.g. "red_cube", "tag36h11").
     std::string label;
-    /// Instance id when the detector knows it (fiducial id), else -1.
+    /// Id of the detected instance or reference marker when known; otherwise
+    /// -1.
     int id = -1;
     /// Detector confidence in [0, 1].
     float confidence = 0.0F;
@@ -63,7 +66,8 @@ struct Detection
     std::array<float, 2> center{ 0.0F, 0.0F };
     /// 3D point in the optical frame (m), e.g. from depth.
     std::optional<Vector3> position;
-    /// Full pose in the optical frame (m), e.g. from a fiducial.
+    /// Position and direction relative to the camera, for example from a
+    /// printed reference marker.
     std::optional<Pose> pose;
 };
 

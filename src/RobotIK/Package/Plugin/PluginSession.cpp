@@ -19,6 +19,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// Copies a name into a fixed C buffer and terminates it.
 static void
 copyName(char* p_dest, std::size_t p_capacity, std::string_view p_value)
@@ -47,12 +48,14 @@ bool PluginSession::active() const
            m_manager->state() == PluginState::Stopped;
 }
 
+// -----------------------------------------------------------------------------
 PluginSession::~PluginSession()
 {
     detach();
     unload();
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::scan(std::filesystem::path const& p_extra)
 {
     m_catalog.scan(p_extra);
@@ -66,6 +69,7 @@ void PluginSession::scan(std::filesystem::path const& p_extra)
     }
 }
 
+// -----------------------------------------------------------------------------
 bool PluginSession::dependenciesMet(PluginPackage const& p_package)
 {
     for (PackRequirement const& pack : p_package.packs)
@@ -89,6 +93,7 @@ bool PluginSession::dependenciesMet(PluginPackage const& p_package)
     return true;
 }
 
+// -----------------------------------------------------------------------------
 std::string const& PluginSession::error() const
 {
     if (!m_manager->error().empty())
@@ -102,11 +107,13 @@ std::string const& PluginSession::error() const
     return m_fallback;
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::fallback(std::string p_text) const
 {
     m_fallback = std::move(p_text);
 }
 
+// -----------------------------------------------------------------------------
 PluginPrepare PluginSession::prepare(std::filesystem::path const& p_scenario)
 {
     m_fallback.clear();
@@ -206,6 +213,7 @@ PluginPrepare PluginSession::prepare(std::filesystem::path const& p_scenario)
     return PluginPrepare::Ready;
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::attach(Simulation* p_simulation)
 {
     m_simulation = p_simulation;
@@ -237,6 +245,7 @@ void PluginSession::attach(Simulation* p_simulation)
         });
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::detach()
 {
     m_check_link = {};
@@ -247,6 +256,7 @@ void PluginSession::detach()
     m_host.detach();
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginSession::start()
 {
     m_checks.clear();
@@ -258,6 +268,7 @@ RobotIKPluginStatus PluginSession::start()
     return status;
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::setPaused(bool p_paused)
 {
     if (p_paused && m_manager->state() == PluginState::Running)
@@ -270,6 +281,7 @@ void PluginSession::setPaused(bool p_paused)
     }
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::afterStep(Seconds p_dt)
 {
     if (m_manager->state() == PluginState::Running)
@@ -279,6 +291,7 @@ void PluginSession::afterStep(Seconds p_dt)
     emitRuntimeEvents();
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::publishKey(std::int32_t p_code)
 {
     RobotIKEvent event{};
@@ -288,6 +301,7 @@ void PluginSession::publishKey(std::int32_t p_code)
     publish(event);
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::publish(RobotIKEvent const& p_event)
 {
     if (!m_host.subscribed(p_event.kind))
@@ -303,6 +317,7 @@ void PluginSession::publish(RobotIKEvent const& p_event)
     m_manager->onEvent(p_event);
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::publishKind(RobotIKEventKind p_kind,
                                 std::string_view p_name,
                                 std::int32_t p_flag)
@@ -315,6 +330,7 @@ void PluginSession::publishKind(RobotIKEventKind p_kind,
     publish(event);
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::emitRuntimeEvents()
 {
     if (m_simulation == nullptr)
@@ -362,6 +378,7 @@ void PluginSession::emitRuntimeEvents()
     m_pending_skills.clear();
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::stop()
 {
     if (m_manager->state() == PluginState::Running ||
@@ -372,6 +389,7 @@ void PluginSession::stop()
     }
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::release()
 {
     detach();
@@ -388,6 +406,7 @@ void PluginSession::release()
     m_checks.clear();
 }
 
+// -----------------------------------------------------------------------------
 void PluginSession::unload()
 {
     release();

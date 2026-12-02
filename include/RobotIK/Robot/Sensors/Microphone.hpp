@@ -6,15 +6,15 @@
 // See LICENSING.md for details.
 
 /// @file Microphone.hpp
-/// What the robot hears: the sentences said near it, as text.
+/// Gives the robot the words spoken near it, as text.
 ///
-/// Today the microphone gives a perfect transcript: the words of the story,
-/// said by an actor within its range, with the id of the sentence. It is a
-/// mock of a speech recognizer (whisper.cpp later), written in the run
-/// report, so that a tree can react to "(heard person_2 hello)" before the
-/// robot has a real ear. The speaker is named as the robot knows it: the
-/// person of its beliefs nearest to the voice (within 1 m), else
-/// @c unknown; never the true id of the actor.
+/// The current microphone uses the exact words of story actors within hearing
+/// range, together with each sentence id. This replaces a real speech
+/// recognizer for repeatable tests. The report identifies this simulated
+/// source. A tree can already use conditions such as "(heard person_2 hello)".
+/// The speaker name comes from the nearest estimated person within one metre of
+/// the voice. If none is close enough, use @c unknown. Do not expose the actual
+/// actor id.
 ///
 /// @par Contract
 /// - Promises: each sentence heard once, in the order said; never the

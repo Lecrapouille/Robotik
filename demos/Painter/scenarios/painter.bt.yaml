@@ -1,6 +1,6 @@
-# One subtree per colour. The parameter is the pot name and the stroke:
-# Mark lays the line that belongs to that colour. Rinse stirs the brush
-# in the water bucket before the next colour.
+# Run one sequence for each colour. The parameter chooses the paint pot and
+# stroke. Mark paints the stroke for that colour. Rinse stirs the brush in
+# water before the next colour.
 
 SubTrees:
   Layer:

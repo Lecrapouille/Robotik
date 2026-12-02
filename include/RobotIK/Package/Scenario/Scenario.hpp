@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Scenario.hpp
-/// What happens in a world, and how to tell whether it went well.
+/// Describes a run in a world: what happens, when it stops, and what must be
+/// checked.
 ///
 /// The scenario names its world (@ref World.hpp), the events applied during
 /// the run (faults), when the run stops and what is checked
@@ -116,12 +117,11 @@ struct ScenarioSource
 /// @ref MissionSpec (what the robots must do), plus how the run is judged
 /// (time limit, stop condition, assertions).
 ///
-/// It holds the two descriptions on purpose: what a C++ program builds by
-/// hand and what a file builds are the same data, so a test can load a
-/// scenario, change one field (the controller, a pose) and give both to a
-/// @ref RoboticCell. It is read once and not changed by the run. Free values
-/// of a scenario logic go in @c mission.parameters, which no reader checks;
-/// every other key of the file is checked when it loads.
+/// A scenario keeps the same descriptions used by a C++ program. A test can
+/// load them, change a controller or position, then build the run. The run does
+/// not change these descriptions. Project-specific settings go in @c
+/// mission.parameters; the project reads and checks them. The standard readers
+/// check all other keys during loading.
 ///
 /// @code
 /// auto const assets = robotik::AssetResolver::standard();

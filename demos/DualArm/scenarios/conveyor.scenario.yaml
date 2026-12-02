@@ -1,8 +1,7 @@
-# Two arms sort four parts that a conveyor brings, with no behavior tree:
-# the PDDL planner finds the steps from the goal, and the executor runs
-# together the steps that do not depend on each other. The conveyor brings
-# the next part while an arm carries the last one to its bin, and the arm
-# comes back over its pick zone to wait for it.
+# Two arms sort four parts delivered by a conveyor. The PDDL planner chooses
+# the actions from the goal. Independent actions run together. While one arm
+# carries a part to its bin, the belt brings the next part. The arm then
+# returns above its pickup area.
 scenario:
   id: conveyor
   description: Sort the red parts to the left bin, the blue ones to the right bin, both arms at once.

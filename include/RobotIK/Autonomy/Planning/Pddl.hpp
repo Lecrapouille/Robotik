@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Pddl.hpp
-/// Symbols of the planner and what RobotIK reads of a PDDL domain.
+/// Describes the objects, questions and actions used by the planner. It reads
+/// them from a PDDL file, the text format used to describe planning problems.
 ///
 /// The domain file is written in PDDL and solved by the planner. RobotIK
 /// reads the part it needs to build problems and check the plan: types,

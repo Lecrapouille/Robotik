@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file Measurements.hpp
-/// Physical quantities measured on a robot, in SI units.
+/// Describes what the robot measures, with units and the time of each reading.
 ///
 /// These plain structs are what sensors produce and what backends report. Every
 /// sensor reading starts with a @ref robotik::Measurement header: when it was

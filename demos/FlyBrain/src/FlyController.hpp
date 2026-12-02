@@ -16,8 +16,9 @@
 // ****************************************************************************
 /// Kinematic body of the fly.
 ///
-/// Turns a @ref FlyAction into thrust, yaw and lift, and into joint targets
-/// for the URDF. There is no aerodynamics and no foot adhesion.
+/// Turn a @ref FlyAction into forward force, turning and lift, then joint
+/// targets for the robot model. This model does not calculate airflow or feet
+/// sticking to surfaces.
 // ****************************************************************************
 class FlyController
 {

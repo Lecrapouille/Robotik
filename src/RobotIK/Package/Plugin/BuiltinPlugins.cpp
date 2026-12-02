@@ -12,6 +12,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// The table. A function-local static: the plugins register from their own
 /// static objects, whose order against the ones of this file is not known.
 static std::vector<BuiltinPlugin>& table()
@@ -20,6 +21,7 @@ static std::vector<BuiltinPlugin>& table()
     return plugins;
 }
 
+// -----------------------------------------------------------------------------
 bool registerBuiltinPlugin(BuiltinPlugin const& p_plugin)
 {
     if (findBuiltinPlugin(p_plugin.library) != nullptr)
@@ -30,6 +32,7 @@ bool registerBuiltinPlugin(BuiltinPlugin const& p_plugin)
     return true;
 }
 
+// -----------------------------------------------------------------------------
 BuiltinPlugin const* findBuiltinPlugin(std::string_view p_library)
 {
     for (BuiltinPlugin const& plugin : table())
@@ -42,6 +45,7 @@ BuiltinPlugin const* findBuiltinPlugin(std::string_view p_library)
     return nullptr;
 }
 
+// -----------------------------------------------------------------------------
 BuiltinFunction builtinSymbol(BuiltinPlugin const& p_plugin,
                               std::string_view p_name)
 {

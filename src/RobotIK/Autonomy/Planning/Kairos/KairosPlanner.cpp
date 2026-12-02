@@ -17,6 +17,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// One line per diagnostic, with the source line under it.
 static std::string
 describe(std::vector<kairos::Diagnostic> const& p_diagnostics,
@@ -38,6 +39,7 @@ class KairosPlanner final: public PlanningEngine
 {
 public:
 
+    // -----------------------------------------------------------------------------
     std::string load(std::string const& p_domain,
                      std::string const& p_file) override
     {
@@ -52,6 +54,7 @@ public:
         return {};
     }
 
+    // -----------------------------------------------------------------------------
     PlanningResult solve(std::string const& p_problem,
                          PlanningOptions const& p_options) override
     {
@@ -133,6 +136,7 @@ private:
     std::optional<kairos::Domain> m_domain;
 };
 
+// -----------------------------------------------------------------------------
 char const* toString(PlanningResult::Status p_status)
 {
     switch (p_status)
@@ -151,6 +155,7 @@ char const* toString(PlanningResult::Status p_status)
     return "?";
 }
 
+// -----------------------------------------------------------------------------
 std::unique_ptr<PlanningEngine> makeKairosPlanner()
 {
     return std::make_unique<KairosPlanner>();

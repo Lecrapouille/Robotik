@@ -14,6 +14,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 LinearVelocity approachSpeed(WorldPerson const& p_person,
                              Vector3 const& p_point)
 {
@@ -28,12 +29,14 @@ LinearVelocity approachSpeed(WorldPerson const& p_person,
         (p_person.velocity.x * dx + p_person.velocity.y * dy) / distance);
 }
 
+// -----------------------------------------------------------------------------
 Length floorDistance(WorldPerson const& p_person, Vector3 const& p_point)
 {
     return Length(std::hypot(p_point.x - p_person.position.x,
                              p_point.y - p_person.position.y));
 }
 
+// -----------------------------------------------------------------------------
 WorldPerson& WorldModel::observePerson(std::string_view p_name,
                                        Vector3 const& p_point,
                                        float p_confidence,
@@ -67,12 +70,14 @@ WorldPerson& WorldModel::observePerson(std::string_view p_name,
     return *person;
 }
 
+// -----------------------------------------------------------------------------
 WorldPerson const* WorldModel::findPerson(std::string_view p_name) const
 {
     auto found = std::ranges::find(m_persons, p_name, &WorldPerson::name);
     return found == m_persons.end() ? nullptr : &*found;
 }
 
+// -----------------------------------------------------------------------------
 void WorldModel::forgetPerson(std::string_view p_name)
 {
     std::erase_if(m_persons,
@@ -80,6 +85,7 @@ void WorldModel::forgetPerson(std::string_view p_name)
                   { return p_person.name == p_name; });
 }
 
+// -----------------------------------------------------------------------------
 WorldObject&
 WorldModel::add(std::string p_name, Vector3 p_position, Vector3 p_size)
 {
@@ -98,6 +104,7 @@ WorldModel::add(std::string p_name, Vector3 p_position, Vector3 p_size)
     return *object;
 }
 
+// -----------------------------------------------------------------------------
 WorldObject* WorldModel::find(std::string_view p_name)
 {
     for (WorldObject& object : m_objects)
@@ -110,11 +117,13 @@ WorldObject* WorldModel::find(std::string_view p_name)
     return nullptr;
 }
 
+// -----------------------------------------------------------------------------
 WorldObject const* WorldModel::find(std::string_view p_name) const
 {
     return const_cast<WorldModel*>(this)->find(p_name);
 }
 
+// -----------------------------------------------------------------------------
 bool WorldModel::observe(std::string_view p_name,
                          Vector3 const& p_point,
                          float p_confidence,
@@ -142,6 +151,7 @@ bool WorldModel::observe(std::string_view p_name,
     return true;
 }
 
+// -----------------------------------------------------------------------------
 void WorldModel::place(std::string_view p_name,
                        Vector3 const& p_position,
                        Seconds p_stamp,
@@ -157,6 +167,7 @@ void WorldModel::place(std::string_view p_name,
     }
 }
 
+// -----------------------------------------------------------------------------
 void WorldModel::update(Detections const& p_detections)
 {
     Pose const& camera = p_detections.camera;

@@ -12,6 +12,7 @@
 
 #define WHEEL_TIME_CONSTANT_S 0.05
 
+// -----------------------------------------------------------------------------
 void DriveGeometry::twist(robotik::AngularVelocity p_left,
                           robotik::AngularVelocity p_right,
                           robotik::LinearVelocity& p_speed,
@@ -23,6 +24,7 @@ void DriveGeometry::twist(robotik::AngularVelocity p_left,
     p_yaw_rate = robotik::AngularVelocity((right - left) / track.value());
 }
 
+// -----------------------------------------------------------------------------
 void DriveGeometry::wheels(robotik::LinearVelocity p_speed,
                            robotik::AngularVelocity p_yaw_rate,
                            robotik::AngularVelocity& p_left,
@@ -36,6 +38,7 @@ void DriveGeometry::wheels(robotik::LinearVelocity p_speed,
         (sign * radius.value()));
 }
 
+// -----------------------------------------------------------------------------
 Pose2 DriveGeometry::integrate(Pose2 const& p_pose,
                                robotik::LinearVelocity p_speed,
                                robotik::AngularVelocity p_yaw_rate,
@@ -60,6 +63,7 @@ Pose2 DriveGeometry::integrate(Pose2 const& p_pose,
              robotik::Radians(std::remainder(yaw, 2.0 * std::numbers::pi)) };
 }
 
+// -----------------------------------------------------------------------------
 DiffDriveBackend::DiffDriveBackend(std::string p_left,
                                    std::string p_right,
                                    DriveGeometry p_geometry)
@@ -69,12 +73,14 @@ DiffDriveBackend::DiffDriveBackend(std::string p_left,
 {
 }
 
+// -----------------------------------------------------------------------------
 void DiffDriveBackend::attach(robotik::RobotIo& p_robot)
 {
     m_left = p_robot.requireRevolute(m_left_name);
     m_right = p_robot.requireRevolute(m_right_name);
 }
 
+// -----------------------------------------------------------------------------
 void DiffDriveBackend::reset(robotik::RobotIo& p_robot)
 {
     m_truth = m_start;
@@ -89,6 +95,7 @@ void DiffDriveBackend::reset(robotik::RobotIo& p_robot)
     p_robot.measureBase({ pose(), {} });
 }
 
+// -----------------------------------------------------------------------------
 void DiffDriveBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
 {
     double const dt = p_dt.value();
@@ -119,6 +126,7 @@ void DiffDriveBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
     p_robot.measureBase({ pose(), {} });
 }
 
+// -----------------------------------------------------------------------------
 robotik::Pose DiffDriveBackend::pose() const
 {
     return {

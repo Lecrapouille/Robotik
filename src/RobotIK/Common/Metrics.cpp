@@ -10,6 +10,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 void Metrics::set(std::string_view p_name, double p_value)
 {
     for (std::size_t i = 0; i < m_names.size(); ++i)
@@ -24,6 +25,7 @@ void Metrics::set(std::string_view p_name, double p_value)
     m_values.push_back(p_value);
 }
 
+// -----------------------------------------------------------------------------
 std::optional<double> Metrics::get(std::string_view p_name) const
 {
     for (std::size_t i = 0; i < m_names.size(); ++i)

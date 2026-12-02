@@ -26,6 +26,7 @@ struct Box
     Vector3 high = Vector3::ZERO;
 };
 
+// -----------------------------------------------------------------------------
 /// Slab test: distance to an axis-aligned box, or infinity.
 static double
 hit(Box const& p_box, Vector3 const& p_origin, Vector3 const& p_dir)
@@ -60,6 +61,7 @@ hit(Box const& p_box, Vector3 const& p_origin, Vector3 const& p_dir)
     return near;
 }
 
+// -----------------------------------------------------------------------------
 RangeScanner::RangeScanner(std::string p_name, RangeScannerDesc p_config)
     : Sensor(std::move(p_name), p_config.frequency),
       m_config(std::move(p_config))
@@ -70,12 +72,14 @@ RangeScanner::RangeScanner(std::string p_name, RangeScannerDesc p_config)
     m_scans.setLatency(m_config.latency);
 }
 
+// -----------------------------------------------------------------------------
 void RangeScanner::restart()
 {
     m_resolved = false;
     m_scans.clear();
 }
 
+// -----------------------------------------------------------------------------
 void RangeScanner::deliver(Seconds p_now)
 {
     if (!m_scans.advance(p_now))
@@ -88,6 +92,7 @@ void RangeScanner::deliver(Seconds p_now)
     }
 }
 
+// -----------------------------------------------------------------------------
 bool RangeScanner::sample(RobotRuntime const& p_robot, Seconds p_now)
 {
     if (!m_resolved)

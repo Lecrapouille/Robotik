@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file RobotContext.hpp
-/// Everything a skill may use during one tick: its robot, the beliefs of the
-/// cell, the time.
+/// Gives a skill the robot, its estimates of the world, and the time for the
+/// current update.
 ///
 /// It is the only door of a skill to the world. There is no simulator in it,
 /// so the same skill can run on a real robot.
@@ -20,6 +20,7 @@
 #include "RobotIK/Common/Math.hpp"
 
 #include <span>
+#include <string_view>
 
 namespace robotik
 {
@@ -69,5 +70,31 @@ struct RobotContext
     /// scheduler leases would not see it).
     std::span<Robot const* const> team{};
 };
+
+// ----------------------------------------------------------------------------
+/// Puts a belief in the base frame of the robot of the context, where its
+/// kinematics work (@c Robot::inverseKinematics). A robot alone keeps its
+/// beliefs in its base frame: the point is given back. With several robots
+/// the beliefs are in the world frame (@c Mission::beliefFrame): the point
+/// is moved by the estimated base, never the true one.
+/// @code
+/// robotik::Vector3 const at = robotik::toBase(p_context, cube->position);
+/// @endcode
+/// @param p_context Context of the tick.
+/// @param p_belief A position read in @c RobotContext::world_model.
+/// @return The same point in the base frame of @c RobotContext::robot.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Vector3 toBase(RobotContext const& p_context,
+                             Vector3 const& p_belief);
+
+// ----------------------------------------------------------------------------
+/// Finds a robot of the team by its entity id, the robot of the context
+/// included: an observer of the planner reads the arm that a plan names.
+/// @param p_context Context of the tick.
+/// @param p_id Robot entity id, often read from a plan or a file.
+/// @return The robot, read only, or null when the world has no such robot.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Robot const* findTeammate(RobotContext const& p_context,
+                                        std::string_view p_id);
 
 } // namespace robotik

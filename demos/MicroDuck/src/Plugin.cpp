@@ -23,6 +23,7 @@
 /// Trunk below this stands for a duck that is down (home is about 0.12 m).
 #define FALLEN_HEIGHT_M 0.07
 
+// -----------------------------------------------------------------------------
 /// Prints numbers with a printf format, checked by the compiler.
 [[gnu::format(printf, 1, 2)]] static std::string format(char const* p_format,
                                                         ...)
@@ -45,11 +46,13 @@ class MicroDuckPlugin final: public robotik::ScenarioPlugin
 {
 public:
 
+    // -----------------------------------------------------------------------------
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.microduck" };
     }
 
+    // -----------------------------------------------------------------------------
     MicroDuckPlugin()
         : ScenarioPlugin({ { "drive", robotik::logic<DuckLogic>() },
                            { "tour", robotik::logic<DuckLogic>() },
@@ -57,6 +60,7 @@ public:
     {
     }
 
+    // -----------------------------------------------------------------------------
     void setup(robotik::Host& p_host, std::string_view p_scenario) override
     {
         ScenarioPlugin::setup(p_host, p_scenario);
@@ -67,6 +71,7 @@ public:
                         { draw(p_canvas); });
     }
 
+    // -----------------------------------------------------------------------------
     void update(robotik::Host& p_host, robotik::Seconds p_dt) override
     {
         DuckLogic* duck = logic<DuckLogic>();
@@ -89,6 +94,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     /// The walk command, and how far the duck went.
     void draw(robotik::Canvas const& p_canvas)
     {

@@ -15,6 +15,7 @@ robotik::Prismatic const k = joints.requirePrismatic("rail");  // typed handle, 
 | Method | Does |
 |--------|------|
 | `moveTo(j, position)` | **Position command** (a target; the controller moves toward it) |
+| `moveTo(positions)` | Position command for every joint at once: one value per joint in `JointId` order, as `Robot::inverseKinematics` returns them; a list of another size throws |
 | `hasReached(j, tolerance)` | In position mode and close to the target |
 | `spin(j, velocity)` | Velocity command |
 | `push(j, effort)` | Effort (torque or force) command |
@@ -42,4 +43,4 @@ home.angles["joint2"] = 0.3_rad;    // a joint that turns
 home.lengths["finger"] = 0.02_m;    // a joint that slides
 ```
 
-A value of `angles` is always `Radians`, a value of `lengths` always `Length`. That a name is in the right table is checked when the robot is known: `RobotRuntime::hold` throws, `MoveJointsSkill` fails with `wrong_unit`, and the world file reader classes each number of `home:` by the kind of its joint in the URDF (`readJointTypes(urdf)`, a `Result`). `isEmpty(posture)` tells if it names no joint.
+A value of `angles` is always `Radians`, a value of `lengths` always `Length`. That a name is in the right table is checked when the robot is known: `RobotRuntime::hold` throws, `MoveJointsSkill` fails with `wrong_unit`, and the world file reader classes each number of `home:` by the kind of its joint in the URDF (`readJointTypes(urdf)`, a `Result`). `isEmpty(posture)` tells if it names no joint. `postureOf(joints, positions)` names a list of positions in `JointId` order (an answer of the inverse kinematics, `getPositions()`): an angle for a joint that turns, a length for a joint that slides.

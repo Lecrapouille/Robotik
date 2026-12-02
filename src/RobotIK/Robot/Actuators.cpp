@@ -15,11 +15,13 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 Motor::Motor(std::string p_name, std::string p_joint)
     : Actuator(std::move(p_name)), m_joint_name(std::move(p_joint))
 {
 }
 
+// -----------------------------------------------------------------------------
 void Motor::bind(Robot& p_robot)
 {
     m_joints = &p_robot.getJoints();
@@ -29,51 +31,61 @@ void Motor::bind(Robot& p_robot)
                     p_robot.getResources().find(getName()));
 }
 
+// -----------------------------------------------------------------------------
 void Motor::disable(Robot& /*p_robot*/)
 {
     m_joints->release(m_joint.id);
 }
 
+// -----------------------------------------------------------------------------
 void Motor::moveTo(Radians p_position)
 {
     m_joints->moveTo(m_joint, p_position);
 }
 
+// -----------------------------------------------------------------------------
 void Motor::spin(AngularVelocity p_velocity)
 {
     m_joints->spin(m_joint, p_velocity);
 }
 
+// -----------------------------------------------------------------------------
 void Motor::push(Torque p_effort)
 {
     m_joints->push(m_joint, p_effort);
 }
 
+// -----------------------------------------------------------------------------
 void Motor::stop()
 {
     m_joints->spin(m_joint, AngularVelocity(0.0));
 }
 
+// -----------------------------------------------------------------------------
 Radians Motor::getPosition() const
 {
     return m_joints->getPosition(m_joint);
 }
 
+// -----------------------------------------------------------------------------
 AngularVelocity Motor::getVelocity() const
 {
     return m_joints->getVelocity(m_joint);
 }
 
+// -----------------------------------------------------------------------------
 Torque Motor::getEffort() const
 {
     return m_joints->getEffort(m_joint);
 }
 
+// -----------------------------------------------------------------------------
 JointGroup::JointGroup(std::string p_name, std::vector<std::string> p_joints)
     : Actuator(std::move(p_name)), m_names(std::move(p_joints))
 {
 }
 
+// -----------------------------------------------------------------------------
 void JointGroup::bind(Robot& p_robot)
 {
     m_set = &p_robot.getJoints();
@@ -92,7 +104,8 @@ void JointGroup::bind(Robot& p_robot)
             m_joints.push_back(m_set->require(joint));
         }
     }
-    // A command to one of these joints needs the lease of the group.
+    // A command for one of these joints requires a reservation for the whole
+    // group.
     ResourceId const resource = p_robot.getResources().find(getName());
     for (JointId const id : m_joints)
     {
@@ -100,6 +113,7 @@ void JointGroup::bind(Robot& p_robot)
     }
 }
 
+// -----------------------------------------------------------------------------
 void JointGroup::disable(Robot& /*p_robot*/)
 {
     for (JointId const id : m_joints)
@@ -111,11 +125,13 @@ void JointGroup::disable(Robot& /*p_robot*/)
     }
 }
 
+// -----------------------------------------------------------------------------
 bool JointGroup::hasJoint(JointId p_joint) const
 {
     return std::ranges::find(m_joints, p_joint) != m_joints.end();
 }
 
+// -----------------------------------------------------------------------------
 void JointGroup::moveTo(std::span<double const> p_positions)
 {
     if (p_positions.size() != m_joints.size())
@@ -129,6 +145,7 @@ void JointGroup::moveTo(std::span<double const> p_positions)
     }
 }
 
+// -----------------------------------------------------------------------------
 void JointGroup::hold()
 {
     for (JointId const id : m_joints)
@@ -137,6 +154,7 @@ void JointGroup::hold()
     }
 }
 
+// -----------------------------------------------------------------------------
 bool JointGroup::hasReached(JointTolerance const& p_tolerance) const
 {
     return std::ranges::all_of(
@@ -145,6 +163,7 @@ bool JointGroup::hasReached(JointTolerance const& p_tolerance) const
         { return m_set->hasReached(p_id, p_tolerance); });
 }
 
+// -----------------------------------------------------------------------------
 VacuumGripper::VacuumGripper(std::string p_name,
                              std::string p_link,
                              Length p_length)
@@ -152,6 +171,7 @@ VacuumGripper::VacuumGripper(std::string p_name,
 {
 }
 
+// -----------------------------------------------------------------------------
 void VacuumGripper::bind(Robot& p_robot)
 {
     if (m_link.empty())
@@ -167,21 +187,25 @@ void VacuumGripper::bind(Robot& p_robot)
     m_resource = p_robot.getResources().find(getName());
 }
 
+// -----------------------------------------------------------------------------
 void VacuumGripper::disable(Robot& /*p_robot*/)
 {
     m_suction = false;
 }
 
+// -----------------------------------------------------------------------------
 Pose VacuumGripper::getFlange(Robot const& p_robot) const
 {
     return p_robot.requireFramePose(m_link);
 }
 
+// -----------------------------------------------------------------------------
 Vector3 VacuumGripper::getTip(Robot const& p_robot, Length p_extra) const
 {
     return getFlange(p_robot) * Vector3(0.0, 0.0, (m_length + p_extra).value());
 }
 
+// -----------------------------------------------------------------------------
 void Speaker::say(std::string p_id,
                   std::string p_text,
                   std::string p_to,

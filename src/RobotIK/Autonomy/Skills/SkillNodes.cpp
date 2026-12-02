@@ -16,15 +16,16 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// Tree node of a skill. It asks for its own run once, then follows that run
-/// only: another caller of the same skill has its own ticket. When the run
-/// ends, it writes "<skill>.state" and "<skill>.reason" on the blackboard, so
-/// the tree can tell a failure from a cancel or a lost resource.
+/// Request a separate run ticket for this tree node, then follow only that run.
+/// Other callers of the same skill have their own tickets. At the end, save
+/// "<skill>.state" and "<skill>.reason" in the tree shared memory. The tree can
+/// then distinguish failure, cancellation and lost devices.
 // ****************************************************************************
 class SkillLeaf final: public bt::CallbackLeaf
 {
 public:
 
+    // -----------------------------------------------------------------------------
     SkillLeaf(SkillScheduler& p_scheduler, SkillId p_id)
         : CallbackLeaf([]() noexcept { return bt::Status::FAILURE; }),
           m_scheduler(p_scheduler),
@@ -32,6 +33,7 @@ public:
     {
     }
 
+    // -----------------------------------------------------------------------------
     void fillConfig(bt::NodeConfig& p_config) const override
     {
         SkillLeaf* self = const_cast<SkillLeaf*>(this);
@@ -41,6 +43,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     /// Asks for the run, then answers its state.
     bt::Status onTick()
     {
@@ -68,6 +71,7 @@ private:
                                               : bt::Status::FAILURE;
     }
 
+    // -----------------------------------------------------------------------------
     /// The tree moves on: cancels this node's run only.
     void onHalt()
     {
@@ -78,9 +82,10 @@ private:
         }
     }
 
-    /// Writes how the run ended on the blackboard of the tree: its state,
-    /// its reason and the failure code of the skill (empty unless the skill
-    /// failed by itself).
+    // -----------------------------------------------------------------------------
+    /// Save the run state, stop reason and skill failure code in the tree
+    /// shared memory. The code is empty unless the skill itself reported
+    /// failure.
     void tell(SkillState p_state,
               SkillReason p_reason,
               SkillFailure const& p_failure) const
@@ -102,6 +107,7 @@ private:
     RunId m_run{};
 };
 
+// -----------------------------------------------------------------------------
 /// The text with each @c ${key} replaced by @p p_value of the key; nothing
 /// when a key has no value.
 template <typename Lookup>
@@ -137,8 +143,9 @@ static std::optional<std::string> substitute(std::string const& p_text,
 }
 
 // ****************************************************************************
-/// Tree node of a condition written as text. It compiles the text once per
-/// value of its blackboard keys, then evaluates it at each tick.
+/// A condition node reads its question from text. Read and prepare the text
+/// again only when a value in the tree shared memory changes. Check the
+/// prepared condition at each update.
 // ****************************************************************************
 class TextCondition final: public bt::CallbackLeaf
 {
@@ -152,12 +159,14 @@ public:
         std::function<Metrics()> metrics;
     };
 
+    // -----------------------------------------------------------------------------
     explicit TextCondition(std::shared_ptr<Shared const> p_shared)
         : CallbackLeaf([]() noexcept { return bt::Status::FAILURE; }),
           m_shared(std::move(p_shared))
     {
     }
 
+    // -----------------------------------------------------------------------------
     void fillConfig(bt::NodeConfig& p_config) const override
     {
         TextCondition* self = const_cast<TextCondition*>(this);
@@ -166,6 +175,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     bt::Status onTick()
     {
         bt::Blackboard::Ptr const board = blackboard();
@@ -201,6 +211,7 @@ private:
     std::map<std::string, Condition, std::less<>> m_compiled;
 };
 
+// -----------------------------------------------------------------------------
 Result<void> registerConditions(bt::NodeFactory& p_factory,
                                 std::span<std::string const> p_texts,
                                 ConditionVocabulary const& p_vocabulary,
@@ -229,6 +240,7 @@ Result<void> registerConditions(bt::NodeFactory& p_factory,
     return success();
 }
 
+// -----------------------------------------------------------------------------
 void registerSkills(bt::NodeFactory& p_factory, SkillScheduler& p_scheduler)
 {
     for (SkillId id = 0; id < p_scheduler.size(); ++id)

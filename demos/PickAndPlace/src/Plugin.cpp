@@ -23,11 +23,13 @@ class PickPlacePlugin final: public robotik::ScenarioPlugin
 {
 public:
 
+    // -----------------------------------------------------------------------------
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.pick_and_place" };
     }
 
+    // -----------------------------------------------------------------------------
     PickPlacePlugin()
         : ScenarioPlugin(
               { { "pick_and_place", robotik::logic<PickPlaceLogic>(true) },
@@ -43,6 +45,7 @@ public:
     {
     }
 
+    // -----------------------------------------------------------------------------
     void setup(robotik::Host& p_host, std::string_view p_scenario) override
     {
         ScenarioPlugin::setup(p_host, p_scenario);
@@ -54,6 +57,7 @@ public:
         }
     }
 
+    // -----------------------------------------------------------------------------
     /// The RL scenario owns the clock (plugin.yaml): one policy action per
     /// update. The behavior tree scenarios are stepped by the simulation.
     void update(robotik::Host& p_host, robotik::Seconds p_dt) override
@@ -68,6 +72,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     /// The policy, its switches and the score of the episode.
     void draw(robotik::Canvas const& p_canvas)
     {

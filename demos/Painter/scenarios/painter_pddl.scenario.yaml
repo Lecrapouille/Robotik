@@ -29,10 +29,11 @@ scenario:
     blue: scenarios/trajectories/blue_stroke.trajectory.yaml
     gold: scenarios/trajectories/gold_stroke.trajectory.yaml
 
-  # The brush follows each stroke in 2 mm Cartesian steps (each one an IK
-  # target), with stiff joints: the strokes are straight lines (deviation
-  # about 1.5 mm). Joint gains alone do not do it: between two far targets
-  # each joint moves on its own and the brush draws an arc (about 2 cm).
+  # Move the brush along each stroke in 2 mm steps, calculating joint targets
+  # at each step. Stiff motor settings keep the path close to a straight line,
+  # with about 1.5 mm error. Motor gains alone are not enough. Between distant
+  # targets, the joints move separately and the brush follows an arc with
+  # about 2 cm error.
   parameters:
     stroke_step: 0.002      # m, longest step between two IK targets
     stroke_tolerance: 0.02  # rad, joint error to go on to the next target

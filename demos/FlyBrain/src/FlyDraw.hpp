@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 // @file FlyDraw.hpp
-// Poses the fly URDF and draws its eye beams in a Compages scene.
+// Places the fly model and draws the directions of its eye sensors in a
+// Compages scene.
 #pragma once
 
 #include "FlyEnvironment.hpp"
@@ -57,10 +58,10 @@ void aimFlyBeam(compages::world::Entity p_beam,
 // ------------------------------------------------------------------------
 /// Parents a camera to an eye link, looking along that link's +X.
 ///
-/// URDF eye frames use +X as the optical axis and +Z as up. A Compages
-/// camera looks down its local -Z, so the mount turns -Z onto +X. The eye
-/// sits a few centimetres in front of the link so the head mesh stays
-/// behind the near plane. An unknown link returns an empty handle.
+/// The eye model looks along +X, with +Z pointing up. A Compages camera looks
+/// along -Z. Rotate the camera mount to align these directions. Place the
+/// camera a few centimetres ahead so the head stays behind the visible area. An
+/// unknown link returns an empty handle.
 // ------------------------------------------------------------------------
 [[nodiscard]] compages::world::Entity
 mountFlyEye(compages::renderer::Scene& p_scene,

@@ -15,6 +15,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 static std::vector<JointId> jointsOf(Robot const& p_robot,
                                      std::string const& p_group)
 {
@@ -35,6 +36,7 @@ static std::vector<JointId> jointsOf(Robot const& p_robot,
     return joints;
 }
 
+// -----------------------------------------------------------------------------
 static void holdJoints(JointSet& p_joints, std::span<JointId const> p_ids)
 {
     for (JointId const id : p_ids)
@@ -43,16 +45,19 @@ static void holdJoints(JointSet& p_joints, std::span<JointId const> p_ids)
     }
 }
 
+// -----------------------------------------------------------------------------
 HomeSkill::HomeSkill(std::string p_group, JointTolerance p_tolerance)
     : m_group(std::move(p_group)), m_tolerance(p_tolerance)
 {
 }
 
+// -----------------------------------------------------------------------------
 void HomeSkill::reset()
 {
     m_bound = false;
 }
 
+// -----------------------------------------------------------------------------
 Status HomeSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
 {
     JointSet& joints = p_context.robot.getJoints();
@@ -76,11 +81,13 @@ Status HomeSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
     return reached ? Status::SUCCESS : Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void HomeSkill::cancel(RobotContext& p_context)
 {
     holdJoints(p_context.robot.getJoints(), m_joints);
 }
 
+// -----------------------------------------------------------------------------
 MoveJointSkill::MoveJointSkill(std::string p_joint,
                                Radians p_target,
                                Radians p_tolerance,
@@ -91,6 +98,7 @@ MoveJointSkill::MoveJointSkill(std::string p_joint,
 {
 }
 
+// -----------------------------------------------------------------------------
 MoveJointSkill::MoveJointSkill(std::string p_joint,
                                Length p_target,
                                Length p_tolerance,
@@ -101,44 +109,52 @@ MoveJointSkill::MoveJointSkill(std::string p_joint,
 {
 }
 
+// -----------------------------------------------------------------------------
 void MoveJointSkill::setGoal(Radians p_target)
 {
     m_move.setTargets(JointPosture{ .angles = { { m_name, p_target } } });
 }
 
+// -----------------------------------------------------------------------------
 void MoveJointSkill::setGoal(Length p_target)
 {
     m_move.setTargets(JointPosture{ .lengths = { { m_name, p_target } } });
 }
 
+// -----------------------------------------------------------------------------
 void MoveJointSkill::reset()
 {
     m_move.reset();
 }
 
+// -----------------------------------------------------------------------------
 Status MoveJointSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
     Status const status = m_move.tick(p_context, p_dt);
     return status == Status::FAILURE ? fail(m_move.failure()) : status;
 }
 
+// -----------------------------------------------------------------------------
 void MoveJointSkill::cancel(RobotContext& p_context)
 {
     m_move.cancel(p_context);
 }
 
+// -----------------------------------------------------------------------------
 MoveJointsSkill::MoveJointsSkill(JointPosture p_targets,
                                  JointTolerance p_tolerance)
     : m_targets(std::move(p_targets)), m_tolerance(p_tolerance)
 {
 }
 
+// -----------------------------------------------------------------------------
 void MoveJointsSkill::setTargets(JointPosture p_targets)
 {
     m_targets = std::move(p_targets);
     m_bound = false;
 }
 
+// -----------------------------------------------------------------------------
 void MoveJointsSkill::reset()
 {
     m_joints.clear();
@@ -146,6 +162,7 @@ void MoveJointsSkill::reset()
     m_bound = false;
 }
 
+// -----------------------------------------------------------------------------
 Status MoveJointsSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
 {
     JointSet& joints = p_context.robot.getJoints();
@@ -198,11 +215,13 @@ Status MoveJointsSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
     return reached ? Status::SUCCESS : Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void MoveJointsSkill::cancel(RobotContext& p_context)
 {
     holdJoints(p_context.robot.getJoints(), m_joints);
 }
 
+// -----------------------------------------------------------------------------
 MoveTCPSkill::MoveTCPSkill(std::string p_frame,
                            Pose const& p_target,
                            JointTolerance p_tolerance)
@@ -210,17 +229,20 @@ MoveTCPSkill::MoveTCPSkill(std::string p_frame,
 {
 }
 
+// -----------------------------------------------------------------------------
 void MoveTCPSkill::setGoal(Pose const& p_target)
 {
     m_target = p_target;
     m_planned = false;
 }
 
+// -----------------------------------------------------------------------------
 void MoveTCPSkill::reset()
 {
     m_planned = false;
 }
 
+// -----------------------------------------------------------------------------
 Status MoveTCPSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
 {
     Robot& robot = p_context.robot;
@@ -247,11 +269,13 @@ Status MoveTCPSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
     return reached ? Status::SUCCESS : Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void MoveTCPSkill::cancel(RobotContext& p_context)
 {
     p_context.robot.getJoints().hold();
 }
 
+// -----------------------------------------------------------------------------
 Status StopSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
 {
     if (!m_held)

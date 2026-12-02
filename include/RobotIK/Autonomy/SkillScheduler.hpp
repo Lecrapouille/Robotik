@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Scheduler.hpp
-/// Decides which requested skills can run now and runs them.
+/// Chooses which requested skills may run now, then updates them. It checks
+/// device use, priorities and conditions before each skill starts.
 ///
 /// A planner or a behavior tree answers "what should be done"; the scheduler
 /// answers "what can be done now": it checks resources, priorities and
@@ -51,11 +52,10 @@ inline constexpr SkillId NO_SKILL = 0xFFFFFFFFU;
 // ****************************************************************************
 /// Ticket of one request: which skill, and which of its runs.
 ///
-/// Two callers that ask for the same skill get two tickets. Each one reads
-/// the state of its own run and cancels only its own run, so a behavior
-/// tree, a plan and a button of the interface do not cancel each other.
-/// The generation goes on counting after a reset: an old ticket never names
-/// a new run.
+/// Each request for a skill receives its own ticket. A caller reads and cancels
+/// only the run named by that ticket. A tree, a plan and an interface button
+/// can therefore share one skill safely. Ticket numbers continue across resets,
+/// so an old ticket cannot refer to a new run.
 ///
 /// @code
 /// robotik::RunId const run = skills.request(home);
@@ -175,15 +175,14 @@ struct RunEnd
 };
 
 // ****************************************************************************
-/// Owns the skills of a robot and arbitrates their execution.
+/// Owns robot skills and decides which requests may run.
 ///
-/// A behavior tree, a plan or a test asks for a skill; it does not know if
-/// the arm is free or if a more urgent skill must run first. The scheduler
-/// answers that, the same way for every caller: a request waits while a
-/// resource it needs is busy or a precondition is false, a higher priority
-/// skill cancels a lower one that is @c cancellable, and a skill whose
-/// resource fails stops with @c ResourceLost. So two callers never drive the
-/// same joints at once, and a fault never leaves a skill running blind.
+/// The scheduler handles requests from trees, plans and tests with the same
+/// rules. A request waits if a needed device is busy or a start condition is
+/// false. A higher-priority skill can stop a lower-priority one if it is @c
+/// cancellable. A failed device stops its skills with @c ResourceLost. These
+/// rules prevent conflicting use of a resource and stop skills when required
+/// devices fail.
 ///
 /// Call @ref update once per step: it stops the lost runs, admits the
 /// requests by priority, then ticks the running skills. A state change
@@ -256,14 +255,26 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Asks for a new run. A skill has one run at a time: while one waits or
-    /// runs, the new one is queued (state @c Waiting, reason @c Queued) and
-    /// becomes the run of the skill when the previous one ends, in the
-    /// order of the requests.
+    /// Request one run and return its ticket. A skill runs one request at a
+    /// time. Later requests wait in order, with state @c Waiting and reason @c
+    /// Queued. Each becomes the active request after the previous run ends.
     /// @param p_id Skill to run.
     /// @return The ticket of this run.
     // -------------------------------------------------------------------------
     RunId request(SkillId p_id);
+
+    // -------------------------------------------------------------------------
+    /// Same, from the name of the skill: for a menu or a key of a plugin,
+    /// where the skill may not be in the loaded scenario. In a loop, find
+    /// the id once with @ref find.
+    /// @code
+    /// mission.skills().request("Home");   // nothing when there is no Home
+    /// @endcode
+    /// @param p_name Skill name.
+    /// @return The ticket of this run, or @ref NO_RUN when no skill has
+    ///   this name.
+    // -------------------------------------------------------------------------
+    RunId request(std::string_view p_name);
 
     // -------------------------------------------------------------------------
     /// Cancels one run: a queued run is removed at once (it ends

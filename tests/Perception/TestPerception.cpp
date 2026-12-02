@@ -19,6 +19,7 @@
 
 #include <numbers>
 
+// -----------------------------------------------------------------------------
 /// Camera 1 m above the base origin, looking down.
 static robotik::Pose downward()
 {
@@ -32,6 +33,7 @@ class FlatSource final: public robotik::FrameSource
 {
 public:
 
+    // -----------------------------------------------------------------------------
     bool capture(robotik::Camera const& p_camera,
                  robotik::CameraFrame& p_frame) override
     {
@@ -54,10 +56,12 @@ class FixedDetector final: public robotik::Detector
 {
 public:
 
+    // -----------------------------------------------------------------------------
     explicit FixedDetector(std::array<float, 2> p_center) : m_center(p_center)
     {
     }
 
+    // -----------------------------------------------------------------------------
     void detect(robotik::CameraFrame const&,
                 robotik::Detections& p_detections) override
     {
@@ -73,6 +77,7 @@ private:
     std::array<float, 2> m_center;
 };
 
+// -----------------------------------------------------------------------------
 TEST(Random, SeedsAreReplayableAndIndependent)
 {
     robotik::Seed const master{ 42 };
@@ -91,6 +96,7 @@ TEST(Random, SeedsAreReplayableAndIndependent)
     }
 }
 
+// -----------------------------------------------------------------------------
 TEST(Pose, ComposeAndInvert)
 {
     robotik::Pose const pose{
@@ -113,6 +119,7 @@ TEST(Pose, ComposeAndInvert)
         1e-12);
 }
 
+// -----------------------------------------------------------------------------
 TEST(CameraIntrinsics, RayAndProjectAreInverse)
 {
     auto const intrinsics = robotik::CameraIntrinsics::fromFov(
@@ -127,6 +134,7 @@ TEST(CameraIntrinsics, RayAndProjectAreInverse)
     EXPECT_FALSE(intrinsics.project({ 0.0, 0.0, -1.0 }));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Camera, SamplesAtItsFrequencyFromItsSource)
 {
     compages::world::World world;
@@ -163,6 +171,7 @@ TEST(Camera, SamplesAtItsFrequencyFromItsSource)
     EXPECT_EQ(source.captures, before) << "a failed camera does not capture";
 }
 
+// -----------------------------------------------------------------------------
 TEST(WorldModel, MonocularDetectionLandsOnTheTopPlane)
 {
     robotik::CameraFrame frame;
@@ -193,6 +202,7 @@ TEST(WorldModel, MonocularDetectionLandsOnTheTopPlane)
     EXPECT_EQ(cube->seen, robotik::Seconds(1.0));
 }
 
+// -----------------------------------------------------------------------------
 TEST(WorldModel, GateRejectsOutliers)
 {
     robotik::WorldModel beliefs;
@@ -242,6 +252,7 @@ TEST(WorldModel, APersonHasASmoothedVelocity)
     EXPECT_TRUE(beliefs.persons().empty());
 }
 
+// -----------------------------------------------------------------------------
 /// A frame of people seen at @p p_points (optical frame = frame of the
 /// beliefs), each with confidence @p p_confidence.
 static robotik::Detections
@@ -367,6 +378,7 @@ TEST(PersonTracker, TheBoxHeightGivesTheDistanceWithoutDepth)
     EXPECT_EQ(frame.items[0].id, 1);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Localization, RecoversTheRobotPoseFromALandmark)
 {
     robotik::Pose const robot{

@@ -6,11 +6,10 @@
 // See LICENSING.md for details.
 
 /// @file TeachPendant.hpp
-/// A virtual teach pendant: the hand-held box that an operator uses to move
-/// a robot by small steps and save the positions that the robot must go to,
-/// as a @ref robotik::JointTrajectory. A @ref robotik::TrajectoryPlayer
-/// replays it. The page doc/concepts/07-teach-pendant.md explains the words
-/// (jog, waypoint, smooth move) for a reader who never used a robot.
+/// Lets an operator move a robot in small steps and save positions for later
+/// use. A physical control box for this job is called a teach pendant.
+/// TrajectoryPlayer can replay the saved positions. See doc/concepts/07-teach-
+/// pendant.md for the terms used here.
 ///
 /// The pendant gives the motors the joint positions to reach (the
 /// targets). It does not move the arm itself: the arm moves when the
@@ -120,9 +119,9 @@ public:
     bool jogJoint(Robot& p_robot, Prismatic p_joint, Length p_delta);
 
     // -------------------------------------------------------------------------
-    /// Moves or turns the chosen link (the tool by default) by a small step,
-    /// along the axes of the robot base, and finds the joint values that put
-    /// it there (see @ref getJogGoal).
+    /// Move or turn the selected robot part by a small amount. The tool is
+    /// selected by default. Use directions relative to the robot base. Find the
+    /// joint positions needed to reach the new target; see @ref getJogGoal.
     /// @param p_robot Robot to move.
     /// @param p_translation Step along X, Y, Z; 1 mm to 5 cm is usual.
     /// @param p_rotation Turn about X, Y, Z; 0.01 to 0.3 rad is usual.

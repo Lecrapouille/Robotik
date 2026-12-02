@@ -94,7 +94,8 @@ private:
 
     FloorMap const& m_floor;
     DiffDriveBackend const& m_drive;
-    // Pixel rays in the optical frame, computed once per intrinsics.
+    // Camera directions for each pixel, calculated once for each set of camera
+    // settings.
     std::vector<robotik::Vector3> m_rays;
     std::uint32_t m_width = 0;
     std::uint32_t m_height = 0;

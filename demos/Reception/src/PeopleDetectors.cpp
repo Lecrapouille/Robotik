@@ -41,6 +41,7 @@ static constexpr std::array<float, 10> FACE_REFERENCE = {
 // ****************************************************************************
 struct OnnxModel
 {
+    // -----------------------------------------------------------------------------
     explicit OnnxModel(std::filesystem::path const& p_file)
         : env(ORT_LOGGING_LEVEL_ERROR, "robotik_reception"),
           session(env, p_file.c_str(), options()),
@@ -54,6 +55,7 @@ struct OnnxModel
         }
     }
 
+    // -----------------------------------------------------------------------------
     static Ort::SessionOptions options()
     {
         Ort::SessionOptions options;
@@ -62,6 +64,7 @@ struct OnnxModel
         return options;
     }
 
+    // -----------------------------------------------------------------------------
     /// Runs the network on a 1 x 3 x side x side tensor.
     std::vector<Ort::Value> run(std::vector<float>& p_input, int p_side)
     {
@@ -78,6 +81,7 @@ struct OnnxModel
                            out.data(), out.size());
     }
 
+    // -----------------------------------------------------------------------------
     /// The index of the output named @p p_name.
     std::size_t output(std::string const& p_name) const
     {
@@ -96,6 +100,7 @@ struct OnnxModel
     std::vector<std::string> outputs;
 };
 
+// -----------------------------------------------------------------------------
 /// Opens a model; an error names the file.
 static std::unique_ptr<OnnxModel> open(std::filesystem::path const& p_file)
 {
@@ -109,6 +114,7 @@ static std::unique_ptr<OnnxModel> open(std::filesystem::path const& p_file)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Bytes per pixel of a colour image, or 0 when it is not RGB or RGBA.
 static int channels(robotik::Image const& p_image)
 {
@@ -125,6 +131,7 @@ static int channels(robotik::Image const& p_image)
     return 0;
 }
 
+// -----------------------------------------------------------------------------
 /// Bilinear value of channel @p p_c (0 = R) at (x, y), or @p p_pad outside.
 static float sample(robotik::Image const& p_image, int p_step,
                     float p_x, float p_y, int p_c, float p_pad)
@@ -170,6 +177,7 @@ struct Axis
     std::vector<float> weight;
 };
 
+// -----------------------------------------------------------------------------
 /// The table of one axis: output pixel i reads the source at
 /// start + (i + 0.5) / scale - 0.5, inside [start, start + length).
 static void fillAxis(Axis& p_axis, int p_side, float p_start, float p_length,
@@ -195,6 +203,7 @@ static void fillAxis(Axis& p_axis, int p_side, float p_start, float p_length,
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Fills a 3 x side x side tensor with the region of the image scaled by
 /// @p p_scale into the top left corner (letterbox); the rest is @p p_pad.
 /// Channels in BGR order, or RGB when @p p_rgb. The two tables are made
@@ -261,6 +270,7 @@ struct ResizeTables
     Axis rows;
 };
 
+// -----------------------------------------------------------------------------
 /// The whole image as a region.
 static Region whole(robotik::Image const& p_image)
 {
@@ -269,6 +279,7 @@ static Region whole(robotik::Image const& p_image)
     };
 }
 
+// -----------------------------------------------------------------------------
 /// Intersection over union of two boxes x0, y0, x1, y1.
 static float overlap(std::array<float, 4> const& p_a, std::array<float, 4> const& p_b)
 {
@@ -280,6 +291,7 @@ static float overlap(std::array<float, 4> const& p_a, std::array<float, 4> const
     return inter / std::max(1e-6F, area_a + area_b - inter);
 }
 
+// -----------------------------------------------------------------------------
 /// Indexes of the boxes kept by non-maximum suppression, best first.
 static std::vector<std::size_t> suppress(std::vector<std::array<float, 4>> const& p_boxes,
                                          std::vector<float> const& p_scores,
@@ -302,6 +314,7 @@ static std::vector<std::size_t> suppress(std::vector<std::array<float, 4>> const
     return kept;
 }
 
+// -----------------------------------------------------------------------------
 // ============================================================================
 YoloxPersons::YoloxPersons(std::filesystem::path const& p_model, Settings p_settings)
     : m_model(open(p_model)), m_settings(p_settings), m_tables(std::make_unique<ResizeTables>())
@@ -310,6 +323,7 @@ YoloxPersons::YoloxPersons(std::filesystem::path const& p_model, Settings p_sett
 
 YoloxPersons::~YoloxPersons() = default;
 
+// -----------------------------------------------------------------------------
 void YoloxPersons::detect(robotik::CameraFrame const& p_frame,
                           robotik::Detections& p_detections)
 {
@@ -369,6 +383,7 @@ void YoloxPersons::detect(robotik::CameraFrame const& p_frame,
     }
 }
 
+// -----------------------------------------------------------------------------
 // ============================================================================
 FaceIdentity::FaceIdentity(std::filesystem::path const& p_faces,
                            std::filesystem::path const& p_embedder,
@@ -382,6 +397,7 @@ FaceIdentity::FaceIdentity(std::filesystem::path const& p_faces,
 
 FaceIdentity::~FaceIdentity() = default;
 
+// -----------------------------------------------------------------------------
 void FaceIdentity::reset()
 {
     m_identities.clear();
@@ -390,6 +406,7 @@ void FaceIdentity::reset()
     m_last = robotik::Seconds(-1e9);
 }
 
+// -----------------------------------------------------------------------------
 std::vector<FaceIdentity::Face> FaceIdentity::findFaces(robotik::Image const& p_image,
                                                        Region const& p_region)
 {
@@ -443,6 +460,7 @@ std::vector<FaceIdentity::Face> FaceIdentity::findFaces(robotik::Image const& p_
     return faces;
 }
 
+// -----------------------------------------------------------------------------
 std::array<float, 128> FaceIdentity::embed(robotik::Image const& p_image, Face const& p_face)
 {
     // Similarity from the reference square to the image, by least squares
@@ -499,6 +517,7 @@ std::array<float, 128> FaceIdentity::embed(robotik::Image const& p_image, Face c
     return feature;
 }
 
+// -----------------------------------------------------------------------------
 int FaceIdentity::identify(std::array<float, 128> const& p_feature, int p_track,
                            robotik::Seconds p_now)
 {
@@ -544,6 +563,7 @@ int FaceIdentity::identify(std::array<float, 128> const& p_feature, int p_track,
     return best->id;
 }
 
+// -----------------------------------------------------------------------------
 void FaceIdentity::detect(robotik::CameraFrame const& p_frame,
                           robotik::Detections& p_detections)
 {

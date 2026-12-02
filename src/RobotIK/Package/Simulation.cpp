@@ -49,7 +49,7 @@ Simulation::Simulation(compages::world::World& p_world,
     std::string const where = m_scenario.file.string() + ": ";
     for (std::string const& text : m_assertions.conditions())
     {
-        Result<Condition> condition = m_mission.compile(text);
+        Result<Condition> condition = compileCondition(text, m_mission.vocabulary());
         if (!condition)
         {
             throw std::runtime_error(where + "assertion " + condition.error());
@@ -58,7 +58,7 @@ Simulation::Simulation(compages::world::World& p_world,
     }
     if (!m_scenario.stop_when.empty())
     {
-        Result<Condition> condition = m_mission.compile(m_scenario.stop_when);
+        Result<Condition> condition = compileCondition(m_scenario.stop_when, m_mission.vocabulary());
         if (!condition)
         {
             throw std::runtime_error(where + "stop_when " + condition.error());
@@ -163,6 +163,20 @@ void Simulation::conclude()
     {
         finish(Outcome::Interrupted);
     }
+}
+
+// -----------------------------------------------------------------------------
+Evaluation Simulation::evaluate(std::string_view p_condition) const
+{
+    Result<Condition> condition =
+        compileCondition(p_condition, m_mission.vocabulary());
+    if (!condition)
+    {
+        Evaluation failed;
+        failed.detail = condition.error();
+        return failed;
+    }
+    return robotik::evaluate(condition.value(), m_mission.metrics());
 }
 
 } // namespace robotik

@@ -6,12 +6,9 @@
 // See LICENSING.md for details.
 
 /// @file StorySpec.hpp
-/// What the actors of a world do during a scenario, written as data: the
-/// people of a hall, a forklift, a dog. They are not robots: no skill drives
-/// them, no physics moves them. A *story* is a list of *events*; an event
-/// starts when its condition becomes true and plays a list of *actions*
-/// (walk to a place, turn to the robot, say a sentence, wait...). The idea
-/// comes from the storyboard of ASAM OpenSCENARIO, used to test cars.
+/// Describes the events of a story and the actions of its people, vehicles or
+/// animals. A condition starts an event, which then runs its list of actions.
+/// These actors follow the story; robot skills do not control them.
 ///
 /// The Package layer reads it from the @c story: section of a scenario file
 /// (doc/reference/story-file.md); a program may also fill it in C++.

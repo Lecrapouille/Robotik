@@ -17,6 +17,7 @@
 
 #include "Compages/World/World.hpp"
 
+// -----------------------------------------------------------------------------
 TEST(NoiseModel, IdealChannelDrawsNothing)
 {
     robotik::Random used(robotik::Seed{ 3 });
@@ -28,6 +29,7 @@ TEST(NoiseModel, IdealChannelDrawsNothing)
     EXPECT_DOUBLE_EQ(used.uniform(), untouched.uniform());
 }
 
+// -----------------------------------------------------------------------------
 TEST(NoiseModel, BiasResolutionAndSaturation)
 {
     robotik::Random random(robotik::Seed{ 1 });
@@ -50,6 +52,7 @@ TEST(NoiseModel, BiasResolutionAndSaturation)
     EXPECT_NEAR(sum / 2000.0, 2.0, 0.02);
 }
 
+// -----------------------------------------------------------------------------
 TEST(LatencyBuffer, DeliversAfterTheLatencyWithTheCaptureStamp)
 {
     robotik::LatencyBuffer<robotik::ImuReading> buffer;
@@ -65,6 +68,7 @@ TEST(LatencyBuffer, DeliversAfterTheLatencyWithTheCaptureStamp)
     EXPECT_DOUBLE_EQ(buffer.getCurrent().stamp.value(), 0.01);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Imu, ReadingHasAHeaderALatencyAndGoesInvalidOnFailure)
 {
     compages::world::World world;
@@ -94,6 +98,7 @@ TEST(Imu, ReadingHasAHeaderALatencyAndGoesInvalidOnFailure)
     EXPECT_FALSE(imu.getReading().valid);
 }
 
+// -----------------------------------------------------------------------------
 TEST(World, EverySensorTypeIsDeclaredInYaml)
 {
     robotik::ConfigNode const world = robotik::ConfigNode::parse(R"(
@@ -148,6 +153,7 @@ entities:
     EXPECT_FALSE(robotik::readWorld(bad, ".", testAssets()));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
 {
     auto build = [](char const* p_policy)
@@ -166,7 +172,7 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
         PickPlaceLogic logic;
         compages::world::World world;
         robotik::Simulation blind(world, build("sensed"), nullptr, &logic);
-        EXPECT_FALSE(blind.mission().oracle());
+        EXPECT_FALSE(robotik::hasOracle(blind.mission()));
         // Headless, no image: the robot never sees the cube.
         for (int i = 0; i < 300 && !blind.finished(); ++i)
         {
@@ -180,6 +186,6 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
         PickPlaceLogic logic;
         compages::world::World world;
         robotik::Simulation oracle(world, build("truth"), nullptr, &logic);
-        EXPECT_TRUE(oracle.mission().oracle());
+        EXPECT_TRUE(robotik::hasOracle(oracle.mission()));
     }
 }

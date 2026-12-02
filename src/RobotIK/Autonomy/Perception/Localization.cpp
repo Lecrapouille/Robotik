@@ -10,6 +10,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 std::optional<Localization> localize(Detections const& p_detections,
                                      std::span<Landmark const> p_landmarks)
 {

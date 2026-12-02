@@ -6,11 +6,11 @@
 // See LICENSING.md for details.
 
 /// @file MujocoBackend.hpp
-/// The physics engine of RobotIK: MuJoCo computes gravity, contacts and the
-/// motor forces of every robot and object of a world.
+/// Connects robots to the MuJoCo physics engine, which calculates how their
+/// bodies move and make contact.
 ///
-/// Each URDF loaded becomes its own chain of bodies in one shared MuJoCo model,
-/// so robots and objects touch each other.
+/// Each loaded robot model becomes its own connected group of bodies in the
+/// shared MuJoCo world. Robots and objects can therefore make contact.
 ///
 /// @par Contract
 /// - Promises: one physics for every robot and body of a world; contacts,
@@ -62,21 +62,23 @@ struct MujocoOptions
     /// an industrial drive does. A legged robot runs by a learned policy
     /// turns it off: the policy was trained without it.
     bool gravity_compensation = true;
-    /// Reflected rotor inertia per joint name (kg.m²): rotor inertia times
-    /// the gear ratio squared. URDF cannot carry it. Values below the default
-    /// rotor floor are raised, unless @ref exact_inertia is set.
+    /// Extra resistance to acceleration from each motor rotor, in kg.m².
+    /// Calculate it as rotor inertia times gear ratio squared. URDF cannot
+    /// store it. Raise values below the default minimum unless @ref
+    /// exact_inertia is enabled.
     std::unordered_map<std::string, double> armature;
-    /// Viscous joint damping per joint name (N·m·s/rad). Used only when
-    /// @ref exact_inertia is set.
+    /// Resistance to joint speed (N·m·s/rad), by joint name. Used only when
+    /// @ref exact_inertia is enabled.
     std::unordered_map<std::string, double> damping;
-    /// The joints of @ref armature and @ref damping keep these values, even
-    /// below the default floors (a small servo). The floors stay for every
-    /// other joint: they stand in for a URDF that declares no rotor inertia.
+    /// Joints listed in @ref armature or @ref damping keep these values, even
+    /// below the usual minimum. This supports small motors. Other joints keep
+    /// the default minimum, which compensates for missing motor inertia in the
+    /// model file.
     bool exact_inertia = false;
 };
 
 // ****************************************************************************
-/// How one loaded URDF chain is placed.
+/// Placement settings for one loaded robot or object model.
 ///
 /// @code
 /// robotik::ChainOptions box;
@@ -91,11 +93,12 @@ struct ChainOptions
     /// Free joint on the chain root. The robot chain stays fixed unless
     /// @ref MujocoOptions::floating_base is set.
     bool floating = false;
-    /// World pose of the root link (URDF Z-up): its start pose when
-    /// @ref floating, where it is bolted otherwise. Ignored for the first
-    /// chain, which follows the robot base.
+    /// Starting position and direction of the model root, with Z pointing up. A
+    /// fixed model stays attached there. The first model ignores this setting
+    /// and follows the robot base.
     Pose pose{ Vector3::ZERO, Quaternion{} };
-    /// Sliding friction of every geom of the chain. Negative keeps the URDF.
+    /// Sliding friction for all shapes in the model. A negative value keeps the
+    /// value from the model file.
     double friction = -1.0;
     /// Put before every MuJoCo name of the chain (bodies, joints, geoms,
     /// meshes), so two copies of a model can share the world. The robot and
@@ -105,7 +108,8 @@ struct ChainOptions
 };
 
 // ****************************************************************************
-/// One free box, not part of a URDF. Its origin is the centre.
+/// A free box created directly, without a robot model file. Its origin is its
+/// centre.
 ///
 /// @code
 /// robotik::FreeBox cube;
@@ -137,46 +141,42 @@ struct FreeBox
 // ****************************************************************************
 /// Time-stepping physics backend built on MuJoCo.
 ///
-/// A <em>backend</em> is a thin adapter around an external library that owns
-/// the simulated bodies and exposes a stable API for the rest of the stack
-/// (see @ref RobotBackend). Backends are not ECS components: the
-/// @ref RobotRuntime holds them, next to the @ref Kinematics that every
-/// robot owns for analytical FK/IK. Skills talk to the robot; the robot
-/// forwards work to its backends.
+/// This driver connects RobotIK to the MuJoCo physics engine. @ref RobotRuntime
+/// owns it. A separate @ref Kinematics object calculates robot geometry. Skills
+/// send commands through Robot; they cannot access the driver directly.
 ///
-/// MuJoCo (Multi-Joint dynamics with Contact) integrates rigid-body motion,
-/// actuators and contacts. This wrapper hides @c mjModel (constants) and
-/// @c mjData (state) and maps RobotIK joint names to MuJoCo indices. URDF
-/// files missing inertial data are copied to a private temporary file with
-/// defaults, so MuJoCo can load them without changing what Pinocchio or
-/// Compages see. @ref load keeps each file as its own chain. @ref attach
-/// hangs one chain on a link of another; @ref detach puts it back in the
-/// world. The assembled spec is edited (free joint, floor, friction) then
-/// compiled. Instances are independent: one per parallel environment.
+/// MuJoCo calculates body movement, motors and contacts. This class keeps its
+/// @c mjModel settings and @c mjData state private. It matches RobotIK joint
+/// names to MuJoCo numbers. If a robot file lacks mass or inertia, a temporary
+/// copy receives defaults. The original model stays unchanged for Pinocchio and
+/// Compages. @ref load adds separate connected models. @ref attach joins one
+/// model to another; @ref detach returns it to the world. The combined
+/// description receives the floor, friction and free-joint settings before
+/// compilation. Each parallel environment owns a separate instance.
 ///
-/// @par MuJoCo state and indexing
-/// @li @b qpos — generalized positions @c mjData.qpos. One scalar per entry
-///     in the position vector (revolute/prismatic: angle or displacement in
-///     rad or m). The free joint of a floating base uses seven consecutive
-///     entries: position (m) then orientation quaternion (w, x, y, z).
-/// @li @b qvel — generalized velocities @c mjData.qvel, aligned with @b DOFs.
-///     Revolute/prismatic joints use one velocity each; the free joint uses
-///     six: linear velocity in the world frame, angular velocity in the body
-///     frame.
-/// @li @b DOF (degree of freedom) — one independent motion axis in velocity
-///     space (@c model.nv entries). Applied torques act on DOFs through
-///     @c qfrc_applied. For 1-D joints the qvel index and the DOF index
-///     coincide; multi-DOF joints (free, ball) do not share the @b qpos layout.
-/// @li @c qfrc_applied — external generalized forces added each step: the
-///     joint loop efforts (@ref JointSet::control) plus the gravity
-///     compensation of the actuated joints (@c qfrc_bias), unless
-///     @ref MujocoOptions::gravity_compensation is off.
-/// @li @c ctrl — actuator commands @c mjData.ctrl, used instead of
-///     @c qfrc_applied for joints that the URDF wires to a MuJoCo actuator.
-/// @li @c mj_forward — recomputes kinematics and forces from the current
-///     @b qpos / @b qvel without advancing time; used on @ref reset.
-/// @li @c cfrc_int — interaction wrench between a body and its parent, read
-///     by @ref wrench after @c mj_rnePostConstraint.
+/// @par MuJoCo positions, speeds and forces
+/// @li @b qpos stores joint positions in @c mjData.qpos. A turning joint uses
+/// one angle; a sliding joint uses one distance. A free base uses seven values:
+/// x, y, z and four rotation values (w, x, y, z), called a quaternion.
+/// @li @b qvel stores speeds in @c mjData.qvel. A turning or sliding joint uses
+/// one value. A free base uses six: three movement speeds in world coordinates
+/// and three turning speeds in body coordinates.
+/// @li @b DOF means one independent movement direction, or degree of freedom.
+/// There are @c model.nv speed directions. Forces and torques act on these
+/// directions through @c qfrc_applied. A one-direction joint shares its speed
+/// and DOF index. Free and ball joints do not use the same positions and speed
+/// layout.
+/// @li @c qfrc_applied stores external forces and torques added at each step.
+/// It includes motor efforts from @ref JointSet::control. It also includes
+/// gravity compensation from @c qfrc_bias for driven joints, unless @ref
+/// MujocoOptions::gravity_compensation is disabled.
+/// @li @c ctrl stores commands for joints connected to MuJoCo actuators by
+/// the robot model. These joints use @c mjData.ctrl instead of
+/// @c qfrc_applied.
+/// @li @c mj_forward recalculates geometry and forces from @b qpos and
+/// @b qvel without advancing time. @ref reset uses it.
+/// @li @c cfrc_int stores the force and torque between a body and its parent.
+/// @ref wrench reads it after @c mj_rnePostConstraint.
 ///
 /// @code
 /// auto physics = std::make_unique<robotik::MujocoBackend>(
@@ -384,7 +384,8 @@ public:
 
 private:
 
-    /// MuJoCo spec, model, data and name tables (PIMPL).
+    /// MuJoCo settings, model, state and name tables, kept private to this
+    /// implementation.
     struct Impl;
     /// Heap-allocated implementation.
     std::unique_ptr<Impl> m_impl;

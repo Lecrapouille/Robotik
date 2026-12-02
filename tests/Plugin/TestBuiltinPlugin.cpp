@@ -20,6 +20,7 @@ class BuiltinTestPlugin final: public robotik::Plugin
 {
 public:
 
+    // -----------------------------------------------------------------------------
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.builtin_test" };
@@ -28,6 +29,7 @@ public:
 
 ROBOTIK_EXPORT_PLUGIN(BuiltinTestPlugin)
 
+// -----------------------------------------------------------------------------
 TEST(BuiltinPlugins, TheExportMacroRegistersThePluginUnderItsLibrary)
 {
     robotik::BuiltinPlugin const* plugin =
@@ -41,6 +43,7 @@ TEST(BuiltinPlugins, TheExportMacroRegistersThePluginUnderItsLibrary)
     EXPECT_FALSE(robotik::registerBuiltinPlugin(*plugin));
 }
 
+// -----------------------------------------------------------------------------
 TEST(BuiltinPlugins, TheManagerLoadsABuiltinPluginWithoutAFile)
 {
     // The folder does not exist: only the file name is read.

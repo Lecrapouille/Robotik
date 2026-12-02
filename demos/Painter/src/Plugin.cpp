@@ -15,11 +15,13 @@ class PainterPlugin final: public robotik::ScenarioPlugin
 {
 public:
 
+    // -----------------------------------------------------------------------------
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.painter" };
     }
 
+    // -----------------------------------------------------------------------------
     PainterPlugin()
         : ScenarioPlugin(
               { { "painter", robotik::logic<PainterLogic>(false) },

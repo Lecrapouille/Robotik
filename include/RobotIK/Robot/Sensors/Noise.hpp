@@ -6,13 +6,13 @@
 // See LICENSING.md for details.
 
 /// @file Noise.hpp
-/// How a sensor degrades the true value: noise, bias, resolution, saturation
-/// and latency.
+/// Models errors and delays in a sensor reading. The settings describe a fixed
+/// error, random error, rounding, limits and delivery delay.
 ///
-/// The model is applied in this order: bias, white gaussian noise,
-/// quantization to the resolution, then saturation. An ideal channel (all
-/// zero, unbounded) returns the true value and draws no random number, so
-/// turning noise off does not shift the random streams of the other sensors.
+/// Apply sensor errors in this order: add a fixed offset, add random error,
+/// round to the chosen resolution, then apply output limits. With all errors
+/// zero and no limits, return the actual value. This case draws no random
+/// number, so it leaves other random sequences unchanged.
 ///
 /// @par Contract
 /// - Promises: an ideal channel returns the true value and draws no random
@@ -71,14 +71,15 @@ struct NoiseModel
     Quantity bias{ 0.0 };
     /// Quantization step; zero for a continuous output.
     Quantity resolution{ 0.0 };
-    /// Lowest output (saturation).
+    /// Lowest value the sensor can report.
     Quantity min{ -std::numeric_limits<double>::infinity() };
-    /// Highest output (saturation).
+    /// Highest value the sensor can report.
     Quantity max{ std::numeric_limits<double>::infinity() };
 };
 
 // ----------------------------------------------------------------------------
-/// Builds a pure gaussian noise, the usual model of a sensor datasheet.
+/// Create a model with random errors around the actual value. The errors follow
+/// a normal distribution, as often specified by sensor manufacturers.
 /// @param p_sigma Standard deviation, in the unit of the channel.
 /// @return A model without bias, quantization nor saturation.
 // ----------------------------------------------------------------------------
@@ -105,8 +106,8 @@ template <class Quantity>
 }
 
 // ----------------------------------------------------------------------------
-/// Degrades one value: bias, noise, steps of the resolution, then the
-/// saturation.
+/// Apply a fixed offset, random error, resolution rounding and output limits to
+/// one value.
 /// @param p_model Degradation of the channel.
 /// @param p_value True value.
 /// @param p_random Generator of the sensor.

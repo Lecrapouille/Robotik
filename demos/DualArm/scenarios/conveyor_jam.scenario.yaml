@@ -1,8 +1,7 @@
-# The conveyor scenario, with a belt that jams for 3 s while it carries the
-# first part. Nothing in the core knows what a belt is: the keyword jam is
-# added by the scenario logic of this plugin (Mission::addStoryAction), and
-# the story plays it as it plays walk_to or wait. The plan does not change:
-# the Convey step only takes longer.
+# Repeat the conveyor scenario with a three-second belt jam while it carries
+# the first part. The plugin adds the jam story action with
+# Mission::addStoryAction. The core needs no conveyor-specific code. The plan
+# stays the same; the Convey step takes longer.
 scenario:
   id: conveyor_jam
   description: Sort the parts while the belt jams for 3 s.

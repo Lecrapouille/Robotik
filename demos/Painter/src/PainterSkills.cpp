@@ -19,6 +19,7 @@
 namespace painter
 {
 
+// -----------------------------------------------------------------------------
 /// Advances along a polyline, one MoveTCP step at a time.
 static robotik::Status follow(std::vector<robotik::Pose> const& p_path,
                               std::size_t& p_index,
@@ -67,6 +68,7 @@ class GestureNode final: public bt::CallbackLeaf
 {
 public:
 
+    // -----------------------------------------------------------------------------
     GestureNode(robotik::SkillScheduler& p_scheduler,
                 robotik::SkillId p_id,
                 Gesture p_gesture)
@@ -77,6 +79,7 @@ public:
     {
     }
 
+    // -----------------------------------------------------------------------------
     void fillConfig(bt::NodeConfig& p_config) const override
     {
         GestureNode* self = const_cast<GestureNode*>(this);
@@ -93,6 +96,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     bt::Status onTick()
     {
         if (m_run == robotik::NO_RUN)
@@ -145,13 +149,16 @@ private:
     robotik::RunId m_run{};
 };
 
+// -----------------------------------------------------------------------------
 DipSkill::DipSkill(Stroke& p_stroke) : m_stroke(&p_stroke) {}
 
+// -----------------------------------------------------------------------------
 void DipSkill::use(std::string p_color)
 {
     m_color = std::move(p_color);
 }
 
+// -----------------------------------------------------------------------------
 void DipSkill::reset()
 {
     m_path.clear();
@@ -161,6 +168,7 @@ void DipSkill::reset()
     m_stroke->painting = false;
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status DipSkill::tick(robotik::RobotContext& p_context,
                                robotik::Seconds p_dt)
 {
@@ -197,12 +205,14 @@ robotik::Status DipSkill::tick(robotik::RobotContext& p_context,
     return status;
 }
 
+// -----------------------------------------------------------------------------
 void DipSkill::cancel(robotik::RobotContext& p_context)
 {
     m_stroke->painting = false;
     m_move.cancel(p_context);
 }
 
+// -----------------------------------------------------------------------------
 MarkSkill::MarkSkill(Stroke& p_stroke, Strokes p_strokes, Settings p_settings)
     : m_stroke(&p_stroke),
       m_strokes(std::move(p_strokes)),
@@ -210,12 +220,14 @@ MarkSkill::MarkSkill(Stroke& p_stroke, Strokes p_strokes, Settings p_settings)
 {
 }
 
+// -----------------------------------------------------------------------------
 void MarkSkill::use(std::string p_color)
 {
     m_color = std::move(p_color);
     m_stroke->color = m_color;
 }
 
+// -----------------------------------------------------------------------------
 void MarkSkill::reset()
 {
     m_path.clear();
@@ -225,6 +237,7 @@ void MarkSkill::reset()
     m_stroke->painting = false;
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status MarkSkill::tick(robotik::RobotContext& p_context,
                                 robotik::Seconds p_dt)
 {
@@ -294,14 +307,17 @@ robotik::Status MarkSkill::tick(robotik::RobotContext& p_context,
     return status;
 }
 
+// -----------------------------------------------------------------------------
 void MarkSkill::cancel(robotik::RobotContext& p_context)
 {
     m_stroke->painting = false;
     m_move.cancel(p_context);
 }
 
+// -----------------------------------------------------------------------------
 RinseSkill::RinseSkill(Stroke& p_stroke) : m_stroke(&p_stroke) {}
 
+// -----------------------------------------------------------------------------
 void RinseSkill::reset()
 {
     m_path.clear();
@@ -311,6 +327,7 @@ void RinseSkill::reset()
     m_stroke->painting = false;
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status RinseSkill::tick(robotik::RobotContext& p_context,
                                  robotik::Seconds p_dt)
 {
@@ -359,11 +376,13 @@ robotik::Status RinseSkill::tick(robotik::RobotContext& p_context,
     return status;
 }
 
+// -----------------------------------------------------------------------------
 void RinseSkill::cancel(robotik::RobotContext& p_context)
 {
     m_move.cancel(p_context);
 }
 
+// -----------------------------------------------------------------------------
 void registerNodes(bt::NodeFactory& p_factory,
                    robotik::SkillScheduler& p_scheduler)
 {

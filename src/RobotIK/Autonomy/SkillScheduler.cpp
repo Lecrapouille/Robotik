@@ -16,6 +16,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 char const* toString(SkillState p_state)
 {
     switch (p_state)
@@ -38,6 +39,7 @@ char const* toString(SkillState p_state)
     return "?";
 }
 
+// -----------------------------------------------------------------------------
 char const* toString(SkillReason p_reason)
 {
     switch (p_reason)
@@ -66,6 +68,7 @@ char const* toString(SkillReason p_reason)
     return "?";
 }
 
+// -----------------------------------------------------------------------------
 SkillScheduler::SkillScheduler(ResourceManager& p_resources)
     : m_resources(p_resources)
 {
@@ -73,6 +76,7 @@ SkillScheduler::SkillScheduler(ResourceManager& p_resources)
 
 SkillScheduler::~SkillScheduler() = default;
 
+// -----------------------------------------------------------------------------
 SkillId SkillScheduler::add(SkillSpec p_description,
                             std::unique_ptr<Skill> p_skill)
 {
@@ -115,6 +119,7 @@ SkillId SkillScheduler::add(SkillSpec p_description,
     return static_cast<SkillId>(m_skills.size() - 1U);
 }
 
+// -----------------------------------------------------------------------------
 SkillId SkillScheduler::find(std::string_view p_name) const
 {
     for (std::size_t i = 0; i < m_descriptions.size(); ++i)
@@ -127,6 +132,7 @@ SkillId SkillScheduler::find(std::string_view p_name) const
     return NO_SKILL;
 }
 
+// -----------------------------------------------------------------------------
 Precondition const* SkillScheduler::precondition(SkillId p_id) const
 {
     if (m_reasons[p_id] != SkillReason::Precondition)
@@ -136,6 +142,14 @@ Precondition const* SkillScheduler::precondition(SkillId p_id) const
     return &m_descriptions[p_id].preconditions[m_preconditions[p_id]];
 }
 
+// -----------------------------------------------------------------------------
+RunId SkillScheduler::request(std::string_view p_name)
+{
+    SkillId const id = find(p_name);
+    return id == NO_SKILL ? NO_RUN : request(id);
+}
+
+// -----------------------------------------------------------------------------
 RunId SkillScheduler::request(SkillId p_id)
 {
     std::uint32_t const generation = ++m_requested[p_id];
@@ -158,6 +172,7 @@ RunId SkillScheduler::request(SkillId p_id)
     return { p_id, generation };
 }
 
+// -----------------------------------------------------------------------------
 void SkillScheduler::dequeue(SkillId p_id)
 {
     std::vector<std::uint32_t>& queued = m_queued[p_id];
@@ -177,6 +192,7 @@ void SkillScheduler::dequeue(SkillId p_id)
     changed(p_id, SkillState::Waiting);
 }
 
+// -----------------------------------------------------------------------------
 RunEnd const* SkillScheduler::ended(RunId p_run) const
 {
     for (RunEnd const& end : m_ended[p_run.skill])
@@ -189,6 +205,7 @@ RunEnd const* SkillScheduler::ended(RunId p_run) const
     return nullptr;
 }
 
+// -----------------------------------------------------------------------------
 SkillState SkillScheduler::state(RunId p_run) const
 {
     if (p_run.skill >= m_skills.size() || p_run.generation == 0U)
@@ -208,6 +225,7 @@ SkillState SkillScheduler::state(RunId p_run) const
     return end != nullptr ? end->state : SkillState::Idle;
 }
 
+// -----------------------------------------------------------------------------
 SkillReason SkillScheduler::reason(RunId p_run) const
 {
     if (p_run.skill >= m_skills.size() || p_run.generation == 0U)
@@ -227,6 +245,7 @@ SkillReason SkillScheduler::reason(RunId p_run) const
     return end != nullptr ? end->reason : SkillReason::None;
 }
 
+// -----------------------------------------------------------------------------
 SkillFailure const& SkillScheduler::failure(RunId p_run) const
 {
     static SkillFailure const NONE{};
@@ -244,6 +263,7 @@ SkillFailure const& SkillScheduler::failure(RunId p_run) const
     return end != nullptr ? end->failure : NONE;
 }
 
+// -----------------------------------------------------------------------------
 void SkillScheduler::cancel(RunId p_run)
 {
     if (p_run.skill >= m_skills.size())
@@ -268,6 +288,7 @@ void SkillScheduler::cancel(RunId p_run)
     }
 }
 
+// -----------------------------------------------------------------------------
 void SkillScheduler::cancelAll(SkillId p_id)
 {
     for (std::uint32_t const generation : m_queued[p_id])
@@ -284,6 +305,7 @@ void SkillScheduler::cancelAll(SkillId p_id)
     }
 }
 
+// -----------------------------------------------------------------------------
 void SkillScheduler::cancelAll()
 {
     for (SkillId id = 0; id < m_skills.size(); ++id)
@@ -296,6 +318,7 @@ void SkillScheduler::cancelAll()
     }
 }
 
+// -----------------------------------------------------------------------------
 void SkillScheduler::reset()
 {
     for (SkillId id = 0; id < m_skills.size(); ++id)
@@ -315,6 +338,7 @@ void SkillScheduler::reset()
     m_order = 0;
 }
 
+// -----------------------------------------------------------------------------
 void SkillScheduler::record(SkillId p_id, Seconds p_now)
 {
     if (m_runs[p_id] < 0)
@@ -353,6 +377,7 @@ void SkillScheduler::record(SkillId p_id, Seconds p_now)
     }
 }
 
+// -----------------------------------------------------------------------------
 void SkillScheduler::finish(SkillId p_id,
                             SkillState p_state,
                             SkillReason p_reason,
@@ -387,6 +412,7 @@ void SkillScheduler::finish(SkillId p_id,
     dequeue(p_id);
 }
 
+// -----------------------------------------------------------------------------
 RobotContext& SkillScheduler::contextOf(SkillId p_id) const
 {
     std::string const& robot = m_descriptions[p_id].robot;
@@ -406,6 +432,7 @@ RobotContext& SkillScheduler::contextOf(SkillId p_id) const
                              "', which is not in the world");
 }
 
+// -----------------------------------------------------------------------------
 void SkillScheduler::stop(SkillId p_id,
                           SkillState p_state,
                           SkillReason p_reason,
@@ -445,6 +472,7 @@ void SkillScheduler::stop(SkillId p_id,
     stopping(p_id);
 }
 
+// -----------------------------------------------------------------------------
 void SkillScheduler::stopping(SkillId p_id)
 {
     RobotContext& context = contextOf(p_id);
@@ -467,6 +495,7 @@ void SkillScheduler::stopping(SkillId p_id)
     finish(p_id, m_stop_states[p_id], m_stop_reasons[p_id], context.time);
 }
 
+// -----------------------------------------------------------------------------
 bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
 {
     Priority const priority = m_descriptions[p_by].priority;
@@ -521,8 +550,9 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
         {
             continue;
         }
-        // Shared holders blocking an exclusive request. A shared lease taken
-        // outside the scheduler is not in m_leases: it cannot be preempted.
+        // Find shared reservations that block a request for sole access. A
+        // reservation made outside the scheduler is absent from m_leases, so
+        // the scheduler cannot stop its owner.
         std::uint16_t found = 0U;
         for (SkillId holder = 0; holder < m_skills.size(); ++holder)
         {
@@ -551,6 +581,7 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
     return true;
 }
 
+// -----------------------------------------------------------------------------
 void SkillScheduler::admit(SkillId p_id)
 {
     RobotContext& p_context = contextOf(p_id);
@@ -647,11 +678,13 @@ void SkillScheduler::admit(SkillId p_id)
     }
 }
 
+// -----------------------------------------------------------------------------
 void SkillScheduler::update(RobotContext& p_context)
 {
     update(std::span<RobotContext>(&p_context, 1U));
 }
 
+// -----------------------------------------------------------------------------
 void SkillScheduler::update(std::span<RobotContext> p_contexts)
 {
     if (p_contexts.empty())
@@ -745,7 +778,7 @@ void SkillScheduler::update(std::span<RobotContext> p_contexts)
         RobotContext& context = contextOf(id);
         Status status = Status::RUNNING;
         {
-            // The skill commands only what its lease holds.
+            // The skill can command only the devices it has reserved.
             WriterScope const writer(m_resources, id);
             status = m_skills[id]->tick(context, context.dt);
         }

@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file WorldModel.hpp
-/// What the robot believes about the objects and the people around it:
-/// where they are, if they are held, how a person moves, and how sure it is.
+/// Stores what the robot believes about nearby objects and people: their
+/// positions, sizes and the reliability of the observations.
 ///
 /// Skills read this belief, never the ground truth of the simulator: a real
 /// robot has no ground truth. A belief comes from the scenario logic (where objects
@@ -95,11 +95,11 @@ struct WorldObject
 // ****************************************************************************
 /// Belief about one person, in the same frame as the objects.
 ///
-/// A person moves: the belief keeps a velocity, smoothed over the
-/// observations, so that a skill or a tree can tell a person who comes from
-/// one who passes. The name is the id of the person for the robot: a track
-/// id of the detector (@c person_3), or the name of a known person once the
-/// robot has told who it is. A truth mock uses the id of the actor.
+/// Keep an estimated speed for each person and smooth it over successive
+/// observations. Skills can then tell whether someone is approaching or
+/// passing. A person name starts as a track id, such as @c person_3. It can
+/// become a recognised name later. When perception is simulated from the actual
+/// state, the name is the actor id.
 ///
 /// @code
 /// for (robotik::WorldPerson const& person : p_context.world_model.persons())
@@ -145,12 +145,11 @@ struct WorldPerson
 // ****************************************************************************
 /// Dense list of beliefs, matched to detections by label.
 ///
-/// What the robot believes about the objects around it: where they are, how
-/// sure it is, when it saw them last. Skills, observers of the planner and
-/// trees decide from these beliefs, never from the true poses of the
-/// simulator, so they behave the same on a real robot where the truth is
-/// unknown. The cell fills them from the detectors (or, when the scenario
-/// asks for it, from the truth as a mock of the detectors).
+/// Store the estimated position of each object, how reliable it is, and when it
+/// was last seen. Skills, planner observers and behavior trees use these
+/// estimates. They do not read the actual positions stored by the simulator.
+/// The mission fills the estimates from detectors or from a simulated detector
+/// source chosen by the scenario.
 ///
 /// Objects of known size are assumed to rest on a support: an observation
 /// refines their horizontal position and keeps their height. Without a 3D

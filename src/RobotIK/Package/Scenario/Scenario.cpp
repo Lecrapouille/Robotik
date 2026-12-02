@@ -15,6 +15,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// @p_result, its error prefixed with @p_where.
 template <typename T>
 static Result<T> prefixed(std::string const& p_where, Result<T> p_result)
@@ -26,6 +27,7 @@ static Result<T> prefixed(std::string const& p_where, Result<T> p_result)
     return p_result;
 }
 
+// -----------------------------------------------------------------------------
 /// Reads the faults a scenario injects on resources.
 static Result<void> readFaults(Scenario& p_scenario, ConfigNode const& p_node)
 {
@@ -60,6 +62,7 @@ static Result<void> readFaults(Scenario& p_scenario, ConfigNode const& p_node)
     return success();
 }
 
+// -----------------------------------------------------------------------------
 /// Reads planner literals such as (in a b).
 static Result<std::vector<Literal>> readLiterals(ConfigNode const& p_node,
                                                  std::string const& p_key)
@@ -80,6 +83,7 @@ static Result<std::vector<Literal>> readLiterals(ConfigNode const& p_node,
     return literals;
 }
 
+// -----------------------------------------------------------------------------
 /// Reads the planner block: domain file, goal and replan limits.
 static Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
                                        ConfigNode const& p_node)
@@ -149,6 +153,7 @@ static Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
     return spec;
 }
 
+// -----------------------------------------------------------------------------
 Result<ScenarioSource>
 loadScenarioSource(std::filesystem::path const& p_scenario)
 {
@@ -183,6 +188,7 @@ loadScenarioSource(std::filesystem::path const& p_scenario)
     return source;
 }
 
+// -----------------------------------------------------------------------------
 Result<void> overrideValue(ScenarioSource& p_source,
                            std::string_view p_path,
                            ConfigNode p_value)
@@ -199,6 +205,7 @@ Result<void> overrideValue(ScenarioSource& p_source,
                    "' must start with scenario. or world.");
 }
 
+// -----------------------------------------------------------------------------
 /// Maps the words abstract and rigid onto the fidelity enum.
 static Result<PhysicsFidelity> readFidelity(std::string const& p_text,
                                             std::string const& p_where)
@@ -219,6 +226,7 @@ static Result<PhysicsFidelity> readFidelity(std::string const& p_text,
     return failure(p_where + " must be abstract, rigid or contact");
 }
 
+// -----------------------------------------------------------------------------
 /// Reads the fidelity and the per-entity overrides under physics.
 static Result<void> readPhysics(Scenario& p_scenario, ConfigNode const& p_node)
 {
@@ -335,6 +343,7 @@ static Result<void> readPerception(Scenario& p_scenario,
     return success();
 }
 
+// -----------------------------------------------------------------------------
 /// Loads the files of @c story.imports: x.story.yaml files of the package.
 static Result<std::vector<StoryImport>>
 storyImports(std::filesystem::path const& p_root, ConfigNode const& p_node)
@@ -360,6 +369,7 @@ storyImports(std::filesystem::path const& p_root, ConfigNode const& p_node)
     return imports;
 }
 
+// -----------------------------------------------------------------------------
 /// Reads the scenario section itself (not its world).
 static Result<void> readScenarioSection(Scenario& p_scenario,
                                         ConfigNode const& p_node,
@@ -413,7 +423,8 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
         {
             return failure("trajectories." + name + " must be a file name");
         }
-        // Read after the world: its URDF give the units of the joints.
+        // Read this after the world description. The robot model identifies the
+        // unit of each joint.
         ROBOTIK_TRY(packageFile(p_root, file.scalar()));
     }
     ROBOTIK_TRY(readFaults(scenario, node.at("faults")));
@@ -448,6 +459,7 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     return success();
 }
 
+// -----------------------------------------------------------------------------
 Result<Scenario> readScenario(ScenarioSource const& p_source,
                               AssetResolver const& p_assets)
 {

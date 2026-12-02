@@ -90,7 +90,7 @@ The border between the host and the plugin is C, so that compilers and versions 
                       " homes=" + std::to_string(m_homes));
         if (ReachLogic const* reach = logic<ReachLogic>())
         {
-            p_canvas.text("reach error " + std::to_string(reach->error()) + " m");
+            p_canvas.text("reach error " + std::to_string(reach->error().value()) + " m");
         }
     }
 ```
@@ -99,7 +99,7 @@ The border between the host and the plugin is C, so that compilers and versions 
 
 `Canvas` offers `text`, `textColored`, `button`, `checkbox`, `radio`, `sliderInt` and `separator`. It is valid **only during the draw call**: never keep it.
 
-The menu entry **Hello world → Home** (and the key **H**) asks the simulation to run the built-in skill `Home`:
+The menu entry **Hello world → Home** (and the key **H**) asks the simulation to run the built-in skill `Home`. A scenario without this skill does nothing (`request` returns `NO_RUN`):
 
 ```cpp
     void home()
@@ -107,11 +107,7 @@ The menu entry **Hello world → Home** (and the key **H**) asks the simulation 
         ++m_homes;
         if (robotik::Simulation* simulation = m_host.simulation())
         {
-            robotik::SkillScheduler& skills = simulation->mission().skills();
-            if (robotik::SkillId const id = skills.find("Home"); id != robotik::NO_SKILL)
-            {
-                skills.request(id);
-            }
+            simulation->mission().skills().request("Home");
         }
     }
 ```

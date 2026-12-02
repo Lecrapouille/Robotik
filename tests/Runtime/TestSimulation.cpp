@@ -25,6 +25,7 @@ struct Outcome
     std::vector<std::string> runs;
 };
 
+// -----------------------------------------------------------------------------
 /// Resets, steps until the run ends, and returns how it finished.
 static Outcome run(robotik::Simulation& p_simulation, robotik::Seed p_seed)
 {
@@ -47,6 +48,7 @@ static Outcome run(robotik::Simulation& p_simulation, robotik::Seed p_seed)
     return outcome;
 }
 
+// -----------------------------------------------------------------------------
 TEST(Scenario, LoadsWorldEntitiesFaultsAndAssertions)
 {
     robotik::Scenario const scenario =
@@ -93,6 +95,7 @@ TEST(Scenario, LoadsWorldEntitiesFaultsAndAssertions)
     EXPECT_EQ(scenario.assertions[3].phase, robotik::AssertionPhase::Always);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Scenario, OverridesChangeTheWorldBeforeItIsRead)
 {
     robotik::ScenarioSource source = robotik::loadScenarioSource(repoFile(
@@ -120,6 +123,7 @@ TEST(Scenario, OverridesChangeTheWorldBeforeItIsRead)
         robotik::overrideValue(source, "seed", robotik::ConfigNode("1")));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Scenario, WorldErrorsNameTheEntity)
 {
     robotik::ScenarioSource source = robotik::loadScenarioSource(repoFile(
@@ -134,6 +138,7 @@ TEST(Scenario, WorldErrorsNameTheEntity)
         << read.error();
 }
 
+// -----------------------------------------------------------------------------
 TEST(Simulation, AnotherToolBringsItsOwnActuators)
 {
     robotik::Scenario scenario = robotik::loadScenario(
@@ -148,14 +153,15 @@ TEST(Simulation, AnotherToolBringsItsOwnActuators)
     robotik::Simulation simulation(world, std::move(scenario), nullptr, &logic);
     EXPECT_EQ(simulation.cell().robot().getActuators().find("gripper"),
               nullptr);
-    EXPECT_EQ(simulation.mission().requireQuery("(tool_is_attached fingers robot.flange)"),
+    EXPECT_EQ(query(simulation, "(tool_is_attached fingers robot.flange)"),
               1.0);
-    EXPECT_EQ(simulation.mission().requireQuery("(tool_is_attached vacuum robot.flange)"),
+    EXPECT_EQ(query(simulation, "(tool_is_attached vacuum robot.flange)"),
               0.0);
     EXPECT_THROW((void)simulation.cell().requirePose("vacuum"),
                  std::invalid_argument);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Simulation, PickAndPlaceSucceedsAndReplays)
 {
     PickPlaceLogic logic;
@@ -177,6 +183,7 @@ TEST(Simulation, PickAndPlaceSucceedsAndReplays)
     EXPECT_DOUBLE_EQ(first.time, again.time);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Simulation, DetectWaitsUntilCameraIsRestored)
 {
     PickPlaceLogic logic;
@@ -205,6 +212,7 @@ TEST(Simulation, DetectWaitsUntilCameraIsRestored)
               robotik::SkillState::Succeeded);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Simulation, SurvivesACameraFailure)
 {
     PickPlaceLogic logic;
@@ -221,6 +229,7 @@ TEST(Simulation, SurvivesACameraFailure)
         simulation.cell().robot().getResources().isAvailable("wrist_camera"));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Simulation, FailedAssertionDoesNotStopTheRun)
 {
     PickPlaceLogic logic;
@@ -245,6 +254,7 @@ TEST(Simulation, FailedAssertionDoesNotStopTheRun)
     EXPECT_FALSE(simulation.finished());
 }
 
+// -----------------------------------------------------------------------------
 TEST(Simulation, EmergencyStopPreemptsTheArm)
 {
     PickPlaceLogic logic;

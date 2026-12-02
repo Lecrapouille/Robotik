@@ -1,8 +1,8 @@
-# The planner against a camera failure. Detect fails while the camera is
-# down: the executor waits replan.delay (simulated seconds) and plans again
-# from what the robot believes. Once the cube is seen, the camera fails for
-# good and the robot goes on from its world model: an effect it can no
-# longer observe is unknown, not false.
+# Test planning with a camera failure. Detect fails while the camera is
+# unavailable. The executor waits replan.delay in simulation seconds, then
+# plans from the current robot estimates. After the cube is seen, the camera
+# fails permanently. An action result that can no longer be observed is
+# unknown rather than false.
 scenario:
   id: pick_and_place_pddl_faults
   description: Plan and put the red cube in the box, with a camera failure.

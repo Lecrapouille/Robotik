@@ -13,11 +13,13 @@
 #include <string_view>
 #include <vector>
 
+// -----------------------------------------------------------------------------
 std::string panelTitle(char const* p_name, char const* /*p_key*/)
 {
     return p_name;
 }
 
+// -----------------------------------------------------------------------------
 void badge(char const* p_text, ImVec4 const& p_color)
 {
     ImVec2 const at = ImGui::GetCursorScreenPos();
@@ -38,6 +40,7 @@ void badge(char const* p_text, ImVec4 const& p_color)
     ImGui::Dummy(size);
 }
 
+// -----------------------------------------------------------------------------
 void helpMarker(char const* p_text)
 {
     ImGui::TextDisabled("(?)");
@@ -50,6 +53,7 @@ void helpMarker(char const* p_text)
     }
 }
 
+// -----------------------------------------------------------------------------
 void emptyState(char const* p_text)
 {
     ImVec2 const avail = ImGui::GetContentRegionAvail();
@@ -64,6 +68,7 @@ void emptyState(char const* p_text)
     ImGui::PopStyleColor();
 }
 
+// -----------------------------------------------------------------------------
 /// Draws @p_icon inside the box from @p_min to @p_max.
 static void drawIcon(ImDrawList* p_draw,
                      ImVec2 p_min,
@@ -105,6 +110,7 @@ static void drawIcon(ImDrawList* p_draw,
     }
 }
 
+// -----------------------------------------------------------------------------
 void drawIconBox(ImDrawList* p_draw,
                  ImVec2 p_min,
                  float p_size,
@@ -126,6 +132,7 @@ void drawIconBox(ImDrawList* p_draw,
         ImGui::GetColorU32(p_hovered ? ImGuiCol_Text : ImGuiCol_TextDisabled));
 }
 
+// -----------------------------------------------------------------------------
 bool iconButton(char const* p_id, Icon p_icon, char const* p_tooltip)
 {
     float const size = ImGui::GetFrameHeight();
@@ -146,6 +153,7 @@ bool iconButton(char const* p_id, Icon p_icon, char const* p_tooltip)
 // Tables use this fraction of the base font size.
 constexpr float TABLE_FONT = 0.87F;
 
+// -----------------------------------------------------------------------------
 bool beginTable(char const* p_id,
                 int p_columns,
                 ImGuiTableFlags p_flags,
@@ -162,6 +170,7 @@ bool beginTable(char const* p_id,
     return false;
 }
 
+// -----------------------------------------------------------------------------
 void endTable()
 {
     ImGui::EndTable();
@@ -169,6 +178,7 @@ void endTable()
     ImGui::PopFont();
 }
 
+// -----------------------------------------------------------------------------
 ImFont* monoFont()
 {
     for (ImFont* font : ImGui::GetIO().Fonts->Fonts)
@@ -181,6 +191,7 @@ ImFont* monoFont()
     return nullptr;
 }
 
+// -----------------------------------------------------------------------------
 void textView(std::filesystem::path const& p_path, std::string const& p_text)
 {
     if (ImGui::SmallButton("Copy path"))
@@ -246,6 +257,7 @@ void textView(std::filesystem::path const& p_path, std::string const& p_text)
     ImGui::PopStyleColor();
 }
 
+// -----------------------------------------------------------------------------
 void rangeBar(double p_value,
               double p_lower,
               double p_upper,

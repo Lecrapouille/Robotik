@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file EpisodeLog.hpp
-/// What a learning or evaluation run must keep to be compared and replayed:
-/// the episodes with their seeds, and what produced them.
+/// Saves the results and settings of learning runs, so they can be compared or
+/// repeated.
 ///
 /// @par Contract
 /// - Promises: enough to replay each episode: its seed and what produced it.

@@ -18,16 +18,15 @@
 // ****************************************************************************
 /// A Microduck walks by a learned policy (velstand, 14 servos).
 ///
-/// Setup asks the core for a floating base without gravity compensation, at
-/// the physics step of the policy, and gives every servo the PD gain and the
-/// rotor inertia of the training model. The core then builds the physics
-/// with the bodies of the world (the room). The skills share the resource
-/// "body":
-/// @li @c Stand holds the home posture (parameters.stand_duration);
-/// @li @c Walk runs the policy with the command (parameters.vx, vy, yaw_rate)
-///     for parameters.walk_duration; a panel may change the command;
-/// @li @c Forward and @c TurnLeft run it with a fixed command
-///     (parameters.forward_speed, forward_duration, turn_rate, turn_duration).
+/// Setup lets the robot base move freely and disables gravity compensation. It
+/// uses the learned controller physics interval, motor gains and rotor inertia.
+/// The core then builds the physics with the objects in the room. All skills
+/// reserve "body":
+/// @li @c Stand holds the home posture for parameters.stand_duration.
+/// @li @c Walk follows parameters.vx, vy and yaw_rate for
+/// parameters.walk_duration. A panel can change the command during the run.
+/// @li @c Forward and @c TurnLeft use fixed commands from
+/// parameters.forward_speed, forward_duration, turn_rate and turn_duration.
 ///
 /// Metrics, from the ground truth of the trunk: duck.height_min (m),
 /// duck.distance (m, path length in the plane, sway included) and

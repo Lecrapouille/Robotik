@@ -1,7 +1,8 @@
-# Actions are the skills of the simulation, run by the skill scheduler. Per
-# Per object: Detect(o), Approach(o) (10 cm above), Reach(o), Grasp(o).
-# Containers also get Transit(o) (carry height) before the final Approach(o).
-# Robot wide: Home, Release, Stop (emergency stop, highest priority).
+# The scheduler runs the skills requested by these tree actions. For each
+# object o, use Detect(o), Approach(o) at 10 cm above it, Reach(o) and
+# Grasp(o). For a container, Transit(o) first moves to carrying height,
+# followed by Approach(o). Home, Release and Stop apply to the whole robot.
+# Stop is the highest-priority emergency action.
 
 BehaviorTree:
   Sequence:

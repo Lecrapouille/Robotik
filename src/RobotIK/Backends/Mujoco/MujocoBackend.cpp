@@ -71,6 +71,7 @@ struct MujocoBackend::Impl
         std::string child_mount;
     };
 
+    // -----------------------------------------------------------------------------
     Chain* find(std::string const& p_name)
     {
         for (Chain& chain : chains)
@@ -111,6 +112,7 @@ struct MujocoBackend::Impl
     /// True when cfrc_int is older than the last step.
     bool stale_wrenches = true;
 
+    // -----------------------------------------------------------------------------
     ~Impl()
     {
         mj_deleteData(data);
@@ -128,6 +130,7 @@ struct MujocoBackend::Impl
 
 struct SpecDelete
 {
+    // -----------------------------------------------------------------------------
     void operator()(mjSpec* p_spec) const
     {
         mj_deleteSpec(p_spec);
@@ -136,6 +139,7 @@ struct SpecDelete
 
 using SpecPtr = std::unique_ptr<mjSpec, SpecDelete>;
 
+// -----------------------------------------------------------------------------
 static SpecPtr parseSpec(std::filesystem::path const& p_path)
 {
     char error[1024] = {};
@@ -150,6 +154,7 @@ static SpecPtr parseSpec(std::filesystem::path const& p_path)
     return SpecPtr{ spec };
 }
 
+// -----------------------------------------------------------------------------
 /// A link name, or a joint name (the link that joint moves).
 static mjsBody* findMount(mjSpec* p_spec, std::string const& p_name)
 {
@@ -162,6 +167,7 @@ static mjsBody* findMount(mjSpec* p_spec, std::string const& p_name)
     return joint != nullptr ? mjs_getParent(joint) : nullptr;
 }
 
+// -----------------------------------------------------------------------------
 static std::vector<mjsBody*> rootBodies(mjSpec* p_spec)
 {
     std::vector<mjsBody*> roots;
@@ -175,6 +181,7 @@ static std::vector<mjsBody*> rootBodies(mjSpec* p_spec)
     return roots;
 }
 
+// -----------------------------------------------------------------------------
 /// Hang @p_child on an identity frame of @p_parent. mjs_attach copies a body
 /// onto a frame (the other way round is rejected).
 static void hang(mjSpec* p_host,
@@ -193,9 +200,10 @@ static void hang(mjSpec* p_host,
     }
 }
 
-// MuJoCo rejects a moving body whose mass or inertia is missing or ~0.
-// URDF visuals often omit <inertial>. A small default keeps the same file
-// loadable without changing what Pinocchio or Compages see.
+// -----------------------------------------------------------------------------
+// MuJoCo requires a moving body to have non-zero mass and resistance to
+// acceleration. Robot model files often omit these values. Small defaults let
+// the file load without changing the model seen by Pinocchio or Compages.
 static std::filesystem::path
 withInertia(std::filesystem::path const& p_filename)
 {
@@ -234,8 +242,8 @@ withInertia(std::filesystem::path const& p_filename)
         }
     }
 
-    // Mesh paths are relative to the URDF. The copy lives in a temp directory,
-    // so they become absolute.
+    // Model image and shape paths are relative to the robot model file. Convert
+    // them to absolute paths before copying the file to a temporary folder.
     for (pugi::xpath_node found : document.select_nodes("//mesh"))
     {
         pugi::xml_attribute filename = found.node().attribute("filename");
@@ -269,9 +277,11 @@ withInertia(std::filesystem::path const& p_filename)
     return output;
 }
 
-/// Edits the parsed URDF: free joint, floor, friction, no body fusion.
-/// @p_root is the first chain's root link. Sibling chains hang on the world
-/// too, so the free joint must not follow whichever body MuJoCo lists first.
+// -----------------------------------------------------------------------------
+/// Add a freely moving joint, floor and friction settings to the parsed robot
+/// model. Keep its bodies separate. @p_root identifies the first model root.
+/// Other models also attach to the world, so do not select a root from the
+/// MuJoCo body order.
 static void
 edit(mjSpec* p_spec, MujocoOptions const& p_options, std::string const& p_root)
 {
@@ -333,6 +343,7 @@ struct HeldPose
     bool has_free = false;
 };
 
+// -----------------------------------------------------------------------------
 /// Saves every joint position so a later restore can undo a weld.
 static HeldPose holdPose(mjModel* p_model, mjData* p_data)
 {
@@ -364,6 +375,7 @@ static HeldPose holdPose(mjModel* p_model, mjData* p_data)
     return held;
 }
 
+// -----------------------------------------------------------------------------
 /// Writes a saved joint pose back into the MuJoCo state.
 static void
 restorePose(mjModel* p_model, mjData* p_data, HeldPose const& p_held)
@@ -393,7 +405,8 @@ restorePose(mjModel* p_model, mjData* p_data, HeldPose const& p_held)
     }
 }
 
-/// Reads the name attribute of the robot element in a URDF file.
+// -----------------------------------------------------------------------------
+/// Read the robot name attribute from its model file.
 static std::string urdfRobotName(std::filesystem::path const& p_urdf)
 {
     pugi::xml_document document;
@@ -411,6 +424,7 @@ static std::string urdfRobotName(std::filesystem::path const& p_urdf)
     return name;
 }
 
+// -----------------------------------------------------------------------------
 MujocoBackend::MujocoBackend(MujocoOptions p_options)
     : m_impl(std::make_unique<Impl>()), m_options(std::move(p_options))
 {
@@ -418,6 +432,7 @@ MujocoBackend::MujocoBackend(MujocoOptions p_options)
 
 MujocoBackend::~MujocoBackend() = default;
 
+// -----------------------------------------------------------------------------
 static void writePose(mjsBody* p_body, Pose const& p_pose)
 {
     p_body->pos[0] = p_pose.position.x;
@@ -429,6 +444,7 @@ static void writePose(mjsBody* p_body, Pose const& p_pose)
     p_body->quat[3] = p_pose.rotation.z;
 }
 
+// -----------------------------------------------------------------------------
 static void setFriction(mjsBody* p_body, double p_friction)
 {
     for (mjsElement* geom = mjs_firstChild(p_body, mjOBJ_GEOM, 0);
@@ -445,6 +461,7 @@ static void setFriction(mjsBody* p_body, double p_friction)
     }
 }
 
+// -----------------------------------------------------------------------------
 static void addFreeBox(mjSpec* p_host, FreeBox const& p_box)
 {
     mjsBody* const world = mjs_findBody(p_host, "world");
@@ -475,6 +492,7 @@ static void addFreeBox(mjSpec* p_host, FreeBox const& p_box)
     mjs_setName(geom->element, (p_box.name + "_geom").c_str());
 }
 
+// -----------------------------------------------------------------------------
 std::string MujocoBackend::loadRobot(std::filesystem::path const& p_urdf,
                                      ToolMount const& p_tool,
                                      ChainOptions const& p_options)
@@ -490,6 +508,7 @@ std::string MujocoBackend::loadRobot(std::filesystem::path const& p_urdf,
     return robot;
 }
 
+// -----------------------------------------------------------------------------
 std::string MujocoBackend::load(std::filesystem::path const& p_urdf,
                                 ChainOptions const& p_options)
 {
@@ -535,6 +554,7 @@ std::string MujocoBackend::load(std::filesystem::path const& p_urdf,
     return name;
 }
 
+// -----------------------------------------------------------------------------
 void MujocoBackend::addBox(FreeBox const& p_box)
 {
     if (p_box.name.empty())
@@ -545,6 +565,7 @@ void MujocoBackend::addBox(FreeBox const& p_box)
     invalidate();
 }
 
+// -----------------------------------------------------------------------------
 void MujocoBackend::addWeld(std::string p_name,
                             std::string p_body1,
                             std::string p_body2)
@@ -558,12 +579,14 @@ void MujocoBackend::addWeld(std::string p_name,
     invalidate();
 }
 
+// -----------------------------------------------------------------------------
 void MujocoBackend::excludeContacts(std::string p_body1, std::string p_body2)
 {
     m_impl->excluded.emplace_back(std::move(p_body1), std::move(p_body2));
     invalidate();
 }
 
+// -----------------------------------------------------------------------------
 bool MujocoBackend::weld(std::string const& p_name, bool p_on)
 {
     mjModel* const model = m_impl->model;
@@ -597,6 +620,7 @@ bool MujocoBackend::weld(std::string const& p_name, bool p_on)
     return true;
 }
 
+// -----------------------------------------------------------------------------
 bool MujocoBackend::placeBody(std::string const& p_body, Pose const& p_pose)
 {
     mjModel* const model = m_impl->model;
@@ -625,6 +649,7 @@ bool MujocoBackend::placeBody(std::string const& p_body, Pose const& p_pose)
     return true;
 }
 
+// -----------------------------------------------------------------------------
 std::optional<Pose> MujocoBackend::bodyPose(std::string const& p_body) const
 {
     mjModel const* const model = m_impl->model;
@@ -649,6 +674,7 @@ std::optional<Pose> MujocoBackend::bodyPose(std::string const& p_body) const
     return pose;
 }
 
+// -----------------------------------------------------------------------------
 void MujocoBackend::attach(std::string const& p_robot1,
                            std::string const& p_joint1,
                            std::string const& p_robot2,
@@ -692,6 +718,7 @@ void MujocoBackend::attach(std::string const& p_robot1,
     invalidate();
 }
 
+// -----------------------------------------------------------------------------
 void MujocoBackend::detach(std::string const& p_robot1,
                            std::string const& p_joint1,
                            std::string const& p_robot2,
@@ -716,6 +743,7 @@ void MujocoBackend::detach(std::string const& p_robot1,
     invalidate();
 }
 
+// -----------------------------------------------------------------------------
 void MujocoBackend::invalidate()
 {
     m_impl->dirty = true;
@@ -729,6 +757,7 @@ void MujocoBackend::invalidate()
     }
 }
 
+// -----------------------------------------------------------------------------
 void MujocoBackend::compile()
 {
     if (m_impl->chains.empty())
@@ -954,11 +983,13 @@ void MujocoBackend::compile()
     m_impl->dirty = false;
 }
 
+// -----------------------------------------------------------------------------
 void MujocoBackend::attach(RobotIo& p_robot)
 {
     join(p_robot, "");
 }
 
+// -----------------------------------------------------------------------------
 void MujocoBackend::join(RobotIo& p_robot, std::string const& p_prefix)
 {
     if (m_impl->model == nullptr || m_impl->dirty)
@@ -978,6 +1009,7 @@ void MujocoBackend::join(RobotIo& p_robot, std::string const& p_prefix)
     bind(*found);
 }
 
+// -----------------------------------------------------------------------------
 void MujocoBackend::bind(Member& p_member)
 {
     mjModel const* model = m_impl->model;
@@ -1038,6 +1070,7 @@ void MujocoBackend::bind(Member& p_member)
     }
 }
 
+// -----------------------------------------------------------------------------
 void MujocoBackend::reset(RobotIo& /*p_robot*/)
 {
     mjModel* model = m_impl->model;
@@ -1078,6 +1111,7 @@ void MujocoBackend::reset(RobotIo& /*p_robot*/)
     m_impl->stale_wrenches = true;
 }
 
+// -----------------------------------------------------------------------------
 std::optional<Seconds> MujocoBackend::time() const
 {
     if (m_impl->data == nullptr)
@@ -1087,6 +1121,7 @@ std::optional<Seconds> MujocoBackend::time() const
     return Seconds(m_impl->data->time);
 }
 
+// -----------------------------------------------------------------------------
 void MujocoBackend::step(RobotIo& p_robot, Seconds p_dt)
 {
     std::vector<Member>& members = m_impl->members;
@@ -1102,10 +1137,10 @@ void MujocoBackend::step(RobotIo& p_robot, Seconds p_dt)
         throw std::invalid_argument(
             "MuJoCo step: dt must be positive and finite");
     }
-    // The joint loops run at the physics rate, not at the caller rate. The
-    // physics covers p_dt exactly, so its time stays the robot clock: whole
-    // steps of the timestep when p_dt is a multiple of it, otherwise p_dt
-    // split in equal steps no longer than the timestep.
+    // Update the motor calculations at the physics rate. Cover the requested
+    // p_dt exactly. Use whole physics steps when it is an exact multiple of the
+    // normal interval. Otherwise divide p_dt into equal steps, each no longer
+    // than that interval. The physics time stays aligned with the robot clock.
     double const wanted = m_options.timestep.value();
     double const ratio = p_dt.value() / wanted;
     int steps = static_cast<int>(std::lround(ratio));
@@ -1196,6 +1231,7 @@ void MujocoBackend::step(RobotIo& p_robot, Seconds p_dt)
     m_impl->stale_wrenches = true;
 }
 
+// -----------------------------------------------------------------------------
 std::vector<Contact> MujocoBackend::contactList() const
 {
     std::vector<Contact> result;
@@ -1224,6 +1260,7 @@ std::vector<Contact> MujocoBackend::contactList() const
     return result;
 }
 
+// -----------------------------------------------------------------------------
 int MujocoBackend::contacts() const
 {
     mjData const* data = m_impl->data;
@@ -1240,6 +1277,7 @@ int MujocoBackend::contacts() const
     return count;
 }
 
+// -----------------------------------------------------------------------------
 std::optional<Length> MujocoBackend::raycast(Vector3 const& p_origin,
                                              Vector3 const& p_direction,
                                              Length p_max) const
@@ -1247,6 +1285,7 @@ std::optional<Length> MujocoBackend::raycast(Vector3 const& p_origin,
     return raycast(p_origin, p_direction, p_max, "");
 }
 
+// -----------------------------------------------------------------------------
 std::optional<Length> MujocoBackend::raycast(Vector3 const& p_origin,
                                              Vector3 const& p_direction,
                                              Length p_max,
@@ -1291,6 +1330,7 @@ std::optional<Length> MujocoBackend::raycast(Vector3 const& p_origin,
     return std::nullopt;
 }
 
+// -----------------------------------------------------------------------------
 std::optional<Wrench> MujocoBackend::wrench(std::string const& p_link) const
 {
     mjModel const* model = m_impl->model;
@@ -1327,57 +1367,68 @@ class MujocoMember final: public RobotBackend, public PhysicsWorld
 {
 public:
 
+    // -----------------------------------------------------------------------------
     MujocoMember(std::shared_ptr<MujocoBackend> p_physics, std::string p_prefix)
         : m_physics(std::move(p_physics)), m_prefix(std::move(p_prefix))
     {
     }
 
+    // -----------------------------------------------------------------------------
     void attach(RobotIo& p_robot) override
     {
         m_physics->join(p_robot, m_prefix);
     }
 
+    // -----------------------------------------------------------------------------
     void reset(RobotIo& p_robot) override
     {
         m_physics->reset(p_robot);
     }
 
+    // -----------------------------------------------------------------------------
     void step(RobotIo& p_robot, Seconds p_dt) override
     {
         m_physics->step(p_robot, p_dt);
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] std::optional<Seconds> time() const override
     {
         return m_physics->time();
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] int contacts() const override
     {
         return m_physics->contacts();
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] std::vector<Contact> contactList() const override
     {
         return m_physics->contactList();
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] std::optional<Pose>
     bodyPose(std::string const& p_body) const override
     {
         return m_physics->bodyPose(p_body);
     }
 
+    // -----------------------------------------------------------------------------
     bool placeBody(std::string const& p_body, Pose const& p_pose) override
     {
         return m_physics->placeBody(p_body, p_pose);
     }
 
+    // -----------------------------------------------------------------------------
     bool weld(std::string const& p_name, bool p_on) override
     {
         return m_physics->weld(p_name, p_on);
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] std::optional<Length> raycast(Vector3 const& p_origin,
                                                 Vector3 const& p_direction,
                                                 Length p_max) const override
@@ -1385,6 +1436,7 @@ public:
         return m_physics->raycast(p_origin, p_direction, p_max, m_prefix);
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] std::optional<Wrench>
     wrench(std::string const& p_link) const override
     {
@@ -1397,6 +1449,7 @@ private:
     std::string m_prefix;
 };
 
+// -----------------------------------------------------------------------------
 std::unique_ptr<RobotBackend>
 MujocoBackend::member(std::shared_ptr<MujocoBackend> p_physics,
                       std::string p_prefix)

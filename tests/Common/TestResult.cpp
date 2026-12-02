@@ -15,12 +15,14 @@
 /// StandaloneSimulation.
 struct Unassignable
 {
+    // -----------------------------------------------------------------------------
     explicit Unassignable(int p_value) : value(p_value) {}
     Unassignable(Unassignable&&) = default;
     Unassignable& operator=(Unassignable&&) = delete;
     int value;
 };
 
+// -----------------------------------------------------------------------------
 /// A value, or a failure when @p p_ok is false.
 static robotik::Result<Unassignable> make(bool p_ok)
 {
@@ -31,6 +33,7 @@ static robotik::Result<Unassignable> make(bool p_ok)
     return Unassignable(7);
 }
 
+// -----------------------------------------------------------------------------
 /// Opens with ROBOTIK_TRY_LET and reads the value through the reference.
 static robotik::Result<int> twice(bool p_ok)
 {

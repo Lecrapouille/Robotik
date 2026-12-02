@@ -27,6 +27,7 @@
 #define CAMERA_PITCH_DEG 40.0
 #define SKILL_PRIORITY 100
 
+// -----------------------------------------------------------------------------
 LineFollowerLogic::LineFollowerLogic(double p_laps) : m_laps(p_laps)
 {
     placeTags();
@@ -34,6 +35,7 @@ LineFollowerLogic::LineFollowerLogic(double p_laps) : m_laps(p_laps)
         m_track, m_tags, robotik::Length(TAG_SIZE_M));
 }
 
+// -----------------------------------------------------------------------------
 void LineFollowerLogic::placeTags()
 {
     int const count = 12;
@@ -50,6 +52,7 @@ void LineFollowerLogic::placeTags()
     }
 }
 
+// -----------------------------------------------------------------------------
 void LineFollowerLogic::bindCamera(robotik::Mission& p_mission)
 {
     robotik::Camera* camera = p_mission.cell().camera();
@@ -84,6 +87,7 @@ void LineFollowerLogic::bindCamera(robotik::Mission& p_mission)
         });
 }
 
+// -----------------------------------------------------------------------------
 void LineFollowerLogic::setup(robotik::Mission& p_mission,
                               robotik::SceneView* p_view)
 {
@@ -141,6 +145,7 @@ void LineFollowerLogic::setup(robotik::Mission& p_mission,
     }
 }
 
+// -----------------------------------------------------------------------------
 void LineFollowerLogic::reset(robotik::Mission& p_mission, robotik::Seed p_seed)
 {
     robotik::Random start(p_seed.derive("start"));
@@ -179,6 +184,7 @@ void LineFollowerLogic::reset(robotik::Mission& p_mission, robotik::Seed p_seed)
     m_estimate_path.clear();
 }
 
+// -----------------------------------------------------------------------------
 void LineFollowerLogic::act(robotik::RobotContext& /*p_context*/,
                             robotik::Seconds p_dt)
 {
@@ -192,6 +198,7 @@ void LineFollowerLogic::act(robotik::RobotContext& /*p_context*/,
     }
 }
 
+// -----------------------------------------------------------------------------
 void LineFollowerLogic::observe(robotik::Mission const& p_mission,
                                 robotik::Seconds p_dt)
 {
@@ -241,6 +248,7 @@ void LineFollowerLogic::observe(robotik::Mission const& p_mission,
     }
 }
 
+// -----------------------------------------------------------------------------
 void LineFollowerLogic::measure(robotik::Mission const& /*p_mission*/,
                                 robotik::Metrics& p_metrics) const
 {
@@ -260,11 +268,13 @@ void LineFollowerLogic::measure(robotik::Mission const& /*p_mission*/,
     }
 }
 
+// -----------------------------------------------------------------------------
 double LineFollowerLogic::followProgress() const
 {
     return m_follow_skill != nullptr ? m_follow_skill->progress() : 0.0;
 }
 
+// -----------------------------------------------------------------------------
 double LineFollowerLogic::fixErrorMean() const
 {
     return m_fix_count > 0U ? m_fix_error_sum / static_cast<double>(m_fix_count)

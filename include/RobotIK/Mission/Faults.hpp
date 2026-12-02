@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Faults.hpp
-/// Scripted and random failures applied to robot resources.
+/// Makes robot devices fail at chosen times or at random, so a scenario can
+/// test how the robot responds.
 ///
 /// The injector only flips resource availability; skills never know whether
 /// a failure was injected, simulated or real.
@@ -63,14 +64,12 @@ struct RandomFault
 // ****************************************************************************
 /// Applies a fault plan to a @ref ResourceManager over time.
 ///
-/// A robot that works only when nothing breaks is not tested. A fault plan
-/// breaks a resource at a time given by the scenario (the camera at 3 s) or
-/// at random with a rate per second, and may restore it later. The faults
-/// act on the @ref ResourceManager only, so the skills see a fault the same
-/// way they would see a real failure. Random faults draw from the
-/// @c "faults" stream of the seed: the same seed gives the same faults. The
-/// @ref RoboticCell builds it from the @c faults section of the scenario and calls
-/// @ref update every step.
+/// Use a fault plan to test recovery when a device fails. It can fail a device
+/// at a chosen time, fail it at random, or restore it. It changes only the @ref
+/// ResourceManager availability, so skills react as they would to a real fault.
+/// Random faults use the seed sequence named @c "faults". The same seed gives
+/// the same faults. The mission reads the scenario @c faults settings and
+/// updates the plan at every step.
 ///
 /// @code
 /// robotik::FaultInjector faults({ { Seconds(3.0), "camera", true } }, {});

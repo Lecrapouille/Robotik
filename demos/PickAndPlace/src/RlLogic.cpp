@@ -17,6 +17,7 @@
 
 #define RL_PAUSE_AFTER_S 1.2
 
+// -----------------------------------------------------------------------------
 void RlLogic::reset(robotik::Mission& p_mission, robotik::Seed p_seed)
 {
     steps = 0;
@@ -44,6 +45,7 @@ void RlLogic::reset(robotik::Mission& p_mission, robotik::Seed p_seed)
         p_mission, { 0U, static_cast<std::uint32_t>(max_steps) }, observation);
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status
 RlLogic::status(robotik::RobotContext const& /*p_context*/) const
 {
@@ -58,6 +60,7 @@ RlLogic::status(robotik::RobotContext const& /*p_context*/) const
     return robotik::Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void RlLogic::playPolicy(robotik::Mission& p_mission, double p_dt)
 {
     if (!ready)

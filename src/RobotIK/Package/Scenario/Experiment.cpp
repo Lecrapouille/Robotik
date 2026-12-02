@@ -14,6 +14,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// Reads the inject_fault steps that prepare one experiment case.
 static Result<void> readSetup(ExperimentCase& p_case, ConfigNode const& p_setup)
 {
@@ -54,6 +55,7 @@ static Result<void> readSetup(ExperimentCase& p_case, ConfigNode const& p_setup)
     return success();
 }
 
+// -----------------------------------------------------------------------------
 /// Reads one case of the experiment.
 static Result<ExperimentCase> readCase(Experiment const& p_experiment,
                                        std::filesystem::path const& p_root,
@@ -93,6 +95,7 @@ static Result<ExperimentCase> readCase(Experiment const& p_experiment,
     return run;
 }
 
+// -----------------------------------------------------------------------------
 /// Reads the experiment section; errors are prefixed by the caller.
 static Result<void> readExperiment(Experiment& p_experiment,
                                    ConfigNode const& p_document)
@@ -152,12 +155,14 @@ static Result<void> readExperiment(Experiment& p_experiment,
     return success();
 }
 
+// -----------------------------------------------------------------------------
 bool isExperiment(std::filesystem::path const& p_path)
 {
     Result<ConfigNode> const document = ConfigNode::load(p_path);
     return document && document.value().has("experiment");
 }
 
+// -----------------------------------------------------------------------------
 Result<Experiment> loadExperiment(std::filesystem::path const& p_path)
 {
     Experiment experiment;
@@ -171,6 +176,7 @@ Result<Experiment> loadExperiment(std::filesystem::path const& p_path)
     return experiment;
 }
 
+// -----------------------------------------------------------------------------
 Result<Scenario> scenarioOf(Experiment const& p_experiment,
                             ExperimentCase const& p_case,
                             AssetResolver const& p_assets)

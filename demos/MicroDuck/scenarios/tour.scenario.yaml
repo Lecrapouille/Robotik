@@ -1,7 +1,7 @@
-# The duck walks into the toy box and pushes it, turns left, walks along
-# the sofa, turns left again and walks back. The room and the box are
-# rigid bodies of MuJoCo: the duck really pushes the box, and a wall would
-# really stop it. The policy reads only the IMU and the joint encoders.
+# The duck walks into the toy box and pushes it. It turns left, follows the
+# sofa, turns left again and returns. MuJoCo calculates contact with the box,
+# furniture and walls. The learned controller reads only the balance sensor
+# and joint measurements.
 scenario:
   id: tour
   description: Push the toy box, then walk around the room.

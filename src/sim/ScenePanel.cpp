@@ -19,6 +19,7 @@
 
 static constexpr char const* STOP = "Stop";
 
+// -----------------------------------------------------------------------------
 /// The robot or the object that entity @p_id belongs to: the first of its
 /// ancestors that is an object (a shape, not a decoration) or the root of
 /// a robot. Nothing for the floor or a decoration.
@@ -45,6 +46,7 @@ static Selection ownerOf(App& p_app, compages::world::EntityId p_id)
     return {};
 }
 
+// -----------------------------------------------------------------------------
 /// A click without drag in the view selects what is under the mouse, or
 /// nothing. @p_at and @p_size: the view on the screen.
 static void pickInView(App& p_app, ImVec2 p_at, ImVec2 p_size)
@@ -67,6 +69,7 @@ static void pickInView(App& p_app, ImVec2 p_at, ImVec2 p_size)
     p_app.ui.selection = hit ? ownerOf(p_app, hit->entity) : Selection{};
 }
 
+// -----------------------------------------------------------------------------
 /// The selected object in the 3D view: a light box where it is, an amber
 /// one where the robot believes it is. Drawn at the next render only.
 static void markSelection(App& p_app)
@@ -102,7 +105,7 @@ static void markSelection(App& p_app)
     {
         return;
     }
-    robotik::Vector3 const at = mission.beliefFrame() * belief->position;
+    robotik::Vector3 const at = robotik::beliefFrame(mission) * belief->position;
     compages::Vector3f const center(static_cast<float>(at.x),
                                     static_cast<float>(at.y),
                                     static_cast<float>(at.z));
@@ -117,6 +120,7 @@ static void markSelection(App& p_app)
               compages::Vector3f(0.93F, 0.71F, 0.39F));
 }
 
+// -----------------------------------------------------------------------------
 /// Colored frame around the view: the state of the run at a glance.
 static void runFrame(App const& p_app, ImVec2 p_at, ImVec2 p_size)
 {
@@ -139,6 +143,7 @@ static void runFrame(App const& p_app, ImVec2 p_at, ImVec2 p_size)
         THICKNESS);
 }
 
+// -----------------------------------------------------------------------------
 bool runColor(App const& p_app, ImVec4& p_color)
 {
     if (!p_app.simulation)
@@ -170,12 +175,14 @@ bool runColor(App const& p_app, ImVec4& p_color)
     return false;
 }
 
+// -----------------------------------------------------------------------------
 bool emergencyAvailable(App const& p_app)
 {
     return p_app.simulation &&
            p_app.simulation->mission().skills().find(STOP) != robotik::NO_SKILL;
 }
 
+// -----------------------------------------------------------------------------
 bool emergencyEngaged(App const& p_app)
 {
     if (!p_app.simulation)
@@ -193,6 +200,7 @@ bool emergencyEngaged(App const& p_app)
            state == robotik::SkillState::Waiting;
 }
 
+// -----------------------------------------------------------------------------
 void toggleEmergency(App& p_app)
 {
     if (!p_app.simulation)
@@ -215,6 +223,7 @@ void toggleEmergency(App& p_app)
     }
 }
 
+// -----------------------------------------------------------------------------
 void sceneView(App& p_app, bool p_compact)
 {
     if (!p_app.simulation)
@@ -282,6 +291,7 @@ void sceneView(App& p_app, bool p_compact)
                   hint);
 }
 
+// -----------------------------------------------------------------------------
 void sceneInset(App& p_app)
 {
     UiState& ui = p_app.ui;
@@ -331,6 +341,7 @@ void sceneInset(App& p_app)
     ImGui::End();
 }
 
+// -----------------------------------------------------------------------------
 void scenePanel(App& p_app)
 {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0F, 0.0F));
@@ -345,6 +356,7 @@ void scenePanel(App& p_app)
     ImGui::End();
 }
 
+// -----------------------------------------------------------------------------
 void graphPanel(App& p_app)
 {
     if (beginPanel(p_app, PanelKind::Graph, "Execution graph"))

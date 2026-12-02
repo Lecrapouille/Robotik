@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Trajectory.hpp
-/// A path the robot follows, kept in its own file and named by the scenario:
-/// read it with @c loadTrajectory, write one (a taught trajectory) with
+/// Reads and writes a file of saved robot targets. The shared target types are
+/// in RobotIK/Robot/Trajectory.hpp.
 /// @c saveTrajectory. The types are in RobotIK/Robot/Trajectory.hpp.
 ///
 /// @code

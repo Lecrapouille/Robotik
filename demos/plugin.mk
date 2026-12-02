@@ -30,15 +30,13 @@ ROBOTIK_BUILT_PLUGINS = $(filter-out $(SKIPPED_TARGETS),$(ROBOTIK_PLUGIN_TARGETS
 
 # $(1): target, $(2): name of the plugin. Read in the file of the plugin.
 #
-# The web page (Emscripten) cannot open a shared library: there the module
-# is object files linked into robotik-sim (LINK_INTO), and
-# ROBOTIK_EXPORT_PLUGIN registers it under the name of its library
-# (BuiltinPlugins.hpp). Its stage is preloaded in the page (sim.mk).
-#
-# The stage is copied again when one of its files changes, even when the
-# library is not linked again: a change of a world or a scenario needs no
-# C++ build. Files made by a rule (a policy, a mesh) go in the
-# STAGE_DEPENDS of the plugin target, so that they are made before the copy.
+# A web build links plugin object files into robotik-sim with LINK_INTO.
+# ROBOTIK_EXPORT_PLUGIN registers each plugin by its library name; see
+# BuiltinPlugins.hpp. sim.mk includes its installed files in the page. Copy
+# the plugin files again when any of them change, even without relinking the
+# library. World and scenario edits need no C++ compilation. List generated
+# files, such as models or meshes, in STAGE_DEPENDS so they exist before
+# copying.
 define ROBOTIK_PLUGIN
 ROBOTIK_PLUGIN_TARGETS += $(1)
 $(1).TYPE := module
@@ -53,14 +51,13 @@ $(1).DEFINES += ROBOTIK_PLUGIN_LIBRARY="lib$(1).so"
 endif
 endef
 
-# ONNX Runtime, the inference of the walking policies (MicroDuck,
-# HumanoidWalk). License: MIT. GitHub no longer serves its releases, so it
-# comes from its NuGet package: a zip with the headers and the library of
-# each platform, checked by its SHA256 and unpacked once in the cache of
-# MyMakefile. MyMakefile unpacks only names ending in .tar* or .zip, so this
-# file does it and gives the folder to MyMakefile as a local copy (PATH).
-# It is fetched by a rule, when a target using it is built: never while
-# the files are read, so a plugin not built for a platform fetches nothing.
+# ONNX Runtime executes the learned walking controllers for MicroDuck and
+# HumanoidWalk. Its license is MIT. Download the NuGet package, which contains
+# headers and libraries for each platform. Check its SHA256 and extract it
+# once into the MyMakefile cache. MyMakefile handles only .tar* and .zip
+# archives, so this rule extracts the package and passes the folder as PATH.
+# Download only when building a target that needs it. Disabled plugins cause
+# no download.
 ORT_VERSION := 1.20.1
 ORT_SHA256 := 9c32108e9a1c78b090a95c2a219f244dd5f067d4caf68fb0f967103f3f20839c
 ORT_URL := https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$(ORT_VERSION)/microsoft.ml.onnxruntime.$(ORT_VERSION).nupkg

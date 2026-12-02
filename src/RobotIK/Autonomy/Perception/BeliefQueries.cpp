@@ -14,6 +14,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// Where the robot is in the frame of the beliefs.
 static Vector3 robotPoint(RobotContext const& p_context)
 {
@@ -21,6 +22,7 @@ static Vector3 robotPoint(RobotContext const& p_context)
                                   : p_context.robot.getBase().pose.position;
 }
 
+// -----------------------------------------------------------------------------
 /// The person @p p_name if the robot saw it less than @p p_max_age ago.
 static WorldPerson const* fresh(RobotContext const& p_context,
                                 std::string const& p_name,
@@ -34,6 +36,7 @@ static WorldPerson const* fresh(RobotContext const& p_context,
     return person;
 }
 
+// -----------------------------------------------------------------------------
 ConditionVocabulary beliefVocabulary(RobotContext const& p_context,
                                      BeliefThresholds const& p_thresholds)
 {
@@ -129,6 +132,7 @@ ConditionVocabulary beliefVocabulary(RobotContext const& p_context,
     return vocabulary;
 }
 
+// -----------------------------------------------------------------------------
 Metrics beliefMetrics(RobotContext const& p_context)
 {
     Metrics metrics;

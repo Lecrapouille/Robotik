@@ -42,12 +42,14 @@ static constexpr double PLAY_LENGTH = 2.0;
 /// that loops cannot hang the run.
 static constexpr int MOST_ACTIONS_PER_STEP = 64;
 
+// -----------------------------------------------------------------------------
 /// An angle in [-pi, pi].
 static double wrap(double p_angle)
 {
     return std::remainder(p_angle, 2.0 * std::numbers::pi);
 }
 
+// -----------------------------------------------------------------------------
 /// Horizontal distance between two points.
 /// Heading (rad) of a rotation about the vertical.
 static double yawOf(Quaternion const& p_rotation)
@@ -58,11 +60,13 @@ static double yawOf(Quaternion const& p_rotation)
             2.0 * (p_rotation.y * p_rotation.y + p_rotation.z * p_rotation.z));
 }
 
+// -----------------------------------------------------------------------------
 static double flat(Vector3 const& p_a, Vector3 const& p_b)
 {
     return std::hypot(p_b.x - p_a.x, p_b.y - p_a.y);
 }
 
+// -----------------------------------------------------------------------------
 /// Number of words of a sentence.
 static std::size_t words(std::string const& p_text)
 {
@@ -88,6 +92,7 @@ static std::string knownKeywords(std::vector<CustomStoryAction> const& p_custom)
     return known;
 }
 
+// -----------------------------------------------------------------------------
 Story::Story(
     StorySpec const& p_spec,
     CellDesc const& p_desc,
@@ -178,6 +183,7 @@ enum Channel : unsigned
     FACE = 4U,  ///< expression
 };
 
+// -----------------------------------------------------------------------------
 /// The channels named in a message.
 static std::string channelNames(unsigned p_channels)
 {
@@ -194,6 +200,7 @@ static std::string channelNames(unsigned p_channels)
     return names;
 }
 
+// -----------------------------------------------------------------------------
 unsigned Story::channelsOf(StoryAction const& p_action) const
 {
     using Type = StoryAction::Type;
@@ -235,6 +242,7 @@ unsigned Story::channelsOf(StoryAction const& p_action) const
     return 0U;
 }
 
+// -----------------------------------------------------------------------------
 unsigned Story::channelsOf(std::vector<StoryAction> const& p_actions) const
 {
     unsigned channels = 0U;
@@ -245,6 +253,7 @@ unsigned Story::channelsOf(std::vector<StoryAction> const& p_actions) const
     return channels;
 }
 
+// -----------------------------------------------------------------------------
 void Story::checkParallel(StoryAction const& p_action,
                           std::string const& p_where)
 {
@@ -278,6 +287,7 @@ void Story::checkParallel(StoryAction const& p_action,
     }
 }
 
+// -----------------------------------------------------------------------------
 void Story::quiet(std::vector<StoryAction> const& p_actions)
 {
     for (StoryAction const& action : p_actions)
@@ -376,6 +386,7 @@ void Story::addUtterance(Utterance p_utterance)
     m_utterances.push_back(std::move(p_utterance));
 }
 
+// -----------------------------------------------------------------------------
 void Story::note(Seconds p_time, std::string const& p_line)
 {
     char time[32];
@@ -397,6 +408,7 @@ std::size_t Story::eventIndex(std::string_view p_event) const
                                 std::string(p_event) + "'");
 }
 
+// -----------------------------------------------------------------------------
 std::size_t Story::actorIndex(std::string_view p_actor) const
 {
     for (std::size_t i = 0; i < m_actors.size(); ++i)
@@ -410,11 +422,13 @@ std::size_t Story::actorIndex(std::string_view p_actor) const
                                 "' is no actor of the world");
 }
 
+// -----------------------------------------------------------------------------
 bool Story::holds(Condition const& p_condition) const
 {
     return evaluate(p_condition, m_metrics).holds;
 }
 
+// -----------------------------------------------------------------------------
 Vector3 Story::where(StoryWorld const& p_world,
                      StoryTarget const& p_target) const
 {
@@ -430,12 +444,14 @@ Vector3 Story::where(StoryWorld const& p_world,
     return p_world.requirePose(p_target.reference).position;
 }
 
+// -----------------------------------------------------------------------------
 Vector3 Story::positionOf(StoryWorld const& p_world,
                           ActorState const& p_actor) const
 {
     return p_world.requirePose(p_actor.id).position;
 }
 
+// -----------------------------------------------------------------------------
 void Story::place(StoryWorld& p_world,
                   ActorState& p_actor,
                   Vector3 const& p_at) const
@@ -453,6 +469,7 @@ bool Story::turn(ActorState& p_actor, Radians p_heading, Seconds p_dt) const
     return std::abs(error) <= std::max(FACING, step);
 }
 
+// -----------------------------------------------------------------------------
 bool Story::walk(StoryWorld& p_world,
                  ActorState& p_actor,
                  Vector3 const& p_goal,
@@ -522,6 +539,7 @@ void Story::fire(EventState& p_event)
     note(m_now, p_event.spec->id + ": started");
 }
 
+// -----------------------------------------------------------------------------
 void Story::finish(EventState& p_event,
                    Ending p_ending,
                    std::string const& p_how)
@@ -574,6 +592,7 @@ void Story::advance(StoryWorld& p_world, EventState& p_event, Seconds p_dt)
     }
 }
 
+// -----------------------------------------------------------------------------
 Story::Outcome Story::run(StoryWorld& p_world,
                           EventState& p_event,
                           Track& p_track,
@@ -648,6 +667,7 @@ Story::Outcome Story::run(StoryWorld& p_world,
     return Outcome::Busy;
 }
 
+// -----------------------------------------------------------------------------
 Story::Outcome Story::together(StoryWorld& p_world,
                                EventState& p_event,
                                Progress& p_progress,
@@ -1111,31 +1131,37 @@ void Story::show(StoryWorld& p_world)
 
 // --- Answers of the queries -------------------------------------------------
 
+// -----------------------------------------------------------------------------
 EventPhase Story::requirePhase(std::string_view p_event) const
 {
     return m_events[eventIndex(p_event)].phase;
 }
 
+// -----------------------------------------------------------------------------
 std::uint32_t Story::requireStarts(std::string_view p_event) const
 {
     return m_events[eventIndex(p_event)].starts;
 }
 
+// -----------------------------------------------------------------------------
 std::uint32_t Story::requireCompletions(std::string_view p_event) const
 {
     return m_events[eventIndex(p_event)].completions;
 }
 
+// -----------------------------------------------------------------------------
 std::uint32_t Story::requireFailures(std::string_view p_event) const
 {
     return m_events[eventIndex(p_event)].failures;
 }
 
+// -----------------------------------------------------------------------------
 std::uint32_t Story::requireCancellations(std::string_view p_event) const
 {
     return m_events[eventIndex(p_event)].cancellations;
 }
 
+// -----------------------------------------------------------------------------
 double Story::requireVariable(std::string_view p_name) const
 {
     auto const found = m_variables.find(p_name);
@@ -1147,6 +1173,7 @@ double Story::requireVariable(std::string_view p_name) const
     return found->second;
 }
 
+// -----------------------------------------------------------------------------
 bool Story::said(std::string_view p_speaker, std::string_view p_id) const
 {
     return std::ranges::any_of(
@@ -1155,26 +1182,31 @@ bool Story::said(std::string_view p_speaker, std::string_view p_id) const
         { return p_utterance.speaker == p_speaker && p_utterance.id == p_id; });
 }
 
+// -----------------------------------------------------------------------------
 LinearVelocity Story::requireSpeed(std::string_view p_actor) const
 {
     return m_actors[actorIndex(p_actor)].speed;
 }
 
+// -----------------------------------------------------------------------------
 bool Story::requireShown(std::string_view p_actor) const
 {
     return m_actors[actorIndex(p_actor)].shown;
 }
 
+// -----------------------------------------------------------------------------
 bool Story::requireSpeaking(std::string_view p_actor) const
 {
     return m_now < m_actors[actorIndex(p_actor)].speaking_until;
 }
 
+// -----------------------------------------------------------------------------
 Radians Story::requireHeading(std::string_view p_actor) const
 {
     return m_actors[actorIndex(p_actor)].heading;
 }
 
+// -----------------------------------------------------------------------------
 bool Story::isActor(std::string_view p_id) const
 {
     return std::ranges::any_of(m_actors,
@@ -1182,11 +1214,13 @@ bool Story::isActor(std::string_view p_id) const
                                { return p_actor.id == p_id; });
 }
 
+// -----------------------------------------------------------------------------
 bool Story::isPlace(std::string_view p_name) const
 {
     return m_spec.places.contains(p_name);
 }
 
+// -----------------------------------------------------------------------------
 double Story::expression(std::string_view p_actor,
                          std::string_view p_name) const
 {
@@ -1194,6 +1228,7 @@ double Story::expression(std::string_view p_actor,
     return actor.expression == p_name ? actor.expression_weight : 0.0;
 }
 
+// -----------------------------------------------------------------------------
 Vector3 Story::requirePlace(StoryWorld const& p_world,
                             std::string_view p_name) const
 {
@@ -1206,6 +1241,7 @@ Vector3 Story::requirePlace(StoryWorld const& p_world,
     return placeOf(p_world, found->second);
 }
 
+// -----------------------------------------------------------------------------
 Vector3 Story::placeOf(StoryWorld const& p_world,
                        StoryPlace const& p_place) const
 {

@@ -23,8 +23,8 @@ namespace dual_arm
 
 /// Height of the cup over a part before and after the grasp (m).
 static constexpr double HOVER = 0.08;
-/// Height of the cup over a part to grasp it: the cup takes it within 2 cm,
-/// and a lower cup would push the part through the floor of its tray.
+/// Keep the cup within 2 cm of the part so it can take hold. Do not lower it
+/// further: the cup could push the part through its tray floor.
 static constexpr double CONTACT = 0.012;
 /// Height of the cup over the walls of a bin when it drops a part (m).
 static constexpr double OVER_BIN = 0.12;
@@ -33,6 +33,7 @@ static constexpr double OVER_BIN = 0.12;
 static constexpr double PART_HEIGHT = 0.04;
 static constexpr int PRIORITY = 100;
 
+// -----------------------------------------------------------------------------
 /// A skill named @p_name on robot @p_robot holding @p_resources.
 static robotik::SkillSpec
 describe(std::string p_name,
@@ -47,6 +48,7 @@ describe(std::string p_name,
     return description;
 }
 
+// -----------------------------------------------------------------------------
 void ConveyorLogic::setup(robotik::Mission& p_mission,
                           robotik::SceneView* /*p_view*/)
 {
@@ -121,6 +123,7 @@ void ConveyorLogic::setup(robotik::Mission& p_mission,
     addPlanning(p_mission);
 }
 
+// -----------------------------------------------------------------------------
 void ConveyorLogic::addArmSkills(robotik::Mission& p_mission,
                                  robotik::Robot const& p_robot)
 {
@@ -170,6 +173,7 @@ void ConveyorLogic::addArmSkills(robotik::Mission& p_mission,
     }
 }
 
+// -----------------------------------------------------------------------------
 /// True when the believed centre of @p_object lies in the footprint
 /// of @p_place (shared beliefs: same frame for both).
 static bool onFootprint(robotik::WorldObject const& p_object,
@@ -181,6 +185,7 @@ static bool onFootprint(robotik::WorldObject const& p_object,
                0.5 * p_place.size.y;
 }
 
+// -----------------------------------------------------------------------------
 /// An arm of the cell holds @p_part.
 static bool heldByAnyone(robotik::RobotContext const& p_context,
                          std::string const& p_part)
@@ -199,6 +204,7 @@ static bool heldByAnyone(robotik::RobotContext const& p_context,
     return false;
 }
 
+// -----------------------------------------------------------------------------
 /// (at part place) on the beliefs: on its footprint, not held. A
 /// part not seen yet is where the world file says (the prior).
 static robotik::Truth resting(robotik::RobotContext const& p_context,
@@ -218,6 +224,7 @@ static robotik::Truth resting(robotik::RobotContext const& p_context,
     return robotik::truth(onFootprint(*part, *place));
 }
 
+// -----------------------------------------------------------------------------
 void ConveyorLogic::addPlanning(robotik::Mission& p_mission)
 {
     using robotik::Args;
@@ -231,7 +238,7 @@ void ConveyorLogic::addPlanning(robotik::Mission& p_mission)
                    [](RobotContext const& p_context, Args p_args)
                    {
                        robotik::Robot const* arm =
-                           teammate(p_context, p_args[0]);
+                           robotik::findTeammate(p_context, p_args[0]);
                        if (arm == nullptr)
                        {
                            return Truth::Unknown;
@@ -246,7 +253,7 @@ void ConveyorLogic::addPlanning(robotik::Mission& p_mission)
         "holding",
         [](RobotContext const& p_context, Args p_args)
         {
-            robotik::Robot const* arm = teammate(p_context, p_args[0]);
+            robotik::Robot const* arm = robotik::findTeammate(p_context, p_args[0]);
             return arm == nullptr
                        ? Truth::Unknown
                        : robotik::truth(heldObject(*arm) == p_args[1]);
@@ -278,6 +285,7 @@ void ConveyorLogic::addPlanning(robotik::Mission& p_mission)
     domain.bind("place", { "{0}.Over({2})", "{0}.Release", "{0}.Ready({3})" });
 }
 
+// -----------------------------------------------------------------------------
 void ConveyorLogic::reset(robotik::Mission& /*p_mission*/,
                           robotik::Seed /*p_seed*/)
 {
@@ -285,12 +293,14 @@ void ConveyorLogic::reset(robotik::Mission& /*p_mission*/,
     m_overlap = 0.0;
 }
 
+// -----------------------------------------------------------------------------
 void ConveyorLogic::simulate(robotik::RoboticCell& p_cell,
                              robotik::Seconds p_dt)
 {
     m_conveyor.simulate(p_cell, p_dt);
 }
 
+// -----------------------------------------------------------------------------
 void ConveyorLogic::observe(robotik::Mission const& p_mission,
                             robotik::Seconds p_dt)
 {
@@ -313,6 +323,7 @@ void ConveyorLogic::observe(robotik::Mission const& p_mission,
     }
 }
 
+// -----------------------------------------------------------------------------
 void ConveyorLogic::measure(robotik::Mission const& /*p_mission*/,
                             robotik::Metrics& p_metrics) const
 {

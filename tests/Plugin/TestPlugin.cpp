@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <string>
 
+// -----------------------------------------------------------------------------
 /// Resolves a path from the repository root, from build/ or from src.
 static std::filesystem::path repo(std::filesystem::path const& p_relative)
 {
@@ -36,6 +37,7 @@ static std::filesystem::path repo(std::filesystem::path const& p_relative)
     return p_relative;
 }
 
+// -----------------------------------------------------------------------------
 /// Directory of the build, next to the sources or one level above.
 static std::filesystem::path buildRoot()
 {
@@ -49,6 +51,7 @@ static std::filesystem::path buildRoot()
     return "build";
 }
 
+// -----------------------------------------------------------------------------
 /// Directory of the built plugins: next to the test program
 /// (<build>/bin/RobotIK-tests, <build>/lib/robotik/plugins).
 static std::filesystem::path pluginsRoot()
@@ -61,6 +64,7 @@ static std::filesystem::path pluginsRoot()
                        "plugins";
 }
 
+// -----------------------------------------------------------------------------
 /// Draws the first plugin panel and returns the text it wrote.
 static std::string drawPanel(robotik::PluginHost const& p_host)
 {
@@ -84,6 +88,7 @@ static std::string drawPanel(robotik::PluginHost const& p_host)
     return text;
 }
 
+// -----------------------------------------------------------------------------
 TEST(PluginCatalog, ReadsTheLibrariesAndTheirLicense)
 {
     robotik::PluginCatalog catalog;
@@ -115,6 +120,7 @@ TEST(PluginCatalog, ReadsTheLibrariesAndTheirLicense)
     EXPECT_EQ(walk->thirdparties[2].license, "MIT");
 }
 
+// -----------------------------------------------------------------------------
 TEST(PluginCatalog, OnePluginListsSeveralScenarios)
 {
     robotik::PluginCatalog catalog;
@@ -134,6 +140,7 @@ TEST(PluginCatalog, OnePluginListsSeveralScenarios)
     EXPECT_EQ(catalog.findScenario(package.scenarios[3].file)->id, package.id);
 }
 
+// -----------------------------------------------------------------------------
 TEST(PluginCatalog, RejectsPathsThatLeaveThePackage)
 {
     robotik::PluginCatalog catalog;
@@ -146,6 +153,7 @@ TEST(PluginCatalog, RejectsPathsThatLeaveThePackage)
     EXPECT_GE(catalog.errors().size(), 2U);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Scenario, ModelIdResolvesThroughTheAssetPacks)
 {
     robotik::Scenario const scenario =
@@ -160,6 +168,7 @@ TEST(Scenario, ModelIdResolvesThroughTheAssetPacks)
         std::filesystem::exists(robotik::firstRobot(scenario.cell).model));
 }
 
+// -----------------------------------------------------------------------------
 TEST(PluginCatalog, ReadsTheResourcesAndHostSections)
 {
     robotik::PluginCatalog catalog;
@@ -196,6 +205,7 @@ TEST(PluginCatalog, ReadsTheResourcesAndHostSections)
     EXPECT_EQ(rl->menu, "Reinforcement learning");
 }
 
+// -----------------------------------------------------------------------------
 TEST(PluginCatalog, RejectsAnotherPluginApi)
 {
     robotik::PluginCatalog catalog;
@@ -208,6 +218,7 @@ TEST(PluginCatalog, RejectsAnotherPluginApi)
               std::string::npos);
 }
 
+// -----------------------------------------------------------------------------
 TEST(PluginSession, RefusesAPackageWhosePackIsMissing)
 {
     robotik::PluginSession session;
@@ -219,6 +230,7 @@ TEST(PluginSession, RefusesAPackageWhosePackIsMissing)
         << session.error();
 }
 
+// -----------------------------------------------------------------------------
 TEST(PluginManager, MissingLibraryAndIncompatibleAbi)
 {
     std::filesystem::path const directory = buildRoot() / "plugins-fixtures";
@@ -248,6 +260,7 @@ TEST(PluginManager, MissingLibraryAndIncompatibleAbi)
     EXPECT_EQ(abi.state(), robotik::PluginState::Unloaded);
 }
 
+// -----------------------------------------------------------------------------
 TEST(PluginSession, LifecycleKeepsTheLibraryAcrossScenarios)
 {
     std::filesystem::path const package = pluginsRoot() / "HelloWorld";
@@ -299,6 +312,7 @@ TEST(PluginSession, LifecycleKeepsTheLibraryAcrossScenarios)
     EXPECT_EQ(manager.state(), robotik::PluginState::Unloaded);
 }
 
+// -----------------------------------------------------------------------------
 TEST(StandaloneSimulation,
      InverseKinematicsAssertionTurnsGreenWithoutStoppingEarly)
 {
@@ -344,6 +358,7 @@ TEST(StandaloneSimulation,
     EXPECT_TRUE(recovered);
 }
 
+// -----------------------------------------------------------------------------
 /// Runs a scenario of the DualArm plugin to its end; false when not built.
 /// With @p p_parallel false the plan runs step by step: its assertions
 /// (time, overlap) are written for the parallel plan, so only the success of
@@ -402,10 +417,11 @@ static bool runDualArm(std::string const& p_scenario,
     }
     p_time = simulation.time().value();
     p_overlap =
-        simulation.mission().requireQuery("dual_arm.overlap").value_or(-1.0);
+        query(simulation, "dual_arm.overlap").value_or(-1.0);
     return true;
 }
 
+// -----------------------------------------------------------------------------
 TEST(PluginSession, TwoArmsSortFasterWithAParallelPlan)
 {
     double parallel = 0.0;
@@ -422,6 +438,7 @@ TEST(PluginSession, TwoArmsSortFasterWithAParallelPlan)
     EXPECT_LT(parallel, 0.7 * sequential);
 }
 
+// -----------------------------------------------------------------------------
 TEST(PluginSession, OneArmHoldsTheTrayFromBelowWhileTheOtherDrillsIt)
 {
     double time = 0.0;

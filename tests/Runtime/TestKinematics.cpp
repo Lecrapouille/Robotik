@@ -22,6 +22,7 @@
 
 #define TEST_SIM_STEP_S 0.002
 
+// -----------------------------------------------------------------------------
 TEST(Kinematics, NeutralPoseOfRevoluteArm)
 {
     robotik::Kinematics kinematics(
@@ -33,6 +34,7 @@ TEST(Kinematics, NeutralPoseOfRevoluteArm)
     EXPECT_NEAR(pose.position.x, 0.0, 1e-6);
 }
 
+// -----------------------------------------------------------------------------
 TEST(RobotRuntime, LoadsJointsFromUrdf)
 {
     compages::world::World world;
@@ -44,6 +46,7 @@ TEST(RobotRuntime, LoadsJointsFromUrdf)
     EXPECT_TRUE(robot.getLink(robot.robot().getTool()));
 }
 
+// -----------------------------------------------------------------------------
 TEST(RobotRuntime, GripperJointsJoinTheArm)
 {
     compages::world::World world;
@@ -64,11 +67,13 @@ class SceneToolView: public robotik::SceneView
 {
 public:
 
+    // -----------------------------------------------------------------------------
     explicit SceneToolView(compages::renderer::Scene& p_scene)
         : m_scene(p_scene)
     {
     }
 
+    // -----------------------------------------------------------------------------
     compages::world::Entity
     loadRobot(compages::world::World& /*p_world*/,
               std::filesystem::path const& p_urdf) override
@@ -76,6 +81,7 @@ public:
         return load(p_urdf);
     }
 
+    // -----------------------------------------------------------------------------
     compages::world::Entity
     loadModel(compages::world::World& /*p_world*/,
               std::filesystem::path const& p_urdf) override
@@ -85,6 +91,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     compages::world::Entity load(std::filesystem::path const& p_urdf)
     {
         auto loaded = m_scene.loadFile(p_urdf);
@@ -98,6 +105,7 @@ private:
     compages::renderer::Scene& m_scene;
 };
 
+// -----------------------------------------------------------------------------
 TEST(RobotRuntime, GripperJointsJoinTheArmInTheScene)
 {
     compages::world::World world;
@@ -114,6 +122,7 @@ TEST(RobotRuntime, GripperJointsJoinTheArmInTheScene)
         robot.robot().getJoints().find("gripper_finger_right_joint")));
 }
 
+// -----------------------------------------------------------------------------
 TEST(MujocoBackend, AttachesAndDetachesAToolChain)
 {
     compages::world::World world;
@@ -143,6 +152,7 @@ TEST(MujocoBackend, AttachesAndDetachesAToolChain)
     robot.step(robotik::Seconds(0.01));
 }
 
+// -----------------------------------------------------------------------------
 TEST(RobotRuntime, MoveJointReachesTheCommand)
 {
     compages::world::World world;
@@ -171,6 +181,7 @@ TEST(RobotRuntime, MoveJointReachesTheCommand)
     EXPECT_NEAR(robot.robot().getJoints().getPosition(0), 0.5, 0.05);
 }
 
+// -----------------------------------------------------------------------------
 TEST(RobotRuntime, FailedActuatorIsDisabled)
 {
     compages::world::World world;
@@ -190,6 +201,7 @@ TEST(RobotRuntime, FailedActuatorIsDisabled)
               robotik::JointMode::Disabled);
 }
 
+// -----------------------------------------------------------------------------
 TEST(RobotRuntime, MoveJointRejectsATargetWithTheWrongUnit)
 {
     compages::world::World world;
@@ -207,6 +219,7 @@ TEST(RobotRuntime, MoveJointRejectsATargetWithTheWrongUnit)
               robotik::Status::RUNNING);
 }
 
+// -----------------------------------------------------------------------------
 TEST(RobotRuntime, MoveJointCanCancelAfterAnInvalidNewGoal)
 {
     compages::world::World world;

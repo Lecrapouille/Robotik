@@ -32,6 +32,7 @@
 
 #include "Browser.hpp"
 
+// -----------------------------------------------------------------------------
 void runMainLoop(Window& p_window, App& p_app)
 {
     double last = glfwGetTime();
@@ -59,9 +60,8 @@ void runMainLoop(Window& p_window, App& p_app)
         ImGui::NewFrame();
         drawPanels(p_app);
 
-        // --- World simulation and 3D views (when scenario loaded) ---
-        // The run goes on whatever the panels show: the 3D view is only
-        // drawn when it has a picture to draw into.
+        // Update the simulation even when its scene panel is hidden. Draw the
+        // 3D view only when it has an image target.
         if (p_window.device_ready && p_app.simulation)
         {
             // Two clocks: the routines see the time the simulation moved

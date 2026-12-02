@@ -24,11 +24,13 @@ struct Sexpr
     std::vector<Sexpr> list;
     bool is_list = false;
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] bool isAtom(std::string_view p_text) const
     {
         return !is_list && atom == p_text;
     }
 
+    // -----------------------------------------------------------------------------
     /// Head of a list: @c "and" for @c (and ...), empty otherwise.
     [[nodiscard]] std::string_view head() const
     {
@@ -45,8 +47,10 @@ class Reader
 {
 public:
 
+    // -----------------------------------------------------------------------------
     explicit Reader(std::string_view p_text) : m_text(p_text) {}
 
+    // -----------------------------------------------------------------------------
     Result<Sexpr> read()
     {
         skip();
@@ -67,6 +71,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     void skip()
     {
         while (m_at < m_text.size())
@@ -90,6 +95,7 @@ private:
         }
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] std::size_t line() const
     {
         return 1U + static_cast<std::size_t>(
@@ -98,6 +104,7 @@ private:
                                    '\n'));
     }
 
+    // -----------------------------------------------------------------------------
     Result<Sexpr> next()
     {
         skip();
@@ -196,6 +203,7 @@ static Atom atomOf(Sexpr const& p_node)
     return atom;
 }
 
+// -----------------------------------------------------------------------------
 /// True for @c (at start ...), @c (at end ...) and @c (over all ...) of a
 /// durative action; @c (at ?p ?l) is a predicate named at.
 static bool isTimed(Sexpr const& p_node)
@@ -276,6 +284,7 @@ static bool connective(std::string_view p_head)
     return false;
 }
 
+// -----------------------------------------------------------------------------
 /// True for an atom of a formula: a predicate and its arguments, the
 /// predicate @c at included.
 static bool atomic(Sexpr const& p_node)
@@ -418,6 +427,7 @@ static Sexpr const* keyed(Sexpr const& p_node, std::string_view p_key)
     return nullptr;
 }
 
+// -----------------------------------------------------------------------------
 /// Drops leading and trailing whitespace.
 static std::string trim(std::string_view p_text)
 {
@@ -436,6 +446,7 @@ static std::string trim(std::string_view p_text)
     return std::string(p_text.substr(first, last - first));
 }
 
+// -----------------------------------------------------------------------------
 /// True when a PDDL name starts with a letter and stays a token.
 static bool validName(std::string_view p_name)
 {
@@ -453,6 +464,7 @@ static bool validName(std::string_view p_name)
         });
 }
 
+// -----------------------------------------------------------------------------
 std::string lowerCase(std::string_view p_text)
 {
     std::string result(p_text);
@@ -463,6 +475,7 @@ std::string lowerCase(std::string_view p_text)
     return result;
 }
 
+// -----------------------------------------------------------------------------
 char const* toString(Truth p_truth)
 {
     switch (p_truth)
@@ -537,6 +550,7 @@ static Result<Atom> atomOf(SExpression const& p_node, std::string_view p_text)
     return atom;
 }
 
+// -----------------------------------------------------------------------------
 Result<Literal> parseLiteral(std::string_view p_text)
 {
     // The older form in(a, b) reads as two words: say how to write it.

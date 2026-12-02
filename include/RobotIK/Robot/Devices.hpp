@@ -6,11 +6,11 @@
 // See LICENSING.md for details.
 
 /// @file Devices.hpp
-/// The list of the sensors, or of the actuators, of one robot.
+/// Owns the sensors or the devices that act on one robot.
 ///
-/// It owns the devices and declares each one as a resource (see
-/// doc/reference/glossary.md: "Resource"), so a skill reserves the camera by
-/// its name and a fault on that name stops the camera.
+/// Each device is a named resource; see doc/reference/glossary.md. A skill
+/// reserves a camera by that name. A fault on the same resource makes the
+/// camera unavailable.
 ///
 /// @par Contract
 /// - Promises: each device is a resource of the same name; a failed resource
@@ -47,8 +47,9 @@ class RobotRuntime;
 /// doc/reference/glossary.md: "Resource"): a skill that needs the camera
 /// reserves @c wrist_camera, and a fault on @c wrist_camera stops it.
 ///
-/// Why one class and not a list seen by skills plus a set that adds: the
-/// right to add is one method, a @c friend says it without a second type.
+/// Skills can read this list, but only the robot runtime can add devices. A @c
+/// friend declaration grants that one operation without introducing another
+/// public class.
 ///
 /// @code
 /// auto& camera = runtime.addSensor<robotik::Camera>("wrist_camera", config);

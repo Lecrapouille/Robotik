@@ -6,12 +6,12 @@
 // See LICENSING.md for details.
 
 /// @file Random.hpp
-/// Deterministic seeds and a tiny random generator.
+/// Gives each part of a run its own repeatable sequence of random numbers.
 ///
-/// There is no global generator: every consumer (world layout, sensor noise,
-/// faults, each RL environment) derives its own @ref robotik::Seed from a
-/// master seed, so adding a consumer never shifts the random stream of another
-/// one.
+/// Each part of a run derives its own @ref robotik::Seed from one starting
+/// seed. World placement, sensor errors, faults and learning worlds have
+/// separate random sequences. Adding a new user of randomness does not change
+/// the sequences of existing users.
 ///
 /// @code
 /// robotik::Seed const master(123456);

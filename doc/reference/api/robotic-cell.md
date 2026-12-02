@@ -38,13 +38,19 @@ For every method and its contract, run `make doc`, then open `doc/doxygen/html/i
 | `worldModel()` | `WorldModel&`: beliefs shared by the robots |
 | `perception()` | `PerceptionPipeline&`: add detectors here |
 | `faults()` | `FaultInjector&` |
-| `context()`, `requireContext(id)` | `RobotContext&`: the context passed to skills for the first robot or robot `id`; an unknown id throws |
-| `beliefFrame()` | The frame used for beliefs: the base frame for one robot, or the world frame for several robots |
+| `requireContext()`, `requireContext(id)` | `RobotContext&`: the context passed to skills for the first robot or robot `id`; an unknown id throws |
 | `factory()` | `bt::NodeFactory&`: register custom tree nodes (include `RobotIK/Autonomy/Skills/SkillNodes.hpp`) |
 | `getSpec()` | `MissionSpec const&` (controller, trajectories, parameters, …) |
-| `logic()` | `ScenarioLogic*` |
 | `planning()` | `PlanningDomain&`: observers and bindings for the PDDL planner ([The PDDL planner: reference](../pddl-planner.md)) |
 | `planner()` | `PlanExecutor*`: the planner controller, or null |
+
+Some questions about a mission are free functions in the same header, because they only read the public parts of the mission:
+
+| Function | Returns |
+|----------|---------|
+| `beliefFrame(mission)` | The frame of the beliefs in the world: the estimated base for one robot, the world frame for several robots. A skill uses `toBase(context, point)` (`RobotIK/Autonomy/RobotContext.hpp`) |
+| `perceptionOf(mission, "id")`, `perceptionSummary(mission)` | Perception fidelity for one object (`truth`, `noisy_truth`, `sensed`), or a summary for the run report |
+| `hasOracle(mission)` | True when the simulator feeds the beliefs of one object or more |
 
 ## ⏱ Time and execution
 
@@ -58,12 +64,10 @@ With a plugin, use `StandaloneSimulation::step` so that the plugin also receives
 | `run(limit)` | Steps until the controller succeeds, fails, or reaches the duration limit; returns the current `Status` |
 | `achieve(PlannerSpec)` | Installs the planner for a goal; call `step` or `run` to execute it. Throws if the planner setup is inconsistent or a behavior tree is configured |
 | `status()` | The controller’s `robotik::Status` (`IDLE` before the first tick) |
-| `time()` | Time of the mission (`Seconds`): the clock of the cell |
 | `seed()` | The seed for the current episode |
 | `reset(Seed)`, `reset()` | Starts a new episode; uses `MissionSpec::seed` when no seed is supplied |
 | `step(Seconds dt)` | Advances the mission by one step (see [One simulation step](../../concepts/architecture/01-decision-path.md#-one-simulation-step)) |
 | `stopController()` | Stops ticking the tree or planner until reset; the scheduler, physics and scenario logic continue |
-| `perceptionOf("id")`, `perceptionSummary()` | Perception fidelity for one object (`truth`, `noisy_truth`, `sensed`), or a summary for the run |
 
 Both `run` overloads accept a step duration as the last argument, with a default of `0.01_s`.
 The limit is a duration from the current mission time.
@@ -81,6 +85,7 @@ A clock that does not advance skips the controller and scheduler tick; `stalledS
 | `mission()`, `cell()` | Access to the owned mission or its cell |
 | `step(dt)`, `reset(seed)`, `reset()` | Advances and evaluates the scenario, or starts a new episode |
 | `finished()`, `outcome()` | Whether the run has ended, and why (`ControllerSucceeded`, `Timeout`, `StopCondition`, …) |
+| `evaluate("(inside a b)")` | `Evaluation`: a one-off question in condition notation; value, verdict and whether the answer is known; an invalid condition gives a diagnostic in `detail` |
 | `checks()`, `passed()` | The assertion verdicts and the overall verdict |
 | `ended`, `assertionChanged` | Signals emitted when the run ends or an assertion changes colour |
 
@@ -88,11 +93,9 @@ A clock that does not advance skips the controller and scheduler tick; `stalledS
 
 | Method | Returns |
 |--------|---------|
-| `requireQuery("(distance a b)")` | `std::optional<double>`: the value, or `std::nullopt` if unknown now; an invalid expression throws |
 | `requireQuery("skill_succeeded", { "Pick" })` | `std::optional<double>`: a mission or cell query, by name and arguments, without parsing a condition string |
-| `compile("(inside a b)")` | Compiles a condition once (`Result<Condition>`); evaluate it later with `robotik::evaluate(c, mission.metrics())` |
-| `evaluate("(inside a b)")` | `Evaluation`: value, verdict and whether the answer is known; an invalid condition gives a diagnostic in `detail` |
 | `metrics()` | `time`, `controller.success`, the planner counters and the plugin metrics |
+| `vocabulary()` | The metrics and the queries a condition may use: compile a condition once with `robotik::compileCondition("(inside a b)", mission.vocabulary())`, then evaluate it with `robotik::evaluate(condition, mission.metrics())` |
 | `requireTrajectory("name")`, `requireTrajectory("name", robot)` | A trajectory of the scenario; the poses of a cartesian one are moved into the base frame of the robot ([Waypoints and trajectories](../../concepts/08-waypoints-and-trajectories.md)) |
 
 ## 🏭 `RoboticCell`: what exists
@@ -113,7 +116,7 @@ From a const cell, both interfaces are read only.
 | `worldFrame()` | The entity for the world frame, with the z-axis pointing up. Attach objects fixed in the world here; a floating robot’s root moves |
 | `camera()` | `Camera*`: the first camera, or null |
 | `getDesc()` | `CellDesc const&` (entities, physics fidelity, assets) |
-| `time()`, `getClock()`, `useClock(clock)` | Elapsed time, the current clock, or selection of another clock |
+| `time()`, `useClock(clock)` | Elapsed time (the time of the mission), or selection of another clock |
 
 ## 🌍 Ground truth (on the cell)
 
@@ -122,13 +125,12 @@ Skills and planner observers read beliefs through `RobotContext`; they cannot ac
 See [Truth and belief](../../concepts/architecture/05-truth-and-belief.md).
 
 The pose methods below return poses in the world frame, with the z-axis pointing up.
-`requirePose` reads the current truth, `initialPose` reads the truth captured at reset,
+`requirePose` reads the current truth,
 and `requireDescribedPose` reads the nominal layout before randomization.
 
 | Method | Returns |
 |--------|---------|
 | `requirePose("id")`, `requirePose("id.link")` | The current true pose of an entity or frame; an unknown name throws |
-| `initialPose("id")` | Pose at the start of the episode |
 | `requireQuery("inside", { "a", "b" })` | `std::optional<double>`: the current answer, or `std::nullopt` when unavailable; invalid names or arguments throw |
 | `addQuery({ name, min_args, max_args, answer })` | Registers a plugin query for use in conditions |
 | `held(gripper)` | The entity a gripper holds |

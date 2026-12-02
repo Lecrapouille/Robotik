@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file StandaloneRobot.hpp
-/// The shortest way to get a moving robot: one call, no world to create, no
-/// physics engine to plug.
+/// Opens one robot and prepares it to move, without requiring the caller to
+/// create a simulated world or connect a physics engine.
 ///
 /// In a function that returns a @c robotik::Result (a test writes
 /// @c robotik::require instead, see tests/Robot/TestStandaloneRobot.cpp):
@@ -82,26 +82,27 @@ public:
     // ************************************************************************
     struct Setup
     {
-        /// Tool mounted on the robot (URDF, flange and mount links); none
-        /// by default (a hexapod, a mobile base).
-        ToolMount tool;
+        /// Tool model file and mounting links. No tool is mounted by default,
+        /// as for a hexapod or a mobile base.
+        ToolMount tool{};
         /// Position held at the start and at each reset; the joints not
         /// named stay at zero.
-        JointPosture home;
+        JointPosture home{};
         /// The MuJoCo physics (free base, floor, friction, time step...);
         /// @c std::nullopt for none: the joints then move only when the
         /// code places them (kinematics, tests of sensors).
         std::optional<MujocoOptions> physics = MujocoOptions{};
-        /// Builds another backend than MuJoCo (a driver of real motors, a
-        /// kinematic model), from the URDF and the tool of the robot. When
-        /// it is given, @ref physics is not used. Empty by default.
+        /// Creates an alternative to MuJoCo, such as a motor driver or a
+        /// simpler movement model. It receives the robot model file and tool
+        /// settings. When provided, @ref physics is ignored. Empty by default.
         std::function<std::unique_ptr<RobotBackend>(
             std::filesystem::path const& p_urdf, ToolMount const& p_tool)>
-            backend;
+            backend{};
     };
 
     // -------------------------------------------------------------------------
-    /// Loads a robot, mounts its tool, plugs its physics and holds its home.
+    /// Load a robot, mount its tool and connect its physics or driver. Send
+    /// commands that hold its home position.
     /// @param p_model URDF file, or a model name of an asset pack
     ///   (@c robotik.robots.robot_6axis, see @ref AssetResolver).
     /// @param p_setup Tool, home position and physics.

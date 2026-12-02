@@ -6,9 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Mission.hpp
-/// A job for the robots of a cell: a controller that chooses the skills, a
-/// scheduler that shares the devices, the beliefs of the robots, the faults
-/// and the story, on top of a @ref robotik::RoboticCell.
+/// Runs a job in a robot work area. It chooses skills, shares devices, updates
+/// the robot estimates, applies faults and plays the story.
 ///
 /// The cell is what exists (robots, objects, physics, truth); the mission is
 /// what the robots do in it. A C++ program builds one from a
@@ -66,31 +65,31 @@ class Story;
 // ****************************************************************************
 /// Robots of a cell doing a job together, replayable from a seed.
 ///
-/// Why: the cell (@ref RoboticCell) knows where everything really is, but
-/// decides nothing. A job needs a controller that chooses the next skill, a
-/// scheduler that shares the devices, beliefs about the objects, faults to
-/// test the recovery, and the people of the story. The mission puts these
-/// parts together around one cell, and keeps the beliefs apart from the
-/// truth.
+/// The cell stores the actual world but makes no decisions. A mission adds the
+/// controller, skill scheduling, world estimates, recovery tests and story. It
+/// keeps the estimates used by skills separate from the actual state used for
+/// checking results.
 ///
 /// When: a program runs a job, with or without files. A test or an
 /// application builds it from a @ref CellDesc and a @ref MissionSpec
 /// (@ref robotik::StandaloneMission::open); the Package layer builds it from
 /// a scenario file.
 ///
-/// How: each @ref step runs, in this order: the faults, the controller tick
-/// (the behavior tree or the plan requests skills), the scheduler (it admits
-/// and ticks the skills), the cell step (physics, sensors, perception into
-/// the @ref WorldModel, grasps), the truth beliefs of the @c truth and
-/// @c noisy_truth props, the story, and the scenario logic (@c act,
-/// @c simulate, @c observe).
+/// Each step performs these operations in order:
+/// - apply faults;
+/// - update the controller, which requests skills;
+/// - start eligible skills and update running skills;
+/// - advance the cell, including physics, sensors, perception, grasps and
+/// contacts;
+/// - update object estimates that use @c truth or @c noisy_truth sources;
+/// - advance the story;
+/// - call scenario logic @c act, @c simulate and @c observe.
 ///
-/// Guarantees: the same descriptions and the same seed give the same run.
-/// The truth is on @ref cell; a skill sees only its @ref RobotContext. When
-/// the perception fidelity of an object is @c truth or @c noisy_truth
-/// (@ref PerceptionSpec), the mission writes its belief from the truth, as a
-/// mock of the detectors, and the run report says so
-/// (@ref perceptionSummary).
+/// The same descriptions and seed reproduce the same run. @ref cell exposes
+/// actual positions; a skill receives only its @ref RobotContext. For @c truth
+/// or @c noisy_truth perception, the mission generates estimates from the
+/// actual state. The report identifies this simulated source; see @ref
+/// PerceptionSpec and @ref perceptionSummary.
 ///
 /// Limits: the mission does not judge a run (time limit, assertions): that
 /// is the job of the @c Simulation of the Package layer. The controller stops
@@ -139,10 +138,10 @@ public:
     // --- Running -------------------------------------------------------------
 
     // -------------------------------------------------------------------------
-    /// Advances the run by one step (see the class comment for the order).
-    /// The decision side gets as @c RobotContext::dt the time measured since
-    /// its last tick (@p p_dt for the first one), and is not ticked when the
-    /// clock did not move (see @ref stalledSteps).
+    /// Advance the run by one step, in the order described above. @c
+    /// RobotContext::dt is the time since the previous decision update. The
+    /// first update uses @p p_dt. Decisions are not updated if the clock has
+    /// not advanced; see @ref stalledSteps.
     ///
     /// @code
     /// while (mission.status() == robotik::Status::RUNNING ||
@@ -203,10 +202,10 @@ public:
     Status run(Seconds p_limit, Seconds p_dt = Seconds(0.01));
 
     // -------------------------------------------------------------------------
-    /// Reaches a goal without writing a sequence of skills: the planner finds
-    /// the actions in the PDDL domain, the mission runs them with the skills
-    /// of the bindings (@ref planning) and plans again when the beliefs
-    /// disagree. The @c planner block of a scenario calls it.
+    /// Ask the planner to reach a goal. It chooses actions from the PDDL domain
+    /// and current estimates. The mission runs the skills connected through
+    /// @ref planning. It can plan again if observed results differ from the
+    /// plan. A scenario @c planner block calls this method.
     ///
     /// @code
     /// robotik::PlannerSpec goal;
@@ -262,11 +261,6 @@ public:
         return m_cell;
     }
 
-    /// @return Time of the mission since the reset (the clock of the cell).
-    [[nodiscard]] Seconds time() const
-    {
-        return m_cell.time();
-    }
 
     // --- The decision side ---------------------------------------------------
 
@@ -282,20 +276,15 @@ public:
         return *m_scheduler;
     }
 
-    /// @return Context of the first robot: what its skills receive.
-    [[nodiscard]] RobotContext& context()
-    {
-        return m_contexts.front();
-    }
 
     // -------------------------------------------------------------------------
     /// What the skills of one robot receive: the robot, the beliefs, the
     /// time, the team.
-    /// @param p_id Robot entity id.
+    /// @param p_id Robot entity id; empty for the first robot.
     /// @return Context of the robot.
     /// @throws std::invalid_argument if there is no such robot.
     // -------------------------------------------------------------------------
-    [[nodiscard]] RobotContext& requireContext(std::string_view p_id);
+    [[nodiscard]] RobotContext& requireContext(std::string_view p_id = {});
 
     // -------------------------------------------------------------------------
     /// @return Factory the behavior tree is built from. Skills registered
@@ -358,11 +347,6 @@ public:
         return m_status;
     }
 
-    /// @return Scenario logic, or null.
-    [[nodiscard]] ScenarioLogic* logic() const
-    {
-        return m_logic;
-    }
 
     // --- Beliefs: what the robots know ---------------------------------------
 
@@ -391,13 +375,6 @@ public:
         return m_world_model;
     }
 
-    // -------------------------------------------------------------------------
-    /// @return Frame of the beliefs in the world, as the robot believes it:
-    ///   the estimated base of the robot when it is alone, the world itself
-    ///   when the robots share them (a skill then uses its own base:
-    ///   @c robot.getBase().pose.inverse() * belief).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Pose beliefFrame() const;
 
     /// @return Detectors run on every camera frame (empty by default).
     [[nodiscard]] PerceptionPipeline& perception()
@@ -411,22 +388,8 @@ public:
         return m_perception;
     }
 
-    /// @return Where the beliefs about prop @p p_id come from (sensed,
-    ///   truth, noisy_truth).
-    [[nodiscard]] PerceptionFidelity perceptionOf(std::string_view p_id) const;
 
-    // -------------------------------------------------------------------------
-    /// @return The perception level of most props, then the exceptions, e.g.
-    ///   "truth, red_cube: sensed", for reports.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] std::string perceptionSummary() const;
 
-    /// @return True when the simulator feeds the beliefs of a prop or more
-    ///   (see @ref PerceptionFidelity).
-    [[nodiscard]] bool oracle() const
-    {
-        return m_oracle;
-    }
 
     // -------------------------------------------------------------------------
     /// Copies the true prop positions into the @ref WorldModel, whatever
@@ -437,26 +400,6 @@ public:
     void observe();
 
     // --- Measures: metrics, conditions, queries ------------------------------
-
-    // -------------------------------------------------------------------------
-    /// Value of a metric or of a world query, written as in a condition:
-    /// @c time, @c controller.success, plugin metrics, a query of the cell
-    /// (@ref RoboticCell::requireQuery) or of the mission
-    /// (@c (skill_started name), @c (skill_succeeded name),
-    /// @c (skill_failed name), @c (believed literal), @c (belief_error e),
-    /// the queries of the story).
-    ///
-    /// @code
-    /// double const d = mission.requireQuery("(distance robot.tcp red_cube)").value();
-    /// @endcode
-    ///
-    /// @param p_term Metric name or query.
-    /// @return The value; nothing when it has no value now.
-    /// @throws std::invalid_argument for an unknown name, a wrong number of
-    ///   arguments or an unknown entity.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] std::optional<double>
-    requireQuery(std::string_view p_term) const;
 
     // -------------------------------------------------------------------------
     /// Asks a query of the mission or of the cell from C++, without writing
@@ -476,44 +419,32 @@ public:
     requireQuery(std::string_view p_name,
                  std::vector<std::string> const& p_args) const;
 
-    // -------------------------------------------------------------------------
-    /// Reads a condition once, to evaluate it at each step.
-    ///
-    /// @code
-    /// robotik::Condition const placed =
-    ///     robotik::require(mission.compile("(inside red_cube box)"));    // once
-    /// bool const holds = robotik::evaluate(placed, mission.metrics()).holds; // each step
-    /// @endcode
-    ///
-    /// @param p_text E.g. @c "(inside red_cube box)".
-    /// @return The condition; fails on an unknown name (see Condition.hpp).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Result<Condition> compile(std::string_view p_text) const;
-
-    // -------------------------------------------------------------------------
-    /// Reads and evaluates a condition now (a one-off question; at each step,
-    /// @ref compile once and call @ref robotik::evaluate).
-    /// @param p_condition E.g. @c "(inside red_cube box)".
-    /// @return What was measured and whether it holds; @c known false and
-    ///   the reason when the condition does not compile.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Evaluation evaluate(std::string_view p_condition) const;
-
     /// @return @c time, @c controller.success, the planner counters and the
     ///   plugin metrics, measured now.
     [[nodiscard]] Metrics metrics() const;
 
+    // -------------------------------------------------------------------------
+    /// The words a condition may use now: to read a condition once, then
+    /// evaluate it at each step on @ref metrics. For a one-off question
+    /// from a host, use @c Simulation::evaluate.
+    ///
+    /// @code
+    /// robotik::Condition const placed = robotik::require(
+    ///     robotik::compileCondition("(inside red_cube box)", mission.vocabulary()));
+    /// bool const holds = robotik::evaluate(placed, mission.metrics()).holds;
+    /// @endcode
+    ///
     /// @return The metrics published now and every query, for
     ///   @ref compileCondition.
+    // -------------------------------------------------------------------------
     [[nodiscard]] ConditionVocabulary vocabulary() const;
 
     // -------------------------------------------------------------------------
-    /// A trajectory of the scenario, ready for a robot: the poses of a
-    /// cartesian one are moved into the base frame of the robot (their frame
-    /// placed where the world file says) and its @c frame becomes the robot
-    /// id; a joint one is returned as it is. Give it to a
-    /// @ref TrajectoryPlayer or to @ref toJoint, or take its poses with
-    /// @ref toPoses.
+    /// Get a scenario trajectory ready for the chosen robot. Convert Cartesian
+    /// target positions to coordinates relative to the robot base, using the
+    /// world placement. Set its @c frame to the robot id. Joint trajectories
+    /// stay unchanged. Pass the result to @ref TrajectoryPlayer or @ref
+    /// toJoint, or read its positions with @ref toPoses.
     /// @param p_name Key under @c trajectories: in the scenario.
     /// @param p_robot Robot id; empty for the first robot.
     /// @return The trajectory.
@@ -653,5 +584,38 @@ private:
     /// Sentences of the story already given to the microphones.
     std::size_t m_heard = 0U;
 };
+
+// ----------------------------------------------------------------------------
+/// Frame of the beliefs in the world, as the robot believes it: the
+/// estimated base of the robot when it is alone, the world itself when the
+/// robots share the beliefs. A host draws a belief with
+/// @c beliefFrame(mission) * belief; a skill uses @ref toBase instead.
+/// @param p_mission The mission.
+/// @return The frame of @c Mission::worldModel in the world.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Pose beliefFrame(Mission const& p_mission);
+
+// ----------------------------------------------------------------------------
+/// @param p_mission The mission.
+/// @param p_id Entity id.
+/// @return Where the beliefs about prop or actor @p p_id come from
+///   (sensed, truth, noisy_truth); @c Sensed for other entities.
+// ----------------------------------------------------------------------------
+[[nodiscard]] PerceptionFidelity perceptionOf(Mission const& p_mission,
+                                              std::string_view p_id);
+
+// ----------------------------------------------------------------------------
+/// @param p_mission The mission.
+/// @return True when the simulator feeds the beliefs of a prop or more
+///   (see @ref PerceptionFidelity): written in the run report.
+// ----------------------------------------------------------------------------
+[[nodiscard]] bool hasOracle(Mission const& p_mission);
+
+// ----------------------------------------------------------------------------
+/// @param p_mission The mission.
+/// @return The perception level of most props, then the exceptions, e.g.
+///   "truth, red_cube: sensed", for reports.
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::string perceptionSummary(Mission const& p_mission);
 
 } // namespace robotik

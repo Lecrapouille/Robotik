@@ -20,6 +20,9 @@ struct SkillFailure { std::string code; std::string why; };  // code for the tre
 
 struct RobotContext { Robot& robot; WorldModel& world_model; Seconds time; Seconds dt;
                       std::span<Robot const* const> team; };   // team: every robot, read only; empty when alone
+
+Vector3 toBase(RobotContext const&, Vector3 const& belief);         // a belief in the base frame of the robot
+Robot const* findTeammate(RobotContext const&, std::string_view id); // a robot of the team, or null
 ```
 
 `Status`: `IDLE`, `RUNNING`, `SUCCESS`, `FAILURE`.
@@ -36,7 +39,7 @@ Header: `RobotIK/Autonomy/SkillScheduler.hpp`.
 |--------|------|
 | `add<T>(description, args...)` | Registers a skill; returns its `SkillId`. Throws on a duplicate name |
 | `find(name)` | `SkillId`, or `NO_SKILL` |
-| `request(id)` | Ask for a run (no effect if already waiting or running) |
+| `request(id)`, `request(name)` | Ask for a run and return its `RunId`; by name, `NO_RUN` when no skill has this name |
 | `cancel(id)`, `cancelAll()` | Cancel at the next update |
 | `update(context)` | Admit, preempt, tick (the simulation calls it) |
 | `state(id)`, `reason(id)`, `blocker(id)` | `SkillState`, `SkillReason`, the resource behind it |

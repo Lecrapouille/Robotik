@@ -149,10 +149,10 @@ public:
         return m_cameras;
     }
 
-    // Last frame of robot camera @p_index, uploaded for the ImGui panel:
-    // its colours, or its depth (near is bright, far is dark, no depth is
-    // black) when @p_depth and the camera measures one. Uploads only a new
-    // frame or a change of kind.
+    // Provide the latest image from robot camera @p_index for the ImGui panel.
+    // With @p_depth, show depth if the camera provides it: near is bright, far
+    // is dark, and missing depth is black. Upload only when the image or
+    // display mode changes.
     bool showFrame(std::size_t p_index, robotik::CameraFrame const& p_frame, bool p_depth);
 
     // Picture of robot camera @p_index uploaded by showFrame.

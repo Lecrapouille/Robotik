@@ -122,33 +122,29 @@ void ReachLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
     m_target.position.x += 0.03;
 
     // Inverse kinematics: no answer when the pose is out of reach.
-    std::optional<std::vector<double>> const solution =
-        robot.inverseKinematics(robot.getTool(), m_target);
-    m_solution = solution ? *solution : std::vector<double>{};
-    m_error = distance(start, m_target);
+    m_solution = robot.inverseKinematics(robot.getTool(), m_target);
+    m_error = robotik::distance(start, m_target);
 }
 ```
 
-The target is the start pose of the tool, 3 cm further on x. The rotation of the tool stays the same. `inverseKinematics` returns one angle per joint, or no value (`std::nullopt`) when no angles put the tool there.
+The target is the start pose of the tool, 3 cm further on x. The rotation of the tool stays the same. `inverseKinematics` returns one angle per joint, or no value (`std::nullopt`) when no angles put the tool there. `m_solution` is a `std::optional<std::vector<double>>` that keeps this answer. `robotik::distance` gives a `Length` (metres).
 
-At each step, `act` gives each joint its angle and measures the distance between the tool and the target:
+At each step, `act` gives all the joints their angles and measures the distance between the tool and the target:
 
 ```cpp
 void ReachLogic::act(robotik::RobotContext& p_context,
                      robotik::Seconds /*p_dt*/)
 {
     robotik::Robot& robot = p_context.robot;
-    robotik::JointSet& joints = robot.getJoints();
-    for (robotik::JointId id = 0; id < joints.countJoints() && id < m_solution.size();
-         ++id)
+    if (m_solution)
     {
-        joints.moveTo(id, m_solution[id]);
+        robot.getJoints().moveTo(*m_solution);
     }
-    m_error = distance(robot.requireFramePose(robot.getTool()), m_target);
+    m_error = robotik::distance(robot.requireFramePose(robot.getTool()), m_target);
 }
 ```
 
-This loop uses the other kind of joint handle. A `JointId` is the index of the joint, from 0 to `size() - 1`, and its values are plain `double`. Use a `JointId` to loop on all the joints, and a typed handle to name one joint.
+`moveTo` with a list gives one position to each joint, in the order of their `JointId` (the index of the joint, from 0 to `countJoints() - 1`). The inverse kinematics uses the same order. To command one joint, use a typed handle (`requireRevolute`, as in lesson 2).
 
 `status` returns `FAILURE` if IK found no solution, and `SUCCESS` when the tool is closer than 5 mm to the target. The scenario gives a deadline to the metric `reach.error`:
 

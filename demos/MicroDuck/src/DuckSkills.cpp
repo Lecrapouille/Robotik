@@ -13,6 +13,7 @@
 
 #include <algorithm>
 
+// -----------------------------------------------------------------------------
 /// Viscous brake after a lost IMU (JointGains::velocity_kp).
 static void damp(robotik::JointSet& p_joints,
                  std::vector<robotik::JointId> const& p_ids)
@@ -23,6 +24,7 @@ static void damp(robotik::JointSet& p_joints,
     }
 }
 
+// -----------------------------------------------------------------------------
 // ****************************************************************************
 StandSkill::StandSkill(DuckBody p_body,
                        std::vector<double> p_posture,
@@ -33,11 +35,13 @@ StandSkill::StandSkill(DuckBody p_body,
 {
 }
 
+// -----------------------------------------------------------------------------
 void StandSkill::reset()
 {
     m_elapsed = robotik::Seconds{};
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status StandSkill::tick(robotik::RobotContext& p_context,
                                  robotik::Seconds p_dt)
 {
@@ -51,11 +55,13 @@ robotik::Status StandSkill::tick(robotik::RobotContext& p_context,
                                    : robotik::Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void StandSkill::cancel(robotik::RobotContext& p_context)
 {
     p_context.robot.getJoints().hold();
 }
 
+// -----------------------------------------------------------------------------
 // ****************************************************************************
 WalkSkill::WalkSkill(DuckBody p_body,
                      DuckPolicy& p_policy,
@@ -72,6 +78,7 @@ WalkSkill::WalkSkill(DuckBody p_body,
 {
 }
 
+// -----------------------------------------------------------------------------
 void WalkSkill::reset()
 {
     // The policy keeps its last action from one walk to the next (Forward
@@ -80,6 +87,7 @@ void WalkSkill::reset()
     m_wait = robotik::Seconds{};
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
                                 robotik::Seconds p_dt)
 {
@@ -125,6 +133,7 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
     return done ? robotik::Status::SUCCESS : robotik::Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void WalkSkill::cancel(robotik::RobotContext& p_context)
 {
     p_context.robot.getJoints().hold();

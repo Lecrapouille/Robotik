@@ -1,8 +1,8 @@
-# Stroke of the red layer, in the canvas mount frame of the easel: +x
-# toward the robot, +z up the canvas. The brush stays 4 cm off the board so
-# it does not push the free canvas. First and last points approach and
-# leave, 30 cm off the board: the way to and from Home then passes in front
-# of the ledge, not over it. The brush paints between them.
+# Paint the red layer using coordinates relative to the easel canvas mount. +x
+# points towards the robot and +z up the canvas. Keep the brush 4 cm from the
+# board to avoid pushing it. Approach and leave at 30 cm from the board. The
+# path to and from Home then passes in front of the ledge. Paint only between
+# the approach and departure points.
 trajectory:
   type: cartesian
   frame: easel.canvas_mount

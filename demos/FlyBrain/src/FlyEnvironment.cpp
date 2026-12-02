@@ -17,6 +17,7 @@ static constexpr double REACH_Z_M = 0.4;
 static constexpr double GROUND_Z_M = 0.19;
 static constexpr std::size_t TRAIL_CAP = 240;
 
+// -----------------------------------------------------------------------------
 /// Brings an angle back to (-pi, pi], for the food bearing.
 static double wrapPi(double p_angle)
 {
@@ -32,6 +33,7 @@ static double wrapPi(double p_angle)
     return p_angle;
 }
 
+// -----------------------------------------------------------------------------
 /// Distance in the ground plane. Height is checked apart from this.
 static double horizontal(FlyPlant const& p_plant,
                          robotik::Vector3 const& p_target)
@@ -41,6 +43,7 @@ static double horizontal(FlyPlant const& p_plant,
     return std::sqrt(dx * dx + dy * dy);
 }
 
+// -----------------------------------------------------------------------------
 FlyEnvironment::FlyEnvironment(FlyScenario p_scenario,
                                std::uint32_t p_max_steps)
     : m_scenario(std::move(p_scenario)), m_max_steps(p_max_steps)
@@ -56,6 +59,7 @@ FlyEnvironment::FlyEnvironment(FlyScenario p_scenario,
     }
 }
 
+// -----------------------------------------------------------------------------
 void FlyEnvironment::reset(robotik::Seed p_seed, std::span<float> p_observation)
 {
     // "world" and "sensors" are separate streams, so one does not shift the
@@ -107,6 +111,7 @@ void FlyEnvironment::reset(robotik::Seed p_seed, std::span<float> p_observation)
     write(p_observation);
 }
 
+// -----------------------------------------------------------------------------
 /// Eyes first, then the quantities the eyes do not measure.
 void FlyEnvironment::sense()
 {
@@ -137,6 +142,7 @@ void FlyEnvironment::sense()
         static_cast<float>(horizontal(plant, m_scenario.target));
 }
 
+// -----------------------------------------------------------------------------
 void FlyEnvironment::separate(bool& p_collided)
 {
     FlyPlant& plant = m_snapshot.plant;
@@ -265,6 +271,7 @@ void FlyEnvironment::separate(bool& p_collided)
     }
 }
 
+// -----------------------------------------------------------------------------
 robotik::StepResult FlyEnvironment::step(std::span<float const> p_action,
                                          std::span<float> p_observation)
 {
@@ -339,6 +346,7 @@ robotik::StepResult FlyEnvironment::step(std::span<float const> p_action,
     return result;
 }
 
+// -----------------------------------------------------------------------------
 void FlyEnvironment::write(std::span<float> p_observation) const
 {
     m_snapshot.observation.write(p_observation);

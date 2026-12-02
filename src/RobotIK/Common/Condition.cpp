@@ -38,6 +38,7 @@ static constexpr std::array<std::pair<std::string_view, Op>, 10> OPERATORS = { {
 /// Two values closer than this are equal for @c = and @c !=.
 static constexpr double EQUAL_TOLERANCE = 1e-9;
 
+// -----------------------------------------------------------------------------
 /// True for the comparisons (two numbers give a truth).
 static bool comparison(Op p_op)
 {
@@ -45,6 +46,7 @@ static bool comparison(Op p_op)
            p_op == Op::GreaterEqual || p_op == Op::Equal || p_op == Op::NotEqual;
 }
 
+// -----------------------------------------------------------------------------
 /// Prints a number the way a condition shows it.
 static std::string format(double p_value)
 {
@@ -53,6 +55,7 @@ static std::string format(double p_value)
     return stream.str();
 }
 
+// -----------------------------------------------------------------------------
 /// Reads a whole word as a number, or nothing.
 static std::optional<double> numberOf(std::string_view p_word)
 {
@@ -80,6 +83,7 @@ class Compiler
 {
 public:
 
+    // -----------------------------------------------------------------------------
     /// @param p_source Text of the condition, for the messages.
     /// @param p_vocabulary What the condition may name.
     /// @param p_out Condition receiving the nodes.
@@ -90,6 +94,7 @@ public:
     {
     }
 
+    // -----------------------------------------------------------------------------
     /// Compiles @p_node and its children; returns the index of its node.
     /// @return The index, or "column N: why".
     Result<std::uint32_t> compile(SExpression const& p_node)
@@ -150,6 +155,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     /// The error of a node.
     static Failure fail(SExpression const& p_node, std::string const& p_why)
     {
@@ -157,6 +163,7 @@ private:
                        p_why);
     }
 
+    // -----------------------------------------------------------------------------
     /// " (did you mean 'x'?)", or empty.
     static std::string suggestion(std::string_view p_word,
                                   std::vector<std::string_view> const& p_known)
@@ -166,6 +173,7 @@ private:
                                : " (did you mean '" + closest + "'?)";
     }
 
+    // -----------------------------------------------------------------------------
     /// Appends the node of @p_node; returns its index.
     std::uint32_t add(SExpression const& p_node)
     {
@@ -176,6 +184,7 @@ private:
         return static_cast<std::uint32_t>(m_out.nodes.size() - 1U);
     }
 
+    // -----------------------------------------------------------------------------
     /// The query named @p_name, or null.
     ConditionQuery const* findQuery(std::string_view p_name) const
     {
@@ -189,6 +198,7 @@ private:
         return nullptr;
     }
 
+    // -----------------------------------------------------------------------------
     /// A number or a metric name.
     Result<void> atom(std::uint32_t p_index, SExpression const& p_node)
     {
@@ -219,6 +229,7 @@ private:
                          suggestion(p_node.text, known));
     }
 
+    // -----------------------------------------------------------------------------
     /// @c and, @c or, @c not or a comparison, with its operands.
     Result<void> operation(std::uint32_t p_index, Op p_op, SExpression const& p_node)
     {
@@ -249,6 +260,7 @@ private:
         return success();
     }
 
+    // -----------------------------------------------------------------------------
     /// A query: checks its arguments and binds them.
     Result<void> bind(std::uint32_t p_index,
               ConditionQuery const& p_query,
@@ -323,6 +335,7 @@ class Evaluator
 {
 public:
 
+    // -----------------------------------------------------------------------------
     /// @param p_condition Compiled condition.
     /// @param p_metrics Metrics of this step.
     Evaluator(Condition const& p_condition, Metrics const& p_metrics)
@@ -330,6 +343,7 @@ public:
     {
     }
 
+    // -----------------------------------------------------------------------------
     /// Evaluation of node @p_index, with the text of the reports.
     Evaluation evaluation(std::uint32_t p_index) const
     {
@@ -424,6 +438,7 @@ private:
         std::string why;
     };
 
+    // -----------------------------------------------------------------------------
     /// The word of a comparison, for the messages.
     static std::string operatorWord(Op p_op)
     {
@@ -437,6 +452,7 @@ private:
         return "?";
     }
 
+    // -----------------------------------------------------------------------------
     /// Compares two values under a comparison operator.
     static bool compare(Op p_op, double p_left, double p_right)
     {
@@ -459,6 +475,7 @@ private:
         }
     }
 
+    // -----------------------------------------------------------------------------
     /// Number of node @p_index; a truth counts 1 or 0.
     Value value(std::uint32_t p_index) const
     {
@@ -519,6 +536,7 @@ private:
 
 } // namespace
 
+// -----------------------------------------------------------------------------
 Result<Condition> compileCondition(std::string_view p_text,
                                    ConditionVocabulary const& p_vocabulary)
 {
@@ -540,6 +558,7 @@ Result<Condition> compileCondition(std::string_view p_text,
     return condition;
 }
 
+// -----------------------------------------------------------------------------
 Evaluation evaluate(Condition const& p_condition, Metrics const& p_metrics)
 {
     if (p_condition.nodes.empty())
@@ -552,6 +571,7 @@ Evaluation evaluate(Condition const& p_condition, Metrics const& p_metrics)
     return Evaluator(p_condition, p_metrics).evaluation(0U);
 }
 
+// -----------------------------------------------------------------------------
 Evaluation evaluate(std::string_view p_text, Metrics const& p_metrics)
 {
     ConditionVocabulary vocabulary;

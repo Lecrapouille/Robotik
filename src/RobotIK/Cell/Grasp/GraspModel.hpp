@@ -9,16 +9,16 @@
 /// How the simulation makes a gripper hold an object, per level of physics
 /// fidelity (@ref robotik::PhysicsFidelity).
 ///
-/// Skills never see the model: they turn the suction of a
-/// @ref robotik::VacuumGripper on or off and read @c holding(). The model
-/// decides what that does to the world after each physics step:
-/// - @ref robotik::AbstractGrasp — the object follows the tool, and is put down
-///   where it belongs on release (no contact, no fall);
-/// - @ref robotik::RigidGrasp — the object is a rigid body of the physics
-///   engine; a weld holds it, and it falls for real on release.
-/// The models share the grippers: each one only touches its own objects.
-/// Which entity a gripper holds is truth: it stays in @ref robotik::HeldObjects,
-/// owned by the cell, and the gripper only gets the measured vacuum.
+/// Skills switch a @ref robotik::VacuumGripper on or off and read @c
+/// isHolding(). This model handles the resulting object motion after each
+/// physics step:
+/// - @ref robotik::AbstractGrasp moves the object with the tool and places it
+/// on release, without a fall or contact calculation.
+/// - @ref robotik::RigidGrasp holds a physics body with a weld. The object
+/// falls through the physics engine after release.
+/// Each model changes only its own objects, even when they share a gripper.
+/// @ref robotik::HeldObjects stores which object is actually held. Skills read
+/// only the measured vacuum state.
 ///
 /// @par Contract
 /// - Promises: skills never see the model nor the entity held; each model

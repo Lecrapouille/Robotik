@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file AssetPack.hpp
-/// A folder of reusable files for robot projects (robot models, tools,
-/// objects), with a small description file, @c pack.yaml, that lists them.
+/// Describes a folder of reusable robot models, tools and objects. Its
+/// pack.yaml file lists their names, versions and licenses.
 ///
 /// An *asset* is such a reusable file; a *pack* is the folder that groups them
 /// with a version and a license; @c pack.yaml is its *manifest* (see

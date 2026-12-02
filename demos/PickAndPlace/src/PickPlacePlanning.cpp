@@ -19,6 +19,7 @@
 /// camera may be down since.
 static constexpr double FRESH_BELIEF = 0.5;
 
+// -----------------------------------------------------------------------------
 void registerPlanning(robotik::PlanningDomain& p_domain)
 {
     using robotik::Args;

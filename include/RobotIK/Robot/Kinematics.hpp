@@ -6,9 +6,9 @@
 // See LICENSING.md for details.
 
 /// @file Kinematics.hpp
-/// The geometry of one robot: where each link is for given joint angles
-/// (kinematics), and which joint angles put a link at a wanted pose (inverse
-/// kinematics, IK).
+/// Calculates where each part of a robot is. It also finds the joint positions
+/// needed to put a part at a chosen position and direction. This calculation is
+/// called inverse kinematics, or IK.
 ///
 /// It uses the Pinocchio library and knows nothing of physics: it gives the
 /// same answer in simulation and on a real robot. It is not a
@@ -53,29 +53,28 @@ enum class IkGoal : std::uint8_t
 // squares), not a failure: check the direction first (requireMovableAxes).
 
 // ****************************************************************************
-/// The geometry of one robot, computed by Pinocchio from its URDF.
+/// Calculates the geometry of one robot from its model file, using Pinocchio.
 ///
-/// Why: a skill must know where the tool is for given joint values
-/// (forward kinematics, FK), and which joint values put the tool at a wanted
-/// pose (inverse kinematics, IK). These answers come from the geometry
-/// only, so they are the same in simulation and on a real robot. This class
-/// moves nothing and steps no time; a @ref RobotBackend does that.
+/// A skill can ask where its tool is from the measured joint positions. This is
+/// forward kinematics, or FK. It can also ask which joint positions reach a
+/// chosen target. This is inverse kinematics, or IK. These calculations use
+/// geometry only. They neither move the robot nor advance time; a @ref
+/// RobotBackend does that.
 ///
-/// How: it hides @c pinocchio::Model and @c pinocchio::Data and maps the
-/// joint and link names of the URDF to the indexes of Pinocchio. The words
-/// of Pinocchio, kept in the method names:
-/// @li @b q: the values of all the joints (@ref countQ numbers). A joint
-///     that turns or slides takes one value (rad or m); a free base or a
-///     ball joint takes several. Read and write it with
-///     @ref getConfiguration.
-/// @li @b v: the speeds of the joints (@ref countV numbers), used by the
-///     Jacobians of the IK. @ref countQ and @ref countV differ when the
-///     model has a free base (its rotation is a quaternion: 4 values, 3
-///     speeds).
-/// @li @b FK: @ref updateKinematics computes every link from @b q;
-///     @ref requireFramePose reads one link.
-/// @li @b IK: @ref solveIK moves @b q step by step (damped least squares on
-///     the Jacobian of the link) until the link reaches the target.
+/// Pinocchio stores the robot model and calculations privately. This class
+/// matches joint and part names from the model file to Pinocchio numbers. The
+/// API uses these terms:
+/// @li @b q: joint positions, read and written through @ref getConfiguration. A
+/// turning or sliding joint uses one value. A freely moving base or ball joint
+/// uses several.
+/// @li @b v: joint speeds. Position and speed arrays can have different sizes.
+/// For example, a freely moving base uses four numbers for rotation, called a
+/// quaternion, but three for turning speed.
+/// @li @b FK: @ref updateKinematics calculates part positions from q. @ref
+/// requireFramePose reads one result.
+/// @li @b IK: @ref solveIK makes small joint changes until the selected part
+/// reaches its target. The solver uses a damped least-squares calculation to
+/// keep the adjustments stable.
 ///
 /// Limits: no contact, no mass, no collision; the robot owns one instance on
 /// its measured joints (@ref Robot::getKinematics).
@@ -168,11 +167,11 @@ public:
     [[nodiscard]] Pose getFramePose(std::size_t p_frame) const;
 
     // -------------------------------------------------------------------------
-    /// Directions in which a link can move now, from the current @b q: a
-    /// direction is movable when its joints can produce it (it lies in the
-    /// span of the Jacobian of the link). The teach pendant greys the other
-    /// directions. Axes of the base frame, about the origin of the link:
-    /// X, Y, Z translations then X, Y, Z rotations.
+    /// Return the directions in which this part can move from its current joint
+    /// positions. A direction is available if a combination of joint movements
+    /// can produce it. The teach pendant disables the other directions. The six
+    /// entries use the robot base axes, measured at the part origin: movement
+    /// along X, Y, Z, then rotation about X, Y, Z.
     /// @param p_frame Link or frame name.
     /// @param p_goal @c Whole: a move keeps the rest of the pose (a
     ///   translation keeps the orientation). @c Position or @c Orientation:
@@ -276,7 +275,7 @@ private:
 
     /// Pinocchio model, data, and configuration buffers.
     struct Impl;
-    /// Heap-allocated implementation (PIMPL).
+    /// Private model data stored separately from this public class.
     std::unique_ptr<Impl> m_impl;
 };
 

@@ -18,6 +18,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// Finds the live shape entity with this id; callers do not own it.
 [[nodiscard]] static compages::world::Entity
 findObject(compages::world::World& p_world, std::string_view p_name)
@@ -38,12 +39,14 @@ findObject(compages::world::World& p_world, std::string_view p_name)
 /// still grasps it (same as the abstract level).
 static constexpr double CONTACT_DISTANCE_M = 0.02;
 
+// -----------------------------------------------------------------------------
 std::string RigidGrasp::weldName(std::string const& p_gripper,
                                  std::string const& p_object)
 {
     return "robotik_grasp_" + p_gripper + "_" + p_object;
 }
 
+// -----------------------------------------------------------------------------
 void RigidGrasp::update(RobotRuntime& p_robot, HeldObjects& p_held)
 {
     PhysicsWorld* physics = p_robot.getPhysics();

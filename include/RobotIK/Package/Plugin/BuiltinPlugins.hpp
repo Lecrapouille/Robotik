@@ -6,14 +6,15 @@
 // See LICENSING.md for details.
 
 /// @file BuiltinPlugins.hpp
-/// Plugins linked into the program instead of loaded from a @c .so file.
+/// Lists plugins built into the program, for platforms that cannot load a
+/// separate library file.
 ///
-/// The web page (Emscripten) cannot open a shared library: its plugins are
-/// compiled into the page. Each one adds its five C functions to this table
-/// when the program starts (@ref ROBOTIK_EXPORT_PLUGIN does it when
-/// @c ROBOTIK_PLUGIN_LIBRARY is defined, see @c demos/plugin.mk), under
-/// the file name of its library (@c library.entrypoint of @c plugin.yaml).
-/// @ref PluginManager::load looks in this table first, then calls @c dlopen.
+/// Web builds cannot load separate plugin libraries. They include plugin code
+/// in the page itself. Each plugin adds its five C functions to this table at
+/// startup. @ref ROBOTIK_EXPORT_PLUGIN handles this when @c
+/// ROBOTIK_PLUGIN_LIBRARY is defined; see @c demos/plugin.mk. The table key is
+/// the library name from @c library.entrypoint in @c plugin.yaml. @ref
+/// PluginManager::load checks the table before trying @c dlopen.
 ///
 /// @par Contract
 /// - Promises: @ref findBuiltinPlugin gives the plugin registered under this
@@ -29,12 +30,13 @@
 namespace robotik
 {
 
-/// A function of the plugin ABI, stored without its type (cast back by
-/// @ref PluginManager, which knows the type of each name).
+/// Stores a plugin function address without its original type. @ref
+/// PluginManager knows the type for each function name and restores it before
+/// use.
 using BuiltinFunction = void (*)();
 
 // ****************************************************************************
-/// One function of the C ABI of a plugin: its symbol name and its address.
+/// The exported name and address of one plugin C function.
 // ****************************************************************************
 struct BuiltinSymbol
 {

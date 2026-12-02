@@ -6,10 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file MissionSpec.hpp
-/// What the robots of a cell must do, written in C++: the controller (a
-/// behavior tree or a planner goal), the faults, the trajectories, where the
-/// beliefs come from, the story of the people, and the parameters of the
-/// scenario logic.
+/// Describes the job for the robots: how they decide, their saved paths,
+/// possible failures, information sources, story and other settings.
 ///
 /// Plain data next to a @ref robotik::CellDesc (what exists): a program
 /// fills it in a few lines, or the Package layer reads it from a scenario
@@ -101,12 +99,10 @@ struct TruthNoise
 // ****************************************************************************
 /// Section @c perception: of a scenario (see @ref PerceptionFidelity).
 ///
-/// It says, object by object, where the beliefs of the robots come from:
-/// the detectors on the camera images (@c sensed), or the truth copied by
-/// the cell as a mock of the detectors (@c truth, @c noisy_truth). A test
-/// of a skill uses the mock to leave the vision out; a test of the vision
-/// does not. The run report writes the level of each run, so a result
-/// obtained with the mock is never taken for one obtained with the camera.
+/// Choose the source of each object estimate. @c sensed uses camera detectors.
+/// @c truth and @c noisy_truth generate estimates from the simulated world.
+/// These sources let a skill test run without image recognition. A camera test
+/// must use camera input. The report records the source used by each run.
 // ****************************************************************************
 struct PerceptionSpec
 {
@@ -186,9 +182,9 @@ struct MissionSpec
 /// // checked.error() == "world: an entity of type robot is required"
 /// @endcode
 ///
-/// It does not open the model files: a missing URDF is found when the robot
-/// is built. The id of the world is optional here (the file reader asks
-/// for it).
+/// This check does not open robot model files. A missing file is reported when
+/// the robot is built. A world id is optional here; the file reader requires
+/// one.
 /// @param p_world The world to check.
 /// @return Fails with the first broken rule, named by world and entity.
 // ----------------------------------------------------------------------------

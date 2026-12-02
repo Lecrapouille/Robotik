@@ -28,18 +28,19 @@
 static constexpr std::size_t TRAIL = 240;
 static constexpr float PI = 3.14159265358979323846F;
 
-/// Loads the URDF into the window scene. No extra cameras or ground:
-/// the fly demo builds those itself.
+/// Load the robot model into the window scene. The fly demo adds its own
+/// cameras and floor.
 class FlySceneView final: public robotik::SceneView
 {
 public:
 
+    // -----------------------------------------------------------------------------
     explicit FlySceneView(compages::renderer::Scene& p_scene) : m_scene(p_scene)
     {
     }
 
     // ------------------------------------------------------------------------
-    /// Loads the URDF into the window scene.
+    /// Load the robot model into the window scene.
     // ------------------------------------------------------------------------
     compages::world::Entity
     loadRobot(compages::world::World& /*p_world*/,
@@ -75,6 +76,7 @@ struct FlyView::Gpu
     compages::world::Entity beam_to[3];
     compages::world::Entity trail[TRAIL];
 
+    // -----------------------------------------------------------------------------
     ~Gpu()
     {
         robot.reset();
@@ -88,13 +90,16 @@ struct FlyView::Gpu
     }
 };
 
+// -----------------------------------------------------------------------------
 /// Stores the scenario. The window stays closed until @ref open.
 FlyView::FlyView(FlyScenario const& p_scenario) : m_scenario(p_scenario) {}
 
 /// Defined here so the unique_ptr to @ref Gpu sees a complete type.
 FlyView::~FlyView() = default;
 
-/// Window, chase camera, URDF, eye insets, arena, beams and trail.
+// -----------------------------------------------------------------------------
+/// The window, following camera, fly model, eye views, arena, sensor beams and
+/// path.
 bool FlyView::open()
 {
     m_gpu = std::make_unique<Gpu>();
@@ -214,6 +219,7 @@ bool FlyView::open()
     return true;
 }
 
+// -----------------------------------------------------------------------------
 /// One posed frame. Escape and the window close both return false.
 bool FlyView::frame(FlyEnvironment const& p_environment)
 {

@@ -6,14 +6,15 @@
 // See LICENSING.md for details.
 
 /// @file Backchaining.hpp
-/// The tree of PA-BT (Planning and Acting with Behavior Trees, Colledanchise,
-/// Marzinotto and Ögren, 2019), as plain data: grown backwards from the goal
-/// instead of searched forwards.
+/// Builds a plan backwards from the goal. When a condition is false, it adds
+/// actions that could make the condition true. This method is called PA-BT:
+/// Planning and Acting with Behavior Trees (Colledanchise, Marzinotto and
+/// Ögren, 2019).
 ///
-/// The tree starts with the conditions of the goal. When it fails on a
-/// condition, the condition is expanded: the actions of the PDDL domain whose
-/// effects make it true are put under it, each with its preconditions as new
-/// conditions. Run as a behavior tree, a condition is
+/// Start with the conditions needed for the goal. When one is false, add the
+/// domain actions that can make it true. Add the conditions needed by those
+/// actions below them. The resulting behavior tree checks each condition as
+/// follows:
 ///
 /// @code
 /// ReactiveSelector                  (in red_cube box)?   yes: done

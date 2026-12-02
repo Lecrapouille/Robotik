@@ -29,7 +29,8 @@ struct DriveGeometry
     robotik::Length axle{ -0.15 };
     // Base frame origin above the floor (m).
     robotik::Length height{ 0.075 };
-    // The URDF wheel axes point to -Y: positive joint speed drives backward.
+    // The model wheel axes point towards -Y. A positive joint speed therefore
+    // drives backwards.
     double sign = -1.0;
 
     // Forward speed (m/s) and yaw rate (rad/s) of wheel speeds (rad/s).

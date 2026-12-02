@@ -6,9 +6,9 @@
 // See LICENSING.md for details.
 
 /// @file CellDesc.hpp
-/// What a robot cell is made of, written in C++: the robots, the tools, the
-/// objects and the people, their sensors and actuators, and how finely the
-/// physics simulates them.
+/// Describes what exists in a robot work area: robots, tools, objects and
+/// people. It also lists their sensors, devices and physics settings. A robot
+/// work area is called a cell.
 ///
 /// A *cell* is the place where robots work (the word industry uses for a
 /// robotised work station). This description is plain data: a program fills
@@ -173,11 +173,11 @@ struct ShapeDesc
 struct Attachment
 {
     /// Entity id.
-    std::string parent;
+    std::string parent{};
     /// Link of the parent (empty: its origin).
-    std::string parent_frame;
+    std::string parent_frame{};
     /// Own link that lands on the parent frame (empty: own origin).
-    std::string frame;
+    std::string frame{};
     /// Offset of @ref frame in the parent frame.
     Pose transform{ Vector3::ZERO, Quaternion{} };
 };
@@ -254,7 +254,7 @@ struct EntityDesc
     std::string kind;
     /// Asset id or path, as written.
     std::string model_ref;
-    /// URDF file, empty for a primitive.
+    /// Robot model file; empty for a shape created directly.
     std::filesystem::path model;
     /// Primitive geometry, when there is no model.
     std::optional<ShapeDesc> shape;
@@ -266,7 +266,7 @@ struct EntityDesc
     Physics physics = Physics::None;
     /// Mass of a primitive body (kg).
     Mass mass{ 1.0 };
-    /// Sliding friction; negative keeps the URDF value.
+    /// Sliding friction. A negative value keeps the value from the model file.
     double friction = -1.0;
     /// Uniform offsets [min, max] per axis (m), drawn at each reset.
     std::array<std::array<double, 2>, 3> randomize{};
@@ -394,16 +394,28 @@ struct CellDesc
                                             std::string_view p_robot = {});
 
 // ----------------------------------------------------------------------------
-/// The tool of a robot as the runtime and the physics mount it: its URDF,
-/// and the links of its @c attach: block (@c parent: @c robot.flange,
-/// @c frame: @c tool_mount); a missing link name keeps the default of
-/// @ref ToolMount.
+/// Describe the mounted tool for the robot runtime and physics. Read its robot
+/// model file and attachment links from @c attach. The @c parent is the robot
+/// flange; @c frame is the tool mounting frame. Missing link names use the @ref
+/// ToolMount defaults.
 /// @param p_world World to search.
 /// @param p_robot Robot id; empty for the first robot.
 /// @return The mount, without URDF when the robot has no tool.
 // ----------------------------------------------------------------------------
 [[nodiscard]] ToolMount toolMountOf(CellDesc const& p_world,
                                     std::string_view p_robot = {});
+
+// ----------------------------------------------------------------------------
+/// Tells whether a shaped prop is handled by the physics engine: a prop
+/// with rigid physics, a box that a rigid gripper can take, or a container
+/// that can receive rigid objects. It reads the description only. See
+/// doc/reference/scenario-file.md, "Physics fidelity".
+/// @param p_world World of the prop.
+/// @param p_prop An entity of @p p_world.
+/// @return False for anything else than a prop with a shape.
+// ----------------------------------------------------------------------------
+[[nodiscard]] bool isRigidProp(CellDesc const& p_world,
+                               EntityDesc const& p_prop);
 
 // ----------------------------------------------------------------------------
 /// Changes the tool of a robot. The previous tool of that robot goes back to

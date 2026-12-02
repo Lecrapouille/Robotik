@@ -20,19 +20,21 @@
 // ****************************************************************************
 /// A humanoid walks by a learned policy (LimX HU_D04_01).
 ///
-/// Setup plugs a floating-base MuJoCo backend without gravity compensation
-/// (the policy was trained without it), gives every joint the PD gains of the
-/// policy and registers two skills on the resource "body":
-/// @li @c Stand holds the default posture (parameters.stand_duration);
-/// @li @c Walk runs the policy with the command (parameters.vx, vy,
-///     yaw_rate) for parameters.walk_duration.
+/// Setup connects a robot whose base can move freely. Gravity compensation is
+/// disabled because the learned controller was trained that way. Each joint
+/// receives the controller motor gains. Both skills reserve the "body"
+/// resource:
+/// @li @c Stand keeps the default posture for parameters.stand_duration.
+/// @li @c Walk follows parameters.vx, vy and yaw_rate for
+/// parameters.walk_duration.
 ///
-/// The policy and its contract (walk.onnx, walk.yaml) sit next to the URDF
-/// in the asset pack. Metrics, from the ground truth of the base link:
-/// humanoid.height_min (m), humanoid.distance (m, path length in the
-/// plane), humanoid.turns (yaw turned while walking, in turns),
-/// humanoid.radius (m, mean distance to the centre of the walked path) and
-/// humanoid.commanded_radius (m, vx / yaw_rate).
+/// The learned controller and its settings, walk.onnx and walk.yaml, are stored
+/// beside the URDF robot model. Measurements use the actual base position:
+/// @li humanoid.height_min: lowest height in metres.
+/// @li humanoid.distance: horizontal path length in metres.
+/// @li humanoid.turns: total heading change, in turns.
+/// @li humanoid.radius: mean distance from the path centre, in metres.
+/// @li humanoid.commanded_radius: requested radius, vx / yaw_rate, in metres.
 // ****************************************************************************
 class WalkLogic final: public robotik::ScenarioLogic
 {
@@ -67,8 +69,8 @@ public:
     [[nodiscard]] double radius() const;
     [[nodiscard]] double commandedRadius() const;
 
-    /// Physics step of the backend: the plugin steps the simulation
-    /// at this rate so the policy runs exactly every decimation steps.
+    /// Physics interval used by the driver. Advance at this interval so the
+    /// learned controller runs after exactly decimation physics steps.
     [[nodiscard]] static robotik::Seconds physicsStep();
 
 private:

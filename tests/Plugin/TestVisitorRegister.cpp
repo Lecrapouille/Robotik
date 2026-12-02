@@ -15,6 +15,7 @@ namespace
 using reception::VisitorRegister;
 using namespace robotik::literals;
 
+// -----------------------------------------------------------------------------
 /// A declared name, independent of any actor id or visual track name.
 static robotik::ConfigNode agenda()
 {
@@ -26,6 +27,7 @@ requests:
 )"));
 }
 
+// -----------------------------------------------------------------------------
 TEST(ReceptionRegister, RecordsTheMatchedAppointmentOnce)
 {
     VisitorRegister visitors;
@@ -45,6 +47,7 @@ TEST(ReceptionRegister, RecordsTheMatchedAppointmentOnce)
               VisitorRegister::Outcome::Registered);
 }
 
+// -----------------------------------------------------------------------------
 TEST(ReceptionRegister, RefusesUnknownText)
 {
     VisitorRegister visitors;
@@ -54,6 +57,7 @@ TEST(ReceptionRegister, RefusesUnknownText)
     EXPECT_EQ(visitors.countArrivals(), 0U);
 }
 
+// -----------------------------------------------------------------------------
 TEST(ReceptionRegister, AcceptsAnEmptyAgenda)
 {
     auto config = agenda();
@@ -66,6 +70,7 @@ TEST(ReceptionRegister, AcceptsAnEmptyAgenda)
     EXPECT_EQ(visitors.countArrivals(), 0U);
 }
 
+// -----------------------------------------------------------------------------
 TEST(ReceptionRegister, RequiresTheNameHostAndTimeToMatch)
 {
     for (auto const& [key, value] :
@@ -86,6 +91,7 @@ TEST(ReceptionRegister, RequiresTheNameHostAndTimeToMatch)
     }
 }
 
+// -----------------------------------------------------------------------------
 TEST(ReceptionRegister, RefusesAmbiguousAppointments)
 {
     auto config = agenda();
@@ -102,6 +108,7 @@ TEST(ReceptionRegister, RefusesAmbiguousAppointments)
     EXPECT_EQ(visitors.countArrivals(), 0U);
 }
 
+// -----------------------------------------------------------------------------
 TEST(ReceptionRegister, RejectsMalformedConfigurationWithoutReplacingTheAgenda)
 {
     VisitorRegister visitors;
@@ -122,6 +129,7 @@ TEST(ReceptionRegister, RejectsMalformedConfigurationWithoutReplacingTheAgenda)
               VisitorRegister::Outcome::Registered);
 }
 
+// -----------------------------------------------------------------------------
 TEST(ReceptionRegister, RejectsDuplicateIdsAndScriptedRequests)
 {
     for (std::string const key : { "appointments", "requests" })

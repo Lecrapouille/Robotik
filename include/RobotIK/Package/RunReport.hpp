@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file RunReport.hpp
-/// What a finished run leaves behind: outcome, verdicts and metrics, with
-/// what is needed to replay it (scenario, case, seed).
+/// Saves how a run ended, its checks and measurements, and the information
+/// needed to repeat it.
 ///
 /// @par Contract
 /// - Promises: a report tells how real the run was (physics and perception

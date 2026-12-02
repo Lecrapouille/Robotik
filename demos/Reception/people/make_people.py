@@ -2,29 +2,30 @@
 # Copyright (c) 2020-2026 Quentin Quadrat
 #
 # This file is part of RobotIK. See LICENSING.md for details.
-"""Makes the people of the Reception demo with MPFB (MakeHuman in Blender).
+"""Create the Reception people with MakeHuman and the MPFB Blender extension.
 
-Each person of people.json becomes one GLB file: the body with its skin,
-eyes, eyebrows, eyelashes, teeth, tongue, hair and clothes, the Mixamo
-skeleton of MPFB (52 joints), the face units of ARKit and the visemes of
-Microsoft as morph targets, and the clips of a file with a Mixamo skeleton
-(idle, walk and run of Xbot.glb, named Idle, Walk, Run), moved onto the new
-body. Xbot walks as a person does; the clips of Soldier.glb are those of a
-soldier on guard (shoulders forward, legs apart).
+Each person in people.json becomes one GLB model with skin, eyes, hair,
+clothes and other body parts. It uses the 52-joint Mixamo skeleton from
+MPFB. ARKit face controls and Microsoft mouth shapes provide face and
+speech animation shapes, also called morph targets.
 
-Run it with Blender, MPFB installed (Edit > Preferences > Get Extensions):
+Copy the idle, walking and running animations from Xbot.glb to each new
+body, naming them Idle, Walk and Run. Xbot has a normal walking posture.
+Soldier.glb instead has a guard posture, with forward shoulders and wide legs.
+
+Install MPFB through Blender: Edit > Preferences > Get Extensions. Then run:
 
     blender -b --python make_people.py -- \\
         --people people.json --packs ~/.cache/robotik/mpfb-packs \\
         --clips ../data/people/Xbot.glb --out ../data/people
 
---packs is a folder of MakeHuman asset pack zips (CC0): the ones that are not
-installed in MPFB yet are installed first. --only woman,child makes some of
-them. The bodies, skins, clothes and face units are CC0; the clips keep the
-license of the file they come from.
+--packs selects a folder of CC0 MakeHuman ZIP packages. Install missing
+packages before creating the people. --only woman,child selects those two
+models. Bodies, skins, clothes and face controls use CC0. Animations keep
+the license of their source file.
 
-A model faces -Z of its glTF file, like Soldier.glb (model_yaw: pi in a
-world file).
+Models face -Z in the glTF file, like Soldier.glb. Use model_yaw: pi in the
+world file.
 """
 
 import argparse
@@ -61,7 +62,7 @@ BODY_PARTS = [("eyes", "eyes"), ("eyebrows", "eyebrows"), ("eyelashes", "eyelash
 
 
 def arguments():
-    """The options after '--' on the command line of Blender."""
+    """Read the options after -- in the Blender command line."""
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     here = os.path.dirname(os.path.abspath(__file__))
     parser = argparse.ArgumentParser(description="Make the people of the Reception demo")
@@ -82,7 +83,7 @@ def arguments():
 # ----------------------------------------------------------------------------
 
 def install_packs(folder):
-    """Installs the packs of the zips of a folder that MPFB does not have."""
+    """Install model packages from ZIP files in a folder, skipping packages MPFB already has."""
     target = LocationService.get_user_data()
     changed = False
     for path in sorted(glob.glob(os.path.join(folder, "*.zip"))):
@@ -102,7 +103,7 @@ def install_packs(folder):
 
 
 def find_asset(subdir, name, extension):
-    """The file of an asset: <root>/<subdir>/**/<name>/<something>.<extension>."""
+    """Find an asset file at <root>/<subdir>/**/<name>/<something>.<extension>."""
     for root in AssetService.get_asset_roots(subdir):
         for path in sorted(glob.glob(os.path.join(root, "**", name, "*." + extension), recursive=True)):
             return path
@@ -114,7 +115,7 @@ def find_asset(subdir, name, extension):
 # ----------------------------------------------------------------------------
 
 def make_body(spec):
-    """A human of MPFB with its rig, skin, body parts, clothes and face units."""
+    """Create a person with a skeleton, skin, body parts, clothes and face controls using MPFB."""
     macro = TargetService.get_default_macro_info_dict()
     for key, value in spec.get("macro", {}).items():
         if key == "race":
@@ -143,29 +144,30 @@ def make_body(spec):
 
 
 def top(obj):
-    """The object at the top of the parents of an object."""
+    """Find the highest parent of an object."""
     while obj.parent is not None:
         obj = obj.parent
     return obj
 
 
 def turn_about_z(obj, angle):
-    """Turns an object and its children about the vertical axis of the world."""
+    """Rotate an object and its children about the world vertical axis."""
     root = top(obj)
     root.matrix_world = Matrix.Rotation(angle, 4, "Z") @ root.matrix_world
     bpy.context.view_layer.update()
 
 
 def head_world(armature, bone):
-    """Where a bone starts, at rest, in the world."""
+    """Find the start of a bone in world coordinates before animation."""
     return armature.matrix_world @ armature.data.bones[bone].head_local
 
 
 def bone_direction(armature, bone):
-    """Where a bone points at rest, in the world: toward the head of the
-    child that goes on its chain (the spine, the neck, the middle finger, or
-    its only child), else toward its tail. A glTF file has no tails: Blender
-    makes them up (all up for Xbot.glb), so the tail alone would lie."""
+    """Find the direction of a bone before animation, in world coordinates.
+    Point towards the start of the next bone in its chain: spine, neck,
+    middle finger, or its only child. Without such a child, use the bone end.
+    glTF files do not store bone ends. Blender creates them, all pointing up
+    for Xbot.glb, so those generated ends alone cannot give the direction."""
     chain = [c for c in bone.children if any(k in c.name for k in ("Spine", "Neck", "Head", "Middle1"))]
     if not chain and len(bone.children) == 1:
         chain = list(bone.children)
@@ -174,7 +176,7 @@ def bone_direction(armature, bone):
 
 
 def rotation_of(matrix):
-    """The rotation of a matrix that may hold a scale."""
+    """Read the rotation from a matrix that can also change the object size."""
     return matrix.to_3x3().normalized().to_quaternion()
 
 
@@ -183,7 +185,7 @@ def rotation_of(matrix):
 # ----------------------------------------------------------------------------
 
 def import_clips(path):
-    """Imports a glTF file; returns its armature, its objects and its actions."""
+    """Import a glTF model and return its skeleton, objects and animations."""
     objects = set(bpy.data.objects)
     actions = set(bpy.data.actions)
     bpy.ops.import_scene.gltf(filepath=path)
@@ -195,7 +197,7 @@ def import_clips(path):
 
 
 def set_action(obj, action):
-    """Gives an action to an object (with its slot, from Blender 4.4)."""
+    """Assign an animation to an object, with the animation slot required since Blender 4.4."""
     data = obj.animation_data or obj.animation_data_create()
     data.action = action
     if action is not None and hasattr(data, "action_slot") and len(action.slots) > 0:
@@ -203,14 +205,12 @@ def set_action(obj, action):
 
 
 def retarget(source, target, action, name):
-    """Moves a clip of the source skeleton onto the target, bone by bone.
+    """Copy an animation from one skeleton to another, bone by bone.
 
-    The two skeletons have the same bone names but not the same rest pose
-    (a T pose for Mixamo, arms lower for MakeHuman). Each bone of the target
-    turns in the world as its source bone does from its rest, starting from
-    a rest where it points like the source bone. The hips also move, scaled
-    by the height of the hips.
-    """
+    Both skeletons use the same bone names but start in different postures.
+    Mixamo uses a T pose; MakeHuman has lower arms. Align the resting bone
+    directions, then copy each bone rotation relative to its resting direction.
+    Copy the hip movement too, scaled to the target hip height."""
     scene = bpy.context.scene
     set_action(source, action)
     first, last = (int(round(f)) for f in action.frame_range)
@@ -281,7 +281,7 @@ def retarget(source, target, action, name):
 
 
 def add_clips(target, path):
-    """Imports the clips of a file, moves them onto the target, removes the file."""
+    """Import animations, copy them to the target skeleton, then remove the imported model."""
     source, objects, actions = import_clips(path)
     # Face the same way as the target: the left leg on the same side.
     left_s = head_world(source, LEFT_LEG) - head_world(source, RIGHT_LEG)
@@ -314,7 +314,7 @@ def add_clips(target, path):
 # ----------------------------------------------------------------------------
 
 def shrink_pictures(size):
-    """Scales down the pictures larger than size, to keep the GLB small."""
+    """Reduce images larger than size so the exported model uses less space."""
     if size <= 0:
         return
     for image in bpy.data.images:
@@ -325,7 +325,7 @@ def shrink_pictures(size):
 
 
 def export(path):
-    """Writes the whole scene as one GLB: meshes, skin, morph targets, clips."""
+    """Save the scene as one GLB file, including shapes, skin, face controls and animations."""
     bpy.ops.export_scene.gltf(
         filepath=path,
         export_format="GLB",

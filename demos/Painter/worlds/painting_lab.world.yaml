@@ -1,6 +1,6 @@
-# The arm faces a floating easel. The canvas is a free box resting on the
-# easel ledge, 1 mm clear of it; the paint pots and the water bucket are
-# props the robot only dips into. Z-up, metres, radians.
+# The arm faces an easel that can move. A movable canvas rests on its ledge
+# with 1 mm clearance. The robot dips the brush into paint pots and a water
+# bucket. Coordinates use Z up, metres and radians.
 world:
   id: painting_lab
   floor: { friction: 0.8 }

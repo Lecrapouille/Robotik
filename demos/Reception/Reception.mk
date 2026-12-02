@@ -27,13 +27,13 @@ RECEPTION_SOLDIER_SHA256 := dfb230fc1f942f259dd00281a1186953ad602fc5d69067ce63e2
 RECEPTION_SOLDIER_LOCAL := $(firstword $(wildcard $(COMPAGES_DATA_PATH)/Soldier.glb \
     $(HOME)/MyGithub/Compages/external/Compages-data/Soldier.glb))
 
-# The people (woman, man, child) are made with MakeHuman, by Blender and MPFB:
-#   make reception-people
-# It downloads three CC0 asset packs of MakeHuman once into RECEPTION_PACKS
-# (the system assets, 280 MB, and the face units and visemes, 0.5 MB),
-# installs them in MPFB, and writes data/people/<name>.glb with the clips of
-# Soldier.glb. Without them, Soldier.glb stands in. Other packs (clothes,
-# skins) dropped into RECEPTION_PACKS are installed too.
+# Create the woman, man and child models with MakeHuman, Blender and MPFB by
+# running make reception-people. Download three CC0 MakeHuman packages once
+# into RECEPTION_PACKS: system assets, 280 MB, and face units and mouth
+# shapes, 0.5 MB. Install them in MPFB. Write data/people/<name>.glb with
+# Soldier.glb animations. Use Soldier.glb as a replacement when the models are
+# absent. Also install extra clothes or skin packages placed in
+# RECEPTION_PACKS.
 RECEPTION_PEOPLE := $(addprefix $(RECEPTION_DIR)/data/people/,woman.glb man.glb child.glb)
 RECEPTION_PACKS ?= $(HOME)/.cache/robotik/mpfb-packs
 RECEPTION_PACK_URLS := \

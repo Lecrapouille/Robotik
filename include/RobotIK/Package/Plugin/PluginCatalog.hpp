@@ -6,11 +6,12 @@
 // See LICENSING.md for details.
 
 /// @file PluginCatalog.hpp
-/// Discovers plugin packages without loading their libraries.
+/// Finds plugin folders and reads their descriptions without starting their
+/// code.
 ///
-/// A package is a directory with @c plugin.yaml, the shared library, its
-/// scenario files and optionally a @c data/ asset pack. The catalog reads the
-/// manifest only; the library is opened later, for the chosen scenario.
+/// A plugin folder contains @c plugin.yaml, its library and scenario files, and
+/// optionally a @c data/ folder of models. The catalog reads only plugin.yaml.
+/// It opens the library later, when a scenario is selected.
 ///
 /// @code
 /// plugin:
@@ -48,10 +49,10 @@
 ///   directory: experiments
 /// @endcode
 ///
-/// The manifest describes the package; it does not build it. Its
-/// @c dependencies (see @ref robotik::ThirdParty) are read by the Makefile of
-///     the
-/// plugin too (demos/dependencies.awk): it clones and builds them.
+/// The package description lists what is needed to build and use it. The plugin
+/// Makefile also reads @c dependencies through demos/dependencies.awk and
+/// downloads and builds the listed source libraries. See @ref
+/// robotik::ThirdParty.
 ///
 /// @par Contract
 /// - Promises: reading the catalog never loads a library; a wrong manifest is
@@ -223,7 +224,7 @@ struct PluginMatch
 // ****************************************************************************
 /// In-memory list of plugin packages.
 ///
-/// A broken manifest does not stop the scan: its message goes to
+/// Keep scanning after a package description error. Add the error message to
 /// @ref errors.
 ///
 /// @code
@@ -270,7 +271,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The manifest errors met while scanning.
+    /// @return Package description errors found during the search.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<std::string> const& errors() const
     {

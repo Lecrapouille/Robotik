@@ -56,10 +56,11 @@ private:
 /// radius vx / yaw rate. The command is read at each policy run: a panel may
 /// change it while the robot walks.
 ///
-/// The policy runs every decimation physics steps on the IMU and the joint
-/// encoders; between two runs the joint PD loops hold its targets. The skill
-/// fails when the IMU is lost or says the robot lies down; it then leaves the
-/// joints in damping mode (velocity loop toward zero), as the LimX robot does.
+/// Run the learned controller after each group of decimation physics steps. Use
+/// the balance sensor and joint measurements as input. Between controller runs,
+/// the motor loops hold the targets. If the sensor is lost or reports a fall,
+/// fail the skill and brake the joints towards zero speed, as the LimX robot
+/// does.
 // ****************************************************************************
 class WalkSkill final: public robotik::Skill
 {

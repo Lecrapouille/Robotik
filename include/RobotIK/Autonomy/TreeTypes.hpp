@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file TreeTypes.hpp
-/// Names of the behavior tree types, without the behavior tree library.
+/// Declares the behavior tree types without loading the tree library into every
+/// public header.
 ///
 /// A @ref robotik::RoboticCell and a @ref robotik::PlanExecutor run behavior
 /// trees (BlackThorn), but most users only read a status or a plan. These

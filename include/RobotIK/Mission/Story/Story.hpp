@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Story.hpp
-/// Plays the story of a scenario: moves the actors of the world (people,
-/// vehicles) as the events of the @c story: section say, in simulated time.
+/// Plays the events of a story in simulation time. Events can move people, make
+/// them speak or change the surrounding world.
 ///
 /// The @ref Mission owns one and steps it with the world, before the
 /// scenario logic; another program plays one on its own @ref StoryWorld
@@ -63,13 +63,11 @@ enum class StoryOutcome : std::uint8_t
 /// An action of the story written in C++: a keyword the story file may use
 /// as it uses @c walk_to or @c say.
 ///
-/// Why: the built-in actions move and voice people. A conveyor that jams, a
-/// door that opens, a part dropped on a belt belong to one project: the
-/// plugin of that project adds the keyword, and the core stays agnostic of
-/// it. When: in @ref ScenarioLogic::setup, with
-/// @ref Mission::addStoryAction. How: at load, @ref check reads the options;
-/// at each step of the action, @ref play acts on the world and answers
-/// @ref StoryOutcome.
+/// Built-in story actions move people and make them speak. A plugin can add
+/// project actions, such as opening a door or jamming a conveyor. Register them
+/// in @ref ScenarioLogic::setup with @ref Mission::addStoryAction. @ref check
+/// validates the settings when they load. @ref play changes the world at each
+/// update and returns a @ref StoryOutcome.
 ///
 /// @code
 /// // DualArm: (jam: 3) stops the belt for 3 s.
@@ -114,13 +112,13 @@ struct CustomStoryAction
     };
 
     /// The YAML keyword (@c jam).
-    std::string keyword;
+    std::string keyword{};
     /// The event must have an @c actor: (the action moves or voices it).
     bool needs_actor = false;
     /// Checks the options at load; null: any options.
-    std::function<Result<void>(ConfigNode const&)> check;
+    std::function<Result<void>(ConfigNode const&)> check{};
     /// Plays one step.
-    std::function<StoryOutcome(Step const&)> play;
+    std::function<StoryOutcome(Step const&)> play{};
 };
 
 // ****************************************************************************
@@ -156,12 +154,11 @@ enum class EventPhase : std::uint8_t
 // ****************************************************************************
 /// Plays the events of a story on the actors of the world.
 ///
-/// Why: a scenario of a robot among people needs the people to do the same
-/// thing at each run (a test), or a drawn variant of it (an experiment
-/// with seeds), without writing C++. When: the scenario has a @c story:
-/// section. How: at each step, each event checks its start condition,
-/// then plays its current action; a move walks on arcs at the speed of its
-/// gait and tells the view which clip to play.
+/// A story lets a scenario repeat the same people movements without new C++
+/// code. A seed can select a repeatable variation for an experiment. A @c story
+/// section enables it. Each event checks its start condition, then advances its
+/// current action. People move along arcs at their chosen walking or running
+/// speed. The story tells the view which animation to show.
 ///
 /// @code
 /// // Mission::step, after the physics, with the world of the mission:

@@ -6,14 +6,15 @@
 // See LICENSING.md for details.
 
 /// @file Simulation.hpp
-/// Runs a scenario file and tells whether it went well.
+/// Runs a scenario, checks its conditions after each update, and records the
+/// result.
 ///
-/// A scenario is a mission on a robot cell (what exists, see
-/// @ref robotik::CellDesc, and what to do, see @ref robotik::MissionSpec) plus
-/// how its run is judged: a time limit, a stop condition and assertions. The
-/// simulation builds the @ref robotik::Mission, steps it, checks the assertions after each step and decides when the run is
-/// over. Headless unless a
-/// @ref robotik::SceneView is given.
+/// A scenario combines a world description, a mission and result checks. @ref
+/// robotik::CellDesc describes what exists; @ref robotik::MissionSpec describes
+/// the job. The scenario adds a time limit, a stop condition and assertions.
+/// Simulation builds the @ref robotik::Mission, advances it and checks the
+/// assertions after each step. A @ref robotik::SceneView adds a window when
+/// provided.
 ///
 /// @par Contract
 /// - Promises: the verdicts are frozen when the run ends; @c ended is emitted
@@ -150,7 +151,7 @@ public:
     /// @return Simulated time since the reset.
     [[nodiscard]] Seconds time() const
     {
-        return m_mission.time();
+        return m_mission.cell().time();
     }
 
     /// @return Seed of the current episode.
@@ -205,12 +206,10 @@ public:
     /// Evaluates a condition on the metrics and the truth of the cell (a
     /// one-off question: the assertions are compiled once).
     /// @param p_condition E.g. @c "(inside red_cube box)".
-    /// @return What was measured and whether it holds.
+    /// @return What was measured and whether it holds; @c known false and
+    ///   the reason when the condition does not compile.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Evaluation evaluate(std::string_view p_condition) const
-    {
-        return m_mission.evaluate(p_condition);
-    }
+    [[nodiscard]] Evaluation evaluate(std::string_view p_condition) const;
 
 private:
 

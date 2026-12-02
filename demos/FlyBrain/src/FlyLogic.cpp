@@ -21,6 +21,7 @@
 
 static constexpr std::size_t TRAIL = 240;
 
+// -----------------------------------------------------------------------------
 /// Converts a double vector to the float vector the scene stores.
 static compages::Vector3f toFloat(robotik::Vector3 const& p_v)
 {
@@ -29,6 +30,7 @@ static compages::Vector3f toFloat(robotik::Vector3 const& p_v)
              static_cast<float>(p_v.z) };
 }
 
+// -----------------------------------------------------------------------------
 /// Converts a double quaternion to the float quaternion the scene stores.
 static compages::Quatf toFloat(robotik::Quaternion const& p_q)
 {
@@ -38,6 +40,7 @@ static compages::Quatf toFloat(robotik::Quaternion const& p_q)
              static_cast<float>(p_q.z) };
 }
 
+// -----------------------------------------------------------------------------
 /// Writes a measured angle on a named joint when it exists.
 static void poseJoint(robotik::RobotIo& p_robot,
                       std::string const& p_name,
@@ -52,6 +55,7 @@ static void poseJoint(robotik::RobotIo& p_robot,
     }
 }
 
+// -----------------------------------------------------------------------------
 /// A colored box the fly scenario adds to the scene.
 static robotik::ecs::Shape decoration(std::string p_name,
                                       robotik::Vector3 const& p_size,
@@ -68,11 +72,13 @@ static robotik::ecs::Shape decoration(std::string p_name,
 
 // --- Backend ----------------------------------------------------------------
 
+// -----------------------------------------------------------------------------
 FlyBackend::FlyBackend(FlyEnvironment& p_environment)
     : m_environment(p_environment)
 {
 }
 
+// -----------------------------------------------------------------------------
 void FlyBackend::restart()
 {
     m_command = {};
@@ -81,11 +87,13 @@ void FlyBackend::restart()
     m_done = false;
 }
 
+// -----------------------------------------------------------------------------
 void FlyBackend::reset(robotik::RobotIo& p_robot)
 {
     pose(p_robot);
 }
 
+// -----------------------------------------------------------------------------
 void FlyBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
 {
     double const dt = m_environment.dt();
@@ -104,6 +112,7 @@ void FlyBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
     pose(p_robot);
 }
 
+// -----------------------------------------------------------------------------
 void FlyBackend::pose(robotik::RobotIo& p_robot) const
 {
     FlySnapshot const& snapshot = m_environment.snapshot();
@@ -161,6 +170,7 @@ void FlyBackend::pose(robotik::RobotIo& p_robot) const
 
 // --- ScenarioLogic ----------------------------------------------------------------
 
+// -----------------------------------------------------------------------------
 void FlyLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
 {
     m_simulation = &p_mission;
@@ -220,6 +230,7 @@ void FlyLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
     }
 }
 
+// -----------------------------------------------------------------------------
 void FlyLogic::reset(robotik::Mission& p_mission, robotik::Seed p_seed)
 {
     m_seed = p_seed;
@@ -255,6 +266,7 @@ void FlyLogic::reset(robotik::Mission& p_mission, robotik::Seed p_seed)
     drawBeamsAndTrail();
 }
 
+// -----------------------------------------------------------------------------
 void FlyLogic::act(robotik::RobotContext& /*p_context*/,
                    robotik::Seconds /*p_dt*/)
 {
@@ -265,18 +277,21 @@ void FlyLogic::act(robotik::RobotContext& /*p_context*/,
     }
 }
 
+// -----------------------------------------------------------------------------
 void FlyLogic::simulate(robotik::RoboticCell& /*p_cell*/,
                         robotik::Seconds /*p_dt*/)
 {
     drawBeamsAndTrail();
 }
 
+// -----------------------------------------------------------------------------
 void FlyLogic::observe(robotik::Mission const& /*p_mission*/,
                        robotik::Seconds /*p_dt*/)
 {
     m_collided = m_collided || m_environment->snapshot().collided;
 }
 
+// -----------------------------------------------------------------------------
 void FlyLogic::decide()
 {
     m_action = m_brain->update(FlyObservation::from(m_backend->observation()),
@@ -284,6 +299,7 @@ void FlyLogic::decide()
     m_backend->command(m_action);
 }
 
+// -----------------------------------------------------------------------------
 void FlyLogic::drawBeamsAndTrail()
 {
     if (!m_beams[0])
@@ -332,6 +348,7 @@ void FlyLogic::drawBeamsAndTrail()
     }
 }
 
+// -----------------------------------------------------------------------------
 void FlyLogic::measure(robotik::Mission const& /*p_mission*/,
                        robotik::Metrics& p_metrics) const
 {
@@ -345,6 +362,7 @@ void FlyLogic::measure(robotik::Mission const& /*p_mission*/,
     p_metrics.set("fly.neurons", static_cast<double>(m_brain->neurons()));
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status
 FlyLogic::status(robotik::RobotContext const& /*p_context*/) const
 {
@@ -356,6 +374,7 @@ FlyLogic::status(robotik::RobotContext const& /*p_context*/) const
                              : robotik::Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 std::unique_ptr<FlyBrain>
 FlyLogic::buildBrain(bool p_connectome,
                      float p_cruise,
@@ -369,11 +388,13 @@ FlyLogic::buildBrain(bool p_connectome,
     return brain;
 }
 
+// -----------------------------------------------------------------------------
 float FlyLogic::cruise() const
 {
     return static_cast<float>(m_environment->scenario().target.z);
 }
 
+// -----------------------------------------------------------------------------
 void FlyLogic::installBrain(std::unique_ptr<FlyBrain> p_brain)
 {
     m_brain = std::move(p_brain);
@@ -384,6 +405,7 @@ void FlyLogic::installBrain(std::unique_ptr<FlyBrain> p_brain)
     }
 }
 
+// -----------------------------------------------------------------------------
 void FlyLogic::useConnectome(bool p_connectome)
 {
     installBrain(buildBrain(p_connectome, cruise(), m_tables));

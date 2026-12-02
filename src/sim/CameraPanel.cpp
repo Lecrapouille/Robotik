@@ -15,6 +15,7 @@
 #include <numbers>
 #include <vector>
 
+// -----------------------------------------------------------------------------
 std::vector<robotik::Camera*> robotCameras(App& p_app)
 {
     std::vector<robotik::Camera*> cameras;
@@ -43,6 +44,7 @@ struct Picture
     std::uint32_t height = 0;
 };
 
+// -----------------------------------------------------------------------------
 /// The picture to show for camera @p_index.
 static Picture
 pictureOf(App& p_app, robotik::Camera const& p_camera, std::size_t p_index)
@@ -70,6 +72,7 @@ pictureOf(App& p_app, robotik::Camera const& p_camera, std::size_t p_index)
 /// Longest time the last boxes stay drawn while the detector finds none.
 static constexpr double HOLD_DETECTIONS_S = 0.3;
 
+// -----------------------------------------------------------------------------
 /// The detections of the perception, over the picture of the first camera
 /// drawn at @p_at with the width @p_width; a dark veil on a camera in fault.
 static void
@@ -123,6 +126,7 @@ overlay(App& p_app, robotik::Camera const& p_camera, ImVec2 p_at, ImVec2 p_size)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// One camera: a title line and its picture, fitted in @p_cell
 /// without changing the aspect ratio. Fitting both sides keeps the panel
 /// free of scrollbars, so the picture does not shake.
@@ -193,6 +197,7 @@ static void cameraCell(App& p_app,
     overlay(p_app, p_camera, at, size);
 }
 
+// -----------------------------------------------------------------------------
 void camerasPanel(App& p_app, char const* p_key)
 {
     std::string const title = panelTitle("Cameras", p_key);
@@ -209,6 +214,7 @@ void camerasPanel(App& p_app, char const* p_key)
     ImGui::End();
 }
 
+// -----------------------------------------------------------------------------
 void cameraInset(App& p_app, ImVec2 p_view_at, ImVec2 p_view_size)
 {
     std::vector<robotik::Camera*> const cameras = robotCameras(p_app);
@@ -345,6 +351,7 @@ void cameraInset(App& p_app, ImVec2 p_view_at, ImVec2 p_view_size)
     ImGui::PopID();
 }
 
+// -----------------------------------------------------------------------------
 void cameraView(App& p_app)
 {
     std::vector<robotik::Camera*> const cameras = robotCameras(p_app);

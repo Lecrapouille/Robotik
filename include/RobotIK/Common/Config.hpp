@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Config.hpp
-/// Editable tree of a declarative file (world, scenario, experiment).
+/// Reads the contents of a settings file and lets a program change them before
+/// use.
 ///
 /// The YAML parser gives a read-only view. Experiments need to change a
 /// value before the file is interpreted (@c overrides), so files are first
@@ -47,17 +48,16 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// One node: nothing, a scalar, a sequence or an ordered map.
+/// One item in a settings file: empty, one value, a list, or named values in
+/// file order.
 ///
-/// Every YAML file of RobotIK (world, scenario, experiment, trajectory) is
-/// read through this class, so they share one set of rules and one kind of
-/// message. A missing key gives a null node, and the typed reads return
-/// their default. A value of the wrong shape gives a failed @c Result: a
-/// file is user input, so its errors are values, not exceptions (see
-/// Result.hpp). Because a default hides a typo, each reader also lists the
-/// keys it knows with @ref checkKeys: any other key stops the load, with the
-/// closest known key in the message. The tree can be changed before it is
-/// read (@ref set), which is how the overrides of an experiment work.
+/// All RobotIK YAML files use the same reading rules and error messages. A
+/// missing key gives an empty node; a typed read then returns its default
+/// value. A wrong value returns a failed @c Result instead of throwing an
+/// exception. Readers call @ref checkKeys to catch misspelled keys. An unknown
+/// key stops loading and the error suggests the nearest known spelling. @ref
+/// set changes values before use, as experiments do for their scenario
+/// variants.
 ///
 /// @code
 /// robotik::ConfigNode const node = robotik::ConfigNode::parse(
@@ -70,7 +70,7 @@ namespace robotik
 ///
 /// // In a reader that returns a Result:
 /// ROBOTIK_TRY(node.checkKeys({ "mass", "size", "tags", "fixed" }, "box"));
-/// ROBOTIK_TRY_ASSIGN(spec.mass, node.number("mass", spec.mass));
+/// ROBOTIK_TRY_ASSIGN(spec.mass, node.quantity("mass", spec.mass));
 /// @endcode
 // ****************************************************************************
 class ConfigNode
@@ -91,7 +91,7 @@ public:
     /// Null node.
     ConfigNode() = default;
 
-    /// Scalar node.
+    /// One value, stored as text.
     /// @param p_scalar Text of the scalar.
     explicit ConfigNode(std::string p_scalar)
         : m_kind(Kind::Scalar), m_scalar(std::move(p_scalar))
@@ -137,13 +137,14 @@ public:
         return m_kind == Kind::Sequence;
     }
 
-    /// @return True for a scalar.
+    /// @return True when this node contains one value.
     [[nodiscard]] bool isScalar() const
     {
         return m_kind == Kind::Scalar;
     }
 
-    /// @return Text of a scalar, empty otherwise.
+    /// @return The text of a single value; empty for a list, map or missing
+    /// node.
     [[nodiscard]] std::string const& scalar() const
     {
         return m_scalar;
@@ -181,7 +182,8 @@ public:
     /// //                    'phase'?)"
     /// @endcode
     ///
-    /// A null node and a scalar pass: the reader checks the shape itself.
+    /// An empty node or single value is accepted here. The caller checks
+    /// whether it has the required form.
     /// @param p_keys Keys the reader knows.
     /// @param p_where Name of the map, for the message (e.g. @c "planner").
     /// @return Fails naming the key, the closest known key, and the known
@@ -244,7 +246,7 @@ public:
     [[nodiscard]] Result<std::uint32_t> count(std::string_view p_key,
                                               std::uint32_t p_default) const;
 
-    /// @return This scalar as a number, or nothing.
+    /// @return This value as a number, or nothing if it is not a number.
     [[nodiscard]] std::optional<double> asNumber() const;
 
     // -------------------------------------------------------------------------
@@ -264,8 +266,8 @@ public:
     range(std::string_view p_key) const;
 
     // -------------------------------------------------------------------------
-    /// @param p_key Map key.
-    /// @return Scalar items of a sequence, or the scalar itself.
+    /// @param p_key Key of the value.
+    /// @return Text values from a list, or one text value if it is not a list.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<std::string>
     strings(std::string_view p_key) const;
@@ -332,7 +334,7 @@ private:
 
     /// What the node holds.
     Kind m_kind = Kind::Null;
-    /// Text of a scalar.
+    /// Text of a single value.
     std::string m_scalar;
     /// Items of a sequence.
     std::vector<ConfigNode> m_items;

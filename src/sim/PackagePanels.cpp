@@ -24,6 +24,7 @@
 
 /// Two-column "key  value" rows.
 static void field(char const* p_key, char const* p_format, ...) IM_FMTARGS(2);
+// -----------------------------------------------------------------------------
 static void field(char const* p_key, char const* p_format, ...)
 {
     ImGui::TableNextRow();
@@ -36,6 +37,7 @@ static void field(char const* p_key, char const* p_format, ...)
     va_end(args);
 }
 
+// -----------------------------------------------------------------------------
 /// Opens the two-column table the field rows share.
 static bool beginFields(char const* p_id)
 {
@@ -48,6 +50,7 @@ static bool beginFields(char const* p_id)
     return true;
 }
 
+// -----------------------------------------------------------------------------
 /// The license of a pack: green when somebody wrote it down.
 static void licenseBadge(robotik::AssetPack const& p_pack)
 {
@@ -65,6 +68,7 @@ static void licenseBadge(robotik::AssetPack const& p_pack)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// True when @p_file is inside the folder @p_root.
 static bool inside(std::filesystem::path const& p_root,
                    std::filesystem::path const& p_file)
@@ -74,6 +78,7 @@ static bool inside(std::filesystem::path const& p_root,
     return !p_root.empty() && mismatch.first == p_root.end();
 }
 
+// -----------------------------------------------------------------------------
 /// Packs the running scenario takes a model from, or the package
 /// requires, or the package owns.
 static bool usedByRun(App const& p_app,
@@ -109,6 +114,7 @@ static bool usedByRun(App const& p_app,
     return false;
 }
 
+// -----------------------------------------------------------------------------
 /// Case-insensitive substring test against the file filter.
 static bool matches(std::string const& p_text, char const* p_filter)
 {
@@ -131,6 +137,7 @@ static bool matches(std::string const& p_text, char const* p_filter)
     return text.find(filter) != std::string::npos;
 }
 
+// -----------------------------------------------------------------------------
 /// Description, timing and assertions of the loaded scenario.
 static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
 {
@@ -169,8 +176,8 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
           scenario.mission.random_faults.size());
     field("perception",
           "%s%s",
-          p_app.simulation->mission().perceptionSummary().c_str(),
-          p_app.simulation->mission().oracle()
+          robotik::perceptionSummary(p_app.simulation->mission()).c_str(),
+          robotik::hasOracle(p_app.simulation->mission())
               ? " (the simulator gives the true poses)"
               : "");
     if (p_package != nullptr)
@@ -185,6 +192,7 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
     endTable();
 }
 
+// -----------------------------------------------------------------------------
 /// Packs, plugins and third parties the package declares.
 static void dependencies(App& p_app, robotik::PluginPackage const& p_package)
 {
@@ -310,6 +318,7 @@ static void dependencies(App& p_app, robotik::PluginPackage const& p_package)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Prints a byte count as B, kB or MB.
 static std::string sizeText(std::uintmax_t p_bytes)
 {
@@ -335,6 +344,7 @@ static std::string sizeText(std::uintmax_t p_bytes)
     return text;
 }
 
+// -----------------------------------------------------------------------------
 /// Folders first, then files, each sorted by name.
 static PackageEntry readFolder(std::filesystem::path const& p_folder,
                                std::string p_name,
@@ -381,6 +391,7 @@ static PackageEntry readFolder(std::filesystem::path const& p_folder,
     return entry;
 }
 
+// -----------------------------------------------------------------------------
 /// Files of the loaded scenario and experiment, as canonical paths,
 /// to mark them in the tree.
 static std::vector<std::filesystem::path> loadedFiles(App const& p_app)
@@ -404,6 +415,7 @@ static std::vector<std::filesystem::path> loadedFiles(App const& p_app)
     return files;
 }
 
+// -----------------------------------------------------------------------------
 /// One file or folder of the package tree.
 static void fileRow(App& p_app,
                     PackageEntry const& p_entry,
@@ -469,6 +481,7 @@ static void fileRow(App& p_app,
     ImGui::TextDisabled("%s", sizeText(p_entry.size).c_str());
 }
 
+// -----------------------------------------------------------------------------
 /// The package tree and the filter above it.
 static void packageFiles(App& p_app, robotik::PluginPackage const& p_package)
 {
@@ -516,6 +529,7 @@ static void packageFiles(App& p_app, robotik::PluginPackage const& p_package)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// A value of an override, written inline: 0.05, [a, b], {x: 1}.
 static std::string inlineText(robotik::ConfigNode const& p_node)
 {
@@ -539,6 +553,7 @@ static std::string inlineText(robotik::ConfigNode const& p_node)
     return "{" + text + "}";
 }
 
+// -----------------------------------------------------------------------------
 /// Table of the cases of the loaded experiment.
 static void experimentCases(App& p_app, robotik::Experiment const& p_experiment)
 {
@@ -621,12 +636,14 @@ static void experimentCases(App& p_app, robotik::Experiment const& p_experiment)
     endTable();
 }
 
+// -----------------------------------------------------------------------------
 /// Package that owns the scenario currently loaded.
 static robotik::PluginPackage const* loadedPackage(App const& p_app)
 {
     return p_app.plugins.catalog().matchScenario(p_app.scenario_path).package;
 }
 
+// -----------------------------------------------------------------------------
 /// A new package: its first experiment becomes the chosen one.
 static void followPackage(App& p_app, robotik::PluginPackage const* p_package)
 {
@@ -646,6 +663,7 @@ static void followPackage(App& p_app, robotik::PluginPackage const* p_package)
     }
 }
 
+// -----------------------------------------------------------------------------
 void showView(App& p_app, FileTab p_view, bool p_editor)
 {
     // Asset and Other have no view: only the tab of Files changes.
@@ -675,6 +693,7 @@ void showView(App& p_app, FileTab p_view, bool p_editor)
     }
 }
 
+// -----------------------------------------------------------------------------
 void scenarioView(App& p_app)
 {
     if (!p_app.simulation)
@@ -687,6 +706,7 @@ void scenarioView(App& p_app)
     assertionsView(p_app);
 }
 
+// -----------------------------------------------------------------------------
 void viewPanel(App& p_app)
 {
     FileTab const view = p_app.ui.view;
@@ -722,6 +742,7 @@ void viewPanel(App& p_app)
     ImGui::End();
 }
 
+// -----------------------------------------------------------------------------
 void pluginPanel(App& p_app)
 {
     if (!beginPanel(p_app, PanelKind::Plugin, "Plugin"))
@@ -783,6 +804,7 @@ void pluginPanel(App& p_app)
     ImGui::End();
 }
 
+// -----------------------------------------------------------------------------
 /// Lower-case extension of @p_path, with its dot.
 static std::string extensionOf(std::filesystem::path const& p_path)
 {
@@ -794,6 +816,7 @@ static std::string extensionOf(std::filesystem::path const& p_path)
     return ext;
 }
 
+// -----------------------------------------------------------------------------
 /// A world of its own holding the model of @p_path, with a camera that sees
 /// all of it; null with @p_error set when the file cannot be drawn.
 static std::unique_ptr<ModelView> openModel(std::filesystem::path const& p_path,
@@ -831,6 +854,7 @@ static std::unique_ptr<ModelView> openModel(std::filesystem::path const& p_path,
     return view;
 }
 
+// -----------------------------------------------------------------------------
 /// Shows @p_path in the Asset tab of Files from the next frame.
 static void openPreview(App& p_app, std::filesystem::path const& p_path)
 {
@@ -838,6 +862,7 @@ static void openPreview(App& p_app, std::filesystem::path const& p_path)
     p_app.ui.select_tab = FileTab::Asset;
 }
 
+// -----------------------------------------------------------------------------
 void openClickedAsset(App& p_app)
 {
     AssetPreview& preview = p_app.ui.asset_preview;
@@ -891,6 +916,7 @@ void openClickedAsset(App& p_app)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// The 3D view of the model of the preview; the main loop renders it.
 static void modelView(ModelView& p_model)
 {
@@ -945,6 +971,7 @@ static void modelView(ModelView& p_model)
                   hint);
 }
 
+// -----------------------------------------------------------------------------
 void assetView(App& p_app)
 {
     AssetPreview& preview = p_app.ui.asset_preview;
@@ -988,6 +1015,7 @@ void assetView(App& p_app)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Files of @p_pack, relative to its folder and sorted, read once.
 static std::vector<std::filesystem::path> const&
 packFiles(App& p_app, robotik::AssetPack const& p_pack)
@@ -1013,6 +1041,7 @@ packFiles(App& p_app, robotik::AssetPack const& p_pack)
     return found->second;
 }
 
+// -----------------------------------------------------------------------------
 /// Rows of the files of an open pack, under a node closed by default: a
 /// click shows one in the Asset tab of Files.
 static void
@@ -1058,6 +1087,7 @@ assetFiles(App& p_app, robotik::AssetPack const& p_pack, char const* p_filter)
     ImGui::TreePop();
 }
 
+// -----------------------------------------------------------------------------
 void assetsPanel(App& p_app)
 {
     if (!beginPanel(p_app, PanelKind::Assets, "Assets"))
@@ -1247,6 +1277,7 @@ void assetsPanel(App& p_app)
     ImGui::End();
 }
 
+// -----------------------------------------------------------------------------
 void experimentView(App& p_app)
 {
     UiState& ui = p_app.ui;

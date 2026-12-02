@@ -13,11 +13,13 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 void PlanningDomain::observe(std::string_view p_predicate, Observer p_observer)
 {
     m_observers[lowerCase(p_predicate)] = std::move(p_observer);
 }
 
+// -----------------------------------------------------------------------------
 void PlanningDomain::bind(
     std::string_view p_action,
     std::vector<std::string> p_nodes,
@@ -27,18 +29,21 @@ void PlanningDomain::bind(
                                         std::move(p_parameters) };
 }
 
+// -----------------------------------------------------------------------------
 Observer const* PlanningDomain::observer(std::string_view p_predicate) const
 {
     auto const found = m_observers.find(p_predicate);
     return found == m_observers.end() ? nullptr : &found->second;
 }
 
+// -----------------------------------------------------------------------------
 ActionBinding const* PlanningDomain::binding(std::string_view p_action) const
 {
     auto const found = m_bindings.find(p_action);
     return found == m_bindings.end() ? nullptr : &found->second;
 }
 
+// -----------------------------------------------------------------------------
 std::string expand(std::string_view p_pattern,
                    std::span<std::string const> p_args)
 {

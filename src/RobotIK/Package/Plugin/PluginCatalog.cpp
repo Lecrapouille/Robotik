@@ -22,6 +22,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// True when the map @p_node writes the key @p_key, even with no value.
 static bool writes(ConfigNode const& p_node, std::string_view p_key)
 {
@@ -30,6 +31,7 @@ static bool writes(ConfigNode const& p_node, std::string_view p_key)
                                { return p_entry.first == p_key; });
 }
 
+// -----------------------------------------------------------------------------
 /// Refuses the keys of a plugin.yaml that the catalog does not read (a typo
 /// would silently drop a scenario, a pack or a library).
 static Result<void> checkManifestKeys(ConfigNode const& p_root)
@@ -83,6 +85,7 @@ static Result<void> checkManifestKeys(ConfigNode const& p_root)
     return success();
 }
 
+// -----------------------------------------------------------------------------
 /// True when the text is a plausible shared-library file name.
 static bool libraryName(std::string const& p_name)
 {
@@ -105,6 +108,7 @@ static bool libraryName(std::string const& p_name)
     return true;
 }
 
+// -----------------------------------------------------------------------------
 /// A relative name. Whether it stays in the package is checked on its
 /// canonical path (".." and symbolic links are followed).
 static bool relativeName(std::string const& p_file)
@@ -121,6 +125,7 @@ static bool relativeName(std::string const& p_file)
     return !path.has_root_name() && !path.has_root_directory();
 }
 
+// -----------------------------------------------------------------------------
 /// Canonical path, or the absolute path when canonicalization fails.
 static std::filesystem::path canonicalOf(std::filesystem::path const& p_path)
 {
@@ -130,6 +135,7 @@ static std::filesystem::path canonicalOf(std::filesystem::path const& p_path)
     return error ? std::filesystem::absolute(p_path) : canonical;
 }
 
+// -----------------------------------------------------------------------------
 /// True when a file stays inside a directory once links are resolved.
 static bool contained(std::filesystem::path const& p_root,
                       std::filesystem::path const& p_file)
@@ -151,8 +157,10 @@ static bool contained(std::filesystem::path const& p_root,
     return true;
 }
 
-/// Beside the manifest (staged package), else next to the executable (a
-/// package read from the sources while its library sits in build/).
+// -----------------------------------------------------------------------------
+/// Search beside plugin.yaml first, as in an installed package. Otherwise
+/// search beside the executable, for packages read from the source tree with
+/// libraries in build/.
 static std::filesystem::path resolveLibrary(std::filesystem::path const& p_root,
                                             std::string const& p_name)
 {
@@ -173,6 +181,7 @@ static std::filesystem::path resolveLibrary(std::filesystem::path const& p_root,
     return beside;
 }
 
+// -----------------------------------------------------------------------------
 /// Turns a file stem into a title; underscores and dashes become spaces.
 static std::string titleFromStem(std::string p_stem)
 {
@@ -186,6 +195,7 @@ static std::string titleFromStem(std::string p_stem)
     return p_stem;
 }
 
+// -----------------------------------------------------------------------------
 /// Entries of a "scenarios:" or "experiments:" section: listed, or every
 /// runnable file of the folder (*.scenario.yaml, *.rl.yaml,
 /// *.experiment.yaml, or a YAML file without a role). Files must stay in
@@ -272,8 +282,9 @@ static bool readEntries(ConfigNode const& p_section,
     return true;
 }
 
-/// An entry of dependencies.system or dependencies.thirdparties: a map, or
-/// a scalar (the repo or the name).
+// -----------------------------------------------------------------------------
+/// One dependencies.system or dependencies.thirdparties entry. It can contain
+/// named settings or one value: the repository or package name.
 static ThirdParty libraryOf(ConfigNode const& p_item)
 {
     ThirdParty entry;
@@ -306,6 +317,7 @@ static ThirdParty libraryOf(ConfigNode const& p_item)
     return entry;
 }
 
+// -----------------------------------------------------------------------------
 void PluginCatalog::scan(std::filesystem::path const& p_extra)
 {
     std::vector<std::filesystem::path> roots;
@@ -338,6 +350,7 @@ void PluginCatalog::scan(std::filesystem::path const& p_extra)
     scan(roots);
 }
 
+// -----------------------------------------------------------------------------
 PluginPackage const* PluginCatalog::add(std::filesystem::path const& p_scenario)
 {
     std::filesystem::path directory = canonicalOf(p_scenario).parent_path();
@@ -354,6 +367,7 @@ PluginPackage const* PluginCatalog::add(std::filesystem::path const& p_scenario)
     return nullptr;
 }
 
+// -----------------------------------------------------------------------------
 void PluginCatalog::scan(std::vector<std::filesystem::path> const& p_roots)
 {
     m_packages.clear();
@@ -365,6 +379,7 @@ void PluginCatalog::scan(std::vector<std::filesystem::path> const& p_roots)
     }
 }
 
+// -----------------------------------------------------------------------------
 PluginPackage const* PluginCatalog::findPackage(std::string_view p_id) const
 {
     for (PluginPackage const& package : m_packages)
@@ -377,6 +392,7 @@ PluginPackage const* PluginCatalog::findPackage(std::string_view p_id) const
     return nullptr;
 }
 
+// -----------------------------------------------------------------------------
 PluginPackage const*
 PluginCatalog::findScenario(std::filesystem::path const& p_scenario) const
 {
@@ -394,6 +410,7 @@ PluginCatalog::findScenario(std::filesystem::path const& p_scenario) const
     return nullptr;
 }
 
+// -----------------------------------------------------------------------------
 PluginMatch
 PluginCatalog::matchScenario(std::filesystem::path const& p_scenario) const
 {
@@ -422,6 +439,7 @@ PluginCatalog::matchScenario(std::filesystem::path const& p_scenario) const
     return matches == 1 ? found : PluginMatch{};
 }
 
+// -----------------------------------------------------------------------------
 PluginScenario const*
 PluginCatalog::scenarioOf(PluginPackage const& p_package,
                           std::filesystem::path const& p_scenario) const
@@ -437,6 +455,7 @@ PluginCatalog::scenarioOf(PluginPackage const& p_package,
     return nullptr;
 }
 
+// -----------------------------------------------------------------------------
 void PluginCatalog::consider(std::filesystem::path const& p_directory)
 {
     std::error_code error;
@@ -470,6 +489,7 @@ void PluginCatalog::consider(std::filesystem::path const& p_directory)
     }
 }
 
+// -----------------------------------------------------------------------------
 void PluginCatalog::loadPackage(std::filesystem::path const& p_root)
 {
     std::filesystem::path const root = canonicalOf(p_root);

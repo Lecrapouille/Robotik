@@ -18,7 +18,7 @@
 namespace robotik
 {
 
-/// Peak speed of a quintic over its mean speed.
+/// Highest speed of the smooth movement curve divided by its mean speed.
 static constexpr double QUINTIC_PEAK = 1.875;
 
 // ----------------------------------------------------------------------------

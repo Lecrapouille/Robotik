@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file JointTypes.hpp
-/// The words a robot and its backend share about joints: an index, a kind,
-/// a command mode, and a handle typed by its unit.
+/// Names the joints, their kinds and their command modes. Robots and motor
+/// drivers share these types.
 ///
 /// A backend (a physics engine, a hardware driver) reads the commands of
 /// the joints and writes what it measures. It must not see the robot class
@@ -32,7 +32,7 @@ using JointId = std::uint16_t;
 inline constexpr JointId NO_JOINT = 0xFFFFU;
 
 // ****************************************************************************
-/// Kind of a joint, read from the URDF.
+/// Whether a joint turns or slides, as declared in the robot model file.
 // ****************************************************************************
 enum class JointType : std::uint8_t
 {

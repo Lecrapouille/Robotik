@@ -33,6 +33,7 @@
 #define GROUND_SIZE_M 12U
 #define GROUND_TILE_M 1U
 
+// -----------------------------------------------------------------------------
 robotik::Seconds WalkLogic::physicsStep()
 {
     return robotik::Seconds(PHYSICS_STEP_S);
@@ -63,7 +64,8 @@ void WalkLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
     robotik::RobotRuntime& robot = p_mission.cell().runtime();
     robot.connect(std::move(physics));
 
-    // The PD gains of the policy, no slew: the policy targets are smooth.
+    // Use the motor gains of the learned controller. Apply its smooth targets
+    // directly, without another target speed limit.
     WalkBody body{ {}, IMU_NAME };
     robotik::JointSet& joints = robot.robot().getJoints();
     for (std::size_t i = 0; i < contract.joints.size(); ++i)
@@ -169,7 +171,7 @@ void WalkLogic::observe(robotik::Mission const& p_mission,
         m_distance += std::hypot(x - m_last_x, y - m_last_y);
         m_yaw_turned +=
             std::remainder(yaw - m_last_yaw, 2.0 * std::numbers::pi);
-        double const now = p_mission.time().value();
+        double const now = p_mission.cell().time().value();
         if (m_path.empty() || now >= m_next_sample)
         {
             m_path.push_back({ x, y });
@@ -207,11 +209,13 @@ double WalkLogic::radius() const
     return sum / static_cast<double>(m_path.size());
 }
 
+// -----------------------------------------------------------------------------
 double WalkLogic::turns() const
 {
     return std::abs(m_yaw_turned) / (2.0 * std::numbers::pi);
 }
 
+// -----------------------------------------------------------------------------
 double WalkLogic::commandedRadius() const
 {
     return std::abs(m_command.yaw.value()) > 1e-6

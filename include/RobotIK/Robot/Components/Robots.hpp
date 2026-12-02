@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Robots.hpp
-/// Markers put on the root entity of a robot, so a viewer or a query can find
-/// the robots of a world and tell which robot a link belongs to.
+/// Marks the simulated objects that belong to a robot, so a viewer can find and
+/// show them.
 ///
 /// @par Contract
 /// - Promises: plain data, no logic.
@@ -21,7 +21,7 @@ namespace robotik::ecs
 {
 
 // ****************************************************************************
-/// Marks the URDF root entity as the robot instance.
+/// Marks the root object of a robot model as one robot in the world.
 ///
 /// Use it to find every robot of a world:
 ///
@@ -47,9 +47,9 @@ struct RobotTag
 // ****************************************************************************
 struct RobotIdentity
 {
-    /// Name from the URDF @c robot element.
+    /// Name in the @c robot element of the model file.
     std::string name;
-    /// URDF file.
+    /// Robot model file.
     std::filesystem::path model_path;
 };
 

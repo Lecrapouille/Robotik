@@ -40,12 +40,14 @@ static constexpr std::array<Spelling, 15> SPELLINGS{ {
     { FileRole::Experiment, ".experiment.yml" },
 } };
 
+// -----------------------------------------------------------------------------
 /// True when the file name ends with .yaml or .yml.
 static bool yaml(std::string_view p_name)
 {
     return p_name.ends_with(".yaml") || p_name.ends_with(".yml");
 }
 
+// -----------------------------------------------------------------------------
 FileRole fileRole(std::filesystem::path const& p_file)
 {
     std::string const name = p_file.filename().string();
@@ -60,6 +62,7 @@ FileRole fileRole(std::filesystem::path const& p_file)
     return FileRole::Unknown;
 }
 
+// -----------------------------------------------------------------------------
 char const* roleExtension(FileRole p_role)
 {
     for (Spelling const& spelling : SPELLINGS)
@@ -72,6 +75,7 @@ char const* roleExtension(FileRole p_role)
     return "";
 }
 
+// -----------------------------------------------------------------------------
 std::string roleStem(std::filesystem::path const& p_file)
 {
     std::string name = p_file.filename().string();
@@ -93,6 +97,7 @@ std::string roleStem(std::filesystem::path const& p_file)
     return name;
 }
 
+// -----------------------------------------------------------------------------
 bool runnableRole(std::filesystem::path const& p_file)
 {
     switch (fileRole(p_file))

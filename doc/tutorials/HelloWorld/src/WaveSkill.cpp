@@ -11,11 +11,13 @@
 #include "RobotIK/Autonomy/RobotContext.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 
+// -----------------------------------------------------------------------------
 void WaveSkill::reset()
 {
     m_waves = 0;
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status WaveSkill::tick(robotik::RobotContext& p_context,
                                 robotik::Seconds /*p_dt*/)
 {
@@ -29,12 +31,14 @@ robotik::Status WaveSkill::tick(robotik::RobotContext& p_context,
     return m_waves >= 4 ? robotik::Status::SUCCESS : robotik::Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void WaveSkill::cancel(robotik::RobotContext& p_context)
 {
     // Cancelled or preempted: stop where we are.
     p_context.robot.getJoints().hold();
 }
 
+// -----------------------------------------------------------------------------
 void SkillsLogic::setup(robotik::Mission& p_mission,
                         robotik::SceneView* /*p_view*/)
 {

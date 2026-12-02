@@ -13,6 +13,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// An argument that matches anything: a free variable, or a nested
 /// term the schema does not read.
 static bool wildcard(std::string const& p_arg)
@@ -20,6 +21,7 @@ static bool wildcard(std::string const& p_arg)
     return p_arg.empty() || p_arg.front() == '?';
 }
 
+// -----------------------------------------------------------------------------
 /// Two atoms may be the same ground atom.
 static bool unify(Atom const& p_a, Atom const& p_b)
 {
@@ -38,6 +40,7 @@ static bool unify(Atom const& p_a, Atom const& p_b)
     return true;
 }
 
+// -----------------------------------------------------------------------------
 /// Some atom of @p_a may be some atom of @p_b.
 static bool overlap(std::vector<Atom> const& p_a, std::vector<Atom> const& p_b)
 {
@@ -50,6 +53,7 @@ static bool overlap(std::vector<Atom> const& p_a, std::vector<Atom> const& p_b)
         });
 }
 
+// -----------------------------------------------------------------------------
 /// One event reads what the other changes, or both change it.
 static bool interfere(ActionSchema::Phase const& p_a,
                       ActionSchema::Phase const& p_b)
@@ -58,6 +62,7 @@ static bool interfere(ActionSchema::Phase const& p_a,
            overlap(p_a.writes, p_b.writes);
 }
 
+// -----------------------------------------------------------------------------
 /// Both need a resource, and one of them alone.
 static bool contend(std::vector<ResourceRequirement> const& p_a,
                     std::vector<ResourceRequirement> const& p_b)

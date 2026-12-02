@@ -18,12 +18,14 @@ static constexpr double LIFT_GAIN = 2.0;
 static constexpr double GROUND_Z_M = 0.19;
 static constexpr double PI = 3.14159265358979323846;
 
+// -----------------------------------------------------------------------------
 /// Clamps a command before it becomes a speed.
 static double clampUnit(double p_value, double p_low, double p_high)
 {
     return std::clamp(p_value, p_low, p_high);
 }
 
+// -----------------------------------------------------------------------------
 /// Standing posture, wing stroke back to the start.
 void FlyController::reset()
 {
@@ -31,8 +33,10 @@ void FlyController::reset()
     m_phase = 0.0;
 }
 
-/// Integrates the thorax, then writes a posture the URDF can show.
-/// Lift zero holds altitude: the weight is cancelled here, not in the URDF.
+// -----------------------------------------------------------------------------
+/// Calculate the new body position, then send joint targets to the robot model.
+/// A zero lift command keeps the current height. This calculation cancels
+/// weight; the robot model does not.
 void FlyController::apply(FlyAction const& p_action,
                           FlyPlant& p_plant,
                           double p_dt)
@@ -60,8 +64,9 @@ void FlyController::apply(FlyAction const& p_action,
         p_plant.vertical_speed = std::max(0.0, p_plant.vertical_speed);
     }
 
-    // x100 clock runs 10x slower than the animal, so 20 Hz here is 200 Hz.
-    // sweep = 0.35 + 1.55*sin fills the URDF range [-1.2, 1.9].
+    // The x100 clock is ten times slower than the animal clock: 20 Hz here
+    // represents 200 Hz. sweep = 0.35 + 1.55*sin covers the model angle range
+    // [-1.2, 1.9].
     double const frequency = 8.0 + 12.0 * forward;
     m_phase += 2.0 * PI * frequency * p_dt;
     double const sweep = 0.35 + 1.55 * std::sin(m_phase);

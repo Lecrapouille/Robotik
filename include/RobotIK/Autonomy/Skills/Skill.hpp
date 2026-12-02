@@ -6,8 +6,9 @@
 // See LICENSING.md for details.
 
 /// @file Skill.hpp
-/// One behaviour of a robot (move the arm, grasp, dip a brush), and the card
-/// that tells the scheduler what it needs.
+/// Describes one action a robot can perform, such as moving its arm or taking
+/// an object. Its settings tell the scheduler which devices and conditions it
+/// needs.
 ///
 /// A skill is ticked again and again until it succeeds or fails. Its
 /// @ref robotik::SkillSpec lists its resources and its priority, so the
@@ -43,12 +44,11 @@ using Priority = std::int32_t;
 // ****************************************************************************
 /// Why a run of a skill failed, for a tree and for a person.
 ///
-/// A behavior tree reacts to the @c code: it reads @c "<skill>.failure" on
-/// its blackboard, so a grasp not confirmed can lead to a new approach, and
-/// an object not seen to a new detection. The @c why is for the trace, the
-/// simulator and the planner history. The plugin chooses its codes: the
-/// core does not know the tools (a vacuum cup, a brush). The core motion
-/// skills use @c no_joints, @c unknown_joint and @c no_ik_solution.
+/// A behavior tree reads @c "<skill>.failure" from its shared memory and
+/// chooses what to do next. For example, a failed grasp can trigger another
+/// approach. The @c why text explains the problem in the trace, simulator and
+/// planning history. Each plugin defines its own codes. Core motion skills use
+/// @c no_joints, @c unknown_joint and @c no_ik_solution.
 ///
 /// @code
 /// return fail("grasp_not_confirmed", "suction holds nothing after 2 s");
@@ -72,7 +72,7 @@ struct SkillFailure
 ///     "red_cube seen",
 ///     [](robotik::RobotContext const& p_context) {
 ///         auto const* cube = p_context.world_model.find("red_cube");
-///         return cube != nullptr && cube->observed();
+///         return cube != nullptr && robotik::observed(*cube);
 ///     } };
 /// @endcode
 // ****************************************************************************
@@ -87,11 +87,12 @@ struct Precondition
 // ****************************************************************************
 /// What a skill needs and how the scheduler should treat it.
 ///
-/// The scheduler reads this card, never the code of the skill: the
-/// resources it holds for the whole run, its priority, whether it waits or
-/// fails when it cannot start, whether a higher priority may cancel it, and
-/// the robot it drives. It is plain data, so a scenario logic can fill it from a
-/// scenario parameter.
+/// These settings tell the scheduler which devices a skill needs, which robot
+/// it drives and how urgent it is. They also choose whether it waits for
+/// devices and whether another skill can stop it. The settings are plain data
+/// and can come from scenario parameters. Use named fields in one initializer
+/// to show the choices together. Fields not listed keep their defaults. Named
+/// initialization does not force callers to provide every field added later.
 ///
 /// @code
 /// robotik::SkillSpec pick{
@@ -142,18 +143,17 @@ struct SkillSpec
 /// by the @ref SkillScheduler, which reserves their resources first: a skill
 /// never checks if the arm is free.
 ///
-/// The life of a run: @ref reset, then @ref tick at every step until it
-/// returns @c SUCCESS or @c FAILURE, or @ref cancel if the scheduler stops it
-/// (preemption, lost resource, a tree that moves on), then @ref stopping
-/// until the hardware is safe. @ref cancel must leave the hardware safe:
-/// hold the joints, open the gripper. A tick commands a little and returns;
-/// it never loops until the goal, because the other skills and the physics
-/// run between two ticks.
+/// A run starts with @ref reset. The scheduler then calls @ref tick until the
+/// skill returns @c SUCCESS or @c FAILURE. If the scheduler stops it, it calls
+/// @ref cancel and then @ref stopping until the hardware is safe. Cancel must
+/// request a safe state, such as holding joints or opening a gripper. Each tick
+/// sends a small set of commands and returns. Other skills and the physics run
+/// before the next tick.
 ///
-/// A preempted run starts again from @ref reset when its resources come
-/// back (@ref SkillSpec::wait). So @ref reset must clear everything a
-/// run keeps, and @ref tick must read where the robot and the objects are
-/// now (joints, beliefs), not where they were when the run started.
+/// A stopped run can restart from @ref reset when its devices become available
+/// again; see @ref SkillSpec::wait. Reset must clear all data from the previous
+/// run. Each tick must use the current measurements and estimates instead of
+/// the positions saved at the previous start.
 ///
 /// A tick that fails returns @ref fail with a code and words: the tree can
 /// then choose its reaction from the code (@ref SkillFailure). A composite
@@ -208,11 +208,11 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Called after @ref cancel, at once then at every update, while the
-    /// run is @c Stopping: the skill keeps its resources until the hardware
-    /// is safe (an arm slowing down, a gripper that opens). Not called after
-    /// a lost resource, a reset or an urgent preemption: the run ends at
-    /// once there.
+    /// Called immediately after @ref cancel, then at each update while the
+    /// state is @c Stopping. The skill keeps its devices until they reach a
+    /// safe state. An arm may need time to slow down; a gripper may need time
+    /// to open. This method is skipped after a lost resource, a reset or an
+    /// urgent stop by another skill. Those cases end the run immediately.
     /// @param p_context Robot API and beliefs of this tick.
     /// @param p_dt Duration of the tick.
     /// @return @ref Status::RUNNING while stopping; anything else ends the

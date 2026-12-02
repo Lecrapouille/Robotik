@@ -8,10 +8,10 @@
 /// @file PainterScene.hpp
 /// Conventions of the painter demonstration.
 ///
-/// The world (worlds/painting_lab.world.yaml) builds the easel, the canvas and
-/// the pots; the strokes are trajectories of the scenario, in the frame of the
-/// easel. What is left here are the entity ids, the brush orientation over a
-/// pot and the paint colours. Frames are URDF Z-up, the world frame.
+/// The world file creates the easel, canvas and paint pots. Scenario
+/// trajectories define strokes relative to the easel. This file keeps their
+/// object ids, the brush direction over a pot, and paint colours. World
+/// coordinates use Z pointing up.
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"

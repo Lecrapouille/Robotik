@@ -25,12 +25,14 @@ static constexpr Length RELEASE_FLOOR_LIFT{ 1e-4 };
 /// Extra reach beyond the outer walls when choosing a bin to drop into.
 static constexpr Length OUTER_FOOTPRINT_SLACK{ 0.05 };
 
+// -----------------------------------------------------------------------------
 static Vector3 positionOf(compages::world::Entity p_entity)
 {
     auto const at = p_entity.position();
     return { at.x, at.y, at.z };
 }
 
+// -----------------------------------------------------------------------------
 /// Bodies of the physics backend are not props: suction does not move them.
 static bool simulated(compages::world::Entity p_entity)
 {
@@ -38,6 +40,7 @@ static bool simulated(compages::world::Entity p_entity)
            p_entity.find<ecs::Decoration>() != nullptr;
 }
 
+// -----------------------------------------------------------------------------
 /// Height of the support below @p_at: a container floor or the ground (z = 0).
 static Length supportBelow(compages::world::World& p_world, Vector3 const& p_at)
 {
@@ -63,6 +66,7 @@ static Length supportBelow(compages::world::World& p_world, Vector3 const& p_at)
     return floor;
 }
 
+// -----------------------------------------------------------------------------
 /// Final pose after vacuum off: the nearest open box under the object, or the
 /// support below it (container floor, otherwise the ground).
 static Vector3 settle(compages::world::World& p_world,
@@ -113,6 +117,7 @@ static Vector3 settle(compages::world::World& p_world,
     return p_at;
 }
 
+// -----------------------------------------------------------------------------
 /// Nearest graspable cube whose top or bottom face is within
 /// @ref VACUUM_CONTACT_DISTANCE: a cup takes it from above or from below.
 static compages::world::EntityId touched(compages::world::World& p_world,
@@ -140,6 +145,7 @@ static compages::world::EntityId touched(compages::world::World& p_world,
     return found;
 }
 
+// -----------------------------------------------------------------------------
 void HeldObjects::hold(RobotRuntime& p_robot,
                        VacuumGripper& p_gripper,
                        compages::world::EntityId p_object)
@@ -153,12 +159,14 @@ void HeldObjects::hold(RobotRuntime& p_robot,
     p_robot.measureHolding(p_gripper, true);
 }
 
+// -----------------------------------------------------------------------------
 void HeldObjects::drop(RobotRuntime& p_robot, VacuumGripper& p_gripper)
 {
     m_held.erase(&p_gripper);
     p_robot.measureHolding(p_gripper, false);
 }
 
+// -----------------------------------------------------------------------------
 void AbstractGrasp::update(RobotRuntime& p_robot, HeldObjects& p_held)
 {
     compages::world::World& world = p_robot.getWorld();

@@ -16,6 +16,7 @@
 #include <sstream>
 #include <stdexcept>
 
+// -----------------------------------------------------------------------------
 /// Control and physics periods of the pick-and-place fixture.
 static robotik::EnvironmentTiming timing(std::uint32_t p_max_steps)
 {
@@ -26,6 +27,7 @@ static robotik::EnvironmentTiming timing(std::uint32_t p_max_steps)
     return result;
 }
 
+// -----------------------------------------------------------------------------
 /// Loads the pick-and-place scenario used by these tests.
 static robotik::Scenario scenario()
 {
@@ -39,11 +41,13 @@ class Fragile final: public robotik::ActionAdapter
 {
 public:
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] robotik::Space space() const override
     {
         return robotik::Space::unnamed("a", 4U);
     }
 
+    // -----------------------------------------------------------------------------
     void apply(std::span<float const> /*p_action*/,
                robotik::Mission& /*p_mission*/) override
     {
@@ -58,6 +62,7 @@ private:
     int m_calls = 0;
 };
 
+// -----------------------------------------------------------------------------
 TEST(SimulationEnvironment, SpacesAreNamedBoundedAndHonest)
 {
     robotik::SimulationEnvironment environment(
@@ -77,6 +82,7 @@ TEST(SimulationEnvironment, SpacesAreNamedBoundedAndHonest)
     EXPECT_TRUE(observation.contains(values));
 }
 
+// -----------------------------------------------------------------------------
 TEST(SimulationEnvironment, ResetReplaysAndSeedsDiffer)
 {
     robotik::SimulationEnvironment environment(
@@ -94,6 +100,7 @@ TEST(SimulationEnvironment, ResetReplaysAndSeedsDiffer)
     EXPECT_NE(first[3], other[3]) << "the cube moves with the seed";
 }
 
+// -----------------------------------------------------------------------------
 TEST(SimulationEnvironment, TimeLimitTruncatesWithoutEndingTheTask)
 {
     robotik::SimulationEnvironment environment(
@@ -110,10 +117,11 @@ TEST(SimulationEnvironment, TimeLimitTruncatesWithoutEndingTheTask)
     EXPECT_TRUE(truncated(result));
     EXPECT_FALSE(terminated(result));
     EXPECT_FLOAT_EQ(observation[14], 1.0F) << "progress";
-    EXPECT_NEAR(environment.simulation().time().value(), 0.3, 1e-9)
+    EXPECT_NEAR(environment.simulation().cell().time().value(), 0.3, 1e-9)
         << "three control periods";
 }
 
+// -----------------------------------------------------------------------------
 TEST(SimulationEnvironment, ATechnicalErrorAbortsTheEpisode)
 {
     robotik::SimulationEnvironment::Parts parts = pickPlaceParts();
@@ -133,6 +141,7 @@ TEST(SimulationEnvironment, ATechnicalErrorAbortsTheEpisode)
     EXPECT_EQ(environment.abortReason(), "no IK solution");
 }
 
+// -----------------------------------------------------------------------------
 TEST(SimulationEnvironment, InvalidPartsOrTimingAreRefused)
 {
     robotik::SimulationEnvironment::Parts missing = pickPlaceParts();
@@ -147,6 +156,7 @@ TEST(SimulationEnvironment, InvalidPartsOrTimingAreRefused)
         std::invalid_argument);
 }
 
+// -----------------------------------------------------------------------------
 TEST(EpisodeLog, KeepsWhatAReplayNeeds)
 {
     robotik::EpisodeLog log;

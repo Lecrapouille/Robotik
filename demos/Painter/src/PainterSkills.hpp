@@ -111,8 +111,8 @@ private:
     bool m_ready = false;
 };
 
-/// Tree actions Dip, Mark and Rinse. Each reads @c color on its
-/// blackboard.
+/// Register the Dip, Mark and Rinse tree actions. Each reads @c color from its
+/// shared tree memory.
 void registerNodes(bt::NodeFactory& p_factory,
                    robotik::SkillScheduler& p_scheduler);
 

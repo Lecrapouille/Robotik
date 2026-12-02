@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file Condition.hpp
-/// A condition of a scenario, read once and then evaluated at each step.
+/// Reads a question about a run, then checks the answer at each step.
 ///
 /// Assertions and @c stop_when ask a question about the run at every
 /// step, such as "is the cube in the box, and before 30 s?". The text is
@@ -122,9 +122,9 @@ struct ConditionQuery
 struct ConditionVocabulary
 {
     /// Metric names published by the run.
-    std::vector<std::string> metrics;
+    std::vector<std::string> metrics{};
     /// Queries on the world.
-    std::vector<ConditionQuery> queries;
+    std::vector<ConditionQuery> queries{};
     /// Answers a query that no entry of @ref queries names, with its name
     /// and its arguments (any count); empty: such a query is a load error.
     /// For a program that receives the answers from another one (the story
@@ -132,7 +132,7 @@ struct ConditionVocabulary
     /// once to check the arguments, as @ref ConditionQuery::answer.
     std::function<std::optional<double>(std::string const& p_name,
                                         std::vector<std::string> const& p_args)>
-        other_query;
+        other_query{};
 };
 
 // ****************************************************************************

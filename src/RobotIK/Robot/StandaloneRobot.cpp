@@ -37,8 +37,8 @@ Result<StandaloneRobot> StandaloneRobot::open(std::string const& p_model)
 Result<StandaloneRobot> StandaloneRobot::open(std::string const& p_model,
                                               Setup const& p_setup)
 {
-    // The URDF and MuJoCo loaders report a bad file by throwing: this is the
-    // border where it becomes a message.
+    // Robot model readers report invalid files through exceptions. Convert
+    // those exceptions to error messages at this boundary.
     try
     {
         std::filesystem::path urdf = p_model;

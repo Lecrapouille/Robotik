@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Objects.hpp
-/// Objects of the world spawned from a scenario (ground truth).
+/// Stores the actual state of simulated objects. Skills read their own
+/// estimates instead.
 ///
 /// These components are the truth of the simulator: metrics, assertions and
 /// RL rewards may read them, skills never do (they read the

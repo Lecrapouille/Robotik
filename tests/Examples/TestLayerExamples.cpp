@@ -21,8 +21,9 @@
 
 #include "Compages/World/World.hpp"
 
-/// Task layer, without a scenario logic: a robot and a cube described in C++, no
-/// file but the URDF, and one skill run until it ends.
+// -----------------------------------------------------------------------------
+/// Describe a robot and cube in C++, with only the robot model read from a
+/// file. Run one skill until it ends, without custom scenario logic.
 TEST(LayerExamples, TaskRunsOneSkill)
 {
     robotik::EntityDesc arm;
@@ -53,6 +54,7 @@ TEST(LayerExamples, TaskRunsOneSkill)
                 1e-6); // truth, for a measure
 }
 
+// -----------------------------------------------------------------------------
 /// The pick-and-place world without its controller, and its scenario logic: the
 /// skills and the observers of the planner (PickPlacePlanning.cpp).
 static robotik::Result<robotik::StandaloneMission>
@@ -72,6 +74,7 @@ pickAndPlace(PickPlaceLogic& p_logic)
         std::move(loaded.cell), std::move(loaded.mission), &p_logic);
 }
 
+// -----------------------------------------------------------------------------
 /// The goal of the pick and place, in the domain of the package.
 static robotik::PlannerSpec cubeInBox(std::string const& p_goal)
 {
@@ -82,6 +85,7 @@ static robotik::PlannerSpec cubeInBox(std::string const& p_goal)
     return spec;
 }
 
+// -----------------------------------------------------------------------------
 /// Task layer, a goal without a sequence of skills: the planner finds detect,
 /// pick and place in the PDDL domain, the cell runs them.
 TEST(LayerExamples, TaskAchievesAGoal)
@@ -96,6 +100,7 @@ TEST(LayerExamples, TaskAchievesAGoal)
     EXPECT_EQ(mission.requireQuery("inside", { "red_cube", "box" }), 1.0);
 }
 
+// -----------------------------------------------------------------------------
 /// A goal that names nothing in the domain is refused before any step.
 TEST(LayerExamples, AchieveRefusesAGoalTheDomainDoesNotKnow)
 {
@@ -112,24 +117,28 @@ class HelloLogic final: public robotik::ScenarioLogic
 {
 public:
 
+    // -----------------------------------------------------------------------------
     void reset(robotik::Mission& /*p_mission*/,
                robotik::Seed /*p_seed*/) override
     {
         m_ticks = 0;
     }
 
+    // -----------------------------------------------------------------------------
     void act(robotik::RobotContext& /*p_context*/,
              robotik::Seconds /*p_dt*/) override
     {
         ++m_ticks;
     }
 
+    // -----------------------------------------------------------------------------
     void measure(robotik::Mission const& /*p_mission*/,
                  robotik::Metrics& p_metrics) const override
     {
         p_metrics.set("hello.ticks", static_cast<double>(m_ticks));
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] robotik::Status
     status(robotik::RobotContext const& p_context) const override
     {

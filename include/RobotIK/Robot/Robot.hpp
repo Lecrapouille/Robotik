@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Robot.hpp
-/// The robot: its joints, sensors, actuators and kinematics, in one object.
+/// Gives a skill access to one robot: its joint measurements, sensors, devices
+/// and movement commands.
 ///
 /// A skill gets a @ref robotik::Robot: it reads the joints and the sensors and
 /// sends commands, nothing more. The program that runs the robot owns a
@@ -59,14 +60,13 @@ using ActuatorSet = DeviceSet<Actuator>;
 /// Robot API used by skills: read the joints and the sensors, send
 /// commands, compute the kinematics.
 ///
-/// A skill must not advance time, swap the physics or read the truth of the
-/// simulator: if it could, the same skill would behave differently in a test
-/// and on hardware. So this class has no @c step, no backend, no ECS world,
-/// no entity, no true base, read-only sensors and a read-only kinematics:
-/// it does not store them. It cannot be built directly: an application
-/// builds a @ref RobotRuntime (or calls @ref robotik::StandaloneRobot::open), which owns this
-/// object and lends it with @ref RobotRuntime::robot; a skill receives it
-/// through @ref RobotContext.
+/// A skill can read measurements and send commands. It cannot advance time,
+/// replace the physics or read actual simulated positions. Robot stores no
+/// world, motor driver, world object or actual base position. Sensors and
+/// geometry calculations are read-only through this API. Create a @ref
+/// RobotRuntime or use @ref robotik::StandaloneRobot::open. The runtime owns
+/// this Robot and provides it through @ref RobotRuntime::robot. Skills receive
+/// it through @ref RobotContext.
 ///
 /// Why owned and not a base class: the runtime is not a kind of robot, it
 /// runs one. Owning the @ref Robot keeps the truth out of its storage, and a
@@ -97,9 +97,9 @@ class Robot final
 public:
 
     // ************************************************************************
-    /// What does not change in a robot after it is loaded: its name, its
-    /// URDF, its work frame and its moving joints, in the order of their
-    /// @ref JointId.
+    /// The robot description that stays fixed after loading: its name, model
+    /// file, work reference and moving joints. Joint order follows @ref
+    /// JointId.
     ///
     /// It is the "model" half of the model and state split of Pinocchio:
     /// the @ref Robot holds the state (measured joints, base) and its
@@ -118,11 +118,12 @@ public:
     // ************************************************************************
     struct Model
     {
-        /// Name of the robot in its URDF (@c <robot name="...">).
+        /// Name in the robot model file, from @c <robot name="...">.
         std::string name;
-        /// URDF file of the robot.
+        /// Robot model file.
         std::filesystem::path urdf;
-        /// URDF file of the tool mounted on the flange, or empty.
+        /// Model file for the tool mounted on the robot wrist; empty for no
+        /// tool.
         std::filesystem::path tool_urdf;
         /// Work frame: @c tcp when a tool is mounted, otherwise @c tool0,
         /// @c end_effector, or the last moving link.
@@ -297,7 +298,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return What does not change: name, URDF, work frame, joint names.
+    /// @return The fixed robot description: name, model file, work reference
+    /// and joint names.
     // -------------------------------------------------------------------------
     [[nodiscard]] Model const& getModel() const
     {
@@ -305,8 +307,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The name in the URDF; two copies of a model share it (see
-    ///   @ref getId).
+    /// @return The model name. Two copies of the same model share it; see @ref
+    /// getId.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& getName() const
     {
@@ -314,9 +316,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The id of the robot in its world (the entity id of the world
-    ///   file); the URDF name until @ref RobotRuntime::setId. Two copies of a
-    ///   model share the name, not the id.
+    /// @return The world id of this robot, such as left_arm. Before @ref
+    /// RobotRuntime::setId, it is the model name. Copies of one model share its
+    /// name, but have different world ids.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& getId() const
     {

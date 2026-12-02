@@ -6,10 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file RobotBackend.hpp
-/// What moves the joints of one robot: a physics engine, a kinematic model
-/// or a driver for real hardware. It is the hardware abstraction layer of
-/// RobotIK: the only part that changes between a simulated robot and a
-/// real one.
+/// Connects one robot to its simulated motors or its real motor driver.
 ///
 /// The robot writes commands (targets, efforts) and reads measurements. The
 /// backend sits between them and the motors, and sees only a
@@ -19,21 +16,20 @@
 /// body) is not here: see @ref robotik::PhysicsWorld.
 ///
 /// @par Contract
-/// - Promises: @c attach once, @c reset at each episode, @c step at each
-///   control period, called by @ref robotik::RobotRuntime.
-/// - Time: in simulation, @c step(dt) moves the world by @c dt and returns
-///   when it is done. On hardware, time moves alone: @c step writes the
-///   commands and reads the encoders at the period of the bus, and
-///   @c time() gives the stamp of that reading. A late step (the host was
-///   slow) still sends the last commands and reads what is there; it does
-///   not run twice to catch up. The robot clock follows @c time().
-/// - Errors: a lost link, a drive fault or an emergency stop is reported by
-///   @c getHealth(), never thrown inside @c step: the runtime then puts every
-///   actuator in its safe state and marks its resources failed, so the
-///   skills and the behavior tree see a fault (see @ref robotik::Faults).
-/// - Safety: the emergency stop and the hardware limits are in the driver
-///   and in the robot controller, not in the skills. A skill may stop the
-///   robot; it is never what keeps people safe.
+/// - Calls: RobotRuntime calls @c attach once, @c reset at the start of each
+/// run, and @c step at each control interval.
+/// - Simulation time: @c step(dt) advances the physics by dt before returning.
+/// - Hardware time: @c step sends the latest commands and reads motor
+/// positions. @c time() gives the measurement time. A late call still performs
+/// one update; it does not repeat updates to catch up. The robot clock follows
+/// that time.
+/// - Errors: report a connection failure, motor fault or emergency stop through
+/// @c getHealth(). Do not throw from @c step. The runtime makes devices safe
+/// and marks their resources unavailable. Skills and trees then receive the
+/// fault; see @ref robotik::Faults.
+/// - Safety: the driver and robot controller enforce hardware limits and the
+/// emergency stop. A skill can request a stop, but must never be the system
+/// that protects people.
 #pragma once
 
 #include "RobotIK/Hal/Measurements.hpp"
@@ -133,11 +129,11 @@ public:
     virtual void step(RobotIo& p_robot, Seconds p_dt) = 0;
 
     // -------------------------------------------------------------------------
-    /// The clock of the robot after the last @ref step. A simulator gives the
-    /// time it computed (RobotIK asked for @c dt, the world waited). A
-    /// hardware backend gives the stamp of its last reading: the robot clock
-    /// when the robot has one, else the monotonic clock of the host
-    /// (@c std::chrono::steady_clock) when the reading arrived.
+    /// Return the clock time after the last step. A simulator reports the time
+    /// reached by its physics. A hardware driver reports its last measurement
+    /// time. Use the robot clock if it has one. Otherwise use @c
+    /// std::chrono::steady_clock when the reading arrives; this clock never
+    /// moves backwards.
     /// @return The time, or nothing: the robot then adds the @c dt of each
     ///   step to its clock.
     // -------------------------------------------------------------------------

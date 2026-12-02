@@ -6,9 +6,9 @@
 // See LICENSING.md for details.
 
 /// @file RobotRuntime.hpp
-/// What runs a robot (the cell, a test, a driver), as opposed to what its
-/// skills see. The runtime makes time pass: at each step it moves the
-/// physics (or reads the real robot) and the sensors. It owns the
+/// Runs one robot and updates its measurements. It owns the Robot object used
+/// by skills. It also holds the simulated world, motor driver and actual robot
+/// position, which skills cannot access.
 /// @ref robotik::Robot that the skills get, and it alone holds what a skill
 /// must not touch: the simulated world and its entities, the backend, the
 /// true position of the robot, and the values that only the sensors write.
@@ -52,12 +52,11 @@ namespace robotik
 /// Runs a robot. At each step, it moves the joints (in the simulator or on
 /// the real robot), then reads the sensors.
 ///
-/// Why: a skill must behave the same in a test, in the simulator and on a
-/// real robot. So a skill gets only the @ref Robot (read the measures,
-/// send commands). Everything that would let it cheat (read the true
-/// position of the robot, write a joint measure, step the physics, change a
-/// sensor) is here, in a class that only the program that runs the robot
-/// holds: a @ref RoboticCell, a test, @ref robotik::StandaloneRobot::open.
+/// A skill uses the same @ref Robot API in tests, simulation and hardware: read
+/// measurements and send commands. The runtime holds operations reserved for
+/// the program running the robot. These include setting measurements, advancing
+/// physics, changing sensors and reading actual simulated positions. Its caller
+/// is a @ref RoboticCell, a test or @ref robotik::StandaloneRobot::open.
 ///
 /// How: @ref connect plugs a backend, the part that really moves the
 /// joints (MuJoCo in simulation, a driver on hardware, see
@@ -66,10 +65,10 @@ namespace robotik
 /// runtime without a backend still works: the joints move only when the
 /// code places them, which is enough for kinematics tests.
 ///
-/// Why it owns a @ref Robot instead of deriving from it: the runtime is not
-/// a kind of robot, it runs one. Owning it keeps the world, the entities,
-/// the backend and the true base out of what a skill can reach, and the
-/// call @c runtime.robot() shows in the code where the skill side starts.
+/// The runtime owns a @ref Robot because it runs a robot rather than being one.
+/// Skills receive only that Robot. They cannot reach the runtime world,
+/// objects, driver or actual base position. @c runtime.robot() makes this
+/// boundary visible at the call site.
 ///
 /// @code
 /// using namespace robotik::literals;
@@ -148,10 +147,9 @@ public:
     void step(Seconds p_dt);
 
     // -------------------------------------------------------------------------
-    /// First part of @ref step: puts the failed actuators in their safe
-    /// state. Robots that share one physics do each part for all of them in
-    /// turn, so every failed actuator is safe before the physics moves, and
-    /// every robot reads its sensors after it.
+    /// First part of @ref step: put failed devices in a safe state. With shared
+    /// physics, do this for every robot before the physics advances. Read every
+    /// robot sensors after the physics step.
     ///
     /// @code
     /// for (auto* r : robots) r->prepare(dt);
@@ -164,9 +162,9 @@ public:
     void prepare(Seconds p_dt);
 
     // -------------------------------------------------------------------------
-    /// Second part of @ref step: the backend moves the joints, then the
-    /// clock of the robot takes the time of the backend (a real robot has
-    /// its own clock), or adds @p_dt when the backend has none.
+    /// Second part of @ref step: ask the driver to move the joints. Copy the
+    /// driver time to the robot clock when available. Otherwise add @p_dt to
+    /// the clock.
     /// @param p_dt Duration of the step.
     // -------------------------------------------------------------------------
     void advance(Seconds p_dt);
@@ -331,8 +329,8 @@ public:
     void setStartPose(Pose const& p_pose);
 
     // -------------------------------------------------------------------------
-    /// Gives the robot its name in the world file ("left_arm"), so two
-    /// copies of the same URDF are told apart (see @ref Robot::getId).
+    /// Set the robot world name, such as left_arm. This distinguishes robots
+    /// built from the same model; see @ref Robot::getId.
     /// @param p_id Entity id of the world file.
     // -------------------------------------------------------------------------
     void setId(std::string p_id)
@@ -526,9 +524,9 @@ private:
     compages::world::World& m_world;
     /// Root entity (the links hang under it).
     compages::world::Entity m_root;
-    /// Compages is Y-up; URDF / Pinocchio / MuJoCo stay Z-up. The loader
-    /// hangs the robot under this rotation; @ref propagate composes it with
-    /// the true base instead of overwriting it.
+    /// Compages draws with Y pointing up. Robot models, Pinocchio and MuJoCo
+    /// use Z pointing up. Place the robot under this rotation. @ref propagate
+    /// combines it with the actual base position rather than replacing it.
     compages::Quatf m_world_from_urdf{};
     /// The robot that the skills get.
     Robot m_robot;

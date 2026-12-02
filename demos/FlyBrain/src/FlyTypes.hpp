@@ -92,7 +92,7 @@ struct FlyAction
 };
 
 // ****************************************************************************
-/// Joint targets for the URDF.
+/// Joint targets for the robot model.
 ///
 /// Left and right share one value: the model is mirrored, so equal commands
 /// move both sides together.
@@ -187,21 +187,22 @@ struct FlyScenario
     /// Brain driving the fly: "shiu" (13 neurons, or the connectome) or
     /// "reflex".
     std::string agent = "shiu";
-    /// URDF of the body.
+    /// Robot model file for the body.
     std::filesystem::path robot_model;
 
     // ------------------------------------------------------------------------
-    /// Reads a RobotIK scenario: the robot entity is the fly (its pose
-    /// is the start), the props named @c obstacle* are the blocks, the prop
-    /// @c food is the target, the timeout is the horizon, and
-    /// @c parameters gives brain, sensor_noise, layout_jitter, arena and
-    /// horizon (episode length, s).
+    /// Read the fly settings from a RobotIK scenario. The robot starting
+    /// position is the fly starting position. Props named @c obstacle* are
+    /// obstacles; @c food is the target. The timeout sets the run length. Read
+    /// brain, sensor_noise, layout_jitter, arena and horizon from @c
+    /// parameters. The horizon is the episode length in seconds.
     /// @throws std::runtime_error when the world has no food.
     // ------------------------------------------------------------------------
     [[nodiscard]] static FlyScenario
     from(robotik::CellDesc const& p_cell, robotik::MissionSpec const& p_spec);
 };
 
-/// URDF prefixes of the six legs, fore to hind, left then right.
+/// Names used for the six legs in the robot model: front to back, left then
+/// right.
 inline constexpr char const* FLY_LEG_NAMES[] = { "LF", "LM", "LH",
                                                  "RF", "RM", "RH" };

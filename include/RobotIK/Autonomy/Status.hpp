@@ -6,11 +6,10 @@
 // See LICENSING.md for details.
 
 /// @file Status.hpp
-/// The answer of a skill or a tree node at each tick: still running,
-/// succeeded or failed.
+/// Names the states of an action: not started, running, succeeded or failed.
 ///
 /// @par Contract
-/// - Promises: three states only: running, success, failure.
+/// - States: idle, running, success and failure.
 #pragma once
 
 namespace robotik

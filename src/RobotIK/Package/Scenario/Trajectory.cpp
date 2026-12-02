@@ -21,6 +21,7 @@ namespace robotik
 /// Kind of each joint of the robots and tools of a world, by name.
 using JointKinds = std::unordered_map<std::string, JointType>;
 
+// -----------------------------------------------------------------------------
 /// Reads a YAML sequence of numbers.
 static Result<std::vector<double>> numbers(ConfigNode const& p_node)
 {
@@ -37,6 +38,7 @@ static Result<std::vector<double>> numbers(ConfigNode const& p_node)
     return result;
 }
 
+// -----------------------------------------------------------------------------
 /// The joints of every robot and tool of @p_world. A name used by two models
 /// with two kinds is left out, so using it is an error.
 static Result<JointKinds> jointKinds(CellDesc const& p_world)
@@ -73,6 +75,7 @@ static Result<JointKinds> jointKinds(CellDesc const& p_world)
     return kinds;
 }
 
+// -----------------------------------------------------------------------------
 /// Puts one joint value in a posture, in the unit of the joint.
 static Result<void> setJoint(JointPosture& p_posture,
                              JointKinds const& p_kinds,
@@ -97,6 +100,7 @@ static Result<void> setJoint(JointPosture& p_posture,
     return success();
 }
 
+// -----------------------------------------------------------------------------
 /// Reads a map of joint values (`{ joint1: 0.5 }`).
 static Result<JointPosture> posture(ConfigNode const& p_node,
                                     JointKinds const& p_kinds)
@@ -114,6 +118,7 @@ static Result<JointPosture> posture(ConfigNode const& p_node,
     return result;
 }
 
+// -----------------------------------------------------------------------------
 /// Reads an optional duration; @p_default when the key is missing.
 static Result<std::optional<Seconds>> duration(ConfigNode const& p_node,
                                                std::optional<Seconds> p_default)
@@ -131,6 +136,7 @@ static Result<std::optional<Seconds>> duration(ConfigNode const& p_node,
     return std::optional<Seconds>(Seconds(value));
 }
 
+// -----------------------------------------------------------------------------
 /// Reads a cartesian trajectory.
 static Result<CartesianTrajectory> cartesian(ConfigNode const& p_node,
                                              JointKinds const& p_kinds,
@@ -189,6 +195,7 @@ static Result<CartesianTrajectory> cartesian(ConfigNode const& p_node,
     return trajectory;
 }
 
+// -----------------------------------------------------------------------------
 /// Reads a joint trajectory.
 static Result<JointTrajectory> joint(ConfigNode const& p_node,
                                      JointKinds const& p_kinds,
@@ -234,6 +241,7 @@ static Result<JointTrajectory> joint(ConfigNode const& p_node,
     return trajectory;
 }
 
+// -----------------------------------------------------------------------------
 /// Reads the trajectory section; errors are prefixed by the caller.
 static Result<Trajectory> readTrajectory(std::filesystem::path const& p_file,
                                          CellDesc const& p_world)
@@ -277,6 +285,7 @@ static Result<Trajectory> readTrajectory(std::filesystem::path const& p_file,
     return failure("type must be cartesian or joint");
 }
 
+// -----------------------------------------------------------------------------
 Result<Trajectory> loadTrajectory(std::filesystem::path const& p_path,
                                   CellDesc const& p_world)
 {
@@ -292,6 +301,7 @@ Result<Trajectory> loadTrajectory(std::filesystem::path const& p_path,
 
 // --- Writing ----------------------------------------------------------------
 
+// -----------------------------------------------------------------------------
 /// A text between double quotes, for YAML.
 static std::string quoted(std::string const& p_text)
 {
@@ -307,6 +317,7 @@ static std::string quoted(std::string const& p_text)
     return result + "\"";
 }
 
+// -----------------------------------------------------------------------------
 /// `{ joint1: 0.1, joint2: 0.2 }`, names in alphabetical order.
 static std::string postureText(JointPosture const& p_posture)
 {
@@ -331,6 +342,7 @@ static std::string postureText(JointPosture const& p_posture)
     return text.str();
 }
 
+// -----------------------------------------------------------------------------
 /// `label: "a", ` and `duration: 2, ` when they are set.
 static std::string commonText(std::string const& p_label,
                               std::optional<Seconds> p_duration)
@@ -348,6 +360,7 @@ static std::string commonText(std::string const& p_label,
     return text.str();
 }
 
+// -----------------------------------------------------------------------------
 Result<void> saveTrajectory(std::filesystem::path const& p_path,
                             Trajectory const& p_trajectory)
 {

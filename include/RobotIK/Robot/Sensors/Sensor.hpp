@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Sensor.hpp
-/// What every sensor of a robot has: a name, a sampling rate, and counters.
+/// Stores what all sensors share: a name, how often they measure, and how many
+/// readings they have taken.
 ///
 /// A sensor measures something on the robot or around it. This base class
 /// decides when to measure; each kind of sensor says how (see

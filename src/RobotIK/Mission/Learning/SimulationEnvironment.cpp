@@ -16,6 +16,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// The agent drives and the reward judges: the behavior tree of the cell does
 /// not run.
 static MissionSpec forLearning(MissionSpec p_spec)
@@ -24,6 +25,7 @@ static MissionSpec forLearning(MissionSpec p_spec)
     return p_spec;
 }
 
+// -----------------------------------------------------------------------------
 SimulationEnvironment::SimulationEnvironment(
     CellDesc p_desc,
     MissionSpec p_spec,
@@ -63,6 +65,7 @@ SimulationEnvironment::SimulationEnvironment(
 
 SimulationEnvironment::~SimulationEnvironment() = default;
 
+// -----------------------------------------------------------------------------
 void SimulationEnvironment::reset(Seed p_seed, std::span<float> p_observation)
 {
     m_abort.clear();
@@ -74,6 +77,7 @@ void SimulationEnvironment::reset(Seed p_seed, std::span<float> p_observation)
     m_parts.observation->observe(m_cell->mission(), m_clock, p_observation);
 }
 
+// -----------------------------------------------------------------------------
 StepResult SimulationEnvironment::step(std::span<float const> p_action,
                                        std::span<float> p_observation)
 {

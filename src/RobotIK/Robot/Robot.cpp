@@ -13,6 +13,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// A serial number never given before in this process (0 is "no robot").
 static std::uint64_t nextSerial()
 {
@@ -20,6 +21,7 @@ static std::uint64_t nextSerial()
     return ++s_last;
 }
 
+// -----------------------------------------------------------------------------
 Robot::Robot(std::filesystem::path const& p_urdf,
              ToolMount const& p_tool,
              std::shared_ptr<ResourceManager> p_resources)
@@ -34,17 +36,20 @@ Robot::Robot(std::filesystem::path const& p_urdf,
 
 Robot::~Robot() = default;
 
+// -----------------------------------------------------------------------------
 Pose Robot::requireFramePose(std::string const& p_frame) const
 {
     return m_kinematics.requireFramePose(p_frame);
 }
 
+// -----------------------------------------------------------------------------
 Pose Robot::requireWorldPose(std::string const& p_frame) const
 {
     return p_frame.empty() ? m_base.pose
                            : m_base.pose * requireFramePose(p_frame);
 }
 
+// -----------------------------------------------------------------------------
 LinkRef Robot::requireLink(std::string const& p_name) const
 {
     if (p_name.empty())
@@ -58,11 +63,13 @@ LinkRef Robot::requireLink(std::string const& p_name) const
     return LinkRef{ m_serial, m_kinematics.getFrameId(p_name) };
 }
 
+// -----------------------------------------------------------------------------
 Pose Robot::getWorldPose(LinkRef const& p_link) const
 {
     return poseFrom(m_base, p_link);
 }
 
+// -----------------------------------------------------------------------------
 Pose Robot::poseFrom(BaseState const& p_base, LinkRef const& p_link) const
 {
     if (p_link.m_robot != m_serial)
@@ -77,6 +84,7 @@ Pose Robot::poseFrom(BaseState const& p_base, LinkRef const& p_link) const
                : p_base.pose * m_kinematics.getFramePose(p_link.m_frame);
 }
 
+// -----------------------------------------------------------------------------
 std::vector<double> Robot::jointsOf(std::span<double const> p_q) const
 {
     std::vector<double> targets(m_joints.countJoints());
@@ -89,6 +97,7 @@ std::vector<double> Robot::jointsOf(std::span<double const> p_q) const
     return targets;
 }
 
+// -----------------------------------------------------------------------------
 std::vector<double> Robot::configurationAt(JointPosture const& p_posture,
                                            bool p_strict) const
 {
@@ -122,6 +131,7 @@ std::vector<double> Robot::configurationAt(JointPosture const& p_posture,
     return q;
 }
 
+// -----------------------------------------------------------------------------
 std::optional<std::vector<double>>
 Robot::inverseKinematics(std::string const& p_frame,
                          Pose const& p_target,
@@ -136,6 +146,7 @@ Robot::inverseKinematics(std::string const& p_frame,
     return jointsOf(*solution);
 }
 
+// -----------------------------------------------------------------------------
 std::optional<std::vector<double>>
 Robot::inverseKinematics(std::string const& p_frame,
                          Pose const& p_target,
@@ -151,6 +162,7 @@ Robot::inverseKinematics(std::string const& p_frame,
     return jointsOf(*solution);
 }
 
+// -----------------------------------------------------------------------------
 Pose Robot::requireFramePose(std::string const& p_frame,
                              JointPosture const& p_posture) const
 {
@@ -158,6 +170,7 @@ Pose Robot::requireFramePose(std::string const& p_frame,
                                          configurationAt(p_posture, true));
 }
 
+// -----------------------------------------------------------------------------
 void Robot::updateKinematics()
 {
     std::span<double> q = m_kinematics.getConfiguration();

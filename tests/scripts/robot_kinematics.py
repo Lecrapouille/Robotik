@@ -168,7 +168,7 @@ def main(urdf_file, end_effector_name, joint_positions=None):
 ### CLI
 ###############################################################################
 def parse_arguments():
-    """Parse command line arguments for the robot CLI."""
+    """Read the options passed to the robot command-line tool."""
     parser = argparse.ArgumentParser(
         description="Robot URDF analysis tool with forward kinematics and jacobian computation",
         formatter_class=argparse.RawDescriptionHelpFormatter,

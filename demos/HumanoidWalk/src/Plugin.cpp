@@ -21,6 +21,7 @@
 /// up a lag the simulation never catches up.
 #define MAX_LAG_S 0.05
 
+// -----------------------------------------------------------------------------
 /// Prints numbers with a printf format, checked by the compiler.
 [[gnu::format(printf, 1, 2)]] static std::string format(char const* p_format,
                                                         ...)
@@ -43,17 +44,20 @@ class HumanoidWalkPlugin final: public robotik::ScenarioPlugin
 {
 public:
 
+    // -----------------------------------------------------------------------------
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.humanoid_walk" };
     }
 
+    // -----------------------------------------------------------------------------
     HumanoidWalkPlugin()
         : ScenarioPlugin({ { "walk", robotik::logic<WalkLogic>() },
                            { "walk_circle", robotik::logic<WalkLogic>() } })
     {
     }
 
+    // -----------------------------------------------------------------------------
     void setup(robotik::Host& p_host, std::string_view p_scenario) override
     {
         ScenarioPlugin::setup(p_host, p_scenario);
@@ -64,6 +68,7 @@ public:
                         { draw(p_canvas); });
     }
 
+    // -----------------------------------------------------------------------------
     void update(robotik::Host& p_host, robotik::Seconds p_dt) override
     {
         robotik::Simulation* simulation = p_host.simulation();
@@ -86,6 +91,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     /// The walk command, and how the robot follows it.
     void draw(robotik::Canvas const& p_canvas)
     {

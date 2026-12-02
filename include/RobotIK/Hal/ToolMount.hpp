@@ -6,12 +6,12 @@
 // See LICENSING.md for details.
 
 /// @file ToolMount.hpp
-/// Which tool is mounted on a robot, and by which links: a link of the robot
-/// (the flange) receives a link of the tool (its mount).
+/// Describes which parts of a robot and a tool connect when the tool is
+/// mounted.
 ///
-/// The kinematics, the drawn world and the physics all mount the tool, so
-/// they read the same names here, and the world file can declare them
-/// (@c attach: @c { parent: robot.flange, frame: tool_mount }).
+/// The robot geometry, drawing and physics use these same mounting link names.
+/// A world file can provide them in its @c attach settings: @c { parent:
+/// robot.flange, frame: tool_mount }.
 ///
 /// @par Contract
 /// - Expects: the robot URDF has the link @c flange, the tool URDF has the
@@ -37,7 +37,7 @@ namespace robotik
 // ****************************************************************************
 struct ToolMount
 {
-    /// URDF of the tool; empty for no tool.
+    /// Model file for the mounted tool; empty when no tool is mounted.
     std::filesystem::path urdf;
     /// Link of the robot that carries the tool.
     std::string flange = "flange";

@@ -24,6 +24,7 @@ static constexpr double SPEED = 0.40;
 /// belt has no divider (m).
 static constexpr double TRANSFER = 0.11;
 
+// -----------------------------------------------------------------------------
 void Conveyor::carry(std::string p_part, std::vector<robotik::Vector3> p_path)
 {
     m_part = std::move(p_part);
@@ -32,11 +33,13 @@ void Conveyor::carry(std::string p_part, std::vector<robotik::Vector3> p_path)
     m_running = !m_path.empty();
 }
 
+// -----------------------------------------------------------------------------
 void Conveyor::stop()
 {
     m_running = false;
 }
 
+// -----------------------------------------------------------------------------
 void Conveyor::reset()
 {
     m_part.clear();
@@ -46,6 +49,7 @@ void Conveyor::reset()
     m_jammed = false;
 }
 
+// -----------------------------------------------------------------------------
 void Conveyor::simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
 {
     if (!m_running || m_jammed ||
@@ -103,6 +107,7 @@ ConveySkill::ConveySkill(Conveyor& p_conveyor,
 {
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status ConveySkill::tick(robotik::RobotContext& p_context,
                                   robotik::Seconds /*p_dt*/)
 {
@@ -135,6 +140,7 @@ robotik::Status ConveySkill::tick(robotik::RobotContext& p_context,
                                             : robotik::Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void ConveySkill::cancel(robotik::RobotContext& /*p_context*/)
 {
     m_conveyor.stop();

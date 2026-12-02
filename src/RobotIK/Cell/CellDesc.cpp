@@ -135,12 +135,14 @@ mountTool(CellDesc& p_world, std::string_view p_id, std::string_view p_robot)
     return success();
 }
 
+// -----------------------------------------------------------------------------
 /// A description error prefixed with the place it was found.
 static Failure fail(std::string const& p_where, std::string const& p_what)
 {
     return failure(p_where + ": " + p_what);
 }
 
+// -----------------------------------------------------------------------------
 /// Rules that hold for one entity alone.
 static Result<void> validateEntity(EntityDesc const& p_spec,
                                    std::string const& p_where)
@@ -209,6 +211,7 @@ static Result<void> validateEntity(EntityDesc const& p_spec,
     return success();
 }
 
+// -----------------------------------------------------------------------------
 /// The attachment of one entity names a parent it can hang from.
 static Result<void>
 validateAttachment(CellDesc const& p_world,
@@ -226,8 +229,8 @@ validateAttachment(CellDesc const& p_world,
     }
     if (p_spec.type == EntityDesc::Type::Tool)
     {
-        // The links may have other names (see ToolMount); a link that the
-        // URDF does not have is a load error of the robot.
+        // Mounting links can have custom names; see ToolMount. A missing link
+        // is reported when the robot loads.
         if (parent->type != EntityDesc::Type::Robot)
         {
             return fail(p_entity,
@@ -361,6 +364,39 @@ Result<void> validate(CellDesc const& p_world)
         }
     }
     return success();
+}
+
+// -----------------------------------------------------------------------------
+bool isRigidProp(CellDesc const& p_world, EntityDesc const& p_prop)
+{
+    PhysicsSpec const& physics = p_world.physics;
+    if (p_prop.type != EntityDesc::Type::Prop || !p_prop.shape)
+    {
+        return false;
+    }
+    if (fidelityOf(physics, p_prop.id) == PhysicsFidelity::Rigid)
+    {
+        return true;
+    }
+    bool const box = p_prop.shape->type == ShapeDesc::Type::Box;
+    bool rigid_gripper = false;
+    bool rigid_box = false;
+    for (EntityDesc const& entity : p_world.entities)
+    {
+        for (ActuatorDesc const& actuator : entity.actuators)
+        {
+            rigid_gripper =
+                rigid_gripper ||
+                (actuator.type == ActuatorDesc::Type::Vacuum &&
+                 fidelityOf(physics, actuator.name) == PhysicsFidelity::Rigid);
+        }
+        rigid_box = rigid_box ||
+                    (entity.type == EntityDesc::Type::Prop && entity.shape &&
+                     entity.shape->type == ShapeDesc::Type::Box &&
+                     fidelityOf(physics, entity.id) == PhysicsFidelity::Rigid);
+    }
+    // A box a rigid gripper may take; a container a rigid object may fall in.
+    return box ? rigid_gripper : (rigid_gripper || rigid_box);
 }
 
 } // namespace robotik

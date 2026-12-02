@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file Metrics.hpp
-/// Named numbers published by a run.
+/// Keeps the named measurements of a run, such as its time or number of laps.
 ///
 /// A scenario logic publishes what it measures (@c laps, @c cross_track.max...),
 /// the cell adds @c time and @c controller.success. The conditions of a

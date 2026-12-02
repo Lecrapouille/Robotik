@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file PluginBuildId.hpp
-/// The text that says which build of RobotIK a plugin was made with.
+/// Identifies the RobotIK build used to compile a plugin. A program refuses
+/// plugins made with a different build.
 ///
 /// The C table of PluginABI.h carries two C++ objects as @c void*: the
 /// @c robotik::Simulation of the run and the @c robotik::ScenarioLogic of

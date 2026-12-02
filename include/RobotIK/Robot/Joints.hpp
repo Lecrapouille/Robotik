@@ -6,27 +6,25 @@
 // See LICENSING.md for details.
 
 /// @file Joints.hpp
-/// The joints of one robot: what they measure, what they are told to do,
-/// their limits, and the small loop that drives each motor.
+/// Reads and commands the moving connections of one robot, called joints. It
+/// also stores their limits and motor settings.
 ///
-/// Two views of the same joints:
-/// @li @ref robotik::JointSet: the data read at every physics step, one
-///     array per quantity, indexed by @ref robotik::JointId. Control loops
-///     and backends walk it at 1 kHz;
-/// @li the Compages joint components (@c compages::world::RevoluteJoint,
-///     @c PrismaticJoint) on the link entities: the limits read from the
-///     URDF, and a copy of the measured state for the drawing and the
-///     inspector, written by the @ref robotik::RobotRuntime after each step.
-///     The joint set does not know the entities: a skill that holds it
-///     cannot reach the world.
+/// The same joints have two views:
+/// @li @ref robotik::JointSet stores one array per measured or commanded
+/// quantity, indexed by @ref robotik::JointId. Motor calculations can read them
+/// at 1 kHz.
+/// @li Compages components on robot parts store model limits and a copy of the
+/// measured state for the view and Inspector. @ref robotik::RobotRuntime
+/// updates this copy after each step.
+/// JointSet does not store world objects, so skills cannot use it to access the
+/// simulator.
 ///
-/// The public API is typed with SI units. A joint that turns (revolute) is
-/// named by a @ref robotik::Revolute handle and takes @c Radians,
-/// @c AngularVelocity and @c Torque; a joint that slides (prismatic) by a
-/// @ref robotik::Prismatic handle and takes @c Length, @c LinearVelocity and
-/// @c Force. Code that walks joints of both kinds (an inverse kinematics
-/// solution, a backend, a posture) uses @ref robotik::JointId and the SI base
-/// unit of each joint (rad or m), as Pinocchio and MuJoCo do.
+/// Joint commands use SI types. A turning joint has a @ref robotik::Revolute
+/// handle and uses @c Radians, @c AngularVelocity and @c Torque. A sliding
+/// joint has a @ref robotik::Prismatic handle and uses @c Length, @c
+/// LinearVelocity and @c Force. Algorithms that process both kinds use @ref
+/// robotik::JointId and each joint base unit, radians or metres. Pinocchio and
+/// MuJoCo use the same convention.
 ///
 /// @par Contract
 /// - Promises: positions, velocities and efforts are in SI units; a typed
@@ -101,7 +99,8 @@ template <class Position>
 using EffortOf = typename JointUnits<Position>::Effort;
 
 // ****************************************************************************
-/// Limits of a joint, read from the URDF. An infinite value means no limit.
+/// Joint limits read from the robot model file. An infinite value means there
+/// is no limit.
 ///
 /// @code
 /// robotik::RevoluteLimits const l = joints.getLimits(elbow);
@@ -198,11 +197,10 @@ struct JointTolerance
 /// value of @ref angles is always @c Radians and a value of @ref lengths
 /// always @c Length: the type of a value cannot change afterwards.
 ///
-/// What the type cannot check, because a name says nothing of the kind of
-/// its joint: that a name of @ref angles is a joint that turns. This is
-/// checked when the robot is known: @ref RobotRuntime::hold throws, the
-/// world file reader classes each number by the kind of its joint in the
-/// URDF (@ref readJointTypes), and @c MoveJointsSkill fails.
+/// A name alone cannot tell whether a joint turns or slides. The robot must
+/// check the chosen table. @ref RobotRuntime::hold throws for the wrong kind.
+/// The world reader uses the joint kind from the URDF through @ref
+/// readJointTypes. @c MoveJointsSkill reports failure for a mismatch.
 ///
 /// @code
 /// using namespace robotik::literals;
@@ -215,9 +213,9 @@ struct JointTolerance
 struct JointPosture
 {
     /// Joints that turn (revolute, continuous): name to angle.
-    std::unordered_map<std::string, Radians> angles;
+    std::unordered_map<std::string, Radians> angles{};
     /// Joints that slide (prismatic): name to length.
-    std::unordered_map<std::string, Length> lengths;
+    std::unordered_map<std::string, Length> lengths{};
 };
 
 // ----------------------------------------------------------------------------
@@ -230,9 +228,9 @@ struct JointPosture
 }
 
 // ----------------------------------------------------------------------------
-/// Reads the moving joints of a URDF file and their kind, without loading
-/// the robot. For a file reader that must class the numbers of a posture
-/// (angle or length) before the robot exists (see @ref JointPosture).
+/// Read the joint names and kinds from a robot model file without building the
+/// robot. File readers use this to distinguish angle values from length values
+/// in a @ref JointPosture.
 /// @param p_urdf URDF file.
 /// @return Joint name to kind, or why the file cannot be read.
 // ----------------------------------------------------------------------------
@@ -345,6 +343,22 @@ public:
     /// @param p_position Target in the unit of the joint (rad or m).
     // -------------------------------------------------------------------------
     void moveTo(JointId p_id, double p_position);
+
+    // -------------------------------------------------------------------------
+    /// Servos every joint toward its own position at once: the answer of
+    /// @c Robot::inverseKinematics, or @ref getPositions kept earlier.
+    /// @code
+    /// if (auto const q = robot.inverseKinematics(robot.getTool(), goal))
+    ///     robot.getJoints().moveTo(*q);
+    /// @endcode
+    /// @param p_positions One position per joint, indexed by @ref JointId,
+    ///   in the unit of each joint (rad or m).
+    /// @throws std::invalid_argument when there is not one position per
+    ///   joint.
+    /// @throws std::logic_error when another skill holds the actuator of a
+    ///   joint (see @ref ResourceManager::checkWrite).
+    // -------------------------------------------------------------------------
+    void moveTo(std::span<double const> p_positions);
 
     // -------------------------------------------------------------------------
     /// @ref hasReached for code that walks joints of both kinds.
@@ -524,8 +538,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The URDF limits of the joint, in its units: clamp a target
-    ///   with them before a @ref moveTo.
+    /// @return Joint limits from the robot model, with the joint units. Use
+    /// them to limit a target before @ref moveTo.
     // -------------------------------------------------------------------------
     template <class Position>
     [[nodiscard]] JointLimits<Position>
@@ -598,7 +612,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The name of joint @p_id in the URDF, for messages and files.
+    /// @return Joint name from the model file, for messages and saved files.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& getName(JointId p_id) const
     {
@@ -767,5 +781,20 @@ private:
     /// Manager of the guards, or null when no actuator guards a joint.
     ResourceManager const* m_arbiter = nullptr;
 };
+
+// ----------------------------------------------------------------------------
+/// Names joint positions: an angle for a joint that turns, a length for a
+/// joint that slides. To keep the answer of @c Robot::inverseKinematics as
+/// a waypoint, or to give it to @c MoveJointsSkill.
+/// @code
+/// robotik::JointPosture const now = robotik::postureOf(joints, joints.getPositions());
+/// @endcode
+/// @param p_joints Joints of the robot the positions belong to.
+/// @param p_positions One position per joint, indexed by @ref JointId (rad
+///   or m); extra values are ignored, a joint without a value is left out.
+/// @return The named posture.
+// ----------------------------------------------------------------------------
+[[nodiscard]] JointPosture postureOf(JointSet const& p_joints,
+                                     std::span<double const> p_positions);
 
 } // namespace robotik

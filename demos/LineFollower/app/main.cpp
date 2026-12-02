@@ -8,10 +8,10 @@
 // Line follower: localize on AprilTags, reach the line, follow it.
 // OpenCV and AprilRobotics stay in this demo, never in the library.
 //
-// This program runs without a window. To watch the run, open the simulator
-// (Demos -> Line follower): its Cameras panel shows what the robot sees,
-// with the detections, and the plugin panel the estimate against the truth.
-// Here, --save writes the map of the run in a PNG file.
+// This program runs without a window. Open Demos -> Line follower in the
+// simulator to watch it. The Cameras panel shows the robot images and detected
+// objects. The plugin panel compares the estimated and actual positions. Use
+// --save here to save the run map as a PNG image.
 
 #include "Floor.hpp"
 #include "LineFollowerLogic.hpp"
@@ -46,6 +46,7 @@ struct Options
         "demos/LineFollower/scenarios/line_follower.scenario.yaml";
 };
 
+// -----------------------------------------------------------------------------
 static bool parse(int argc, char** argv, Options& p_options)
 {
     for (int i = 1; i < argc; ++i)
@@ -78,6 +79,7 @@ static bool parse(int argc, char** argv, Options& p_options)
     return true;
 }
 
+// -----------------------------------------------------------------------------
 static cv::Mat drawMap(FloorMap const& p_floor,
                        std::vector<Pose2> const& p_truth,
                        std::vector<Pose2> const& p_estimate)
@@ -121,6 +123,7 @@ static cv::Mat drawMap(FloorMap const& p_floor,
     return map;
 }
 
+// -----------------------------------------------------------------------------
 /// Writes an RGB picture in a PNG file, or throws.
 static void savePng(std::filesystem::path const& p_path, cv::Mat const& p_rgb)
 {
@@ -135,6 +138,7 @@ static void savePng(std::filesystem::path const& p_path, cv::Mat const& p_rgb)
     }
 }
 
+// -----------------------------------------------------------------------------
 int main(int argc, char** argv)
 {
     Options options;

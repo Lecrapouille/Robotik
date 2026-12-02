@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file ContainerBounds.hpp
-/// Axis-aligned inner cavity of open box containers (@c CONTAINER shape).
+/// Calculates the free space inside an open box whose sides follow the world
+/// axes.
 ///
 /// @par Scope
 /// Helpers for scenario props whose @ref robotik::ecs::Shape::Type is

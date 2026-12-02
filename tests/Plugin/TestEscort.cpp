@@ -39,6 +39,7 @@ protected:
                                    0.1_s,
                                    {} };
 
+    // -----------------------------------------------------------------------------
     void SetUp() override
     {
         platform.runtime().connect(
@@ -49,6 +50,7 @@ protected:
         settings.return_path = { robotik::Pose{} };
     }
 
+    // -----------------------------------------------------------------------------
     /// An exact fresh observation in the current robot base frame.
     void see(robotik::Length p_distance)
     {
@@ -58,6 +60,7 @@ protected:
     }
 };
 
+// -----------------------------------------------------------------------------
 TEST_F(ReceptionEscort, StopsForADistantVisitorAndResumesWithHysteresis)
 {
     reception::EscortSkill guide(visit, settings, false);
@@ -80,6 +83,7 @@ TEST_F(ReceptionEscort, StopsForADistantVisitorAndResumesWithHysteresis)
     EXPECT_EQ(base.getY().value(), 0.0);
 }
 
+// -----------------------------------------------------------------------------
 TEST_F(ReceptionEscort, CannotReplaceALostVisitorWithAnotherPerson)
 {
     reception::EscortSkill guide(visit, settings, false);
@@ -98,6 +102,7 @@ TEST_F(ReceptionEscort, CannotReplaceALostVisitorWithAnotherPerson)
     EXPECT_EQ(base.getX().value(), 0.0);
 }
 
+// -----------------------------------------------------------------------------
 TEST_F(ReceptionEscort, ReachingTheRoomWithoutTheVisitorIsNotSuccess)
 {
     settings.routes["A"] = { robotik::Pose{} };
@@ -109,6 +114,7 @@ TEST_F(ReceptionEscort, ReachingTheRoomWithoutTheVisitorIsNotSuccess)
     EXPECT_EQ(guide.tick(context, 0.1_s), robotik::Status::SUCCESS);
 }
 
+// -----------------------------------------------------------------------------
 TEST_F(ReceptionEscort, ResetClearsThePlatformCommandAndPose)
 {
     base.drive(robotik::LinearVelocity(0.6), robotik::LinearVelocity(0.0));
@@ -120,6 +126,7 @@ TEST_F(ReceptionEscort, ResetClearsThePlatformCommandAndPose)
     EXPECT_NEAR(platform.robot().getBase().pose.position.x, 0.0, 1e-10);
 }
 
+// -----------------------------------------------------------------------------
 TEST(ReceptionEscortSettings, RejectsInvalidRoutesAndLimits)
 {
     auto const config = robotik::require(robotik::ConfigNode::parse(R"(

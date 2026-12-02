@@ -51,23 +51,27 @@ class SidesLogic final: public robotik::ScenarioLogic
 {
 public:
 
+    // -----------------------------------------------------------------------------
     void act(robotik::RobotContext& p_context, robotik::Seconds) override
     {
         calls += "a";
         last_act = p_context.time;
     }
 
+    // -----------------------------------------------------------------------------
     void simulate(robotik::RoboticCell&, robotik::Seconds) override
     {
         calls += "s";
     }
 
+    // -----------------------------------------------------------------------------
     void observe(robotik::Mission const& p_mission, robotik::Seconds) override
     {
         calls += "o";
-        last_observe = p_mission.time();
+        last_observe = p_mission.cell().time();
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] robotik::Status
     status(robotik::RobotContext const& p_context) const override
     {
@@ -81,6 +85,7 @@ public:
     robotik::Seconds last_observe{ -1.0 };
 };
 
+// -----------------------------------------------------------------------------
 TEST(LogicSides, ActThenSimulateThenObserveAtTheSameTime)
 {
     robotik::EntityDesc arm;

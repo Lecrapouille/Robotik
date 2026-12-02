@@ -14,6 +14,7 @@
 #include <limits>
 #include <stdexcept>
 
+// -----------------------------------------------------------------------------
 /// The 6-axis arm and a free cube 1 m above the floor, rigid physics.
 static robotik::CellDesc fallingCube()
 {
@@ -34,6 +35,7 @@ static robotik::CellDesc fallingCube()
     return description;
 }
 
+// -----------------------------------------------------------------------------
 TEST(StepTime, AStepThatDoesNotMoveTheClockIsRefused)
 {
     auto opened = robotik::StandaloneMission::open(fallingCube());
@@ -46,14 +48,15 @@ TEST(StepTime, AStepThatDoesNotMoveTheClockIsRefused)
     EXPECT_THROW((void)mission.run(robotik::Seconds(1.0), robotik::Seconds(0.0)),
                  std::invalid_argument);
     EXPECT_THROW((void)mission.run(robotik::Seconds(-1.0)), std::invalid_argument);
-    EXPECT_EQ(mission.time(), robotik::Seconds(0.0));
+    EXPECT_EQ(mission.cell().time(), robotik::Seconds(0.0));
 }
 
+// -----------------------------------------------------------------------------
 TEST(StepTime, ThePhysicsCoversTheTimeOfTheStep)
 {
-    // 0.0025 s is not a multiple of the MuJoCo timestep (0.002 s): before,
-    // each call made one physics step, so the cube fell for 0.08 s while
-    // the clock said 0.1 s.
+    // The requested 0.0025 s is not a multiple of the normal MuJoCo step, 0.002
+    // s. Previously each call made only one physics step. The cube then fell
+    // for 0.08 s while the clock reported 0.1 s.
     double heights[2] = {};
     double const steps[2] = { 0.01, 0.0025 };
     for (int i = 0; i < 2; ++i)

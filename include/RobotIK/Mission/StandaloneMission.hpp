@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file StandaloneMission.hpp
-/// The shortest way to get a robot cell: one call, no world to create.
+/// Opens a mission and its robot work area in one call. The caller does not
+/// need to create the simulated world.
 ///
 /// A @ref robotik::Mission and its cell live in an ECS world (Compages) that the
 /// simulator shares with its rendering. A program that only wants robots,
@@ -28,14 +29,13 @@
 /// mission.run(raise, robotik::Seconds(10.0));
 /// @endcode
 ///
-/// This is the second layer of RobotIK: robots doing a job, next to
-/// @ref robotik::StandaloneRobot (one robot) and
-/// @ref robotik::StandaloneSimulation (a scenario file and its verdict). The
-/// three have the same shape: @c open returns a @c Result, the world is
-/// private and destroyed last, @c step makes time pass. The scenario logic
-/// is given in C++ and not owned: loading it from a plugin library is a
-/// matter of packages, so it is done one layer above, by
-/// @ref robotik::StandaloneSimulation::openPlugin.
+/// The three entry points serve different needs: @ref robotik::StandaloneRobot
+/// opens one robot; this class opens a job; @ref robotik::StandaloneSimulation
+/// opens a scenario and its checks. Each @c open returns a @c Result. Each
+/// object keeps its world alive until the other owned objects have been
+/// destroyed. This class uses caller-provided scenario logic without owning it.
+/// Use @ref robotik::StandaloneSimulation::openPlugin to load logic from a
+/// plugin.
 ///
 /// @par Contract
 /// - Promises: @c StandaloneMission::open returns a @c Result: a world that cannot be built

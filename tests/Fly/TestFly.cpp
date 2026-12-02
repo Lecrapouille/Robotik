@@ -23,6 +23,7 @@
 
 #include <filesystem>
 
+// -----------------------------------------------------------------------------
 /// Loads the obstacle-avoidance scenario of the fly.
 static FlyScenario flyScenario()
 {
@@ -33,6 +34,7 @@ static FlyScenario flyScenario()
     return FlyScenario::from(loaded.cell, loaded.mission);
 }
 
+// -----------------------------------------------------------------------------
 /// Runs one brain until the horizon and keeps the last snapshot.
 static robotik::StepResult flyToFood(FlyBrain::Kind p_kind, FlySnapshot& p_end)
 {
@@ -62,6 +64,7 @@ static robotik::StepResult flyToFood(FlyBrain::Kind p_kind, FlySnapshot& p_end)
     return result;
 }
 
+// -----------------------------------------------------------------------------
 TEST(FlyScenario, LoadsObstacleAvoidance)
 {
     FlyScenario const scenario = flyScenario();
@@ -71,6 +74,7 @@ TEST(FlyScenario, LoadsObstacleAvoidance)
     EXPECT_TRUE(std::filesystem::exists(scenario.robot_model));
 }
 
+// -----------------------------------------------------------------------------
 TEST(ShiuNetwork, SilentNetworkDoesNotSpike)
 {
     ShiuNetwork network;
@@ -83,6 +87,7 @@ TEST(ShiuNetwork, SilentNetworkDoesNotSpike)
     EXPECT_EQ(network.spikes(1), 0U);
 }
 
+// -----------------------------------------------------------------------------
 TEST(FlyBrain, ShiuTurnsAwayFromTheLeftEye)
 {
     FlyBrain brain(FlyBrain::Kind::Shiu, 1.0F);
@@ -99,6 +104,7 @@ TEST(FlyBrain, ShiuTurnsAwayFromTheLeftEye)
     EXPECT_GT(action.forward, 0.4F);
 }
 
+// -----------------------------------------------------------------------------
 TEST(FlyBrain, ReflexReachesTheFood)
 {
     FlySnapshot end;
@@ -108,6 +114,7 @@ TEST(FlyBrain, ReflexReachesTheFood)
         << " yaw=" << end.plant.yaw << " steps=" << end.steps;
 }
 
+// -----------------------------------------------------------------------------
 TEST(FlyBrain, ShiuReachesTheFood)
 {
     FlySnapshot end;
@@ -117,6 +124,7 @@ TEST(FlyBrain, ShiuReachesTheFood)
         << " yaw=" << end.plant.yaw << " steps=" << end.steps;
 }
 
+// -----------------------------------------------------------------------------
 TEST(FlyEnvironment, SameSeedSameArrival)
 {
     FlySnapshot first;
@@ -129,6 +137,7 @@ TEST(FlyEnvironment, SameSeedSameArrival)
     EXPECT_EQ(first.reached, second.reached);
 }
 
+// -----------------------------------------------------------------------------
 TEST(FlyTrace, RoundTrip)
 {
     FlyTrace trace;
@@ -149,6 +158,7 @@ TEST(FlyTrace, RoundTrip)
     EXPECT_NEAR(loaded.observations[0].visual_center, 0.2F, 1.0e-5F);
 }
 
+// -----------------------------------------------------------------------------
 TEST(FlyLogic, ReachesTheFoodAsARegularPlugin)
 {
     robotik::Scenario const scenario = robotik::loadScenario(

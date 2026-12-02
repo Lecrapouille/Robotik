@@ -87,7 +87,8 @@ TEST(StandaloneRobot, LinkOfAnotherRobotIsAMistakeInTheCode)
     ASSERT_TRUE(left) << left.error();
     ASSERT_TRUE(right) << right.error();
 
-    // Same URDF, same frame index: still refused, it is not its link.
+    // The same model file and frame number still refer to different robots.
+    // Reject a handle owned by the other robot.
     robotik::LinkRef const wrist = left.value().robot().requireLink("link6");
     EXPECT_THROW((void)right.value().robot().getWorldPose(wrist),
                  std::logic_error);
@@ -141,9 +142,10 @@ TEST(StandaloneRobot, SkillsReadTheEstimatedBaseSensorsTheTrueOne)
 TEST(StandaloneRobot, AToolIsMountedTheSameWayInEveryPart)
 {
     using namespace robotik::literals;
-    // The kinematics, the drawn world and MuJoCo mount the gripper through
-    // the same ToolMount: its finger joints join the robot, its tcp is the
-    // work frame, and the physics steps with it.
+    // Use the same ToolMount to attach the gripper in geometry calculations,
+    // the view and MuJoCo. Its finger joints become robot joints. Its tcp
+    // becomes the working reference frame. The physics includes the gripper at
+    // each step.
     auto arm = robotik::StandaloneRobot::open(
         "robotik.robots.robot_6axis",
         { .tool = { .urdf = assetFile("robotik.tools.gripper") } });

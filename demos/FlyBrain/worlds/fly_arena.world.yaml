@@ -1,7 +1,7 @@
-# A fly in a 10 m arena (the x100 model: about 28 cm, 1 kg; the real fly is
-# a hundred times smaller), two blocks to skirt and food to reach. The
-# brain sees three synthetic eye rays; the two cameras only show the view
-# from the eyes. Z-up, metres, radians.
+# A fly moves through a 10 m arena towards food, avoiding two blocks. The
+# displayed x100 model is about 28 cm long and weighs 1 kg; a real fly is 100
+# times smaller. The controller reads three simulated eye rays. The two
+# cameras are display views only. Coordinates use Z up, metres and radians.
 world:
   id: fly_arena
   entities:

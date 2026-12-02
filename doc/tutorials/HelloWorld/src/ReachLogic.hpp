@@ -10,6 +10,7 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Mission/ScenarioLogic.hpp"
 
+#include <optional>
 #include <vector>
 
 // ****************************************************************************
@@ -31,7 +32,7 @@ public:
     [[nodiscard]] robotik::Status
     status(robotik::RobotContext const& p_context) const override;
 
-    [[nodiscard]] double error() const
+    [[nodiscard]] robotik::Length error() const
     {
         return m_error;
     }
@@ -39,6 +40,6 @@ public:
 private:
 
     robotik::Pose m_target{};
-    std::vector<double> m_solution;
-    double m_error = 1.0;
+    std::optional<std::vector<double>> m_solution;
+    robotik::Length m_error{ 1.0 };
 };

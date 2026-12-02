@@ -9,6 +9,7 @@
 
 #include <algorithm>
 
+// -----------------------------------------------------------------------------
 /// A sample of the numeric arc calculation, returned with its units.
 static Track::Point point(double p_x, double p_y, double p_heading, double p_s)
 {
@@ -18,6 +19,7 @@ static Track::Point point(double p_x, double p_y, double p_heading, double p_s)
              robotik::Length(p_s) };
 }
 
+// -----------------------------------------------------------------------------
 Track::Point Track::at(robotik::Length p_s) const
 {
     double const period = getPerimeter().value();
@@ -56,6 +58,7 @@ Track::Point Track::at(robotik::Length p_s) const
                  s);
 }
 
+// -----------------------------------------------------------------------------
 Track::Point Track::closest(robotik::Length p_x_value,
                             robotik::Length p_y_value) const
 {

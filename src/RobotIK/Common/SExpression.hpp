@@ -8,11 +8,9 @@
 /// @file SExpression.hpp
 /// Reads the Lisp notation of RobotIK conditions, the one of PDDL.
 ///
-/// A scenario writes conditions such as
-/// @c (< (distance robot.tcp red_cube) 0.05). PDDL domains use the same
-/// notation, so a reader learns one way to write a fact. The notation has
-/// three kinds of word only (a name or number, a quoted text, a list in
-/// parentheses), so the reader is small and its errors point to a column.
+/// A condition such as @c (< (distance robot.tcp red_cube) 0.05) uses the same
+/// notation as a PDDL file. A value is a name or number, quoted text, or a list
+/// inside parentheses. The reader reports the column of a syntax error.
 ///
 /// How: @ref robotik::parseSExpression turns the text into a tree of
 /// @ref robotik::SExpression; it does not know what the words mean. The

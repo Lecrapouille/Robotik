@@ -46,6 +46,7 @@ world:
       actor: { height: 1.2, walk_speed: 0.9 }
 )";
 
+// -----------------------------------------------------------------------------
 /// A scenario with this story and these assertions, read as a file would be.
 static robotik::Result<robotik::Scenario>
 scenarioWith(std::string const& p_body)
@@ -58,6 +59,7 @@ scenarioWith(std::string const& p_body)
     return robotik::readScenario(source, testAssets());
 }
 
+// -----------------------------------------------------------------------------
 /// The message of a scenario read without error but refused when its
 /// mission is built (with @p_logic, if any); empty when it is built.
 static std::string buildError(std::string const& p_body,
@@ -76,6 +78,7 @@ static std::string buildError(std::string const& p_body,
     return {};
 }
 
+// -----------------------------------------------------------------------------
 /// Steps until the run ends or @p_limit.
 static void runFor(robotik::Simulation& p_simulation, double p_limit)
 {
@@ -87,6 +90,7 @@ static void runFor(robotik::Simulation& p_simulation, double p_limit)
     p_simulation.conclude();
 }
 
+// -----------------------------------------------------------------------------
 /// The log of the story, one line each, for a failed expectation.
 static std::string logOf(robotik::Simulation const& p_simulation)
 {
@@ -98,6 +102,7 @@ static std::string logOf(robotik::Simulation const& p_simulation)
     return text;
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, ReadsEveryActionKeyword)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
@@ -177,6 +182,7 @@ TEST(Story, ReadsEveryActionKeyword)
     EXPECT_DOUBLE_EQ(event.actions[19].branches[0].weight, 2.0);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, LoadErrorsNameTheEventAndTheAction)
 {
     auto error = [](std::string const& p_story)
@@ -268,6 +274,7 @@ TEST(Story, LoadErrorsNameTheEventAndTheAction)
     EXPECT_THROW(robotik::Simulation(world, typo), std::invalid_argument);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, AnActorWalksToAPlaceTurnsAndSpeaks)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
@@ -305,6 +312,7 @@ TEST(Story, AnActorWalksToAPlaceTurnsAndSpeaks)
     EXPECT_EQ(simulation.mission().story()->utterances()[0].to, "robot");
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, TheTruthMockPutsTheShownActorsInTheBeliefs)
 {
     auto read = scenarioWith(R"(
@@ -345,12 +353,13 @@ TEST(Story, TheTruthMockPutsTheShownActorsInTheBeliefs)
     ASSERT_NE(child, nullptr);
     EXPECT_LT(child->seen.value(), 0.05);
     EXPECT_GT(visitor->seen.value(), 1.9);
-    auto const error = simulation.mission().evaluate("(belief_error visitor)");
+    auto const error = simulation.evaluate("(belief_error visitor)");
     EXPECT_TRUE(error.known) << error.detail;
     EXPECT_LT(error.value, 0.05); // one step late: 1.2 m/s x 0.01 s
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, EventsChainRepeatAndCancel)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
@@ -396,6 +405,7 @@ TEST(Story, EventsChainRepeatAndCancel)
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, AnActorPlaysOneEventAtATime)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
@@ -432,6 +442,7 @@ TEST(Story, AnActorPlaysOneEventAtATime)
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, StopWhenAndTimeoutEndAnEvent)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
@@ -463,6 +474,7 @@ TEST(Story, StopWhenAndTimeoutEndAnEvent)
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, InstantActionsChangeTheWorldAtOnce)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
@@ -489,19 +501,20 @@ TEST(Story, InstantActionsChangeTheWorldAtOnce)
     EXPECT_NEAR(cell.requirePose("visitor").position.y, 2.0, 1e-5);
     EXPECT_NEAR(cell.requirePose("visitor.head").position.z, 0.93 * 1.8, 1e-5);
     EXPECT_DOUBLE_EQ(
-        simulation.mission().requireQuery("(expression visitor smile)").value(),
+        query(simulation, "(expression visitor smile)").value(),
         0.8);
     EXPECT_DOUBLE_EQ(
-        simulation.mission().requireQuery("(story_var checked_in)").value(),
+        query(simulation, "(story_var checked_in)").value(),
         1.0);
     EXPECT_DOUBLE_EQ(
-        simulation.mission().requireQuery("(shown visitor)").value(), 0.0);
+        query(simulation, "(shown visitor)").value(), 0.0);
     EXPECT_DOUBLE_EQ(
-        simulation.mission().requireQuery("(event_running instant)").value(),
+        query(simulation, "(event_running instant)").value(),
         1.0)
         << "play lasts 1 s";
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, TheSameSeedGivesTheSameStory)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
@@ -538,6 +551,7 @@ TEST(Story, TheSameSeedGivesTheSameStory)
     EXPECT_TRUE(differs) << "another seed draws another time or branch";
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, AnEventAddedDoesNotChangeTheDrawsOfTheOthers)
 {
     // The time drawn by 'drawn' is read from the log; 'extra' draws too, and
@@ -579,6 +593,7 @@ class RingLogic final: public robotik::ScenarioLogic
 {
 public:
 
+    // -----------------------------------------------------------------------------
     void setup(robotik::Mission& p_mission,
                robotik::SceneView* /*p_view*/) override
     {
@@ -608,13 +623,13 @@ public:
               } });
         EXPECT_THROW(p_mission.addStoryAction(
                          { .keyword = "ring",
-                           .play = [](auto const&)
+                           .play = [](auto const&) noexcept
                            { return robotik::StoryOutcome::Done; } }),
                      std::invalid_argument)
             << "a keyword is added once";
         EXPECT_THROW(p_mission.addStoryAction(
                          { .keyword = "walk_to",
-                           .play = [](auto const&)
+                           .play = [](auto const&) noexcept
                            { return robotik::StoryOutcome::Done; } }),
                      std::invalid_argument)
             << "a built-in keyword stays built in";
@@ -625,6 +640,7 @@ public:
     std::string actor;
 };
 
+// -----------------------------------------------------------------------------
 TEST(Story, AScenarioLogicAddsAnAction)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
@@ -683,6 +699,7 @@ class AnswerLogic final: public robotik::ScenarioLogic
 {
 public:
 
+    // -----------------------------------------------------------------------------
     void act(robotik::RobotContext& p_context,
              robotik::Seconds /*p_dt*/) override
     {
@@ -706,6 +723,7 @@ public:
     bool heard_far = false;
 };
 
+// -----------------------------------------------------------------------------
 TEST(Story, TheRobotHearsAndAnswersThroughItsDevices)
 {
     robotik::ScenarioSource source;
@@ -776,6 +794,7 @@ world:
     EXPECT_TRUE(ear->hasHeard("visitor", "thanks"));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, AFollowerWalksBesideItsTarget)
 {
     // The visitor walks toward the robot (heading -x); the child keeps to
@@ -819,6 +838,7 @@ TEST(Story, AFollowerWalksBesideItsTarget)
         << bad.error();
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, AnActorWalksAndTalksAtTheSameTime)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
@@ -856,6 +876,7 @@ TEST(Story, AnActorWalksAndTalksAtTheSameTime)
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, ParallelBranchesDoNotShareAChannel)
 {
     auto error = [](std::string const& p_story)
@@ -898,6 +919,7 @@ TEST(Story, ParallelBranchesDoNotShareAChannel)
         << "a branch that voices needs the actor";
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, ABehaviorIsWrittenOnceAndCalledByEvents)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
@@ -956,6 +978,7 @@ TEST(Story, ABehaviorIsWrittenOnceAndCalledByEvents)
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, ACallThatDoesNotFitIsALoadError)
 {
     auto error = [](std::string const& p_actions)
@@ -1001,6 +1024,7 @@ TEST(Story, ACallThatDoesNotFitIsALoadError)
         << inside.error();
 }
 
+// -----------------------------------------------------------------------------
 /// A package folder with this story file and this scenario, read from disk.
 static robotik::Result<robotik::Scenario>
 withImport(std::string const& p_shared, std::string const& p_story)
@@ -1018,6 +1042,7 @@ withImport(std::string const& p_shared, std::string const& p_story)
     return robotik::readScenario(source, testAssets());
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, AStoryImportsPlacesAndBehaviorsFromAFile)
 {
     char const* const shared = R"(
@@ -1065,6 +1090,7 @@ story:
         << role.error();
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, ARaceEndsWithItsFirstBranch)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
@@ -1140,11 +1166,13 @@ class PointWorld final: public robotik::StoryWorld
 {
 public:
 
+    // -----------------------------------------------------------------------------
     robotik::Seconds getTime() const override
     {
         return time;
     }
 
+    // -----------------------------------------------------------------------------
     robotik::Metrics getMetrics() const override
     {
         robotik::Metrics metrics;
@@ -1152,6 +1180,7 @@ public:
         return metrics;
     }
 
+    // -----------------------------------------------------------------------------
     robotik::Pose requirePose(std::string_view p_id) const override
     {
         auto const found = poses.find(p_id);
@@ -1163,6 +1192,7 @@ public:
         return found->second;
     }
 
+    // -----------------------------------------------------------------------------
     void placeActor(std::string_view p_id,
                     robotik::Vector3 const& p_at,
                     robotik::Radians p_heading) override
@@ -1173,6 +1203,7 @@ public:
                                p_heading, robotik::Vector3(0.0, 0.0, 1.0)) };
     }
 
+    // -----------------------------------------------------------------------------
     void showSpeech(std::string_view p_id,
                     std::string const& p_text,
                     robotik::Length /*p_above*/) override
@@ -1188,6 +1219,7 @@ public:
     std::vector<std::string> speeches;
 };
 
+// -----------------------------------------------------------------------------
 TEST(Story, PlaysOnAWorldWithoutMission)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
@@ -1246,6 +1278,7 @@ TEST(Story, PlaysOnAWorldWithoutMission)
     EXPECT_DOUBLE_EQ(world.requirePose("child").position.x, 6.0);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Story, APlaceFollowsItsEntity)
 {
     robotik::Scenario const scenario = scenarioWith(R"(

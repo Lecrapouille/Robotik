@@ -41,7 +41,7 @@ TEST(SimulationEvents, ToldWhenSkillsEndAndAssertionsChange)
     int ends = 0;
     robotik::Simulation::Outcome outcome = robotik::Simulation::Outcome::Running;
     simulation.ended.connect(
-        [&](robotik::Simulation::Outcome p_outcome)
+        [&](robotik::Simulation::Outcome p_outcome) noexcept
         {
             ++ends;
             outcome = p_outcome;

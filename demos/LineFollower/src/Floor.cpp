@@ -24,6 +24,7 @@ extern "C"
 #define SKY_G 170
 #define SKY_B 200
 
+// -----------------------------------------------------------------------------
 FloorMap::FloorMap(Track const& p_track,
                    std::vector<FloorTag> p_tags,
                    robotik::Length p_tag_size,
@@ -120,6 +121,7 @@ FloorMap::FloorMap(Track const& p_track,
     tag36h11_destroy(family);
 }
 
+// -----------------------------------------------------------------------------
 void FloorMap::sample(robotik::Length p_x,
                       robotik::Length p_y,
                       std::uint8_t* p_rgb) const
@@ -153,6 +155,7 @@ void FloorMap::sample(robotik::Length p_x,
     }
 }
 
+// -----------------------------------------------------------------------------
 bool FloorCamera::capture(robotik::Camera const& p_camera,
                           robotik::CameraFrame& p_frame)
 {

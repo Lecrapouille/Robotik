@@ -12,11 +12,12 @@
 // The equations are those of model.py in
 // github.com/philshiu/Drosophila_brain_model:
 //
-//   dv/dt = (v_rest - v + g) / t_membrane
-//   dg/dt = -g / tau
-//   a spike resets v to v_reset and g to 0
-//   a synapse adds (count * w_syn) to g after t_delay
-//   a Poisson input adds (w_syn * f_poi) to v
+// The neuron stores a signal level v and an input effect g. Both change with
+// time:
+// dv/dt = (v_rest - v + g) / t_membrane
+// dg/dt = -g / tau
+// A spike resets v to v_reset and g to zero. A connection adds count * w_syn to
+// g after t_delay. A random Poisson input adds w_syn * f_poi to v.
 //
 // Weights are the column "Excitatory x Connectivity": positive excitatory,
 // negative inhibitory. Neuron order is the row order of Completeness_*.csv.

@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Space.hpp
-/// Layout of an observation or an action vector: what each float is.
+/// Describes the meaning, unit and limits of each number in a list of
+/// measurements or commands.
 ///
 /// @code
 /// robotik::Space observation;

@@ -59,9 +59,9 @@ static_assert(
 static_assert(!CONST_RESULT<decltype(std::declval<robotik::RobotRuntime&>()
                                          .getKinematics())>);
 
-// What is measured or decided outside the program is written by the
-// session only: a skill cannot fake a joint reading, a vacuum, a fault, a new
-// device or another id.
+// Only the runtime writes sensor readings and device state. A skill cannot
+// change a measured joint position, vacuum state, fault, device list or robot
+// id.
 template <typename R>
 concept WritesMeasures =
     requires(R& p_robot) { p_robot.getJoints().measure(0, 0.0, 0.0); } ||
@@ -88,6 +88,7 @@ template <typename C>
 concept CupWritesVacuum = requires(C& p_cup) { p_cup.measureHolding(true); };
 static_assert(!CupWritesVacuum<robotik::VacuumGripper>);
 
+// -----------------------------------------------------------------------------
 TEST(ConstAccess, ConstObjectsGiveConstParts)
 {
     SUCCEED() << "checked by the static_asserts of this file";
