@@ -15,6 +15,9 @@ robotik-core.PUBLIC_INCLUDES := .. ../../include
 robotik-core.DEPENDS := Compages-World blackthorn pugixml kairos $(if $(filter forge,$(TARGETS)),forge)
 robotik-core.CXXFLAGS := -Wno-switch-enum -Wno-old-style-cast -Wno-sign-conversion \
     -Wno-duplicated-branches -Wno-useless-cast -Wno-ctor-dtor-privacy -Wno-float-equal
+# GCC 11 crashes (internal compiler error) on the Eigen headers of Pinocchio
+# with -Wmismatched-tags.
+robotik-core.CXXFLAGS += $(if $(call gcc-ge,12),,-Wno-mismatched-tags)
 ifneq ($(TARGET_OS),Emscripten)
     robotik-core.LIBS := -ldl
     ifeq ($(filter forge,$(TARGETS)),)
