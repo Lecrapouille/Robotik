@@ -588,8 +588,6 @@ private:
     [[nodiscard]] TreeClock treeClock() const;
     /// The queries of the mission: skills and beliefs.
     [[nodiscard]] std::vector<ConditionQuery> missionQueries() const;
-    /// Adds the queries of the story: event_done, said, at...
-    void storyQueries(std::vector<ConditionQuery>& p_queries) const;
 
     /// The robots, the objects, the physics and the truth.
     RoboticCell m_cell;

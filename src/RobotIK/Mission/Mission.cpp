@@ -13,7 +13,10 @@
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 #include "RobotIK/Common/SExpression.hpp"
 #include "RobotIK/Mission/Story/Story.hpp"
+#include "RobotIK/Mission/Story/StoryQueries.hpp"
+#include "RobotIK/Mission/Story/StoryWorld.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/SceneView.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 #include <algorithm>
@@ -35,6 +38,90 @@
 
 namespace robotik
 {
+
+// ****************************************************************************
+/// The world of the story of a mission: the actors are entities of its cell,
+/// drawn by its view when it has one.
+// ****************************************************************************
+class MissionStoryWorld final: public StoryWorld
+{
+public:
+
+    MissionStoryWorld(Mission& p_mission, SceneView* p_view)
+        : m_mission(p_mission), m_view(p_view)
+    {
+    }
+
+    [[nodiscard]] Seconds getTime() const override
+    {
+        return m_mission.time();
+    }
+
+    [[nodiscard]] Metrics getMetrics() const override
+    {
+        return m_mission.metrics();
+    }
+
+    [[nodiscard]] Pose requirePose(std::string_view p_id) const override
+    {
+        return m_mission.cell().requirePose(p_id);
+    }
+
+    void placeActor(std::string_view p_id, Vector3 const& p_at, Radians p_heading) override
+    {
+        // The actors hang from the Z-up frame of the world: their local pose
+        // is the world one.
+        m_mission.cell()
+            .entity(p_id)
+            .position(static_cast<float>(p_at.x),
+                      static_cast<float>(p_at.y),
+                      static_cast<float>(p_at.z))
+            .rotation(compages::Quatf::fromAngleAxis(p_heading,
+                                                     compages::Vector3f(0.0F, 0.0F, 1.0F)));
+    }
+
+    void animateActor(std::string_view p_id,
+                      std::string const& p_clip,
+                      Seconds p_fade,
+                      bool p_loop,
+                      LinearVelocity p_ground_speed) override
+    {
+        if (m_view != nullptr)
+        {
+            m_view->animate(m_mission.cell().entity(p_id), p_clip, p_fade, p_loop,
+                            p_ground_speed.value());
+        }
+    }
+
+    void showSpeech(std::string_view p_id, std::string const& p_text, Length p_above) override
+    {
+        if (m_view != nullptr)
+        {
+            m_view->say(m_mission.cell().entity(p_id), p_text, p_above.value());
+        }
+    }
+
+    void setExpression(std::string_view p_id, std::string const& p_name, double p_weight) override
+    {
+        if (m_view != nullptr)
+        {
+            m_view->expression(m_mission.cell().entity(p_id), p_name, p_weight);
+        }
+    }
+
+    void setShown(std::string_view p_id, bool p_shown) override
+    {
+        if (m_view != nullptr)
+        {
+            m_view->shown(m_mission.cell().entity(p_id), p_shown);
+        }
+    }
+
+private:
+
+    Mission& m_mission;
+    SceneView* m_view;
+};
 
 /// The world, once the mission is checked against it: a story that names
 /// what the world does not have stops the build before any robot.
@@ -210,7 +297,8 @@ void Mission::reset(Seed p_seed)
     }
     if (m_story)
     {
-        m_story->reset(*this, m_view, p_seed);
+        MissionStoryWorld world(*this, m_view);
+        m_story->reset(world, p_seed);
     }
     m_heard = 0U;
 
@@ -282,7 +370,8 @@ void Mission::step(Seconds p_dt)
     speak();
     if (m_story)
     {
-        m_story->step(*this, m_view, p_dt);
+        MissionStoryWorld world(*this, m_view);
+        m_story->step(world, p_dt);
     }
     hear();
     if (m_logic != nullptr)
@@ -372,7 +461,7 @@ void Mission::speak()
                 if (m_story)
                 {
                     m_story->addUtterance(
-                        *this, Utterance{ sentence.time,
+                        Utterance{ sentence.time,
                                           runtime->robot().getId(),
                                           std::move(sentence.id),
                                           std::move(sentence.text),
@@ -694,7 +783,12 @@ std::vector<ConditionQuery> Mission::missionQueries() const
               }
               return norm(beliefFrame() * belief->position - truth.position);
           } });
-    storyQueries(queries);
+    std::vector<ConditionQuery> const story_queries = storyQueries(
+        m_spec.story,
+        m_cell.getDesc(),
+        [this] { return static_cast<Story const*>(m_story.get()); },
+        [this](std::string_view p_id) { return m_cell.requirePose(p_id); });
+    queries.insert(queries.end(), story_queries.begin(), story_queries.end());
     return queries;
 }
 
@@ -1031,180 +1125,5 @@ std::optional<double> Mission::requireQuery(std::string_view p_term) const
         return std::nullopt;
     }
     return result.value;
-}
-void Mission::storyQueries(std::vector<ConditionQuery>& p_queries) const
-{
-    using Arguments = std::vector<std::string>;
-    auto boolean = [](bool p_value) { return p_value ? 1.0 : 0.0; };
-    StorySpec const* story = &m_spec.story;
-    // The arguments are checked on the description: the conditions of the
-    // story itself are compiled before the story exists, and read 0 then.
-    auto event = [story](std::string const& p_id)
-    {
-        if (std::ranges::none_of(story->events,
-                                 [&](StoryEvent const& p_event)
-                                 { return p_event.id == p_id; }))
-        {
-            throw std::invalid_argument("the story has no event '" + p_id +
-                                        "'");
-        }
-    };
-    auto actor = [this](std::string const& p_id)
-    {
-        EntityDesc const* spec = findEntity(m_cell.getDesc(), p_id);
-        if (spec == nullptr || spec->type != EntityDesc::Type::Actor)
-        {
-            throw std::invalid_argument("'" + p_id +
-                                        "' is no actor of the world");
-        }
-    };
-    auto eventQuery = [this, event](char const* p_name, auto p_answer)
-    {
-        return ConditionQuery{
-            p_name,
-            1U,
-            1U,
-            [this, event, p_answer](
-                Arguments const& p_args) -> std::optional<double>
-            {
-                event(p_args[0]);
-                return m_story ? p_answer(*m_story, p_args[0]) : 0.0;
-            }
-        };
-    };
-    p_queries.push_back(
-        eventQuery("event_started",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   { return boolean(p_story.requireStarts(p_id) > 0U); }));
-    p_queries.push_back(
-        eventQuery("event_running",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   {
-                       EventPhase const phase = p_story.requirePhase(p_id);
-                       return boolean(phase == EventPhase::Running ||
-                                      phase == EventPhase::Delaying);
-                   }));
-    p_queries.push_back(
-        eventQuery("event_done",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   { return boolean(p_story.requireCompletions(p_id) > 0U); }));
-    p_queries.push_back(
-        eventQuery("event_failed",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   { return boolean(p_story.requireFailures(p_id) > 0U); }));
-    p_queries.push_back(
-        eventQuery("event_cancelled",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   { return boolean(p_story.requireCancellations(p_id) > 0U); }));
-    p_queries.push_back(eventQuery(
-        "event_count",
-        [](Story const& p_story, std::string const& p_id)
-        { return static_cast<double>(p_story.requireCompletions(p_id)); }));
-    p_queries.push_back(
-        { "story_var",
-          1U,
-          1U,
-          [this, story](Arguments const& p_args) -> std::optional<double>
-          {
-              auto const found = story->variables.find(p_args[0]);
-              if (found == story->variables.end())
-              {
-                  throw std::invalid_argument("the story has no variable '" +
-                                              p_args[0] + "'");
-              }
-              return m_story ? m_story->requireVariable(p_args[0])
-                             : found->second;
-          } });
-    p_queries.push_back(
-        { "said",
-          2U,
-          2U,
-          [this, boolean](Arguments const& p_args) -> std::optional<double>
-          {
-              static_cast<void>(m_cell.requirePose(p_args[0]));
-              return boolean(m_story && m_story->said(p_args[0], p_args[1]));
-          } });
-    auto actorQuery = [this, actor](char const* p_name, auto p_answer)
-    {
-        return ConditionQuery{
-            p_name,
-            1U,
-            1U,
-            [this, actor, p_answer](
-                Arguments const& p_args) -> std::optional<double>
-            {
-                actor(p_args[0]);
-                return m_story ? p_answer(*m_story, p_args[0]) : 0.0;
-            }
-        };
-    };
-    p_queries.push_back(
-        actorQuery("speaking",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   { return boolean(p_story.requireSpeaking(p_id)); }));
-    p_queries.push_back(
-        actorQuery("shown",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   { return boolean(p_story.requireShown(p_id)); }));
-    p_queries.push_back(
-        actorQuery("actor_speed",
-                   [](Story const& p_story, std::string const& p_id)
-                   { return p_story.requireSpeed(p_id); }));
-    p_queries.push_back(
-        { "expression",
-          2U,
-          2U,
-          [this, actor](Arguments const& p_args) -> std::optional<double>
-          {
-              actor(p_args[0]);
-              return m_story ? m_story->expression(p_args[0], p_args[1]) : 0.0;
-          } });
-    // Where a target of the story is: a place, an entity, entity.frame.
-    auto point = [this, story](std::string const& p_target)
-    {
-        if (auto const place = story->places.find(p_target);
-            place != story->places.end())
-        {
-            return place->second;
-        }
-        return m_cell.requirePose(p_target).position;
-    };
-    p_queries.push_back(
-        { "at",
-          2U,
-          3U,
-          [this, point, boolean](
-              Arguments const& p_args) -> std::optional<double>
-          {
-              Vector3 const a = m_cell.requirePose(p_args[0]).position;
-              Vector3 const b = point(p_args[1]);
-              double tolerance = 0.5;
-              if (p_args.size() == 3U)
-              {
-                  try
-                  {
-                      tolerance = std::stod(p_args[2]);
-                  }
-                  catch (std::exception const&)
-                  {
-                      throw std::invalid_argument("(at a b tolerance): '" +
-                                                  p_args[2] + "' is no number");
-                  }
-              }
-              return boolean(std::hypot(b.x - a.x, b.y - a.y) <= tolerance);
-          } });
-    p_queries.push_back(
-        { "heading_error",
-          2U,
-          2U,
-          [this, point](Arguments const& p_args) -> std::optional<double>
-          {
-              Pose const a = m_cell.requirePose(p_args[0]);
-              Vector3 const b = point(p_args[1]);
-              double const toward =
-                  std::atan2(b.y - a.position.y, b.x - a.position.x);
-              return std::abs(std::remainder(toward - yaw(a.rotation).value(),
-                                             2.0 * 3.14159265358979323846));
-          } });
 }
 } // namespace robotik
