@@ -51,7 +51,7 @@ $(foreach p,$(PLUGINS),$(if $(call plugin-dir,$p),,$(error plugin $p is not in P
 # A plugin is its <Name>.mk, and its app/app.mk when it has a program of its
 # own.
 SUBMAKEFILES := external/external.mk src/RobotIK/robotik.mk src/Simulator/simulator.mk \
-    src/Headless/headless.mk demos/plugin.mk \
+    src/Headless/headless.mk src/StoryPlayer/story_player.mk demos/plugin.mk \
     $(foreach p,$(PLUGINS),$(call plugin-dir,$p)$p.mk $(wildcard $(call plugin-dir,$p)app/app.mk)) \
     tests/tests.mk
 
@@ -89,6 +89,12 @@ check-layers:
 .PHONY: check-links
 check-links:
 	@python3 tests/scripts/check_links.py .
+
+#? Play the Reception story with the Python client of RobotIK-Story.
+.PHONY: check-story-client
+check-story-client: RobotIK-Story robotik_reception
+	@python3 tests/scripts/check_story_client.py $(BUILD)/bin/RobotIK-Story \
+	    $(BUILD)/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml
 
 ###############################################################################
 # Checks of the memory.

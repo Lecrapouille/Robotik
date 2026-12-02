@@ -122,6 +122,13 @@ static Result<void> validateStory(CellDesc const& p_cell, MissionSpec const& p_m
 {
     StorySpec const& story = p_mission.story;
     CellDesc const& world = p_cell;
+    for (auto const& [name, place] : story.places)
+    {
+        if (!place.of.empty() && findEntity(world, place.of) == nullptr)
+        {
+            return failure("story, place '" + name + "': 'of: " + place.of + "' is no entity of the world");
+        }
+    }
     std::map<std::string, int, std::less<>> ids;
     for (StoryEvent const& event : story.events)
     {

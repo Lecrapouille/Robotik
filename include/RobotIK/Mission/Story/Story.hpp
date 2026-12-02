@@ -10,7 +10,9 @@
 /// vehicles) as the events of the @c story: section say, in simulated time.
 ///
 /// The @ref Mission owns one and steps it with the world, before the
-/// scenario logic: the actors are part of what the world does by itself,
+/// scenario logic; another program plays one on its own @ref StoryWorld
+/// (a bridge to another simulator). The actors are part of what the world
+/// does by itself,
 /// like the @c simulate side of a scenario logic. No skill commands an
 /// actor, and an actor never commands a robot. Conditions read the state
 /// of the story with the queries @c (event_done e), @c (said who id),
@@ -18,9 +20,10 @@
 ///
 /// @par Contract
 /// - Promises: the same seed gives the same story, step for step; it runs
-///   headless (without a view, the actors are points that move).
+///   headless (without a view, the actors are points that move); it reads
+///   and moves the world only through its @ref StoryWorld.
 /// - Expects: built after the scenario logic added its queries and metrics;
-///   reset after the cell placed the actors.
+///   reset after the world placed the actors.
 /// - Errors: a condition that does not compile, or a keyword no scenario
 ///   logic added, throws @c std::invalid_argument at construction (the cell
 ///   turns it into a load error); a timeout fails the event, not the run.
@@ -31,6 +34,7 @@
 #include "RobotIK/Common/Condition.hpp"
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Mission/Story/StorySpec.hpp"
+#include "RobotIK/Mission/Story/StoryWorld.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -44,9 +48,6 @@
 namespace robotik
 {
 
-class Mission;
-class RoboticCell;
-class SceneView;
 struct CellDesc;
 
 // ****************************************************************************
@@ -84,9 +85,10 @@ enum class StoryOutcome : std::uint8_t
 ///     } });
 /// @endcode
 ///
-/// Guarantees: @ref play sees the cell as the @c simulate side of a scenario
-/// logic does (the truth, the entities, the physics): what the world does by
-/// itself, never a skill nor a belief. Limits: the keyword cannot be one of
+/// Guarantees: @ref play sees the world of the story (@ref StoryWorld): what
+/// the world does by itself, never a skill nor a belief. An action that
+/// needs more of a @ref Mission (its cell, its physics) keeps it from
+/// @ref ScenarioLogic::setup. Limits: the keyword cannot be one of
 /// @ref STORY_KEYWORDS; no @c timeout key is read for it (compare
 /// @ref Step::elapsed); the action keeps no state of its own between runs
 /// but @ref Step::first and @ref Step::elapsed.
@@ -98,8 +100,8 @@ struct CustomStoryAction
     // ------------------------------------------------------------------------
     struct Step
     {
-        /// The world: truth, entities, physics.
-        RoboticCell& cell;
+        /// The world of the story: time, poses, actors.
+        StoryWorld& world;
         /// What the file wrote under the keyword.
         ConfigNode const& options;
         /// The actor of the event; empty for an event of the world.
@@ -163,8 +165,8 @@ enum class EventPhase : std::uint8_t
 /// gait and tells the view which clip to play.
 ///
 /// @code
-/// // Mission::step, after the physics:
-/// m_story->step(*this, p_dt);
+/// // Mission::step, after the physics, with the world of the mission:
+/// m_story->step(world, p_dt);
 /// // a test:
 /// EXPECT_EQ(cell.requireQuery("event_done", { "arrive" }), 1.0);
 /// @endcode
@@ -180,7 +182,7 @@ public:
     // ------------------------------------------------------------------------
     /// Compiles the conditions of the story.
     /// @param p_spec The story; kept by reference (the cell owns it).
-    /// @param p_world The world, for the actors.
+    /// @param p_desc The description of the world, for the actors.
     /// @param p_compile Compiles a condition with the vocabulary of the cell.
     /// @param p_custom The actions the scenario logic added; kept by
     ///   reference (the mission owns them).
@@ -188,35 +190,34 @@ public:
     ///   of an unknown keyword, or of options @c check refused.
     // ------------------------------------------------------------------------
     Story(StorySpec const& p_spec,
-          CellDesc const& p_world,
+          CellDesc const& p_desc,
           std::function<Result<Condition>(std::string_view)> const& p_compile,
           std::vector<CustomStoryAction> const& p_custom);
 
     // ------------------------------------------------------------------------
     /// Back to the start: events waiting, variables at their first value,
-    /// no sentence said. The actors are where the cell placed them.
-    /// @param p_cell The cell, already reset.
-    /// @param p_view What draws the actors, or null.
+    /// no sentence said. The actors are where the world placed them.
+    /// @param p_world The world, already reset.
     /// @param p_seed Seed of the drawn times and branches.
     // ------------------------------------------------------------------------
-    void reset(Mission& p_cell, SceneView* p_view, Seed p_seed);
+    void reset(StoryWorld& p_world, Seed p_seed);
 
     // ------------------------------------------------------------------------
     /// Plays one step of every event and moves the actors.
-    /// @param p_cell The cell: poses of the targets, conditions.
-    /// @param p_view What draws the actors, or null (headless).
-    /// @param p_dt Simulated time of the step.
+    /// @param p_world The world: time, values of the conditions, poses of
+    ///   the targets; what moves and shows the actors.
+    /// @param p_dt Time of the step.
     // ------------------------------------------------------------------------
-    void step(Mission& p_cell, SceneView* p_view, Seconds p_dt);
+    void step(StoryWorld& p_world, Seconds p_dt);
 
     // ------------------------------------------------------------------------
     /// Adds a sentence said by another speaker than an actor: a robot,
     /// through its @ref Speaker. Events and assertions see it as a sentence
-    /// of an actor (@c (said robot hello)), and the log tells it.
-    /// @param p_cell The mission, for the clock of the log.
+    /// of an actor (@c (said robot hello)), and the log tells it at the
+    /// time of the sentence.
     /// @param p_utterance The sentence; its @c speaker is an entity id.
     // ------------------------------------------------------------------------
-    void addUtterance(Mission const& p_cell, Utterance p_utterance);
+    void addUtterance(Utterance p_utterance);
 
     /// @return Every sentence said since the reset, in order.
     [[nodiscard]] std::vector<Utterance> const& utterances() const
@@ -260,8 +261,9 @@ public:
     [[nodiscard]] bool isPlace(std::string_view p_name) const;
     /// @return Weight of a face expression of an actor, 0 when not shown.
     [[nodiscard]] double expression(std::string_view p_actor, std::string_view p_name) const;
-    /// @return Point of a place; throws when unknown.
-    [[nodiscard]] Vector3 requirePlace(std::string_view p_name) const;
+    /// @return Point of a place now (a place may follow an entity of
+    ///   @p_world); throws when unknown.
+    [[nodiscard]] Vector3 requirePlace(StoryWorld const& p_world, std::string_view p_name) const;
 
 private:
 
@@ -348,28 +350,28 @@ private:
                     std::string const& p_where);
     [[nodiscard]] std::size_t eventIndex(std::string_view p_event) const;
     [[nodiscard]] std::size_t actorIndex(std::string_view p_actor) const;
-    [[nodiscard]] bool holds(Condition const& p_condition, Mission const& p_cell) const;
-    [[nodiscard]] Vector3 where(Mission const& p_cell, StoryTarget const& p_target) const;
-    [[nodiscard]] Vector3 positionOf(Mission& p_cell, ActorState const& p_actor) const;
-    void place(Mission& p_cell, ActorState& p_actor, Vector3 const& p_at) const;
-    void fire(Mission& p_cell, EventState& p_event);
-    void finish(Mission& p_cell,
-                EventState& p_event,
+    [[nodiscard]] bool holds(Condition const& p_condition) const;
+    [[nodiscard]] Vector3 where(StoryWorld const& p_world, StoryTarget const& p_target) const;
+    [[nodiscard]] Vector3 placeOf(StoryWorld const& p_world, StoryPlace const& p_place) const;
+    [[nodiscard]] Vector3 positionOf(StoryWorld const& p_world, ActorState const& p_actor) const;
+    void place(StoryWorld& p_world, ActorState& p_actor, Vector3 const& p_at) const;
+    void fire(EventState& p_event);
+    void finish(EventState& p_event,
                 Ending p_ending,
                 std::string const& p_how);
-    void advance(Mission& p_cell, EventState& p_event, Seconds p_dt);
-    [[nodiscard]] Outcome run(Mission& p_cell,
+    void advance(StoryWorld& p_world, EventState& p_event, Seconds p_dt);
+    [[nodiscard]] Outcome run(StoryWorld& p_world,
                               EventState& p_event,
                               Track& p_track,
                               Seconds p_dt,
                               std::string& p_failed);
-    [[nodiscard]] Outcome together(Mission& p_cell,
+    [[nodiscard]] Outcome together(StoryWorld& p_world,
                                    EventState& p_event,
                                    Progress& p_progress,
                                    StoryAction const& p_action,
                                    Seconds p_dt,
                                    std::string& p_failed);
-    [[nodiscard]] Outcome play(Mission& p_cell,
+    [[nodiscard]] Outcome play(StoryWorld& p_world,
                                EventState& p_event,
                                Progress& p_progress,
                                StoryAction const& p_action,
@@ -378,15 +380,15 @@ private:
     [[nodiscard]] unsigned channelsOf(std::vector<StoryAction> const& p_actions) const;
     void checkParallel(StoryAction const& p_action, std::string const& p_where);
     void quiet(std::vector<StoryAction> const& p_actions);
-    [[nodiscard]] bool walk(Mission& p_cell,
+    [[nodiscard]] bool walk(StoryWorld& p_world,
                             ActorState& p_actor,
                             Vector3 const& p_goal,
                             double p_stop,
                             double p_speed,
                             Seconds p_dt) const;
     bool turn(ActorState& p_actor, double p_heading, Seconds p_dt) const;
-    void show(Mission& p_cell, SceneView* p_view);
-    void note(Mission const& p_cell, std::string const& p_line);
+    void show(StoryWorld& p_world);
+    void note(Seconds p_time, std::string const& p_line);
 
     StorySpec const& m_spec;
     std::vector<EventState> m_events;
@@ -403,10 +405,8 @@ private:
     std::set<StoryAction const*> m_quiet;
     /// Metrics of this step, for the conditions.
     Metrics m_metrics;
-    /// Time of the cell this step.
+    /// Time of the world this step.
     Seconds m_now{ 0.0 };
-    /// What draws the actors this step, or null.
-    SceneView* m_view = nullptr;
 };
 
 } // namespace robotik
