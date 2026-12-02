@@ -100,7 +100,7 @@ A `microphone` sensor of the world file hears the sentences of the story said wi
 |------|------|
 | `include/RobotIK/Autonomy/Perception/PersonTracker.hpp` | The tracker |
 | `include/RobotIK/Autonomy/Perception/WorldModel.hpp` | `WorldPerson`, `approachSpeed`, `remember` |
-| `include/RobotIK/Autonomy/Perception/BeliefQueries.hpp` | The queries on the beliefs |
+| `src/RobotIK/Autonomy/Perception/BeliefQueries.hpp` (private) | The queries on the beliefs |
 | `include/RobotIK/Robot/Sensors/Microphone.hpp`, `Robot/Actuators.hpp` | The microphone and the speaker |
 | `demos/Reception/src/PeopleDetectors.cpp` | YOLOX, YuNet and SFace with ONNX Runtime |
 | `demos/Reception/src/ReceptionSkills.cpp` | `LookAt`, `Say`, `Attend`, `Remember` |

@@ -388,8 +388,19 @@ variation and its maintenance cost. Do not promise a speedup percentage now.
 
 All paths below start at `include/RobotIK/`. Private means moved to `src/RobotIK/`
 and absent from the installed SDK. Removing an umbrella include is not enough.
-Internal tests and the two hosts may include private headers without making
-them part of the supported user API.
+Internal tests may include private headers without making them part of the
+supported user API.
+
+Done on 2026-12-02: `robotik-core` exports `include/` only (`src/` is a
+private include of the core; the tests add `../src`), so a plugin, an app or
+a host that includes a private header does not compile. Moved to
+`src/RobotIK/`: `Common/File.hpp`, `Common/SExpression.hpp`,
+`Robot/Components/Queries.hpp` (no demo includes it any more),
+`Autonomy/Perception/BeliefQueries.hpp`, `Cell/Grasp/GraspModel.hpp`
+(`RoboticCell` keeps `GraspModel` and `HeldObjects` behind forward
+declarations, `held()` out of line) and `Package/Plugin/PluginManager.hpp`
+(`PluginSession` holds it by `unique_ptr`). The tables below keep the
+history; the rows of these six headers are done.
 
 These three headers have no include consumer among current public headers,
 plugins or hosts. Their direct consumers are core sources and internal tests:

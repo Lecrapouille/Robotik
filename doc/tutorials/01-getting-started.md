@@ -27,7 +27,7 @@ After the build, the `build/linux-gcc-debug/` folder contains:
 ```text
 📦 build/linux-gcc-debug/
 ┣ 📂 bin/
-┃ ┣ 📄 robotik-sim     ⬅️ the 3D window
+┃ ┣ 📄 robotik-sim      ⬅️ the 3D window
 ┃ ┗ 📄 robotik-run      ⬅️ the same, without window
 ┣ 📂 lib/
 ┃ ┣ 📄 librobotik-core.so    ⬅️ the library

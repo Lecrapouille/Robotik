@@ -40,10 +40,11 @@ doc/reference/glossary.md.
                 \    /
 Common < Hal < Backends < Robot
 
-include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementation
+include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementation and private headers
+             (seen by the core and its tests only: robotik-core exports include/ alone)
   Common/   Math (units, Pose, from Compages), Result (+ROBOTIK_TRY), Signal,
-            Config (editable YAML tree), Random (Seed), File, Version,
-            SExpression, Condition (compiled PDDL-like conditions), Metrics
+            Config (editable YAML tree), Random (Seed), Version,
+            Condition (compiled PDDL-like conditions), Metrics
   Hal/      what a backend implements and sees: RobotBackend, RobotIo (joint
             commands in, measures out), PhysicsWorld (simulation only),
             JointTypes, Measurements, ToolMount, Clock, Pacer

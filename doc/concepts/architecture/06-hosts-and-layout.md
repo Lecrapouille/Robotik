@@ -20,10 +20,11 @@ The border between host and plugin is a **C ABI** (`include/RobotIK/Package/Plug
 
 ```text
 include/RobotIK/          public headers (one umbrella: RobotIK.hpp)
-src/RobotIK/              implementation, same folders (one library, robotik-core)
-src/sim/            robotik-sim (ImGui window, panels)
-src/run/             robotik-run (CLI, reports)
-demos/<Name>/           one plugin each; demos/plugin.mk is the shared build recipe
+src/RobotIK/              implementation and private headers, same folders (one library, robotik-core)
+src/sim/                  robotik-sim (ImGui window, panels)
+src/run/                  robotik-run (CLI, reports)
+src/story/                robotik-story (plays a story for another simulator, JSON lines)
+demos/<Name>/             one plugin each; demos/plugin.mk is the shared build recipe
 data/packs/<id>/          shared asset packs (robots, tools)
 tests/                    unit tests (GoogleTest)
 external/                 third-party sources (downloaded)
@@ -31,13 +32,13 @@ external/                 third-party sources (downloaded)
 
 | `include/RobotIK/` | Contents |
 |--------------------|----------|
-| `Common/` | `Math.hpp` (units, `Pose`, `Quaternion`, `Vector3`, from Compages), `Result.hpp`, `Signal.hpp`, `Config.hpp` (editable YAML tree), `Random.hpp` (`Seed`), `File.hpp`, `Version.hpp`, `SExpression.hpp`, `Condition.hpp` (compiled conditions), `Metrics.hpp` |
+| `Common/` | `Math.hpp` (units, `Pose`, `Quaternion`, `Vector3`, from Compages), `Result.hpp`, `Signal.hpp`, `Config.hpp` (editable YAML tree), `Random.hpp` (`Seed`), `Version.hpp`, `Condition.hpp` (compiled conditions), `Metrics.hpp` |
 | `Hal/` | What a backend implements and sees: `RobotBackend` (the hardware abstraction layer of one robot), `RobotIo` (joint commands in, measures out), `PhysicsWorld` (rays, contacts, body poses: simulation only), `JointTypes`, `Measurements`, `ToolMount`, `Clock`, `Pacer` |
 | `Backends/Mujoco/` | `MujocoBackend`: a `RobotBackend` and the `PhysicsWorld` of its world; it sees `Hal/` only, never a robot class |
 | `Robot/` | `Robot` (and `Robot::Model`), `RobotRuntime`, `StandaloneRobot` (`StandaloneRobot::open`), `JointSet`, `LinkRef`, `Kinematics` (Pinocchio), `SceneView` (rendering hooks), `Devices`, `Resources`, actuators (`Motor`, `JointGroup`, `VacuumGripper`), `TeachPendant`, `Trajectory` (waypoints, `toCartesian`, `toJoint`), `TrajectoryPlayer` |
 | `Robot/Sensors/` | `Sensor`, `Camera`, `Imu`, `RangeScanner`, `ForceTorqueSensor`, noise models, `Image` |
 | `Robot/Assets/` | `AssetPack` (a `pack.yaml`), `AssetResolver` (`robotik.tools.vacuum` → file) |
-| `Robot/Components/` | Compages components for robots and objects, queries |
+| `Robot/Components/` | Compages components for robots and objects |
 | `Cell/` | `CellDesc` (entities, physics fidelity, assets: what exists), `RoboticCell` (robots, objects, physics, truth, world queries, clock) |
 | `Mission/` | `MissionSpec` (controller, faults, perception, story, parameters: what to do), `Mission` (controller, scheduler, beliefs; owns its `RoboticCell`), `StandaloneMission`, `ScenarioLogic`, `FaultInjector` |
 | `Autonomy/` | `SkillScheduler`, `RobotContext`, `Status`, `TreeTypes` |

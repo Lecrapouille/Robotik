@@ -124,7 +124,7 @@ from another. `SkillScheduler::failure(RunId)` gives it in C++.
 Condition on the beliefs: `Condition: { name: "(approaching ${person})" }`.
 A name starting with `(` is compiled at tree load by `Mission::loadTree`
 (`registerConditions`, Autonomy/Skills/SkillNodes.hpp) with the belief
-vocabulary only (Autonomy/Perception/BeliefQueries.hpp): `seen p`,
+vocabulary only (private header src/RobotIK/Autonomy/Perception/BeliefQueries.hpp): `seen p`,
 `person_distance p`, `approach_speed p`, `approaching p`, `heard p id`,
 `memory k`, `time`. Typo or truth query (`distance`) = load error.
 `${key}` = string on the blackboard each tick (missing key: FAILURE).
