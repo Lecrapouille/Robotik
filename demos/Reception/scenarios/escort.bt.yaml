@@ -1,0 +1,38 @@
+# Keep attention on the same visitor from check-in until the return.
+BehaviorTree:
+  Parallel:
+    name: Accompany a visitor
+    success_threshold: 2
+    failure_threshold: 1
+    children:
+      - Repeat:
+          name: Eyes
+          child:
+            - Action: { name: LookAt }
+      - Sequence:
+          name: Visit
+          children:
+            - UntilSuccess:
+                attempts: 10000
+                child:
+                  - Action: { name: Attend }
+            - Action: { name: Say(hello) }
+            - UntilSuccess:
+                attempts: 10000
+                child:
+                  - Sequence:
+                      children:
+                        - Action: { name: Attend }
+                        - Condition: { name: "(heard ${person} hello)" }
+            - Action: { name: CheckIn }
+            - Condition: { name: "(memory registered_${person})" }
+            - Action: { name: Say(follow_me) }
+            - Selector:
+                children:
+                  - Sequence:
+                      children:
+                        - Action: { name: Guide }
+                        - Action: { name: Say(arrived) }
+                  - Action: { name: Say(visitor_lost) }
+            - Action: { name: ReturnToDesk }
+            - Action: { name: Say(back_at_desk) }

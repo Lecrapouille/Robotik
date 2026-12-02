@@ -7,17 +7,24 @@
 
 /// @file ReceptionSkills.hpp
 /// What the reception robot knows how to do: look at a person, say a
-/// sentence, choose whom to attend to, remember what it did. The tree of
-/// the scenario (scenarios/reception.bt.yaml) says when.
+/// sentence, check an appointment and remember whom it answered. The tree
+/// of the scenario (scenarios/reception.bt.yaml) says when.
+///
+/// @par Contract
+/// Skills read beliefs and microphone transcripts. CheckIn records arrivals
+/// in a plugin service. That service and Attention must outlive the skills.
 #pragma once
 
+#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
 #include "RobotIK/Autonomy/RobotContext.hpp"
 #include "RobotIK/Autonomy/SkillScheduler.hpp"
-#include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Robot/Joints.hpp"
 
-#include "BlackThorn/BlackThorn.hpp"
+#include "Escort.hpp"
+#include "VisitorRegister.hpp"
+
+#include "RobotIK/Autonomy/TreeTypes.hpp"
 
 #include <functional>
 #include <map>
@@ -111,6 +118,37 @@ private:
     Attention const& m_attention;
     std::string m_id;
     std::string m_text;
+    bool m_started = false;
+};
+
+// ****************************************************************************
+/// Records an arrival from a scripted microphone request and speaks the result.
+/// The declared visitor comes from the transcript, independently of the track
+/// name in Attention. A unique agenda match is required before confirmation.
+/// The voice resource must be reserved by the scheduler.
+///
+/// @code
+/// skills.add<reception::CheckInSkill>(check_in, attention, visitors);
+/// @endcode
+// ****************************************************************************
+class CheckInSkill final: public robotik::Skill
+{
+public:
+
+    CheckInSkill(Attention const& p_attention,
+                 VisitorRegister& p_visitors,
+                 Visit* p_visit = nullptr);
+
+    void reset() override;
+    robotik::Status tick(robotik::RobotContext& p_context,
+                         robotik::Seconds p_dt) override;
+    void cancel(robotik::RobotContext& p_context) override;
+
+private:
+
+    Attention const& m_attention;
+    VisitorRegister& m_visitors;
+    Visit* m_visit;
     bool m_started = false;
 };
 

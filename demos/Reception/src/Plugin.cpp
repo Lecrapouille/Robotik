@@ -7,6 +7,7 @@
 
 #include "PeopleDetectors.hpp"
 #include "ReceptionSkills.hpp"
+#include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include "RobotIK/Autonomy/Perception/PersonTracker.hpp"
 
@@ -15,9 +16,9 @@
 #include <cmath>
 #include <numbers>
 
-#include "RobotIK/Package/Plugin/PluginAPI.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Package/Plugin/PluginAPI.hpp"
 
 // ****************************************************************************
 /// The hall of a reception robot. The people are moved by the story of the
@@ -48,7 +49,38 @@ public:
             say.name = "Say(" + id + ")";
             say.resources = { resources.require("voice") };
             say.priority = 10;
-            skills.add<reception::SaySkill>(say, m_attention, id, text.scalar());
+            skills.add<reception::SaySkill>(
+                say, m_attention, id, text.scalar());
+        }
+        robotik::require(m_visitors.configure(
+            p_mission.getSpec().parameters.at("reception")));
+        robotik::SkillSpec check_in;
+        check_in.name = "CheckIn";
+        check_in.resources = { resources.require("voice") };
+        check_in.priority = 10;
+        auto const& escort = p_mission.getSpec().parameters.at("escort");
+        bool const mobile = !escort.isNull();
+        skills.add<reception::CheckInSkill>(
+            check_in, m_attention, m_visitors, mobile ? &m_visit : nullptr);
+        if (mobile)
+        {
+            m_escort_settings =
+                robotik::require(reception::readEscortSettings(escort));
+            auto& base =
+                p_mission.cell().runtime().addActuator<reception::PlanarBase>(
+                    "navigation");
+            p_mission.cell().runtime().connect(
+                std::make_unique<reception::PlanarBackend>(base));
+            robotik::SkillSpec guide;
+            guide.name = "Guide";
+            guide.resources = { resources.require("navigation") };
+            auto guide_skill = std::make_unique<reception::EscortSkill>(
+                m_visit, m_escort_settings, false);
+            m_guide = guide_skill.get();
+            skills.add(guide, std::move(guide_skill));
+            guide.name = "ReturnToDesk";
+            skills.add<reception::EscortSkill>(
+                guide, m_visit, m_escort_settings, true);
         }
         // The eyes on the camera images (the simulator renders them; headless
         // there is none and the scenario asks for the truth instead).
@@ -73,6 +105,8 @@ public:
     void reset(robotik::Mission& /*p_mission*/, robotik::Seed /*p_seed*/) override
     {
         m_attention = {};
+        m_visitors.reset();
+        m_visit = {};
         if (m_faces != nullptr)
         {
             m_faces->reset();
@@ -80,11 +114,23 @@ public:
         }
     }
 
-    /// People the robot registered, read from the story.
-    void measure(robotik::Mission const& p_mission, robotik::Metrics& p_metrics) const override
+    /// Arrivals recorded by the robot, independently of the story.
+    void measure(robotik::Mission const& p_mission,
+                 robotik::Metrics& p_metrics) const override
     {
         p_metrics.set("reception.registered",
-                      p_mission.requireQuery("story_var", { "registered" }).value_or(0.0));
+                      static_cast<double>(m_visitors.countArrivals()));
+        auto const& velocity =
+            p_mission.cell().runtime().getTrueBase().twist.linear;
+        p_metrics.set("reception.base_speed",
+                      std::hypot(velocity.x, velocity.y));
+        p_metrics.set("reception.navigation_mock",
+                      m_guide != nullptr ? 1.0 : 0.0);
+        p_metrics.set("reception.guide_waiting",
+                      m_guide != nullptr && m_guide->isWaiting() ? 1.0 : 0.0);
+        p_metrics.set("reception.guide_wait_time",
+                      m_guide != nullptr ? m_guide->getWaitTime().value()
+                                         : 0.0);
         // Gaze error: the angle, on the floor plane, between where the head
         // looks and the true person nearest to the person attended to (the
         // belief may be named person_3: the truth says who it is).
@@ -130,6 +176,11 @@ public:
 
 private:
 
+    reception::Visit m_visit;
+    reception::EscortSkill::Settings m_escort_settings;
+    reception::EscortSkill* m_guide = nullptr;
+    /// The agenda and arrivals of this run, kept inside the plugin.
+    reception::VisitorRegister m_visitors;
     /// The person the robot attends to.
     reception::Attention m_attention;
     /// The faces it told apart (a stage of the perception of the mission).
@@ -152,7 +203,12 @@ public:
     }
 
     ReceptionPlugin()
-        : ScenarioPlugin({ { "welcome", robotik::logic<ReceptionLogic>() } })
+        : ScenarioPlugin(
+              { { "welcome", robotik::logic<ReceptionLogic>() },
+                { "check_in_refused", robotik::logic<ReceptionLogic>() },
+                { "escort", robotik::logic<ReceptionLogic>() },
+                { "escort_pause", robotik::logic<ReceptionLogic>() },
+                { "escort_lost", robotik::logic<ReceptionLogic>() } })
     {
     }
 };

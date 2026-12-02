@@ -7,6 +7,7 @@
 
 #include "ReceptionSkills.hpp"
 
+#include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
@@ -149,6 +150,116 @@ robotik::Status SaySkill::tick(robotik::RobotContext& p_context,
 void SaySkill::cancel(robotik::RobotContext& p_context)
 {
     // The words stop at once.
+    if (auto* voice = p_context.robot.getActuators().findFirst<robotik::Speaker>())
+    {
+        voice->disable(p_context.robot);
+    }
+}
+
+// ============================================================================
+CheckInSkill::CheckInSkill(Attention const& p_attention,
+                           VisitorRegister& p_visitors,
+                           Visit* p_visit)
+    : m_attention(p_attention), m_visitors(p_visitors), m_visit(p_visit)
+{
+}
+
+void CheckInSkill::reset()
+{
+    m_started = false;
+}
+
+robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
+                                   robotik::Seconds /*p_dt*/)
+{
+    auto* voice = p_context.robot.getActuators().findFirst<robotik::Speaker>();
+    if (voice == nullptr)
+    {
+        return fail("no_speaker", "the robot has no speaker");
+    }
+    if (!m_started)
+    {
+        auto const* ear =
+            p_context.robot.getSensors().findFirst<robotik::Microphone>();
+        robotik::Microphone::Heard const* request = nullptr;
+        if (ear != nullptr)
+        {
+            for (auto const& heard : ear->getHeard())
+            {
+                if (heard.speaker == m_attention.person &&
+                    heard.id == "hello" && heard.to == p_context.robot.getId())
+                {
+                    request = &heard;
+                }
+            }
+        }
+        if (request == nullptr)
+        {
+            return fail("no_request",
+                        "no check-in request heard from the attended person");
+        }
+        VisitorRegister::Reply const reply =
+            m_visitors.checkIn(request->text, p_context.time);
+        if (m_visit != nullptr)
+        {
+            *m_visit = {};
+            if (reply.outcome == VisitorRegister::Outcome::Registered ||
+                reply.outcome == VisitorRegister::Outcome::AlreadyRegistered)
+            {
+                *m_visit = { m_attention.person, reply.appointment.room };
+            }
+        }
+        p_context.world_model.remember(
+            "registered_" + m_attention.person,
+            reply.outcome == VisitorRegister::Outcome::Registered ||
+                    reply.outcome == VisitorRegister::Outcome::AlreadyRegistered
+                ? 1.0
+                : 0.0);
+        std::string id;
+        std::string text;
+        switch (reply.outcome)
+        {
+            case VisitorRegister::Outcome::Registered:
+                id = "registered";
+                text = "Thank you, " + reply.appointment.visitor +
+                       ". Your arrival for " + reply.appointment.host + " at " +
+                       reply.appointment.time + " is registered. " +
+                       (m_visit != nullptr ? "I will guide you to "
+                                           : "Please go to ") +
+                       reply.appointment.room + ".";
+                break;
+            case VisitorRegister::Outcome::AlreadyRegistered:
+                id = "already_registered";
+                text =
+                    "Your arrival is already registered. Your meeting is in " +
+                    reply.appointment.room + ".";
+                break;
+            case VisitorRegister::Outcome::NotFound:
+                id = "no_appointment";
+                text = "I cannot find this appointment. Please ask the "
+                       "reception staff.";
+                break;
+            case VisitorRegister::Outcome::Ambiguous:
+                id = "ambiguous_appointment";
+                text = "Several appointments match. Please ask the reception "
+                       "staff to confirm yours.";
+                break;
+            case VisitorRegister::Outcome::Unrecognized:
+                id = "request_not_understood";
+                text = "I could not understand your appointment details. "
+                       "Please ask the reception staff.";
+                break;
+        }
+        voice->say(id, text, m_attention.person, p_context.time);
+        m_started = true;
+        return robotik::Status::RUNNING;
+    }
+    return voice->isSpeaking(p_context.time) ? robotik::Status::RUNNING
+                                             : robotik::Status::SUCCESS;
+}
+
+void CheckInSkill::cancel(robotik::RobotContext& p_context)
+{
     if (auto* voice = p_context.robot.getActuators().findFirst<robotik::Speaker>())
     {
         voice->disable(p_context.robot);

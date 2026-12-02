@@ -19,8 +19,6 @@ scenario:
 
   story:
     imports: [ scenarios/hall.story.yaml ]   # places, ask_at_counter
-    variables:
-      registered: 0                  # visitors the robot registered
 
     events:
       - id: arrive
@@ -29,7 +27,7 @@ scenario:
         actions:
           - call:
               behavior: ask_at_counter
-              args: { id: hello, text: "Hello, I have a meeting with Ms Martin at ten." }
+              args: { id: hello, text: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at ten." }
 
       # She waits for the robot to register her.
       - id: check_in
@@ -37,8 +35,7 @@ scenario:
         after: arrive
         actions:
           - wait_until: { condition: (said robot registered), timeout: 20 }
-          - wait: 5.5                # the robot speaks for 5.6 s
-          - add: { registered: 1 }
+          - wait_until: { condition: (skill_succeeded CheckIn), timeout: 20 }
           - expression: { name: smile, weight: 0.8, duration: 2.0 }
           - say: { id: thanks, text: "Thank you!", to: robot }
 
@@ -71,7 +68,6 @@ scenario:
               behavior: ask_at_counter
               args: { id: question, text: "Where are the toilets, please?" }
           - wait_until: { condition: (said robot toilets), timeout: 20 }
-          - add: { registered: 1 }
           - wait: 1.5
 
       - id: man_leaves
@@ -83,11 +79,19 @@ scenario:
               - { weight: 1, actions: [ { run_to: door } ] }
           - hide: true
 
-  # What the robot says (one skill Say(id) per sentence).
+  # Local agenda and scripted interpretation of a microphone transcript.
+  # The declared name is independent of the perceived track name.
   parameters:
+    reception:
+      appointments:
+        - { id: alice_martin_10, visitor: Alice Dupont, host: Ms Martin, time: "10:00", room: meeting room A }
+      requests:
+        - text: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at ten."
+          visitor: Alice Dupont
+          host: Ms Martin
+          time: "10:00"
     sentences:
       hello: "Hello, welcome!"
-      registered: "Thank you. Ms Martin knows you are here. Please go to the meeting room."
       toilets: "The toilets are behind you, on the left."
 
   assertions:
@@ -99,7 +103,8 @@ scenario:
     # The head follows the person it talks to (0.15 rad: 8.6 degrees).
     - { condition: (< reception.gaze_error 0.15), at: 5.0 }
     - { condition: (< reception.gaze_error 0.15), at: 13.0 }
-    - { condition: (= (story_var registered) 2), eventually: true }
+    - { condition: (= reception.registered 1) }
+    - { condition: (<= reception.registered 1), phase: always }
     - name: queue order
       sequence: [ (said woman hello), (event_started to_meeting), (said man question) ]
     # Nobody walks into the desk nor into the robot.
