@@ -73,7 +73,7 @@ def arguments():
                         help="glTF file with a Mixamo skeleton and its clips")
     parser.add_argument("--out", default=os.path.join(here, "..", "data", "people"))
     parser.add_argument("--only", default="", help="names separated by commas")
-    parser.add_argument("--texture-size", type=int, default=2048,
+    parser.add_argument("--texture-size", type=int, default=1024,
                         help="largest side of a picture in the GLB (0 keeps them)")
     return parser.parse_args(argv)
 
@@ -314,7 +314,10 @@ def add_clips(target, path):
 # ----------------------------------------------------------------------------
 
 def shrink_pictures(size):
-    """Reduce images larger than size so the exported model uses less space."""
+    """Reduce images larger than size so the exported model uses less space.
+
+    Blender holds every picture with 4 channels, so the exporter writes PNG
+    files: compress_glb.py turns the opaque ones into JPEG afterwards."""
     if size <= 0:
         return
     for image in bpy.data.images:
@@ -333,7 +336,8 @@ def export(path):
         export_apply=False,
         export_skins=True,
         export_morph=True,
-        export_morph_normal=True,
+        # Compages does not read the normals of the morph targets: 5 MB less.
+        export_morph_normal=False,
         export_animations=True,
         export_animation_mode="NLA_TRACKS",
         export_image_format="JPEG",

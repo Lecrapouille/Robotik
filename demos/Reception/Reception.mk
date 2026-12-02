@@ -76,9 +76,15 @@ $(RECEPTION_SOLDIER):
 	$(if $(RECEPTION_SOLDIER_LOCAL),cp $(RECEPTION_SOLDIER_LOCAL) $@,curl -fsSL -o $@ $(RECEPTION_SOLDIER_URL))
 	@echo "$(RECEPTION_SOLDIER_SHA256)  $@" | sha256sum -c --quiet - || (rm -f $@; false)
 
+# The people made by make reception-people are in Compages-data/people/:
+# copied from there when it is cloned, else Soldier.glb stands in.
+RECEPTION_PEOPLE_LOCAL = $(firstword $(wildcard $(COMPAGES_DATA_PATH)/people/$(notdir $@) \
+    $(HOME)/MyGithub/Compages/external/Compages-data/people/$(notdir $@)))
+
 $(RECEPTION_PEOPLE): | $(RECEPTION_SOLDIER)
-	@echo "*** $(notdir $@): Soldier.glb stands in (make reception-people makes it with MakeHuman)"
-	@cp $(RECEPTION_SOLDIER) $@
+	$(if $(RECEPTION_PEOPLE_LOCAL),cp $(RECEPTION_PEOPLE_LOCAL) $@,\
+	    @echo "*** $(notdir $@): Soldier.glb stands in (make reception-people makes it with MakeHuman)"; \
+	    cp $(RECEPTION_SOLDIER) $@)
 
 .PHONY: reception-people
 reception-people: $(RECEPTION_SOLDIER) $(RECEPTION_CLIPS)
@@ -88,4 +94,5 @@ reception-people: $(RECEPTION_SOLDIER) $(RECEPTION_CLIPS)
 	blender -b --python $(RECEPTION_DIR)/people/make_people.py -- \
 	    --people $(RECEPTION_DIR)/people/people.json --packs $(RECEPTION_PACKS) \
 	    --clips $(RECEPTION_CLIPS) --out $(RECEPTION_DIR)/data/people
+	python3 $(RECEPTION_DIR)/people/compress_glb.py $(RECEPTION_PEOPLE)
 	$(MAKE) robotik_reception
