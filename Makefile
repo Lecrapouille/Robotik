@@ -90,6 +90,12 @@ check-layers:
 check-links:
 	@python3 tests/scripts/check_links.py .
 
+#? Play the Reception story with the Python client of RobotIK-Story.
+.PHONY: check-story-client
+check-story-client: RobotIK-Story robotik_reception
+	@python3 tests/scripts/check_story_client.py $(BUILD)/bin/RobotIK-Story \
+	    $(BUILD)/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml
+
 ###############################################################################
 # Checks of the memory.
 ###############################################################################
