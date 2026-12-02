@@ -25,8 +25,6 @@
 #include <string>
 #include <vector>
 
-#include <variant>
-
 namespace robotik
 {
 
@@ -68,6 +66,54 @@ private:
     /// Joints of the group.
     std::vector<JointId> m_joints;
     /// @ref m_joints is resolved.
+    bool m_bound = false;
+};
+
+// ****************************************************************************
+/// Drives several joints at once; succeeds when all are reached.
+///
+/// @code
+/// using namespace robotik::literals;
+/// scheduler.add<robotik::MoveJointsSkill>(
+///     { .name = "Ready" },
+///     robotik::JointPosture{ .angles = { { "joint1", 0.0_rad },
+///                                        { "joint2", 0.6_rad } } });
+/// @endcode
+// ****************************************************************************
+class MoveJointsSkill final: public Skill
+{
+public:
+
+    // -------------------------------------------------------------------------
+    /// @param p_targets Target of each joint: angles for the joints that
+    ///   turn, lengths for those that slide. A name in the wrong table
+    ///   fails the skill with the code @c wrong_unit.
+    /// @param p_tolerance Arrival thresholds for both kinds of joint.
+    // -------------------------------------------------------------------------
+    explicit MoveJointsSkill(JointPosture p_targets,
+                             JointTolerance p_tolerance = {});
+
+    /// Replaces the targets and binds their handles at the next tick.
+    void setTargets(JointPosture p_targets);
+
+    /// Finds the joints by name.
+    void reset() override;
+    /// Commands the targets; succeeds when every joint is reached.
+    Status tick(RobotContext& p_context, Seconds p_dt) override;
+    /// Holds the joints where they are.
+    void cancel(RobotContext& p_context) override;
+
+private:
+
+    /// Joint name to target position.
+    JointPosture m_targets;
+    /// Largest error to call a joint reached.
+    JointTolerance m_tolerance;
+    /// Joints resolved at reset.
+    std::vector<JointId> m_joints;
+    /// Target of each joint of @ref m_joints.
+    std::vector<double> m_goals;
+    /// Cached handles and targets match the requested posture.
     bool m_bound = false;
 };
 
@@ -121,55 +167,8 @@ private:
 
     /// Joint name.
     std::string m_name;
-    /// Target position; its unit is checked against the joint at binding.
-    std::variant<Radians, Length> m_target;
-    /// Largest error to call the target reached.
-    JointTolerance m_tolerance;
-    /// Joint resolved at reset.
-    JointId m_joint = NO_JOINT;
-};
-
-// ****************************************************************************
-/// Drives several joints at once; succeeds when all are reached.
-///
-/// @code
-/// using namespace robotik::literals;
-/// scheduler.add<robotik::MoveJointsSkill>(
-///     { .name = "Ready" },
-///     robotik::JointPosture{ .angles = { { "joint1", 0.0_rad },
-///                                        { "joint2", 0.6_rad } } });
-/// @endcode
-// ****************************************************************************
-class MoveJointsSkill final: public Skill
-{
-public:
-
-    // -------------------------------------------------------------------------
-    /// @param p_targets Target of each joint: angles for the joints that
-    ///   turn, lengths for those that slide. A name in the wrong table
-    ///   fails the skill with the code @c wrong_unit.
-    /// @param p_tolerance Arrival thresholds for both kinds of joint.
-    // -------------------------------------------------------------------------
-    explicit MoveJointsSkill(JointPosture p_targets,
-                             JointTolerance p_tolerance = {});
-
-    /// Finds the joints by name.
-    void reset() override;
-    /// Commands the targets; succeeds when every joint is reached.
-    Status tick(RobotContext& p_context, Seconds p_dt) override;
-    /// Holds the joints where they are.
-    void cancel(RobotContext& p_context) override;
-
-private:
-
-    /// Joint name to target position.
-    JointPosture m_targets;
-    /// Largest error to call a joint reached.
-    JointTolerance m_tolerance;
-    /// Joints resolved at reset.
-    std::vector<JointId> m_joints;
-    /// Target of each joint of @ref m_joints.
-    std::vector<double> m_goals;
+    /// One target, driven by the group implementation.
+    MoveJointsSkill m_move;
 };
 
 // ****************************************************************************

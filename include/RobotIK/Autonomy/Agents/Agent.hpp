@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file Agent.hpp
-/// Something that maps an observation to an action.
+/// An agent and the observation and action vectors of its decision contract.
 ///
 /// A fly brain, a reinforcement-learning policy, a classical controller or a
 /// scripted player all share this surface. None of them sees MuJoCo, Compages
@@ -17,11 +17,51 @@
 /// - Expects: @c update at each step, with the time since the last one.
 #pragma once
 
-#include "RobotIK/Autonomy/Agents/Action.hpp"
-#include "RobotIK/Autonomy/Agents/Observation.hpp"
+#include "RobotIK/Common/Math.hpp"
+
+#include <vector>
 
 namespace robotik
 {
+
+// ****************************************************************************
+/// Flat command vector produced by an @ref Agent.
+///
+/// The meaning of each value is set by the environment that reads it (its
+/// action @ref Space): joint targets, wheel speeds, a gripper command... The
+/// agent only fills numbers in the right order.
+///
+/// @code
+/// robotik::Action action;
+/// action.values = { 0.2f, -0.1f, 1.0f }; // e.g. dx, dy, close gripper
+/// @endcode
+// ****************************************************************************
+struct Action
+{
+    /// Command values, in the order of the action space.
+    std::vector<float> values;
+};
+
+// ****************************************************************************
+/// Timestamped sensor vector handed to an @ref Agent.
+///
+/// The order of @ref values follows the observation @ref Space of the
+/// environment (for example joint angles, then the target position).
+///
+/// @code
+/// robotik::Observation obs;
+/// obs.timestamp = Seconds(0.5);
+/// obs.values = { q0, q1, target_x, target_y };
+/// robotik::Action action = agent.update(obs, Seconds(0.01));
+/// @endcode
+// ****************************************************************************
+struct Observation
+{
+    /// Simulated time when the values were measured.
+    Seconds timestamp{};
+    /// Measured values, in the order of the observation space.
+    std::vector<float> values;
+};
 
 // ****************************************************************************
 /// Closed-loop decision, one step at a time.

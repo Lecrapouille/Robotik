@@ -9,7 +9,6 @@
 
 #include "RobotIK/Hal/RobotBackend.hpp"
 #include "RobotIK/Robot/Components/Objects.hpp"
-#include "RobotIK/Robot/Components/Queries.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include "Compages/World/World.hpp"
@@ -18,6 +17,22 @@
 
 namespace robotik
 {
+
+/// Finds the live shape entity with this id; callers do not own it.
+[[nodiscard]] static compages::world::Entity
+findObject(compages::world::World& p_world, std::string_view p_name)
+{
+    compages::world::Entity found;
+    p_world.each<ecs::Shape>(
+        [&found, p_name](compages::world::Entity p_entity, ecs::Shape& p_object)
+        {
+            if (!found && p_object.name == p_name)
+            {
+                found = p_entity;
+            }
+        });
+    return found;
+}
 
 /// Largest gap between the suction tip and the top face of an object that
 /// still grasps it (same as the abstract level).

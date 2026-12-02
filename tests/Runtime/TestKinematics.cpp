@@ -206,3 +206,27 @@ TEST(RobotRuntime, MoveJointRejectsATargetWithTheWrongUnit)
     EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
               robotik::Status::RUNNING);
 }
+
+TEST(RobotRuntime, MoveJointCanCancelAfterAnInvalidNewGoal)
+{
+    compages::world::World world;
+    robotik::RobotRuntime robot(
+        world, assetFile("robotik.robots.simple_revolute_robot"));
+    robotik::WorldModel beliefs;
+    robotik::RobotContext context{ robot.robot(), beliefs };
+    robotik::MoveJointSkill skill("revolute_joint", robotik::Radians(0.5));
+    EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
+              robotik::Status::RUNNING);
+    EXPECT_DOUBLE_EQ(robot.robot().getJoints().getTarget(0), 0.5);
+    skill.setGoal(robotik::Length(0.1));
+    EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
+              robotik::Status::FAILURE);
+    EXPECT_EQ(skill.failure().code, "wrong_unit");
+    skill.cancel(context);
+    EXPECT_DOUBLE_EQ(robot.robot().getJoints().getTarget(0),
+                     robot.robot().getJoints().getPosition(0));
+    skill.setGoal(robotik::Radians(0.25));
+    EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
+              robotik::Status::RUNNING);
+    EXPECT_DOUBLE_EQ(robot.robot().getJoints().getTarget(0), 0.25);
+}

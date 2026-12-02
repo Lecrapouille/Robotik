@@ -16,6 +16,11 @@
 #include <string>
 #include <vector>
 
+namespace policy_support
+{
+class Session;
+}
+
 // ****************************************************************************
 /// What the walking policy expects, read from walk.yaml (written by
 /// prepare_assets.py). One entry per servo, in the order of the policy.
@@ -95,8 +100,7 @@ public:
 
 private:
 
-    struct Onnx;
-    std::unique_ptr<Onnx> m_onnx;
+    std::unique_ptr<policy_support::Session> m_onnx;
     DuckContract m_contract;
     std::vector<float> m_observation;
     std::vector<float> m_actions;

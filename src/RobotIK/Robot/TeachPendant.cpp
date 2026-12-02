@@ -7,6 +7,8 @@
 
 #include "RobotIK/Robot/TeachPendant.hpp"
 
+#include "JointCommands.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -15,22 +17,6 @@
 
 namespace robotik
 {
-
-// ----------------------------------------------------------------------------
-/// Keeps a joint command inside the limits of the joint, when it has some
-/// (a wheel turns without limits).
-/// @tparam Position @c Radians for a joint that turns, @c Length for one
-///   that slides: the handle and the value have the same unit.
-// ----------------------------------------------------------------------------
-template <class Position>
-static Position clampJoint(JointSet const& p_joints,
-                           JointHandle<Position> p_joint,
-                           Position p_value)
-{
-    JointLimits<Position> const limits = p_joints.getLimits(p_joint);
-    return isBounded(limits) ? std::clamp(p_value, limits.lower, limits.upper)
-                             : p_value;
-}
 
 // ----------------------------------------------------------------------------
 /// Where a jog of @p_delta takes a joint: from its target (or from where it
@@ -44,30 +30,7 @@ static Position jogged(JointSet const& p_joints,
     Position const from(p_joints.getMode(p_joint.id) == JointMode::Position
                             ? p_joints.getTarget(p_joint.id)
                             : p_joints.getPosition(p_joint.id));
-    return clampJoint(p_joints, p_joint, from + p_delta);
-}
-
-// ----------------------------------------------------------------------------
-void TeachPendant::apply(Robot& p_robot, std::vector<double> const& p_positions)
-{
-    JointSet& joints = p_robot.getJoints();
-    std::size_t const count =
-        std::min(joints.countJoints(), p_positions.size());
-    for (JointId id = 0; id < count; ++id)
-    {
-        if (joints.isPrismatic(id))
-        {
-            Prismatic const joint = joints.requirePrismatic(id);
-            joints.moveTo(joint,
-                          clampJoint(joints, joint, Length(p_positions[id])));
-        }
-        else
-        {
-            Revolute const joint = joints.requireRevolute(id);
-            joints.moveTo(joint,
-                          clampJoint(joints, joint, Radians(p_positions[id])));
-        }
-    }
+    return detail::clampJoint(p_joints, p_joint, from + p_delta);
 }
 
 // ----------------------------------------------------------------------------
@@ -189,7 +152,7 @@ bool TeachPendant::jogTool(Robot& p_robot,
                   "(IK did not converge)";
         return false;
     }
-    apply(p_robot, *solution);
+    detail::applyJointPositions(p_robot, *solution);
     m_error.clear();
     return true;
 }

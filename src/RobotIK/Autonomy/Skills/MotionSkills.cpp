@@ -86,8 +86,8 @@ MoveJointSkill::MoveJointSkill(std::string p_joint,
                                Radians p_tolerance,
                                AngularVelocity p_speed)
     : m_name(std::move(p_joint)),
-      m_target(p_target),
-      m_tolerance{ .angle = p_tolerance, .angular_speed = p_speed }
+      m_move(JointPosture{ .angles = { { m_name, p_target } } },
+             JointTolerance{ .angle = p_tolerance, .angular_speed = p_speed })
 {
 }
 
@@ -96,54 +96,35 @@ MoveJointSkill::MoveJointSkill(std::string p_joint,
                                Length p_tolerance,
                                LinearVelocity p_speed)
     : m_name(std::move(p_joint)),
-      m_target(p_target),
-      m_tolerance{ .length = p_tolerance, .linear_speed = p_speed }
+      m_move(JointPosture{ .lengths = { { m_name, p_target } } },
+             JointTolerance{ .length = p_tolerance, .linear_speed = p_speed })
 {
 }
 
 void MoveJointSkill::setGoal(Radians p_target)
 {
-    m_target = p_target;
+    m_move.setTargets(JointPosture{ .angles = { { m_name, p_target } } });
 }
 
 void MoveJointSkill::setGoal(Length p_target)
 {
-    m_target = p_target;
+    m_move.setTargets(JointPosture{ .lengths = { { m_name, p_target } } });
 }
 
 void MoveJointSkill::reset()
 {
-    m_joint = NO_JOINT;
+    m_move.reset();
 }
 
-Status MoveJointSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
+Status MoveJointSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
-    JointSet& joints = p_context.robot.getJoints();
-    if (m_joint == NO_JOINT)
-    {
-        m_joint = joints.find(m_name);
-        if (m_joint == NO_JOINT)
-        {
-            return fail("unknown_joint", "no joint " + m_name);
-        }
-    }
-    if (joints.isPrismatic(m_joint) != std::holds_alternative<Length>(m_target))
-    {
-        return fail("wrong_unit",
-                    m_name + ": target unit does not match joint kind");
-    }
-    std::visit([&](auto p_target) { joints.moveTo(m_joint, p_target.value()); },
-               m_target);
-    return joints.hasReached(m_joint, m_tolerance) ? Status::SUCCESS
-                                                   : Status::RUNNING;
+    Status const status = m_move.tick(p_context, p_dt);
+    return status == Status::FAILURE ? fail(m_move.failure()) : status;
 }
 
 void MoveJointSkill::cancel(RobotContext& p_context)
 {
-    if (m_joint != NO_JOINT)
-    {
-        p_context.robot.getJoints().hold(m_joint);
-    }
+    m_move.cancel(p_context);
 }
 
 MoveJointsSkill::MoveJointsSkill(JointPosture p_targets,
@@ -152,17 +133,26 @@ MoveJointsSkill::MoveJointsSkill(JointPosture p_targets,
 {
 }
 
+void MoveJointsSkill::setTargets(JointPosture p_targets)
+{
+    m_targets = std::move(p_targets);
+    m_bound = false;
+}
+
 void MoveJointsSkill::reset()
 {
     m_joints.clear();
     m_goals.clear();
+    m_bound = false;
 }
 
 Status MoveJointsSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
 {
     JointSet& joints = p_context.robot.getJoints();
-    if (m_joints.empty())
+    if (!m_bound)
     {
+        std::vector<JointId> found;
+        std::vector<double> goals;
         for (auto const& [name, goal] : m_targets.angles)
         {
             JointId const id = joints.find(name);
@@ -174,8 +164,8 @@ Status MoveJointsSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
             {
                 return fail("wrong_unit", name + " slides: give it a Length");
             }
-            m_joints.push_back(id);
-            m_goals.push_back(goal.value());
+            found.push_back(id);
+            goals.push_back(goal.value());
         }
         for (auto const& [name, goal] : m_targets.lengths)
         {
@@ -188,13 +178,16 @@ Status MoveJointsSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
             {
                 return fail("wrong_unit", name + " turns: give it Radians");
             }
-            m_joints.push_back(id);
-            m_goals.push_back(goal.value());
+            found.push_back(id);
+            goals.push_back(goal.value());
         }
-        if (m_joints.empty())
+        if (found.empty())
         {
             return fail("no_joints", "no joint to move");
         }
+        m_joints = std::move(found);
+        m_goals = std::move(goals);
+        m_bound = true;
     }
     bool reached = true;
     for (std::size_t i = 0; i < m_joints.size(); ++i)

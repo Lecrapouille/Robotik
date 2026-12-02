@@ -16,6 +16,11 @@
 #include <string>
 #include <vector>
 
+namespace policy_support
+{
+class Session;
+}
+
 // ****************************************************************************
 /// What the walking policy expects, read from walk.yaml (written by
 /// prepare_assets.py from the LimX deployment config). One entry per joint,
@@ -97,8 +102,7 @@ private:
 
     void observe(WalkInput const& p_input);
 
-    struct Onnx;
-    std::unique_ptr<Onnx> m_onnx;
+    std::unique_ptr<policy_support::Session> m_onnx;
     WalkContract m_contract;
     std::vector<float> m_history;
     std::vector<float> m_actions;
