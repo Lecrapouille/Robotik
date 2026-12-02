@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file SkillNodes.hpp
-/// Behavior tree nodes that run a skill through the scheduler.
+/// Connects the decisions of a behavior tree to skills managed by the
+/// scheduler.
 ///
 /// This is the only RobotIK header that includes BlackThorn. Include it to
 /// write your own tree nodes (@ref robotik::Mission::factory) or to walk a tree
@@ -45,10 +46,10 @@ class SkillScheduler;
 /// Registers one BlackThorn action per skill of @p_scheduler, named after its
 /// @ref SkillSpec::name.
 ///
-/// The tree decides what should be done, the scheduler what can be done: a
-/// tick requests the skill and reports @c RUNNING while it waits or runs,
-/// @c SUCCESS once it succeeded, @c FAILURE if it failed, was preempted or
-/// cancelled. Resetting the node cancels a run still in progress.
+/// The tree chooses an action; the scheduler decides when it may run. This node
+/// requests the skill and returns @c RUNNING while it waits or runs. It returns
+/// @c SUCCESS after success. Failure, cancellation or replacement by another
+/// skill returns @c FAILURE. Resetting the node cancels any unfinished run.
 ///
 /// Call it after every skill is added to the scheduler: a skill added later
 /// has no node.
@@ -66,9 +67,9 @@ class SkillScheduler;
 void registerSkills(bt::NodeFactory& p_factory, SkillScheduler& p_scheduler);
 
 // ----------------------------------------------------------------------------
-/// Registers one BlackThorn condition per text, named after the text: the
-/// node evaluates the condition at each tick and answers @c SUCCESS when it
-/// holds, @c FAILURE when it does not or cannot be measured.
+/// Register one condition node for each text, using the text as its name. Each
+/// update checks the condition. The result is @c SUCCESS when true. A false or
+/// unavailable result gives @c FAILURE.
 ///
 /// Why: with a @c ReactiveSequence, the condition is read again at each tick
 /// and the branch stops (its skills are cancelled) as soon as it is false;
@@ -77,9 +78,9 @@ void registerSkills(bt::NodeFactory& p_factory, SkillScheduler& p_scheduler);
 /// rings" without a state machine (doc/concepts/04-skills-and-behavior-trees.md,
 /// "Reactive behaviors").
 ///
-/// A text may name a key of the blackboard as @c ${key}: the node replaces
-/// it by the string value of the key at each tick (a node that chooses the
-/// person writes @c person), and fails while the key is missing.
+/// A condition can use @c ${key} to read a text value from the tree shared
+/// memory, called the blackboard. Replace it at every update. The condition
+/// fails if the key is missing.
 ///
 /// @code
 /// std::vector<std::string> const texts{ "(approaching ${person})" };

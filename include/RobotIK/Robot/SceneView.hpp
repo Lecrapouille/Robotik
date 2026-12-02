@@ -6,8 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file SceneView.hpp
-/// What a window adds to a simulation: 3D models, camera images, a ground
-/// texture.
+/// Adds pictures to a simulation: 3D models, camera images and the floor image.
 ///
 /// The simulation works without it (headless): a graphical host implements
 /// these hooks, the library only calls them when a view is given.

@@ -9,6 +9,7 @@
 
 #include "RobotIK/Package/Scenario/FileRole.hpp"
 
+// -----------------------------------------------------------------------------
 TEST(FileRole, DoubleExtensionGivesTheRole)
 {
     using robotik::FileRole;
@@ -30,6 +31,7 @@ TEST(FileRole, DoubleExtensionGivesTheRole)
     EXPECT_EQ(robotik::fileRole("scenarios/.scenario.yaml"), FileRole::Unknown);
 }
 
+// -----------------------------------------------------------------------------
 TEST(FileRole, IdFromTheFileName)
 {
     EXPECT_EQ(robotik::roleStem("scenarios/wave.scenario.yaml"), "wave");
@@ -42,6 +44,7 @@ TEST(FileRole, IdFromTheFileName)
                  ".world.yaml");
 }
 
+// -----------------------------------------------------------------------------
 TEST(FileRole, OnlyRunnableFilesAreScenarios)
 {
     EXPECT_TRUE(robotik::runnableRole("a.scenario.yaml"));

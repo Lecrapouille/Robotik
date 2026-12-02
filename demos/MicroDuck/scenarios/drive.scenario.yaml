@@ -1,6 +1,7 @@
-# Drive the duck in its room from the panel "Micro Duck": forward, left and
-# turn speeds, applied at once. The run lasts until you stop it. Below about
-# 0.2 m/s forward, the PD actuators only hold the stand.
+# Use the Micro Duck panel to set forward, sideways and turning speeds.
+# Changes apply immediately. The run continues until stopped. Below about 0.2
+# m/s forward speed, the motor control holds a standing posture instead of
+# walking.
 scenario:
   id: drive
   description: Drive the duck in its room from the panel.

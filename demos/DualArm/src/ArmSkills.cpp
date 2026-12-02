@@ -19,16 +19,7 @@ namespace dual_arm
 
 using robotik::Status;
 
-robotik::Vector3 inBase(robotik::RobotContext const& p_context,
-                        robotik::Vector3 const& p_belief)
-{
-    if (p_context.team.empty())
-    {
-        return p_belief; // A robot alone: the beliefs are in its base frame.
-    }
-    return p_context.robot.getBase().pose.inverse() * p_belief;
-}
-
+// -----------------------------------------------------------------------------
 robotik::Quaternion pointingDown(robotik::Vector3 const& p_at)
 {
     // Half a turn about z from the yaw facing the point: the wrist of the
@@ -37,33 +28,19 @@ robotik::Quaternion pointingDown(robotik::Vector3 const& p_at)
     return { 0.0, std::cos(yaw * 0.5), std::sin(yaw * 0.5), 0.0 };
 }
 
-robotik::Robot const* teammate(robotik::RobotContext const& p_context,
-                               std::string_view p_id)
-{
-    if (p_context.robot.getId() == p_id)
-    {
-        return &p_context.robot;
-    }
-    for (robotik::Robot const* robot : p_context.team)
-    {
-        if (robot->getId() == p_id)
-        {
-            return robot;
-        }
-    }
-    return nullptr;
-}
-
+// -----------------------------------------------------------------------------
 robotik::VacuumGripper* cupOf(robotik::Robot& p_robot)
 {
     return p_robot.getActuators().findFirst<robotik::VacuumGripper>();
 }
 
+// -----------------------------------------------------------------------------
 robotik::VacuumGripper const* cupOf(robotik::Robot const& p_robot)
 {
     return p_robot.getActuators().findFirst<robotik::VacuumGripper>();
 }
 
+// -----------------------------------------------------------------------------
 std::string heldObject(robotik::Robot const& p_robot)
 {
     robotik::VacuumGripper const* cup = cupOf(p_robot);
@@ -76,12 +53,14 @@ HoverSkill::HoverSkill(std::string p_object, robotik::Length p_clearance)
 {
 }
 
+// -----------------------------------------------------------------------------
 void HoverSkill::reset()
 {
     m_planned = false;
     m_move.reset();
 }
 
+// -----------------------------------------------------------------------------
 Status HoverSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 {
     if (!m_planned)
@@ -96,9 +75,9 @@ Status HoverSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
                                             m_object + " is not in the beliefs")
                                      : fail("no_gripper", "no vacuum cup");
         }
-        robotik::Vector3 const at = inBase(p_context, object->position);
+        robotik::Vector3 const at = robotik::toBase(p_context, object->position);
         double const top =
-            inBase(p_context,
+            robotik::toBase(p_context,
                    robotik::Vector3(0.0, 0.0, robotik::top(*object).value()))
                 .z;
         double const height =
@@ -115,6 +94,7 @@ Status HoverSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     return status;
 }
 
+// -----------------------------------------------------------------------------
 void HoverSkill::cancel(robotik::RobotContext& p_context)
 {
     m_move.cancel(p_context);
@@ -126,6 +106,7 @@ GraspSkill::GraspSkill(std::string p_object, robotik::Seconds p_timeout)
 {
 }
 
+// -----------------------------------------------------------------------------
 Status GraspSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 {
     robotik::VacuumGripper* cup = cupOf(p_context.robot);
@@ -149,6 +130,7 @@ Status GraspSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     return Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void GraspSkill::cancel(robotik::RobotContext& p_context)
 {
     if (robotik::VacuumGripper* cup = cupOf(p_context.robot);

@@ -46,6 +46,7 @@ struct Options
     std::size_t episodes = 1;
 };
 
+// -----------------------------------------------------------------------------
 /// @brief Fills @p_options. False prints the usage: unknown flag, missing
 /// value, --edges without --binding, or a zero count.
 bool parse(int p_argc, char** p_argv, Options& p_options)
@@ -132,6 +133,7 @@ bool parse(int p_argc, char** p_argv, Options& p_options)
     return p_options.envs > 0u && p_options.episodes > 0u;
 }
 
+// -----------------------------------------------------------------------------
 /// @brief One line of flags, written on stderr.
 void usage(char const* p_program)
 {
@@ -143,6 +145,7 @@ void usage(char const* p_program)
         << "       [--record fly_run.json] [--replay fly_run.json]\n";
 }
 
+// -----------------------------------------------------------------------------
 /// @brief Reflex or Shiu. An edge list replaces the embedded circuit and
 /// forces the Shiu path inside loadConnectome.
 FlyBrain makeBrain(Options const& p_options, FlyScenario const& p_scenario)
@@ -157,6 +160,7 @@ FlyBrain makeBrain(Options const& p_options, FlyScenario const& p_scenario)
     return brain;
 }
 
+// -----------------------------------------------------------------------------
 /// @brief One window, one world. A replay file replaces the brain. Recording
 /// stores the observation that was read and the action that followed.
 int runView(Options const& p_options, FlyScenario const& p_scenario)
@@ -233,6 +237,7 @@ int runView(Options const& p_options, FlyScenario const& p_scenario)
     return reached ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
+// -----------------------------------------------------------------------------
 /// @brief N worlds until @c episodes of them have finished. A finished world
 /// restarts at once. Recording keeps only the first world's first episode.
 int runHeadless(Options const& p_options, FlyScenario const& p_scenario)
@@ -349,6 +354,7 @@ int runHeadless(Options const& p_options, FlyScenario const& p_scenario)
     return successes > 0u ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
+// -----------------------------------------------------------------------------
 /// @brief Replay forces a single world. --view opens the window, otherwise
 /// the pool runs with no OpenGL.
 int main(int p_argc, char** p_argv)

@@ -24,6 +24,7 @@
 
 using namespace robotik::literals;
 
+// -----------------------------------------------------------------------------
 /// The 6-axis arm held at a ready posture, with MuJoCo or without physics.
 static robotik::StandaloneRobot readyArm(bool p_physics)
 {
@@ -39,6 +40,7 @@ static robotik::StandaloneRobot readyArm(bool p_physics)
         robotik::StandaloneRobot::open("robotik.robots.robot_6axis", setup));
 }
 
+// -----------------------------------------------------------------------------
 TEST(TeachPendant, QuinticReturnsToTheRecordedJoints)
 {
     compages::world::World world;
@@ -65,6 +67,7 @@ TEST(TeachPendant, QuinticReturnsToTheRecordedJoints)
     EXPECT_FALSE(player.isPlaying());
 }
 
+// -----------------------------------------------------------------------------
 TEST(TeachPendant, ToolJogSolvesInverseKinematics)
 {
     robotik::StandaloneRobot arm = readyArm(true);
@@ -88,6 +91,7 @@ TEST(TeachPendant, ToolJogSolvesInverseKinematics)
     EXPECT_NEAR(after.position.z, before.position.z, 0.01);
 }
 
+// -----------------------------------------------------------------------------
 TEST(TeachPendant, AnyLinkCanBeTheMovedFrame)
 {
     robotik::StandaloneRobot arm = readyArm(false);
@@ -111,6 +115,7 @@ TEST(TeachPendant, AnyLinkCanBeTheMovedFrame)
     EXPECT_EQ(pendant.getFrame(robot), robot.getTool());
 }
 
+// -----------------------------------------------------------------------------
 TEST(TeachPendant, ImpossibleMoveOfALinkFailsWithoutCrash)
 {
     robotik::StandaloneRobot arm = readyArm(false);
@@ -130,6 +135,7 @@ TEST(TeachPendant, ImpossibleMoveOfALinkFailsWithoutCrash)
         robot, robotik::Vector3m::ZERO, { 0.0_rad, 0.0_rad, 0.1_rad }));
 }
 
+// -----------------------------------------------------------------------------
 TEST(TeachPendant, AxesFollowTheJointsAboveTheFrame)
 {
     robotik::StandaloneRobot arm = readyArm(false);
@@ -151,6 +157,7 @@ TEST(TeachPendant, AxesFollowTheJointsAboveTheFrame)
     EXPECT_EQ(pendant.getJogGoal(robot, true), robotik::IkGoal::Orientation);
 }
 
+// -----------------------------------------------------------------------------
 TEST(TeachPendant, ALinkWithFewJointsMovesItsPositionAlone)
 {
     robotik::StandaloneRobot arm = readyArm(false);
@@ -180,6 +187,7 @@ TEST(TeachPendant, ALinkWithFewJointsMovesItsPositionAlone)
     EXPECT_FALSE(pendant.getError().empty());
 }
 
+// -----------------------------------------------------------------------------
 // The example of the TeachPendant class comment.
 TEST(TeachPendant, HeaderExampleTeachesAndReplaysTwoPositions)
 {
@@ -219,6 +227,7 @@ TEST(TeachPendant, HeaderExampleTeachesAndReplaysTwoPositions)
     EXPECT_EQ(player.getTargetIndex(), -1);
 }
 
+// -----------------------------------------------------------------------------
 TEST(TeachPendant, AWaypointOfOtherJointsIsRefusedWithTheSameCount)
 {
     // Two arms with six joints each, but named joint1.. and joint_1..: the
@@ -243,6 +252,7 @@ TEST(TeachPendant, AWaypointOfOtherJointsIsRefusedWithTheSameCount)
     EXPECT_FALSE(player.getError().empty());
 }
 
+// -----------------------------------------------------------------------------
 /// The commanded joints of @p_robot, as a posture.
 static robotik::JointPosture commanded(robotik::Robot const& p_robot)
 {
@@ -256,6 +266,7 @@ static robotik::JointPosture commanded(robotik::Robot const& p_robot)
     return posture;
 }
 
+// -----------------------------------------------------------------------------
 TEST(Trajectory, CartesianAndBackKeepsTheTaughtShape)
 {
     robotik::StandaloneRobot arm = readyArm(false);
@@ -296,6 +307,7 @@ TEST(Trajectory, CartesianAndBackKeepsTheTaughtShape)
     EXPECT_FALSE(robotik::toCartesian(robot, taught));
 }
 
+// -----------------------------------------------------------------------------
 TEST(TrajectoryPlayer, LinearPathKeepsTheToolOnTheLine)
 {
     robotik::StandaloneRobot arm = readyArm(false);
@@ -332,6 +344,7 @@ TEST(TrajectoryPlayer, LinearPathKeepsTheToolOnTheLine)
     EXPECT_LT(robotik::norm(reached - end.position), 1e-3);
 }
 
+// -----------------------------------------------------------------------------
 TEST(TrajectoryPlayer, AMoveWithoutDurationUsesTheSpeedLimits)
 {
     robotik::StandaloneRobot arm = readyArm(false);

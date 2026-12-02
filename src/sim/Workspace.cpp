@@ -58,12 +58,14 @@ static std::array<WorkspaceInfo, WORKSPACE_COUNT> const WORKSPACES{ {
       "perceives." },
 } };
 
+// -----------------------------------------------------------------------------
 /// Title, shortcut and hint of one workspace.
 static WorkspaceInfo const& infoOf(Workspace p_workspace)
 {
     return WORKSPACES[static_cast<std::size_t>(p_workspace)];
 }
 
+// -----------------------------------------------------------------------------
 void selectWorkspace(App& p_app, Workspace p_workspace)
 {
     // Applied by updatePanelLayout, between two frames.
@@ -101,11 +103,13 @@ static std::array<PanelInfo, PANEL_COUNT> const PANELS{ {
     { "Perception", perceptionPanel },
 } };
 
+// -----------------------------------------------------------------------------
 char const* panelName(PanelKind p_panel)
 {
     return PANELS[static_cast<std::size_t>(p_panel)].name;
 }
 
+// -----------------------------------------------------------------------------
 PanelVisibility defaultPanels(Workspace p_workspace)
 {
     PanelVisibility result{};
@@ -148,6 +152,7 @@ PanelVisibility defaultPanels(Workspace p_workspace)
     return result;
 }
 
+// -----------------------------------------------------------------------------
 /// Rebuild positions; only an explicit restore reopens default editors.
 static void arrangeWorkspace(App& p_app, bool p_defaults)
 {
@@ -161,6 +166,7 @@ static void arrangeWorkspace(App& p_app, bool p_defaults)
     ImGui::MarkIniSettingsDirty();
 }
 
+// -----------------------------------------------------------------------------
 /// Opening an editor always focuses its existing window.
 void showPanel(App& p_app, PanelKind p_panel)
 {
@@ -173,6 +179,7 @@ void showPanel(App& p_app, PanelKind p_panel)
     ImGui::MarkIniSettingsDirty();
 }
 
+// -----------------------------------------------------------------------------
 /// Unified editor list: opening an existing editor never creates a copy.
 static void panelMenu(App& p_app)
 {
@@ -196,12 +203,14 @@ static void panelMenu(App& p_app)
     }
 }
 
+// -----------------------------------------------------------------------------
 void toggleMaximized(App& p_app, std::string const& p_window)
 {
     p_app.ui.pending_maximized =
         p_app.ui.maximized_window == p_window ? std::string() : p_window;
 }
 
+// -----------------------------------------------------------------------------
 /// True when the requested editor still exists and is open.
 static bool editorOpen(App const& p_app, std::string const& p_title)
 {
@@ -220,6 +229,7 @@ static bool editorOpen(App const& p_app, std::string const& p_title)
 
 static void applyMaximized(App& p_app);
 
+// -----------------------------------------------------------------------------
 /// Applies a dock layout kept as ini text: positions, docks and tab order.
 /// What the text also holds of the editors (open ones, workspace, plugin
 /// panels, the editors of each workspace) stays as it is now.
@@ -236,6 +246,7 @@ static void loadLayout(UiState& p_ui, std::string const& p_layout)
     p_ui.workspace_panels = remembered;
 }
 
+// -----------------------------------------------------------------------------
 /// Leaves the current workspace for @p_workspace: the one left keeps its
 /// editors and layout, the other gets back what it had, or its defaults
 /// the first time. Choosing the current one again restores its defaults.
@@ -272,6 +283,7 @@ static void switchWorkspace(App& p_app, Workspace p_workspace)
     ImGui::MarkIniSettingsDirty();
 }
 
+// -----------------------------------------------------------------------------
 void updatePanelLayout(App& p_app)
 {
     UiState& ui = p_app.ui;
@@ -290,6 +302,7 @@ void updatePanelLayout(App& p_app)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Expands the editor asked for, or brings the layout back.
 static void applyMaximized(App& p_app)
 {
@@ -316,6 +329,7 @@ static void applyMaximized(App& p_app)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Expand or restore icon in the top-right corner of the current editor.
 /// It is tested before the content, so it wins the mouse over a 3D view,
 /// and drawn after it by drawCorners, so it stays on top.
@@ -340,6 +354,7 @@ static void cornerButton(App& p_app, char const* p_title, bool p_expanded)
         { p_title, min.x, min.y, size, p_expanded, hovered || held });
 }
 
+// -----------------------------------------------------------------------------
 /// Draws the corner buttons over the content of their editors.
 static void drawCorners(App& p_app)
 {
@@ -361,6 +376,7 @@ static void drawCorners(App& p_app)
     p_app.ui.corners.clear();
 }
 
+// -----------------------------------------------------------------------------
 bool beginEditor(App& p_app,
                  char const* p_title,
                  bool& p_open,
@@ -410,6 +426,7 @@ bool beginEditor(App& p_app,
     return visible;
 }
 
+// -----------------------------------------------------------------------------
 bool beginPanel(App& p_app,
                 PanelKind p_panel,
                 char const* p_title,
@@ -421,6 +438,7 @@ bool beginPanel(App& p_app,
                        p_flags);
 }
 
+// -----------------------------------------------------------------------------
 void initializePanelSettings(App& p_app)
 {
     ImGuiSettingsHandler handler;
@@ -494,6 +512,7 @@ void initializePanelSettings(App& p_app)
     ImGui::AddSettingsHandler(&handler);
 }
 
+// -----------------------------------------------------------------------------
 void shutdownPanelSettings(App& p_app)
 {
     p_app.ui.pending_maximized = std::string();
@@ -506,6 +525,7 @@ void shutdownPanelSettings(App& p_app)
 
 // --- Layouts ----------------------------------------------------------------
 
+// -----------------------------------------------------------------------------
 /// Splits @p_node; the first returned id is the new side.
 static ImGuiID split(ImGuiID& p_node, ImGuiDir p_dir, float p_ratio)
 {
@@ -513,12 +533,14 @@ static ImGuiID split(ImGuiID& p_node, ImGuiDir p_dir, float p_ratio)
         p_node, p_dir, p_ratio, nullptr, &p_node);
 }
 
+// -----------------------------------------------------------------------------
 /// Docks a window on a dock-builder node.
 static void dock(std::string const& p_window, ImGuiID p_node)
 {
     ImGui::DockBuilderDockWindow(p_window.c_str(), p_node);
 }
 
+// -----------------------------------------------------------------------------
 /// Asks for @p_window to be the visible tab of its group once the layout
 /// is built (ImGui would show the last one docked); see frontTabs.
 static void front(std::vector<std::string>& p_front, char const* p_window)
@@ -526,10 +548,11 @@ static void front(std::vector<std::string>& p_front, char const* p_window)
     p_front.emplace_back(p_window);
 }
 
-/// Docks every window not placed yet by a workspace: the 3D scene in
-/// @p_scene, the wide ones (Timeline, Events, Joint plots) in @p_wide, the
-/// package windows in @p_package, the others in @p_side; @p_placed are
-/// docked by the caller. Closed windows take no space.
+// -----------------------------------------------------------------------------
+/// Place windows that the workspace has not placed yet. Put the 3D scene in
+/// @p_scene and wide panels in @p_wide. Put package panels in @p_package and
+/// other panels in @p_side. The caller already placed @p_placed windows. Closed
+/// windows take no space.
 static void dockRest(ImGuiID p_scene,
                      ImGuiID p_side,
                      ImGuiID p_wide,
@@ -555,6 +578,7 @@ static void dockRest(ImGuiID p_scene,
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Builds the dock layout of one workspace. @p_graph: the scenario has a
 /// behavior tree or a plan to draw. @p_front receives the tabs to show.
 static void layout(Workspace p_workspace,
@@ -653,6 +677,7 @@ static void layout(Workspace p_workspace,
 
 // --- Commands ---------------------------------------------------------------
 
+// -----------------------------------------------------------------------------
 /// Loads the current scenario again.
 static void reload(App& p_app)
 {
@@ -662,6 +687,7 @@ static void reload(App& p_app)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Asks the window to close.
 static void quit()
 {
@@ -671,6 +697,7 @@ static void quit()
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Keyboard shortcuts that are not ImGui menu chords.
 static void shortcuts(App& p_app)
 {
@@ -743,6 +770,7 @@ static void shortcuts(App& p_app)
 
 // --- Menu bar ---------------------------------------------------------------
 
+// -----------------------------------------------------------------------------
 /// Why a workspace tab is drawn in red, one reason per line; empty
 /// when all is well. Plugin: the scenario did not load, or a package of the
 /// catalog is broken. Mission: the run failed, the robot is stopped, or a
@@ -809,6 +837,7 @@ static std::string alertOf(App const& p_app, Workspace p_workspace)
     return alert;
 }
 
+// -----------------------------------------------------------------------------
 /// The four workspace tabs, centred in the menu bar.
 static void workspaceTabs(App& p_app)
 {
@@ -855,6 +884,7 @@ static void workspaceTabs(App& p_app)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// File, workspace and help menus.
 static void mainMenu(App& p_app)
 {
@@ -933,6 +963,7 @@ struct Outcome
     ImVec4 color;
 };
 
+// -----------------------------------------------------------------------------
 /// Status-bar text and color for the current run.
 static Outcome outcomeOf(App const& p_app)
 {
@@ -967,6 +998,7 @@ static Outcome outcomeOf(App const& p_app)
     return { "", GREY };
 }
 
+// -----------------------------------------------------------------------------
 /// Opens a diagnostic without changing the current layout preset.
 static void showInMission(App& p_app, std::string p_window)
 {
@@ -978,6 +1010,7 @@ static void showInMission(App& p_app, std::string p_window)
         }
 }
 
+// -----------------------------------------------------------------------------
 /// Clickable text in @p_color in a menu bar; true when clicked.
 static bool barLink(char const* p_text, ImVec4 const& p_color)
 {
@@ -988,6 +1021,7 @@ static bool barLink(char const* p_text, ImVec4 const& p_color)
     return clicked;
 }
 
+// -----------------------------------------------------------------------------
 /// Bottom bar: scenario, seed, verdict, faults, selection; time and speed
 /// on the right. Every count is a link to where it is explained.
 static void statusBar(App& p_app)
@@ -1109,6 +1143,7 @@ static void statusBar(App& p_app)
     ImGui::End();
 }
 
+// -----------------------------------------------------------------------------
 /// Run bar under the menu, in every workspace: play, step, the clock, the
 /// outcome, replay and the seed, the speed; the emergency stop on the right.
 static void runBar(App& p_app)
@@ -1262,6 +1297,7 @@ static void runBar(App& p_app)
 
 // --- Dialogs ----------------------------------------------------------------
 
+// -----------------------------------------------------------------------------
 /// Modal that asks for a scenario path.
 static void openDialog(App& p_app)
 {
@@ -1301,6 +1337,7 @@ static void openDialog(App& p_app)
     ImGui::EndPopup();
 }
 
+// -----------------------------------------------------------------------------
 /// Lists the keyboard shortcuts.
 static void shortcutsWindow(App& p_app)
 {
@@ -1355,10 +1392,10 @@ static void shortcutsWindow(App& p_app)
     ImGui::End();
 }
 
-/// Brings the tabs chosen by the layout to the front. ImGui selects each
-/// new tab as it appears, and the windows of a layout get their tab over
-/// several frames: this is done again for about a second, and stops at the
-/// first click so it never fights the operator.
+// -----------------------------------------------------------------------------
+/// Bring the chosen layout tabs to the front. ImGui creates windows over
+/// several frames and selects each new tab. Repeat the selection for about one
+/// second so the requested tabs stay visible. Stop at the first user click.
 static void frontTabs(UiState& p_ui)
 {
     if (p_ui.front_tabs.empty())
@@ -1368,9 +1405,9 @@ static void frontTabs(UiState& p_ui)
         p_ui.front_tabs.clear();
         return;
     }
-    // ImGui focuses the last window that appeared and shows the tab of the
-    // focused window: no focus until the operator picks one (an editor
-    // asked for is focused again at the end of the frame).
+    // Do not select a window automatically before the user chooses one. ImGui
+    // otherwise selects the latest window and its tab. An explicitly requested
+    // editor is selected again at the end of the frame.
     ImGui::SetWindowFocus(nullptr);
     for (std::string const& name : p_ui.front_tabs)
     {
@@ -1386,6 +1423,7 @@ static void frontTabs(UiState& p_ui)
         p_ui.front_tabs.clear();
 }
 
+// -----------------------------------------------------------------------------
 void drawPanels(App& p_app)
 {
     // A scenario may replace the plugin that owned the expanded editor.

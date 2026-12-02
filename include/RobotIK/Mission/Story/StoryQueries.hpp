@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file StoryQueries.hpp
-/// The words a condition may use about a story: @c (event_done arrive),
+/// Defines the questions that a condition can ask about a story, such as
+/// whether an event finished or someone spoke.
 /// @c (said visitor hello), @c (story_var registered), @c (at visitor desk)...
 ///
 /// The @ref Mission adds them to its vocabulary; another program that plays a

@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file ForceTorqueSensor.hpp
-/// A force-torque sensor: it measures the push and the twist on a link (the
-/// wrist, an ankle, a gripper).
+/// Measures the force and turning force on a robot part, such as a wrist or
+/// ankle. The turning force is called torque.
 ///
 /// Skills use it to feel a contact: stop when the tool touches the table,
 /// press with a given force.
@@ -55,9 +55,9 @@ struct ForceTorqueDesc
 };
 
 // ****************************************************************************
-/// A sensor of the push and the twist (the wrench) that a link receives
-/// from its parent link: to feel a contact, a gripper that touches a table,
-/// a foot that hits the ground.
+/// Measures the force and turning force a robot part receives from the part
+/// supporting it. These readings let a gripper detect a table or a foot detect
+/// the ground. The two values together are called a wrench.
 ///
 /// How: in simulation it reads the wrench from the physics
 /// (@ref PhysicsWorld::wrench), then adds the noise. Without a physics (on

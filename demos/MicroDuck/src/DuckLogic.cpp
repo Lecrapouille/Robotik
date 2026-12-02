@@ -50,8 +50,9 @@ void DuckLogic::setup(robotik::Mission& p_mission,
     }
     robotik::RobotRuntime& robot = p_mission.cell().runtime();
 
-    // The position gain of the policy, no slew: the policy targets are the
-    // whole command. Viscosity is the MuJoCo damping, not this kd (it is 0).
+    // Use the learned position targets directly, without another target speed
+    // limit. MuJoCo supplies the joint resistance to speed. The position-loop
+    // kd is zero here.
     DuckBody body{ {}, IMU_NAME };
     robotik::JointSet& joints = robot.robot().getJoints();
     for (std::size_t i = 0; i < contract.joints.size(); ++i)

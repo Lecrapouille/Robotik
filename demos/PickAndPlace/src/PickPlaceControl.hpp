@@ -6,9 +6,10 @@
 // See LICENSING.md for details.
 
 /// @file PickPlaceControl.hpp
-/// Pick and place as a learning task: observation, action and reward,
-/// shared by the RL plugin (one rendered episode) and RobotIK-PickAndPlaceRL
-/// (a pool of headless environments), plus the scripted policies.
+/// Provides the measurements, commands and score for the pick-and-place
+/// learning task. The plugin shows one episode with graphics.
+/// RobotIK-PickAndPlaceRL runs several worlds without windows. Scripted
+/// controllers use the same task settings.
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"

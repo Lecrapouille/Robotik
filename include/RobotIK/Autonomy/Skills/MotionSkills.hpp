@@ -6,11 +6,12 @@
 // See LICENSING.md for details.
 
 /// @file MotionSkills.hpp
-/// Joint-space and Cartesian motions, and the emergency stop.
+/// Provides ready-to-use actions for moving robot joints or a tool, returning
+/// home, and stopping.
 ///
-/// Joint ids are resolved once at @ref robotik::Skill::reset, so ticks only
-/// touch the dense @ref robotik::JointSet arrays. A cancelled motion holds the
-/// joints where they are.
+/// Find the joint numbers on the first update after @ref robotik::Skill::reset.
+/// Later updates use those numbers to access @ref robotik::JointSet directly.
+/// Cancelling a move holds the joints at their current positions.
 ///
 /// @par Contract
 /// - Promises: a cancelled motion holds the joints where they are.

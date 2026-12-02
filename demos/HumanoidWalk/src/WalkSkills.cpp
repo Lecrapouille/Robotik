@@ -16,9 +16,11 @@
 /// Gravity along the IMU z axis above which the robot lies down (upright: -1).
 #define FALLEN_GRAVITY_Z -0.5
 
-/// Damping mode of the LimX controllers: no stiffness, a viscous brake
-/// (JointGains::velocity_kp = kd). Without its IMU the robot cannot balance:
-/// it sags to the ground instead of freezing in a stiff pose.
+// -----------------------------------------------------------------------------
+/// Apply a brake that increases with speed, without pulling the joints towards
+/// a fixed position. JointGains::velocity_kp uses kd. If the balance sensor is
+/// lost, the robot settles towards the ground instead of holding a stiff
+/// posture.
 static void damp(robotik::JointSet& p_joints,
                  std::vector<robotik::JointId> const& p_ids)
 {
@@ -28,6 +30,7 @@ static void damp(robotik::JointSet& p_joints,
     }
 }
 
+// -----------------------------------------------------------------------------
 // ****************************************************************************
 StandSkill::StandSkill(WalkBody p_body,
                        std::vector<double> p_posture,
@@ -38,11 +41,13 @@ StandSkill::StandSkill(WalkBody p_body,
 {
 }
 
+// -----------------------------------------------------------------------------
 void StandSkill::reset()
 {
     m_elapsed = robotik::Seconds{};
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status StandSkill::tick(robotik::RobotContext& p_context,
                                  robotik::Seconds p_dt)
 {
@@ -56,11 +61,13 @@ robotik::Status StandSkill::tick(robotik::RobotContext& p_context,
                                    : robotik::Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void StandSkill::cancel(robotik::RobotContext& p_context)
 {
     p_context.robot.getJoints().hold();
 }
 
+// -----------------------------------------------------------------------------
 // ****************************************************************************
 WalkSkill::WalkSkill(WalkBody p_body,
                      WalkPolicy& p_policy,
@@ -77,6 +84,7 @@ WalkSkill::WalkSkill(WalkBody p_body,
 {
 }
 
+// -----------------------------------------------------------------------------
 void WalkSkill::reset()
 {
     m_policy.reset();
@@ -84,6 +92,7 @@ void WalkSkill::reset()
     m_wait = robotik::Seconds{};
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
                                 robotik::Seconds p_dt)
 {
@@ -137,6 +146,7 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
     return done ? robotik::Status::SUCCESS : robotik::Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void WalkSkill::cancel(robotik::RobotContext& p_context)
 {
     p_context.robot.getJoints().hold();

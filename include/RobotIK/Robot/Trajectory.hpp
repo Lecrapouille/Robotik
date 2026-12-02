@@ -6,8 +6,9 @@
 // See LICENSING.md for details.
 
 /// @file Trajectory.hpp
-/// The waypoints and the trajectories that the whole library shares: the
-/// teach pendant records them, a @c x.trajectory.yaml file keeps them, a
+/// Describes saved target positions and the order in which the robot must reach
+/// them. Each target is a waypoint; the ordered list is a trajectory. See
+/// doc/concepts/08-waypoints-and-trajectories.md.
 /// @ref robotik::TrajectoryPlayer replays them. The page
 /// doc/concepts/08-waypoints-and-trajectories.md explains the words.
 ///

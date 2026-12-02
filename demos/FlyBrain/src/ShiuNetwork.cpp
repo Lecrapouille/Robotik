@@ -21,6 +21,7 @@ static constexpr int DELAY_STEPS = 18;
 static constexpr int RING = DELAY_STEPS + 1;
 static constexpr double SUBSTEP_MS = ShiuNetwork::SUBSTEP_S * 1000.0;
 
+// -----------------------------------------------------------------------------
 /// Poisson count. A tiny lambda is a coin flip; otherwise Knuth's
 /// product of uniforms, which stops at the first draw that falls under e^-λ.
 static int poisson(robotik::Random& p_random, double p_lambda)
@@ -44,12 +45,14 @@ static int poisson(robotik::Random& p_random, double p_lambda)
     return count - 1;
 }
 
+// -----------------------------------------------------------------------------
 void ShiuNetwork::resize(std::uint32_t p_neurons)
 {
     m_count = p_neurons;
     m_built = false;
 }
 
+// -----------------------------------------------------------------------------
 void ShiuNetwork::addSynapse(std::uint32_t p_pre,
                              std::uint32_t p_post,
                              float p_count)
@@ -61,6 +64,7 @@ void ShiuNetwork::addSynapse(std::uint32_t p_pre,
     m_built = false;
 }
 
+// -----------------------------------------------------------------------------
 void ShiuNetwork::addDrive(std::uint32_t p_neuron)
 {
     m_count = std::max(m_count, p_neuron + 1U);
@@ -71,6 +75,7 @@ void ShiuNetwork::addDrive(std::uint32_t p_neuron)
     }
 }
 
+// -----------------------------------------------------------------------------
 void ShiuNetwork::silence(std::uint32_t p_neuron)
 {
     m_count = std::max(m_count, p_neuron + 1U);
@@ -81,6 +86,7 @@ void ShiuNetwork::silence(std::uint32_t p_neuron)
     m_silent[p_neuron] = 1;
 }
 
+// -----------------------------------------------------------------------------
 void ShiuNetwork::build()
 {
     // Histogram of outgoing edges, then the exclusive prefix that is the CSR.
@@ -142,6 +148,7 @@ void ShiuNetwork::build()
     m_built = true;
 }
 
+// -----------------------------------------------------------------------------
 void ShiuNetwork::reset(robotik::Seed p_seed)
 {
     if (!m_built)
@@ -175,6 +182,7 @@ void ShiuNetwork::reset(robotik::Seed p_seed)
     m_random = robotik::Random(p_seed);
 }
 
+// -----------------------------------------------------------------------------
 void ShiuNetwork::setRate(std::uint32_t p_neuron, double p_hertz)
 {
     if (p_neuron < m_rate.size())
@@ -183,11 +191,13 @@ void ShiuNetwork::setRate(std::uint32_t p_neuron, double p_hertz)
     }
 }
 
+// -----------------------------------------------------------------------------
 void ShiuNetwork::clearSpikes()
 {
     std::ranges::fill(m_spikes, 0U);
 }
 
+// -----------------------------------------------------------------------------
 void ShiuNetwork::step(double p_dt)
 {
     if (!m_built)
@@ -202,6 +212,7 @@ void ShiuNetwork::step(double p_dt)
     }
 }
 
+// -----------------------------------------------------------------------------
 void ShiuNetwork::wake(std::uint32_t p_neuron)
 {
     if (p_neuron >= m_awake_mark.size() || m_awake_mark[p_neuron] != 0 ||
@@ -213,6 +224,7 @@ void ShiuNetwork::wake(std::uint32_t p_neuron)
     m_awake.push_back(p_neuron);
 }
 
+// -----------------------------------------------------------------------------
 void ShiuNetwork::substep()
 {
     // Conductance that was scheduled DELAY_STEPS ago arrives on this slot.
@@ -372,6 +384,7 @@ void ShiuNetwork::substep()
     ++m_step;
 }
 
+// -----------------------------------------------------------------------------
 ShiuNetwork ShiuNetwork::loadEdges(std::filesystem::path const& p_path)
 {
     std::ifstream file(p_path);

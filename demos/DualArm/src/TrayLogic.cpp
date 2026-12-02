@@ -50,6 +50,7 @@ static constexpr int PRIORITY = 100;
 static constexpr double STIFF_KP = 800.0;
 static constexpr double STIFF_KD = 50.0;
 
+// -----------------------------------------------------------------------------
 /// A skill named @p_name on robot @p_robot holding @p_resources.
 static robotik::SkillSpec
 describe(std::string p_name,
@@ -64,6 +65,7 @@ describe(std::string p_name,
     return description;
 }
 
+// -----------------------------------------------------------------------------
 void TrayLogic::setup(robotik::Mission& p_mission,
                       robotik::SceneView* /*p_view*/)
 {
@@ -106,6 +108,7 @@ void TrayLogic::setup(robotik::Mission& p_mission,
     addPlanning(p_mission);
 }
 
+// -----------------------------------------------------------------------------
 void TrayLogic::addCarrierSkills(robotik::Mission& p_mission,
                                  robotik::Robot const& p_robot)
 {
@@ -157,6 +160,7 @@ void TrayLogic::addCarrierSkills(robotik::Mission& p_mission,
                           robotik::Seconds(RETREAT_TIME));
 }
 
+// -----------------------------------------------------------------------------
 void TrayLogic::addDrillSkills(robotik::Mission& p_mission,
                                robotik::Robot const& p_robot)
 {
@@ -198,6 +202,7 @@ void TrayLogic::addDrillSkills(robotik::Mission& p_mission,
     }
 }
 
+// -----------------------------------------------------------------------------
 /// The believed centre of @p_a lies in the footprint of @p_b.
 static bool overFootprint(robotik::WorldObject const& p_a,
                           robotik::WorldObject const& p_b)
@@ -206,6 +211,7 @@ static bool overFootprint(robotik::WorldObject const& p_a,
            std::abs(p_a.position.y - p_b.position.y) < 0.5 * p_b.size.y;
 }
 
+// -----------------------------------------------------------------------------
 /// An arm of the cell holds @p_object.
 static bool heldByAnyone(robotik::RobotContext const& p_context,
                          std::string const& p_object)
@@ -215,6 +221,7 @@ static bool heldByAnyone(robotik::RobotContext const& p_context,
                                { return heldObject(*p_robot) == p_object; });
 }
 
+// -----------------------------------------------------------------------------
 void TrayLogic::addPlanning(robotik::Mission& p_mission)
 {
     using robotik::Args;
@@ -228,7 +235,7 @@ void TrayLogic::addPlanning(robotik::Mission& p_mission)
                    [](RobotContext const& p_context, Args p_args)
                    {
                        robotik::Robot const* arm =
-                           teammate(p_context, p_args[0]);
+                           robotik::findTeammate(p_context, p_args[0]);
                        if (arm == nullptr)
                        {
                            return Truth::Unknown;
@@ -243,7 +250,7 @@ void TrayLogic::addPlanning(robotik::Mission& p_mission)
         "holding",
         [](RobotContext const& p_context, Args p_args)
         {
-            robotik::Robot const* arm = teammate(p_context, p_args[0]);
+            robotik::Robot const* arm = robotik::findTeammate(p_context, p_args[0]);
             return arm == nullptr
                        ? Truth::Unknown
                        : robotik::truth(heldObject(*arm) == p_args[1]);
@@ -298,6 +305,7 @@ void TrayLogic::addPlanning(robotik::Mission& p_mission)
     domain.bind("set_down", { "{0}.Lower", "{0}.Release", "{0}.Retreat" });
 }
 
+// -----------------------------------------------------------------------------
 void TrayLogic::reset(robotik::Mission& /*p_mission*/,
                       robotik::Seed /*p_seed*/)
 {
@@ -306,6 +314,7 @@ void TrayLogic::reset(robotik::Mission& /*p_mission*/,
     m_contact = 0.0;
 }
 
+// -----------------------------------------------------------------------------
 void TrayLogic::observe(robotik::Mission const& p_mission,
                         robotik::Seconds p_dt)
 {
@@ -354,6 +363,7 @@ void TrayLogic::observe(robotik::Mission const& p_mission,
     }
 }
 
+// -----------------------------------------------------------------------------
 void TrayLogic::measure(robotik::Mission const& /*p_mission*/,
                         robotik::Metrics& p_metrics) const
 {

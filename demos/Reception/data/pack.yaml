@@ -1,9 +1,9 @@
 id: robotik.reception
 version: 1.0.0
-# The people are made with MakeHuman (MPFB in Blender, CC0 bodies, skins and
-# clothes) by people/make_people.py; their clips come from Xbot.glb, a
-# Mixamo character of the examples of three.js, so their license is not
-# checked. None of these files is in git.
+# people/make_people.py creates the people with MakeHuman and the MPFB Blender
+# extension. Bodies, skins and clothes use CC0. Their animations come from
+# Xbot.glb, a Mixamo character in the three.js examples. The animation license
+# has not been checked. These generated files are not tracked by Git.
 license: NOASSERTION
 source: https://static.makehumancommunity.org/assets/assetpacks.html
 description: >

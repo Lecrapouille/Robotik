@@ -25,12 +25,11 @@ ifeq ($(TARGET_OS),Emscripten)
     else
         # imgui.DIR is known later: LDFLAGS is expanded when used.
         SIMULATOR_DIR := $(HERE)
-        # The fonts of Dear ImGui are in the files of the page: without them,
-        # the page falls back on the pixel font, blurred on a dense screen.
-        # Each plugin linked into the page gives its stage (plugin.yaml and
-        # its folders, made before the link by MyMakefile): what a plugin
-        # leaves out of the page is its own STAGE_EXCLUDE. The page does not
-        # hold the STL meshes of the asset packs.
+        # Include the Dear ImGui fonts in the web files. Without them, the
+        # default pixel font looks blurred on high-resolution screens. Each
+        # linked plugin supplies its files before the page links. Its
+        # STAGE_EXCLUDE selects files to leave out. The page excludes the
+        # asset-pack STL meshes.
         robotik-sim.DEFINES = ROBOTIK_FONTS_DIR="/fonts"
         robotik-sim.LDFLAGS = -sUSE_GLFW=3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3 \
             --shell-file $(abspath $(SIMULATOR_DIR)shell.html) \

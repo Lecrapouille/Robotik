@@ -31,6 +31,7 @@ class ReceptionLogic final: public robotik::ScenarioLogic
 {
 public:
 
+    // -----------------------------------------------------------------------------
     /// The skills and the nodes. The sentences come from the parameters of
     /// the scenario: one skill Say(id) per sentence.
     void setup(robotik::Mission& p_mission, robotik::SceneView* /*p_view*/) override
@@ -98,9 +99,10 @@ public:
         reception::registerNodes(
             p_mission.factory(), { "greeted", "answered" }, p_mission.cell().robot(),
             p_mission.worldModel(),
-            [&p_mission] { return p_mission.time(); }, m_attention);
+            [&p_mission] { return p_mission.cell().time(); }, m_attention);
     }
 
+    // -----------------------------------------------------------------------------
     /// A new run: nobody attended to.
     void reset(robotik::Mission& /*p_mission*/, robotik::Seed /*p_seed*/) override
     {
@@ -114,6 +116,7 @@ public:
         }
     }
 
+    // -----------------------------------------------------------------------------
     /// Arrivals recorded by the robot, independently of the story.
     void measure(robotik::Mission const& p_mission,
                  robotik::Metrics& p_metrics) const override
@@ -131,15 +134,15 @@ public:
         p_metrics.set("reception.guide_wait_time",
                       m_guide != nullptr ? m_guide->getWaitTime().value()
                                          : 0.0);
-        // Gaze error: the angle, on the floor plane, between where the head
-        // looks and the true person nearest to the person attended to (the
-        // belief may be named person_3: the truth says who it is).
+        // Measure the head pointing error on the floor plane. Compare the head
+        // direction with the actual person nearest the attended estimate. The
+        // estimated name, such as person_3, can differ from the actor name.
         double gaze = 0.0;
         robotik::WorldPerson const* belief =
             p_mission.worldModel().findPerson(m_attention.person);
         if (belief != nullptr)
         {
-            robotik::Vector3 const believed = p_mission.beliefFrame() * belief->position;
+            robotik::Vector3 const believed = robotik::beliefFrame(p_mission) * belief->position;
             std::string actor;
             double nearest = 1.0;
             for (robotik::EntityDesc const& entity : p_mission.cell().getDesc().entities)
@@ -196,12 +199,14 @@ class ReceptionPlugin final: public robotik::ScenarioPlugin
 {
 public:
 
+    // -----------------------------------------------------------------------------
     /// The id must match plugin.id in plugin.yaml.
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.reception" };
     }
 
+    // -----------------------------------------------------------------------------
     ReceptionPlugin()
         : ScenarioPlugin(
               { { "welcome", robotik::logic<ReceptionLogic>() },

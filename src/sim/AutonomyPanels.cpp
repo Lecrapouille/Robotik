@@ -13,10 +13,11 @@
 #include <string>
 #include <unordered_set>
 
+// -----------------------------------------------------------------------------
 /// Says whether beliefs are filled from the ground truth.
 static void oracleLine(robotik::Simulation const& p_simulation)
 {
-    if (p_simulation.mission().oracle())
+    if (robotik::hasOracle(p_simulation.mission()))
     {
         badge("ORACLE", ORANGE);
         ImGui::SameLine();
@@ -31,6 +32,7 @@ static void oracleLine(robotik::Simulation const& p_simulation)
     }
 }
 
+// -----------------------------------------------------------------------------
 void worldModelPanel(App& p_app)
 {
     if (!beginPanel(p_app, PanelKind::WorldModel, "World model"))
@@ -122,7 +124,7 @@ void worldModelPanel(App& p_app)
                 // Beliefs are in the base of a robot alone, in the world
                 // when several robots share them.
                 robotik::Vector3 const believed =
-                    simulation.mission().beliefFrame() * belief->position;
+                    robotik::beliefFrame(simulation.mission()) * belief->position;
                 ImGui::Text(
                     "%.3f %.3f %.3f", believed.x, believed.y, believed.z);
                 ImGui::TableNextColumn();
@@ -158,7 +160,7 @@ void worldModelPanel(App& p_app)
             ImGui::TextDisabled("not in the world");
             ImGui::TableNextColumn();
             robotik::Vector3 const believed =
-                simulation.mission().beliefFrame() * belief.position;
+                robotik::beliefFrame(simulation.mission()) * belief.position;
             ImGui::Text("%.3f %.3f %.3f", believed.x, believed.y, believed.z);
             ImGui::TableNextColumn();
             ImGui::TableNextColumn();
@@ -189,6 +191,7 @@ void worldModelPanel(App& p_app)
     ImGui::End();
 }
 
+// -----------------------------------------------------------------------------
 void perceptionPanel(App& p_app)
 {
     if (!beginPanel(p_app, PanelKind::Perception, "Perception"))

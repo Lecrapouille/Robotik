@@ -14,6 +14,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 char const* toString(AssertionPhase p_phase)
 {
     switch (p_phase)
@@ -34,6 +35,7 @@ char const* toString(AssertionPhase p_phase)
     return "?";
 }
 
+// -----------------------------------------------------------------------------
 char const* toString(Check::Verdict p_verdict)
 {
     switch (p_verdict)
@@ -48,6 +50,7 @@ char const* toString(Check::Verdict p_verdict)
     return "?";
 }
 
+// -----------------------------------------------------------------------------
 Result<AssertionSpec> readAssertion(ConfigNode const& p_node)
 {
     AssertionSpec spec;
@@ -152,6 +155,7 @@ Result<AssertionSpec> readAssertion(ConfigNode const& p_node)
     return spec;
 }
 
+// -----------------------------------------------------------------------------
 AssertionEngine::AssertionEngine(std::vector<AssertionSpec> p_specs)
     : m_specs(std::move(p_specs))
 {
@@ -172,6 +176,7 @@ AssertionEngine::AssertionEngine(std::vector<AssertionSpec> p_specs)
     reset();
 }
 
+// -----------------------------------------------------------------------------
 void AssertionEngine::reset()
 {
     m_checks.clear();
@@ -192,6 +197,7 @@ void AssertionEngine::reset()
     m_concluded = false;
 }
 
+// -----------------------------------------------------------------------------
 bool AssertionEngine::stopRequested() const
 {
     for (std::size_t i = 0; i < m_specs.size(); ++i)
@@ -204,6 +210,7 @@ bool AssertionEngine::stopRequested() const
     return false;
 }
 
+// -----------------------------------------------------------------------------
 bool AssertionEngine::passed() const
 {
     return m_concluded &&
@@ -213,6 +220,7 @@ bool AssertionEngine::passed() const
                { return p_check.verdict == Check::Verdict::Passed; });
 }
 
+// -----------------------------------------------------------------------------
 void AssertionEngine::fail(Check& p_check, Seconds p_now, std::string p_why)
 {
     p_check.verdict = Check::Verdict::Failed;
@@ -223,6 +231,7 @@ void AssertionEngine::fail(Check& p_check, Seconds p_now, std::string p_why)
     }
 }
 
+// -----------------------------------------------------------------------------
 void AssertionEngine::judgeAlways(std::size_t p_index,
                                   Seconds p_now,
                                   bool p_holds,
@@ -258,6 +267,7 @@ void AssertionEngine::judgeAlways(std::size_t p_index,
     }
 }
 
+// -----------------------------------------------------------------------------
 void AssertionEngine::judge(std::size_t p_index,
                             Seconds p_now,
                             ConditionProbe const& p_probe,
@@ -400,6 +410,7 @@ void AssertionEngine::judge(std::size_t p_index,
     }
 }
 
+// -----------------------------------------------------------------------------
 void AssertionEngine::update(Seconds p_now, ConditionProbe const& p_probe)
 {
     if (m_concluded)
@@ -412,6 +423,7 @@ void AssertionEngine::update(Seconds p_now, ConditionProbe const& p_probe)
     }
 }
 
+// -----------------------------------------------------------------------------
 void AssertionEngine::conclude(Seconds p_now, ConditionProbe const& p_probe)
 {
     if (m_concluded)

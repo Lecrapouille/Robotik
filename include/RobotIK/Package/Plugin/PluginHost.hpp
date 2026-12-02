@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file PluginHost.hpp
-/// What the host gives to a plugin: logs, menus, panels, the scenario path,
-/// the scenario logic to bind.
+/// Provides the services a plugin can use: messages, menus, panels and access
+/// to its scenario.
 ///
 /// It is the host side of the C border (@ref RobotIKHostAPI). It knows no
 /// window toolkit: the simulator draws the menus and panels it holds.

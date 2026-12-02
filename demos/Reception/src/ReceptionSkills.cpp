@@ -25,17 +25,20 @@ static constexpr double APPROACH_SPEED = 0.25;
 /// ... and nearer than this (m).
 static constexpr double APPROACH_RANGE = 5.0;
 
+// -----------------------------------------------------------------------------
 // ============================================================================
 LookAtSkill::LookAtSkill(Attention const& p_attention, Settings p_settings)
     : m_attention(p_attention), m_settings(std::move(p_settings))
 {
 }
 
+// -----------------------------------------------------------------------------
 void LookAtSkill::reset()
 {
     m_bound = false;
 }
 
+// -----------------------------------------------------------------------------
 void LookAtSkill::drive(robotik::RobotContext& p_context,
                         robotik::Revolute p_joint,
                         double p_goal,
@@ -58,6 +61,7 @@ void LookAtSkill::drive(robotik::RobotContext& p_context,
     joints.moveTo(p_joint, robotik::Radians(now + step));
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status LookAtSkill::tick(robotik::RobotContext& p_context,
                                   robotik::Seconds p_dt)
 {
@@ -108,6 +112,7 @@ robotik::Status LookAtSkill::tick(robotik::RobotContext& p_context,
     return robotik::Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void LookAtSkill::cancel(robotik::RobotContext& p_context)
 {
     if (m_bound)
@@ -117,6 +122,7 @@ void LookAtSkill::cancel(robotik::RobotContext& p_context)
     }
 }
 
+// -----------------------------------------------------------------------------
 // ============================================================================
 SaySkill::SaySkill(Attention const& p_attention,
                    std::string p_id,
@@ -125,11 +131,13 @@ SaySkill::SaySkill(Attention const& p_attention,
 {
 }
 
+// -----------------------------------------------------------------------------
 void SaySkill::reset()
 {
     m_started = false;
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status SaySkill::tick(robotik::RobotContext& p_context,
                                robotik::Seconds /*p_dt*/)
 {
@@ -148,6 +156,7 @@ robotik::Status SaySkill::tick(robotik::RobotContext& p_context,
                                              : robotik::Status::SUCCESS;
 }
 
+// -----------------------------------------------------------------------------
 void SaySkill::cancel(robotik::RobotContext& p_context)
 {
     // The words stop at once.
@@ -158,6 +167,7 @@ void SaySkill::cancel(robotik::RobotContext& p_context)
     }
 }
 
+// -----------------------------------------------------------------------------
 // ============================================================================
 CheckInSkill::CheckInSkill(Attention const& p_attention,
                            VisitorRegister& p_visitors,
@@ -166,11 +176,13 @@ CheckInSkill::CheckInSkill(Attention const& p_attention,
 {
 }
 
+// -----------------------------------------------------------------------------
 void CheckInSkill::reset()
 {
     m_started = false;
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
                                    robotik::Seconds /*p_dt*/)
 {
@@ -260,6 +272,7 @@ robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
                                              : robotik::Status::SUCCESS;
 }
 
+// -----------------------------------------------------------------------------
 void CheckInSkill::cancel(robotik::RobotContext& p_context)
 {
     if (auto* voice =
@@ -269,6 +282,7 @@ void CheckInSkill::cancel(robotik::RobotContext& p_context)
     }
 }
 
+// -----------------------------------------------------------------------------
 // ============================================================================
 /// Chooses the person to attend to (see AttentionScore).
 /// True when @p p_name said something to the robot that it did not answer.
@@ -291,6 +305,7 @@ static bool asked(robotik::Robot const& p_robot,
         { return p_heard.speaker == p_name && p_heard.to == p_robot.getId(); });
 }
 
+// -----------------------------------------------------------------------------
 static bt::Status attend(robotik::Robot const& p_robot,
                          robotik::WorldModel const& p_beliefs,
                          robotik::Seconds p_now,
@@ -355,7 +370,7 @@ static bt::Status attend(robotik::Robot const& p_robot,
 }
 
 // ****************************************************************************
-/// A leaf that calls a function with its blackboard.
+/// A final tree action that calls a function with the tree shared memory.
 // ****************************************************************************
 class BoardLeaf final: public bt::CallbackLeaf
 {
@@ -363,12 +378,14 @@ public:
 
     using Function = std::function<bt::Status(bt::Blackboard*)>;
 
+    // -----------------------------------------------------------------------------
     explicit BoardLeaf(Function p_function)
         : CallbackLeaf([]() noexcept { return bt::Status::FAILURE; }),
           m_function(std::move(p_function))
     {
     }
 
+    // -----------------------------------------------------------------------------
     void fillConfig(bt::NodeConfig& p_config) const override
     {
         BoardLeaf* self = const_cast<BoardLeaf*>(this);
@@ -381,6 +398,7 @@ private:
     Function m_function;
 };
 
+// -----------------------------------------------------------------------------
 void registerNodes(bt::NodeFactory& p_factory,
                    std::vector<std::string> const& p_facts,
                    robotik::Robot const& p_robot,

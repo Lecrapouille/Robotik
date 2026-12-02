@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file Camera.hpp
-/// Robot camera sensor, its frames and the source that fills them.
+/// Describes a robot camera, its images and the source that provides them.
 ///
 /// RobotIK owns the idea of a camera; it does not render nor grab images. A
 /// @ref robotik::FrameSource does: the simulator renders with Compages, a
@@ -40,9 +40,10 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// How the camera turns a point in front of it into a pixel (pinhole
-/// model): the size of the image, the focal lengths and the pixel where the
-/// optical axis meets the image (principal point). All in pixels.
+/// Describes how camera coordinates map to pixels using the pinhole model.
+/// It stores image dimensions, focal lengths and the point where the forward
+/// axis meets the image. That point is called the principal point. These
+/// settings use pixels.
 ///
 /// @code
 /// auto const k = robotik::CameraIntrinsics::fromFov(640, 480, Radians(1.0));
@@ -306,7 +307,8 @@ protected:
 
 private:
 
-    /// Mount, intrinsics, rate, depth and noise.
+    /// Camera placement, image settings, capture rate, depth option and
+    /// measurement error.
     CameraDesc m_config;
     /// Image source, not owned.
     FrameSource* m_source = nullptr;

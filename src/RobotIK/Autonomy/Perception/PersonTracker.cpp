@@ -18,6 +18,7 @@ namespace robotik
 /// ((2 m/s)^2).
 static constexpr double NEW_SPEED_VARIANCE = 4.0;
 
+// -----------------------------------------------------------------------------
 /// Moves one axis of a constant velocity Kalman filter by @p p_dt.
 /// @param p_position, p_velocity The state along the axis.
 /// @param p_cov (position variance, covariance, velocity variance).
@@ -35,6 +36,7 @@ static void predictAxis(double& p_position,
     vv += p_q * p_dt;
 }
 
+// -----------------------------------------------------------------------------
 /// Corrects one axis of a constant velocity Kalman filter with a measured
 /// position @p p_measure of variance @p p_r.
 static void correctAxis(double& p_position,
@@ -55,18 +57,21 @@ static void correctAxis(double& p_position,
     pp *= (1.0 - kp);
 }
 
+// -----------------------------------------------------------------------------
 void PersonTracker::detect(CameraFrame const& /*p_frame*/,
                            Detections& p_detections)
 {
     track(p_detections);
 }
 
+// -----------------------------------------------------------------------------
 void PersonTracker::reset()
 {
     m_tracks.clear();
     m_next_id = 1;
 }
 
+// -----------------------------------------------------------------------------
 std::optional<Vector3> PersonTracker::locate(Detection const& p_detection,
                                              Detections const& p_frame) const
 {
@@ -116,6 +121,7 @@ std::optional<Vector3> PersonTracker::locate(Detection const& p_detection,
     return p_frame.camera * (ray * (z / ray.z));
 }
 
+// -----------------------------------------------------------------------------
 void PersonTracker::predict(Seconds p_stamp)
 {
     double const q =
@@ -133,6 +139,7 @@ void PersonTracker::predict(Seconds p_stamp)
     }
 }
 
+// -----------------------------------------------------------------------------
 void PersonTracker::correct(Track& p_track,
                             Vector3 const& p_point,
                             Seconds p_stamp)
@@ -152,6 +159,7 @@ void PersonTracker::correct(Track& p_track,
     }
 }
 
+// -----------------------------------------------------------------------------
 void PersonTracker::match(std::vector<Seen> const& p_seen,
                           std::vector<bool>& p_taken,
                           std::vector<bool>& p_used,
@@ -202,6 +210,7 @@ void PersonTracker::match(std::vector<Seen> const& p_seen,
     }
 }
 
+// -----------------------------------------------------------------------------
 void PersonTracker::track(Detections& p_detections)
 {
     // The people of this frame, split by how sure the detector is.

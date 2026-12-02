@@ -14,6 +14,7 @@
 
 #include <stdexcept>
 
+// -----------------------------------------------------------------------------
 /// A description with the 6-axis arm alone.
 static robotik::CellDesc oneArm()
 {
@@ -26,6 +27,7 @@ static robotik::CellDesc oneArm()
     return description;
 }
 
+// -----------------------------------------------------------------------------
 TEST(ValidateDescription, AnEmptyDescriptionIsAMessage)
 {
     auto const opened =
@@ -38,6 +40,7 @@ TEST(ValidateDescription, AnEmptyDescriptionIsAMessage)
                  std::runtime_error);
 }
 
+// -----------------------------------------------------------------------------
 TEST(ValidateDescription, TheRulesOfTheWorldFileHoldInCpp)
 {
     robotik::CellDesc twice = oneArm();

@@ -1,11 +1,10 @@
-# Path of the drill on the tray, in the frame of the tray: its centre,
-# x and y along its sides, z up; z = 0.006 is the top face. The glasses
-# stand at (+-0.09, +-0.10): the path draws a target between them. It
-# starts on the side of the drill. A line along x through the corridor between the glasses (4.3 cm clear of them
-# for the 3.2 cm radius of the drill body), back to the centre, a line
-# along y through the other corridor (3.3 cm clear), then a circle of
-# 4.5 cm radius in the free middle. The drill points down; the skill
-# follows the tray while the other arm carries it.
+# Drill a target pattern between the tray glasses. Coordinates are relative to
+# the tray centre: x and y follow its sides; z points up. The top surface is z
+# = 0.006. Glasses stand at (+-0.09, +-0.10). Start near the drill, draw along
+# the x corridor and return to the centre. This leaves 4.3 cm clearance for a
+# drill body radius of 3.2 cm. Then draw along the y corridor, with 3.3 cm
+# clearance. Finish with a circle of radius 4.5 cm in the middle. The drill
+# points down and follows the tray as the other arm carries it.
 trajectory:
   type: cartesian
   frame: tray

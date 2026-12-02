@@ -17,12 +17,14 @@
 #include <string_view>
 #include <vector>
 
+// -----------------------------------------------------------------------------
 /// Canvas callback: one line of text.
 static void canvasText(RobotIKCanvas const* /*p_canvas*/, char const* p_line)
 {
     ImGui::TextUnformatted(p_line != nullptr ? p_line : "");
 }
 
+// -----------------------------------------------------------------------------
 /// Canvas callback: one line of colored text.
 static void canvasColor(RobotIKCanvas const* /*p_canvas*/,
                         float p_red,
@@ -35,12 +37,14 @@ static void canvasColor(RobotIKCanvas const* /*p_canvas*/,
                        p_line != nullptr ? p_line : "");
 }
 
+// -----------------------------------------------------------------------------
 /// Canvas callback: a button, 1 when it was clicked.
 static int canvasButton(RobotIKCanvas const* /*p_canvas*/, char const* p_label)
 {
     return ImGui::Button(p_label != nullptr ? p_label : "") ? 1 : 0;
 }
 
+// -----------------------------------------------------------------------------
 /// Canvas callback: a checkbox bound to an int.
 static int canvasCheckbox(RobotIKCanvas const* /*p_canvas*/,
                           char const* p_label,
@@ -57,6 +61,7 @@ static int canvasCheckbox(RobotIKCanvas const* /*p_canvas*/,
     return changed ? 1 : 0;
 }
 
+// -----------------------------------------------------------------------------
 /// Canvas callback: an integer slider.
 static int canvasSlider(RobotIKCanvas const* /*p_canvas*/,
                         char const* p_label,
@@ -74,6 +79,7 @@ static int canvasSlider(RobotIKCanvas const* /*p_canvas*/,
                : 0;
 }
 
+// -----------------------------------------------------------------------------
 /// Canvas callback: a radio button.
 static int canvasRadio(RobotIKCanvas const* /*p_canvas*/,
                        char const* p_label,
@@ -84,12 +90,14 @@ static int canvasRadio(RobotIKCanvas const* /*p_canvas*/,
                : 0;
 }
 
+// -----------------------------------------------------------------------------
 /// Canvas callback: a separator.
 static void canvasSeparator(RobotIKCanvas const* /*p_canvas*/)
 {
     ImGui::Separator();
 }
 
+// -----------------------------------------------------------------------------
 /// Fills the C canvas with the ImGui callbacks.
 static RobotIKCanvas makeCanvas()
 {
@@ -105,6 +113,7 @@ static RobotIKCanvas makeCanvas()
     return canvas;
 }
 
+// -----------------------------------------------------------------------------
 void requestScenario(App& p_app, std::filesystem::path const& p_file)
 {
     p_app.ui.pending_scenario = p_file;
@@ -113,6 +122,7 @@ void requestScenario(App& p_app, std::filesystem::path const& p_file)
 /// Category of the packages shown in the Tutorials menu.
 static constexpr std::string_view TUTORIAL = "Tutorial";
 
+// -----------------------------------------------------------------------------
 /// One menu of packages: the tutorials, or every other package (the demos).
 static void drawPackagesMenu(App& p_app, char const* p_title, bool p_tutorials)
 {
@@ -174,12 +184,14 @@ static void drawPackagesMenu(App& p_app, char const* p_title, bool p_tutorials)
     ImGui::EndMenu();
 }
 
+// -----------------------------------------------------------------------------
 void drawDemosMenu(App& p_app)
 {
     drawPackagesMenu(p_app, "Tutorials", true);
     drawPackagesMenu(p_app, "Demos", false);
 }
 
+// -----------------------------------------------------------------------------
 void drawPluginMenus(App& p_app)
 {
     std::vector<std::string> menus;
@@ -208,6 +220,7 @@ void drawPluginMenus(App& p_app)
     }
 }
 
+// -----------------------------------------------------------------------------
 std::string pluginEditorKey(App const& p_app,
                             robotik::PluginPanel const& p_panel)
 {
@@ -217,12 +230,14 @@ std::string pluginEditorKey(App const& p_app,
            p_panel.key;
 }
 
+// -----------------------------------------------------------------------------
 std::string pluginWindowTitle(App const& p_app,
                               robotik::PluginPanel const& p_panel)
 {
     return p_panel.title + "###plugin_" + pluginEditorKey(p_app, p_panel);
 }
 
+// -----------------------------------------------------------------------------
 void drawPluginPanels(App& p_app, ImGuiID p_dock, bool p_focus)
 {
     bool first = true;

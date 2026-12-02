@@ -32,6 +32,7 @@ struct PlannedRun
     std::vector<std::string> causes;
 };
 
+// -----------------------------------------------------------------------------
 /// Resets, steps until the plan ends, and records the outcome.
 static PlannedRun
 run(robotik::Simulation& p_simulation, robotik::Seed p_seed, double p_limit)
@@ -71,12 +72,14 @@ run(robotik::Simulation& p_simulation, robotik::Seed p_seed, double p_limit)
     return result;
 }
 
+// -----------------------------------------------------------------------------
 /// Loads a scenario file from the repository.
 static robotik::Scenario scenario(char const* p_file)
 {
     return robotik::loadScenario(repoFile(p_file), testAssets()).take();
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlannerScenario, PickAndPlacePlansFromTheGoalAndReplays)
 {
     PickPlaceLogic logic(true, true);
@@ -110,6 +113,7 @@ TEST(PlannerScenario, PickAndPlacePlansFromTheGoalAndReplays)
     EXPECT_DOUBLE_EQ(first.time, again.time);
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlannerScenario, PickAndPlaceReplansAroundACameraFailure)
 {
     PickPlaceLogic logic(true, true);
@@ -145,6 +149,7 @@ TEST(PlannerScenario, PickAndPlaceReplansAroundACameraFailure)
         << json.str();
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlannerScenario, PainterLaysTheLayersInOrder)
 {
     PainterLogic logic(true);
@@ -171,6 +176,7 @@ TEST(PlannerScenario, PainterLaysTheLayersInOrder)
     EXPECT_EQ(simulation.mission().planner()->plan().size(), 12U) << plan;
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlannerScenario, PickAndPlaceGrowsATreeFromTheGoal)
 {
     PickPlaceLogic logic(true, true);
@@ -206,6 +212,7 @@ TEST(PlannerScenario, PickAndPlaceGrowsATreeFromTheGoal)
     EXPECT_DOUBLE_EQ(first.time, again.time);
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlannerScenario, PlannerRefusesAnUnknownMethod)
 {
     robotik::ScenarioSource source =
@@ -219,6 +226,7 @@ TEST(PlannerScenario, PlannerRefusesAnUnknownMethod)
     EXPECT_FALSE(robotik::readScenario(source, testAssets()));
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlannerScenario, ScenarioRefusesATreeAndAPlanner)
 {
     robotik::ScenarioSource source =
@@ -233,6 +241,7 @@ TEST(PlannerScenario, ScenarioRefusesATreeAndAPlanner)
     EXPECT_FALSE(robotik::readScenario(source, testAssets()));
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlannerScenario, BeliefAssertionsSeeAWrongLabelWhenItHappens)
 {
     PickPlaceLogic logic(true, true);
@@ -241,13 +250,13 @@ TEST(PlannerScenario, BeliefAssertionsSeeAWrongLabelWhenItHappens)
     robotik::Simulation& simulation = opened.simulation();
     robotik::Mission& mission = simulation.mission();
     robotik::Condition const agrees =
-        mission.compile("(= (believed (holding red_cube)) "
-                     "(holding gripper red_cube))")
+        robotik::compileCondition("(= (believed (holding red_cube)) "
+                     "(holding gripper red_cube))", mission.vocabulary())
             .take();
     robotik::Condition const error =
-        mission.compile("(belief_error red_cube)").take();
-    EXPECT_FALSE(mission.compile("(believed (no_such_predicate x))"));
-    EXPECT_FALSE(mission.compile("(believed holding red_cube)"));
+        robotik::compileCondition("(belief_error red_cube)", mission.vocabulary()).take();
+    EXPECT_FALSE(robotik::compileCondition("(believed (no_such_predicate x))", mission.vocabulary()));
+    EXPECT_FALSE(robotik::compileCondition("(believed holding red_cube)", mission.vocabulary()));
 
     // Before the grasp: the robot sees the cube where it is.
     simulation.reset(robotik::Seed{ 42 });

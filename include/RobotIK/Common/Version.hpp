@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Version.hpp
-/// The version number of an asset pack or a plugin (@c 1.2.0), and the rule
-/// to tell whether a found version is good for a requirement.
+/// Describes the version of a file package and checks whether it meets a
+/// requirement.
 ///
 /// A version tells users which changes they can expect: the first number
 /// changes when something breaks, the second when something is added.

@@ -9,6 +9,7 @@
 
 #include "RobotIK/Common/SExpression.hpp"
 
+// -----------------------------------------------------------------------------
 TEST(SExpression, ReadsAtomsTextsAndLists)
 {
     robotik::SExpression const e =
@@ -22,6 +23,7 @@ TEST(SExpression, ReadsAtomsTextsAndLists)
     EXPECT_EQ(robotik::parseSExpression("laps").take().text, "laps");
 }
 
+// -----------------------------------------------------------------------------
 TEST(SExpression, NamesTheColumnOfAnError)
 {
     EXPECT_EQ(robotik::parseSExpression("(< time 3").error(),
@@ -34,6 +36,7 @@ TEST(SExpression, NamesTheColumnOfAnError)
     EXPECT_EQ(robotik::parseSExpression("  ").error(), "column 3: empty condition");
 }
 
+// -----------------------------------------------------------------------------
 TEST(SExpression, ClosestWordSuggestsATypo)
 {
     EXPECT_EQ(robotik::closestWord("phse", { "name", "phase", "at" }), "phase");

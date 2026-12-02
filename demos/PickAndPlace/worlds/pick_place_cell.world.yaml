@@ -1,6 +1,7 @@
-# A 6-axis arm, a wrist camera and a vacuum cup, a cube to move and an open
-# box. Each sensor and actuator is a resource of the same name, reserved by
-# the skills and disabled by faults. Z-up, metres, radians.
+# A six-axis arm uses a wrist camera and suction cup to move a cube into an
+# open box. Each sensor and active device has a named resource. Skills reserve
+# these resources; faults make them unavailable. Coordinates use Z up, metres
+# and radians.
 world:
   id: pick_place_cell
 

@@ -17,7 +17,8 @@
 #include <memory>
 
 // ****************************************************************************
-/// One window: the URDF, the arena, the eye beams and the eye cameras.
+/// Shows the fly model, arena, eye sensor beams and eye camera images in one
+/// window.
 // ****************************************************************************
 class FlyView
 {
@@ -37,13 +38,13 @@ public:
     FlyView& operator=(FlyView const&) = delete;
 
     // ------------------------------------------------------------------------
-    /// Creates the OpenGL window, the URDF and the eye cameras.
+    /// Create the graphics window, fly model and eye cameras.
     /// @return false when the window could not be opened.
     // ------------------------------------------------------------------------
     bool open();
 
     // ------------------------------------------------------------------------
-    /// Poses the URDF, the rays and the cameras, then draws one frame.
+    /// Update the fly model, sensor beams and cameras, then draw one image.
     /// @return false when the user has closed the window or pressed Escape.
     // ------------------------------------------------------------------------
     bool frame(FlyEnvironment const& p_environment);

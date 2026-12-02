@@ -1,9 +1,9 @@
-# The task of pick_and_place_pddl.scenario.yaml, with the same domain and
-# the same mission, but no search: the behavior tree grows backwards from
-# the goal (PA-BT). It starts with (in red_cube box)?; when it is false,
-# (place red_cube box) goes under it, which needs (holding red_cube)?, which
-# gets (pick red_cube), which needs (seen red_cube)? and hand_empty?, and so
-# on. Each tick reads the conditions on the beliefs again.
+# Use the task, domain and mission from pick_and_place_pddl.scenario.yaml with
+# the PA-BT method. Build a behavior tree backwards from the goal. Start by
+# checking (in red_cube box). If false, add (place red_cube box). That needs
+# (holding red_cube), so add (pick red_cube). Continue with its seen and
+# hand_empty conditions. Each update checks these conditions against the robot
+# estimates.
 scenario:
   id: pick_and_place_pabt
   description: Grow a reactive behavior tree from the goal, then put the red cube in the box.

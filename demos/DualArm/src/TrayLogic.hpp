@@ -6,9 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file TrayLogic.hpp
-/// One arm carries a tray of glasses from below, the other one drills
-/// a path on it: the skills of each robot, the observers and bindings of
-/// the temporal domain.
+/// One arm supports a tray of glasses. The other drills a path on the tray.
+/// This file connects their skills to the timed planning actions.
 #pragma once
 
 #include "RobotIK/Robot/Robot.hpp"

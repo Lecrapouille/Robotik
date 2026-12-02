@@ -26,6 +26,7 @@
 #    include <emscripten/html5.h>
 #endif
 
+// -----------------------------------------------------------------------------
 /// imgui.ini lives in the user configuration, not in the folder the
 /// simulator was started from.
 static std::string settingsFile()
@@ -50,6 +51,7 @@ static std::string settingsFile()
     return (base / "robotik" / "simulator.ini").string();
 }
 
+// -----------------------------------------------------------------------------
 /// Loads the interface fonts when the font directory is present.
 static void loadFonts()
 {
@@ -74,6 +76,7 @@ static void loadFonts()
     io.Fonts->AddFontDefault(&fallback);
 }
 
+// -----------------------------------------------------------------------------
 /// Color from 0xRRGGBB and an opacity.
 static ImVec4 rgb(unsigned p_hex, float p_alpha = 1.0F)
 {
@@ -83,6 +86,7 @@ static ImVec4 rgb(unsigned p_hex, float p_alpha = 1.0F)
                   p_alpha);
 }
 
+// -----------------------------------------------------------------------------
 /// Dark theme: grey panels, one amber accent for what is chosen, few
 /// borders. The status colors are in Colors.hpp.
 static void applyStyle()
@@ -171,6 +175,7 @@ static void applyStyle()
     colors[ImGuiCol_TableRowBgAlt] = ImVec4(1.0F, 1.0F, 1.0F, 0.025F);
 }
 
+// -----------------------------------------------------------------------------
 bool Window::open()
 {
     if (glfwInit() == GLFW_FALSE)
@@ -257,11 +262,13 @@ bool Window::open()
     return true;
 }
 
+// -----------------------------------------------------------------------------
 void Window::beginInputFrame()
 {
     m_scroll = 0.0F;
 }
 
+// -----------------------------------------------------------------------------
 void Window::onScroll(GLFWwindow* p_window, double /*p_x*/, double p_y)
 {
     auto* self = static_cast<Window*>(glfwGetWindowUserPointer(p_window));
@@ -271,6 +278,7 @@ void Window::onScroll(GLFWwindow* p_window, double /*p_x*/, double p_y)
     }
 }
 
+// -----------------------------------------------------------------------------
 Window::~Window()
 {
     if (imgui_ready)

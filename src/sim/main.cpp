@@ -14,6 +14,7 @@
 #include <iostream>
 #include <string>
 
+// -----------------------------------------------------------------------------
 /// The view named on the command line; the 3D scene for an unknown name.
 static PanelKind viewNamed(std::string const& p_name)
 {
@@ -28,6 +29,7 @@ static PanelKind viewNamed(std::string const& p_name)
                                    : PanelKind::Scene;
 }
 
+// -----------------------------------------------------------------------------
 int main(int argc, char** argv)
 {
     Window window;

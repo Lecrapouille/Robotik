@@ -1,7 +1,8 @@
-# Two 6-axis arms side by side, each with a vacuum cup and a wrist camera.
-# A conveyor of two lanes runs between them. The parts wait on its infeed
-# table, far in front of both arms; the belt pushes one onto a lane and
-# carries it to the end stop, on the pick zone of that lane. Each arm drops
+# Two six-axis arms stand side by side, with a suction cup and wrist camera
+# each. A two-lane conveyor runs between them. Parts wait on a table ahead of
+# both arms. The belt moves each part to a lane end stop, inside that arm
+# pickup area. Each arm uses its own bin. Coordinates use Z up, metres and
+# radians.
 # its parts in its own bin. Z-up, metres, radians. Seen from above:
 #
 #     bin_left (0.05, -0.75)                          bin_right (0.05, 0.75)

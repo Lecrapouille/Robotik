@@ -16,17 +16,20 @@ class LineFollowerPlugin final: public robotik::ScenarioPlugin
 {
 public:
 
+    // -----------------------------------------------------------------------------
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.line_follower" };
     }
 
+    // -----------------------------------------------------------------------------
     LineFollowerPlugin()
         : ScenarioPlugin(
               { { "line_follower", robotik::logic<LineFollowerLogic>(1.0) } })
     {
     }
 
+    // -----------------------------------------------------------------------------
     void setup(robotik::Host& p_host, std::string_view p_scenario) override
     {
         ScenarioPlugin::setup(p_host, p_scenario);
@@ -38,6 +41,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     /// Fixes, laps and the estimate against the truth.
     void draw(robotik::Canvas const& p_canvas) const
     {

@@ -22,6 +22,7 @@ struct Board
 {
     std::map<std::string, double, std::less<>> values;
 
+    // -----------------------------------------------------------------------------
     robotik::ConditionProbe probe(robotik::AssertionEngine const& p_engine)
     {
         return [this, &p_engine](std::size_t p_condition)
@@ -36,18 +37,21 @@ struct Board
     }
 };
 
+// -----------------------------------------------------------------------------
 /// Parses one assertion from a YAML snippet.
 static robotik::Result<robotik::AssertionSpec> read(std::string const& p_yaml)
 {
     return robotik::readAssertion(robotik::ConfigNode::parse(p_yaml).take());
 }
 
+// -----------------------------------------------------------------------------
 /// Reads an assertion that is valid.
 static robotik::AssertionSpec spec(std::string const& p_yaml)
 {
     return read(p_yaml).take();
 }
 
+// -----------------------------------------------------------------------------
 TEST(ConfigNode, ReadsTypedValuesAndReportsBadOnes)
 {
     robotik::ConfigNode const node = robotik::ConfigNode::parse(
@@ -84,6 +88,7 @@ TEST(ConfigNode, ReadsTypedValuesAndReportsBadOnes)
                  std::runtime_error);
 }
 
+// -----------------------------------------------------------------------------
 TEST(ConfigNode, SetFollowsMapsAndSequenceIds)
 {
     robotik::ConfigNode node =
@@ -100,6 +105,7 @@ TEST(ConfigNode, SetFollowsMapsAndSequenceIds)
     EXPECT_FALSE(node.set("world.entities.c.mass", robotik::ConfigNode("1")));
 }
 
+// -----------------------------------------------------------------------------
 TEST(ConfigNode, UnknownKeyIsRefusedWithTheClosestKey)
 {
     robotik::ConfigNode const node =
@@ -122,6 +128,7 @@ TEST(ConfigNode, UnknownKeyIsRefusedWithTheClosestKey)
     EXPECT_TRUE(robotik::ConfigNode().checkKeys({}, "nothing"));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Assertions, TypoInAKeyIsRefused)
 {
     robotik::Result<robotik::AssertionSpec> const typo =
@@ -131,6 +138,7 @@ TEST(Assertions, TypoInAKeyIsRefused)
         << typo.error();
 }
 
+// -----------------------------------------------------------------------------
 TEST(Assertions, ShorthandIsJudgedAtTheEnd)
 {
     Board board{ { { "x", 0.0 } } };
@@ -146,6 +154,7 @@ TEST(Assertions, ShorthandIsJudgedAtTheEnd)
     EXPECT_TRUE(engine.passed());
 }
 
+// -----------------------------------------------------------------------------
 TEST(Assertions, AlwaysKeepsTheFirstBreach)
 {
     Board board{ { { "gap", 0.001 } } };
@@ -165,6 +174,7 @@ TEST(Assertions, AlwaysKeepsTheFirstBreach)
     EXPECT_FALSE(engine.stopRequested());
 }
 
+// -----------------------------------------------------------------------------
 TEST(Assertions, ToleranceForgivesAShortBreachOnly)
 {
     Board board{ { { "gap", 0.001 } } };
@@ -200,6 +210,7 @@ TEST(Assertions, ToleranceForgivesAShortBreachOnly)
     EXPECT_FALSE(read("{ condition: (< gap 1), phase: always, for: -1 }"));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Assertions, UnknownSkipIgnoresTheStepsWithoutAnswer)
 {
     Board board;
@@ -229,6 +240,7 @@ TEST(Assertions, UnknownSkipIgnoresTheStepsWithoutAnswer)
     EXPECT_FALSE(read("{ condition: (< gap 1), unknown: maybe }"));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Assertions, StopOnFailureIsRequested)
 {
     Board board{ { { "ok", 0.0 } } };
@@ -238,6 +250,7 @@ TEST(Assertions, StopOnFailureIsRequested)
     EXPECT_TRUE(engine.stopRequested());
 }
 
+// -----------------------------------------------------------------------------
 TEST(Assertions, WithinAtAndEventually)
 {
     Board board{ { { "x", 0.0 } } };
@@ -260,6 +273,7 @@ TEST(Assertions, WithinAtAndEventually)
     EXPECT_EQ(engine.checks()[1].verdict, Verdict::Passed);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Assertions, AtFailsWhenTheRunEndsBefore)
 {
     Board board{ { { "x", 1.0 } } };
@@ -268,6 +282,7 @@ TEST(Assertions, AtFailsWhenTheRunEndsBefore)
     EXPECT_EQ(engine.checks()[0].verdict, Verdict::Failed);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Assertions, SequenceKeepsTheOrder)
 {
     Board board{ { { "a", 0.0 }, { "b", 0.0 } } };
@@ -286,6 +301,7 @@ TEST(Assertions, SequenceKeepsTheOrder)
     EXPECT_NE(bad.checks()[0].detail.find("'b' before 'a'"), std::string::npos);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Assertions, UnknownValueFails)
 {
     Board board;
@@ -295,6 +311,7 @@ TEST(Assertions, UnknownValueFails)
     EXPECT_NE(engine.checks()[0].detail.find("nothing"), std::string::npos);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Assertions, InvalidSpecsAreRefused)
 {
     EXPECT_FALSE(read("{ phase: always }"));
@@ -302,6 +319,7 @@ TEST(Assertions, InvalidSpecsAreRefused)
     EXPECT_FALSE(read("{ sequence: [a] }"));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Simulation, AMisplacedCanvasBreaksThePainterAssertions)
 {
     // Same world, the canvas hangs 1 m behind the easel, 35 cm above the
@@ -325,11 +343,10 @@ TEST(Simulation, AMisplacedCanvasBreaksThePainterAssertions)
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    EXPECT_EQ(simulation.mission().requireQuery("(on canvas easel)"), 0.0);
-    EXPECT_EQ(simulation.mission().requireQuery("(touching canvas easel)"), 0.0);
-    EXPECT_GT(*simulation.mission().requireQuery("(pose_error canvas)"), 0.05);
-    EXPECT_EQ(simulation.mission().requireQuery("(collision_count robot)"), 0.0);
-    EXPECT_THROW((void)simulation.mission().requireQuery("(pose_error nobody)"),
-                 std::invalid_argument);
+    EXPECT_EQ(query(simulation, "(on canvas easel)"), 0.0);
+    EXPECT_EQ(query(simulation, "(touching canvas easel)"), 0.0);
+    EXPECT_GT(*query(simulation, "(pose_error canvas)"), 0.05);
+    EXPECT_EQ(query(simulation, "(collision_count robot)"), 0.0);
+    EXPECT_FALSE(query(simulation, "(pose_error nobody)"));
     EXPECT_FALSE(simulation.evaluate("(< (pose_error nobody) 1)").known);
 }

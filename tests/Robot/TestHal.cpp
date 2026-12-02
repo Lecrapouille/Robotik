@@ -18,6 +18,7 @@
 
 using namespace robotik::literals;
 
+// -----------------------------------------------------------------------------
 /// Counts the calls of RobotIo::control.
 static void countControl(void* p_calls, robotik::Seconds /*p_dt*/)
 {
@@ -101,10 +102,12 @@ class HandClock final: public robotik::Clock
 {
 public:
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] robotik::Seconds now() const override
     {
         return m_now;
     }
+    // -----------------------------------------------------------------------------
     void reset() override
     {
         m_now = robotik::Seconds{};
@@ -128,17 +131,17 @@ TEST(Clock, TheCellReadsOneClockForTheMission)
     // By default: the time of the physics.
     mission.step(0.01_s);
     mission.step(0.01_s);
-    EXPECT_NEAR(mission.time().value(), 0.02, 1e-9);
-    EXPECT_NEAR(mission.time().value(), mission.cell().runtime().getTime().value(), 1e-12);
+    EXPECT_NEAR(mission.cell().time().value(), 0.02, 1e-9);
+    EXPECT_NEAR(mission.cell().time().value(), mission.cell().runtime().getTime().value(), 1e-12);
 
     // Another clock: the mission and the skills read it, not the robot.
     HandClock wall;
     mission.cell().useClock(wall);
     mission.reset();
-    EXPECT_DOUBLE_EQ(mission.time().value(), 0.0);
+    EXPECT_DOUBLE_EQ(mission.cell().time().value(), 0.0);
     wall.m_now = 5.0_s;
     mission.step(0.01_s);
-    EXPECT_DOUBLE_EQ(mission.time().value(), 5.0);
-    EXPECT_DOUBLE_EQ(mission.context().time.value(), 5.0);
-    EXPECT_DOUBLE_EQ(mission.cell().getClock().now().value(), 5.0);
+    EXPECT_DOUBLE_EQ(mission.cell().time().value(), 5.0);
+    EXPECT_DOUBLE_EQ(mission.requireContext().time.value(), 5.0);
+    EXPECT_DOUBLE_EQ(mission.cell().time().value(), 5.0);
 }

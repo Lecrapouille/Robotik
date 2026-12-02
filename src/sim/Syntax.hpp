@@ -55,7 +55,8 @@ private:
 
     Language m_language = Language::Plain;
     Mode m_mode = Mode::Code;
-    /// Indent of the line that opened a block scalar. Content is deeper.
+    /// Indentation of the line that started multi-line text. The text lines are
+    /// indented further.
     int m_block_indent = 0;
     /// Nesting of `[ ]` and `{ }` still open.
     int m_flow = 0;

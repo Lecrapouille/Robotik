@@ -13,6 +13,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 Detections const& PerceptionPipeline::process(CameraFrame const& p_frame)
 {
     m_detections.items.clear();
@@ -27,6 +28,7 @@ Detections const& PerceptionPipeline::process(CameraFrame const& p_frame)
     return m_detections;
 }
 
+// -----------------------------------------------------------------------------
 void DepthEstimator::detect(CameraFrame const& p_frame,
                             Detections& p_detections)
 {

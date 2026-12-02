@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file PlanningEngine.hpp
-/// A PDDL planner behind a small RobotIK interface (Kairos by default).
+/// Gives RobotIK a small interface to a planning library. The default library
+/// is Kairos.
 ///
 /// The planner reads what can be done (the domain) and what is wanted (the
 /// goal), and returns a list of actions (see doc/reference/glossary.md:

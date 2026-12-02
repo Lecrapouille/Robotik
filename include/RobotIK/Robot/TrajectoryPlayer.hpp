@@ -6,10 +6,9 @@
 // See LICENSING.md for details.
 
 /// @file TrajectoryPlayer.hpp
-/// Replays a @ref robotik::Trajectory on a robot: at each step it gives the
-/// motors the next joint targets, so the robot goes through the waypoints
-/// and starts and stops each move without a jerk. The teach pendant records
-/// the trajectory; this class replays it, in the simulator or in a program.
+/// Moves a robot through a list of saved targets. Each update sends the next
+/// joint commands. Each move starts and ends with zero speed and acceleration.
+/// The list can come from the teach pendant or a file.
 ///
 /// @par Contract
 /// - Promises: the player changes only the joint targets of the robot; it
@@ -46,20 +45,17 @@ class Robot;
 /// gives its motions to skills (the scheduler reserves the joints); this
 /// class does not reserve them.
 ///
-/// How: @ref play goes through all the waypoints (again and again with
-/// @c loop), @ref goTo to one of them. Call @ref update at each step while
-/// @ref isPlaying is true. Between two waypoints:
-/// - a joint waypoint, or a cartesian one with @c Path::Joint: each joint
-///   follows a quintic curve (zero speed and zero acceleration at both
-///   ends), and all the joints arrive together;
-/// - a cartesian waypoint with @c Path::Linear: the link follows the
-///   straight line and the shortest turn, with the same quintic time law;
-///   the inverse kinematics runs at each step.
+/// @ref play visits every waypoint; @c loop repeats the list. @ref goTo visits
+/// one waypoint. Call @ref update at each step while @ref isPlaying is true.
+/// Joint paths use a smooth curve with zero speed and acceleration at both
+/// ends. All joints arrive together. For @c Path::Linear, the selected part
+/// follows a straight line and the shortest rotation. Inverse kinematics is
+/// calculated at every step.
 ///
-/// The time of a move is the duration of the waypoint. Without one, it is
-/// the time of the slowest joint at its speed limit (a quintic reaches 1.875
-/// times its mean speed), or @ref DEFAULT_DURATION when no joint has a speed
-/// limit; never less than @ref MIN_DURATION.
+/// Use the waypoint duration when provided. Otherwise calculate the duration
+/// from the slowest joint and its speed limit. The smooth curve has a peak
+/// speed 1.875 times its mean speed. Use @ref DEFAULT_DURATION when no joint
+/// has a speed limit. Every move lasts at least @ref MIN_DURATION.
 ///
 /// Limits: the poses of a cartesian trajectory must be in the robot base
 /// frame (its @c frame is the robot id; @c Mission::requireTrajectory moves

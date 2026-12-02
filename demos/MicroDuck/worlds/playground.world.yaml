@@ -1,12 +1,6 @@
-# The Microduck in its playground: a room of 2.4 m by 2.4 m with low walls,
-# a sofa, a pouf and a shelf (one fixed body: the duck bumps into them for
-# real), and a light toy box it can push. Z-up, metres, radians. Seen from
-# above:
-#
-#                              sofa (0, 0.95)
-#
-#                     duck (-0.4, -0.4) -->  toy (0.0, -0.4)    shelf (1.04, -0.55)
-#        pouf (-0.8, -0.75)
+# A Microduck moves in a 2.4 m by 2.4 m room. Low walls, a sofa, a pouf and a
+# shelf form one fixed object that blocks it. A light toy box can be pushed.
+# Coordinates use Z up, metres and radians.
 world:
   id: playground
   floor: { friction: 1.0 }

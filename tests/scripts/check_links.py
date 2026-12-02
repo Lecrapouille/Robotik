@@ -5,17 +5,16 @@
 # This file is part of RobotIK. It is available under the GNU GPL v3 or,
 # for users who cannot use the GPL, under a commercial license.
 # See LICENSING.md for details.
-"""Check the relative links of the Markdown files of RobotIK.
+"""Check relative links in RobotIK Markdown files.
 
-A link [text](path#anchor) must give a file that exists, and when it names
-an anchor of a Markdown file, a heading of that file must make it (GitHub
-rules: lower case, spaces become '-', signs and emoji are dropped).
+For [text](path#anchor), check that the target file exists. If it is a
+Markdown heading link, check the heading name too. Follow GitHub naming:
+lower case, spaces become '-', and most punctuation and emoji are removed.
 
-Not checked: links to the web (http, https, mailto), code blocks and inline
-code (an example of a link is not a link), and the folders external/ and
-build/ (third parties and outputs).
+Skip web and email links, code blocks, inline code, external/ dependencies
+and build/ output files.
 
-Usage: check_links.py [repository root]. Exit code 1 when a link is broken.
+Usage: check_links.py [repository root]. Exit with code 1 for a broken link.
 """
 import pathlib
 import re
@@ -30,7 +29,7 @@ SKIPPED = {"external", "build", ".git", "node_modules"}
 
 
 def anchor(p_heading):
-    """GitHub anchor of a heading."""
+    """Turn a heading into its GitHub link name."""
     text = re.sub(r"\]\([^)]*\)", "", p_heading)
     text = re.sub(r"[`*\[\]]", "", text)
     out = []
@@ -43,7 +42,7 @@ def anchor(p_heading):
 
 
 def lines_out_of_code(p_file):
-    """(line number, text) of the lines out of code blocks."""
+    """Read line numbers and text while skipping code blocks."""
     fenced = False
     for number, line in enumerate(p_file.read_text().splitlines(), 1):
         if FENCE.match(line):
@@ -57,8 +56,7 @@ ANCHORS = {}
 
 
 def anchors_of(p_file):
-    """Anchors made by the headings of a file (a second same heading gets
-    '-1', as on GitHub)."""
+    """Read the heading link names of a file. Repeated headings receive -1 and later suffixes, as on GitHub."""
     if p_file not in ANCHORS:
         found, seen = set(), {}
         for _, line in lines_out_of_code(p_file):

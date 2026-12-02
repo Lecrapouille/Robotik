@@ -168,3 +168,20 @@ bind `"{0}.X({1})"` with the arm as first PDDL argument; observers see the
 other robots in `context.team`; beliefs are in the world frame (bring them
 into the base: `context.robot.getBase().pose.inverse() * p`). Example:
 `demos/DualArm/src/ConveyorLogic.cpp`, `TrayLogic.cpp`.
+
+## C++ function separators
+
+In `.cpp` files, put `// ` followed by 77 dashes before each named function
+or method definition, above its attached comments. Keep lambdas unchanged.
+After editing C++ sources, run the [separator script](../../../scripts/add_cpp_separators.py)
+on the files you changed, from the repository root:
+
+```bash
+python3 scripts/add_cpp_separators.py path/to/file.cpp
+python3 scripts/add_cpp_separators.py --check path/to/file.cpp
+```
+
+Requires Python 3 and Universal Ctags with JSON support (`universal-ctags`
+on Debian). Directory arguments recurse, excluding `external/` and `build/`.
+The script keeps existing separators and can run again without adding duplicates.
+Review macro-generated definitions manually.

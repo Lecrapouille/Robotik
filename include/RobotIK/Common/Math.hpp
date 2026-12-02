@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file Math.hpp
-/// Physical units, positions and rotations, as RobotIK names them.
+/// Names the units, positions and rotations used by RobotIK.
 ///
 /// The quantity types come from the units library used by Compages, so a
 /// robot and its picture use the same units. This header gives them short
@@ -24,6 +24,7 @@
 ///                                              robotik::Radians(0.0));
 /// double const heading = robotik::yaw(tool.rotation).value();
 /// double const reach = robotik::norm(tool.position);
+/// robotik::Length const gap = robotik::distance(tool, robotik::Pose{});
 /// @endcode
 ///
 /// @par Contract
@@ -84,6 +85,45 @@ using Pose = compages::Posed;
 
 using compages::yaw;          ///< Heading about Z of a rotation.
 using compages::vector::norm; ///< Length of a vector.
+
+// ----------------------------------------------------------------------------
+/// Straight distance between two points.
+/// @code
+/// robotik::Length const gap = robotik::distance(tool.position, cube.position);
+/// @endcode
+/// @param p_a First point (m).
+/// @param p_b Second point (m).
+/// @return |p_a - p_b|.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline Length distance(Vector3 const& p_a, Vector3 const& p_b)
+{
+    return Length(compages::vector::distance(p_a, p_b));
+}
+
+// ----------------------------------------------------------------------------
+/// Straight distance between the origins of two frames; the rotations are
+/// not compared.
+/// @param p_a First frame.
+/// @param p_b Second frame, in the same parent frame as @p p_a.
+/// @return Distance between their positions.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline Length distance(Pose const& p_a, Pose const& p_b)
+{
+    return distance(p_a.position, p_b.position);
+}
+
+// ----------------------------------------------------------------------------
+/// Distance seen from above: X and Y only, Z is ignored. For "is the tool
+/// above the cube", or a robot on a floor.
+/// @param p_a First point (m).
+/// @param p_b Second point (m).
+/// @return Distance between their projections on the XY plane.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline Length planarDistance(Vector3 const& p_a,
+                                           Vector3 const& p_b)
+{
+    return distance(Vector3(p_a.x, p_a.y, 0.0), Vector3(p_b.x, p_b.y, 0.0));
+}
 
 } // namespace robotik
 

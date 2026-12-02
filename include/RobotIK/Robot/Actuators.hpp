@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Actuators.hpp
-/// The parts of a robot that act: motors, groups of joints, suction cups,
-/// loudspeakers.
+/// Describes the devices that act: motors, groups of joints, suction cups and
+/// speakers.
 ///
 /// A joint is geometry (an axis and limits); an actuator is a device that
 /// drives one or several joints, or acts on the world (suction, sound).
@@ -444,12 +444,11 @@ private:
 // ****************************************************************************
 /// A loudspeaker: the robot says a sentence.
 ///
-/// Why: a reception robot greets and answers. How: a skill calls @ref say.
-/// In a simulation the mission puts the sentence in the list of what was
-/// said, as for the actors of the story, so that `(said robot hello)` can
-/// start an event and a microphone can hear it. On a robot, a text to
-/// speech engine (Piper) reads @ref takeSaid. The speaker is busy while
-/// the words last, at @ref WORDS_PER_SECOND.
+/// A skill calls @ref say to speak. In simulation, the mission records the
+/// sentence like actor speech. A story condition such as `(said robot hello)`
+/// can react, and a microphone can hear it. On hardware, a text-to-speech
+/// program such as Piper reads @ref takeSaid. The speaker stays busy for the
+/// estimated speech duration, based on @ref WORDS_PER_SECOND.
 ///
 /// @code
 /// auto* voice = p_context.robot.getActuators().findFirst<robotik::Speaker>();

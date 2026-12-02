@@ -1,6 +1,7 @@
-# Same mission with camera failures. A failure is only an unavailable
-# resource: Detect fails until the camera is repaired (the tree retries it),
-# then the camera fails for good and the robot goes on from its world model.
+# Run the same mission with camera failures. A failure makes the camera
+# resource unavailable. Detect fails until the camera is restored, and the
+# tree retries it. After the later permanent failure, the robot continues
+# using its saved world estimates.
 scenario:
   id: pick_and_place_faults
   description: Pick the red cube and put it in the box, with a camera failure.

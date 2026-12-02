@@ -6,10 +6,9 @@
 // See LICENSING.md for details.
 
 /// @file main.cpp
-/// Plays the story of a scenario for another program: a bridge to another
-/// simulator sends the time, the poses of its entities, the values its
-/// conditions read and what its robot said; robotik-story answers where the
-/// actors are and what they say.
+/// Connects a story to another program. That program sends the time, object
+/// positions, query values and robot speech. robotik-story returns actor
+/// positions and speech for each update.
 ///
 /// The two programs talk with one JSON object per line, on the standard
 /// input and output of robotik-story (doc/reference/story-player.md). Only

@@ -17,6 +17,7 @@
 
 static constexpr float PI = 3.14159265358979323846F;
 
+// -----------------------------------------------------------------------------
 /// Euclidean length. The beam math stays in float, the view's unit.
 static float lengthOf(compages::Vector3f const& p_vector)
 {
@@ -24,8 +25,9 @@ static float lengthOf(compages::Vector3f const& p_vector)
                      p_vector.z * p_vector.z);
 }
 
-/// Places one joint when the URDF has it. A missing name is skipped,
-/// so a shorter model still draws.
+// -----------------------------------------------------------------------------
+/// Set a joint position if the robot model has that joint. Ignore missing
+/// joints so simpler models can still be displayed.
 static void poseJoint(robotik::RobotRuntime& p_robot,
                       std::string const& p_name,
                       robotik::Radians p_angle)
@@ -38,6 +40,7 @@ static void poseJoint(robotik::RobotRuntime& p_robot,
     }
 }
 
+// -----------------------------------------------------------------------------
 compages::Vector3f flyToView(robotik::Vector3 const& p_z_up)
 {
     return { static_cast<float>(p_z_up.x),
@@ -45,12 +48,14 @@ compages::Vector3f flyToView(robotik::Vector3 const& p_z_up)
              static_cast<float>(-p_z_up.y) };
 }
 
+// -----------------------------------------------------------------------------
 void poseFlyBody(robotik::RobotRuntime& p_robot, FlySnapshot const& p_snapshot)
 {
     FlyPosture const& posture = p_snapshot.posture;
 
-    // Compages is Y-up. The fly stays Z-up until this conversion.
-    // Left and right share the posture: the URDF mirrors the signs.
+    // Compages draws with Y pointing up. Convert the fly from Z-up here. Both
+    // sides use the same posture; the model file reverses the signs where
+    // needed.
     for (char const* leg : FLY_LEG_NAMES)
     {
         std::string const name(leg);
@@ -71,7 +76,8 @@ void poseFlyBody(robotik::RobotRuntime& p_robot, FlySnapshot const& p_snapshot)
                   robotik::Radians(posture.tarsus_pitch));
     }
 
-    // Left and right share the posture: the URDF mirrors the signs.
+    // Both sides use the same posture. The model file reverses the signs where
+    // needed.
     for (char const* side : { "L", "R" })
     {
         std::string const wing = std::string("wing_") + side;
@@ -103,6 +109,7 @@ void poseFlyBody(robotik::RobotRuntime& p_robot, FlySnapshot const& p_snapshot)
     p_robot.measureBase(robotik::BaseState{ pose, {} });
 }
 
+// -----------------------------------------------------------------------------
 void aimFlyBeam(compages::world::Entity p_beam,
                 compages::world::Entity p_start,
                 compages::world::Entity p_end,
@@ -161,6 +168,7 @@ void aimFlyBeam(compages::world::Entity p_beam,
     p_beam.scale(diameter, span, diameter);
 }
 
+// -----------------------------------------------------------------------------
 compages::world::Entity mountFlyEye(compages::renderer::Scene& p_scene,
                                     robotik::RobotRuntime& p_robot,
                                     std::string_view p_link,

@@ -17,6 +17,7 @@
 
 #include <cmath>
 
+// -----------------------------------------------------------------------------
 /// The pick-and-place scenario forced to rigid grasp fidelity.
 static robotik::Scenario rigidPickAndPlace()
 {
@@ -26,6 +27,7 @@ static robotik::Scenario rigidPickAndPlace()
     return robotik::readScenario(source, testAssets()).take();
 }
 
+// -----------------------------------------------------------------------------
 // Rigid level: the cube is a free body, the vacuum welds it, and it falls
 // into the box for real on release.
 TEST(RigidGrasp, PickAndPlaceDropsTheCubeIntoTheBox)
@@ -63,6 +65,7 @@ TEST(RigidGrasp, PickAndPlaceDropsTheCubeIntoTheBox)
               0.002);
 }
 
+// -----------------------------------------------------------------------------
 TEST(RigidGrasp, ContactLevelIsRefusedUntilItExists)
 {
     robotik::ScenarioSource source = robotik::loadScenarioSource(repoFile(
@@ -72,6 +75,7 @@ TEST(RigidGrasp, ContactLevelIsRefusedUntilItExists)
     EXPECT_FALSE(robotik::readScenario(source, testAssets()));
 }
 
+// -----------------------------------------------------------------------------
 TEST(RigidGrasp, OverrideOfAnUnknownEntityIsRefused)
 {
     robotik::ScenarioSource source = robotik::loadScenarioSource(repoFile(

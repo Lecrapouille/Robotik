@@ -8,8 +8,8 @@
 // @file FlyEnvironment.hpp
 // One fly, its arena and its sensors.
 //
-// The brain is not in here: @ref FlyEnvironment::step only applies an action.
-// Headless: no window and no URDF.
+// @ref FlyEnvironment::step applies an action; the controller is separate. This
+// environment runs without a window or a drawn robot model.
 #pragma once
 
 #include "FlyController.hpp"

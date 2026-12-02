@@ -6,13 +6,14 @@
 // See LICENSING.md for details.
 
 /// @file World.hpp
-/// Reads a world file: what physically exists at the start of a run.
+/// Reads a world file, which describes what exists before a run starts.
 ///
 /// The data it fills (@ref robotik::CellDesc) is plain C++ in the Task
 /// layer; this file only knows the YAML format below.
 ///
-/// A world file lists entities. The URDF of a model describes its structure;
-/// the world says which instance is present, where, and what it hangs from.
+/// A world file lists the objects present in the scene. Each robot model file
+/// describes its parts and joints. The world gives each copy its name, position
+/// and attachment.
 ///
 /// @code
 /// world:

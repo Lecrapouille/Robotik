@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Agent.hpp
-/// An agent and the observation and action vectors of its decision contract.
+/// Describes how a controller receives measurements and returns commands. These
+/// values are called an observation and an action.
 ///
 /// A fly brain, a reinforcement-learning policy, a classical controller or a
 /// scripted player all share this surface. None of them sees MuJoCo, Compages

@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file Experiment.hpp
-/// How scenarios are run and compared: cases, seeds and evaluation.
+/// Runs several versions of a scenario and compares their results.
 ///
 /// @code
 /// experiment:

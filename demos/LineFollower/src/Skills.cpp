@@ -29,6 +29,7 @@
 #define FOLLOW_SEARCH_YAW_RATE 0.8
 #define FOLLOW_GIVE_UP_S 4.0
 
+// -----------------------------------------------------------------------------
 bool Navigation::fix(robotik::Localization const& p_fix,
                      robotik::Seconds p_stamp)
 {
@@ -50,6 +51,7 @@ bool Navigation::fix(robotik::Localization const& p_fix,
     return true;
 }
 
+// -----------------------------------------------------------------------------
 void Navigation::odometry(robotik::AngularVelocity p_left,
                           robotik::AngularVelocity p_right,
                           robotik::Seconds p_dt)
@@ -64,6 +66,7 @@ void Navigation::odometry(robotik::AngularVelocity p_left,
         model.integrate(estimate, speed, yaw_rate, robotik::Seconds(p_dt));
 }
 
+// -----------------------------------------------------------------------------
 void Wheels::drive(robotik::LinearVelocity p_speed,
                    robotik::AngularVelocity p_yaw_rate)
 {
@@ -77,12 +80,14 @@ void Wheels::drive(robotik::LinearVelocity p_speed,
     right.spin(robotik::AngularVelocity(right_speed));
 }
 
+// -----------------------------------------------------------------------------
 void Wheels::stop()
 {
     left.stop();
     right.stop();
 }
 
+// -----------------------------------------------------------------------------
 void LocalizeSkill::reset()
 {
     m_fixes = m_navigation.fixes;
@@ -90,6 +95,7 @@ void LocalizeSkill::reset()
     m_phase = 0.0;
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status LocalizeSkill::tick(robotik::RobotContext& /*p_context*/,
                                     robotik::Seconds p_dt)
 {
@@ -127,17 +133,20 @@ robotik::Status LocalizeSkill::tick(robotik::RobotContext& /*p_context*/,
     return robotik::Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void LocalizeSkill::cancel(robotik::RobotContext& /*p_context*/)
 {
     m_wheels.stop();
 }
 
+// -----------------------------------------------------------------------------
 void ReachLineSkill::reset()
 {
     m_started = false;
     m_elapsed = 0.0;
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status ReachLineSkill::tick(robotik::RobotContext& /*p_context*/,
                                      robotik::Seconds p_dt)
 {
@@ -178,11 +187,13 @@ robotik::Status ReachLineSkill::tick(robotik::RobotContext& /*p_context*/,
     return robotik::Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void ReachLineSkill::cancel(robotik::RobotContext& /*p_context*/)
 {
     m_wheels.stop();
 }
 
+// -----------------------------------------------------------------------------
 void FollowLineSkill::reset()
 {
     Pose2 const& pose = m_navigation.estimate;
@@ -196,6 +207,7 @@ void FollowLineSkill::reset()
     m_seen = robotik::Seconds(-1.0);
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status FollowLineSkill::tick(robotik::RobotContext& p_context,
                                       robotik::Seconds p_dt)
 {
@@ -264,6 +276,7 @@ robotik::Status FollowLineSkill::tick(robotik::RobotContext& p_context,
     return robotik::Status::RUNNING;
 }
 
+// -----------------------------------------------------------------------------
 void FollowLineSkill::cancel(robotik::RobotContext& /*p_context*/)
 {
     m_wheels.stop();

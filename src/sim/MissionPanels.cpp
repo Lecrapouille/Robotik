@@ -17,6 +17,7 @@
 #include <string_view>
 #include <vector>
 
+// -----------------------------------------------------------------------------
 /// Root of the nested tree of a SubTree node, else null.
 bt::Node const* subtreeRoot(bt::Node const& p_node)
 {
@@ -28,6 +29,7 @@ bt::Node const* subtreeRoot(bt::Node const& p_node)
     return &subtree->subtree().getRoot();
 }
 
+// -----------------------------------------------------------------------------
 /// Names of the skills currently holding @p_id, exclusive or shared.
 static std::vector<std::string>
 holdersOf(robotik::SkillScheduler const& p_skills,
@@ -68,6 +70,7 @@ holdersOf(robotik::SkillScheduler const& p_skills,
     return names;
 }
 
+// -----------------------------------------------------------------------------
 /// Skills that need @p_id, whether they run or not.
 static std::vector<std::string>
 neededBy(robotik::SkillScheduler const& p_skills, robotik::ResourceId p_id)
@@ -88,6 +91,7 @@ neededBy(robotik::SkillScheduler const& p_skills, robotik::ResourceId p_id)
     return names;
 }
 
+// -----------------------------------------------------------------------------
 /// "a, b, c", or @p_none when empty.
 static std::string joined(std::vector<std::string> const& p_names,
                           char const* p_none)
@@ -105,6 +109,7 @@ static std::string joined(std::vector<std::string> const& p_names,
     return text;
 }
 
+// -----------------------------------------------------------------------------
 /// Short word for how a resource is held: free, shared, exclusive, fault.
 static char const* accessOf(robotik::ResourceManager const& p_resources,
                             robotik::ResourceId p_id)
@@ -115,6 +120,7 @@ static char const* accessOf(robotik::ResourceManager const& p_resources,
                                                              : "free";
 }
 
+// -----------------------------------------------------------------------------
 /// Color of a resource from its fault and its leases.
 static ImVec4 colorOf(robotik::ResourceManager const& p_resources,
                       robotik::ResourceId p_id)
@@ -125,6 +131,7 @@ static ImVec4 colorOf(robotik::ResourceManager const& p_resources,
                                                              : GREY;
 }
 
+// -----------------------------------------------------------------------------
 /// Restores the resources whose timed fault is over.
 static void expireFaults(App& p_app)
 {
@@ -148,6 +155,7 @@ static void expireFaults(App& p_app)
                   });
 }
 
+// -----------------------------------------------------------------------------
 /// One table of the resources: who holds each one, who needs it, its
 /// fault; tick some, then inject a fault on them below. Nothing happens on
 /// a single click on a resource (it only selects it).
@@ -245,6 +253,7 @@ static void resourceTable(App& p_app)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Inject a fault on the ticked resources, for a time or until restored.
 static void faultForm(App& p_app)
 {
@@ -317,6 +326,7 @@ static void faultForm(App& p_app)
     ImGui::EndDisabled();
 }
 
+// -----------------------------------------------------------------------------
 /// The fault plan of the scenario: past entries greyed out.
 static void scenarioFaults(App& p_app)
 {
@@ -347,6 +357,7 @@ static void scenarioFaults(App& p_app)
     }
 }
 
+// -----------------------------------------------------------------------------
 void resourcesPanel(App& p_app)
 {
     if (!beginPanel(p_app, PanelKind::Resources, "Resources"))

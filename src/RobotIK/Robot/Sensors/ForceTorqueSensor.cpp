@@ -12,6 +12,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 ForceTorqueSensor::ForceTorqueSensor(std::string p_name,
                                      ForceTorqueDesc p_config)
     : Sensor(std::move(p_name), p_config.frequency),
@@ -20,12 +21,14 @@ ForceTorqueSensor::ForceTorqueSensor(std::string p_name,
     m_readings.setLatency(m_config.latency);
 }
 
+// -----------------------------------------------------------------------------
 void ForceTorqueSensor::restart()
 {
     m_resolved = false;
     m_readings.clear();
 }
 
+// -----------------------------------------------------------------------------
 void ForceTorqueSensor::deliver(Seconds p_now)
 {
     if (!m_readings.advance(p_now))
@@ -38,6 +41,7 @@ void ForceTorqueSensor::deliver(Seconds p_now)
     }
 }
 
+// -----------------------------------------------------------------------------
 bool ForceTorqueSensor::sample(RobotRuntime const& p_robot, Seconds p_now)
 {
     PhysicsWorld const* physics = p_robot.getPhysics();

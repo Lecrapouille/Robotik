@@ -1,8 +1,8 @@
-# The duck stands, then walks straight for 8 s on an empty floor. With the
-# PD actuators of this plugin the duck walks slower than asked: 0.4 m/s
-# gives about 0.14 m/s, 0.25 m/s about 0.09 m/s, and 0.15 m/s only holds
-# the stand. Stand is one IMU sample: holding the home posture with no
-# policy sits the duck down.
+# The duck stands, then walks straight for eight seconds on an empty floor. It
+# moves slower than requested with these motor settings: 0.4 m/s gives about
+# 0.14 m/s, and 0.25 m/s gives about 0.09 m/s. At 0.15 m/s it only stands.
+# Stand lasts for one balance-sensor reading. Holding the home joint positions
+# without the learned controller makes the duck sit down.
 scenario:
   id: walk_forward
   description: Walk forward for eight seconds on an empty floor.

@@ -15,6 +15,7 @@
 #include <fstream>
 #include <sstream>
 
+// -----------------------------------------------------------------------------
 /// The experiment case with this id.
 static robotik::ExperimentCase const&
 find(robotik::Experiment const& p_experiment, std::string const& p_id)
@@ -29,6 +30,7 @@ find(robotik::Experiment const& p_experiment, std::string const& p_id)
     throw std::invalid_argument(p_id);
 }
 
+// -----------------------------------------------------------------------------
 /// Writes @p_text in experiments/ of a throwaway package.
 static std::filesystem::path write(std::string const& p_name,
                                    std::string const& p_text)
@@ -42,6 +44,7 @@ static std::filesystem::path write(std::string const& p_name,
     return path;
 }
 
+// -----------------------------------------------------------------------------
 TEST(Experiment, ReadsCasesSeedsAndEvaluation)
 {
     std::filesystem::path const file =
@@ -57,6 +60,7 @@ TEST(Experiment, ReadsCasesSeedsAndEvaluation)
     EXPECT_EQ(experiment.metrics.size(), 6U);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Experiment, CaseAppliesOverridesFaultsAndAssertions)
 {
     robotik::Experiment const painting = robotik::loadExperiment(
@@ -84,6 +88,7 @@ TEST(Experiment, CaseAppliesOverridesFaultsAndAssertions)
     EXPECT_DOUBLE_EQ(robotik::findEntity(wide.cell, "red_cube")->randomize[0][1], 0.05);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Experiment, InvalidFilesAreRefused)
 {
     std::filesystem::path const twice = write(
@@ -101,6 +106,7 @@ TEST(Experiment, InvalidFilesAreRefused)
     EXPECT_FALSE(robotik::loadExperiment(setup));
 }
 
+// -----------------------------------------------------------------------------
 TEST(PackagePath, NamesStartAtThePackageRootAndStayInside)
 {
     std::filesystem::path const file =
@@ -142,6 +148,7 @@ TEST(PackagePath, NamesStartAtThePackageRootAndStayInside)
     EXPECT_FALSE(robotik::loadExperiment(escape));
 }
 
+// -----------------------------------------------------------------------------
 TEST(RunReport, JsonEscapesAndCountsRuns)
 {
     robotik::RunReport report;
@@ -162,7 +169,9 @@ TEST(RunReport, JsonEscapesAndCountsRuns)
     EXPECT_FALSE(robotik::passed(report));
 }
 
-/// A world with the 6-axis arm: its URDF gives the units of the joints.
+// -----------------------------------------------------------------------------
+/// The world uses the six-axis arm. Its model file identifies the unit of each
+/// joint.
 static robotik::CellDesc armWorld()
 {
     robotik::CellDesc world;
@@ -174,6 +183,7 @@ static robotik::CellDesc armWorld()
     return world;
 }
 
+// -----------------------------------------------------------------------------
 TEST(Trajectory, ReadsCartesianAndJointPaths)
 {
     robotik::CellDesc const world = armWorld();
@@ -202,6 +212,7 @@ TEST(Trajectory, ReadsCartesianAndJointPaths)
         robotik::CellDesc{}));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Trajectory, ASavedTrajectoryReadsBackTheSame)
 {
     using namespace robotik::literals;

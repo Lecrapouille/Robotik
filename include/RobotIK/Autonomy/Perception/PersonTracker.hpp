@@ -6,29 +6,27 @@
 // See LICENSING.md for details.
 
 /// @file PersonTracker.hpp
-/// Gives each person seen by a camera a number that stays the same from one
-/// image to the next, and a position on the floor that does not jump.
+/// Matches people seen in successive images, so the robot can keep an estimate
+/// of where each person is going.
 ///
-/// A person detector finds boxes in one image; it does not know that the box
-/// of this image is the same person as the box of the image before. The
-/// tracker makes this link: it predicts where each known person is now,
-/// matches the new boxes to these predictions, and keeps a person for a time
-/// when nobody sees it (a person behind another one). The method is the one
-/// of ByteTrack (Zhang et al., 2022), on the floor plane instead of the
-/// image: see doc/concepts/09-perceiving-people.md.
+/// A person detector finds boxes in each image. The tracker links these boxes
+/// across images. It predicts each person position, matches new boxes to those
+/// predictions, and keeps missing people briefly when they are hidden. The
+/// method follows ByteTrack (Zhang et al., 2022), using floor coordinates
+/// instead of image coordinates. See doc/concepts/09-perceiving-people.md.
 ///
 /// @par Contract
-/// - Promises: a confirmed track keeps its id while it is matched at least
-///   once in @ref PersonTracker::Settings::lost_after; ids are never used
-///   twice; a detection matched to a confirmed track gets its @c id and a
-///   filtered @c position, the others get @c id = -1.
-/// - Expects: detections labelled @ref PERSON_LABEL, after the stages that
-///   give them a box and, when the camera has one, a depth
-///   (@ref DepthEstimator). The camera pose of @ref Detections is in the
-///   frame of the beliefs, z up.
-/// - Limits: the matching is greedy (nearest pairs first), not the
-///   Hungarian method: it is the same when people are more than a gate
-///   apart. No appearance: two people who cross close may swap their ids.
+/// - Identity: a confirmed person keeps the same id while seen at least once
+/// within @ref PersonTracker::Settings::lost_after. Ids are never reused.
+/// Matched detections receive that id and a smoothed @c position. Others
+/// receive @c id = -1.
+/// - Input: detections use @ref PERSON_LABEL and have image boxes. @ref
+/// DepthEstimator adds depth when available. The camera position in @ref
+/// Detections uses the coordinates of the robot estimates, with Z up.
+/// - Limits: match the nearest pairs first instead of solving a full assignment
+/// problem with the Hungarian method. The results agree when people are farther
+/// apart than the matching limit. Appearance is not used. People crossing close
+/// together may exchange ids.
 #pragma once
 
 #include "RobotIK/Autonomy/Perception/Detector.hpp"
@@ -45,15 +43,13 @@ namespace robotik
 // ****************************************************************************
 /// A stage of the @ref PerceptionPipeline that tracks the people.
 ///
-/// Why: the robot must know that the person who comes to the desk is the
-/// person it greeted at the door, and how fast this person comes. When: put
-/// it after the person detector and the @ref DepthEstimator. How: each frame,
-/// for each detection of a person, it finds a point on the floor (the depth,
-/// or the height of the box when the depth is missing or too far), then
-/// matches these points to the tracks in two passes, as ByteTrack: first the
-/// sure detections, then the unsure ones with the tracks left. A constant
-/// velocity Kalman filter smooths each track. @ref WorldModel::update then
-/// makes the belief @c person_<id> of each tracked detection.
+/// The robot needs to recognise the person it greeted earlier and estimate how
+/// fast that person is approaching. Add this stage after the person detector
+/// and @ref DepthEstimator. For each person, estimate a floor position from the
+/// depth image. Use the box height when depth is missing or too far away. Match
+/// reliable detections first, then less reliable ones to remaining tracks. A
+/// Kalman filter smooths the estimated positions and speeds. @ref
+/// WorldModel::update saves each result as @c person_<id>.
 ///
 /// @code
 /// robotik::PerceptionPipeline pipeline;

@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file PluginAPI.hpp
-/// C++ helpers for a demo plugin. The exported symbols stay C.
+/// Helps a C++ plugin provide its functions through the C interface used by
+/// RobotIK.
 ///
 /// A plugin says which scenario logic runs each scenario (@ref robotik::ScenarioPlugin),
 /// gives a static @c describe(), and exports itself with
@@ -498,10 +499,11 @@ private:
 /// @c ROBOTIK_EXPORT_PLUGIN turns it into the C functions that the host
 /// looks for, so nothing C++ crosses the border of the library.
 ///
-/// @c describe is static because the host reads it before @c create. A step
-/// that cannot go on throws: the message is reported to the user and the
-/// host gets an error status (@c ROBOTIK_PLUGIN_ERR_SETUP from @ref setup,
-/// @c ROBOTIK_PLUGIN_ERR_RUNTIME from the others).
+/// The host calls static @c describe before creating the plugin. If a plugin
+/// method cannot continue, it throws an exception. The host reports the message
+/// and receives an error status. Setup errors return @c
+/// ROBOTIK_PLUGIN_ERR_SETUP; other method errors return @c
+/// ROBOTIK_PLUGIN_ERR_RUNTIME.
 ///
 /// The host calls: @ref setup, @ref start, then @ref update after each
 /// simulation step (and @ref onEvent, @ref pause when they happen), then
@@ -696,7 +698,7 @@ struct Box
     T object;                  ///< The plugin.
 };
 
-/// @return The box behind an opaque plugin pointer.
+/// @return The plugin storage referred to by this pointer.
 template <class T>
 Box<T>* boxOf(RobotIKPlugin* p_plugin)
 {
@@ -838,8 +840,8 @@ void fillTable(RobotIKPluginVTable* p_api)
 }
 
 // ----------------------------------------------------------------------------
-/// Body of @c robotik_plugin_query: checks the sizes and ABI versions, then
-/// copies @c T::describe() and the vtable.
+/// Implement @c robotik_plugin_query. Check structure sizes and interface
+/// versions, then copy @c T::describe() and the function table.
 /// @return False on a mismatch or a field too long.
 // ----------------------------------------------------------------------------
 template <class T>
@@ -919,7 +921,8 @@ void destroyPlugin(RobotIKPlugin* p_plugin)
 } // namespace robotik
 
 // ****************************************************************************
-/// Exports the C ABI for @p Type. Use it in one translation unit.
+/// Export the plugin C functions for @p Type. Use this macro in one source
+/// file.
 ///
 /// @p Type is default-constructible and provides @c static PluginInfo
 /// describe().
@@ -935,10 +938,10 @@ void destroyPlugin(RobotIKPlugin* p_plugin)
 /// @endcode
 // ****************************************************************************
 #if defined(ROBOTIK_PLUGIN_LIBRARY)
-// The web build links the plugins into the page (demos/plugin.mk defines
-// ROBOTIK_PLUGIN_LIBRARY="librobotik_x.so"): the five functions are local
-// to the plugin, and a static object adds them to the table of
-// BuiltinPlugins.hpp under the name of its library.
+// A web build links plugin code into the page. demos/plugin.mk sets
+// ROBOTIK_PLUGIN_LIBRARY="librobotik_x.so". Each plugin keeps its five
+// functions local and adds them to the BuiltinPlugins.hpp table under its
+// library name.
 #    define ROBOTIK_EXPORT_PLUGIN(Type)                                       \
         namespace                                                             \
         {                                                                     \

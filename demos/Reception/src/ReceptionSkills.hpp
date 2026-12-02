@@ -53,12 +53,12 @@ struct Attention
 /// Turns the head toward the face of the person attended to, and keeps it
 /// there. Never ends by itself: a tree cancels it.
 ///
-/// The angles come from the target seen in the frame of each head link:
-/// yaw += atan2(y, x) in the yaw link, pitch += atan2(-z, |xy|) in the pitch
-/// link (a positive pitch looks down). They move at a limited speed, inside
-/// the joint limits, with a small dead band so that the head does not
-/// shake. When the person is not seen any more, the head looks at the last
-/// place seen for @c search_time, then looks to the front.
+/// Calculate each head angle from the target position relative to that joint:
+/// - yaw += atan2(y, x);
+/// - pitch += atan2(-z, |xy|), where positive pitch looks down.
+/// Limit the speed and keep each angle within its joint limits. Ignore small
+/// errors so the head does not shake. If the person disappears, look at the
+/// last known position for @c search_time. Then look forwards.
 // ****************************************************************************
 class LookAtSkill final: public robotik::Skill
 {
@@ -169,13 +169,11 @@ struct AttentionScore
 };
 
 // ----------------------------------------------------------------------------
-/// Registers the nodes of the reception that are not skills:
-/// - @c Attend: chooses the person (see @ref AttentionScore), writes the key
-///   @c person on the blackboard and in @p p_attention; fails when nobody
-///   is seen.
-/// - @c Remember(k), for each @c k of @p p_facts: writes the fact
-///   @c k_<person> = 1 in the memory of the robot (read with
-///   @c (memory k_${person})).
+/// Register the reception decisions that do not move a device:
+/// - @c Attend chooses a person using @ref AttentionScore. It writes @c person
+/// to the tree memory and @p p_attention. It fails when nobody is visible.
+/// - @c Remember(k) saves @c k_<person> = 1 for each fact in @p p_facts. The
+/// tree can read it with @c (memory k_${person}).
 /// @param p_factory The factory of the mission.
 /// @param p_facts The facts the tree may remember.
 /// @param p_robot The robot, for its microphone (what it heard).

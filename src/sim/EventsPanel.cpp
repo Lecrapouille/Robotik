@@ -8,11 +8,10 @@
 /// @file EventsPanel.cpp
 /// The Events panel: what happened in the run, one dated line each.
 ///
-/// The skills that wait, start and end (and why), the resources that fall in
-/// fault and come back, the composites of the tree that fail, the plans and
-/// the steps of the plan, the verdicts of the assertions. Filters keep a kind
-/// or the problems only; a text filters the lines. A click on a time shows
-/// it in the Timeline, a click on a name selects it (Inspector).
+/// Show when skills wait, start or end, and explain why. Also show device
+/// faults and recovery, failed tree decisions, plans, plan steps and check
+/// results. Filters select event kinds, problems or matching text. Clicking a
+/// time shows it on the Timeline. Clicking a name selects it in the Inspector.
 ///
 /// @par Contract
 /// Reads the scheduler trace, the planner history, the checks and what
@@ -34,6 +33,7 @@
 #include <string>
 #include <vector>
 
+// -----------------------------------------------------------------------------
 /// "busy: gripper", "precondition", or the reason alone.
 static std::string reasonText(robotik::ResourceManager const& p_resources,
                               robotik::SkillRun const& p_run)
@@ -46,6 +46,7 @@ static std::string reasonText(robotik::ResourceManager const& p_resources,
     return text;
 }
 
+// -----------------------------------------------------------------------------
 /// The phases of the skills: a wait, a start, an end.
 static void skillEvents(robotik::Simulation const& p_simulation,
                         std::vector<RunEvent>& p_events)
@@ -152,6 +153,7 @@ static void skillEvents(robotik::Simulation const& p_simulation,
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Faults of the resources, failures of the tree, plans, steps, verdicts.
 static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
 {
@@ -232,6 +234,7 @@ static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// True when @p_text holds @p_part, whatever the case.
 static bool contains(std::string const& p_text, char const* p_part)
 {
@@ -248,6 +251,7 @@ static bool contains(std::string const& p_text, char const* p_part)
     return text.find(part) != std::string::npos;
 }
 
+// -----------------------------------------------------------------------------
 /// Kept by the filters.
 static bool kept(EventsView const& p_view, RunEvent const& p_event)
 {
@@ -260,6 +264,7 @@ static bool kept(EventsView const& p_view, RunEvent const& p_event)
            contains(p_event.text, p_view.filter.data());
 }
 
+// -----------------------------------------------------------------------------
 /// The Timeline shows time @p_time in the middle of its window.
 static void showInTimeline(App& p_app, double p_time)
 {
@@ -269,6 +274,7 @@ static void showInTimeline(App& p_app, double p_time)
     view.start_s = std::max(-0.5 * view.window_s, p_time - 0.5 * view.window_s);
 }
 
+// -----------------------------------------------------------------------------
 /// Filters above the list.
 static void filters(EventsView& p_view, std::size_t p_shown, std::size_t p_all)
 {
@@ -291,6 +297,7 @@ static void filters(EventsView& p_view, std::size_t p_shown, std::size_t p_all)
     ImGui::TextDisabled("%zu / %zu", p_shown, p_all);
 }
 
+// -----------------------------------------------------------------------------
 std::vector<RunEvent> runEvents(App const& p_app, bool p_skills)
 {
     std::vector<RunEvent> events;
@@ -309,6 +316,7 @@ std::vector<RunEvent> runEvents(App const& p_app, bool p_skills)
     return events;
 }
 
+// -----------------------------------------------------------------------------
 void eventsView(App& p_app)
 {
     if (!p_app.simulation)
@@ -416,6 +424,7 @@ void eventsView(App& p_app)
     endTable();
 }
 
+// -----------------------------------------------------------------------------
 void eventsPanel(App& p_app)
 {
     if (!beginPanel(p_app, PanelKind::Events, "Events"))

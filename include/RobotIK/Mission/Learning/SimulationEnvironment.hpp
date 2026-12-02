@@ -6,8 +6,9 @@
 // See LICENSING.md for details.
 
 /// @file SimulationEnvironment.hpp
-/// A reinforcement learning environment over a robot cell, assembled from
-/// three parts that can be swapped independently.
+/// Builds a learning task from three parts: the information the agent receives,
+/// the commands it sends, and the score it earns. Each part can be replaced
+/// separately.
 ///
 /// @li @ref robotik::ObservationBuilder — what the agent may know, as a @ref
 ///     robotik::Space;
@@ -15,10 +16,10 @@
 /// @li @ref robotik::RewardEvaluator — how a step is scored, and when the task
 ///     ends.
 ///
-/// The environment owns the simulation: it resets the world from a seed,
-/// holds each action for a fixed control period, truncates at the step
-/// budget and aborts the episode on a technical error. No window, no input
-/// event: the same environment runs in a pool, a test or a Python bridge.
+/// The environment owns its simulation. A seed sets the initial world. Each
+/// command stays active for a fixed duration. Reaching the step limit ends the
+/// episode as truncated; a technical error aborts it. The same environment runs
+/// without a window in a pool, a test or a Python interface.
 ///
 /// @code
 /// robotik::SimulationEnvironment::Parts parts;

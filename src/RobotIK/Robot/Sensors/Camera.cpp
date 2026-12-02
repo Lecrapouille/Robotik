@@ -17,6 +17,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 CameraIntrinsics CameraIntrinsics::fromFov(std::uint32_t p_width,
                                            std::uint32_t p_height,
                                            Radians p_fov)
@@ -31,17 +32,20 @@ CameraIntrinsics CameraIntrinsics::fromFov(std::uint32_t p_width,
     return intrinsics;
 }
 
+// -----------------------------------------------------------------------------
 Radians CameraIntrinsics::getFov() const
 {
     return Radians(2.0 * std::atan(0.5 * height / fy));
 }
 
+// -----------------------------------------------------------------------------
 Vector3 CameraIntrinsics::getRay(double p_u, double p_v) const
 {
     return compages::vector::normalize(
         Vector3((p_u - cx) / fx, (p_v - cy) / fy, 1.0));
 }
 
+// -----------------------------------------------------------------------------
 std::optional<std::array<double, 2>>
 CameraIntrinsics::project(Vector3 const& p_point) const
 {
@@ -53,12 +57,14 @@ CameraIntrinsics::project(Vector3 const& p_point) const
                                   cy + fy * p_point.y / p_point.z };
 }
 
+// -----------------------------------------------------------------------------
 Camera::Camera(std::string p_name, CameraDesc p_config)
     : Sensor(std::move(p_name), p_config.frequency),
       m_config(std::move(p_config))
 {
 }
 
+// -----------------------------------------------------------------------------
 bool Camera::sample(RobotRuntime const& p_robot, Seconds p_now)
 {
     if (m_source == nullptr)

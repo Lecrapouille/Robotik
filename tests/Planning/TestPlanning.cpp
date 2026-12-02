@@ -41,6 +41,7 @@ static char const* const BLOCKS = R"(
     :effect (forall (?b - block) (not (holding ?b)))))
 )";
 
+// -----------------------------------------------------------------------------
 /// Writes a domain to a temporary file and returns its path.
 static std::filesystem::path writeDomain(char const* p_name, char const* p_text)
 {
@@ -50,17 +51,19 @@ static std::filesystem::path writeDomain(char const* p_name, char const* p_text)
     return file;
 }
 
+// -----------------------------------------------------------------------------
 /// A tiny world: a cube, a bin and a prop the planner ignores.
 static std::vector<robotik::PlanningEntity> world()
 {
     return { { "Red_Cube", "cube" }, { "bin", "place" }, { "lamp", "" } };
 }
 
+// -----------------------------------------------------------------------------
 /// Observers for every predicate, bindings for every action.
 static robotik::PlanningDomain complete()
 {
     robotik::PlanningDomain domain;
-    auto unknown = [](robotik::RobotContext const&, robotik::Args)
+    auto unknown = [](robotik::RobotContext const&, robotik::Args) noexcept
     { return robotik::Truth::Unknown; };
     domain.observe("at", unknown);
     domain.observe("holding", unknown);
@@ -71,6 +74,7 @@ static robotik::PlanningDomain complete()
     return domain;
 }
 
+// -----------------------------------------------------------------------------
 /// A planner spec whose goal is at(red_cube, bin).
 static robotik::PlannerSpec spec(std::filesystem::path const& p_domain)
 {
@@ -80,6 +84,7 @@ static robotik::PlannerSpec spec(std::filesystem::path const& p_domain)
     return spec;
 }
 
+// -----------------------------------------------------------------------------
 /// A blocks problem whose initial state is the given text.
 static std::string problemOf(char const* p_init)
 {
@@ -88,6 +93,7 @@ static std::string problemOf(char const* p_init)
            p_init + ")\n  (:goal (at red_cube bin)))";
 }
 
+// -----------------------------------------------------------------------------
 TEST(Planning, ReadsLiterals)
 {
     robotik::Literal const in = robotik::parseLiteral(" (In Red_Cube  box) ").take();
@@ -115,6 +121,7 @@ TEST(Planning, ReadsLiterals)
     EXPECT_NE(old.error().find("(in red_cube box)"), std::string::npos);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Planning, ReadsTheDomainSchema)
 {
     robotik::DomainSchema const schema = robotik::parseDomain(BLOCKS).take();
@@ -145,6 +152,7 @@ TEST(Planning, ReadsTheDomainSchema)
     EXPECT_FALSE(robotik::parseDomain("(define (problem p))"));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Planning, KeepsTheEndEffectsOfDurativeActions)
 {
     robotik::DomainSchema const schema = robotik::parseDomain(R"(
@@ -161,6 +169,7 @@ TEST(Planning, KeepsTheEndEffectsOfDurativeActions)
     EXPECT_EQ(robotik::toString(go.effects[1]), "arrived");
 }
 
+// -----------------------------------------------------------------------------
 TEST(Planning, ExpandsBindings)
 {
     std::vector<std::string> const args{ "red_cube", "box" };
@@ -171,6 +180,7 @@ TEST(Planning, ExpandsBindings)
     EXPECT_THROW((void)robotik::expand("{2}", args), std::out_of_range);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Planning, KairosSolvesAndReportsErrors)
 {
     std::unique_ptr<robotik::PlanningEngine> engine =
@@ -207,6 +217,7 @@ TEST(Planning, KairosSolvesAndReportsErrors)
               "");
 }
 
+// -----------------------------------------------------------------------------
 TEST(Planning, ExecutorAcceptsAConsistentSetup)
 {
     robotik::ResourceManager resources;
@@ -229,6 +240,7 @@ TEST(Planning, ExecutorAcceptsAConsistentSetup)
     EXPECT_EQ(executor.state(), robotik::PlanState::Planning);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Planning, ExecutorListsEveryProblemOfTheSetup)
 {
     robotik::ResourceManager resources;
@@ -236,7 +248,7 @@ TEST(Planning, ExecutorListsEveryProblemOfTheSetup)
     bt::NodeFactory factory;
     robotik::PlanningDomain domain = complete();
     domain.observe("hold",
-                   [](robotik::RobotContext const&, robotik::Args)
+                   [](robotik::RobotContext const&, robotik::Args) noexcept
                    { return robotik::Truth::True; });
     domain.bind("place", { "Place({2})" });
     robotik::PlanningDomain partial = domain;

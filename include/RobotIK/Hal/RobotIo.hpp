@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file RobotIo.hpp
-/// What a backend sees of one robot: the commands of its joints to apply,
-/// and the places to write what it measured.
+/// Gives a motor driver the joint commands and the storage for its
+/// measurements.
 ///
 /// A backend (MuJoCo, a kinematic model, a driver of real motors) sits
 /// between the commands of the robot and the motors. It does not need the
@@ -16,9 +16,9 @@
 /// does not depend on the Robot layer, and a driver for real hardware has a
 /// small surface to work against.
 ///
-/// It is a view on the arrays of the joints, not an interface: a physics
-/// engine reads and writes them at every sub-step, for every joint, so each
-/// access is an index into a contiguous array, without a virtual call.
+/// This object refers directly to the joint arrays. Physics calculations read
+/// and write these arrays at each small step. An access uses an array index
+/// without a virtual function call.
 ///
 /// @par Contract
 /// - Promises: the runtime of the robot makes it on its arrays; the joints
@@ -50,12 +50,11 @@ namespace robotik
 /// view on the arrays the robot already has (one array per quantity,
 /// indexed by @ref JointId), with plain inline accessors.
 ///
-/// How: before a step, the backend reads the commands (@ref getMode,
-/// @ref getTarget) or asks the joint loops of the robot to turn them into
-/// efforts (@ref control, then @ref getEffort). After the step, it writes
-/// what it measured (@ref measureJoint, @ref measureBase). The values
-/// indexed by @ref JointId are in the SI unit of each joint (rad or m), as
-/// in MuJoCo and Pinocchio; the typed handles carry the unit.
+/// Before a step, read the joint commands with @ref getMode and @ref getTarget.
+/// @ref control can convert them to motor forces or torques, read with @ref
+/// getEffort. After the step, write measurements with @ref measureJoint and
+/// @ref measureBase. Values indexed by @ref JointId use radians or metres
+/// according to the joint kind. Typed handles include the unit in their type.
 ///
 /// Guarantees: the runtime makes the view when the backend is connected and
 /// keeps its arrays in place; after each backend call it takes the measured
@@ -109,7 +108,7 @@ public:
     RobotIo(Joints p_joints,
             BaseState& p_base,
             Control p_control,
-            void* p_owner)
+            void* p_owner) noexcept
         : m_joints(p_joints),
           m_base(&p_base),
           m_control(p_control),

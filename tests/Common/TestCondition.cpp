@@ -11,6 +11,7 @@
 
 #include <stdexcept>
 
+// -----------------------------------------------------------------------------
 /// A vocabulary with two metrics and a query on two known boxes.
 static robotik::ConditionVocabulary vocabulary(int& p_calls)
 {
@@ -33,6 +34,7 @@ static robotik::ConditionVocabulary vocabulary(int& p_calls)
     return words;
 }
 
+// -----------------------------------------------------------------------------
 /// Metrics of one step.
 static robotik::Metrics metrics(double p_time, double p_laps)
 {
@@ -42,6 +44,7 @@ static robotik::Metrics metrics(double p_time, double p_laps)
     return table;
 }
 
+// -----------------------------------------------------------------------------
 TEST(Condition, ComparesAndCombines)
 {
     int calls = 0;
@@ -71,6 +74,7 @@ TEST(Condition, ComparesAndCombines)
     EXPECT_EQ(e.expected, ">= time (2)");
 }
 
+// -----------------------------------------------------------------------------
 TEST(Condition, BareValueHoldsWhenNotZero)
 {
     int calls = 0;
@@ -83,6 +87,7 @@ TEST(Condition, BareValueHoldsWhenNotZero)
     EXPECT_EQ(e.expected, "!= 0");
 }
 
+// -----------------------------------------------------------------------------
 TEST(Condition, RefusesWhatItCannotMeasure)
 {
     int calls = 0;
@@ -108,6 +113,7 @@ TEST(Condition, RefusesWhatItCannotMeasure)
     EXPECT_NE(error("time < 30").find("one expression only"), std::string::npos);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Condition, OtherQueryAnswersWhatNoQueryNames)
 {
     int calls = 0;
@@ -132,6 +138,7 @@ TEST(Condition, OtherQueryAnswersWhatNoQueryNames)
     EXPECT_FALSE(robotik::compileCondition("(< tme 30)", words));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Condition, MissingMetricIsUnknownNotZero)
 {
     int calls = 0;

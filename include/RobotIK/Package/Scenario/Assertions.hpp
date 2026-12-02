@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file Assertions.hpp
-/// What a scenario checks on the world, and when.
+/// Describes what a scenario checks and when each check is made.
 ///
 /// @code
 /// assertions:
@@ -176,13 +176,13 @@ using ConditionProbe = std::function<Evaluation(std::size_t)>;
 // ****************************************************************************
 /// Judges a scenario's assertions over a run.
 ///
-/// A test of a robot is rarely "true at the end": a collision must never
-/// happen, the tool must arrive within 5 s, the skills must run in an
-/// order. The engine turns each assertion into one of these moments
-/// (@c always, @c at, @c within, @c eventually, @c sequence) and keeps its
-/// verdict up to date at each step, so the interface shows it turning green
-/// or red during the run. The @ref Simulation owns one and calls it every
-/// step. The verdicts live here, never in plugin C++ code.
+/// Checks can apply throughout a run or at chosen times. A collision must never
+/// occur; a tool may need to arrive within five seconds. Skills may need to
+/// finish in order. The engine supports @c always, @c at, @c within, @c
+/// eventually and @c sequence. It updates the results after every step, so the
+/// interface can show changes during the run. @ref Simulation owns and updates
+/// the engine. Scenario files define the checks; plugin C++ code provides
+/// measurements.
 ///
 /// The engine reads no text: it asks the caller for the value of condition
 /// @c i through a probe, so the conditions are compiled once by the cell.

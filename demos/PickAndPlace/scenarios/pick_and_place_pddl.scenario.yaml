@@ -1,7 +1,7 @@
-# The same task as pick_and_place.scenario.yaml, with no behavior tree: the PDDL
-# planner finds the steps from the goal. The domain lists the actions; the
-# world gives the objects (entities with a kind); the scenario logic reads the
-# state on the beliefs and runs each action with its skills.
+# Run the pick-and-place task with a PDDL planner instead of a fixed behavior
+# tree. The domain lists possible actions. The world lists objects and their
+# kinds. Scenario logic reads the robot estimates and connects each planned
+# action to skills.
 scenario:
   id: pick_and_place_pddl
   description: Plan how to put the red cube in the box, then do it.
@@ -27,9 +27,10 @@ scenario:
     - { condition: (== (collision_count robot) 0), phase: always }
     - (== planner.replans 0)
     - (< time 30)
-    # What the robot believes agrees with the truth. A belief is late by a
-    # step or two (the label of the cup, the camera): for: forgives that,
-    # unknown: skip ignores the steps where the robot cannot tell.
+    # Compare the robot estimates with the actual positions. Camera readings
+    # and cup labels can arrive one or two steps late. The for: duration
+    # allows this delay. unknown: skip ignores updates where the robot lacks
+    # the information.
     - { condition: (= (believed (holding red_cube)) (holding gripper red_cube)),
         phase: always, for: 0.1, unknown: skip }
     - { condition: (< (belief_error red_cube) 0.01),

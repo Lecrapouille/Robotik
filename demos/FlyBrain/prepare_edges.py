@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build the edge list read by RobotIK-Fly --edges.
+"""Create the connection list used by RobotIK-Fly --edges.
 
-Called by the Makefile of the plugin once its external/ clone is there.
-Column names are those of model.py: Presynaptic_Index, Postsynaptic_Index,
-"Excitatory x Connectivity". The completeness file is only checked: its row
-order is the neuron index.
+The plugin Makefile calls this after downloading its source files.
+Use the model.py column names: Presynaptic_Index, Postsynaptic_Index,
+and "Excitatory x Connectivity". Check the completeness file without
+reordering it: its row number is the neuron number.
 
     python prepare_edges.py
     python prepare_edges.py Connectivity_783.parquet Completeness_783.csv out.csv

@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <string>
 
+// -----------------------------------------------------------------------------
 FlyObservation FlyObservation::from(std::span<float const> p_values)
 {
     if (p_values.size() < SIZE)
@@ -33,6 +34,7 @@ FlyObservation FlyObservation::from(std::span<float const> p_values)
     return observation;
 }
 
+// -----------------------------------------------------------------------------
 void FlyObservation::write(std::span<float> p_values) const
 {
     if (p_values.size() < SIZE)
@@ -53,6 +55,7 @@ void FlyObservation::write(std::span<float> p_values) const
     p_values[8] = target_distance;
 }
 
+// -----------------------------------------------------------------------------
 FlyAction FlyAction::from(std::span<float const> p_values)
 {
     if (p_values.size() < SIZE)
@@ -63,6 +66,7 @@ FlyAction FlyAction::from(std::span<float const> p_values)
     return { p_values[0], p_values[1], p_values[2] };
 }
 
+// -----------------------------------------------------------------------------
 void FlyAction::write(std::span<float> p_values) const
 {
     if (p_values.size() < SIZE)
@@ -77,6 +81,7 @@ void FlyAction::write(std::span<float> p_values) const
     p_values[2] = lift;
 }
 
+// -----------------------------------------------------------------------------
 FlyScenario FlyScenario::from(robotik::CellDesc const& p_cell,
                               robotik::MissionSpec const& p_spec)
 {

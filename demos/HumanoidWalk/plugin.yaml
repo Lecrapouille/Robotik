@@ -14,10 +14,11 @@ library:
 resources:
   directory: data
 
-# Libraries the plugin is built with, and their license. thirdparties with a
-# repo are cloned into external/ by make download-external-libs and built by
-# the Makefile; system ones come from the system (pkg-config name).
-# ONNX Runtime is a prebuilt release (no repo): the Makefile downloads it.
+# List the plugin libraries and their licenses. For a thirdparties entry with
+# a repo, make download-external-libs copies the source into external/. The
+# Makefile builds it. A system entry uses an installed package found by
+# pkg-config. The Makefile downloads ONNX Runtime as a prebuilt release
+# without a source repository.
 dependencies:
   thirdparties:
     - { repo: limxdynamics/humanoid-description, license: Apache-2.0, description: "LimX HU_D04 humanoid: URDF and meshes" }

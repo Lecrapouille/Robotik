@@ -1,10 +1,9 @@
-# Two 6-axis arms face to face. The left one holds a tray with a vacuum cup
-# from below, its cup pointing up between the rails of a stand, and carries
-# it from one stand to the other. The right one stands on a pedestal; its
-# drill touches the tray between the glasses and follows a path while the
-# tray moves. The arms never meet: one works under the tray, the other one
-# above it. The tray and the glasses are rigid bodies of MuJoCo (see the
-# scenario): tilted or shaken, the glasses fall for real. Z-up, metres,
+# Two six-axis arms face each other. The left arm supports a tray with an
+# upward-pointing suction cup between the stand rails. It carries the tray
+# between two stands. The right arm stands on a pedestal and drills between
+# the glasses. One arm works below the tray; the other works above it. MuJoCo
+# calculates the tray and glass movement, so tilting or shaking can make the
+# glasses fall. Coordinates use Z up, metres and radians.
 # radians. Seen from above:
 #
 #                 stand_a (0.60, -0.21)         stand_b (0.60, 0.21)

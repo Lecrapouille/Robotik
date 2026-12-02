@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file Result.hpp
-/// How RobotIK says that something could not be done, without exceptions.
+/// Returns either a value or an error message that the caller must check.
 ///
 /// Reading a file, a robot model or a scenario can fail for reasons outside
 /// the program: a missing file, a typo in a YAML field. Such a function
@@ -15,11 +15,10 @@
 /// The caller checks it before use. It is the type Compages uses for the
 /// same job, so both libraries report errors the same way.
 ///
-/// A mistake in the program itself (a joint name that does not exist, written
-/// in the code) is not a @c Result: it throws, because it must be fixed, not
-/// handled. Such a function has a name that starts with @c require
-/// (@c joints.requireRevolute("shoulder")), so the call shows that it may
-/// throw.
+/// An invalid joint name written in C++ is a programming mistake, so it throws
+/// an exception. Fix the code instead of handling it as file input. Calls that
+/// can throw for such mistakes start with @c require, for example @c
+/// joints.requireRevolute("shoulder").
 ///
 /// @code
 /// robotik::Result<int> half(int p_value)

@@ -176,3 +176,20 @@ std::span<Waypoint const> getWaypoints() const;
   repository an hour ago. Is the first paragraph a problem they have? Is
   every robotics word defined or linked? Can they run what the page shows?
 - Do not document what does not exist; mark future work as such.
+
+## C++ function separators
+
+In `.cpp` files, put `// ` followed by 77 dashes before each named function
+or method definition, above its attached comments. Keep lambdas unchanged.
+After editing C++ sources, run the [separator script](../../../scripts/add_cpp_separators.py)
+on the files you changed, from the repository root:
+
+```bash
+python3 scripts/add_cpp_separators.py path/to/file.cpp
+python3 scripts/add_cpp_separators.py --check path/to/file.cpp
+```
+
+Requires Python 3 and Universal Ctags with JSON support (`universal-ctags`
+on Debian). Directory arguments recurse, excluding `external/` and `build/`.
+The script keeps existing separators and can run again without adding duplicates.
+Review macro-generated definitions manually.

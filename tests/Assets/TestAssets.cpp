@@ -9,12 +9,14 @@
 
 #include "RobotIK/Robot/Assets/AssetResolver.hpp"
 
+// -----------------------------------------------------------------------------
 /// Path of one file under tests/Assets/fixtures.
 static std::filesystem::path fixture(char const* p_name)
 {
     return repoFile(std::filesystem::path("tests/Assets/fixtures") / p_name);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Version, ParsesShortFormsAndRejectsGarbage)
 {
     EXPECT_EQ(robotik::toString(*robotik::parseVersion("1")), "1.0.0");
@@ -26,6 +28,7 @@ TEST(Version, ParsesShortFormsAndRejectsGarbage)
     EXPECT_FALSE(robotik::parseVersion("v1"));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Version, SameMajorAndNotOlderSatisfies)
 {
     robotik::Version const required = *robotik::parseVersion("1.2");
@@ -35,6 +38,7 @@ TEST(Version, SameMajorAndNotOlderSatisfies)
     EXPECT_FALSE(robotik::satisfies(*robotik::parseVersion("2.0.0"), required));
 }
 
+// -----------------------------------------------------------------------------
 TEST(AssetResolver, LongestPackIdWins)
 {
     robotik::AssetResolver assets;
@@ -48,6 +52,7 @@ TEST(AssetResolver, LongestPackIdWins)
     EXPECT_FALSE(assets.resolveModel("robotik.nothing.arm"));
 }
 
+// -----------------------------------------------------------------------------
 TEST(AssetResolver, PathsStayRelativeToTheReferencingFile)
 {
     robotik::AssetResolver assets;
@@ -60,6 +65,7 @@ TEST(AssetResolver, PathsStayRelativeToTheReferencingFile)
     EXPECT_TRUE(assets.resolve("", base).take().empty());
 }
 
+// -----------------------------------------------------------------------------
 TEST(AssetResolver, FirstRootWinsAndAnotherVersionIsAConflict)
 {
     robotik::AssetResolver assets;
@@ -74,6 +80,7 @@ TEST(AssetResolver, FirstRootWinsAndAnotherVersionIsAConflict)
     EXPECT_EQ(assets.getErrors().size(), 1U);
 }
 
+// -----------------------------------------------------------------------------
 TEST(AssetResolver, RequireChecksTheVersion)
 {
     robotik::AssetResolver assets;
@@ -92,6 +99,7 @@ TEST(AssetResolver, RequireChecksTheVersion)
     EXPECT_NE(why.find("not installed"), std::string::npos);
 }
 
+// -----------------------------------------------------------------------------
 TEST(AssetPack, UnverifiedLicenseIsFlagged)
 {
     robotik::AssetResolver assets;
@@ -101,6 +109,7 @@ TEST(AssetPack, UnverifiedLicenseIsFlagged)
         robotik::isLicenseVerified(*assets.find("robotik.robots.abb")));
 }
 
+// -----------------------------------------------------------------------------
 TEST(AssetPack, ModelLeavingThePackIsRejected)
 {
     robotik::AssetResolver assets;
@@ -110,6 +119,7 @@ TEST(AssetPack, ModelLeavingThePackIsRejected)
     EXPECT_NE(assets.getErrors().front().find("passwd"), std::string::npos);
 }
 
+// -----------------------------------------------------------------------------
 TEST(AssetResolver, RepositoryPacksHaveTheirModels)
 {
     for (robotik::AssetPack const& pack : testAssets().getPacks())

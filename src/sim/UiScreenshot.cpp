@@ -36,6 +36,7 @@
 /// glReadPixels, found through GLFW: the simulator does not link OpenGL.
 using ReadPixels = void (*)(int, int, int, int, unsigned, unsigned, void*);
 
+// -----------------------------------------------------------------------------
 bool saveWindowPng(std::filesystem::path const& p_path, int p_width, int p_height)
 {
 #if defined(__EMSCRIPTEN__)

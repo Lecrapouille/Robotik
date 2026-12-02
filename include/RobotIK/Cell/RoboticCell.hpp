@@ -6,8 +6,9 @@
 // See LICENSING.md for details.
 
 /// @file RoboticCell.hpp
-/// A robot cell: several robots and objects sharing one physics, and the
-/// true state of this world.
+/// Runs the robots and objects in one work area, with shared physics. It stores
+/// their actual positions. A Mission adds the decisions and work for the
+/// robots.
 ///
 /// A *cell* is the place where robots work, as in a factory (see
 /// doc/reference/glossary.md). This class is the physical part only: what
@@ -65,20 +66,18 @@ struct Shape;
 /// Robots and objects in one world, with one physics, replayable from a
 /// seed.
 ///
-/// Why: a robot alone (@ref RobotRuntime) knows its joints and its sensors;
-/// a cell adds the objects to take, the floor, the shared physics, the way a
-/// gripper holds an object, and the true state of all of it to measure a
-/// result. It decides nothing: a @ref Mission runs a job on it.
+/// A cell adds objects, a floor and shared physics to its robots. It also
+/// manages held objects and stores actual positions for result measurements. It
+/// does not choose the robot work. A @ref Mission makes those decisions.
 ///
 /// When: a mission builds one; a program that only wants robots and
 /// objects moving in a physics, without a job, uses it alone.
 ///
-/// How: the constructor builds the robots, their devices and the entities
-/// of the description; @ref connect then builds the physics (after a
-/// scenario logic tuned @ref physicsOptions or plugged its own backend).
-/// Each @ref step runs, in this order: the safe state of failed actuators,
-/// the physics (one step for all the robots), the bodies copied to their
-/// entities, the sensors, the grasps, the contacts.
+/// The constructor creates robots, devices and world objects from the
+/// description. Call @ref connect after the scenario logic selects its physics
+/// settings or driver. Each step first makes failed devices safe. It then
+/// advances the shared physics, updates visible objects, reads sensors, updates
+/// held objects and records contacts.
 ///
 /// Guarantees: the same description and the same seed give the same world.
 /// Limits: no controller, no skill, no belief here (see @ref Mission).
@@ -238,10 +237,11 @@ public:
     [[nodiscard]] Pose requirePose(std::string_view p_reference) const;
 
     // -------------------------------------------------------------------------
-    /// Asks a world query from C++: one of the cell (@c distance,
-    /// @c inside, @c on, @c touching, @c collision_count, @c pose_error,
-    /// @c orientation_error, @c tool_is_attached, @c joint_limits_respected,
-    /// @c holding, @c base_error) or one added by @ref addQuery.
+    /// Read a named measurement of the actual world. Built-in queries include
+    /// @c distance, @c inside, @c on, @c touching and @c collision_count. Other
+    /// queries are @c pose_error, @c orientation_error, @c tool_is_attached,
+    /// @c joint_limits_respected, @c holding and @c base_error.
+    /// @ref addQuery can add project queries.
     ///
     /// @code
     /// bool const done = cell.requireQuery("inside", { "red_cube", "box" }) == 1.0;
@@ -292,8 +292,6 @@ public:
         return m_queries;
     }
 
-    /// @return Pose of entity @p p_id when the episode started (truth).
-    [[nodiscard]] Pose initialPose(std::string_view p_id) const;
 
     /// @return Peak count of simultaneous contacts (floor excluded) since
     ///   the last reset, whatever the bodies.
@@ -314,23 +312,13 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose requireDescribedPose(std::string_view p_reference) const;
 
-    // -------------------------------------------------------------------------
-    /// Whether a prop is a body of the physics backend: its level is rigid,
-    /// or it is a box a rigid gripper may take, or a container a rigid
-    /// object may fall into (doc/reference/scenario-file.md, "Physics
-    /// fidelity"). Read from the description only.
-    /// @param p_prop An entity of the world.
-    /// @return False for anything else than a prop with a shape.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] bool rigidProp(EntityDesc const& p_prop) const;
 
     // --- The scene -----------------------------------------------------------
 
     // -------------------------------------------------------------------------
-    /// Options of the physics @ref connect builds: a scenario logic may tune
-    /// them in its @c setup (a floating base, no gravity compensation, the
-    /// step and the rotors of a legged robot). The world still adds its
-    /// floor.
+    /// Change the physics settings before @ref connect builds the engine. A
+    /// scenario can choose a moving base, gravity compensation, step size and
+    /// rotor settings. The world still adds its floor.
     ///
     /// @code
     /// void Walk::setup(robotik::Mission& p_mission, robotik::SceneView*)
@@ -376,11 +364,6 @@ public:
         return m_clock->now();
     }
 
-    /// @return The clock of the cell (see @ref useClock).
-    [[nodiscard]] Clock const& getClock() const
-    {
-        return *m_clock;
-    }
 
     /// @return What the cell was built from: robots, objects, physics.
     [[nodiscard]] CellDesc const& getDesc() const
@@ -400,11 +383,6 @@ public:
         return m_world;
     }
 
-    /// @return The rendering hooks, or null (headless).
-    [[nodiscard]] SceneView* getView() const
-    {
-        return m_view;
-    }
 
 private:
 

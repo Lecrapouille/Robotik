@@ -6,12 +6,12 @@
 // See LICENSING.md for details.
 
 /// @file PackagePath.hpp
-/// Files named inside a plugin package.
+/// Finds files named by a plugin package while keeping their resolved paths
+/// inside that package.
 ///
-/// A world, scenario or experiment file names other files (a world, a
-/// behavior tree, a trajectory, a URDF). Those names are relative to the
-/// package root, the folder holding @c plugin.yaml, whatever the folder of
-/// the file that names them:
+/// World, scenario and experiment files can name other files, including robot
+/// models and saved paths. Resolve these names from the folder containing @c
+/// plugin.yaml, even if the referring file is in a subfolder:
 ///
 /// @code
 /// # doc/tutorials/HelloWorld/experiments/hello.experiment.yaml

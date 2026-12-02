@@ -125,7 +125,7 @@ enum class FileTab : std::uint8_t
     Experiment,
     /// A file of an asset pack clicked in Assets: a model, a picture, a text.
     Asset,
-    /// Any other file of the package (plugin.yaml, a URDF...).
+    /// Another package file, such as plugin.yaml or a robot model.
     Other,
 };
 
@@ -141,8 +141,8 @@ struct ShownFile
 };
 
 // ****************************************************************************
-/// A model (URDF, STL, glTF) drawn alone in the Asset tab of Files: its own
-/// world and scene, and a camera that turns around it with the mouse.
+/// Show one model, such as URDF, STL or glTF, in the Files asset tab. Give it a
+/// separate world, scene and mouse-controlled camera.
 // ****************************************************************************
 struct ModelView
 {
@@ -427,9 +427,9 @@ struct UiState
     std::size_t inset_index = 0;
     /// Cameras: show the depth of a depth camera instead of its colours.
     bool camera_depth = false;
-    /// Cameras: the last detections drawn, kept while a detector that does
-    /// not run at each image (10 Hz on a 30 Hz camera) gives none, so the
-    /// boxes do not blink; and the time they were found.
+    /// Keep the latest detection boxes visible between detector updates. A
+    /// detector can run at 10 Hz while its camera runs at 30 Hz. Also keep the
+    /// detection time. This prevents boxes from blinking between images.
     std::vector<robotik::Detection> held_detections;
     double held_at = -1.0;
     /// Joints drawn in the plots.

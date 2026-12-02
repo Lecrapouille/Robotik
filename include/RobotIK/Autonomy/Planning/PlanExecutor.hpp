@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file PlanExecutor.hpp
-/// Plans with the PDDL planner, runs the plan as a behavior tree, checks it
-/// on the beliefs and plans again when reality disagrees.
+/// Finds a plan, asks skills to carry out its actions, and checks their results
+/// against the robot estimates. It finds another plan when needed.
 ///
 /// @code
 /// state of the beliefs (observers) + facts + objects (kind) + goal
@@ -172,20 +172,18 @@ enum class StepStatus : std::uint8_t
 // ****************************************************************************
 /// Drives a @ref PlannerSpec goal through the skills of a robot.
 ///
-/// A behavior tree fixes the order of the skills when it is written; a goal
-/// lets the planner find them, and find them again when the world does not
-/// follow the plan. The executor asks the planner for a plan on the
-/// beliefs, turns it into a tree whose independent steps run together,
-/// ticks it, and plans again (after a delay, a bounded number of times) when
-/// a skill fails or an effect is not seen. An effect counts only when the
-/// beliefs show it after the start of its step.
+/// A written behavior tree fixes the order of skills. A planner instead chooses
+/// actions from a goal and the current estimates. The executor turns that plan
+/// into a tree and runs independent steps together. If a skill fails or an
+/// expected result is missing, it can plan again after a delay. The number of
+/// attempts is limited. An action result counts only if it was observed after
+/// that action started.
 ///
-/// The @ref RoboticCell builds it for a @c planner block of a scenario, or from
-/// @ref Mission::achieve, and ticks it every step instead of a behavior tree.
-/// The planner reads the beliefs, never the truth. The order between steps
-/// comes from the atoms that each end of an action reads and changes, so a
-/// @c forall makes a step wait for more steps than needed, and the tree
-/// grown from the goal (@c pabt) reads only the plain preconditions; see
+/// The mission uses this executor for a scenario @c planner block or @ref
+/// Mission::achieve. It updates the executor instead of a fixed behavior tree.
+/// Planning reads the robot estimates. Step order depends on the facts read and
+/// changed at each action start and end. A @c forall can therefore add
+/// unnecessary waits. The @c pabt method reads only plain preconditions. See
 /// doc/concepts/05-pddl-planner.md, "Limits".
 ///
 /// @code

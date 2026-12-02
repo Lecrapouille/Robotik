@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Imu.hpp
-/// An IMU (inertial measurement unit): it measures how its link moves (the
-/// acceleration felt, the turn rate) and how it is tilted.
+/// Describes a sensor that measures movement and tilt. This sensor is called an
+/// inertial measurement unit, or IMU.
 ///
 /// Drones, legged robots and phones use one to keep their balance. In
 /// simulation the true motion of the link is measured, then the noise model

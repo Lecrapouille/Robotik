@@ -19,11 +19,13 @@ class DualArmPlugin final: public robotik::ScenarioPlugin
 {
 public:
 
+    // -----------------------------------------------------------------------------
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.dual_arm" };
     }
 
+    // -----------------------------------------------------------------------------
     DualArmPlugin()
         : ScenarioPlugin(
               { { "conveyor", robotik::logic<dual_arm::ConveyorLogic>() },

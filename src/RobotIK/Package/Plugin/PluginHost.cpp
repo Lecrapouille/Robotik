@@ -15,12 +15,14 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// Recovers the C++ host from the C host pointer.
 static PluginHost* self(RobotIKHost* p_host)
 {
     return reinterpret_cast<PluginHost*>(p_host);
 }
 
+// -----------------------------------------------------------------------------
 void hostLog(RobotIKHost* p_host, int p_level, char const* p_message)
 {
     char const* label = "info";
@@ -37,6 +39,7 @@ void hostLog(RobotIKHost* p_host, int p_level, char const* p_message)
     (void)self(p_host);
 }
 
+// -----------------------------------------------------------------------------
 void hostError(RobotIKHost* p_host, char const* p_message)
 {
     if (PluginHost* host = self(p_host))
@@ -45,6 +48,7 @@ void hostError(RobotIKHost* p_host, char const* p_message)
     }
 }
 
+// -----------------------------------------------------------------------------
 int hostSubscribe(RobotIKHost* p_host, std::uint32_t p_kind)
 {
     PluginHost* host = self(p_host);
@@ -56,6 +60,7 @@ int hostSubscribe(RobotIKHost* p_host, std::uint32_t p_kind)
     return 1;
 }
 
+// -----------------------------------------------------------------------------
 std::uint32_t hostAddMenu(RobotIKHost* p_host,
                           char const* p_menu,
                           char const* p_item,
@@ -78,6 +83,7 @@ std::uint32_t hostAddMenu(RobotIKHost* p_host,
     return host->m_menus.back().id;
 }
 
+// -----------------------------------------------------------------------------
 std::uint32_t hostAddPanel(RobotIKHost* p_host,
                            char const* p_id,
                            char const* p_title,
@@ -100,6 +106,7 @@ std::uint32_t hostAddPanel(RobotIKHost* p_host,
     return host->m_panels.back().id;
 }
 
+// -----------------------------------------------------------------------------
 void hostRemoveUi(RobotIKHost* p_host, std::uint32_t p_handle)
 {
     PluginHost* host = self(p_host);
@@ -115,18 +122,21 @@ void hostRemoveUi(RobotIKHost* p_host, std::uint32_t p_handle)
                   { return p_item.id == p_handle; });
 }
 
+// -----------------------------------------------------------------------------
 char const* hostScenarioPath(RobotIKHost* p_host)
 {
     PluginHost* host = self(p_host);
     return host != nullptr ? host->m_scenario_path.c_str() : "";
 }
 
+// -----------------------------------------------------------------------------
 void* hostSimulation(RobotIKHost* p_host)
 {
     PluginHost* host = self(p_host);
     return host != nullptr ? host->m_simulation : nullptr;
 }
 
+// -----------------------------------------------------------------------------
 void hostBindLogic(RobotIKHost* p_host, void* p_logic)
 {
     if (PluginHost* host = self(p_host))
@@ -135,6 +145,7 @@ void hostBindLogic(RobotIKHost* p_host, void* p_logic)
     }
 }
 
+// -----------------------------------------------------------------------------
 PluginHost::PluginHost()
 {
     m_api.size = static_cast<std::uint32_t>(sizeof(m_api));
@@ -151,37 +162,44 @@ PluginHost::PluginHost()
     m_api.bind_logic = &hostBindLogic;
 }
 
+// -----------------------------------------------------------------------------
 void PluginHost::setScenarioPath(std::string p_path)
 {
     m_scenario_path = std::move(p_path);
 }
 
+// -----------------------------------------------------------------------------
 void PluginHost::attach(Simulation* p_simulation)
 {
     m_simulation = p_simulation;
 }
 
+// -----------------------------------------------------------------------------
 void PluginHost::detach()
 {
     m_simulation = nullptr;
 }
 
+// -----------------------------------------------------------------------------
 void PluginHost::clearUi()
 {
     m_menus.clear();
     m_panels.clear();
 }
 
+// -----------------------------------------------------------------------------
 void PluginHost::clearSubscriptions()
 {
     m_subscriptions.clear();
 }
 
+// -----------------------------------------------------------------------------
 void PluginHost::clearLogic()
 {
     m_logic = nullptr;
 }
 
+// -----------------------------------------------------------------------------
 void PluginHost::clearError()
 {
     m_error.clear();

@@ -45,8 +45,9 @@
 /// Joint change of one iteration under which a part goal has stopped at its
 /// closest point.
 #define IK_STALL 1e-9
-/// A singular value of the Jacobian below this is a direction no joint
-/// produces (m or rad per joint unit).
+/// Treat a movement direction as unavailable below this sensitivity threshold.
+/// The calculation uses a matrix called the Jacobian, in metres or radians per
+/// joint unit.
 #define JACOBIAN_RANK_TOLERANCE 1e-3
 /// A direction is movable when the joints produce at least this share of it.
 #define MOVABLE_SHARE 0.9
@@ -62,11 +63,13 @@ struct Kinematics::Impl
     Eigen::VectorXd v;
 };
 
+// -----------------------------------------------------------------------------
 static std::vector<double> toVector(Eigen::VectorXd const& p_value)
 {
     return { p_value.data(), p_value.data() + p_value.size() };
 }
 
+// -----------------------------------------------------------------------------
 /// Pose of tcp in the mount frame of the tool. The mount itself is the
 /// identity on the robot flange, so this is also the pose of tcp on the
 /// flange.
@@ -88,6 +91,7 @@ static pinocchio::SE3 tcpInMount(ToolMount const& p_tool)
            data.oMf[tool.getFrameId("tcp")];
 }
 
+// -----------------------------------------------------------------------------
 Kinematics::Kinematics(std::filesystem::path const& p_urdf,
                        ToolMount const& p_tool)
     : m_impl(std::make_unique<Impl>())
@@ -119,36 +123,43 @@ Kinematics::Kinematics(std::filesystem::path const& p_urdf,
 
 Kinematics::~Kinematics() = default;
 
+// -----------------------------------------------------------------------------
 std::size_t Kinematics::countQ() const
 {
     return static_cast<std::size_t>(m_impl->model.nq);
 }
 
+// -----------------------------------------------------------------------------
 std::size_t Kinematics::countV() const
 {
     return static_cast<std::size_t>(m_impl->model.nv);
 }
 
+// -----------------------------------------------------------------------------
 std::span<double> Kinematics::getConfiguration()
 {
     return { m_impl->q.data(), static_cast<std::size_t>(m_impl->q.size()) };
 }
 
+// -----------------------------------------------------------------------------
 std::span<double const> Kinematics::getConfiguration() const
 {
     return { m_impl->q.data(), static_cast<std::size_t>(m_impl->q.size()) };
 }
 
+// -----------------------------------------------------------------------------
 std::span<double> Kinematics::getVelocity()
 {
     return { m_impl->v.data(), static_cast<std::size_t>(m_impl->v.size()) };
 }
 
+// -----------------------------------------------------------------------------
 std::span<double const> Kinematics::getVelocity() const
 {
     return { m_impl->v.data(), static_cast<std::size_t>(m_impl->v.size()) };
 }
 
+// -----------------------------------------------------------------------------
 void Kinematics::updateKinematics()
 {
     pinocchio::forwardKinematics(
@@ -156,16 +167,19 @@ void Kinematics::updateKinematics()
     pinocchio::updateFramePlacements(m_impl->model, *m_impl->data);
 }
 
+// -----------------------------------------------------------------------------
 bool Kinematics::hasJoint(std::string const& p_name) const
 {
     return m_impl->model.existJointName(p_name);
 }
 
+// -----------------------------------------------------------------------------
 std::size_t Kinematics::getJointId(std::string const& p_name) const
 {
     return static_cast<std::size_t>(m_impl->model.getJointId(p_name));
 }
 
+// -----------------------------------------------------------------------------
 int Kinematics::getQIndex(std::string const& p_name) const
 {
     if (!hasJoint(p_name))
@@ -180,6 +194,7 @@ int Kinematics::getQIndex(std::string const& p_name) const
     return m_impl->model.idx_qs[id];
 }
 
+// -----------------------------------------------------------------------------
 int Kinematics::getVIndex(std::string const& p_name) const
 {
     if (!hasJoint(p_name))
@@ -194,11 +209,13 @@ int Kinematics::getVIndex(std::string const& p_name) const
     return m_impl->model.idx_vs[id];
 }
 
+// -----------------------------------------------------------------------------
 bool Kinematics::hasFrame(std::string const& p_name) const
 {
     return m_impl->model.existFrame(p_name);
 }
 
+// -----------------------------------------------------------------------------
 std::vector<std::string> Kinematics::getLinkFrames() const
 {
     std::vector<std::string> names;
@@ -212,11 +229,13 @@ std::vector<std::string> Kinematics::getLinkFrames() const
     return names;
 }
 
+// -----------------------------------------------------------------------------
 std::size_t Kinematics::getFrameId(std::string const& p_name) const
 {
     return static_cast<std::size_t>(m_impl->model.getFrameId(p_name));
 }
 
+// -----------------------------------------------------------------------------
 Pose Kinematics::requireFramePose(std::string const& p_frame) const
 {
     if (!hasFrame(p_frame))
@@ -227,6 +246,7 @@ Pose Kinematics::requireFramePose(std::string const& p_frame) const
         static_cast<std::size_t>(m_impl->model.getFrameId(p_frame)));
 }
 
+// -----------------------------------------------------------------------------
 Pose Kinematics::requireFramePose(std::string const& p_frame,
                                   std::span<double const> p_q) const
 {
@@ -254,6 +274,7 @@ Pose Kinematics::requireFramePose(std::string const& p_frame,
                  { rotation.w(), rotation.x(), rotation.y(), rotation.z() } };
 }
 
+// -----------------------------------------------------------------------------
 Pose Kinematics::getFramePose(std::size_t p_frame) const
 {
     pinocchio::SE3 const& placement = m_impl->data->oMf[p_frame];
@@ -264,6 +285,7 @@ Pose Kinematics::getFramePose(std::size_t p_frame) const
                  { rotation.w(), rotation.x(), rotation.y(), rotation.z() } };
 }
 
+// -----------------------------------------------------------------------------
 std::optional<std::vector<double>>
 Kinematics::solveIK(std::string const& p_frame,
                           Pose const& p_target,
@@ -353,10 +375,11 @@ Kinematics::solveIK(std::string const& p_frame,
                                               : jacobian.bottomRows(3);
         }
 
-        // Damped least squares in joint space: stable when the frame has
-        // fewer joints than the 6 degrees of the error (link1 of an arm
-        // cannot translate along X). The 6x6 form amplifies the error
-        // that no joint can reduce by 1 / damping.
+        // Solve the target error using small joint adjustments, with damping to
+        // keep the calculation stable. This works even when a part has fewer
+        // than six movement directions. For example, the first arm link cannot
+        // move freely along X. The alternative 6x6 calculation magnifies
+        // unreachable errors by 1 / damping.
         Eigen::MatrixXd jtj = rows.transpose() * rows;
         jtj.diagonal().array() += IK_DAMPING;
         Eigen::VectorXd velocity = -jtj.ldlt().solve(rows.transpose() * error);
@@ -373,8 +396,8 @@ Kinematics::solveIK(std::string const& p_frame,
         }
         Eigen::VectorXd const previous = q;
         q = pinocchio::integrate(m_impl->model, q, velocity * IK_STEP);
-        // MuJoCo enforces the URDF limits: a target beyond them is never
-        // reached.
+        // MuJoCo enforces model joint limits. A target outside those limits
+        // cannot be reached.
         q = q.cwiseMax(m_impl->model.lowerPositionLimit)
                 .cwiseMin(m_impl->model.upperPositionLimit);
         // A part of the pose may be out of reach of few joints: they stop
@@ -392,8 +415,10 @@ Kinematics::solveIK(std::string const& p_frame,
     return std::nullopt;
 }
 
-/// Jacobian of @p_frame at the current @b q, in the base axes at the frame
-/// origin: linear rows then angular rows.
+// -----------------------------------------------------------------------------
+/// Matrix that relates small joint changes to movement of @p_frame at the
+/// current @b q. Its axes follow the robot base. Rows describe linear movement
+/// first, then rotation. This matrix is called the Jacobian.
 static Eigen::MatrixXd alignedJacobian(pinocchio::Model const& p_model,
                                        Eigen::VectorXd const& p_q,
                                        pinocchio::FrameIndex p_frame)
@@ -405,6 +430,7 @@ static Eigen::MatrixXd alignedJacobian(pinocchio::Model const& p_model,
     return jacobian;
 }
 
+// -----------------------------------------------------------------------------
 std::size_t Kinematics::requireChainDofs(std::string const& p_frame) const
 {
     if (!hasFrame(p_frame))
@@ -423,6 +449,7 @@ std::size_t Kinematics::requireChainDofs(std::string const& p_frame) const
     return count;
 }
 
+// -----------------------------------------------------------------------------
 /// Share of the unit direction @p_axis that the columns of @p_rows
 /// produce: 1 when it lies in their span, 0 when no joint helps.
 static double producedShare(Eigen::MatrixXd const& p_rows, Eigen::Index p_axis)
@@ -441,6 +468,7 @@ static double producedShare(Eigen::MatrixXd const& p_rows, Eigen::Index p_axis)
     return std::sqrt(share);
 }
 
+// -----------------------------------------------------------------------------
 std::array<bool, 6>
 Kinematics::requireMovableAxes(std::string const& p_frame,
                                      IkGoal p_goal) const

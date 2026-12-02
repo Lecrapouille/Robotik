@@ -12,7 +12,7 @@ The code uses these conventions:
 - Headers belong to layers: `RobotIK/Robot/` (one robot), `RobotIK/Cell/` (robots and objects in one physics), `RobotIK/Autonomy/` (skills, beliefs, planner), `RobotIK/Mission/` (a job in C++), and `RobotIK/Package/` (files and plugins). Below the robot, `RobotIK/Hal/` and `RobotIK/Backends/` connect the physics or the hardware. Shared types are in `RobotIK/Common/`. See [Architecture](../../concepts/architecture/README.md) and the [glossary](../glossary.md).
 - File readers return a `Result`. Propagate errors with `ROBOTIK_TRY`, `ROBOTIK_TRY_ASSIGN` or `ROBOTIK_TRY_LET`. Programming errors throw exceptions. See [Errors](result.md).
 - Parameter names start with `p_`; member names start with `m_`.
-- Physical quantities use SI units: metres, radians, seconds, newtons. Their types, such as `Seconds` and `Radians`, come from `RobotIK/Common/Math.hpp` and match those in Compages (`compages::si`).
+- Physical quantities use SI units: metres, radians, seconds, newtons. Their types, such as `Seconds` and `Radians`, come from `RobotIK/Common/Math.hpp` and match those in Compages (`compages::si`). The same header gives `distance(a, b)` and `planarDistance(a, b)` (X and Y only) between two points or two poses, as a `Length`.
 - The z-axis points up, as in URDF.
 
 | I want to… | Use | Page |

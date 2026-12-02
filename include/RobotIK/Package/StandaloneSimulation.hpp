@@ -6,18 +6,15 @@
 // See LICENSING.md for details.
 
 /// @file StandaloneSimulation.hpp
-/// The shortest way to run a scenario without a window: one call, no world
-/// to create.
+/// Opens a scenario and its simulated world without a window. It also loads and
+/// keeps its plugin when the scenario needs one.
 ///
-/// A @ref robotik::Simulation lives in an ECS world (Compages) that the
-/// simulator shares with its rendering, and its scenario logic often comes
-/// from a plugin library. A headless program (the @c robotik-run host,
-/// a test, the application of a demo) does not draw anything:
-/// @ref robotik::StandaloneSimulation creates the world, loads the plugin
-/// of the scenario when there is one, and keeps both with the simulation,
-/// in the order they must be destroyed. It is the third layer of RobotIK,
-/// next to @ref robotik::StandaloneRobot (one robot) and
-/// @ref robotik::StandaloneMission (a cell in C++).
+/// @ref robotik::StandaloneSimulation creates a scenario and its simulated
+/// world together. It also loads the scenario plugin when needed. It keeps
+/// these objects alive in the order required for safe destruction. Use it for
+/// @c robotik-run, tests or a demo application without graphics. @ref
+/// robotik::StandaloneRobot opens one robot; @ref robotik::StandaloneMission
+/// opens a job written in C++.
 ///
 /// @code
 /// // In a function that returns a robotik::Result
@@ -85,11 +82,11 @@ public:
         /// One more package, or folder of packages, to search before the
         /// standard ones (@c ROBOTIK_PLUGINS, @c lib/robotik/plugins);
         /// empty for none.
-        std::filesystem::path plugins;
+        std::filesystem::path plugins{};
         /// Reads the scenario with the asset packs of the plugin package (an
         /// experiment case applies its overrides here); empty reads the
         /// scenario file as it is.
-        std::function<Result<Scenario>(AssetResolver const&)> scenario;
+        std::function<Result<Scenario>(AssetResolver const&)> scenario{};
     };
 
     // -------------------------------------------------------------------------

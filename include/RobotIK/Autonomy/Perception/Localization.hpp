@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Localization.hpp
-/// Robot pose in a map from fiducials of known placement.
+/// Estimates the position and direction of the robot from visible markers whose
+/// map positions are known.
 ///
 /// Works with any detector that fills @ref robotik::Detection::id and
 /// @ref robotik::Detection::pose (AprilTag, ArUco...). The chain is
@@ -28,7 +29,7 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// A fiducial of known placement in the map frame.
+/// A printed reference marker with a known position and direction on the map.
 ///
 /// @code
 /// robotik::Landmark tag{ .id = 7, .pose = Pose{ Vector3{ 2.0, 0.0, 0.5 } } };
@@ -60,7 +61,8 @@ struct Localization
 };
 
 // ----------------------------------------------------------------------------
-/// Averages the robot pose given by every known fiducial of a frame.
+/// Combine the robot position estimates from the known reference markers
+/// visible in one image.
 ///
 /// Detections without a known id, or without a pose, are skipped. More tags
 /// give a more stable result.

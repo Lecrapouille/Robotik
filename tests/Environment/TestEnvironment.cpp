@@ -14,16 +14,19 @@ class WalkEnvironment final: public robotik::Environment
 {
 public:
 
+    // -----------------------------------------------------------------------------
     std::size_t observationSize() const override
     {
         return 2U;
     }
 
+    // -----------------------------------------------------------------------------
     std::size_t actionSize() const override
     {
         return 1U;
     }
 
+    // -----------------------------------------------------------------------------
     void reset(robotik::Seed p_seed, std::span<float> p_observation) override
     {
         robotik::Random random(p_seed);
@@ -32,6 +35,7 @@ public:
         write(p_observation);
     }
 
+    // -----------------------------------------------------------------------------
     robotik::StepResult step(std::span<float const> p_action,
                              std::span<float> p_observation) override
     {
@@ -53,6 +57,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     void write(std::span<float> p_observation) const
     {
         p_observation[0] = static_cast<float>(m_position);
@@ -63,6 +68,7 @@ private:
     int m_steps = 0;
 };
 
+// -----------------------------------------------------------------------------
 /// Plays the walk environment on the given number of threads.
 static std::vector<robotik::Episode> play(std::size_t p_threads)
 {
@@ -84,6 +90,7 @@ static std::vector<robotik::Episode> play(std::size_t p_threads)
     return { pool.episodes().begin(), pool.episodes().end() };
 }
 
+// -----------------------------------------------------------------------------
 TEST(EnvironmentPool, AutoResetsWithDerivedSeeds)
 {
     robotik::EnvironmentPool pool(
@@ -112,6 +119,7 @@ TEST(EnvironmentPool, AutoResetsWithDerivedSeeds)
     EXPECT_EQ(pool.seed(1), robotik::Seed{ 1 }.derive(1U).derive(1U));
 }
 
+// -----------------------------------------------------------------------------
 TEST(EnvironmentPool, ThreadsDoNotChangeTheResults)
 {
     std::vector<robotik::Episode> const serial = play(1U);

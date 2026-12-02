@@ -110,9 +110,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Opens the library, checks the ABI and reads the vtable. A plugin
-    /// compiled into the program under the file name of @p p_path is used
-    /// without opening a file.
+    /// Open the plugin library and check the C interface version. Read its
+    /// function table. For a built-in plugin with the matching @p p_path, use
+    /// its existing functions without opening a file.
     /// @param p_path Path of the @c .so file.
     /// @return The status; see @ref error on failure.
     // -------------------------------------------------------------------------

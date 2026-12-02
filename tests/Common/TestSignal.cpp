@@ -38,7 +38,7 @@ TEST(Signal, DisconnectDuringEmission)
             ++first;
             signal.disconnect(second_id);
         });
-    second_id = signal.connect([&] { ++second; });
+    second_id = signal.connect([&]() noexcept { ++second; });
     signal();
     signal();
     EXPECT_EQ(first, 2);
@@ -51,7 +51,7 @@ TEST(Signal, ConnectDuringEmissionWaitsForTheNextOne)
 {
     robotik::Signal<> signal;
     int late = 0;
-    signal.connect([&] { signal.connect([&] { ++late; }); });
+    signal.connect([&] { signal.connect([&]() noexcept { ++late; }); });
     signal();
     EXPECT_EQ(late, 0);
     signal();
@@ -64,7 +64,7 @@ TEST(Signal, ScopedConnectionEndsWithItsScope)
     robotik::Signal<int> signal;
     int last = 0;
     {
-        robotik::ScopedConnection<int> link(signal, [&](int p_value) { last = p_value; });
+        robotik::ScopedConnection<int> link(signal, [&](int p_value) noexcept { last = p_value; });
         signal(3);
         EXPECT_EQ(signal.size(), 1U);
     }

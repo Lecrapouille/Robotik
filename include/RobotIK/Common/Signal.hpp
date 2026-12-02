@@ -6,8 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file Signal.hpp
-/// A way for one part of the program to tell others that something happened,
-/// without knowing who listens (the "signal and slot" idea of Qt).
+/// Lets parts of the program receive a notice when something happens.
 ///
 /// The part that knows (a skill scheduler, a camera) owns a @ref
 /// robotik::Signal and calls it when the event happens. Anyone interested
@@ -45,16 +44,14 @@ namespace robotik
 /// Calls every connected function when the event happens, in connection
 /// order.
 ///
-/// A function may connect or disconnect slots while the signal is being
-/// emitted: a slot disconnected during an emission is not called afterwards,
-/// a slot connected during an emission is first called at the next one.
+/// A function can add or remove listeners while a signal is being sent. A
+/// removed listener is not called later in that send. A new listener is first
+/// called the next time the signal is sent.
 ///
-/// RobotIK tells its events with signals (a skill ended, an assertion
-/// changed colour, a run ended), never with a flag to read at each frame: a
-/// listener runs once per event, and the emitter does not know who listens.
-/// A slot runs at once, on the thread that emits, so a slow slot slows the
-/// step. Use a plain call instead when there is exactly one listener that
-/// the emitter knows.
+/// Signals report events such as a skill finishing or an assertion changing
+/// result. A listener runs once per event. It runs immediately on the sender
+/// thread, so a slow listener slows the simulation step. Use a direct function
+/// call when the sender already knows its only listener.
 ///
 /// A signal cannot be copied nor moved: connections refer to it. It is not
 /// thread safe. It is written here, in a few lines, rather than taken from a

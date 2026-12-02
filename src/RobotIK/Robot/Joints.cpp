@@ -10,12 +10,14 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <string>
 
 #define DEFAULT_SLEW_RATE 1.0
 
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 JointId JointSet::append(std::string p_name,
                          JointType p_type,
                          Bounds const& p_bounds)
@@ -39,6 +41,7 @@ JointId JointSet::append(std::string p_name,
     return static_cast<JointId>(m_names.size() - 1U);
 }
 
+// -----------------------------------------------------------------------------
 Revolute JointSet::add(std::string p_name,
                        RevoluteLimits const& p_limits,
                        bool p_continuous)
@@ -51,6 +54,7 @@ Revolute JointSet::add(std::string p_name,
                       p_limits.effort.value() }) };
 }
 
+// -----------------------------------------------------------------------------
 Prismatic JointSet::add(std::string p_name, PrismaticLimits const& p_limits)
 {
     return { append(std::move(p_name),
@@ -61,6 +65,7 @@ Prismatic JointSet::add(std::string p_name, PrismaticLimits const& p_limits)
                       p_limits.effort.value() }) };
 }
 
+// -----------------------------------------------------------------------------
 JointId JointSet::find(std::string_view p_name) const
 {
     auto const found = std::ranges::find(m_names, p_name);
@@ -69,6 +74,7 @@ JointId JointSet::find(std::string_view p_name) const
                : static_cast<JointId>(found - m_names.begin());
 }
 
+// -----------------------------------------------------------------------------
 JointId JointSet::require(std::string_view p_name) const
 {
     JointId const id = find(p_name);
@@ -80,6 +86,7 @@ JointId JointSet::require(std::string_view p_name) const
     return id;
 }
 
+// -----------------------------------------------------------------------------
 Revolute JointSet::requireRevolute(JointId p_id) const
 {
     if (p_id >= countJoints() || m_types[p_id] == JointType::Prismatic)
@@ -90,6 +97,7 @@ Revolute JointSet::requireRevolute(JointId p_id) const
     return { p_id };
 }
 
+// -----------------------------------------------------------------------------
 Prismatic JointSet::requirePrismatic(JointId p_id) const
 {
     if (p_id >= countJoints() || m_types[p_id] != JointType::Prismatic)
@@ -100,16 +108,19 @@ Prismatic JointSet::requirePrismatic(JointId p_id) const
     return { p_id };
 }
 
+// -----------------------------------------------------------------------------
 Revolute JointSet::requireRevolute(std::string_view p_name) const
 {
     return requireRevolute(require(p_name));
 }
 
+// -----------------------------------------------------------------------------
 Prismatic JointSet::requirePrismatic(std::string_view p_name) const
 {
     return requirePrismatic(require(p_name));
 }
 
+// -----------------------------------------------------------------------------
 void JointSet::place(JointId p_id, double p_position)
 {
     m_positions[p_id] = p_position;
@@ -120,6 +131,7 @@ void JointSet::place(JointId p_id, double p_position)
     m_modes[p_id] = JointMode::Position;
 }
 
+// -----------------------------------------------------------------------------
 void JointSet::moveTo(JointId p_id, double p_position)
 {
     checkWrite(p_id);
@@ -131,6 +143,23 @@ void JointSet::moveTo(JointId p_id, double p_position)
     m_targets[p_id] = p_position;
 }
 
+// -----------------------------------------------------------------------------
+void JointSet::moveTo(std::span<double const> p_positions)
+{
+    if (p_positions.size() != countJoints())
+    {
+        throw std::invalid_argument(
+            "moveTo: " + std::to_string(p_positions.size()) +
+            " positions given for " + std::to_string(countJoints()) +
+            " joints");
+    }
+    for (JointId id = 0; id < p_positions.size(); ++id)
+    {
+        moveTo(id, p_positions[id]);
+    }
+}
+
+// -----------------------------------------------------------------------------
 void JointSet::spin(JointId p_id, double p_velocity)
 {
     checkWrite(p_id);
@@ -138,6 +167,7 @@ void JointSet::spin(JointId p_id, double p_velocity)
     m_targets[p_id] = p_velocity;
 }
 
+// -----------------------------------------------------------------------------
 void JointSet::push(JointId p_id, double p_effort)
 {
     checkWrite(p_id);
@@ -145,11 +175,13 @@ void JointSet::push(JointId p_id, double p_effort)
     m_targets[p_id] = p_effort;
 }
 
+// -----------------------------------------------------------------------------
 void JointSet::hold(JointId p_id)
 {
     moveTo(p_id, m_positions[p_id]);
 }
 
+// -----------------------------------------------------------------------------
 void JointSet::hold()
 {
     for (JointId id = 0; id < m_names.size(); ++id)
@@ -158,6 +190,7 @@ void JointSet::hold()
     }
 }
 
+// -----------------------------------------------------------------------------
 void JointSet::release(JointId p_id)
 {
     checkWrite(p_id);
@@ -165,6 +198,7 @@ void JointSet::release(JointId p_id)
     m_targets[p_id] = 0.0;
 }
 
+// -----------------------------------------------------------------------------
 bool JointSet::hasReached(JointId p_id,
                           double p_tolerance,
                           double p_speed) const
@@ -174,6 +208,7 @@ bool JointSet::hasReached(JointId p_id,
            std::abs(m_velocities[p_id]) <= p_speed;
 }
 
+// -----------------------------------------------------------------------------
 void JointSet::control(Seconds p_dt)
 {
     double const dt = p_dt.value();
@@ -220,6 +255,26 @@ void JointSet::control(Seconds p_dt)
         }
         m_efforts[i] = std::clamp(effort, -bounds.effort, bounds.effort);
     }
+}
+
+// -----------------------------------------------------------------------------
+JointPosture postureOf(JointSet const& p_joints,
+                       std::span<double const> p_positions)
+{
+    JointPosture posture;
+    std::size_t const count = std::min(p_joints.countJoints(), p_positions.size());
+    for (JointId id = 0; id < count; ++id)
+    {
+        if (p_joints.isPrismatic(id))
+        {
+            posture.lengths[p_joints.getName(id)] = Length(p_positions[id]);
+        }
+        else
+        {
+            posture.angles[p_joints.getName(id)] = Radians(p_positions[id]);
+        }
+    }
+    return posture;
 }
 
 } // namespace robotik

@@ -25,6 +25,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// A PDDL name: a letter, then letters, digits, '_' or '-'.
 static bool pddlName(std::string_view p_name)
 {
@@ -42,7 +43,8 @@ static bool pddlName(std::string_view p_name)
         });
 }
 
-/// YAML double-quoted scalar.
+// -----------------------------------------------------------------------------
+/// A YAML text value enclosed in double quotes.
 static std::string yamlQuoted(std::string_view p_text)
 {
     std::string result = "\"";
@@ -57,6 +59,7 @@ static std::string yamlQuoted(std::string_view p_text)
     return result + "\"";
 }
 
+// -----------------------------------------------------------------------------
 /// Reads a whole file, or throws when it cannot be opened.
 static std::string readFile(std::filesystem::path const& p_file)
 {
@@ -71,12 +74,14 @@ static std::string readFile(std::filesystem::path const& p_file)
     return text.str();
 }
 
+// -----------------------------------------------------------------------------
 /// "(pick red_cube)" for a step.
 static std::string label(GroundAction const& p_step)
 {
     return toPddl(p_step);
 }
 
+// -----------------------------------------------------------------------------
 char const* toString(PlanState p_state)
 {
     switch (p_state)
@@ -95,6 +100,7 @@ char const* toString(PlanState p_state)
     return "?";
 }
 
+// -----------------------------------------------------------------------------
 char const* toString(StepStatus p_status)
 {
     switch (p_status)
@@ -494,6 +500,7 @@ Status PlanExecutor::tick(RobotContext const& p_context)
     }
 }
 
+// -----------------------------------------------------------------------------
 bt::Tree const* PlanExecutor::tree() const
 {
     return m_tree.get();
@@ -1250,9 +1257,10 @@ bt::Status PlanExecutor::condition(std::size_t p_condition,
                                    RobotContext const& p_context)
 {
     BackchainCondition const& condition = m_backchain.conditions[p_condition];
-    // Actions are atomic, as in PDDL: the preconditions of a running action
-    // were read when it started, and the condition it makes true waits for
-    // its end (the status of the nodes is the one of the last tick).
+    // An action checks its start conditions when it starts. Its expected result
+    // is checked when it ends. While it runs, its nodes keep the status of the
+    // latest update. This follows the PDDL rule that an action is one complete
+    // operation.
     if (acting(condition.action))
     {
         return bt::Status::SUCCESS;

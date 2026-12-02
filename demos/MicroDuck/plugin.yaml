@@ -1,7 +1,8 @@
-# A Microduck (Pollen Robotics, ~25 cm, 14 servos) walks by a learned policy.
-# data/microduck/ is made by the Makefile from microduck_rl and the official
-# ONNX set (meshes CC BY-NC-SA 4.0, policy Apache-2.0). data/playground/ is
-# the room of the plugin.
+# A Microduck from Pollen Robotics walks using a learned controller. It is
+# about 25 cm tall and has 14 motors. The Makefile creates data/microduck/
+# from microduck_rl and the official ONNX models. The shapes use CC BY-NC-SA
+# 4.0; the learned controller uses Apache-2.0. data/playground/ contains the
+# room.
 plugin:
   id: robotik.microduck
   name: Micro Duck

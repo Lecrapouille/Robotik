@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file PlannerSpec.hpp
-/// What a mission asks the PDDL planner: a domain, a goal, and how to plan
-/// (search a whole plan, or grow a reactive tree from the goal).
+/// Describes what the planner must achieve and how it should search for a
+/// solution.
 ///
 /// Plain data, filled by a program or read from the @c controller.planner:
 /// block of a scenario file.
@@ -35,10 +35,10 @@ enum class PlannerMethod : std::uint8_t
     /// @c search: a planner finds the whole plan, the executor runs it and
     /// plans again when the beliefs disagree.
     Search,
-    /// @c pabt: no search. A reactive behavior tree grows backwards from the
-    /// goal (PA-BT, see Backchaining.hpp): a false condition gets the
-    /// actions that make it true, and the tree reacts to the beliefs at each
-    /// tick without planning again.
+    /// With @c pabt, build a behavior tree backwards from the goal. Add
+    /// possible actions below each false condition. The tree checks the
+    /// estimates at every update and reacts without requesting a new plan. See
+    /// Backchaining.hpp for PA-BT.
     Backchaining,
 };
 

@@ -46,6 +46,7 @@ struct Options
     robotik::Pacer pace;
 };
 
+// -----------------------------------------------------------------------------
 /// Prints the command line on the error stream.
 static void usage()
 {
@@ -55,6 +56,7 @@ static void usage()
                  "                        [--real-time [factor]]\n";
 }
 
+// -----------------------------------------------------------------------------
 /// Reads the scenario path and the optional flags.
 static std::optional<Options> parse(int argc, char** argv)
 {
@@ -109,6 +111,7 @@ static std::optional<Options> parse(int argc, char** argv)
     return options;
 }
 
+// -----------------------------------------------------------------------------
 /// Prints each skill run of the finished simulation.
 static void printTrace(robotik::Simulation const& p_simulation)
 {
@@ -237,6 +240,7 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
     return robotik::captureRun(simulation, p_case, p_metrics);
 }
 
+// -----------------------------------------------------------------------------
 int main(int argc, char** argv)
 {
     std::optional<Options> const options = parse(argc, argv);

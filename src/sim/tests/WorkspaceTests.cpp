@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 #include <imgui_internal.h>
 
+// -----------------------------------------------------------------------------
 /// Draws one frame without a renderer or a loaded scenario.
 static void frame(App& p_app)
 {
@@ -19,6 +20,7 @@ static void frame(App& p_app)
     ImGui::Render();
 }
 
+// -----------------------------------------------------------------------------
 TEST(SimulatorEditors, PreserveIdentityAndLayout)
 {
     ImGui::CreateContext();

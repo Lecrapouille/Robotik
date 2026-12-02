@@ -28,6 +28,7 @@ static_assert(!Complete<bt::NodeFactory>,
               "a public header includes BlackThorn: name the tree types with "
               "RobotIK/Autonomy/TreeTypes.hpp instead");
 
+// -----------------------------------------------------------------------------
 TEST(HiddenBlackThorn, MissionAnswersWithTheRobotIKStatus)
 {
     static_assert(

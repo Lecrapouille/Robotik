@@ -6,8 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file Resources.hpp
-/// What skills reserve to run (an arm, a gripper, a camera), and the
-/// failures of these parts.
+/// Tracks which robot devices are available and which skills may use them.
 ///
 /// A failure is an unavailable resource: there is no fault code per skill.
 /// A skill that needs a failed resource cannot start; the
@@ -39,12 +38,13 @@ using ResourceId = std::uint16_t;
 /// No resource (e.g. not found, no conflict).
 inline constexpr ResourceId NO_RESOURCE = 0xFFFFU;
 
-/// Identifies who holds a lease (a skill id, or any user number).
+/// Identifies the owner of reserved devices: a skill id or a caller-provided
+/// number.
 using OwnerId = std::uint32_t;
 /// No owner.
 inline constexpr OwnerId NO_OWNER = 0xFFFFFFFFU;
-/// Owner of a lease taken outside the scheduler, and the writer of a
-/// command sent outside a skill (scenario logic, teach pendant, test).
+/// Identifies a caller outside the scheduler that reserves devices or sends
+/// commands, such as scenario logic, a teach pendant or a test.
 inline constexpr OwnerId ANONYMOUS = 0xFFFFFFFEU;
 /// Writer of the safe states (a failed actuator, a reset): it may write to
 /// any resource.
@@ -118,11 +118,13 @@ normalize(std::span<ResourceRequirement const> p_requirements);
 class ResourceManager;
 
 // ****************************************************************************
-/// A reservation that gives its resources back when it is destroyed (RAII).
+/// Reserves devices and releases them automatically when this object is
+/// destroyed.
 ///
-/// Why: a skill that stops early (an exception, a cancel) must not keep the
-/// arm reserved. Move the lease to keep the reservation longer; it cannot
-/// be copied, so two owners cannot release the same resources.
+/// A skill that ends early must release its reserved arm, including after an
+/// exception or cancellation. Move this object to keep the reservation. It
+/// cannot be copied, which prevents two owners from releasing the same
+/// reservation.
 ///
 /// @code
 /// {
@@ -136,15 +138,15 @@ class ResourceManager;
 // ****************************************************************************
 class ResourceLease
 {
-    // The manager fills the lease and empties it.
+    // The manager creates and clears the reservation.
     friend class ResourceManager;
 
 public:
 
-    /// Largest number of resources in one lease.
+    /// Maximum number of resources held by one reservation.
     static constexpr std::size_t CAPACITY = 8U;
 
-    /// Empty lease (holds nothing).
+    /// An empty reservation that holds no resources.
     ResourceLease() = default;
     /// Takes the reservation of @p_other, which becomes empty.
     ResourceLease(ResourceLease&& p_other) noexcept;
@@ -156,14 +158,13 @@ public:
     ~ResourceLease();
 
     // -------------------------------------------------------------------------
-    /// Gives the resources back now, before the end of the scope; the lease
-    /// becomes empty.
+    /// Release the reserved resources now. This object then holds nothing.
     // -------------------------------------------------------------------------
     void release();
 
     // -------------------------------------------------------------------------
-    /// @return True when the lease holds its resources; false for an empty
-    ///   lease (a refused @ref ResourceManager::acquire).
+    /// @return True when resources are reserved. An empty object means the
+    /// reservation was refused; see @ref ResourceManager::acquire.
     // -------------------------------------------------------------------------
     [[nodiscard]] explicit operator bool() const
     {
@@ -171,7 +172,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Who holds the lease: the skill whose commands are allowed.
+    /// @return The skill allowed to command the reserved resources.
     // -------------------------------------------------------------------------
     [[nodiscard]] OwnerId getOwner() const
     {
@@ -188,9 +189,10 @@ public:
 
 private:
 
-    /// Manager that granted the lease, or null when empty.
+    /// The manager that made this reservation, or null for an empty
+    /// reservation.
     ResourceManager* m_manager = nullptr;
-    /// Who holds the lease.
+    /// Owner of the reservation.
     OwnerId m_owner = NO_OWNER;
     /// Resources held (the first @ref m_count).
     std::array<ResourceRequirement, CAPACITY> m_items{};
@@ -224,15 +226,16 @@ private:
 // ****************************************************************************
 class ResourceManager
 {
-    // A lease gives its resources back; a scope sets the writer.
+    // One object releases reserved devices; the other marks which caller is
+    // sending commands.
     friend class ResourceLease;
     friend class WriterScope;
 
 public:
 
     // -------------------------------------------------------------------------
-    /// Reserves all the requirements at once, or nothing. Duplicates are
-    /// merged first (see @ref normalize).
+    /// Reserve all requested resources together, or reserve none. Merge
+    /// duplicate requests first; see @ref normalize.
     /// @param p_requirements Resources wanted (at most
     ///   @ref ResourceLease::CAPACITY different ones).
     /// @param p_owner Who holds the lease (a skill id).
@@ -396,7 +399,8 @@ public:
 private:
 
     // -------------------------------------------------------------------------
-    /// Gives back the resources of @p_lease (called by the lease).
+    /// Release the resources of @p_lease. The reservation object calls this
+    /// method.
     // -------------------------------------------------------------------------
     void release(ResourceLease& p_lease);
 

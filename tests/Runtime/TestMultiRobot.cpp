@@ -7,6 +7,8 @@
 
 #include "main.hpp"
 
+#include "RobotIK/Autonomy/RobotContext.hpp"
+
 #include "RobotIK/Package/StandaloneSimulation.hpp"
 
 #include "RobotIK/Package/Simulation.hpp"
@@ -46,6 +48,7 @@ entities:
       right_gripper: { type: vacuum }
 )";
 
+// -----------------------------------------------------------------------------
 /// A scenario around the world of @ref TWO_ARMS.
 static robotik::Scenario twoArms()
 {
@@ -56,6 +59,7 @@ static robotik::Scenario twoArms()
     return scenario;
 }
 
+// -----------------------------------------------------------------------------
 TEST(World, SeveralRobotsEachWithItsTool)
 {
     robotik::CellDesc const world = twoArms().cell;
@@ -73,6 +77,7 @@ TEST(World, SeveralRobotsEachWithItsTool)
     EXPECT_FALSE(robotik::readWorld(bad, ".", testAssets()));
 }
 
+// -----------------------------------------------------------------------------
 TEST(World, ToolTouchesItsWorkpiece)
 {
     // The right cup works on the left arm: their contacts are not collisions.
@@ -96,10 +101,11 @@ TEST(World, ToolTouchesItsWorkpiece)
     EXPECT_FALSE(robotik::readWorld(unknown, ".", testAssets()));
 }
 
+// -----------------------------------------------------------------------------
 TEST(Simulation, TwoCopiesOfAModelBodyShareThePhysics)
 {
-    // Two fixed bodies of the same URDF: their MuJoCo names start with
-    // their ids, so they do not clash.
+    // Give two copies of the same fixed model different MuJoCo name prefixes,
+    // using their world ids. Their body names must not conflict.
     robotik::ConfigNode const node =
         robotik::ConfigNode::parse(std::string(TWO_ARMS) + R"(
   - { id: stand_a, type: body, model: robotik.tools.vacuum, physics: fixed,
@@ -117,10 +123,11 @@ TEST(Simulation, TwoCopiesOfAModelBodyShareThePhysics)
         simulation.cell().requirePose("stand_a").position.y, -0.2, 1e-6);
     EXPECT_NEAR(simulation.cell().requirePose("stand_b").position.y, 0.2, 1e-6);
     EXPECT_DOUBLE_EQ(
-        simulation.mission().requireQuery("(touching stand_a stand_b)").value(),
+        query(simulation, "(touching stand_a stand_b)").value(),
         0.0);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Simulation, TwoRobotsShareOnePhysics)
 {
     auto opened =
@@ -135,6 +142,21 @@ TEST(Simulation, TwoRobotsShareOnePhysics)
     EXPECT_EQ(&simulation.mission().requireContext("right").robot,
               &right->robot());
     EXPECT_EQ(simulation.mission().requireContext("right").team.size(), 2U);
+    EXPECT_EQ(&simulation.mission().requireContext().robot, &left->robot());
+
+    // A skill of the right arm reads the left one, and moves a belief of
+    // the world frame into its own base frame.
+    robotik::RobotContext const& context =
+        simulation.mission().requireContext("right");
+    EXPECT_EQ(robotik::findTeammate(context, "left"), &left->robot());
+    EXPECT_EQ(robotik::findTeammate(context, "right"), &right->robot());
+    EXPECT_EQ(robotik::findTeammate(context, "nobody"), nullptr);
+    robotik::Vector3 const belief(0.4, 0.1, 0.2);
+    robotik::Vector3 const in_base = robotik::toBase(context, belief);
+    robotik::Vector3 const back = right->robot().getBase().pose * in_base;
+    EXPECT_NEAR(robotik::distance(back, belief).value(), 0.0, 1e-12);
+    EXPECT_DOUBLE_EQ(
+        robotik::norm(robotik::beliefFrame(simulation.mission()).position), 0.0);
 
     // Each robot keeps its own joint names and its own skills.
     EXPECT_NE(left->robot().getJoints().find("joint1"), robotik::NO_JOINT);
@@ -162,11 +184,9 @@ TEST(Simulation, TwoRobotsShareOnePhysics)
                 right->getTime().value(),
                 1e-12);
     EXPECT_DOUBLE_EQ(
-        simulation.mission().requireQuery("(collision_count left)").value(), 0.0);
-    EXPECT_DOUBLE_EQ(simulation.mission()
-                         .requireQuery("(joint_limits_respected right)")
-                         .value(),
-                     1.0);
+        query(simulation, "(collision_count left)").value(), 0.0);
     EXPECT_DOUBLE_EQ(
-        simulation.mission().requireQuery("(holding right_gripper)").value(), 0.0);
+        query(simulation, "(joint_limits_respected right)").value(), 1.0);
+    EXPECT_DOUBLE_EQ(
+        query(simulation, "(holding right_gripper)").value(), 0.0);
 }

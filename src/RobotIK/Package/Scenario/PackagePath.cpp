@@ -13,6 +13,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 Result<std::filesystem::path> packageRoot(std::filesystem::path const& p_file)
 {
     std::filesystem::path const file =
@@ -33,6 +34,7 @@ Result<std::filesystem::path> packageRoot(std::filesystem::path const& p_file)
     return failure(p_file.string() + " is in no plugin package (no plugin.yaml above it)");
 }
 
+// -----------------------------------------------------------------------------
 Result<std::filesystem::path> packageFile(std::filesystem::path const& p_root,
                                           std::string const& p_name)
 {

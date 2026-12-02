@@ -37,6 +37,7 @@ struct JointInfo
     char const* effort_unit = "N";
 };
 
+// -----------------------------------------------------------------------------
 /// Limits and units of one joint, ready for the table.
 static JointInfo infoOf(robotik::JointSet const& p_joints,
                         robotik::JointId p_id)
@@ -67,6 +68,7 @@ static JointInfo infoOf(robotik::JointSet const& p_joints,
     return info;
 }
 
+// -----------------------------------------------------------------------------
 /// The value when it is finite and positive, otherwise the fallback.
 /// Jogs a joint of the table by @p_delta in its own unit (rad or m): the
 /// table walks all joints by index, the pendant wants the typed handle.
@@ -88,11 +90,13 @@ static void jogJoint(robotik::TeachPendant& p_pendant,
     }
 }
 
+// -----------------------------------------------------------------------------
 static double finiteOr(double p_value, double p_fallback)
 {
     return std::isfinite(p_value) && p_value > 0.0 ? p_value : p_fallback;
 }
 
+// -----------------------------------------------------------------------------
 /// Robot name, model and joint count.
 static void header(App& p_app)
 {
@@ -188,6 +192,7 @@ static void header(App& p_app)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Slider and numeric field of one joint position.
 static void
 positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
@@ -267,6 +272,7 @@ positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Table of every joint: mode, position, velocity and plot toggle.
 static void jointsTable(App& p_app)
 {
@@ -473,6 +479,7 @@ struct Series
     double scale;
 };
 
+// -----------------------------------------------------------------------------
 /// One sample of a joint plot, in display units.
 static ImPlotPoint sample(int p_index, void* p_data)
 {
@@ -485,6 +492,7 @@ static ImPlotPoint sample(int p_index, void* p_data)
                            series->scale);
 }
 
+// -----------------------------------------------------------------------------
 void robotPanel(App& p_app)
 {
     if (!beginPanel(p_app, PanelKind::Joints, "Joints"))
@@ -504,6 +512,7 @@ void robotPanel(App& p_app)
     ImGui::End();
 }
 
+// -----------------------------------------------------------------------------
 void plotsPanel(App& p_app)
 {
     if (!beginPanel(p_app, PanelKind::Plots, "Joint plots"))
@@ -515,6 +524,7 @@ void plotsPanel(App& p_app)
     ImGui::End();
 }
 
+// -----------------------------------------------------------------------------
 void plotsView(App& p_app)
 {
     if (!p_app.simulation || p_app.history.count == 0U)

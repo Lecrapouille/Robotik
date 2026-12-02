@@ -22,17 +22,20 @@ class FlyPlugin final: public robotik::ScenarioPlugin
 {
 public:
 
+    // -----------------------------------------------------------------------------
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.fly" };
     }
 
+    // -----------------------------------------------------------------------------
     FlyPlugin()
         : ScenarioPlugin(
               { { "fly_obstacle_avoidance", robotik::logic<FlyLogic>() } })
     {
     }
 
+    // -----------------------------------------------------------------------------
     void setup(robotik::Host& p_host, std::string_view p_scenario) override
     {
         ScenarioPlugin::setup(p_host, p_scenario);
@@ -41,11 +44,13 @@ public:
                         [this](robotik::Canvas const& p_canvas) { draw(p_canvas); });
     }
 
+    // -----------------------------------------------------------------------------
     void update(robotik::Host& /*p_host*/, robotik::Seconds /*p_dt*/) override
     {
         poll();
     }
 
+    // -----------------------------------------------------------------------------
     void shutdown(robotik::Host& p_host) override
     {
         // A load in progress finishes first; its brain is dropped.
@@ -57,6 +62,7 @@ public:
         ScenarioPlugin::shutdown(p_host);
     }
 
+    // -----------------------------------------------------------------------------
     void draw(robotik::Canvas const& p_canvas)
     {
         FlyLogic* fly = logic<FlyLogic>();
@@ -98,6 +104,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     /// Installs a brain loaded in the background, once it is ready.
     void poll()
     {
@@ -120,6 +127,7 @@ private:
         m_loading = {};
     }
 
+    // -----------------------------------------------------------------------------
     void startLoading(bool p_connectome)
     {
 #if defined(__EMSCRIPTEN__)
@@ -144,6 +152,7 @@ private:
                                logic<FlyLogic>()->tables());
     }
 
+    // -----------------------------------------------------------------------------
     void brainChoice(robotik::Canvas const& p_canvas, FlyBrain const& p_brain)
     {
         poll();

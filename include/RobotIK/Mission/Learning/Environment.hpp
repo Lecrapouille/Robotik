@@ -6,14 +6,13 @@
 // See LICENSING.md for details.
 
 /// @file Environment.hpp
-/// Reinforcement learning environments and a pool running N of them in
-/// parallel.
+/// Provides simulated worlds for learning by trial and error. It can run
+/// several worlds together to collect results faster.
 ///
-/// Observations and actions are flat float vectors written in place: an
-/// environment step allocates nothing, and the pool stores all of them in
-/// contiguous row-major buffers ready to hand to a learner. Their layout is
-/// described by a @ref robotik::Space — a name, bounds and a unit per
-/// dimension.
+/// Measurements and commands are lists of float values. Updates write to
+/// existing memory, without allocating storage. A pool places each environment
+/// in one row of shared arrays for the learning program. @ref robotik::Space
+/// gives each value a name, limits and a unit.
 ///
 /// An environment is one simulated world; an agent is something that acts in
 /// it. Several environments (@ref robotik::EnvironmentPool) collect experience

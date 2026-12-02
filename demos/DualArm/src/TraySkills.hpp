@@ -6,9 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file TraySkills.hpp
-/// Skills of the tray scenario: a smooth straight move of the tool
-/// (glasses on a tray do not like jerks), and a path drilled on the tray
-/// that follows the arm carrying it.
+/// Moves a tray smoothly and guides a drill along it while the carrying arm
+/// moves.
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
@@ -22,10 +21,10 @@ namespace dual_arm
 {
 
 // ****************************************************************************
-/// Moves the tool in a straight line, orientation kept, with a
-/// minimum-jerk profile over a fixed time: by an offset, under or above an
-/// object of the beliefs at the same height, or under its bottom face. The
-/// speed limits of the joints may make it slower, never faster.
+/// Move the tool in a straight line while keeping its direction. Speed changes
+/// smoothly over a chosen duration. The target can be an offset, a point above
+/// or below a known object, or its bottom face. Joint speed limits can lengthen
+/// the move, but cannot shorten it.
 // ****************************************************************************
 class PathSkill final: public robotik::Skill
 {
@@ -66,15 +65,15 @@ private:
 /// Touches a tray that another arm carries with the tool, presses on
 /// it with @p_force and follows @p_path on its top at @p_speed, then lifts.
 ///
-/// The contact is felt, not assumed: the tool goes down until the force
-/// sensor of the robot feels the tray, then it moves up or down to keep the
-/// force (an admittance). The believed tray gives only the path in x and y.
+/// Lower the tool until the force sensor detects the tray. Then adjust the
+/// height to keep the chosen contact force. This adjustment is called
+/// admittance control. The estimated tray position provides only the horizontal
+/// path.
 ///
-/// The two arms are synchronized: the path is drawn in the frame of the
-/// tool of the carrying arm, followed through what that arm measures of
-/// itself (@ref robotik::RobotContext::team), not through the camera. The
-/// spindle of a drill stays still: a turning bit would drag the tray (and
-/// its glasses) by friction.
+/// Both arms follow the same moving reference: the tool of the carrying arm.
+/// They use measurements from that arm through @ref robotik::RobotContext::team instead
+/// of camera images. Keep the drill spindle stopped. A rotating bit could pull
+/// the tray and its glasses through friction.
 // ****************************************************************************
 class TraceSkill final: public robotik::Skill
 {

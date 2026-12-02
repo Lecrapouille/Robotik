@@ -1,11 +1,9 @@
-# Three visitors in the hall of a reception robot. A woman comes to the
-# desk with her child, says why she is here, is registered and goes to the
-# meeting room; the child follows her. A man queues behind her, asks the
-# way, then goes back out. The story is the world around the robot
-# (doc/reference/story-file.md); the tree is the robot: it looks at the
-# person it attends to, greets who comes, and answers what it hears.
-# Headless, the robot sees the people from the truth (a mock of its
-# detectors, written in the run report).
+# Three visitors enter the reception hall. A woman arrives with her child,
+# explains her visit, registers and goes to the meeting room. The child
+# follows. A man waits behind them, asks for directions and leaves. The story
+# controls the visitors; see doc/reference/story-file.md. The robot tree
+# chooses whom to look at, greet and answer. Without a window, simulated
+# detectors provide the people positions. The report records this source.
 scenario:
   id: welcome
   description: Three visitors come in, queue at the desk, talk and leave.

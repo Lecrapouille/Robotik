@@ -1,7 +1,7 @@
-# One world, several conditions: nominal, the cube anywhere in a wider
-# area, the camera down when the robot starts. The same assertions judge
-# every case. Headless runs have no image: the camera noise only matters in
-# the simulator.
+# Compare the same world under several conditions: normal placement, a wider
+# area for the cube, and an unavailable camera at startup. Use the same result
+# checks for every case. Runs without a window have no camera image.
+# Camera-image noise affects only graphical runs.
 experiment:
   id: pick_and_place_experiment
   description: Pick and place against a wider cube layout and a camera failure.

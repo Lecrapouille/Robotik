@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file PlanningDomain.hpp
-/// What a scenario logic tells the planner: how to observe each predicate of its
-/// PDDL domain and which skills carry out each action.
+/// Connects the questions and actions of a planning file to the robot estimates
+/// and skills.
 ///
 /// The domain file holds the types, predicates and actions; the world gives
 /// the objects (entities with a @c kind); the scenario gives the goal. The

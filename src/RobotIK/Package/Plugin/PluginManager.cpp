@@ -18,6 +18,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// Loads one function pointer from the plugin: from the table of the
 /// plugins compiled in the program, else from the opened library.
 template <class Function>
@@ -51,11 +52,13 @@ static Function symbol(BuiltinPlugin const* p_builtin,
     return function;
 }
 
+// -----------------------------------------------------------------------------
 PluginManager::~PluginManager()
 {
     unload();
 }
 
+// -----------------------------------------------------------------------------
 void PluginManager::clearSymbols()
 {
     m_api = {};
@@ -65,6 +68,7 @@ void PluginManager::clearSymbols()
     m_id.clear();
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::fail(RobotIKPluginStatus p_status,
                                         std::string p_message)
 {
@@ -72,6 +76,7 @@ RobotIKPluginStatus PluginManager::fail(RobotIKPluginStatus p_status,
     return p_status;
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::load(std::string const& p_path)
 {
     if (m_state != PluginState::Unloaded)
@@ -183,6 +188,7 @@ RobotIKPluginStatus PluginManager::load(std::string const& p_path)
     return ROBOTIK_PLUGIN_OK;
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::create(RobotIKHostAPI const* p_host)
 {
     if (m_state != PluginState::Loaded || m_create == nullptr)
@@ -199,6 +205,7 @@ RobotIKPluginStatus PluginManager::create(RobotIKHostAPI const* p_host)
     return ROBOTIK_PLUGIN_OK;
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::setup(std::string const& p_scenario_id)
 {
     if ((m_state != PluginState::Created && m_state != PluginState::Stopped &&
@@ -218,6 +225,7 @@ RobotIKPluginStatus PluginManager::setup(std::string const& p_scenario_id)
     return ROBOTIK_PLUGIN_OK;
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::start()
 {
     if ((m_state != PluginState::Setup && m_state != PluginState::Stopped) ||
@@ -235,6 +243,7 @@ RobotIKPluginStatus PluginManager::start()
     return ROBOTIK_PLUGIN_OK;
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::update(double p_dt)
 {
     if (m_state != PluginState::Running || m_instance == nullptr)
@@ -249,6 +258,7 @@ RobotIKPluginStatus PluginManager::update(double p_dt)
     return ROBOTIK_PLUGIN_OK;
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::onEvent(RobotIKEvent const& p_event)
 {
     if (m_instance == nullptr ||
@@ -264,6 +274,7 @@ RobotIKPluginStatus PluginManager::onEvent(RobotIKEvent const& p_event)
     return m_api.on_event(m_instance, &p_event);
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::pause(bool p_paused)
 {
     if (p_paused)
@@ -291,6 +302,7 @@ RobotIKPluginStatus PluginManager::pause(bool p_paused)
     return ROBOTIK_PLUGIN_OK;
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::stop()
 {
     if (m_state != PluginState::Running && m_state != PluginState::Paused)
@@ -308,6 +320,7 @@ RobotIKPluginStatus PluginManager::stop()
     return ROBOTIK_PLUGIN_OK;
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::shutdown()
 {
     if (m_state == PluginState::Unloaded || m_state == PluginState::Loaded ||
@@ -329,6 +342,7 @@ RobotIKPluginStatus PluginManager::shutdown()
     return ROBOTIK_PLUGIN_OK;
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::destroy()
 {
     if (m_instance == nullptr)
@@ -362,6 +376,7 @@ RobotIKPluginStatus PluginManager::destroy()
     return ROBOTIK_PLUGIN_OK;
 }
 
+// -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::unload()
 {
     if (m_instance != nullptr)

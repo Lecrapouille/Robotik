@@ -17,14 +17,17 @@
 namespace reception
 {
 
+// -----------------------------------------------------------------------------
 PlanarBase::PlanarBase(std::string p_name) : Actuator(std::move(p_name)) {}
 
+// -----------------------------------------------------------------------------
 void PlanarBase::bind(robotik::Robot& p_robot)
 {
     m_resources = &p_robot.getResources();
     m_resource = m_resources->require(getName()).id;
 }
 
+// -----------------------------------------------------------------------------
 void PlanarBase::drive(robotik::LinearVelocity p_x, robotik::LinearVelocity p_y)
 {
     m_resources->checkWrite(m_resource, getName());
@@ -32,23 +35,29 @@ void PlanarBase::drive(robotik::LinearVelocity p_x, robotik::LinearVelocity p_y)
     m_y = p_y;
 }
 
+// -----------------------------------------------------------------------------
 void PlanarBase::disable(robotik::Robot& /*p_robot*/)
 {
     m_x = robotik::LinearVelocity(0.0);
     m_y = robotik::LinearVelocity(0.0);
 }
 
+// -----------------------------------------------------------------------------
 robotik::LinearVelocity PlanarBase::getX() const
 {
     return m_x;
 }
+// -----------------------------------------------------------------------------
 robotik::LinearVelocity PlanarBase::getY() const
 {
     return m_y;
 }
 
+// -----------------------------------------------------------------------------
 PlanarBackend::PlanarBackend(PlanarBase& p_base) : m_base(p_base) {}
+// -----------------------------------------------------------------------------
 void PlanarBackend::attach(robotik::RobotIo& /*p_robot*/) {}
+// -----------------------------------------------------------------------------
 void PlanarBackend::reset(robotik::RobotIo& p_robot)
 {
     m_base.drive(robotik::LinearVelocity(0.0), robotik::LinearVelocity(0.0));
@@ -56,6 +65,7 @@ void PlanarBackend::reset(robotik::RobotIo& p_robot)
     base.twist = {};
     p_robot.measureBase(base);
 }
+// -----------------------------------------------------------------------------
 void PlanarBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
 {
     auto base = p_robot.getTrueBase();
@@ -83,6 +93,7 @@ void PlanarBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
     }
 }
 
+// -----------------------------------------------------------------------------
 EscortSkill::EscortSkill(Visit const& p_visit,
                          Settings const& p_settings,
                          bool p_return)
@@ -90,6 +101,7 @@ EscortSkill::EscortSkill(Visit const& p_visit,
 {
 }
 
+// -----------------------------------------------------------------------------
 void EscortSkill::reset()
 {
     m_person.clear();
@@ -100,6 +112,7 @@ void EscortSkill::reset()
     m_unseen_since = robotik::Seconds(-1.0);
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status EscortSkill::tick(robotik::RobotContext& p_context,
                                   robotik::Seconds p_dt)
 {
@@ -204,6 +217,7 @@ robotik::Status EscortSkill::tick(robotik::RobotContext& p_context,
     return robotik::Status::SUCCESS;
 }
 
+// -----------------------------------------------------------------------------
 void EscortSkill::cancel(robotik::RobotContext& p_context)
 {
     m_waiting = false;
@@ -212,15 +226,18 @@ void EscortSkill::cancel(robotik::RobotContext& p_context)
         base->drive(robotik::LinearVelocity(0.0), robotik::LinearVelocity(0.0));
     }
 }
+// -----------------------------------------------------------------------------
 bool EscortSkill::isWaiting() const
 {
     return m_waiting;
 }
+// -----------------------------------------------------------------------------
 robotik::Seconds EscortSkill::getWaitTime() const
 {
     return m_wait_time;
 }
 
+// -----------------------------------------------------------------------------
 /// Reads a non-empty path of finite points in the world frame.
 static robotik::Result<std::vector<robotik::Pose>>
 readPath(robotik::ConfigNode const& p_node)
@@ -250,6 +267,7 @@ readPath(robotik::ConfigNode const& p_node)
     return path;
 }
 
+// -----------------------------------------------------------------------------
 robotik::Result<EscortSkill::Settings>
 readEscortSettings(robotik::ConfigNode const& p_node)
 {

@@ -1,10 +1,9 @@
-# The left arm holds a tray of glasses from below and carries it from
-# stand_a to stand_b; the right arm touches the tray with its drill and
-# follows a path between the glasses while the tray moves. The drill feels
-# the tray with its force sensor and keeps pressing with 5 N. A temporal PDDL
-# domain: the planner puts the drilling during the carry, and the executor
-# keeps the tray moving (and held) until the drilling ends. The tray and
-# the glasses are rigid bodies: they would slide or fall for real.
+# The left arm carries a tray of glasses from stand_a to stand_b, supporting
+# it from below. The right arm drills a path between the glasses while the
+# tray moves. A force sensor keeps the drill pressing with 5 N. The timed PDDL
+# plan runs drilling during the carry. The tray stays moving and held until
+# drilling finishes. MuJoCo calculates tray and glass movement, so the glasses
+# can slide or fall.
 scenario:
   id: tray
   description: Carry a tray of glasses from below with one arm while the other arm drills a path on it.

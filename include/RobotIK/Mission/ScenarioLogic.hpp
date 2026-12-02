@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file ScenarioLogic.hpp
-/// The C++ part of a demo: what it adds to a generic @ref robotik::Mission
-/// (its skills, its detectors, its metrics, what it does at each step).
+/// Adds the C++ behavior of a project to a Mission: its skills, image readers,
+/// measurements and actions at each update.
 ///
 /// A scenario logic does not judge the run: it publishes numbers, and the assertions
 /// of the scenario decide (see doc/reference/glossary.md: "Metric",
@@ -54,19 +54,18 @@ class Mission;
 /// calls @ref measure when it needs the numbers: assertions, reports, RL
 /// rewards.
 ///
-/// The three per-step methods split what a step used to mix, and the types
-/// enforce the split. @ref act is the robot side: it gets a
-/// @ref RobotContext, the same view as a skill, so it cannot read the true
-/// pose of an object and the code runs unchanged on a real robot.
-/// @ref observe is the judge side: it gets a const @ref Mission, so it reads
-/// the truth on its cell (for metrics) and the states of the skills, but
-/// cannot command anything. @ref simulate is the world side, for a demo
-/// whose world changes by itself (a conveyor moves a part, a brush leaves
-/// ink): it gets the @ref RoboticCell only, no skill and no belief, and it
-/// exists only in simulation. Every method has an
-/// empty default, so a small demo stays small (HelloLogic overrides
-/// three). The mission owns the world and the robots; the scenario logic owns
-/// only its counters, and the mission keeps a pointer to it, never a copy.
+/// The types keep the three update methods separate:
+/// - @ref act commands the robot through @ref RobotContext, with the same
+/// measurements and estimates as a skill. It cannot read actual simulated
+/// object positions.
+/// - @ref observe receives a const @ref Mission. It reads actual positions and
+/// skill states for measurements, but cannot send commands.
+/// - @ref simulate changes the surrounding world, such as a conveyor or paint.
+/// It receives only @ref RoboticCell, without skills or estimates. It runs only
+/// in simulation.
+/// Unused methods do nothing by default. The mission owns the world and robots.
+/// The scenario logic owns its counters and must remain alive while the mission
+/// refers to it.
 ///
 /// A scenario logic does not judge the run: it publishes numbers, and the
 /// assertions of the scenario decide. @ref status ends a run only when the

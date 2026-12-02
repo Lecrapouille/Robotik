@@ -13,6 +13,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// Index of parameter @p_name (written @c ?x) in @p_parameters, or nothing.
 static std::optional<std::size_t>
 parameterIndex(std::vector<Parameter> const& p_parameters,
@@ -29,6 +30,7 @@ parameterIndex(std::vector<Parameter> const& p_parameters,
     return std::nullopt;
 }
 
+// -----------------------------------------------------------------------------
 /// True when object @p_name is of type @p_type (or derives from it).
 static bool
 fits(DomainSchema const& p_schema,

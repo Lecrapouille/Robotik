@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Pacer.hpp
-/// How fast a host runs a mission: as fast as the computer can, at the speed
-/// of the wall clock, or at the speed of the hardware.
+/// Controls how quickly a program runs a mission: at full speed, in real time,
+/// or at the hardware rate.
 ///
 /// The time of a mission (@ref robotik::Clock) says *what* time it is; the
 /// pace says *when* the host does the next step. A test in CI runs as fast

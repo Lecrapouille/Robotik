@@ -17,10 +17,11 @@
 
 #include <cstdint>
 
-// The robot's own belief of its pose: wheel odometry with a calibration
-// error, reset by AprilTag fixes. Once localized, a fix too far from the
-// belief is taken for a misdetection and dropped, unless several in a row
-// disagree: then the belief was wrong and the robot relocalizes.
+// Estimate the robot position from wheel movement. The wheel settings include a
+// calibration error. AprilTag markers correct this estimate. After the first
+// position is known, ignore a marker reading that is too far away. Several such
+// readings in a row mean the estimate is probably wrong; use them to find the
+// position again.
 struct Navigation
 {
     Navigation(Track const& p_track, DriveGeometry const& p_model)

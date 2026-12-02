@@ -22,10 +22,14 @@ class FakeDriver final: public robotik::RobotBackend
 {
 public:
 
+    // -----------------------------------------------------------------------------
     void attach(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
     void reset(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
     void step(robotik::RobotIo&, robotik::Seconds) override {}
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] Health getHealth() const override
     {
         return link ? Health{} : Health{ false, "link lost" };

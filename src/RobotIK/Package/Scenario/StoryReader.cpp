@@ -17,13 +17,15 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// The message of a reader, with where it happened.
 static Failure fail(std::string const& p_where, std::string const& p_what)
 {
     return failure(p_where + ": " + p_what);
 }
 
-/// A scalar read as a number, or a message.
+// -----------------------------------------------------------------------------
+/// Read one value as a number, or return an error message.
 template <class Quantity = double>
 static Result<Quantity> numberOf(std::string const& p_where,
                                  ConfigNode const& p_node)
@@ -36,7 +38,8 @@ static Result<Quantity> numberOf(std::string const& p_where,
     return Quantity(*value);
 }
 
-/// A scalar read as a boolean, or a message.
+// -----------------------------------------------------------------------------
+/// Read one value as true or false, or return an error message.
 static Result<bool> booleanOf(std::string const& p_where,
                               ConfigNode const& p_node)
 {
@@ -55,6 +58,7 @@ static Result<bool> booleanOf(std::string const& p_where,
     return fail(p_where, "true or false is expected");
 }
 
+// -----------------------------------------------------------------------------
 /// A list of numbers [x, y] or [x, y, z].
 static Result<Vector3> pointOf(std::string const& p_where,
                                ConfigNode const& p_node)
@@ -72,6 +76,7 @@ static Result<Vector3> pointOf(std::string const& p_where,
     return Vector3(xyz[0], xyz[1], xyz[2]);
 }
 
+// -----------------------------------------------------------------------------
 /// A target: a name (place, entity, entity.frame) or a point.
 static Result<StoryTarget> targetOf(std::string const& p_where,
                                     ConfigNode const& p_node)
@@ -91,6 +96,7 @@ static Result<StoryTarget> targetOf(std::string const& p_where,
                 "a target is a place, an entity, entity.frame or [x, y]");
 }
 
+// -----------------------------------------------------------------------------
 /// A time: a number, or [min, max] drawn at each run.
 static Result<void> durationOf(std::string const& p_where,
                                ConfigNode const& p_node,
@@ -124,6 +130,7 @@ static Result<void> durationOf(std::string const& p_where,
     return success();
 }
 
+// -----------------------------------------------------------------------------
 /// The optional speed and gait of a move.
 static Result<void> paceOf(std::string const& p_where,
                            ConfigNode const& p_node,
@@ -152,6 +159,7 @@ static Result<void> paceOf(std::string const& p_where,
     return success();
 }
 
+// -----------------------------------------------------------------------------
 /// A name or a list of names (start, stop).
 static Result<std::vector<std::string>> namesOf(std::string const& p_where,
                                                 ConfigNode const& p_node)
@@ -200,6 +208,7 @@ static Result<void> appendActions(std::string const& p_where,
                                   Library& p_library,
                                   std::vector<StoryAction>& p_actions);
 
+// -----------------------------------------------------------------------------
 /// Reads one action: a map with one keyword (walk_to: desk).
 static Result<StoryAction> actionOf(std::string const& p_where,
                                     ConfigNode const& p_item,
@@ -545,9 +554,10 @@ static Result<StoryAction> actionOf(std::string const& p_where,
     return action;
 }
 
-/// A copy of @p_node where each @c ${name} is replaced by its argument. A
-/// scalar that is only @c ${name} takes the whole argument (a point, a
-/// list); inside a text, the argument must be a scalar.
+// -----------------------------------------------------------------------------
+/// Copy @p_node and replace each @c ${name} with its argument. If a value
+/// contains only @c ${name}, the argument can be any node, including a list. A
+/// replacement inside longer text must be a single value.
 static Result<ConfigNode>
 substituted(std::string const& p_where,
             ConfigNode const& p_node,
@@ -619,6 +629,7 @@ substituted(std::string const& p_where,
     return ConfigNode(result);
 }
 
+// -----------------------------------------------------------------------------
 /// Expands a @c call: the actions of the behavior, with its arguments.
 static Result<void> callOf(std::string const& p_where,
                            ConfigNode const& p_value,
@@ -726,6 +737,7 @@ static Result<void> callOf(std::string const& p_where,
     return success();
 }
 
+// -----------------------------------------------------------------------------
 /// Reads one item of a list of actions: one action, or the actions of a
 /// @c call.
 static Result<void> appendActions(std::string const& p_where,
@@ -752,6 +764,7 @@ static Result<void> appendActions(std::string const& p_where,
     return success();
 }
 
+// -----------------------------------------------------------------------------
 /// Reads a list of actions.
 static Result<std::vector<StoryAction>> actionsOf(std::string const& p_where,
                                                   ConfigNode const& p_node,
@@ -771,6 +784,7 @@ static Result<std::vector<StoryAction>> actionsOf(std::string const& p_where,
     return actions;
 }
 
+// -----------------------------------------------------------------------------
 /// Reads one event.
 static Result<StoryEvent>
 eventOf(ConfigNode const& p_node, std::size_t p_index, Library& p_library)
@@ -828,6 +842,7 @@ eventOf(ConfigNode const& p_node, std::size_t p_index, Library& p_library)
     return event;
 }
 
+// -----------------------------------------------------------------------------
 /// Adds the places, variables and behaviors of one story map (a scenario,
 /// or an imported file) to the story and the library.
 static Result<void> readShared(std::string const& p_where,
@@ -903,6 +918,7 @@ static Result<void> readShared(std::string const& p_where,
     return success();
 }
 
+// -----------------------------------------------------------------------------
 Result<StorySpec> readStory(ConfigNode const& p_node,
                             std::vector<StoryImport> const& p_imports)
 {

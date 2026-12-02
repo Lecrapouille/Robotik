@@ -13,6 +13,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 Simulation* Host::simulation() const
 {
     if (m_api == nullptr || m_api->simulation == nullptr ||
@@ -23,6 +24,7 @@ Simulation* Host::simulation() const
     return static_cast<Simulation*>(m_api->simulation(m_api->host));
 }
 
+// -----------------------------------------------------------------------------
 void Host::bindLogic(ScenarioLogic& p_logic) const
 {
     if (m_api != nullptr && m_api->bind_logic != nullptr &&

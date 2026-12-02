@@ -37,18 +37,21 @@ enum Role : int
 
 static constexpr double EMA_TAU_S = 0.05;
 
+// -----------------------------------------------------------------------------
 /// Clamps to [0, 1]. Forward speed has no reverse.
 static double clamp01(double p_value)
 {
     return std::clamp(p_value, 0.0, 1.0);
 }
 
+// -----------------------------------------------------------------------------
 /// Clamps to [-1, 1]. Turn and lift are signed.
 static double clamp11(double p_value)
 {
     return std::clamp(p_value, -1.0, 1.0);
 }
 
+// -----------------------------------------------------------------------------
 /// Binding-file name to a @ref Role. Unknown names are refused.
 static int roleOf(std::string const& p_name)
 {
@@ -69,6 +72,7 @@ static int roleOf(std::string const& p_name)
     return found->second;
 }
 
+// -----------------------------------------------------------------------------
 FlyBrain::FlyBrain(Kind p_kind, float p_cruise_altitude)
     : m_kind(p_kind), m_cruise(p_cruise_altitude)
 {
@@ -87,6 +91,7 @@ FlyBrain::FlyBrain(Kind p_kind, float p_cruise_altitude)
     }
 }
 
+// -----------------------------------------------------------------------------
 void FlyBrain::buildEmbedded()
 {
     // Thirteen neurons. Counts are "Excitatory x Connectivity": one
@@ -129,16 +134,19 @@ void FlyBrain::buildEmbedded()
     m_connectome = false;
 }
 
+// -----------------------------------------------------------------------------
 std::uint32_t FlyBrain::neurons() const
 {
     return m_network ? m_network->neurons() : 0U;
 }
 
+// -----------------------------------------------------------------------------
 std::uint64_t FlyBrain::synapses() const
 {
     return m_network ? m_network->synapses() : 0U;
 }
 
+// -----------------------------------------------------------------------------
 void FlyBrain::loadConnectome(std::filesystem::path const& p_edges,
                               std::filesystem::path const& p_binding)
 {
@@ -149,6 +157,7 @@ void FlyBrain::loadConnectome(std::filesystem::path const& p_edges,
     m_connectome = true;
 }
 
+// -----------------------------------------------------------------------------
 void FlyBrain::bind(std::filesystem::path const& p_path)
 {
     // Read the binding file.
@@ -216,6 +225,7 @@ void FlyBrain::bind(std::filesystem::path const& p_path)
     }
 }
 
+// -----------------------------------------------------------------------------
 void FlyBrain::reset(robotik::Seed p_seed)
 {
     // Clear the exponential averages.
@@ -226,6 +236,7 @@ void FlyBrain::reset(robotik::Seed p_seed)
     }
 }
 
+// -----------------------------------------------------------------------------
 void FlyBrain::stimulate(FlyObservation const& p_observation)
 {
     // Set the rate of the role if it's present.
@@ -259,6 +270,7 @@ void FlyBrain::stimulate(FlyObservation const& p_observation)
     rate(InBias, 180.0);
 }
 
+// -----------------------------------------------------------------------------
 FlyAction FlyBrain::readout(double p_dt)
 {
     // Accumulate the spikes over the time step.
@@ -306,6 +318,7 @@ FlyAction FlyBrain::readout(double p_dt)
     return action;
 }
 
+// -----------------------------------------------------------------------------
 FlyAction FlyBrain::reflex(FlyObservation const& p_observation) const
 {
     // Calculate the threat level.
@@ -355,6 +368,7 @@ FlyAction FlyBrain::reflex(FlyObservation const& p_observation) const
     return action;
 }
 
+// -----------------------------------------------------------------------------
 FlyAction FlyBrain::update(FlyObservation const& p_observation, robotik::Seconds p_dt)
 {
     // If it's a reflex brain or no network, use the reflex policy.
@@ -375,6 +389,7 @@ FlyAction FlyBrain::update(FlyObservation const& p_observation, robotik::Seconds
     return readout(dt);
 }
 
+// -----------------------------------------------------------------------------
 robotik::Action FlyBrain::update(robotik::Observation const& p_observation,
                                  robotik::Seconds p_dt)
 {

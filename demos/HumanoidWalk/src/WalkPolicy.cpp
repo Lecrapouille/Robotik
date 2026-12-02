@@ -16,6 +16,7 @@
 
 /// Reads a YAML sequence of numbers of the expected length.
 
+// -----------------------------------------------------------------------------
 /// Clamps a value to a symmetric bound and returns it as float.
 static float clip(double p_value, double p_bound)
 {

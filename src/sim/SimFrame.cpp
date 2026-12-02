@@ -14,6 +14,7 @@
 #include <imgui.h>
 #include <utility>
 
+// -----------------------------------------------------------------------------
 compages::world::ViewFrame viewFrame(RenderTarget const& p_target,
                                      ViewArea const& p_area,
                                      Window const& p_window,
@@ -80,6 +81,7 @@ compages::world::ViewFrame viewFrame(RenderTarget const& p_target,
     return frame;
 }
 
+// -----------------------------------------------------------------------------
 compages::world::ViewFrame viewFrame(App const& p_app,
                                      Window const& p_window,
                                      compages::si::Seconds p_simulated,

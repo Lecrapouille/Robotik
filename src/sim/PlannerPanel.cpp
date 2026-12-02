@@ -26,6 +26,7 @@
 #include <string>
 #include <vector>
 
+// -----------------------------------------------------------------------------
 /// Color of a plan state.
 static ImVec4 colorOf(robotik::PlanState p_state)
 {
@@ -44,6 +45,7 @@ static ImVec4 colorOf(robotik::PlanState p_state)
     return BLUE;
 }
 
+// -----------------------------------------------------------------------------
 /// Color of a truth value.
 static ImVec4 colorOf(robotik::Truth p_truth)
 {
@@ -59,6 +61,7 @@ static ImVec4 colorOf(robotik::Truth p_truth)
     return GREY;
 }
 
+// -----------------------------------------------------------------------------
 /// Writes the texts of every plan of the run in @p_folder.
 static std::string save(robotik::PlanExecutor const& p_executor,
                         std::filesystem::path const& p_folder)
@@ -90,12 +93,14 @@ static std::string save(robotik::PlanExecutor const& p_executor,
            p_folder.string();
 }
 
+// -----------------------------------------------------------------------------
 /// The planner of the loaded run, or null.
 static robotik::PlanExecutor* plannerOf(App& p_app)
 {
     return p_app.simulation ? p_app.simulation->mission().planner() : nullptr;
 }
 
+// -----------------------------------------------------------------------------
 /// Folder where Save PDDL writes the texts of the run.
 static std::filesystem::path saveFolder(App const& p_app)
 {
@@ -103,6 +108,7 @@ static std::filesystem::path saveFolder(App const& p_app)
            p_app.simulation->scenario().mission.id;
 }
 
+// -----------------------------------------------------------------------------
 /// Index of the plan whose texts are shown: the one picked in
 /// History, else the last one. History must not be empty.
 static std::size_t shownRecord(App& p_app,
@@ -117,6 +123,7 @@ static std::size_t shownRecord(App& p_app,
     return picked < 0 ? count - 1U : static_cast<std::size_t>(picked);
 }
 
+// -----------------------------------------------------------------------------
 /// Placeholder when the scenario has no PDDL planner.
 static void noPlanner()
 {
@@ -125,6 +132,7 @@ static void noPlanner()
                "plan from a PDDL goal instead of a behavior tree.");
 }
 
+// -----------------------------------------------------------------------------
 /// Goal and state. The goal stays on top: it is the order given to
 /// the robot (one day written by a language model from a sentence).
 static void goalHeader(App& p_app, robotik::PlanExecutor& p_executor)
@@ -178,6 +186,7 @@ static void goalHeader(App& p_app, robotik::PlanExecutor& p_executor)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Every plan of the run. A click picks the plan whose texts
 /// Files > Planner shows.
 static void historyTable(App& p_app, robotik::PlanExecutor const& p_executor)
@@ -234,6 +243,7 @@ static void historyTable(App& p_app, robotik::PlanExecutor const& p_executor)
     endTable();
 }
 
+// -----------------------------------------------------------------------------
 void beliefsView(App& p_app)
 {
     robotik::PlanExecutor* executor = plannerOf(p_app);
@@ -244,7 +254,7 @@ void beliefsView(App& p_app)
     }
     bool& only_true = p_app.ui.beliefs_only_true;
     std::vector<robotik::ObservedAtom> const atoms =
-        executor->observe(p_app.simulation->mission().context());
+        executor->observe(p_app.simulation->mission().requireContext());
     if (!beginTable("beliefs",
                     2,
                     ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV))
@@ -295,6 +305,7 @@ void beliefsView(App& p_app)
     endTable();
 }
 
+// -----------------------------------------------------------------------------
 void plannerView(App& p_app)
 {
     robotik::PlanExecutor* executor = plannerOf(p_app);
@@ -341,6 +352,7 @@ void plannerView(App& p_app)
     ImGui::EndChild();
 }
 
+// -----------------------------------------------------------------------------
 void plannerTexts(App& p_app)
 {
     robotik::PlanExecutor* executor = plannerOf(p_app);
@@ -428,7 +440,7 @@ void plannerTexts(App& p_app)
         else
         {
             textView(folder / "problem.pddl",
-                     executor->problem(simulation.mission().context()));
+                     executor->problem(simulation.mission().requireContext()));
         }
         ImGui::EndTabItem();
     }
@@ -460,6 +472,7 @@ void plannerTexts(App& p_app)
     ImGui::EndTabBar();
 }
 
+// -----------------------------------------------------------------------------
 void plannerPanel(App& p_app)
 {
     if (beginPanel(p_app, PanelKind::Planner, "Planner"))

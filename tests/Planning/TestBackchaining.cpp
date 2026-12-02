@@ -14,6 +14,7 @@
 #include <fstream>
 #include <sstream>
 
+// -----------------------------------------------------------------------------
 /// Text of a file of the repository.
 static std::string text(char const* p_file)
 {
@@ -23,6 +24,7 @@ static std::string text(char const* p_file)
     return content.str();
 }
 
+// -----------------------------------------------------------------------------
 /// The objects of the conveyor cell, by PDDL name.
 static std::map<std::string, std::string, std::less<>> conveyorObjects()
 {
@@ -32,6 +34,7 @@ static std::map<std::string, std::string, std::less<>> conveyorObjects()
              { "bin_left", "bin" },    { "bin_right", "bin" } };
 }
 
+// -----------------------------------------------------------------------------
 /// The actions of @p_actions, as PDDL text.
 static std::vector<std::string>
 pddl(std::vector<robotik::GroundAction> const& p_actions)
@@ -44,6 +47,7 @@ pddl(std::vector<robotik::GroundAction> const& p_actions)
     return result;
 }
 
+// -----------------------------------------------------------------------------
 TEST(Backchaining, ReadsThePlainPreconditions)
 {
     robotik::DomainSchema const schema = robotik::parseDomain(R"(
@@ -72,6 +76,7 @@ TEST(Backchaining, ReadsThePlainPreconditions)
     EXPECT_TRUE(wash.partial_preconditions); // the at end
 }
 
+// -----------------------------------------------------------------------------
 TEST(Backchaining, FindsTheActionsThatMakeALiteralTrue)
 {
     robotik::DomainSchema const schema =
@@ -116,6 +121,7 @@ TEST(Backchaining, FindsTheActionsThatMakeALiteralTrue)
               "(reaches left zone_left)");
 }
 
+// -----------------------------------------------------------------------------
 TEST(Backchaining, GrowsTheTreeAndKnowsTheAncestors)
 {
     robotik::BackchainTree tree =

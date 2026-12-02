@@ -9,12 +9,11 @@
 /// The execution graph: from the intention to the movement, as boxes and
 /// arrows read from left to right.
 ///
-/// With a PDDL planner, one box per step of the plan: its action, where it
-/// is (done, running, waiting for which steps, failed) and the skills it
-/// runs, each in the color of its state. An arrow goes from a step to the
-/// steps that wait for it, so the steps that run together are in the same
-/// column. Without a planner, the same boxes draw the behavior tree, the
-/// root on the left and its actions on the right.
+/// With a PDDL planner, show one box per plan step. Its colour indicates its
+/// state; its contents show the action, skills and pending dependencies. Arrows
+/// point to steps that must wait. Steps that can run together share a column.
+/// Without a planner, show the behavior tree with its root on the left and
+/// actions on the right.
 ///
 /// @par Contract
 /// Reads the planner, the tree and the scheduler; never commands them. A
@@ -78,6 +77,7 @@ struct Arrow
     std::size_t to = 0;
 };
 
+// -----------------------------------------------------------------------------
 /// Priority and resources of the skill @p_name, in a few characters; empty
 /// for a name that is not a skill.
 static std::string detailOf(App const& p_app, std::string const& p_name)
@@ -99,12 +99,14 @@ static std::string detailOf(App const& p_app, std::string const& p_name)
     return text;
 }
 
+// -----------------------------------------------------------------------------
 /// Height of one line of text in a box.
 static float lineHeight()
 {
     return ImGui::GetTextLineHeight() + 4.0F;
 }
 
+// -----------------------------------------------------------------------------
 /// Size of a box from its texts.
 static ImVec2 measure(Box const& p_box)
 {
@@ -127,6 +129,7 @@ static ImVec2 measure(Box const& p_box)
     return ImVec2(width, lines * lineHeight() + 12.0F);
 }
 
+// -----------------------------------------------------------------------------
 /// Places the boxes column by column: each column as wide as its widest
 /// box, the boxes of a column one under the other in their order.
 static ImVec2 layout(std::vector<Box>& p_boxes)
@@ -173,6 +176,7 @@ static ImVec2 layout(std::vector<Box>& p_boxes)
     return extent;
 }
 
+// -----------------------------------------------------------------------------
 /// Color of a status of the tree.
 static ImVec4 colorOf(bt::Status p_status)
 {
@@ -190,6 +194,7 @@ static ImVec4 colorOf(bt::Status p_status)
     return GREY;
 }
 
+// -----------------------------------------------------------------------------
 /// Word of a status of the tree.
 static char const* wordOf(bt::Status p_status)
 {
@@ -209,6 +214,7 @@ static char const* wordOf(bt::Status p_status)
 
 // --- From the plan ----------------------------------------------------------
 
+// -----------------------------------------------------------------------------
 /// One box per step of the plan, an arrow from each step to the steps that
 /// wait for it.
 static void fromPlan(App& p_app,
@@ -327,6 +333,7 @@ static void fromPlan(App& p_app,
 
 // --- From the tree ----------------------------------------------------------
 
+// -----------------------------------------------------------------------------
 /// Adds the box of @p_node and of its children; returns its index. A
 /// parent is in the column before its children and in the row of the first
 /// one; a leaf takes the next row (@p_rows).
@@ -399,6 +406,7 @@ static std::size_t fromNode(App& p_app,
 
 // --- Drawing ----------------------------------------------------------------
 
+// -----------------------------------------------------------------------------
 /// True when @p_box runs the skill selected.
 static bool chosen(App const& p_app, Box const& p_box)
 {
@@ -411,6 +419,7 @@ static bool chosen(App const& p_app, Box const& p_box)
            std::ranges::find(p_box.skills, name) != p_box.skills.end();
 }
 
+// -----------------------------------------------------------------------------
 /// Draws the arrows, then the boxes, at @p_origin; returns the box under
 /// the mouse, or the count of boxes.
 static std::size_t draw(App& p_app,
@@ -543,6 +552,7 @@ static std::size_t draw(App& p_app,
     return hovered;
 }
 
+// -----------------------------------------------------------------------------
 /// Plan state, steps done and replans, above the plan.
 static void planHeader(robotik::PlanExecutor const& p_executor)
 {
@@ -574,6 +584,7 @@ static void planHeader(robotik::PlanExecutor const& p_executor)
 
 // --- List -------------------------------------------------------------------
 
+// -----------------------------------------------------------------------------
 /// Column cells after the name of the skill @p_id: state, priority,
 /// resources, why it waits, and Request or Cancel.
 static void skillCells(App& p_app, robotik::SkillId p_id)
@@ -620,6 +631,7 @@ static void skillCells(App& p_app, robotik::SkillId p_id)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// One skill as a leaf of the list, its name in the color of its state; a
 /// click selects it.
 static void skillRow(App& p_app, std::string const& p_name)
@@ -651,6 +663,7 @@ static void skillRow(App& p_app, std::string const& p_name)
     skillCells(p_app, id);
 }
 
+// -----------------------------------------------------------------------------
 /// Box @p_index and what is under it (the boxes after it that are deeper,
 /// for a tree; its skills, for a step), as a branch that folds. Returns the
 /// index of the next box at the same depth or above.
@@ -709,10 +722,10 @@ static std::size_t listBranch(App& p_app,
     return end;
 }
 
-/// The steps of the plan (or the nodes of the tree) as a tree that folds,
-/// each name in the color of where it is, the skills under their step with
-/// their state, priority, resources and why they wait; then the skills that
-/// are in no step, folded.
+// -----------------------------------------------------------------------------
+/// Show plan steps or tree nodes as a list that can be folded. Names use their
+/// state colours. Each step lists its skills, states, priorities, resources and
+/// waiting reasons. Skills outside the plan appear in a separate folded group.
 static void listView(App& p_app, std::vector<Box> const& p_boxes, bool p_tree)
 {
     ImGuiTableFlags const flags =
@@ -798,6 +811,7 @@ static void listView(App& p_app, std::vector<Box> const& p_boxes, bool p_tree)
     endTable();
 }
 
+// -----------------------------------------------------------------------------
 void graphView(App& p_app, bool p_preview)
 {
     if (!p_app.simulation)

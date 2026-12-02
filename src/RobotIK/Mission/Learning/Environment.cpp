@@ -13,6 +13,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 char const* toString(EpisodeEnd p_end)
 {
     switch (p_end)
@@ -31,6 +32,7 @@ char const* toString(EpisodeEnd p_end)
     return "?";
 }
 
+// -----------------------------------------------------------------------------
 EnvironmentPool::EnvironmentPool(std::size_t p_count,
                                  Factory const& p_factory,
                                  Seed p_master,
@@ -78,6 +80,7 @@ EnvironmentPool::EnvironmentPool(std::size_t p_count,
     }
 }
 
+// -----------------------------------------------------------------------------
 EnvironmentPool::~EnvironmentPool()
 {
     {
@@ -91,6 +94,7 @@ EnvironmentPool::~EnvironmentPool()
     }
 }
 
+// -----------------------------------------------------------------------------
 void EnvironmentPool::restart(std::size_t p_index)
 {
     std::span<float> const row(m_observations.data() +
@@ -101,6 +105,7 @@ void EnvironmentPool::restart(std::size_t p_index)
     m_steps[p_index] = 0U;
 }
 
+// -----------------------------------------------------------------------------
 void EnvironmentPool::advance(std::size_t p_index)
 {
     std::span<float> const row(m_observations.data() +
@@ -125,6 +130,7 @@ void EnvironmentPool::advance(std::size_t p_index)
     }
 }
 
+// -----------------------------------------------------------------------------
 void EnvironmentPool::run(std::size_t p_worker)
 {
     std::size_t const stride = std::max<std::size_t>(1U, m_workers.size());
@@ -141,6 +147,7 @@ void EnvironmentPool::run(std::size_t p_worker)
     }
 }
 
+// -----------------------------------------------------------------------------
 void EnvironmentPool::work(std::size_t p_worker)
 {
     std::uint64_t seen = 0;
@@ -165,6 +172,7 @@ void EnvironmentPool::work(std::size_t p_worker)
     }
 }
 
+// -----------------------------------------------------------------------------
 void EnvironmentPool::dispatch(bool p_reset)
 {
     m_reset = p_reset;
@@ -183,6 +191,7 @@ void EnvironmentPool::dispatch(bool p_reset)
     m_finished.wait(lock, [this]() { return m_pending == 0U; });
 }
 
+// -----------------------------------------------------------------------------
 void EnvironmentPool::reset()
 {
     std::ranges::fill(m_indices, 0U);
@@ -192,6 +201,7 @@ void EnvironmentPool::reset()
     dispatch(true);
 }
 
+// -----------------------------------------------------------------------------
 void EnvironmentPool::step()
 {
     dispatch(false);

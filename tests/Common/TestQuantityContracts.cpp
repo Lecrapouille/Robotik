@@ -18,6 +18,7 @@ static_assert(
     std::is_same_v<decltype(robotik::RangeScanReading{}.ranges)::value_type,
                    robotik::Lengthf>);
 
+// -----------------------------------------------------------------------------
 TEST(QuantityContracts, ConfigKeepsUnitsAndReportsMalformedNumbers)
 {
     robotik::ConfigNode node;
@@ -30,6 +31,7 @@ TEST(QuantityContracts, ConfigKeepsUnitsAndReportsMalformedNumbers)
     EXPECT_FALSE(node.quantity("range", 0.5_m));
 }
 
+// -----------------------------------------------------------------------------
 TEST(QuantityContracts, TypedNoiseKeepsTheSeededNumericalSequence)
 {
     auto const scalar = robotik::gaussianNoise(0.01);

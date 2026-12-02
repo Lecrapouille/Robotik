@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file AssetResolver.hpp
-/// Turns a model identifier into a file, whatever the current directory.
+/// Finds the file of a robot model from its name, regardless of the current
+/// folder.
 ///
 /// Packs are found under search roots, in this order:
 /// @li each directory of @c ROBOTIK_DATA (colon separated);
@@ -46,14 +47,12 @@ namespace robotik
 // ****************************************************************************
 /// Catalog of the asset packs visible to a run.
 ///
-/// A world names its models by id (@c robotik.robots.robot_6axis), not by
-/// path, so the same world file works on every machine and a plugin does
-/// not copy the URDF of another one. The resolver finds the pack of an id in
-/// its roots (the standard ones, plus the folders a host adds), and checks
-/// the version that a package asks for (same major version, not older). A
-/// missing pack or an unknown id is a message, not an exception. A reference
-/// with a @c / or ending in @c .urdf is a path instead, relative to the
-/// folder of the file that names it.
+/// A world normally names models by id, such as @c robotik.robots.robot_6axis.
+/// This avoids machine-specific paths and copies between plugins. The resolver
+/// searches the standard and host-provided folders. It checks that a required
+/// version has the same major number and is recent enough. A missing package or
+/// unknown id returns an error message. A reference containing @c / or ending
+/// in @c .urdf is instead treated as a path relative to the naming file.
 ///
 /// @code
 /// robotik::AssetResolver assets = robotik::AssetResolver::standard();

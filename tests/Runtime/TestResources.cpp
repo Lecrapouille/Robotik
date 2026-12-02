@@ -13,6 +13,7 @@
 using robotik::Access;
 using robotik::ResourceManager;
 
+// -----------------------------------------------------------------------------
 TEST(ResourceManager, ExclusiveLeaseBlocksOthers)
 {
     ResourceManager resources;
@@ -37,6 +38,7 @@ TEST(ResourceManager, ExclusiveLeaseBlocksOthers)
     EXPECT_TRUE(resources.acquire({ resources.require("arm") }, 2U));
 }
 
+// -----------------------------------------------------------------------------
 TEST(ResourceManager, SharedLeasesCoexist)
 {
     ResourceManager resources;
@@ -56,6 +58,7 @@ TEST(ResourceManager, SharedLeasesCoexist)
     EXPECT_EQ(resources.countUsers(camera), 1U);
 }
 
+// -----------------------------------------------------------------------------
 TEST(ResourceManager, InvalidIdIsAConflict)
 {
     ResourceManager resources;
@@ -72,6 +75,7 @@ TEST(ResourceManager, InvalidIdIsAConflict)
     EXPECT_EQ(resources.getOwner(arm), robotik::NO_OWNER);
 }
 
+// -----------------------------------------------------------------------------
 TEST(ResourceManager, DuplicatedRequirementIsMerged)
 {
     ResourceManager resources;
@@ -97,6 +101,7 @@ TEST(ResourceManager, DuplicatedRequirementIsMerged)
     EXPECT_EQ(resources.getOwner(arm), robotik::NO_OWNER);
 }
 
+// -----------------------------------------------------------------------------
 TEST(ResourceManager, FailedResourceIsUnavailable)
 {
     ResourceManager resources;
@@ -112,6 +117,7 @@ TEST(ResourceManager, FailedResourceIsUnavailable)
     EXPECT_THROW((void)resources.require("unknown"), std::invalid_argument);
 }
 
+// -----------------------------------------------------------------------------
 TEST(FaultInjector, ScheduledAndRandomFaultsAreReplayable)
 {
     auto run = [](robotik::Seed p_seed)

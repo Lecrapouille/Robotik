@@ -5,10 +5,10 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-// Pick and place as a reinforcement learning environment: N simulations step
-// in parallel behind one flat action / observation buffer, episodes restart
-// on their own with seeds derived from a master seed, and a run replays
-// identically whatever the number of threads.
+// Run several pick-and-place learning worlds together. Commands and
+// measurements use one shared array each. Episodes restart automatically with
+// seeds derived from one starting seed. The same seeds reproduce the same runs,
+// regardless of the number of threads.
 //
 // Two policies share the same pool: random (noise) and converged (scripted).
 // --train raises a mix from random toward converged, like the Simulator.
@@ -59,6 +59,7 @@ struct Report
     double wall = 0.0;
 };
 
+// -----------------------------------------------------------------------------
 static bool parse(int argc, char** argv, Options& p_options)
 {
     for (int i = 1; i < argc; ++i)
@@ -129,6 +130,7 @@ static bool parse(int argc, char** argv, Options& p_options)
     return p_options.envs > 0u;
 }
 
+// -----------------------------------------------------------------------------
 // The scenario world, the cube spread wider, the three parts of the task.
 static std::unique_ptr<robotik::SimulationEnvironment>
 makeEnvironment(Options const& p_options)
@@ -159,6 +161,7 @@ makeEnvironment(Options const& p_options)
         timing);
 }
 
+// -----------------------------------------------------------------------------
 // Steps the pool until @p_options.episodes episodes are over.
 static Report run(Options const& p_options, std::size_t p_threads)
 {
@@ -222,6 +225,7 @@ static Report run(Options const& p_options, std::size_t p_threads)
     return report;
 }
 
+// -----------------------------------------------------------------------------
 // Bit for bit: a replay must not even differ in rounding.
 static bool same(std::vector<robotik::Episode> const& p_a,
                  std::vector<robotik::Episode> const& p_b)
@@ -245,6 +249,7 @@ static bool same(std::vector<robotik::Episode> const& p_a,
     return true;
 }
 
+// -----------------------------------------------------------------------------
 int main(int argc, char** argv)
 {
     Options options;

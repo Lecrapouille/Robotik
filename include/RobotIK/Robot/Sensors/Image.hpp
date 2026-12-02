@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file Image.hpp
-/// An image in memory: one buffer of pixels, the first pixel at the top left.
+/// Stores an image as a list of pixels, starting at its top-left corner.
 ///
 /// It is the only image type of RobotIK, so detectors do not depend on OpenGL,
 /// OpenCV or a camera driver.
@@ -123,8 +123,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Gives the pixels of one row, read as @p T (for example
-    /// @c getRow<float>(y) for a depth image).
+    /// Read one image row as values of type @p T. For a depth image, use @c
+    /// getRow<float>(y).
     /// @tparam T Type of one channel.
     /// @param p_y Row index, 0 at the top.
     /// @return The first channel of the first pixel of the row.

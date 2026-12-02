@@ -38,6 +38,7 @@ struct Span
     Tone tone = Tone::Plain;
 };
 
+// -----------------------------------------------------------------------------
 /// Appends a slice, merging it with the previous one of the same tone.
 void pushSpan(std::vector<Span>& p_spans,
               std::size_t p_begin,
@@ -57,6 +58,7 @@ void pushSpan(std::vector<Span>& p_spans,
     p_spans.emplace_back(p_begin, p_end, p_tone);
 }
 
+// -----------------------------------------------------------------------------
 /// Colour of a tone, or null for the default text colour.
 ImVec4 const* toneColor(Tone p_tone)
 {
@@ -88,6 +90,7 @@ ImVec4 const* toneColor(Tone p_tone)
     return nullptr;
 }
 
+// -----------------------------------------------------------------------------
 /// Draws one line as coloured slices, on the line already started.
 void drawSpans(std::string_view p_line, std::vector<Span> const& p_spans)
 {
@@ -117,6 +120,7 @@ void drawSpans(std::string_view p_line, std::vector<Span> const& p_spans)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// True when @p_word equals @p_lower, ignoring ASCII case.
 bool sameWord(std::string_view p_word, std::string_view p_lower)
 {
@@ -136,6 +140,7 @@ bool sameWord(std::string_view p_word, std::string_view p_lower)
     return true;
 }
 
+// -----------------------------------------------------------------------------
 /// True when @p_word is one of @p_words (already lower case).
 template <std::size_t N>
 bool oneOf(std::string_view p_word, std::string_view const (&p_words)[N])
@@ -150,6 +155,7 @@ bool oneOf(std::string_view p_word, std::string_view const (&p_words)[N])
     return false;
 }
 
+// -----------------------------------------------------------------------------
 /// Integer, float, hex, or an infinity / nan token.
 bool isNumber(std::string_view p_token)
 {
@@ -234,6 +240,7 @@ bool isNumber(std::string_view p_token)
     return i == body.size();
 }
 
+// -----------------------------------------------------------------------------
 /// Language of a text tab, from the file extension.
 SyntaxPainter::Language languageOf(std::filesystem::path const& p_path)
 {
@@ -253,6 +260,7 @@ SyntaxPainter::Language languageOf(std::filesystem::path const& p_path)
     return SyntaxPainter::Language::Plain;
 }
 
+// -----------------------------------------------------------------------------
 /// True when the line is empty or only spaces and tabs.
 bool isBlank(std::string_view p_line)
 {
@@ -266,6 +274,7 @@ bool isBlank(std::string_view p_line)
     return true;
 }
 
+// -----------------------------------------------------------------------------
 /// Columns of indentation. A tab counts as two spaces.
 int leadingIndent(std::string_view p_line)
 {
@@ -288,6 +297,7 @@ int leadingIndent(std::string_view p_line)
     return indent;
 }
 
+// -----------------------------------------------------------------------------
 /// A colon that ends a YAML key: followed by a space, the end, or a flow mark.
 bool isKeyColon(std::string_view p_line, std::size_t p_at)
 {
@@ -300,6 +310,7 @@ bool isKeyColon(std::string_view p_line, std::size_t p_at)
            next == '}' || next == ']' || next == '{' || next == '[';
 }
 
+// -----------------------------------------------------------------------------
 /// True when a YAML word stops at @p_at.
 bool isYamlBreak(std::string_view p_line, std::size_t p_at)
 {
@@ -314,7 +325,9 @@ bool isYamlBreak(std::string_view p_line, std::size_t p_at)
     return c == ':' && isKeyColon(p_line, p_at);
 }
 
-/// Reads a block-scalar mark (`|`, `|-`, `|+2`, `>`). @p_end is one past it.
+// -----------------------------------------------------------------------------
+/// Read a YAML multi-line text marker, such as `|`, `|-`, `|+2` or `>`. @p_end
+/// points just after it.
 bool readBlockIndicator(std::string_view p_line,
                         std::size_t p_at,
                         std::size_t& p_end)
@@ -352,6 +365,7 @@ bool readBlockIndicator(std::string_view p_line,
     return true;
 }
 
+// -----------------------------------------------------------------------------
 /// Scans a double-quoted string from @p_from. The opening quote is already
 /// passed.
 bool scanDouble(std::string_view p_line, std::size_t p_from, std::size_t& p_end)
@@ -376,6 +390,7 @@ bool scanDouble(std::string_view p_line, std::size_t p_from, std::size_t& p_end)
     return false;
 }
 
+// -----------------------------------------------------------------------------
 /// Scans a single-quoted string. A doubled quote is an escaped quote.
 bool scanSingle(std::string_view p_line, std::size_t p_from, std::size_t& p_end)
 {
@@ -398,6 +413,7 @@ bool scanSingle(std::string_view p_line, std::size_t p_from, std::size_t& p_end)
     return false;
 }
 
+// -----------------------------------------------------------------------------
 /// Letter, digit, underscore or hyphen.
 bool isNameChar(char p_c)
 {
@@ -413,7 +429,8 @@ struct YamlCursor
     int flow = 0;
 };
 
-/// Colours one YAML line that is not inside a string or a block scalar.
+// -----------------------------------------------------------------------------
+/// Colour one YAML line that is outside quoted or multi-line text.
 void colorYamlCode(std::string_view p_line,
                    std::size_t p_from,
                    YamlCursor& p_cursor,
@@ -514,7 +531,7 @@ void colorYamlCode(std::string_view p_line,
             i = j;
             continue;
         }
-        // A list item may be a block scalar: "- |" or "- >".
+        // A list item can start multi-line text, as with "- |" or "- >".
         if (c == '-' && (i + 1 >= p_line.size() || p_line[i + 1] == ' ' ||
                          p_line[i + 1] == '\t' || p_line[i + 1] == '#'))
         {
@@ -568,6 +585,7 @@ void colorYamlCode(std::string_view p_line,
     }
 }
 
+// -----------------------------------------------------------------------------
 /// Colours one YAML line and updates @p_cursor for the next one.
 void colorYaml(std::string_view p_line,
                YamlCursor& p_cursor,
@@ -608,6 +626,7 @@ void colorYaml(std::string_view p_line,
     colorYamlCode(p_line, 0, p_cursor, p_spans);
 }
 
+// -----------------------------------------------------------------------------
 /// A PDDL structure word (`and`, `define`, `forall`...), not a name.
 bool isPddlKeyword(std::string_view p_word)
 {
@@ -620,6 +639,7 @@ bool isPddlKeyword(std::string_view p_word)
     return oneOf(p_word, WORDS);
 }
 
+// -----------------------------------------------------------------------------
 /// Colours one PDDL line. Comments run from `;` to the end of the line.
 void colorPddl(std::string_view p_line, std::vector<Span>& p_spans)
 {
@@ -702,6 +722,7 @@ void colorPddl(std::string_view p_line, std::vector<Span>& p_spans)
     }
 }
 
+// -----------------------------------------------------------------------------
 /// A plain file: a line whose first visible character is `#` is a comment.
 void colorPlain(std::string_view p_line, std::vector<Span>& p_spans)
 {

@@ -14,6 +14,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 ResourceLease::ResourceLease(ResourceLease&& p_other) noexcept
     : m_manager(p_other.m_manager),
       m_owner(p_other.m_owner),
@@ -24,6 +25,7 @@ ResourceLease::ResourceLease(ResourceLease&& p_other) noexcept
     p_other.m_count = 0;
 }
 
+// -----------------------------------------------------------------------------
 ResourceLease& ResourceLease::operator=(ResourceLease&& p_other) noexcept
 {
     if (this != &p_other)
@@ -39,11 +41,13 @@ ResourceLease& ResourceLease::operator=(ResourceLease&& p_other) noexcept
     return *this;
 }
 
+// -----------------------------------------------------------------------------
 ResourceLease::~ResourceLease()
 {
     release();
 }
 
+// -----------------------------------------------------------------------------
 void ResourceLease::release()
 {
     if (m_manager != nullptr)
@@ -54,6 +58,7 @@ void ResourceLease::release()
     }
 }
 
+// -----------------------------------------------------------------------------
 std::vector<ResourceRequirement>
 normalize(std::span<ResourceRequirement const> p_requirements)
 {
@@ -80,6 +85,7 @@ normalize(std::span<ResourceRequirement const> p_requirements)
     return merged;
 }
 
+// -----------------------------------------------------------------------------
 ResourceId ResourceManager::add(std::string p_name)
 {
     if (ResourceId const existing = find(p_name); existing != NO_RESOURCE)
@@ -97,6 +103,7 @@ ResourceId ResourceManager::add(std::string p_name)
     return static_cast<ResourceId>(m_names.size() - 1U);
 }
 
+// -----------------------------------------------------------------------------
 ResourceId ResourceManager::find(std::string_view p_name) const
 {
     for (std::size_t i = 0; i < m_names.size(); ++i)
@@ -109,6 +116,7 @@ ResourceId ResourceManager::find(std::string_view p_name) const
     return NO_RESOURCE;
 }
 
+// -----------------------------------------------------------------------------
 ResourceRequirement ResourceManager::require(std::string_view p_name,
                                              Access p_access) const
 {
@@ -121,6 +129,7 @@ ResourceRequirement ResourceManager::require(std::string_view p_name,
     return { id, p_access };
 }
 
+// -----------------------------------------------------------------------------
 void ResourceManager::fail(ResourceId p_id)
 {
     if (p_id < m_failed.size())
@@ -129,6 +138,7 @@ void ResourceManager::fail(ResourceId p_id)
     }
 }
 
+// -----------------------------------------------------------------------------
 void ResourceManager::restore(ResourceId p_id)
 {
     if (p_id < m_failed.size())
@@ -137,21 +147,25 @@ void ResourceManager::restore(ResourceId p_id)
     }
 }
 
+// -----------------------------------------------------------------------------
 void ResourceManager::fail(std::string_view p_name)
 {
     fail(find(p_name));
 }
 
+// -----------------------------------------------------------------------------
 void ResourceManager::restore(std::string_view p_name)
 {
     restore(find(p_name));
 }
 
+// -----------------------------------------------------------------------------
 void ResourceManager::restoreAll()
 {
     std::ranges::fill(m_failed, std::uint8_t(0U));
 }
 
+// -----------------------------------------------------------------------------
 Conflict ResourceManager::findConflict(
     std::span<ResourceRequirement const> p_requirements) const
 {
@@ -178,6 +192,7 @@ Conflict ResourceManager::findConflict(
     return {};
 }
 
+// -----------------------------------------------------------------------------
 ResourceLease
 ResourceManager::acquire(std::span<ResourceRequirement const> p_requirements,
                          OwnerId p_owner)
@@ -207,6 +222,7 @@ ResourceManager::acquire(std::span<ResourceRequirement const> p_requirements,
     return lease;
 }
 
+// -----------------------------------------------------------------------------
 void ResourceManager::refuseWrite(ResourceId p_id, std::string_view p_what) const
 {
     OwnerId const owner = m_owners[p_id];
@@ -221,6 +237,7 @@ void ResourceManager::refuseWrite(ResourceId p_id, std::string_view p_what) cons
                            writer + " may not command it");
 }
 
+// -----------------------------------------------------------------------------
 void ResourceManager::release(ResourceLease& p_lease)
 {
     for (ResourceRequirement const& requirement : p_lease.getResources())

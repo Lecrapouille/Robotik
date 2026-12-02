@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""Build the asset pack of the HumanoidWalk plugin from the LimX repositories.
+"""Create the HumanoidWalk robot files from the LimX source packages.
 
-Called by the Makefile of the plugin once its external/ clones are there. Only the
-files needed for walking are copied (the clones also hold USD files):
+The plugin Makefile calls this after downloading both repositories.
+Copy only the files needed for walking:
+- the HU_D04_01 robot model, with the separate ankle and waist joints used
+  during training; the LimX MuJoCo model instead has mechanically linked joints;
+- the STL shapes and contact shapes from the LimX MuJoCo file, because the
+  original robot model defines contacts only for the feet;
+- policy.onnx, the learned walking controller, and walk.yaml, its settings.
+  These settings give joint order, motor gains, default posture, scaling,
+  torque limits and motor rotor inertia.
 
-  - the serial URDF of HU_D04_01 (the ankles and the waist are plain joints,
-    as in the training; the MuJoCo file of LimX has the closed linkages),
-    without its floating joint: RobotIK adds the free joint itself;
-  - the STL meshes the URDF uses, and the collision primitives of the LimX
-    MuJoCo file (the URDF only collides by the feet);
-  - the walking policy (policy.onnx) and its contract (walk.yaml): joint
-    order, PD gains, default posture, scales, torque limits, rotor armature.
+Remove the free-base joint because RobotIK adds it. Ignore unused USD files.
 
     python3 prepare_assets.py <humanoid-description> <humanoid-rl-deploy-cpp> <data dir>
 
-Only the Python standard library is used.
+Only the Python standard library is needed.
 """
 
 import re
@@ -45,8 +46,7 @@ models:
 """
 
 def numbers(text: str, key: str) -> list[float]:
-    """Values of the list named key in a LimX param.yaml (flow or block
-    style, with comments)."""
+    """Read a named list of numbers from a LimX param.yaml file. Accept lists on one line or several lines, including comments."""
     lines = text.splitlines()
     for i, line in enumerate(lines):
         match = re.match(r"^(\s*)" + re.escape(key) + r":(.*)$", line)
@@ -75,7 +75,7 @@ def number(text: str, key: str) -> float:
 
 
 def strip_floating_base(robot: ET.Element) -> None:
-    """Remove root_link and floating_base_joint: base_link becomes the root."""
+    """Remove root_link and floating_base_joint. The robot then starts at base_link."""
     for joint in robot.findall("joint"):
         if joint.get("type") == "floating":
             robot.remove(joint)
@@ -86,7 +86,7 @@ def strip_floating_base(robot: ET.Element) -> None:
 
 
 def relocate_meshes(robot: ET.Element, source: Path, meshes: Path) -> None:
-    """package:// paths become meshes/<name>.stl, next to the URDF."""
+    """Replace package:// shape paths with meshes/<name>.stl beside the robot model file."""
     meshes.mkdir(parents=True, exist_ok=True)
     for mesh in robot.iter("mesh"):
         name = Path(mesh.get("filename")).name
@@ -111,10 +111,10 @@ def give_frames_mass(robot: ET.Element) -> None:
 
 
 def add_collisions(robot: ET.Element, mjcf: Path) -> None:
-    """Copy the collision primitives of the LimX MuJoCo file onto the URDF
-    links that have none (the URDF only keeps the feet): a robot that falls
-    must land on its body, not sink into the floor. URDF has no capsule: a
-    capsule becomes the cylinder that holds it."""
+    """Add collision shapes from the LimX MuJoCo file to robot parts that lack them.
+    The original model has collision shapes only for the feet. A falling robot
+    must also land on its body. URDF cannot describe a capsule, so use the
+    cylinder inside each capsule."""
     links = {link.get("name"): link for link in robot.findall("link")}
     for body in ET.parse(mjcf).getroot().iter("body"):
         link = links.get(body.get("name"))
@@ -145,7 +145,7 @@ def add_collisions(robot: ET.Element, mjcf: Path) -> None:
 
 
 def set_efforts(robot: ET.Element, efforts: dict[str, float]) -> None:
-    """The deployment torque limits: a serial ankle sums its two motors."""
+    """Read the motor torque limits used on the real robot. A serial ankle uses the sum of its two motor limits."""
     for joint in robot.findall("joint"):
         limit = joint.find("limit")
         if limit is not None and joint.get("name") in efforts:

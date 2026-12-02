@@ -6,9 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file StoryWorld.hpp
-/// What a @ref Story needs from the world where it plays: the time, the
-/// values its conditions read, where things are, and a way to move and
-/// show the actors.
+/// Connects a story to the world where it runs. It gives the story the time,
+/// positions and commands needed to move or show its actors.
 ///
 /// The @ref Mission gives its own world to its story. Another program (a
 /// bridge to another simulator, a test bench) implements this interface to

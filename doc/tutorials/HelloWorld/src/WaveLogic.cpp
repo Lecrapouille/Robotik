@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 
+// -----------------------------------------------------------------------------
 void WaveLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 {
     // Find the joint once: act() runs at each step and uses the handle.
@@ -21,6 +22,7 @@ void WaveLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
     m_tool_y = 0.0;
 }
 
+// -----------------------------------------------------------------------------
 void WaveLogic::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/)
 {
     robotik::Robot& robot = p_context.robot;
@@ -38,6 +40,7 @@ void WaveLogic::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/)
     m_tool_y = robot.requireFramePose(robot.getTool()).position.y;
 }
 
+// -----------------------------------------------------------------------------
 void WaveLogic::measure(robotik::Mission const& /*p_mission*/,
                         robotik::Metrics& p_metrics) const
 {
@@ -45,6 +48,7 @@ void WaveLogic::measure(robotik::Mission const& /*p_mission*/,
     p_metrics.set("wave.tool_y", m_tool_y);
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status WaveLogic::status(robotik::RobotContext const& p_context) const
 {
     if (p_context.time >= robotik::Seconds(6.0))

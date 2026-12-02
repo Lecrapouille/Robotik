@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <string>
 
+// -----------------------------------------------------------------------------
 /// Nine observation fields, comma separated, declaration order.
 static void writeObservation(std::ostream& p_out,
                              FlyObservation const& p_observation)
@@ -27,12 +28,14 @@ static void writeObservation(std::ostream& p_out,
           << p_observation.target_distance;
 }
 
+// -----------------------------------------------------------------------------
 /// forward, turn, lift.
 static void writeAction(std::ostream& p_out, FlyAction const& p_action)
 {
     p_out << p_action.forward << ',' << p_action.turn << ',' << p_action.lift;
 }
 
+// -----------------------------------------------------------------------------
 /// Splits a comma-separated list of floats. No brackets.
 static std::vector<float> numbers(std::string const& p_text)
 {
@@ -46,6 +49,7 @@ static std::vector<float> numbers(std::string const& p_text)
     return values;
 }
 
+// -----------------------------------------------------------------------------
 void FlyTrace::save(std::filesystem::path const& p_path) const
 {
     std::ofstream file(p_path);
@@ -73,6 +77,7 @@ void FlyTrace::save(std::filesystem::path const& p_path) const
     file << "  ]\n}\n";
 }
 
+// -----------------------------------------------------------------------------
 FlyTrace FlyTrace::load(std::filesystem::path const& p_path)
 {
     std::ifstream file(p_path);

@@ -9,24 +9,28 @@
 
 #include "RobotIK/Mission/Mission.hpp"
 
+// -----------------------------------------------------------------------------
 void HelloLogic::reset(robotik::Mission& /*p_mission*/,
                        robotik::Seed /*p_seed*/)
 {
     m_ticks = 0.0;
 }
 
+// -----------------------------------------------------------------------------
 void HelloLogic::act(robotik::RobotContext& /*p_context*/,
                      robotik::Seconds /*p_dt*/)
 {
     m_ticks += 1.0;
 }
 
+// -----------------------------------------------------------------------------
 void HelloLogic::measure(robotik::Mission const& /*p_mission*/,
                          robotik::Metrics& p_metrics) const
 {
     p_metrics.set("hello.ticks", m_ticks);
 }
 
+// -----------------------------------------------------------------------------
 robotik::Status HelloLogic::status(robotik::RobotContext const& p_context) const
 {
     if (p_context.time >= robotik::Seconds(2.0))

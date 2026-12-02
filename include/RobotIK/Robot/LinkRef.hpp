@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file LinkRef.hpp
-/// A robot link found once by its name, then reused at every step.
+/// Keeps the identity of a robot part after finding it by name, so later calls
+/// do not search again.
 ///
 /// @par Contract
 /// - Promises: a @ref robotik::LinkRef stays good for the life of the robot
@@ -33,14 +34,14 @@ class Robot;
 /// 1000 times a second. @ref Robot::requireLink does the search once;
 /// @ref Robot::getWorldPose then reads the pose with no search.
 ///
-/// Guarantees: the handle is opaque. It names a frame of the kinematic model
-/// and the robot that made it, nothing of the simulator (no ECS entity). The
-/// robot checks the owner at each @ref Robot::getWorldPose: a handle of another
-/// robot (two arms in a cell), or a default one, throws @c std::logic_error
-/// instead of reading the wrong frame. The check is one integer compare.
+/// The handle identifies a robot and one of its reference frames. Callers
+/// cannot read or change its contents. It does not contain a simulated world
+/// object. @ref Robot::getWorldPose checks the robot owner with one integer
+/// comparison. A default handle or one from another robot throws @c
+/// std::logic_error instead of returning the wrong position.
 ///
-/// Limits: the handle stays good across resets, because the model of a robot
-/// is built once. A new robot (even from the same URDF) needs new handles.
+/// The handle stays valid across resets because the robot model is built once.
+/// A new robot needs new handles, even if it uses the same model file.
 ///
 /// @code
 /// robotik::LinkRef const wrist = robot.requireLink("link6"); // once

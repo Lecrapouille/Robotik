@@ -175,8 +175,8 @@ sources. At run time the hosts find the built packages with
 - Several robots in a world share one physics, one `ResourceManager`, one
   `SkillScheduler` and the beliefs: device names are unique in the world;
   `SkillSpec::robot` says which robot a skill drives; with several
-  robots the beliefs are in the world frame (`Mission::beliefFrame`), a
-  robot alone keeps its base frame. `RoboticCell::robot()` is the first one.
+  robots the beliefs are in the world frame (`beliefFrame(mission)`), a
+  robot alone keeps its base frame; a skill calls `toBase(context, p)`. `RoboticCell::robot()` is the first one.
 - `RobotBackend` (`Hal/`) is the hardware abstraction layer of one robot
   (`attach`, `reset`, `step`, `time`, `getHealth`). It sees a `RobotIo`, a
   non-virtual view on the joint arrays of the robot (names, commands,

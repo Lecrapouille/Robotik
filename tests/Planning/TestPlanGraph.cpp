@@ -43,6 +43,7 @@ static char const* const TRAY = R"(
     :effect (at end (visited ?g))))
 )";
 
+// -----------------------------------------------------------------------------
 /// Footprints of @p_steps in @p_domain.
 static std::vector<robotik::StepFootprint>
 prints(char const* p_domain, std::vector<robotik::GroundAction> const& p_steps)
@@ -57,6 +58,7 @@ prints(char const* p_domain, std::vector<robotik::GroundAction> const& p_steps)
     return result;
 }
 
+// -----------------------------------------------------------------------------
 /// A step of a sequential plan, at position @p_at.
 static robotik::GroundAction
 at(std::size_t p_at, std::string p_name, std::vector<std::string> p_args)
@@ -66,12 +68,14 @@ at(std::size_t p_at, std::string p_name, std::vector<std::string> p_args)
     };
 }
 
+// -----------------------------------------------------------------------------
 /// End of step @p_step.
 static robotik::PlanEvent end(std::size_t p_step)
 {
     return { p_step, true };
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlanGraph, SchemaReadsEachEnd)
 {
     robotik::DomainSchema const arms = robotik::parseDomain(ARMS).take();
@@ -95,6 +99,7 @@ TEST(PlanGraph, SchemaReadsEachEnd)
     EXPECT_EQ(visit.end.reads.size(), 2U);
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlanGraph, OneArmStaysInOrder)
 {
     auto const order =
@@ -106,6 +111,7 @@ TEST(PlanGraph, OneArmStaysInOrder)
     EXPECT_TRUE(robotik::sequential(order));
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlanGraph, TwoArmsWorkTogether)
 {
     // left: 0 -> 2, right: 1 -> 3; the two chains are independent.
@@ -123,6 +129,7 @@ TEST(PlanGraph, TwoArmsWorkTogether)
     EXPECT_FALSE(robotik::sequential(order));
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlanGraph, SharedResourceKeepsTheOrder)
 {
     std::vector<robotik::StepFootprint> steps = prints(
@@ -138,6 +145,7 @@ TEST(PlanGraph, SharedResourceKeepsTheOrder)
     EXPECT_TRUE(robotik::orderSteps(steps)[1].start_after.empty());
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlanGraph, ImpliedPairsAreLeftOut)
 {
     // 0 -> 1 -> 2 with left; 0 -> 2 is implied, not listed.
@@ -149,6 +157,7 @@ TEST(PlanGraph, ImpliedPairsAreLeftOut)
     EXPECT_EQ(order[2].start_after, std::vector<robotik::PlanEvent>{ end(1) });
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlanGraph, HeldAllAlongTheVisit)
 {
     // carry [0, 10], visit [1, 3]: visit starts once carry started, and
@@ -163,6 +172,7 @@ TEST(PlanGraph, HeldAllAlongTheVisit)
     EXPECT_FALSE(robotik::sequential(order));
 }
 
+// -----------------------------------------------------------------------------
 TEST(PlanGraph, KairosGivesTheTimesOfATemporalPlan)
 {
     std::unique_ptr<robotik::PlanningEngine> engine =

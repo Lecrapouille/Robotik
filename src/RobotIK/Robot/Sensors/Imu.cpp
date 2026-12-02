@@ -17,6 +17,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// Rotation vector (axis * angle) of a unit quaternion.
 static Vector3 rotationVector(Quaternion p_q)
 {
@@ -34,6 +35,7 @@ static Vector3 rotationVector(Quaternion p_q)
     return axis * (angle / sine);
 }
 
+// -----------------------------------------------------------------------------
 Imu::Imu(std::string p_name, ImuDesc p_config)
     : Sensor(std::move(p_name), p_config.frequency),
       m_config(std::move(p_config))
@@ -41,6 +43,7 @@ Imu::Imu(std::string p_name, ImuDesc p_config)
     m_readings.setLatency(m_config.latency);
 }
 
+// -----------------------------------------------------------------------------
 void Imu::restart()
 {
     m_resolved = false;
@@ -49,6 +52,7 @@ void Imu::restart()
     m_readings.clear();
 }
 
+// -----------------------------------------------------------------------------
 void Imu::deliver(Seconds p_now)
 {
     if (!m_readings.advance(p_now))
@@ -61,6 +65,7 @@ void Imu::deliver(Seconds p_now)
     }
 }
 
+// -----------------------------------------------------------------------------
 bool Imu::sample(RobotRuntime const& p_robot, Seconds p_now)
 {
     if (!m_resolved)

@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 /// @file RobotIK.hpp
-/// One include for the whole public API of RobotIK.
+/// Includes the public RobotIK types that a C++ program uses most often.
 ///
 /// RobotIK has three layers; each one works without the ones above it
 /// (see doc/reference/glossary.md):

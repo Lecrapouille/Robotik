@@ -16,6 +16,7 @@
 
 #include <cmath>
 
+// -----------------------------------------------------------------------------
 /// Loads the painter scenario used by these tests.
 static robotik::Scenario painterScenario()
 {
@@ -24,12 +25,14 @@ static robotik::Scenario painterScenario()
         testAssets()).take();
 }
 
+// -----------------------------------------------------------------------------
 /// Distance between two poses.
 static double gap(robotik::Pose const& p_a, robotik::Pose const& p_b)
 {
     return robotik::norm(p_a.position - p_b.position);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Painter, StrokesAreDrawnInTheFrameOfTheEasel)
 {
     PainterLogic logic;
@@ -46,7 +49,7 @@ TEST(Painter, StrokesAreDrawnInTheFrameOfTheEasel)
                   simulation.cell().requirePose("canvas")),
               1e-6);
     EXPECT_EQ(
-        simulation.mission().requireQuery("(tool_is_attached brush robot.flange)"),
+        query(simulation, "(tool_is_attached brush robot.flange)"),
         1.0);
 
     // The red stroke paints 4 cm in front of the canvas face, in its upper
@@ -70,6 +73,7 @@ TEST(Painter, StrokesAreDrawnInTheFrameOfTheEasel)
                  std::invalid_argument);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Painter, CanvasRestsOnTheEasel)
 {
     PainterLogic logic;
@@ -83,13 +87,14 @@ TEST(Painter, CanvasRestsOnTheEasel)
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    EXPECT_LT(*simulation.mission().requireQuery("(pose_error easel)"), 2e-3);
-    EXPECT_LT(*simulation.mission().requireQuery("(pose_error canvas)"), 5e-3);
-    EXPECT_EQ(simulation.mission().requireQuery("(on canvas easel)"), 1.0);
-    EXPECT_EQ(simulation.mission().requireQuery("(touching easel canvas)"), 1.0);
-    EXPECT_EQ(simulation.mission().requireQuery("(collision_count robot)"), 0.0);
+    EXPECT_LT(*query(simulation, "(pose_error easel)"), 2e-3);
+    EXPECT_LT(*query(simulation, "(pose_error canvas)"), 5e-3);
+    EXPECT_EQ(query(simulation, "(on canvas easel)"), 1.0);
+    EXPECT_EQ(query(simulation, "(touching easel canvas)"), 1.0);
+    EXPECT_EQ(query(simulation, "(collision_count robot)"), 0.0);
 }
 
+// -----------------------------------------------------------------------------
 TEST(Painter, PortraitDipsAndMarks)
 {
     PainterLogic logic;

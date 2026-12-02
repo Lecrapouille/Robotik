@@ -23,12 +23,14 @@ class HelloWorldPlugin final: public robotik::ScenarioPlugin
 {
 public:
 
+    // -----------------------------------------------------------------------------
     /// The id must match plugin.id in plugin.yaml.
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.hello_world" };
     }
 
+    // -----------------------------------------------------------------------------
     /// Scenario id (as in plugin.yaml) -> the scenario logic it runs.
     HelloWorldPlugin()
         : ScenarioPlugin({ { "hello", robotik::logic<HelloLogic>() },
@@ -38,6 +40,7 @@ public:
     {
     }
 
+    // -----------------------------------------------------------------------------
     /// Before the simulation exists. The base creates and binds the scenario logic;
     /// then a key binding, a menu item and a panel.
     void setup(robotik::Host& p_host, std::string_view p_scenario) override
@@ -51,12 +54,14 @@ public:
                         [this](robotik::Canvas const& p_canvas) { draw(p_canvas); });
     }
 
+    // -----------------------------------------------------------------------------
     /// After each simulation step.
     void update(robotik::Host& /*p_host*/, robotik::Seconds /*p_dt*/) override
     {
         ++m_updates;
     }
 
+    // -----------------------------------------------------------------------------
     /// Only the events subscribed in setup arrive here.
     void onEvent(robotik::Host& /*p_host*/, RobotIKEvent const& p_event) override
     {
@@ -72,20 +77,18 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     /// Asks the scheduler to run the generic Home skill.
     void home()
     {
         ++m_homes;
         if (robotik::Simulation* simulation = m_host.simulation())
         {
-            robotik::SkillScheduler& skills = simulation->mission().skills();
-            if (robotik::SkillId const id = skills.find("Home"); id != robotik::NO_SKILL)
-            {
-                skills.request(id);
-            }
+            simulation->mission().skills().request("Home");
         }
     }
 
+    // -----------------------------------------------------------------------------
     /// Draws the counters of the plugin, and the reach error when it runs.
     void draw(robotik::Canvas const& p_canvas) const
     {
@@ -95,7 +98,7 @@ private:
                       " homes=" + std::to_string(m_homes));
         if (ReachLogic const* reach = logic<ReachLogic>())
         {
-            p_canvas.text("reach error " + std::to_string(reach->error()) + " m");
+            p_canvas.text("reach error " + std::to_string(reach->error().value()) + " m");
         }
     }
 

@@ -17,6 +17,7 @@ using robotik::scene::innerBounds;
 using robotik::scene::penetratesContainer;
 using robotik::scene::restsInside;
 
+// -----------------------------------------------------------------------------
 // Same layout as data/scenarios/pick_and_place.scenario.yaml.
 static Shape makeBox()
 {
@@ -29,6 +30,7 @@ static Shape makeBox()
     return box;
 }
 
+// -----------------------------------------------------------------------------
 /// A 4 cm cube used as the grasped prop.
 static Shape makeCube()
 {
@@ -45,6 +47,7 @@ static Vector3 const BOX_CENTER{ 0.40, -0.20, 0.04 };
 static Vector3 const PICK_CENTER{ 0.40, 0.20, 0.02 };
 static robotik::Length constexpr SLACK{ 0.05 };
 
+// -----------------------------------------------------------------------------
 TEST(ContainerBounds, CavityMatchesTheRenderedWalls)
 {
     std::optional<robotik::scene::ContainerInner> const inner =
@@ -57,6 +60,7 @@ TEST(ContainerBounds, CavityMatchesTheRenderedWalls)
     EXPECT_FALSE(innerBounds(makeCube(), PICK_CENTER));
 }
 
+// -----------------------------------------------------------------------------
 TEST(ContainerBounds, RestsInsideUsesRealExtentsAndTheRim)
 {
     Shape const box = makeBox();
@@ -85,6 +89,7 @@ TEST(ContainerBounds, RestsInsideUsesRealExtentsAndTheRim)
         restsInside(box, BOX_CENTER, { 0.43, -0.20, 0.005 + wide.z }, wide));
 }
 
+// -----------------------------------------------------------------------------
 TEST(ContainerBounds, DropStaysOnTheFootprint)
 {
     Shape const box = makeBox();
@@ -105,6 +110,7 @@ TEST(ContainerBounds, DropStaysOnTheFootprint)
         dropInto(makeCube(), PICK_CENTER, PICK_CENTER, HALF_Z, LIFT, SLACK));
 }
 
+// -----------------------------------------------------------------------------
 TEST(ContainerBounds, PenetrationIsAWallCrossingBelowTheRim)
 {
     Shape const box = makeBox();

@@ -11,6 +11,7 @@
 
 #include "RobotIK/Mission/StandaloneMission.hpp"
 
+// -----------------------------------------------------------------------------
 TEST(TruthPose, APropTurnedInTheWorldReportsItsRotation)
 {
     robotik::EntityDesc arm;
@@ -39,6 +40,7 @@ TEST(TruthPose, APropTurnedInTheWorldReportsItsRotation)
                 1e-5);
 }
 
+// -----------------------------------------------------------------------------
 TEST(TruthPose, ATruthBeliefIsTheBodyOfThisStep)
 {
     robotik::EntityDesc arm;

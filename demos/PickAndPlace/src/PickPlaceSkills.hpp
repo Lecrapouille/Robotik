@@ -55,9 +55,9 @@ private:
 };
 
 // ****************************************************************************
-/// Turns the suction on and waits until the vacuum holds something, then
-/// labels the cup with the object (@c VacuumGripper::setLabel): the vacuum
-/// cannot say what it holds, the program knows what it went to take.
+/// Start suction and wait until the cup reports that it holds something. Then
+/// save the intended object name with @c VacuumGripper::setLabel. The vacuum
+/// sensor detects a hold, but cannot identify the object.
 // ****************************************************************************
 class GraspSkill final: public Skill
 {

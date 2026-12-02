@@ -6,16 +6,14 @@
 // See LICENSING.md for details.
 
 /// @file StandaloneCell.hpp
-/// The shortest way to get robots and objects in one physics, without a job:
-/// one call, no world to create.
+/// Opens a robot work area and its simulated world in one call. Use it when the
+/// program controls the robots itself, without a Mission.
 ///
-/// A @ref robotik::RoboticCell lives in an ECS world (Compages) that the
-/// simulator shares with its rendering. A program that only wants the robots
-/// and the objects to move (its own control loop, a test of a gripper, a
-/// benchmark of the physics) should not have to know it:
-/// @ref robotik::StandaloneCell::open creates the world, builds the physics
-/// and keeps both with the cell. For a job (skills, a controller, beliefs),
-/// use @ref robotik::StandaloneMission, one layer above.
+/// @ref robotik::StandaloneCell::open creates a work area and its simulated
+/// world together. It builds the physics and keeps both alive for the caller.
+/// This suits a custom control loop, a gripper test or a physics benchmark. Use
+/// @ref robotik::StandaloneMission when the program also needs skills and
+/// decisions.
 ///
 /// @code
 /// // In a function that returns a robotik::Result

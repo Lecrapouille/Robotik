@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
-"""Build the asset pack of the MicroDuck plugin from microduck_rl.
+"""Create the MicroDuck robot files from microduck_rl.
 
-Called by the Makefile of the plugin once the clone is there:
+The plugin Makefile calls this after downloading the source:
 
     python3 prepare_assets.py <microduck_rl> <plugin dir>
 
-Writes the asset pack data/microduck/, and nothing else:
+Write only the data/microduck/ package:
+- microduck.urdf and its shapes, from robot_groundcontact.xml;
+- walk.yaml, which describes the learned controller inputs and settings;
+- walk.onnx and velstand.onnx, from the official controller files;
+- pack.yaml and the microduck_rl licenses.
 
-  - microduck.urdf and its meshes, from robot_groundcontact.xml (the open
-    chain of 14 servos the walking policy was trained against; the free
-    joint is dropped, RobotIK adds it);
-  - walk.yaml, the contract of that policy;
-  - walk.onnx, velstand.onnx from the official policy set;
-  - pack.yaml, and the licenses of microduck_rl.
-
-The worlds are written by hand in worlds/: the duck walks there.
-
-Only the Python standard library is used.
+The robot has the 14 joints used during training. Remove the free-base
+joint from the file because RobotIK adds it. Hand-written worlds in
+worlds/ provide the floor and room. Only the Python standard library is needed.
 """
 
 import math
@@ -57,7 +54,7 @@ def tokens(text: str) -> list[float]:
 
 
 def quat_to_matrix(w: float, x: float, y: float, z: float) -> list[list[float]]:
-    """Rotation matrix of a unit quaternion (w, x, y, z)."""
+    """Convert four rotation values (w, x, y, z), called a unit quaternion, to a rotation matrix."""
     return [
         [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w)],
         [2.0 * (x * y + z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z - x * w)],
@@ -66,11 +63,10 @@ def quat_to_matrix(w: float, x: float, y: float, z: float) -> list[list[float]]:
 
 
 def quat_to_rpy(quat: str) -> tuple[float, float, float]:
-    """MuJoCo quat (w x y z) as URDF rpy: R = Rz(yaw) Ry(pitch) Rx(roll).
-
-    The asin formula locks when pitch is ±90° (several leg and foot meshes).
-    The matrix form still picks one rpy that rebuilds the same rotation.
-    """
+    """Convert a MuJoCo rotation (w, x, y, z) to robot-model roll, pitch and yaw.
+    Use R = Rz(yaw) Ry(pitch) Rx(roll). At pitch = +/-90 degrees, several angle
+    sets describe the same rotation. The matrix calculation chooses one that
+    recreates it, including for the leg and foot models."""
     w, x, y, z = tokens(quat)
     norm = math.sqrt(w * w + x * x + y * y + z * z)
     if norm == 0.0:
@@ -121,7 +117,7 @@ def actuator_class(root: ET.Element) -> str:
 
 
 def copy_mesh(source: Path, meshes: Path, file_name: str) -> str:
-    """Copy one STL once. Returns the URDF path relative to the URDF."""
+    """Copy one STL shape file if it has not already been copied. Return its path relative to the robot model file."""
     origin = source / file_name
     if not origin.is_file():
         sys.exit(f"missing mesh {origin}")
@@ -218,7 +214,7 @@ def convert_body(robot: ET.Element, body: ET.Element, parent: str | None,
 
 
 def stand_pose(scene: ET.Element) -> tuple[list[float], list[float]]:
-    """Trunk position (m) and the 14 joint angles of the STAND keyframe."""
+    """Read the body position in metres and the 14 joint angles from the saved STAND posture."""
     for key in scene.iter("key"):
         if key.get("name") == "STAND":
             qpos = tokens(key.get("qpos") or "")

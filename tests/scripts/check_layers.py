@@ -5,41 +5,28 @@
 # This file is part of RobotIK. It is available under the GNU GPL v3 or,
 # for users who cannot use the GPL, under a commercial license.
 # See LICENSING.md for details.
-r"""Check the layers of RobotIK with the compiler: a layer only sees the
-layers it depends on (LAYERS below).
+"""Use the compiler to check which library layers each file can access.
 
-                                       Package
-                                          |
-                                      Mission
-                                       /    \
-                                    Cell    Autonomy
-                                       \    /
-    Common  <  Hal  <  Backends  <  Robot
+The allowed dependencies are listed in LAYERS below:
+Common < Hal < Backends < Robot; Cell and Autonomy use Robot independently;
+Mission combines Cell and Autonomy; Package adds files and plugins.
 
-Common holds the shared helpers; Hal the interfaces a backend implements
-(RobotBackend, RobotIo, PhysicsWorld, Clock); Backends the engines and the
-drivers (MuJoCo), which never see a robot class; Robot one robot (joints,
-sensors, kinematics); Cell several robots and objects in one physics (the
-ground truth); Autonomy what decides (skills, scheduler, beliefs, plans);
-Mission robots doing a job (the cell and its autonomy together); Package the
-files on disk (YAML scenarios, asset packs, plugins). Each layer works
-without the ones above it, so an application can stop at the layer it
-needs.
+Common contains shared helpers. Hal defines the interfaces for motor drivers
+and physics engines. Backends implements those interfaces. Robot runs one
+robot. Cell runs robots and objects in shared physics. Autonomy makes
+decisions from estimates. Mission runs a job. Package reads files and plugins.
+Each layer works without the layers above it.
 
-How: every header and source of a layer is compiled alone (-fsyntax-only)
-with an include path where only the allowed layers exist. An include of a
-layer above is then "file not found", reported by the compiler, whatever
-the way the line is written. A header that does not compile alone (it
-forgets an include) is found the same way.
+Compile each source and header separately with -fsyntax-only. Expose only
+its allowed include folders. An include from a forbidden layer then gives
+a compiler error. This also finds headers with missing includes of their own.
 
-Cell and Autonomy do not see each other: the decisions cannot call the
-ground truth (RoboticCell::requirePose, RoboticCell::requireQuery). Autonomy
-does not see Backends either, and it is compiled without
-Robot/RobotRuntime.hpp, so a skill cannot cast its Robot to the runtime and
-reach the simulator (ECS world, backend, writable kinematics): without the
-definition of the class there is nothing to call.
+Cell and Autonomy cannot include each other. Autonomy also cannot include
+Backends or Robot/RobotRuntime.hpp. A skill therefore cannot read actual
+simulated positions, call the physics engine or change measurements.
+It can use only its robot API and estimates.
 
-Usage: check_layers.py [repository root]. Exit code 1 when a rule is broken.
+Usage: check_layers.py [repository root]. Exit with code 1 for a broken rule.
 """
 import os
 import pathlib
@@ -68,8 +55,7 @@ HIDDEN = {
 
 
 def compile_flags(root):
-    """Flags of the core build (-std, -D, include paths), from a dry run of
-    make, so that the check follows the versions of the third parties."""
+    """Read compiler options from make without building. This includes the language version, definitions and include paths for the current dependencies."""
     dry = subprocess.run(["make", "-n", "-B", "robotik-core"], cwd=root,
                          capture_output=True, text=True)
     lines = dry.stdout.splitlines()
@@ -95,7 +81,7 @@ def compile_flags(root):
 
 
 def part_of(rel):
-    """The key of HIDDEN that holds the file, the layer otherwise."""
+    """Return the matching HIDDEN group for a file, or its layer when no group matches."""
     for part in HIDDEN:
         if rel.startswith(part + "/"):
             return part
@@ -103,8 +89,7 @@ def part_of(rel):
 
 
 def stage(root, build, layer, part):
-    """Builds the include folders of one layer: links to the allowed
-    layers, without the hidden files. Returns the folders for -I."""
+    """Create include folders that expose only allowed layers and hide restricted files. Return the folders to pass to the compiler."""
     allowed = LAYERS[layer]
     hidden = set(HIDDEN.get(part, []))
     folders = []

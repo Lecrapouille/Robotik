@@ -6,7 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Detector.hpp
-/// Perception stages and the pipeline chaining them.
+/// Passes a camera image through a sequence of steps that find objects or
+/// people.
 ///
 /// RobotIK knows what a @ref robotik::Detector is, not which algorithms exist:
 /// color blobs, AprilTag, YOLO or OpenCV detectors live in applications and

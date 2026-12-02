@@ -6,9 +6,9 @@
 // See LICENSING.md for details.
 
 /// @file PhysicsWorld.hpp
-/// The simulated world around the robots: cast a ray, read a contact, the
-/// pose of a free body or the force on a link, hold or move a body. It
-/// exists in simulation only.
+/// Reads and changes the simulated world. It can find an obstacle, read a
+/// contact or move an object. These operations are available only in
+/// simulation.
 ///
 /// A @ref robotik::RobotBackend moves one robot and reads its joints: that
 /// is the same in simulation and on hardware. Measuring the world is not:
@@ -60,10 +60,9 @@ struct Contact
 /// What a simulator knows of the world, and the few changes a scenario may
 /// make to it (see the file comment).
 ///
-/// Who uses it: the simulated sensors (a range scanner casts rays, a
-/// force/torque sensor reads the wrench of its link), the truth of the
-/// @ref RoboticCell (body poses, contacts) and the grasp models (a weld
-/// holds a box). Skills never see it.
+/// Simulated sensors use this interface to find obstacles or measure forces.
+/// @ref RoboticCell uses it to read body positions and contacts. Grasp models
+/// use it to hold simulated objects with a weld. Skills cannot access it.
 ///
 /// @code
 /// if (robotik::PhysicsWorld const* physics = runtime.getPhysics())

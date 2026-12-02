@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file Clock.hpp
-/// The one time of a mission: simulated, or read on the wall for a real
-/// robot.
+/// Gives every part of a mission the same time. It follows the simulation or a
+/// clock on the real robot.
 ///
 /// The decisions of a mission (behavior trees, plans, skills, the story)
 /// must all read the same time, or a timeout of a tree and the age of a
@@ -35,9 +35,9 @@ namespace robotik
 // ****************************************************************************
 /// The time every part of a mission reads.
 ///
-/// Why: one clock for all the robots and all the decisions, so that a run
-/// in simulation is the same on a slow and on a fast computer, and so that a
-/// hardware run measures time in one place.
+/// All robots and decisions share one clock. Simulation time therefore behaves
+/// the same on slow and fast computers. A hardware run also reads its time from
+/// one place.
 ///
 /// @code
 /// robotik::SimulatedClock clock;
@@ -61,9 +61,9 @@ public:
 // ****************************************************************************
 /// Simulated time: it moves only when the mission steps.
 ///
-/// The physics may give its own time (a step of MuJoCo covers the asked
-/// @c dt in sub-steps): @ref set follows it exactly, so the clock and the
-/// physics never drift apart.
+/// MuJoCo may divide the requested @c dt into smaller steps. @ref set copies
+/// its resulting time exactly, so the mission clock stays aligned with the
+/// physics.
 ///
 /// @code
 /// robotik::SimulatedClock clock;
@@ -112,7 +112,7 @@ private:
 };
 
 // ****************************************************************************
-/// Wall time: the monotonic clock of the host, for a real robot.
+/// Real elapsed time from the computer clock. This clock never moves backwards.
 ///
 /// It never jumps when the date of the computer changes
 /// (@c std::chrono::steady_clock).

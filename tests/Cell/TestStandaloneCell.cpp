@@ -16,6 +16,7 @@
 
 using namespace robotik::literals;
 
+// -----------------------------------------------------------------------------
 /// The 6-axis arm and a free cube 1 m above the floor, rigid physics.
 static robotik::CellDesc armAndCube()
 {
@@ -68,11 +69,14 @@ class InstantDriver final: public robotik::RobotBackend
 {
 public:
 
+    // -----------------------------------------------------------------------------
     void attach(robotik::RobotIo&) override
     {
         ++attached;
     }
+    // -----------------------------------------------------------------------------
     void reset(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
     void step(robotik::RobotIo& p_robot, robotik::Seconds) override
     {
         for (robotik::JointId id = 0; id < p_robot.countJoints(); ++id)

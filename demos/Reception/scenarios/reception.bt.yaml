@@ -1,12 +1,10 @@
-# The reception robot. Two things at once, as a person does: the eyes
-# follow the person attended to, and the voice greets and answers.
-#
-# The voice side is a list of reactive behaviors, the first is the most
-# urgent: a ReactiveSelector tries them in order at each tick. Each one is a
-# Sequence that tests its condition once, at its start, then plays to its
-# end; a behavior above it that becomes true stops it (its skill is
-# cancelled). The conditions read the beliefs of the robot only
-# (doc/concepts/04-skills-and-behavior-trees.md, "Reactive behaviors").
+# The reception robot looks and speaks at the same time. Its eyes follow the
+# selected person. Its voice greets and answers. The ReactiveSelector checks
+# the voice behaviors in priority order at each update. Each Sequence checks
+# its start condition once and then finishes its actions. A higher-priority
+# behavior can interrupt it and cancel its skill. Conditions read only the
+# robot estimates. See doc/concepts/04-skills-and-behavior-trees.md, "Reactive
+# behaviors".
 BehaviorTree:
   Parallel:
     name: Reception

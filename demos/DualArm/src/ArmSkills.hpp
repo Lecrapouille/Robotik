@@ -9,7 +9,7 @@
 /// Skills of one arm with a vacuum cup, in a cell of several robots.
 ///
 /// The beliefs are shared by the robots, in the world frame; each skill
-/// brings them into the base frame of its own robot (@ref inBase).
+/// brings them into the base frame of its own robot (@c robotik::toBase).
 #pragma once
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
@@ -26,22 +26,11 @@ namespace dual_arm
 {
 
 // ----------------------------------------------------------------------------
-/// A point of the beliefs in the base frame of the robot of
-/// @p_context: beliefs are in the world frame when the robots share them.
-// ----------------------------------------------------------------------------
-[[nodiscard]] robotik::Vector3 inBase(robotik::RobotContext const& p_context,
-                                      robotik::Vector3 const& p_belief);
-
-// ----------------------------------------------------------------------------
-/// Tool pointing down above the point @p_at of the base, turned so
-/// that the last joint stays near 0 (far from its limits): a cup or a
-/// pointer does not care about its turn around its axis.
+/// Place the tool above @p_at in the robot base coordinates, pointing down.
+/// Keep the last joint near zero, away from its limits. Turning a suction cup
+/// or pointer about its own axis does not change its use.
 // ----------------------------------------------------------------------------
 [[nodiscard]] robotik::Quaternion pointingDown(robotik::Vector3 const& p_at);
-
-/// Robot @p_id of the cell of @p_context, or null.
-[[nodiscard]] robotik::Robot const*
-teammate(robotik::RobotContext const& p_context, std::string_view p_id);
 
 /// First vacuum cup of @p_robot, or null.
 [[nodiscard]] robotik::VacuumGripper* cupOf(robotik::Robot& p_robot);

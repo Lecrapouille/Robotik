@@ -11,6 +11,7 @@
 
 #include <chrono>
 
+// -----------------------------------------------------------------------------
 // The timed nodes of a tree read the clock given to the tree: in a
 // simulation, the simulated time, whatever the wall clock does.
 TEST(TreeClock, WaitFollowsTheSimulatedTime)
@@ -41,6 +42,7 @@ TEST(TreeClock, WaitFollowsTheSimulatedTime)
     EXPECT_EQ(tree->tick(), bt::Status::SUCCESS);
 }
 
+// -----------------------------------------------------------------------------
 TEST(TreeClock, TimeoutDoesNotExpireWhileTheSimulationIsPaused)
 {
     double simulated = 1.0;

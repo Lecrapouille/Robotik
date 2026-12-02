@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file RangeScanner.hpp
-/// A planar lidar: it sends beams in a fan and measures the distance to the
-/// first obstacle on each one.
+/// Measures distances to obstacles around the robot with a set of light beams.
+/// This sensor is called a lidar.
 ///
 /// Mobile robots use it to see walls and obstacles around them.
 ///

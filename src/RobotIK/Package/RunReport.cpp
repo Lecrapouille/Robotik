@@ -20,6 +20,7 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
 /// Escapes a string as a JSON string.
 static std::string quoted(std::string_view p_text)
 {
@@ -57,6 +58,7 @@ static std::string quoted(std::string_view p_text)
     return result + "\"";
 }
 
+// -----------------------------------------------------------------------------
 /// Prints a finite number, or null when it is not.
 static std::string number(double p_value)
 {
@@ -69,6 +71,7 @@ static std::string number(double p_value)
     return stream.str();
 }
 
+// -----------------------------------------------------------------------------
 RunRecord captureRun(Simulation const& p_simulation,
                      std::string p_case,
                      std::vector<std::string> const& p_metrics)
@@ -80,8 +83,8 @@ RunRecord captureRun(Simulation const& p_simulation,
     record.outcome = toString(p_simulation.outcome());
     record.time = p_simulation.time();
     record.passed = p_simulation.passed();
-    record.oracle = p_simulation.mission().oracle();
-    record.perception = p_simulation.mission().perceptionSummary();
+    record.oracle = robotik::hasOracle(p_simulation.mission());
+    record.perception = robotik::perceptionSummary(p_simulation.mission());
     record.localization =
         toString(p_simulation.scenario().mission.localization);
     PhysicsSpec const& physics = p_simulation.scenario().cell.physics;
@@ -128,6 +131,7 @@ RunRecord captureRun(Simulation const& p_simulation,
     return record;
 }
 
+// -----------------------------------------------------------------------------
 bool passed(RunReport const& p_report)
 {
     return !p_report.runs.empty() &&
@@ -136,6 +140,7 @@ bool passed(RunReport const& p_report)
                                { return p_run.passed; });
 }
 
+// -----------------------------------------------------------------------------
 void writeText(RunReport const& p_report, std::ostream& p_out)
 {
     std::size_t passed_runs = 0;
@@ -197,6 +202,7 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
           << p_report.runs.size() << " runs passed\n";
 }
 
+// -----------------------------------------------------------------------------
 void writeJson(RunReport const& p_report, std::ostream& p_out)
 {
     p_out << "{\n  \"experiment\": " << quoted(p_report.experiment)

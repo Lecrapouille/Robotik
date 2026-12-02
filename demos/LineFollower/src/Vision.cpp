@@ -27,6 +27,7 @@
 #define TAG_HAMMING_BITS 1
 #define TAG_MAX_DISTANCE_M 1.5
 
+// -----------------------------------------------------------------------------
 // Wraps the RGB8 image without copying it.
 static cv::Mat wrap(robotik::Image const& p_image)
 {
@@ -37,6 +38,7 @@ static cv::Mat wrap(robotik::Image const& p_image)
                    p_image.getStride());
 }
 
+// -----------------------------------------------------------------------------
 AprilTagDetector::AprilTagDetector(robotik::Length p_tag_size)
     : m_tag_size(p_tag_size),
       m_family(tag36h11_create()),
@@ -47,12 +49,14 @@ AprilTagDetector::AprilTagDetector(robotik::Length p_tag_size)
     m_detector->nthreads = 1;
 }
 
+// -----------------------------------------------------------------------------
 AprilTagDetector::~AprilTagDetector()
 {
     apriltag_detector_destroy(m_detector);
     tag36h11_destroy(m_family);
 }
 
+// -----------------------------------------------------------------------------
 void AprilTagDetector::detect(robotik::CameraFrame const& p_frame,
                               robotik::Detections& p_detections)
 {
@@ -129,6 +133,7 @@ void AprilTagDetector::detect(robotik::CameraFrame const& p_frame,
     apriltag_detections_destroy(found);
 }
 
+// -----------------------------------------------------------------------------
 void LineDetector::detect(robotik::CameraFrame const& p_frame,
                           robotik::Detections& p_detections)
 {
