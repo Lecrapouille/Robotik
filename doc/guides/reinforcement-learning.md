@@ -122,5 +122,5 @@ Today `SimulationEnvironment` drives one robot. Several agents in one shared wor
 
 ### 🚧 Still to do
 
-- A stable bridge to a Python process (C API over the pool, or bindings).
+- A stable bridge to a Python process (C API over the pool, or bindings), in a repository of its own.
 - Several agents in one environment.

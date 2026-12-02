@@ -19,6 +19,7 @@
 namespace robotik
 {
 
+// ----------------------------------------------------------------------------
 std::vector<ConditionQuery> storyQueries(StorySpec const& p_spec,
                                          CellDesc const& p_desc,
                                          std::function<Story const*()> p_story,
@@ -67,32 +68,32 @@ std::vector<ConditionQuery> storyQueries(StorySpec const& p_spec,
     };
     queries.push_back(
         eventQuery("event_started",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   { return boolean(p_story.requireStarts(p_id) > 0U); }));
+                   [boolean](Story const& p_played, std::string const& p_id)
+                   { return boolean(p_played.requireStarts(p_id) > 0U); }));
     queries.push_back(
         eventQuery("event_running",
-                   [boolean](Story const& p_story, std::string const& p_id)
+                   [boolean](Story const& p_played, std::string const& p_id)
                    {
-                       EventPhase const phase = p_story.requirePhase(p_id);
+                       EventPhase const phase = p_played.requirePhase(p_id);
                        return boolean(phase == EventPhase::Running ||
                                       phase == EventPhase::Delaying);
                    }));
     queries.push_back(
         eventQuery("event_done",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   { return boolean(p_story.requireCompletions(p_id) > 0U); }));
+                   [boolean](Story const& p_played, std::string const& p_id)
+                   { return boolean(p_played.requireCompletions(p_id) > 0U); }));
     queries.push_back(
         eventQuery("event_failed",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   { return boolean(p_story.requireFailures(p_id) > 0U); }));
+                   [boolean](Story const& p_played, std::string const& p_id)
+                   { return boolean(p_played.requireFailures(p_id) > 0U); }));
     queries.push_back(
         eventQuery("event_cancelled",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   { return boolean(p_story.requireCancellations(p_id) > 0U); }));
+                   [boolean](Story const& p_played, std::string const& p_id)
+                   { return boolean(p_played.requireCancellations(p_id) > 0U); }));
     queries.push_back(eventQuery(
         "event_count",
-        [](Story const& p_story, std::string const& p_id)
-        { return static_cast<double>(p_story.requireCompletions(p_id)); }));
+        [](Story const& p_played, std::string const& p_id)
+        { return static_cast<double>(p_played.requireCompletions(p_id)); }));
     queries.push_back(
         { "story_var",
           1U,
@@ -135,16 +136,16 @@ std::vector<ConditionQuery> storyQueries(StorySpec const& p_spec,
     };
     queries.push_back(
         actorQuery("speaking",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   { return boolean(p_story.requireSpeaking(p_id)); }));
+                   [boolean](Story const& p_played, std::string const& p_id)
+                   { return boolean(p_played.requireSpeaking(p_id)); }));
     queries.push_back(
         actorQuery("shown",
-                   [boolean](Story const& p_story, std::string const& p_id)
-                   { return boolean(p_story.requireShown(p_id)); }));
+                   [boolean](Story const& p_played, std::string const& p_id)
+                   { return boolean(p_played.requireShown(p_id)); }));
     queries.push_back(
         actorQuery("actor_speed",
-                   [](Story const& p_story, std::string const& p_id)
-                   { return p_story.requireSpeed(p_id); }));
+                   [](Story const& p_played, std::string const& p_id)
+                   { return p_played.requireSpeed(p_id); }));
     queries.push_back(
         { "expression",
           2U,

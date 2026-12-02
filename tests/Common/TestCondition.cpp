@@ -108,6 +108,30 @@ TEST(Condition, RefusesWhatItCannotMeasure)
     EXPECT_NE(error("time < 30").find("one expression only"), std::string::npos);
 }
 
+TEST(Condition, OtherQueryAnswersWhatNoQueryNames)
+{
+    int calls = 0;
+    robotik::ConditionVocabulary words = vocabulary(calls);
+    std::vector<std::string> asked;
+    words.other_query = [&](std::string const& p_name, std::vector<std::string> const& p_args)
+    {
+        asked.push_back(p_name + (p_args.empty() ? "" : " " + p_args.front()));
+        return std::optional<double>(p_name == "skill_succeeded" ? 1.0 : 0.0);
+    };
+    robotik::Condition const c =
+        robotik::compileCondition("(and (inside cube box) (skill_succeeded CheckIn))", words).take();
+    EXPECT_TRUE(robotik::evaluate(c, metrics(1.0, 0.0)).holds);
+    // At compile time to check the arguments, then at evaluation.
+    ASSERT_GE(asked.size(), 2U);
+    for (std::string const& query : asked)
+    {
+        EXPECT_EQ(query, "skill_succeeded CheckIn");
+    }
+    // A known query and a wrong value are still checked.
+    EXPECT_FALSE(robotik::compileCondition("(inside cube)", words));
+    EXPECT_FALSE(robotik::compileCondition("(< tme 30)", words));
+}
+
 TEST(Condition, MissingMetricIsUnknownNotZero)
 {
     int calls = 0;

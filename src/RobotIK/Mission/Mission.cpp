@@ -47,26 +47,43 @@ class MissionStoryWorld final: public StoryWorld
 {
 public:
 
+    // ------------------------------------------------------------------------
+    /// A view on the mission for one call of the story; cheap to build.
+    /// @param p_mission The mission: its clock, its metrics, its cell.
+    /// @param p_view What draws the actors, or null (headless).
+    // ------------------------------------------------------------------------
     MissionStoryWorld(Mission& p_mission, SceneView* p_view)
         : m_mission(p_mission), m_view(p_view)
     {
     }
 
+    // ------------------------------------------------------------------------
+    /// @return The clock of the mission.
+    // ------------------------------------------------------------------------
     [[nodiscard]] Seconds getTime() const override
     {
         return m_mission.time();
     }
 
+    // ------------------------------------------------------------------------
+    /// @return The metrics of the mission, plugin metrics included.
+    // ------------------------------------------------------------------------
     [[nodiscard]] Metrics getMetrics() const override
     {
         return m_mission.metrics();
     }
 
+    // ------------------------------------------------------------------------
+    /// @return The true pose of an entity or a frame of the cell.
+    // ------------------------------------------------------------------------
     [[nodiscard]] Pose requirePose(std::string_view p_id) const override
     {
         return m_mission.cell().requirePose(p_id);
     }
 
+    // ------------------------------------------------------------------------
+    /// Moves the entity of the actor in the cell.
+    // ------------------------------------------------------------------------
     void placeActor(std::string_view p_id, Vector3 const& p_at, Radians p_heading) override
     {
         // The actors hang from the Z-up frame of the world: their local pose
@@ -80,6 +97,9 @@ public:
                                                      compages::Vector3f(0.0F, 0.0F, 1.0F)));
     }
 
+    // ------------------------------------------------------------------------
+    /// Plays the clip in the view, if any.
+    // ------------------------------------------------------------------------
     void animateActor(std::string_view p_id,
                       std::string const& p_clip,
                       Seconds p_fade,
@@ -93,6 +113,9 @@ public:
         }
     }
 
+    // ------------------------------------------------------------------------
+    /// Shows the sentence in the view, if any.
+    // ------------------------------------------------------------------------
     void showSpeech(std::string_view p_id, std::string const& p_text, Length p_above) override
     {
         if (m_view != nullptr)
@@ -101,6 +124,9 @@ public:
         }
     }
 
+    // ------------------------------------------------------------------------
+    /// Shows the face expression in the view, if any.
+    // ------------------------------------------------------------------------
     void setExpression(std::string_view p_id, std::string const& p_name, double p_weight) override
     {
         if (m_view != nullptr)
@@ -109,6 +135,9 @@ public:
         }
     }
 
+    // ------------------------------------------------------------------------
+    /// Shows or hides the actor in the view, if any.
+    // ------------------------------------------------------------------------
     void setShown(std::string_view p_id, bool p_shown) override
     {
         if (m_view != nullptr)
@@ -119,7 +148,9 @@ public:
 
 private:
 
+    /// The mission whose story plays.
     Mission& m_mission;
+    /// What draws the actors, or null.
     SceneView* m_view;
 };
 

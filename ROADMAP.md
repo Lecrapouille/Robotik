@@ -721,6 +721,10 @@ order (21.3 with task 19, 21.4 after task 19).
 
 ## 🔭 Later
 
+- Python, in other repositories (decision of 2026-12-02): a client of the
+  story player (JSON lines, doc/reference/story-player.md is the contract)
+  and a wrapper of RobotIK (bindings, RL pool:
+  doc/guides/reinforcement-learning.md). This repository keeps the C++.
 - LLM integration: skills described with their parameters and results, one
   command queue read by the simulation thread, a receptionist demo (goal,
   direct skill, cancel, "why can you not move?").

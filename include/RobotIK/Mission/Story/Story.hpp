@@ -12,11 +12,10 @@
 /// The @ref Mission owns one and steps it with the world, before the
 /// scenario logic; another program plays one on its own @ref StoryWorld
 /// (a bridge to another simulator). The actors are part of what the world
-/// does by itself,
-/// like the @c simulate side of a scenario logic. No skill commands an
-/// actor, and an actor never commands a robot. Conditions read the state
-/// of the story with the queries @c (event_done e), @c (said who id),
-/// @c (story_var name)... (doc/reference/story-file.md).
+/// does by itself, like the @c simulate side of a scenario logic. No skill
+/// commands an actor, and an actor never commands a robot. Conditions read
+/// the state of the story with the queries @c (event_done e),
+/// @c (said who id), @c (story_var name)... (doc/reference/story-file.md).
 ///
 /// @par Contract
 /// - Promises: the same seed gives the same story, step for step; it runs
