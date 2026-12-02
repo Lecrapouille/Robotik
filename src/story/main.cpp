@@ -448,7 +448,7 @@ private:
         vocabulary.queries = robotik::storyQueries(
             m_scenario.mission.story,
             m_scenario.cell,
-            [this] { return static_cast<robotik::Story const*>(m_story.get()); },
+            [this]() noexcept { return static_cast<robotik::Story const*>(m_story.get()); },
             [this](std::string_view p_id) { return m_world.requirePose(p_id); });
         vocabulary.other_query =
             [this](std::string const& p_name, std::vector<std::string> const& p_args)
