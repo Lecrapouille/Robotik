@@ -11,7 +11,7 @@ You need tutorials [4 to 6](04-your-first-plugin.md): a scenario logic, skills a
 ## ▶ 1. Run the pick and place
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place.scenario.yaml --trace
 ```
 
 ```text
@@ -160,7 +160,7 @@ You found the limit of the skills without a detector: between 1 and 3 cm of erro
 Start the simulator on the scenario, in the **Autonomy** workspace:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Simulator build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place.scenario.yaml --workspace autonomy
+./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place.scenario.yaml --workspace autonomy
 ```
 
 Press **Play**. Here the camera makes images, so the beliefs come from the detector (`sensed`). At 2.5 s:

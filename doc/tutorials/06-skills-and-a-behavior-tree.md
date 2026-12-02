@@ -19,7 +19,7 @@ In this tutorial, a tree runs three skills: `Home`, then `Wave`, then `Home` aga
 Run the scenario `skills` with the option `--trace`. This option writes one line each time a skill ends:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/skills.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/skills.scenario.yaml --trace
 ```
 
 ```text

@@ -16,7 +16,7 @@ Two words of robotics are necessary here. If they are new to you, read [The body
 Run the scenario `wave`. The base joint of the arm swings left and right for six seconds:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/wave.scenario.yaml
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/wave.scenario.yaml
 ```
 
 ```text
@@ -99,7 +99,7 @@ The joint turns 0.198 rad, and not exactly 0.2: the motor is always a little lat
 To put the tool on a point, you do not know the angle of each joint. Inverse kinematics (IK) computes them from the pose that you want. Run the scenario `reach`. The tool moves 3 cm forward:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/reach.scenario.yaml
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/reach.scenario.yaml
 ```
 
 ```text

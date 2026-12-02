@@ -8,7 +8,7 @@
 
 ```bash
 make robotik_microduck  # fetches its repositories and ONNX Runtime, prepares its data once
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/MicroDuck/scenarios/tour.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/MicroDuck/scenarios/tour.scenario.yaml --trace
 ```
 
 | Scenario | What happens |

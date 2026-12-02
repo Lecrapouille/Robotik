@@ -16,7 +16,7 @@ The body is the ×100 model (`drosophila_x100.urdf`, about 28 cm). Flight is pla
 ./build/linux-gcc-debug/bin/RobotIK-Fly --brain reflex
 ./build/linux-gcc-debug/bin/RobotIK-Fly --view
 ./build/linux-gcc-debug/bin/RobotIK-Fly --headless --envs 8 --episodes 8 --seed 123456
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/FlyBrain/scenarios/fly_obstacle_avoidance.scenario.yaml
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/FlyBrain/scenarios/fly_obstacle_avoidance.scenario.yaml
 ```
 
 In the simulator, the **Fly brain** panel shows the state and chooses the brain: the small circuit, or the FlyWire connectome (loaded in the background, a few seconds). The **Cameras** panel shows both eyes.

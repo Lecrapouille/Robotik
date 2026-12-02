@@ -6,9 +6,9 @@
 # Headless robot runtime (Pinocchio + MuJoCo + Compages). Paths are
 # relative to this directory.
 
-TARGETS += RobotIK-Headless
-RobotIK-Headless.DESCRIPTION := Headless robot runtime (Pinocchio + MuJoCo + Compages)
-RobotIK-Headless.SOURCES := main.cpp
-RobotIK-Headless.INCLUDES := .
-RobotIK-Headless.DEPENDS := robotik-core
-RobotIK-Headless.LIBS := -ldl
+TARGETS += robotik-run
+robotik-run.DESCRIPTION := Headless robot runtime (Pinocchio + MuJoCo + Compages)
+robotik-run.SOURCES := main.cpp
+robotik-run.INCLUDES := .
+robotik-run.DEPENDS := robotik-core
+robotik-run.LIBS := -ldl

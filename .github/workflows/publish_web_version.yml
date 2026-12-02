@@ -37,18 +37,20 @@ jobs:
         uses: ./.makefile/.github/actions/setup
         with:
           emscripten: true
-      - name: Compile RobotIK-Simulator
+      - name: Compile robotik-sim
         id: build
         run: |
-          emmake make RobotIK-Simulator
+          emmake make robotik-sim
           emmake make -s ci-info >> "$GITHUB_OUTPUT"
-      # The old address (RobotIK-Simulator.html) keeps working; index.html
-      # opens the simulator at the root of the site too.
+      # The old address (RobotIK-Simulator.html, the name before robotik-sim)
+      # keeps working; index.html opens the simulator at the root of the
+      # site too.
       - name: Gather the page
         run: |
           mkdir -p site
-          cp ${{ steps.build.outputs.build }}/bin/RobotIK-Simulator.* site/
-          cp site/RobotIK-Simulator.html site/index.html
+          cp ${{ steps.build.outputs.build }}/bin/robotik-sim.* site/
+          cp site/robotik-sim.html site/index.html
+          cp site/robotik-sim.html site/RobotIK-Simulator.html
           touch site/.nojekyll
           ls -la site
       - name: Keep the page for GitHub Pages
@@ -100,10 +102,10 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends cmake
           chown "$HOST_UID:$HOST_GID" /opt/emscripten-exa/cache
-          exec python3 -c 'import os; os.environ["HOME"]="/tmp"; os.setgid(int(os.environ["HOST_GID"])); os.setuid(int(os.environ["HOST_UID"])); os.execvp("bash", ["bash", "-c", "make RobotIK-Simulator"])'
+          exec python3 -c 'import os; os.environ["HOME"]="/tmp"; os.setgid(int(os.environ["HOST_GID"])); os.setuid(int(os.environ["HOST_UID"])); os.execvp("bash", ["bash", "-c", "make robotik-sim"])'
           EOF
       - name: Keep the ExaequOS build
         uses: actions/upload-artifact@v4
         with:
-          name: RobotIK-Simulator-exaequos
-          path: build/exaequos-release/bin/RobotIK-Simulator.*
+          name: robotik-sim-exaequos
+          path: build/exaequos-release/bin/robotik-sim.*

@@ -20,7 +20,7 @@ And it is:
 - **observable**: in the simulator, or with `--trace` and reports;
 - **testable**: explicit success criteria.
 
-When a demo is stable, it runs both ways — `RobotIK-Simulator x.scenario.yaml` and `RobotIK-Headless x.scenario.yaml` — and it becomes a regression test.
+When a demo is stable, it runs both ways — `robotik-sim x.scenario.yaml` and `robotik-run x.scenario.yaml` — and it becomes a regression test.
 
 ## 💡 Ideas for new demos
 

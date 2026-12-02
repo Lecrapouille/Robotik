@@ -10,7 +10,7 @@ Files:
 - [The scenario file](scenario-file.md): controller, perception, physics, the end of a run, assertions and conditions, trajectories, the same from C++.
 - [The experiment file](experiment-file.md): cases, overrides, seeds.
 - [The story of a scenario](story-file.md): what the actors (people, vehicles) do: events, actions, the queries of the story.
-- [The story player](story-player.md): `RobotIK-Story`, which plays a story for another simulator, and its JSON messages.
+- [The story player](story-player.md): `robotik-story`, which plays a story for another simulator, and its JSON messages.
 - [Plugins](plugin.md): the plugin class, its lifecycle, `plugin.yaml`, where the hosts look for plugins, the rules of a good plugin.
 - [The PDDL planner: reference](pddl-planner.md): the `controller.planner` keys, the planner metrics, the C++ calls, debugging.
 

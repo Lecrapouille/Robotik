@@ -31,9 +31,9 @@ ROBOTIK_BUILT_PLUGINS = $(filter-out $(SKIPPED_TARGETS),$(ROBOTIK_PLUGIN_TARGETS
 # $(1): target, $(2): name of the plugin. Read in the file of the plugin.
 #
 # The web page (Emscripten) cannot open a shared library: there the module
-# is object files linked into RobotIK-Simulator (LINK_INTO), and
+# is object files linked into robotik-sim (LINK_INTO), and
 # ROBOTIK_EXPORT_PLUGIN registers it under the name of its library
-# (BuiltinPlugins.hpp). Its stage is preloaded in the page (simulator.mk).
+# (BuiltinPlugins.hpp). Its stage is preloaded in the page (sim.mk).
 #
 # The stage is copied again when one of its files changes, even when the
 # library is not linked again: a change of a world or a scenario needs no
@@ -42,7 +42,7 @@ ROBOTIK_BUILT_PLUGINS = $(filter-out $(SKIPPED_TARGETS),$(ROBOTIK_PLUGIN_TARGETS
 define ROBOTIK_PLUGIN
 ROBOTIK_PLUGIN_TARGETS += $(1)
 $(1).TYPE := module
-$(1).LINK_INTO := RobotIK-Simulator
+$(1).LINK_INTO := robotik-sim
 $(1).INCLUDES += src
 $(1).DEPENDS += robotik-core
 $(1).INSTALL := no

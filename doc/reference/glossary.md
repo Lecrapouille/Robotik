@@ -62,7 +62,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Package (plugin package)**: a folder with a `plugin.yaml`, a shared library, and its `worlds/`, `scenarios/`, `experiments/`, `data/`. Paths in its files start at this folder.
 - **Plugin**: a shared library (`.so`) that adds a demo to RobotIK: its skills, its scenario logic, its panels. It talks to the host through a C border (ABI) only.
 - **ABI**: the C functions and structures between a plugin and its host. No C++ type crosses it, so a plugin built apart still works.
-- **Host**: the program that loads plugins: `RobotIK-Simulator` (window) or `RobotIK-Headless` (command line, no window).
+- **Host**: the program that loads plugins: `robotik-sim` (window) or `robotik-run` (command line, no window).
 - **Headless**: without a window or a GPU, as in continuous integration.
 
 ## 🎯 Mission

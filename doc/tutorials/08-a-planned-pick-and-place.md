@@ -28,7 +28,7 @@ The [glossary](../reference/glossary.md#-planning) defines these words, and [The
 Run the scenario `pick_and_place_pddl` with `--trace`:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml --trace
 ```
 
 ```text
@@ -190,7 +190,7 @@ The scenario `pick_and_place_pddl_faults` is the same mission, with faults. The 
 `replan` allows five new plans, with 0.5 s of simulated time between two plans. Run it:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place_pddl_faults.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place_pddl_faults.scenario.yaml --trace
 ```
 
 ```text

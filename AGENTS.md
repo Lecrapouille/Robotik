@@ -71,8 +71,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             RunReport, Scenario/ (World, Scenario, Experiment, Assertions,
             Trajectory, PackagePath, FileRole), Plugin/ (PluginABI.h,
             PluginAPI.hpp, catalog, session)
-src/Simulator/  RobotIK-Simulator (ImGui host)  src/Headless/  RobotIK-Headless (CLI host)
-src/StoryPlayer/  RobotIK-Story (plays the story of a scenario for another simulator, JSON lines)
+src/sim/  robotik-sim (ImGui host)  src/run/  robotik-run (CLI host)
+src/story/  robotik-story (plays the story of a scenario for another simulator, JSON lines)
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
@@ -100,7 +100,7 @@ make check-links             # every relative link of the Markdown files resolve
 make check-asan              # tests with ASan (+UBSan if it links: SANITIZER=auto), then in a random order
 make check-valgrind          # = make memcheck: tests under valgrind (values read before written)
 ./build/linux-gcc-debug/bin/RobotIK-tests --gtest_filter='Plugin*'
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/<Name>/scenarios/<s>.scenario.yaml [--seed N] [--trace] [--report r.json] [--real-time [factor]]
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/<Name>/scenarios/<s>.scenario.yaml [--seed N] [--trace] [--report r.json] [--real-time [factor]]
 ```
 
 Headless exit code: 0 pass, 2 a run failed, 1 load error. `make` copies
@@ -205,7 +205,7 @@ sources. At run time the hosts find the built packages with
 - Nothing C++ crosses the plugin border except through `PluginAPI.hpp`; the
   C table carries the Simulation and the ScenarioLogic as `void*`, so a
   plugin loads only in the RobotIK build that made it (build id checked).
-  Web page (`emmake make RobotIK-Simulator`): no dlopen; a plugin is a
+  Web page (`emmake make robotik-sim`): no dlopen; a plugin is a
   MyMakefile `module`, there object files linked into the page
   (`LINK_INTO`), registered by `ROBOTIK_EXPORT_PLUGIN`
   (`ROBOTIK_PLUGIN_LIBRARY`, `BuiltinPlugins.hpp`), its stage preloaded; no

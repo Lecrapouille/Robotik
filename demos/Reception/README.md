@@ -12,8 +12,8 @@ The robot sees the people with the camera of its head: YOLOX finds them, the tra
 
 ```bash
 make robotik_reception
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml --trace
-./build/linux-gcc-debug/bin/RobotIK-Simulator build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml   # Space: play
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml   # Space: play
 ```
 
 ## 📁 The agenda and arrivals
@@ -40,7 +40,7 @@ The `welcome` scenario checks one arrival and the order of the queue.
 The refusal scenario checks that an empty agenda produces no arrival or confirmation:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/check_in_refused.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/check_in_refused.scenario.yaml --trace
 ```
 
 ## ▶ Accompany a visitor
@@ -57,7 +57,7 @@ It does not test the walking policy, balance or contacts.
 
 ```bash
 make robotik_reception
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/escort.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/escort.scenario.yaml --trace
 ```
 
 `parameters.escort.routes` maps each room name from the agenda to a path in world coordinates.

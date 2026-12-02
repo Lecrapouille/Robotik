@@ -1268,7 +1268,7 @@ void experimentView(App& p_app)
     ImGui::SameLine();
     if (ImGui::SmallButton("Copy command"))
     {
-        std::string const command = "make run-RobotIK-Headless ARGS=\"" +
+        std::string const command = "make run-robotik-run ARGS=\"" +
                                     experiment.file.string() + " --report " +
                                     experiment.id + ".json\"";
         ImGui::SetClipboardText(command.c_str());

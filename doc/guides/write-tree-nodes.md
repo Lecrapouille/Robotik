@@ -134,7 +134,7 @@ The mission builds the tree after `setup`, so the factory knows the nodes when i
 Run the Painter scenario with `--trace`:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/Painter/scenarios/painter.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Painter/scenarios/painter.scenario.yaml --trace
 ```
 
 ```text

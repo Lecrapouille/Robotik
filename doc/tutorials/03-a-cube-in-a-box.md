@@ -57,7 +57,7 @@ Build the plugin, then run the scenario without a window:
 
 ```bash
 make robotik_hello_world
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml
 ```
 
 The two new assertions fail:
@@ -74,7 +74,7 @@ The two new assertions fail:
 hello: 0/1 runs passed
 ```
 
-The result is correct. The centres are 0.40 m apart on y and 0.02 m apart on z, which gives 0.4005 m. The controller succeeded, but the run fails, because an assertion is false. The exit code of RobotIK-Headless is 2, so a CI job sees the failure.
+The result is correct. The centres are 0.40 m apart on y and 0.02 m apart on z, which gives 0.4005 m. The controller succeeded, but the run fails, because an assertion is false. The exit code of robotik-run is 2, so a CI job sees the failure.
 
 ## 🧊 4. Put the cube in the box
 
@@ -98,7 +98,7 @@ The distance is 0.015 m: the centre of the box is at z = 0.04, and the centre of
 To see the scene, open the same scenario in the simulator:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Simulator build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml
+./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml
 ```
 
 Here, you moved the cube yourself. In a real mission, the robot moves the cube. The PickAndPlace plugin does that, with the same cube, the same box and the same `(inside red_cube box)` assertion ([case study](../case-studies/pick-and-place.md)).
@@ -115,7 +115,7 @@ A real object is never exactly at the position you expect. To test this, RobotIK
 The random numbers come from the [seed](../reference/glossary.md#-scenarios-and-runs) of the scenario (`seed: 1` in the file). The same seed always gives the same run. The option `--seed` gives another seed:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml --seed 7
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml --seed 7
 ```
 
 The cube moves less than 2 cm, so it stays in the box and the run passes. The distance shows that the cube is at another place:

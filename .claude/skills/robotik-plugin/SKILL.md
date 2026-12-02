@@ -41,7 +41,7 @@ perception + BT: `demos/PickAndPlace/`.
 5. Build + run:
    ```bash
    make <target>
-   ./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/<Name>/scenarios/<s>.scenario.yaml --trace
+   ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/<Name>/scenarios/<s>.scenario.yaml --trace
    ```
    The root `make` builds the plugins listed in `PLUGINS` (root `Makefile`).
 
@@ -124,7 +124,7 @@ canvas (`text`, `textColored`, `button`, `checkbox`,
 
 The demo plugins exist to prove that RobotIK fits **any** robot project
 (arm, humanoid, fly, mobile robot, hexapod...). So the core (`src/RobotIK/`,
-`include/`) and the hosts (`src/Simulator/`, `src/Headless/`) must not know a demo:
+`include/`) and the hosts (`src/sim/`, `src/run/`) must not know a demo:
 
 - no demo name, object id, joint name, tool kind or task in core code
   (`red_cube`, `drill_spindle_joint`, "painting"...);
@@ -143,7 +143,7 @@ Known leaks (October 2026), to fix:
 | `Cell/RoboticCell.cpp` `(holding g)` | only for `VacuumGripper` | a gripper interface (`holding`, `label`, `RoboticCell::held`) for any grasping actuator |
 | `Robot/SceneView.hpp` `openCanvas`, `ink` | the Painter sheet in the backend interface | a generic dynamic texture on an entity |
 | `Mission/Mission.cpp` built-in `Home` | needs an arm joint group; no sense for a humanoid or a fly | `Home` only when the robot declares a `home:` pose |
-| `src/Simulator/TeachPanel.cpp` `triggerTool` | knows vacuum, gripper, drill and `drill_spindle_joint` | each tool declares its trigger (actuator) in its pack |
+| `src/sim/TeachPanel.cpp` `triggerTool` | knows vacuum, gripper, drill and `drill_spindle_joint` | each tool declares its trigger (actuator) in its pack |
 | `ecs::Shape` | box and container only | sphere, cylinder, mesh |
 | `Autonomy/Perception/WorldModel.cpp` monocular estimate | objects on a known top plane (tabletop) | a depth source or a declared support |
 

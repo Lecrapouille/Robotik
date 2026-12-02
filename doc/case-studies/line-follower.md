@@ -12,7 +12,7 @@ The simulated **odometry is wrong on purpose**: it drifts. A perfect odometry wo
 
 ```bash
 ./build/linux-gcc-debug/bin/RobotIK-LineFollower --seed 4 --laps 1 --save map.png   # green: truth, red: estimate
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/LineFollower/scenarios/line_follower.scenario.yaml --seed 4
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/LineFollower/scenarios/line_follower.scenario.yaml --seed 4
 ```
 
 To watch the robot, open the simulator (**Demos → Line follower**). The **Cameras** panel shows what the robot sees, with the tags and the line it detects; the **Line follower** panel gives the estimate against the truth. `RobotIK-LineFollower` has no window: it runs the scenario and draws the map.

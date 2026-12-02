@@ -2,16 +2,16 @@
 
 [⏫ Reference](README.md)
 
-`RobotIK-Story` plays the [story of a scenario](story-file.md) for another program, for example a bridge to another simulator. The other program owns the world: the time, the robot, the objects. `RobotIK-Story` owns the actors: it says where they are and what they say. The two programs send one JSON object per line: the other program writes on the standard input of `RobotIK-Story`, and reads one answer per message on its standard output.
+`robotik-story` plays the [story of a scenario](story-file.md) for another program, for example a bridge to another simulator. The other program owns the world: the time, the robot, the objects. `robotik-story` owns the actors: it says where they are and what they say. The two programs send one JSON object per line: the other program writes on the standard input of `robotik-story`, and reads one answer per message on its standard output.
 
 ```bash
-make RobotIK-Story
-./build/linux-gcc-debug/bin/RobotIK-Story my_package/scenarios/greeter.scenario.yaml
+make robotik-story
+./build/linux-gcc-debug/bin/robotik-story my_package/scenarios/greeter.scenario.yaml
 ```
 
 The scenario is in a package (a folder with a `plugin.yaml`), as for the other hosts. Only its world, its story and its end (`assertions`, `timeout`, `stop_when`) are read: no physics, no robot runs, no controller. No plugin library is loaded, so a story cannot use the [actions of a plugin](story-file.md#-actions-of-a-plugin). The asset packs of the packages are read, so the world may name a model of another plugin.
 
-## 📨 Messages to RobotIK-Story
+## 📨 Messages to robotik-story
 
 | `op` | Keys | What it does |
 |------|------|--------------|
@@ -61,7 +61,7 @@ A client in Python or in another language lives in its own repository: this repo
 
 The conditions of the story and of the assertions read `time`, the `values` and the [queries of the story](story-file.md#-queries-of-the-story). A query on an entity (`at`, `heading_error`, `said`) reads the poses of the messages; a frame (`visitor.head`) is read as its entity.
 
-A query that is not a query of the story (`(skill_succeeded CheckIn)`, `(skill_started Guide)`) is a query of the other program: the other program runs the robot and its skills, so it knows the answer. `RobotIK-Story` reads it in the `values`, with the term as it is written in the scenario as the name: one space between the words. Until the other program sends it, the answer is 0. A typo in the name of such a query is not found at load: the query stays at 0.
+A query that is not a query of the story (`(skill_succeeded CheckIn)`, `(skill_started Guide)`) is a query of the other program: the other program runs the robot and its skills, so it knows the answer. `robotik-story` reads it in the `values`, with the term as it is written in the scenario as the name: one space between the words. Until the other program sends it, the answer is 0. A typo in the name of such a query is not found at load: the query stays at 0.
 
 ## 🚧 Limits
 

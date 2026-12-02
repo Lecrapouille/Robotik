@@ -50,8 +50,8 @@ $(foreach p,$(PLUGINS),$(if $(call plugin-dir,$p),,$(error plugin $p is not in P
 
 # A plugin is its <Name>.mk, and its app/app.mk when it has a program of its
 # own.
-SUBMAKEFILES := external/external.mk src/RobotIK/robotik.mk src/Simulator/simulator.mk \
-    src/Headless/headless.mk src/StoryPlayer/story_player.mk demos/plugin.mk \
+SUBMAKEFILES := external/external.mk src/RobotIK/robotik.mk src/sim/sim.mk \
+    src/run/run.mk src/story/story.mk demos/plugin.mk \
     $(foreach p,$(PLUGINS),$(call plugin-dir,$p)$p.mk $(wildcard $(call plugin-dir,$p)app/app.mk)) \
     tests/tests.mk
 
@@ -90,12 +90,12 @@ check-layers:
 check-links:
 	@python3 tests/scripts/check_links.py .
 
-#? Play a short session of the Reception story with RobotIK-Story: two
+#? Play a short session of the Reception story with robotik-story: two
 #? answers that show the actors, no error.
 .PHONY: check-story
-check-story: RobotIK-Story robotik_reception
+check-story: robotik-story robotik_reception
 	@printf '%s\n' '{"op": "reset", "seed": 1}' '{"op": "step", "time": 0.5}' '{"op": "quit"}' | \
-	    $(BUILD)/bin/RobotIK-Story $(BUILD)/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml > $(BUILD)/check-story.jsonl
+	    $(BUILD)/bin/robotik-story $(BUILD)/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml > $(BUILD)/check-story.jsonl
 	@test "$$(grep -c '"actors": \[{' $(BUILD)/check-story.jsonl)" = 2 && ! grep -q '"error"' $(BUILD)/check-story.jsonl \
 	    && echo "check-story: passed" || (cat $(BUILD)/check-story.jsonl; exit 1)
 

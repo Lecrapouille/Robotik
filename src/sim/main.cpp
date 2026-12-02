@@ -39,7 +39,7 @@ int main(int argc, char** argv)
 
     App app;
     app.plugins.scan();
-    // RobotIK-Simulator [scenario] [--screenshot file.png] [--screenshot-ui
+    // robotik-sim [scenario] [--screenshot file.png] [--screenshot-ui
     // file.png] [--at seconds] [--workspace plugin|robot|mission|autonomy]
     // [--select skill:<name>|resource:<name>|robot:<id>|object:<name>]
     // [--maximize <view>] [--view <view>], view: scene|camera|timeline|

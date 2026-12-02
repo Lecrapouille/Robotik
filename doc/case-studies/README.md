@@ -19,7 +19,7 @@ Each demo is a plugin in `demos/` (the tutorial plugin HelloWorld is in `doc/tut
 All demos open from the simulator **Demos** menu, and run with:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/<Plugin>/scenarios/<scenario>.scenario.yaml
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/<Plugin>/scenarios/<scenario>.scenario.yaml
 ```
 
 To write a demo of your own, read [Write a good demo](../guides/write-a-good-demo.md).
