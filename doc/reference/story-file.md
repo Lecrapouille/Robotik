@@ -331,6 +331,8 @@ The `Mission` plays the story of its scenario on its own world. Another program,
 
 The program compiles the conditions of the story with its own vocabulary (the `p_compile` argument of the `Story` constructor); `storyQueries` ([StoryQueries.hpp](../../include/RobotIK/Mission/Story/StoryQueries.hpp)) gives it the queries of this page. To tell the robot's sentences to the story, it calls `Story::addUtterance`.
 
+A program in another language, or built with another compiler, runs `RobotIK-Story` and talks to it with JSON lines: [The story player](story-player.md).
+
 ## 🚧 Limits
 
 - An actor walks in a straight line to its goal: there is no path planning, so it walks through walls, desks and robots.
