@@ -11,7 +11,7 @@
 ///
 /// A @ref robotik::Simulation lives in an ECS world (Compages) that the
 /// simulator shares with its rendering, and its scenario logic often comes
-/// from a plugin library. A headless program (the @c RobotIK-Headless host,
+/// from a plugin library. A headless program (the @c robotik-run host,
 /// a test, the application of a demo) does not draw anything:
 /// @ref robotik::StandaloneSimulation creates the world, loads the plugin
 /// of the scenario when there is one, and keeps both with the simulation,

@@ -34,7 +34,7 @@ A plugin is a folder: the demos are in `demos/`, this tutorial plugin is in `doc
   ┗ 📄 WaveSkill.*     ⬅️ lesson 4 (tutorial 6)
 ```
 
-You do not start a plugin yourself. A host loads it. The host is RobotIK-Simulator (with a window) or RobotIK-Headless (without a window). The host reads `plugin.yaml` first, and it loads the library only when you choose a scenario:
+You do not start a plugin yourself. A host loads it. The host is robotik-sim (with a window) or robotik-run (without a window). The host reads `plugin.yaml` first, and it loads the library only when you choose a scenario:
 
 ![The host reads plugin.yaml, loads the library, asks the Plugin class for the scenario logic, builds the simulation from the YAML files, then calls the scenario logic at each step.](images/plugin-load.svg)
 
@@ -48,7 +48,7 @@ You write two classes:
 Run the scenario `hello` without a window:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml
 ```
 
 ```text
@@ -200,7 +200,7 @@ Open `doc/tutorials/HelloWorld/src/HelloLogic.cpp`. In `status`, change `robotik
 
 ```bash
 make robotik_hello_world
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml
 ```
 
 ```text
@@ -212,14 +212,14 @@ make robotik_hello_world
 hello: 0/1 runs passed
 ```
 
-The scenario logic still ends with a success, but the run fails: the assertion `(< time 3)` is false. A failed assertion gives the value it read (`time = 4.01`) and the bound (`expected < 3`). The exit code of RobotIK-Headless is 2, so a CI job sees the failure.
+The scenario logic still ends with a success, but the run fails: the assertion `(< time 3)` is false. A failed assertion gives the value it read (`time = 4.01`) and the bound (`expected < 3`). The exit code of robotik-run is 2, so a CI job sees the failure.
 
 Put back `robotik::Seconds(2.0)` and run `make robotik_hello_world` again.
 
 To see the same run in the simulator, start it and choose **Tutorials → Hello world → 1. Hello**:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Simulator
+./build/linux-gcc-debug/bin/robotik-sim
 ```
 
 ## 🔗 Next

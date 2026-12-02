@@ -27,8 +27,8 @@ After the build, the `build/linux-gcc-debug/` folder contains:
 ```text
 📦 build/linux-gcc-debug/
 ┣ 📂 bin/
-┃ ┣ 📄 RobotIK-Simulator     ⬅️ the 3D window
-┃ ┗ 📄 RobotIK-Headless      ⬅️ the same, without window
+┃ ┣ 📄 robotik-sim     ⬅️ the 3D window
+┃ ┗ 📄 robotik-run      ⬅️ the same, without window
 ┣ 📂 lib/
 ┃ ┣ 📄 librobotik-core.so    ⬅️ the library
 ┃ ┗ 📂 robotik/
@@ -41,10 +41,10 @@ After the build, the `build/linux-gcc-debug/` folder contains:
     ┗ 📂 packs/              ⬅️ the asset packs (a link to data/packs)
 ```
 
-The CI also publishes the simulator as a web page: [RobotIK-Simulator.html](https://lecrapouille.github.io/Robotik/RobotIK-Simulator.html). The page runs the light plugins: HelloWorld, Painter, PickAndPlace, DualArm and FlyBrain. FlyBrain uses its 13-neuron circuit only; the FlyWire connectome is too large for the page. LineFollower (OpenCV), MicroDuck and HumanoidWalk (ONNX Runtime) are not in the page. To build the page yourself, install [Emscripten](https://emscripten.org) and type:
+The CI also publishes the simulator as a web page: [robotik-sim.html](https://lecrapouille.github.io/Robotik/robotik-sim.html). The page runs the light plugins: HelloWorld, Painter, PickAndPlace, DualArm and FlyBrain. FlyBrain uses its 13-neuron circuit only; the FlyWire connectome is too large for the page. LineFollower (OpenCV), MicroDuck and HumanoidWalk (ONNX Runtime) are not in the page. To build the page yourself, install [Emscripten](https://emscripten.org) and type:
 
 ```bash
-emmake make RobotIK-Simulator
+emmake make robotik-sim
 ```
 
 The first build compiles MuJoCo, Pinocchio, Boost and Kairos for the browser (`external/web/`). It takes some minutes.
@@ -58,7 +58,7 @@ make tests
 ## 👀 Watch a robot: the simulator
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Simulator
+./build/linux-gcc-debug/bin/robotik-sim
 ```
 
 Open the **Tutorials** menu (the **Demos** menu next to it has the demos). Each entry is a plugin; each sub-entry is one of its scenarios. Choose **Hello world → 2. Move a joint**: the arm turns left and right for six seconds.
@@ -74,7 +74,7 @@ The **Mission** workspace is the one to watch a mission. Here is the Pick and pl
 A scenario without a tree and without a plan, such as **Hello world**, shows the 3D scene in the middle instead. This picture was made by the simulator itself:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Simulator build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place.scenario.yaml --workspace mission --screenshot-ui mission.png --at 3
+./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place.scenario.yaml --workspace mission --screenshot-ui mission.png --at 3
 ```
 
 The **run bar** is the same in every workspace: play, step, the simulated time, the state of the run, replay, a compact speed selector, and the emergency stop when the scenario has a `Stop` skill. **Run options...** contains the seed, **Next seed and replay**, and continuous speed control. The **status bar** says what to look at: how many assertions pass, how many resources are in fault, and the item selected. Each is a link that opens the relevant editor in the current layout.
@@ -153,13 +153,13 @@ The camera glides to where you send it, at the same speed whatever the frame rat
 You can also give a scenario file directly:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Simulator build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/wave.scenario.yaml
+./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/wave.scenario.yaml
 ```
 
 `--screenshot view.png` plays the scenario, saves the 3D view into a PNG file and quits; `--at 6` takes it after 6 simulated seconds (3 by default, or at the end of the run if it ends before):
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Simulator build/linux-gcc-debug/lib/robotik/plugins/DualArm/scenarios/conveyor.scenario.yaml --screenshot conveyor.png --at 6
+./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/DualArm/scenarios/conveyor.scenario.yaml --screenshot conveyor.png --at 6
 ```
 
 `--screenshot-ui ui.png` does the same with the whole window, panels included (`--at 0`: without playing). `--workspace robot` restores the Robot preset and its default editors, and `--select skill:Grasp` (or `resource:gripper`, `robot:left`) chooses what the Inspector shows: handy to check the interface without a person in front of it. `--view timeline` opens and focuses the Timeline editor; `--maximize timeline` expands that editor.
@@ -171,7 +171,7 @@ Now try the reference demo, **Demos → Pick and place**: a 6-axis arm finds a r
 The same scenario, in a terminal:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/wave.scenario.yaml
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/wave.scenario.yaml
 ```
 
 Output:
@@ -200,7 +200,7 @@ Options:
 | `--real-time [factor]` | Runs at the speed of the wall clock (times the factor, 1 by default) instead of as fast as possible: for a demo to watch, or a robot in the loop |
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/skills.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/skills.scenario.yaml --trace
 ```
 
 ```text
@@ -220,7 +220,7 @@ The goal: see that a scenario *is* a test.
 3. Run it again:
 
    ```bash
-   ./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/wave.scenario.yaml; echo "exit code: $?"
+   ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/wave.scenario.yaml; echo "exit code: $?"
    ```
 
    ```text
@@ -242,7 +242,7 @@ The goal: see that a scenario *is* a test.
 An **experiment** runs several variants of a scenario, with several seeds, and compares them.
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Headless \
+./build/linux-gcc-debug/bin/robotik-run \
     build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/experiments/pick_and_place.experiment.yaml \
     --report pick.json
 ```

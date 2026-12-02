@@ -142,7 +142,7 @@ assertions:
   - { condition: (== (collision_count robot) 0), phase: always }
 ```
 
-**3. A window is optional.** The same scenario runs with a 3D window (`RobotIK-Simulator`) or without (`RobotIK-Headless`). Without a window, you can run thousands of episodes for tests or learning.
+**3. A window is optional.** The same scenario runs with a 3D window (`robotik-sim`) or without (`robotik-run`). Without a window, you can run thousands of episodes for tests or learning.
 
 ### 🤝 What you write, and what RobotIK gives you
 

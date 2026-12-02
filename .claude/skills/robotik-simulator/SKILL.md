@@ -1,7 +1,7 @@
 ---
 name: robotik-simulator
 description: >-
-  Change the RobotIK simulator interface (src/Simulator/, Dear ImGui): add or move a panel, a workspace layout, a Files tab, a status color, or work toward editing scenarios from the interface. Use for any change under src/Simulator/*.cpp|hpp.
+  Change the RobotIK simulator interface (src/sim/, Dear ImGui): add or move a panel, a workspace layout, a Files tab, a status color, or work toward editing scenarios from the interface. Use for any change under src/sim/*.cpp|hpp.
 ---
 
 # RobotIK simulator (ImGui host)
@@ -15,7 +15,7 @@ questions and wait for their answers before making changes that depend on them.
 Do not replace missing information with assumptions. Work that does not depend
 on those answers can continue.
 
-`src/Simulator/` is a host, not the library: it reads `robotik::Simulation`, it
+`src/sim/` is a host, not the library: it reads `robotik::Simulation`, it
 never adds robot logic. Everything must also work headless, so a feature the
 operator needs in a run (faults, metrics, verdicts) belongs in the core or in
 scenario YAML, and the simulator only shows or triggers it.

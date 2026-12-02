@@ -326,10 +326,10 @@ s.save(f"{C}/rendering.svg")
 
 # Concept 06: hosts and plugins
 s = Svg(900, 355, "Hosts and plugins",
-        "RobotIK-Simulator and RobotIK-Headless are the two hosts. A PluginSession reads the catalog and the packs, loads the plugin library with dlopen, and runs its lifecycle. The plugin binds its scenario logic to the Simulation of librobotik-core.",
+        "robotik-sim and robotik-run are the two hosts. A PluginSession reads the catalog and the packs, loads the plugin library with dlopen, and runs its lifecycle. The plugin binds its scenario logic to the Simulation of librobotik-core.",
         "Two hosts, one plugin border")
-s.box(150, 64, 260, 56, "RobotIK-Simulator", [], "box", center=True)
-s.box(490, 64, 260, 56, "RobotIK-Headless", [], "box", center=True)
+s.box(150, 64, 260, 56, "robotik-sim", [], "box", center=True)
+s.box(490, 64, 260, 56, "robotik-run", [], "box", center=True)
 s.text(770, 96, "the two hosts", "note")
 s.arrow([(280, 120), (280, 140), (450, 140), (450, 170)])
 s.arrow([(620, 120), (620, 140), (450, 140)], "line")

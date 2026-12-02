@@ -165,7 +165,7 @@ std::span<Waypoint const> getWaypoints() const;
 ## Checks before a commit
 
 - Every tutorial step and every quoted output is run for real
-  (`./build/linux-gcc-debug/bin/RobotIK-Headless ... --trace`) and pasted, not
+  (`./build/linux-gcc-debug/bin/robotik-run ... --trace`) and pasted, not
   invented. Experiment on the `build/linux-gcc-debug/lib/robotik/plugins/...`
   copy; `make <target>` restores it.
 - Code excerpts come from real files (prefer HelloWorld and

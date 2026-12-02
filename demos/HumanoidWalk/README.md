@@ -10,8 +10,8 @@ the robot with [humanoid-description](https://github.com/limxdynamics/humanoid-d
 
 ```bash
 make robotik_humanoid_walk  # fetches its repositories and ONNX Runtime, prepares its data once
-./build/linux-gcc-debug/bin/RobotIK-Simulator build/linux-gcc-debug/lib/robotik/plugins/HumanoidWalk/scenarios/walk.scenario.yaml   # Space: play
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HumanoidWalk/scenarios/walk_circle.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/HumanoidWalk/scenarios/walk.scenario.yaml   # Space: play
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HumanoidWalk/scenarios/walk_circle.scenario.yaml --trace
 ```
 
 Two scenarios:

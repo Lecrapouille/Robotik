@@ -117,27 +117,27 @@
         {
             "label": "Simulator",
             "type": "shell",
-            "command": "make run-RobotIK-Simulator",
+            "command": "make run-robotik-sim",
             "problemMatcher": { "base": "$gcc", "fileLocation": ["autoDetect", "${workspaceFolder}"] }
         },
         {
             "label": "Simulator: one scenario",
             "type": "shell",
-            "command": "make run-RobotIK-Simulator ARGS='${input:scenario}'",
+            "command": "make run-robotik-sim ARGS='${input:scenario}'",
             "problemMatcher": { "base": "$gcc", "fileLocation": ["autoDetect", "${workspaceFolder}"] }
         },
         {
             "label": "Headless: one scenario",
             "detail": "Exit code 0 pass, 2 a run failed, 1 load error",
             "type": "shell",
-            "command": "make run-RobotIK-Headless ARGS='${input:scenario}'",
+            "command": "make run-robotik-run ARGS='${input:scenario}'",
             "group": "test",
             "problemMatcher": { "base": "$gcc", "fileLocation": ["autoDetect", "${workspaceFolder}"] }
         },
         {
             "label": "Headless: one scenario with its trace",
             "type": "shell",
-            "command": "make run-RobotIK-Headless ARGS='${input:scenario} --trace'",
+            "command": "make run-robotik-run ARGS='${input:scenario} --trace'",
             "problemMatcher": { "base": "$gcc", "fileLocation": ["autoDetect", "${workspaceFolder}"] }
         },
 

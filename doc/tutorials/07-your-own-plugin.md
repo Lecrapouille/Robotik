@@ -181,7 +181,7 @@ The root `Makefile` builds only the plugins of its `PLUGINS` list. Add `MyRobot`
 
 ```bash
 make robotik_my_robot
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/MyRobot/scenarios/nod.scenario.yaml
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/MyRobot/scenarios/nod.scenario.yaml
 ```
 
 ```text

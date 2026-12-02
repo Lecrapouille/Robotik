@@ -328,7 +328,7 @@ void PluginCatalog::scan(std::filesystem::path const& p_extra)
                                                     : paths.substr(colon + 1U);
         }
     }
-    // Build tree (build/RobotIK-Headless, build/plugins) and install prefix
+    // Build tree (build/robotik-run, build/plugins) and install prefix
     // (bin/, lib/robotik/plugins).
     if (std::filesystem::path const exe = executableDirectory(); !exe.empty())
     {

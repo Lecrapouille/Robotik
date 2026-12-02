@@ -8,11 +8,11 @@
 /// @file main.cpp
 /// Plays the story of a scenario for another program: a bridge to another
 /// simulator sends the time, the poses of its entities, the values its
-/// conditions read and what its robot said; RobotIK-Story answers where the
+/// conditions read and what its robot said; robotik-story answers where the
 /// actors are and what they say.
 ///
 /// The two programs talk with one JSON object per line, on the standard
-/// input and output of RobotIK-Story (doc/reference/story-player.md). Only
+/// input and output of robotik-story (doc/reference/story-player.md). Only
 /// the story and the assertions of the scenario are played: no physics, no
 /// robot, no controller. A query that only a mission answers (a skill that
 /// succeeded) is answered by the other program, in its @c values.
@@ -752,7 +752,7 @@ int main(int argc, char** argv)
 {
     if (argc != 2)
     {
-        std::cerr << "usage: RobotIK-Story <x.scenario.yaml>\n"
+        std::cerr << "usage: robotik-story <x.scenario.yaml>\n"
                      "  then one JSON message per line on the standard input "
                      "(doc/reference/story-player.md)\n";
         return 1;
@@ -763,7 +763,7 @@ int main(int argc, char** argv)
     robotik::Result<std::filesystem::path> const package = robotik::packageRoot(file);
     if (!package)
     {
-        std::cerr << "RobotIK-Story: " << package.error() << '\n';
+        std::cerr << "robotik-story: " << package.error() << '\n';
         return 1;
     }
     robotik::PluginSession packages;
@@ -772,7 +772,7 @@ int main(int argc, char** argv)
     robotik::Result<robotik::Scenario> scenario = robotik::loadScenario(file, packages.assets());
     if (!scenario)
     {
-        std::cerr << "RobotIK-Story: " << scenario.error() << '\n';
+        std::cerr << "robotik-story: " << scenario.error() << '\n';
         return 1;
     }
     Player player(std::move(scenario).value());

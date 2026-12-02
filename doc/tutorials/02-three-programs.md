@@ -195,7 +195,7 @@ Each `step` steps the mission and evaluates the assertions. `outcome()` tells wh
 
 The C++ code publishes a number, and the YAML file says what a good number is. To change `(> hello.ticks 100)`, you edit the file and you do not compile again. The Package layer reads the files and judges the run. The Mission layer below it still runs the mission and its skills.
 
-The simulator and RobotIK-Headless step the simulation for you. They load your scenario logic and your files from a plugin: [Your first plugin](04-your-first-plugin.md) shows how.
+The simulator and robotik-run step the simulation for you. They load your scenario logic and your files from a plugin: [Your first plugin](04-your-first-plugin.md) shows how.
 
 ## 🧅 Which layer for your project?
 
@@ -206,7 +206,7 @@ The simulator and RobotIK-Headless step the simulation for you. They load your s
 | A C++ program that chooses the skills of a robot cell | Mission | the cell and mission descriptions, the skills, the order |
 | A mission to test in CI, to show in the simulator, or to use for learning | Package | a plugin: YAML files and a scenario logic |
 
-Most projects use the Package layer, because the hosts (the simulator and RobotIK-Headless) then do the loop, the window and the report for you. The next tutorials use it. The other layers stay available inside a plugin: a scenario logic commands the joints of the Robot layer, and registers skills on the scheduler of the Mission layer.
+Most projects use the Package layer, because the hosts (the simulator and robotik-run) then do the loop, the window and the report for you. The next tutorials use it. The other layers stay available inside a plugin: a scenario logic commands the joints of the Robot layer, and registers skills on the scheduler of the Mission layer.
 
 ## 🔗 Next
 

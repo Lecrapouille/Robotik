@@ -15,7 +15,7 @@ In `doc/tutorials/HelloWorld/scenarios/skills.scenario.yaml`, add a fault on the
 
 ```bash
 make robotik_hello_world
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/skills.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/skills.scenario.yaml --trace
 ```
 
 ```text
@@ -40,7 +40,7 @@ Start from HelloWorld lesson 4. In `doc/tutorials/HelloWorld/scenarios/skills.sc
 
 ```bash
 make robotik_hello_world
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/skills.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/skills.scenario.yaml --trace
 ```
 
 ```text

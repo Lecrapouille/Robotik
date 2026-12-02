@@ -34,7 +34,7 @@
 /// Safety net for scenarios without a timeout of their own.
 #define HEADLESS_TIMEOUT_S 600.0
 
-/// Command line of RobotIK-Headless.
+/// Command line of robotik-run.
 struct Options
 {
     std::filesystem::path file;
@@ -49,7 +49,7 @@ struct Options
 /// Prints the command line on the error stream.
 static void usage()
 {
-    std::cerr << "usage: RobotIK-Headless <x.scenario.yaml | x.rl.yaml | "
+    std::cerr << "usage: robotik-run <x.scenario.yaml | x.rl.yaml | "
                  "x.experiment.yaml> [--seed N]\n"
                  "                        [--report report.json] [--trace]\n"
                  "                        [--real-time [factor]]\n";

@@ -13,8 +13,8 @@ committed, `plugin.yaml` credits them.
 
 ```bash
 make robotik_microduck  # fetches its repositories and ONNX Runtime, prepares its data once
-./build/linux-gcc-debug/bin/RobotIK-Headless build/linux-gcc-debug/lib/robotik/plugins/MicroDuck/scenarios/tour.scenario.yaml --trace
-./build/linux-gcc-debug/bin/RobotIK-Simulator build/linux-gcc-debug/lib/robotik/plugins/MicroDuck/scenarios/drive.scenario.yaml   # Space: play
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/MicroDuck/scenarios/tour.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/MicroDuck/scenarios/drive.scenario.yaml   # Space: play
 ```
 
 Without ONNX Runtime or the clone, `make` skips the plugin.

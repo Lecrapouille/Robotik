@@ -694,7 +694,7 @@ Naming rule: `Desc` = what exists and is built once (`EntityDesc`,
 - [x] 23.6b `clock: plugin` (`owns_clock`) stays a flag: it says who steps
       the simulation (the plugin, in `update`), not how fast; the host keeps
       the pace (`Pacer`) and gives the allowed time as the `dt` of `update`
-      (documented in `plugin.md`, `PluginCatalog.hpp`). RobotIK-Headless
+      (documented in `plugin.md`, `PluginCatalog.hpp`). robotik-run
       has `--real-time [factor]` (measured: `hello`, 2 s simulated, runs in
       2.04 s, and in 0.52 s with factor 4).
 - [x] 23.7 Entry points, one per layer: `StandaloneRobot` (Robot;

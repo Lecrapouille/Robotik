@@ -193,7 +193,7 @@ switches to the connectome (`data/flywire/edges.csv` and `binding.txt`) and
 restarts the episode. Both eyes are in the "Robot camera" panel.
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Simulator build/linux-gcc-debug/lib/robotik/plugins/FlyBrain/scenarios/fly_obstacle_avoidance.scenario.yaml
+./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/FlyBrain/scenarios/fly_obstacle_avoidance.scenario.yaml
 ```
 
 ## 🌈 Colored rays

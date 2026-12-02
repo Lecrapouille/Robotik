@@ -22,7 +22,7 @@ flowchart LR
 
 ## 🎭 First a mock
 
-Without a renderer there is no image: a test in CI, or `RobotIK-Headless`, cannot run a detector. The scenario can then ask for the truth in place of the detectors, as for the objects ([perception fidelity](../reference/glossary.md)):
+Without a renderer there is no image: a test in CI, or `robotik-run`, cannot run a detector. The scenario can then ask for the truth in place of the detectors, as for the objects ([perception fidelity](../reference/glossary.md)):
 
 ```yaml
 perception: { blind: truth }   # true positions when no camera has an image

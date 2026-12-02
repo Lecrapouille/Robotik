@@ -278,7 +278,7 @@ The same seed gives the same story, step for step. The seed draws the times of `
 
 ## 📋 What the run reports
 
-`RobotIK-Headless --trace` prints the log of the story before the verdicts. The JSON report (`--report`) has it as a `story` list.
+`robotik-run --trace` prints the log of the story before the verdicts. The JSON report (`--report`) has it as a `story` list.
 
 ```text
   story  1.00 s arrive: started
@@ -331,7 +331,7 @@ The `Mission` plays the story of its scenario on its own world. Another program,
 
 The program compiles the conditions of the story with its own vocabulary (the `p_compile` argument of the `Story` constructor); `storyQueries` ([StoryQueries.hpp](../../include/RobotIK/Mission/Story/StoryQueries.hpp)) gives it the queries of this page. To tell the robot's sentences to the story, it calls `Story::addUtterance`.
 
-A program in another language, or built with another compiler, runs `RobotIK-Story` and talks to it with JSON lines: [The story player](story-player.md).
+A program in another language, or built with another compiler, runs `robotik-story` and talks to it with JSON lines: [The story player](story-player.md).
 
 ## 🚧 Limits
 
