@@ -247,10 +247,33 @@ struct StoryEvent
 };
 
 // ****************************************************************************
+/// A named point of the floor, where people go: fixed in the world, or
+/// attached to an entity (a spot in front of a robot that moves).
+// ****************************************************************************
+struct StoryPlace
+{
+    /// Without @ref of: the point in the world frame (m). With it: the point
+    /// in the frame of the entity, x forward and y left, turned by the
+    /// heading of the entity only.
+    Vector3 point{ Vector3::ZERO };
+    /// The entity the place follows; empty for a fixed place.
+    std::string of;
+};
+
+// ----------------------------------------------------------------------------
+/// Where a place is now.
+/// @param p_place The place.
+/// @param p_of Pose of the entity it follows; ignored for a fixed place.
+/// @return The point in the world frame, at the height of the place.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Vector3 placePoint(StoryPlace const& p_place, Pose const& p_of);
+
+// ****************************************************************************
 /// What the actors do during a scenario (@c story: of a scenario file).
 /// @code
 /// robotik::StorySpec story;
-/// story.places["desk"] = robotik::Vector3(1.0, 0.0, 0.0);
+/// story.places["desk"] = { .point = robotik::Vector3(1.0, 0.0, 0.0) };
+/// story.places["in_front_of_robot"] = { .point = robotik::Vector3(1.2, 0.0, 0.0), .of = "robot" };
 /// story.events.push_back({ .id = "arrive", .actor = "visitor",
 ///                          .actions = { { .type = robotik::StoryAction::Type::WalkTo,
 ///                                         .targets = { { .reference = "desk" } } } } });
@@ -258,8 +281,8 @@ struct StoryEvent
 // ****************************************************************************
 struct StorySpec
 {
-    /// Named points of the floor (m, world frame): where people go.
-    std::map<std::string, Vector3, std::less<>> places;
+    /// Named points of the floor: where people go.
+    std::map<std::string, StoryPlace, std::less<>> places;
     /// Story variables and their value at the start: @c (story_var name).
     std::map<std::string, double, std::less<>> variables;
     /// Every event, in file order.
