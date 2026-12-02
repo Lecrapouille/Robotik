@@ -12,8 +12,8 @@
 ///
 /// The two programs talk with one JSON object per line, on the standard
 /// input and output of RobotIK-Story (doc/reference/story-player.md). Only
-/// the story of the scenario is played: no physics, no robot, no
-/// assertion.
+/// the story and the assertions of the scenario are played: no physics, no
+/// robot, no controller.
 ///
 /// Exit code: 0 at the end of the input or after a @c quit, 1 when the
 /// scenario cannot be loaded.
@@ -25,6 +25,7 @@
 #include "RobotIK/Mission/Story/StoryWorld.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/Scenario/PackagePath.hpp"
+#include "RobotIK/Package/Scenario/Assertions.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
 
 #include <cstdint>
@@ -33,6 +34,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -278,13 +280,19 @@ public:
             {
                 step(message);
             }
+            else if (op == "conclude")
+            {
+                requireStory();
+                finish("concluded");
+            }
             else if (op == "quit")
             {
                 return false;
             }
             else
             {
-                throw std::invalid_argument("unknown op '" + op + "' (known: reset, step, quit)");
+                throw std::invalid_argument("unknown op '" + op +
+                                            "' (known: reset, step, conclude, quit)");
             }
         }
         catch (std::exception const& p_error)
@@ -330,15 +338,110 @@ private:
         m_story->reset(m_world, robotik::Seed{ seed.value() });
         m_said = 0U;
         m_logged = 0U;
+
+        // The assertions and the end of the run, read with the same words.
+        // One that reads what only a Mission measures (a metric of a plugin,
+        // a query on a simulated robot) is skipped, and told.
+        m_skipped.clear();
+        std::vector<robotik::AssertionSpec> judged;
+        for (robotik::AssertionSpec const& spec : m_scenario.assertions)
+        {
+            std::vector<std::string> const texts =
+                spec.phase == robotik::AssertionPhase::Sequence ? spec.sequence
+                                                                : std::vector<std::string>{ spec.condition };
+            std::string error;
+            for (std::string const& text : texts)
+            {
+                if (robotik::Result<robotik::Condition> const condition =
+                        robotik::compileCondition(text, vocabulary);
+                    !condition && error.empty())
+                {
+                    error = condition.error();
+                }
+            }
+            if (error.empty())
+            {
+                judged.push_back(spec);
+            }
+            else
+            {
+                m_skipped.emplace_back(spec.name.empty() ? texts.front() : spec.name, error);
+            }
+        }
+        m_assertions = robotik::AssertionEngine(std::move(judged));
+        m_conditions.clear();
+        for (std::string const& text : m_assertions.conditions())
+        {
+            m_conditions.push_back(robotik::compileCondition(text, vocabulary).take());
+        }
+        m_stop_when.reset();
+        if (!m_scenario.stop_when.empty())
+        {
+            robotik::Result<robotik::Condition> stop = robotik::compileCondition(m_scenario.stop_when, vocabulary);
+            if (stop)
+            {
+                m_stop_when = std::move(stop).value();
+            }
+            else
+            {
+                m_skipped.emplace_back("stop_when " + m_scenario.stop_when, stop.error());
+            }
+        }
+        m_outcome.clear();
+    }
+
+    void requireStory() const
+    {
+        if (!m_story)
+        {
+            throw std::invalid_argument("send a reset first");
+        }
+    }
+
+    /// Judges the assertions due now; ends the run as a Simulation does: an
+    /// assertion with stop: true failed, stop_when holds, or the timeout.
+    void judge()
+    {
+        if (!m_outcome.empty())
+        {
+            return; // the verdicts are final
+        }
+        robotik::Metrics const metrics = m_world.getMetrics();
+        m_assertions.update(m_world.getTime(),
+                            [this, &metrics](std::size_t p_condition)
+                            { return robotik::evaluate(m_conditions[p_condition], metrics); });
+        if (m_assertions.stopRequested())
+        {
+            finish("assertion_failed");
+        }
+        else if (m_stop_when && robotik::evaluate(*m_stop_when, metrics).holds)
+        {
+            finish("stop_when");
+        }
+        else if (m_scenario.timeout.value() > 0.0 && m_world.getTime() >= m_scenario.timeout)
+        {
+            finish("timeout");
+        }
+    }
+
+    /// Gives every pending assertion its final verdict.
+    void finish(std::string const& p_outcome)
+    {
+        if (!m_outcome.empty())
+        {
+            return;
+        }
+        m_outcome = p_outcome;
+        robotik::Metrics const metrics = m_world.getMetrics();
+        m_assertions.conclude(m_world.getTime(),
+                              [this, &metrics](std::size_t p_condition)
+                              { return robotik::evaluate(m_conditions[p_condition], metrics); });
     }
 
     /// Moves the time, hears the robot, plays one step of the story.
     void step(robotik::ConfigNode const& p_message)
     {
-        if (!m_story)
-        {
-            throw std::invalid_argument("send a reset before the first step");
-        }
+        requireStory();
         robotik::Seconds const before = m_world.getTime();
         read(p_message);
         robotik::Seconds const dt = m_world.getTime() - before;
@@ -355,6 +458,7 @@ private:
                                                       sentence.text("to") });
         }
         m_story->step(m_world, dt);
+        judge();
     }
 
     /// Reads the time, the poses and the values of a message.
@@ -428,7 +532,28 @@ private:
             p_out << comma << quoted(log[m_logged]);
             comma = ", ";
         }
-        p_out << "]}\n";
+        p_out << "], \"checks\": [";
+        comma = "";
+        for (robotik::Check const& check : m_assertions.checks())
+        {
+            p_out << comma << "{\"name\": " << quoted(check.text)
+                  << ", \"phase\": " << quoted(robotik::toString(check.phase))
+                  << ", \"verdict\": " << quoted(robotik::toString(check.verdict))
+                  << ", \"ok\": " << (robotik::ok(check) ? "true" : "false")
+                  << ", \"detail\": " << quoted(check.detail)
+                  << ", \"time\": " << number(check.time.value()) << "}";
+            comma = ", ";
+        }
+        p_out << "], \"skipped\": [";
+        comma = "";
+        for (auto const& [name, reason] : m_skipped)
+        {
+            p_out << comma << "{\"name\": " << quoted(name) << ", \"reason\": " << quoted(reason) << "}";
+            comma = ", ";
+        }
+        p_out << "], \"outcome\": " << quoted(m_outcome.empty() ? "running" : m_outcome)
+              << ", \"passed\": "
+              << (m_outcome.empty() ? "null" : (m_assertions.passed() ? "true" : "false")) << "}\n";
     }
 
     robotik::Scenario m_scenario;
@@ -439,6 +564,17 @@ private:
     /// Sentences and log lines already sent.
     std::size_t m_said = 0U;
     std::size_t m_logged = 0U;
+    robotik::AssertionEngine m_assertions;
+    /// The conditions of the assertions, aligned with
+    /// AssertionEngine::conditions.
+    std::vector<robotik::Condition> m_conditions;
+    std::optional<robotik::Condition> m_stop_when;
+    /// The assertions (and stop_when) that read what this program does not
+    /// measure, with the reason.
+    std::vector<std::pair<std::string, std::string>> m_skipped;
+    /// Why the run ended (timeout, stop_when, assertion_failed, concluded);
+    /// empty while it runs.
+    std::string m_outcome;
 };
 
 } // namespace

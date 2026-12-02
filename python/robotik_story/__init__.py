@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-__all__ = ["Actor", "Answer", "Pose", "Sentence", "StoryError", "StoryPlayer"]
+__all__ = ["Actor", "Answer", "Check", "Pose", "Sentence", "StoryError", "StoryPlayer"]
 
 
 class StoryError(RuntimeError):
@@ -86,13 +86,39 @@ class Actor:
 
 
 @dataclass(frozen=True)
+class Check:
+    """An assertion of the scenario: its verdict (pending, passed, failed), and whether it looks good now."""
+
+    name: str
+    phase: str
+    verdict: str
+    ok: bool
+    detail: str
+    time: float
+
+
+@dataclass(frozen=True)
 class Answer:
-    """The answer to a reset or a step: the actors now, and what happened since the last answer."""
+    """The answer to a message: the actors now, what happened since the last answer, and the assertions.
+
+    `outcome` is "running" until the run ends (timeout, stop_when, assertion_failed, concluded); `passed` is None
+    until then, and then True when every assertion passed.
+    """
 
     time: float
     actors: dict[str, Actor]
     said: list[Sentence]
     log: list[str]
+    checks: list[Check]
+    # The assertions (and stop_when) RobotIK-Story cannot judge, with the reason: what only a RobotIK mission
+    # measures, such as a metric of a plugin.
+    skipped: list[tuple[str, str]]
+    outcome: str
+    passed: bool | None
+
+    @property
+    def finished(self) -> bool:
+        return self.outcome != "running"
 
 
 class StoryPlayer:
@@ -164,6 +190,10 @@ class StoryPlayer:
             message["said"] = sentences
         return self._send(message, poses, values)
 
+    def conclude(self) -> Answer:
+        """End the run now: every pending assertion gets its final verdict."""
+        return self._send({"op": "conclude"}, None, None)
+
     def _send(
         self, message: dict[str, Any], poses: Mapping[str, Pose] | None, values: Mapping[str, float] | None
     ) -> Answer:
@@ -202,6 +232,10 @@ class StoryPlayer:
             },
             said=[Sentence(s["speaker"], s["id"], s["text"], s["to"]) for s in answer["said"]],
             log=list(answer["log"]),
+            checks=[Check(c["name"], c["phase"], c["verdict"], c["ok"], c["detail"], c["time"]) for c in answer["checks"]],
+            skipped=[(s["name"], s["reason"]) for s in answer["skipped"]],
+            outcome=answer["outcome"],
+            passed=answer["passed"],
         )
 
 
