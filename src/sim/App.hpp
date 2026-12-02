@@ -12,12 +12,12 @@
 #include "SimulatorView.hpp"
 
 #include "RobotIK/Hal/Pacer.hpp"
+#include "RobotIK/Mission/ScenarioLogic.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/Scenario/Experiment.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Robot/TeachPendant.hpp"
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"
-#include "RobotIK/Mission/ScenarioLogic.hpp"
 
 #include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/World.hpp"
@@ -527,13 +527,13 @@ struct App
 
     void load(bool p_keep_tool = false);
     void reset(std::uint64_t p_seed);
-    void advance(double p_elapsed);
+    void advance(robotik::Seconds p_elapsed);
 
 private:
 
-    void step(double p_elapsed);
+    void step(robotik::Seconds p_elapsed);
 
-    double m_lag = 0.0;
+    robotik::Seconds m_lag{ 0.0 };
     bool m_reported = false;
 };
 

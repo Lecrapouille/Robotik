@@ -69,11 +69,13 @@ void writeEpisodeLog(EpisodeLog const& p_log,
 {
     p_out << "{\n  \"robotik\": { \"version\": "
           << quoted(generated::robotik_core::version::full)
-          << ", \"commit\": " << quoted(generated::robotik_core::git::sha1) << " },\n"
+          << ", \"commit\": " << quoted(generated::robotik_core::git::sha1)
+          << " },\n"
           << "  \"scenario\": " << quoted(p_log.scenario) << ",\n"
           << "  \"policy\": " << quoted(p_log.policy) << ",\n"
           << "  \"master_seed\": " << p_log.master_seed << ",\n"
-          << "  \"control_period\": " << number(p_log.control_period) << ",\n"
+          << "  \"control_period\": " << number(p_log.control_period.value())
+          << ",\n"
           << "  \"max_steps\": " << p_log.max_steps << ",\n"
           << "  \"observation\": ";
     writeSpace(p_out, p_log.observation);

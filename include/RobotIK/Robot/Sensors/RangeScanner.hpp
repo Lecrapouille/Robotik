@@ -18,8 +18,8 @@
 
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Hal/Measurements.hpp"
-#include "RobotIK/Robot/Sensors/Noise.hpp"
 #include "RobotIK/Robot/LinkRef.hpp"
+#include "RobotIK/Robot/Sensors/Noise.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
 
 #include "Compages/World/Entity.hpp"
@@ -55,12 +55,12 @@ struct RangeScannerDesc
     /// Beams longer than this see nothing.
     Length max_range{ 10.0 };
     /// Scan rate in Hz.
-    double frequency = 10.0;
+    Frequency frequency{ 10.0 };
     /// Delay between a scan and its delivery.
     Seconds latency{ 0.0 };
     /// Range channel (SI: m), applied to hits only and saturated to
     /// [0, max_range].
-    NoiseModel noise;
+    NoiseModel<Length> noise;
 };
 
 // ****************************************************************************
@@ -75,7 +75,7 @@ struct RangeScannerDesc
 /// auto& lidar = runtime.addSensor<robotik::RangeScanner>(
 ///     "lidar", robotik::RangeScannerDesc{ .parent = "base_link" });
 /// robotik::RangeScanReading const& reading = lidar.getReading();
-/// float const front = reading.ranges[reading.ranges.size() / 2];
+/// Lengthf const front = reading.ranges[reading.ranges.size() / 2];
 /// @endcode
 // ****************************************************************************
 class RangeScanner final: public Sensor

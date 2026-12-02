@@ -7,8 +7,8 @@
 
 #include "DuckSkills.hpp"
 
-#include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 
 #include <algorithm>
@@ -59,7 +59,7 @@ void StandSkill::cancel(robotik::RobotContext& p_context)
 // ****************************************************************************
 WalkSkill::WalkSkill(DuckBody p_body,
                      DuckPolicy& p_policy,
-                     std::array<double, 3> const& p_command,
+                     robotik::PlanarVelocity const& p_command,
                      robotik::Seconds p_duration,
                      robotik::Seconds p_period)
     : m_body(std::move(p_body)),
@@ -101,12 +101,13 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
             m_positions[i] = joints.getPosition(m_body.joints[i]);
             m_velocities[i] = joints.getVelocity(m_body.joints[i]);
         }
-        std::array<double, 3> command{};
-        std::array<double, 3> const& limit = m_policy.contract().max_command;
-        for (std::size_t i = 0; i < command.size(); ++i)
-        {
-            command[i] = std::clamp(m_command[i], -limit[i], limit[i]);
-        }
+        robotik::PlanarVelocity command{};
+        robotik::PlanarVelocity const& limit = m_policy.contract().max_command;
+        command.forward =
+            std::clamp(m_command.forward, -limit.forward, limit.forward);
+        command.lateral =
+            std::clamp(m_command.lateral, -limit.lateral, limit.lateral);
+        command.yaw = std::clamp(m_command.yaw, -limit.yaw, limit.yaw);
         DuckInput const input{ imu->getReading().orientation,
                                imu->getReading().angular_velocity,
                                command,

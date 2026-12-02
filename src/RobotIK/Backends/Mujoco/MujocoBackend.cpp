@@ -7,7 +7,6 @@
 
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 
-
 #include <mujoco/mujoco.h>
 
 #include <pugixml.hpp>
@@ -1241,16 +1240,16 @@ int MujocoBackend::contacts() const
     return count;
 }
 
-std::optional<double> MujocoBackend::raycast(Vector3 const& p_origin,
+std::optional<Length> MujocoBackend::raycast(Vector3 const& p_origin,
                                              Vector3 const& p_direction,
-                                             double p_max) const
+                                             Length p_max) const
 {
     return raycast(p_origin, p_direction, p_max, "");
 }
 
-std::optional<double> MujocoBackend::raycast(Vector3 const& p_origin,
+std::optional<Length> MujocoBackend::raycast(Vector3 const& p_origin,
                                              Vector3 const& p_direction,
-                                             double p_max,
+                                             Length p_max,
                                              std::string const& p_prefix) const
 {
     int root = -1;
@@ -1272,14 +1271,14 @@ std::optional<double> MujocoBackend::raycast(Vector3 const& p_origin,
         int geom = -1;
         double const distance = mj_ray(
             model, data, origin, direction, nullptr, 1, -1, &geom, nullptr);
-        if (distance < 0.0 || travelled + distance > p_max)
+        if (distance < 0.0 || travelled + distance > p_max.value())
         {
             return std::nullopt;
         }
         int const body = model->geom_bodyid[geom];
         if (root < 0 || model->body_rootid[body] != root)
         {
-            return travelled + distance;
+            return Length(travelled + distance);
         }
         // Robot geom: continue the ray behind it.
         double const skip = distance + 1e-4;
@@ -1379,9 +1378,9 @@ public:
         return m_physics->weld(p_name, p_on);
     }
 
-    [[nodiscard]] std::optional<double> raycast(Vector3 const& p_origin,
+    [[nodiscard]] std::optional<Length> raycast(Vector3 const& p_origin,
                                                 Vector3 const& p_direction,
-                                                double p_max) const override
+                                                Length p_max) const override
     {
         return m_physics->raycast(p_origin, p_direction, p_max, m_prefix);
     }

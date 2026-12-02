@@ -31,9 +31,11 @@ static robotik::Status follow(std::vector<robotik::Pose> const& p_path,
         return robotik::Status::SUCCESS;
     }
     // A brush passes through the points of a stroke; it stops at the last.
-    p_move.speed(p_index + 1U < p_path.size()
-                     ? std::numeric_limits<double>::infinity()
-                     : robotik::SETTLED_SPEED);
+    double const speed = p_index + 1U < p_path.size()
+                             ? std::numeric_limits<double>::infinity()
+                             : robotik::SETTLED_SPEED;
+    p_move.setSettlingSpeed(robotik::AngularVelocity(speed),
+                            robotik::LinearVelocity(speed));
     robotik::Status const status = p_move.tick(p_context, p_dt);
     if (status == robotik::Status::RUNNING)
     {
@@ -48,7 +50,7 @@ static robotik::Status follow(std::vector<robotik::Pose> const& p_path,
     {
         return robotik::Status::SUCCESS;
     }
-    p_move.goal(p_path[p_index]);
+    p_move.setGoal(p_path[p_index]);
     return robotik::Status::RUNNING;
 }
 
@@ -170,13 +172,16 @@ robotik::Status DipSkill::tick(robotik::RobotContext& p_context,
             return fail("unknown_object", m_color + " is not in the beliefs");
         }
         robotik::Quaternion const down = brushDown();
-        double const top = robotik::top(*pot);
+        double const top = robotik::top(*pot).value();
         m_path = {
             { { pot->position.x, pot->position.y, top + 0.20 }, down },
             { { pot->position.x, pot->position.y, top - 0.01 }, down },
             { { pot->position.x, pot->position.y, top + 0.20 }, down },
         };
-        m_move = robotik::MoveTCPSkill({}, m_path.front(), 2e-2);
+        m_move = robotik::MoveTCPSkill(
+            {},
+            m_path.front(),
+            robotik::JointTolerance{ .angle = robotik::Radians(2e-2) });
         m_ready = true;
     }
     robotik::Status const status =
@@ -240,10 +245,11 @@ robotik::Status MarkSkill::tick(robotik::RobotContext& p_context,
             robotik::Vector3 const to = points[i].position;
             double const length = (to - from).norm();
             std::size_t const steps =
-                m_settings.step > 0.0
-                    ? std::max<std::size_t>(1U,
-                                            static_cast<std::size_t>(std::ceil(
-                                                length / m_settings.step)))
+                m_settings.step.value() > 0.0
+                    ? std::max<std::size_t>(
+                          1U,
+                          static_cast<std::size_t>(
+                              std::ceil(length / m_settings.step.value())))
                     : 1U;
             for (std::size_t k = 1; k <= steps; ++k)
             {
@@ -261,8 +267,10 @@ robotik::Status MarkSkill::tick(robotik::RobotContext& p_context,
                 m_paint_end = m_path.size() - 1U;
             }
         }
-        m_move =
-            robotik::MoveTCPSkill({}, m_path.front(), m_settings.tolerance);
+        m_move = robotik::MoveTCPSkill(
+            {},
+            m_path.front(),
+            robotik::JointTolerance{ .angle = m_settings.tolerance });
         m_stroke->color = m_color;
         m_ready = true;
     }
@@ -316,8 +324,8 @@ robotik::Status RinseSkill::tick(robotik::RobotContext& p_context,
         robotik::Quaternion const down = brushDown();
         double const x = water->position.x;
         double const y = water->position.y;
-        double const wet = top(*water) - 0.01;
-        m_path.push_back({ { x, y, top(*water) + 0.18 }, down });
+        double const wet = top(*water).value() - 0.01;
+        m_path.push_back({ { x, y, top(*water).value() + 0.18 }, down });
         constexpr int STEPS = 8;
         for (int turn = 0; turn < 2; ++turn)
         {
@@ -331,8 +339,11 @@ robotik::Status RinseSkill::tick(robotik::RobotContext& p_context,
                                    down });
             }
         }
-        m_path.push_back({ { x, y, top(*water) + 0.18 }, down });
-        m_move = robotik::MoveTCPSkill({}, m_path.front(), 2e-2);
+        m_path.push_back({ { x, y, top(*water).value() + 0.18 }, down });
+        m_move = robotik::MoveTCPSkill(
+            {},
+            m_path.front(),
+            robotik::JointTolerance{ .angle = robotik::Radians(2e-2) });
         m_ready = true;
     }
     robotik::Status const status =

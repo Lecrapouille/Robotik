@@ -70,10 +70,12 @@ public:
         std::string pitch_joint = "head_pitch_joint";
         std::string yaw_link = "head_yaw_link";
         std::string pitch_link = "head_pitch_link";
-        double face_height = 1.5;    ///< Eyes of a person above the floor (m).
-        double speed = 1.5;          ///< rad/s.
-        double dead_band = 0.02;     ///< rad.
-        double search_time = 2.0;    ///< s.
+        robotik::Length face_height{
+            1.5
+        }; ///< Eyes of a person above the floor (m).
+        robotik::AngularVelocity speed{ 1.5 }; ///< rad/s.
+        robotik::Radians dead_band{ 0.02 };    ///< rad.
+        robotik::Seconds search_time{ 2.0 };   ///< s.
     };
 
     LookAtSkill(Attention const& p_attention, Settings p_settings);
@@ -106,7 +108,9 @@ class SaySkill final: public robotik::Skill
 {
 public:
 
-    SaySkill(Attention const& p_attention, std::string p_id, std::string p_text);
+    SaySkill(Attention const& p_attention,
+             std::string p_id,
+             std::string p_text);
 
     void reset() override;
     robotik::Status tick(robotik::RobotContext& p_context,

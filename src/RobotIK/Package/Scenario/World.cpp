@@ -37,33 +37,35 @@ static Result<T> within(std::string const& p_where, Result<T> p_result)
 
 /// A noise channel: a standard deviation, or { sigma, bias, resolution,
 /// saturation: [min, max] }.
-static Result<NoiseModel> noise(ConfigNode const& p_node,
-                                std::string_view p_key)
+template <class Quantity>
+static Result<NoiseModel<Quantity>> noise(ConfigNode const& p_node,
+                                          std::string_view p_key)
 {
     ConfigNode const& node = p_node.at(p_key);
-    NoiseModel model;
+    NoiseModel<Quantity> model;
     if (node.isNull())
     {
         return model;
     }
     if (node.isScalar())
     {
-        ROBOTIK_TRY_ASSIGN(model.sigma, p_node.number(p_key, 0.0));
+        ROBOTIK_TRY_ASSIGN(model.sigma, p_node.quantity(p_key, Quantity(0.0)));
         return model;
     }
     ROBOTIK_TRY(
         node.checkKeys({ "sigma", "bias", "resolution", "saturation" }, p_key));
-    ROBOTIK_TRY_ASSIGN(model.sigma, node.number("sigma", 0.0));
-    ROBOTIK_TRY_ASSIGN(model.bias, node.number("bias", 0.0));
-    ROBOTIK_TRY_ASSIGN(model.resolution, node.number("resolution", 0.0));
+    ROBOTIK_TRY_ASSIGN(model.sigma, node.quantity("sigma", Quantity(0.0)));
+    ROBOTIK_TRY_ASSIGN(model.bias, node.quantity("bias", Quantity(0.0)));
+    ROBOTIK_TRY_ASSIGN(model.resolution,
+                       node.quantity("resolution", Quantity(0.0)));
     if (node.has("saturation"))
     {
         std::array<double, 2> bounds{};
         ROBOTIK_TRY_ASSIGN(bounds, node.range("saturation"));
-        model.min = bounds[0];
-        model.max = bounds[1];
+        model.min = Quantity(bounds[0]);
+        model.max = Quantity(bounds[1]);
     }
-    if (model.sigma < 0.0 || model.resolution < 0.0)
+    if (model.sigma < Quantity(0.0) || model.resolution < Quantity(0.0))
     {
         return failure("'" + std::string(p_key) +
                        "': sigma and resolution must not be negative");
@@ -100,7 +102,8 @@ cameraConfig(std::string const& p_where, ConfigNode const& p_node, bool p_depth)
         CameraIntrinsics::fromFov(static_cast<std::uint32_t>(width),
                                   static_cast<std::uint32_t>(height),
                                   Radians(fov));
-    ROBOTIK_TRY_ASSIGN(config.frequency, p_node.number("frequency", 30.0));
+    ROBOTIK_TRY_ASSIGN(config.frequency,
+                       p_node.quantity("frequency", Frequency(30.0)));
     config.depth = p_depth;
     ROBOTIK_TRY_ASSIGN(config.noise, p_node.number("noise", 0.0));
     return config;
@@ -158,11 +161,12 @@ static Result<SensorDesc> readSensor(std::string const& p_where,
         spec.imu.parent = p_node.text("parent");
         ROBOTIK_TRY_ASSIGN(spec.imu.mount, p_node.asPose());
         ROBOTIK_TRY_ASSIGN(spec.imu.frequency,
-                           p_node.number("frequency", spec.imu.frequency));
+                           p_node.quantity("frequency", spec.imu.frequency));
         spec.imu.latency = latency;
         ROBOTIK_TRY_ASSIGN(spec.imu.accelerometer,
-                           noise(p_node, "accelerometer"));
-        ROBOTIK_TRY_ASSIGN(spec.imu.gyroscope, noise(p_node, "gyroscope"));
+                           noise<LinearAcceleration>(p_node, "accelerometer"));
+        ROBOTIK_TRY_ASSIGN(spec.imu.gyroscope,
+                           noise<AngularVelocity>(p_node, "gyroscope"));
     }
     else if (type == "range")
     {
@@ -192,9 +196,9 @@ static Result<SensorDesc> readSensor(std::string const& p_where,
         ROBOTIK_TRY_ASSIGN(max_range, p_node.number("max_range", max_range));
         range.max_range = Length(max_range);
         ROBOTIK_TRY_ASSIGN(range.frequency,
-                           p_node.number("frequency", range.frequency));
+                           p_node.quantity("frequency", range.frequency));
         range.latency = latency;
-        ROBOTIK_TRY_ASSIGN(range.noise, noise(p_node, "noise"));
+        ROBOTIK_TRY_ASSIGN(range.noise, noise<Length>(p_node, "noise"));
     }
     else if (type == "force_torque")
     {
@@ -210,10 +214,10 @@ static Result<SensorDesc> readSensor(std::string const& p_where,
                         "a force/torque sensor needs the link it measures");
         }
         ROBOTIK_TRY_ASSIGN(force.frequency,
-                           p_node.number("frequency", force.frequency));
+                           p_node.quantity("frequency", force.frequency));
         force.latency = latency;
-        ROBOTIK_TRY_ASSIGN(force.force, noise(p_node, "force"));
-        ROBOTIK_TRY_ASSIGN(force.torque, noise(p_node, "torque"));
+        ROBOTIK_TRY_ASSIGN(force.force, noise<Force>(p_node, "force"));
+        ROBOTIK_TRY_ASSIGN(force.torque, noise<Torque>(p_node, "torque"));
     }
     else if (type == "microphone")
     {
@@ -309,11 +313,13 @@ static Result<EntityDesc::Type> entityType(std::string const& p_where,
     if (p_text == "actor")
         return EntityDesc::Type::Actor;
     return fail(p_where,
-                "type must be robot, tool, body, prop or actor, not '" + p_text + "'");
+                "type must be robot, tool, body, prop or actor, not '" +
+                    p_text + "'");
 }
 
 /// Reads the @c actor: block of an entity of type actor.
-static Result<ActorDesc> actorOf(std::string const& p_where, ConfigNode const& p_entity)
+static Result<ActorDesc> actorOf(std::string const& p_where,
+                                 ConfigNode const& p_entity)
 {
     ConfigNode const& node = p_entity.at("actor");
     std::string const where = p_where + ", actor";
@@ -330,20 +336,28 @@ static Result<ActorDesc> actorOf(std::string const& p_where, ConfigNode const& p
                                  "frames" },
                                where));
     ActorDesc spec;
-    ROBOTIK_TRY_ASSIGN(spec.height, node.number("height", spec.height));
-    ROBOTIK_TRY_ASSIGN(spec.radius, node.number("radius", spec.radius));
-    ROBOTIK_TRY_ASSIGN(spec.walk_speed, node.number("walk_speed", spec.walk_speed));
-    ROBOTIK_TRY_ASSIGN(spec.run_speed, node.number("run_speed", spec.run_speed));
-    ROBOTIK_TRY_ASSIGN(spec.turn_rate, node.number("turn_rate", spec.turn_rate));
-    ROBOTIK_TRY_ASSIGN(spec.turn_radius, node.number("turn_radius", spec.turn_radius));
-    ROBOTIK_TRY_ASSIGN(spec.model_yaw, node.number("model_yaw", spec.model_yaw));
-    ROBOTIK_TRY_ASSIGN(spec.model_scale, node.number("model_scale", spec.model_scale));
-    ROBOTIK_TRY_ASSIGN(spec.fade, node.number("fade", spec.fade));
+    ROBOTIK_TRY_ASSIGN(spec.height, node.quantity("height", spec.height));
+    ROBOTIK_TRY_ASSIGN(spec.radius, node.quantity("radius", spec.radius));
+    ROBOTIK_TRY_ASSIGN(spec.walk_speed,
+                       node.quantity("walk_speed", spec.walk_speed));
+    ROBOTIK_TRY_ASSIGN(spec.run_speed,
+                       node.quantity("run_speed", spec.run_speed));
+    ROBOTIK_TRY_ASSIGN(spec.turn_rate,
+                       node.quantity("turn_rate", spec.turn_rate));
+    ROBOTIK_TRY_ASSIGN(spec.turn_radius,
+                       node.quantity("turn_radius", spec.turn_radius));
+    ROBOTIK_TRY_ASSIGN(spec.model_yaw,
+                       node.quantity("model_yaw", spec.model_yaw));
+    ROBOTIK_TRY_ASSIGN(spec.model_scale,
+                       node.number("model_scale", spec.model_scale));
+    ROBOTIK_TRY_ASSIGN(spec.fade, node.quantity("fade", spec.fade));
     for (auto const& [role, clip] : node.at("clips").entries())
     {
         if (!clip.isScalar())
         {
-            return fail(where, "clips." + role + " must be the name of a clip of the model");
+            return fail(where,
+                        "clips." + role +
+                            " must be the name of a clip of the model");
         }
         spec.clips[role] = clip.scalar();
     }
@@ -356,7 +370,7 @@ static Result<ActorDesc> actorOf(std::string const& p_where, ConfigNode const& p
     }
     if (!spec.frames.contains("head"))
     {
-        spec.frames["head"] = Vector3(0.0, 0.0, 0.93 * spec.height);
+        spec.frames["head"] = Vector3(0.0, 0.0, 0.93 * spec.height.value());
     }
     return spec;
 }
@@ -463,7 +477,8 @@ static Result<void> readEntity(EntityDesc& p_spec,
     }
     else if (p_node.has("actor"))
     {
-        return fail(where, "only an entity of type actor has an 'actor:' block");
+        return fail(where,
+                    "only an entity of type actor has an 'actor:' block");
     }
     else if (spec.model.empty() == !spec.shape.has_value())
     {
@@ -500,7 +515,7 @@ static Result<void> readEntity(EntityDesc& p_spec,
     {
         return fail(where, "physics must be none, fixed or free");
     }
-    ROBOTIK_TRY_ASSIGN(spec.mass, p_node.number("mass", spec.mass));
+    ROBOTIK_TRY_ASSIGN(spec.mass, p_node.quantity("mass", spec.mass));
     ROBOTIK_TRY_ASSIGN(spec.friction, p_node.number("friction", spec.friction));
     ConfigNode const& randomize = p_node.at("randomize");
     ROBOTIK_TRY(randomize.checkKeys({ "x", "y", "z" }, "randomize"));
@@ -531,8 +546,9 @@ static Result<void> readEntity(EntityDesc& p_spec,
             if (found == types.value().end())
             {
                 return fail(where,
-                            "home." + joint + ": the model has no such "
-                            "moving joint");
+                            "home." + joint +
+                                ": the model has no such "
+                                "moving joint");
             }
             if (found->second == JointType::Prismatic)
             {
@@ -586,8 +602,8 @@ static Result<EntityDesc> entity(std::string const& p_world,
 }
 
 Result<CellDesc> readWorld(ConfigNode const& p_world,
-                                   std::filesystem::path const& p_directory,
-                                   AssetResolver const& p_assets)
+                           std::filesystem::path const& p_directory,
+                           AssetResolver const& p_assets)
 {
     CellDesc world;
     world.id = p_world.text("id");
@@ -625,7 +641,7 @@ Result<CellDesc> readWorld(ConfigNode const& p_world,
 }
 
 Result<CellDesc> loadWorld(std::filesystem::path const& p_path,
-                                   AssetResolver const& p_assets)
+                           AssetResolver const& p_assets)
 {
     ConfigNode file;
     ROBOTIK_TRY_ASSIGN(file, ConfigNode::load(p_path));

@@ -54,7 +54,8 @@ std::vector<EntityDesc const*> robotsOf(CellDesc const& p_world)
 // ----------------------------------------------------------------------------
 EntityDesc const* mountedTool(CellDesc const& p_world, std::string_view p_robot)
 {
-    std::string const robot = p_robot.empty() ? firstRobot(p_world).id : std::string(p_robot);
+    std::string const robot =
+        p_robot.empty() ? firstRobot(p_world).id : std::string(p_robot);
     for (EntityDesc const& spec : p_world.entities)
     {
         if (spec.type == EntityDesc::Type::Tool && spec.attach &&
@@ -88,14 +89,16 @@ ToolMount toolMountOf(CellDesc const& p_world, std::string_view p_robot)
 }
 
 // ----------------------------------------------------------------------------
-Result<void> mountTool(CellDesc& p_world, std::string_view p_id, std::string_view p_robot)
+Result<void>
+mountTool(CellDesc& p_world, std::string_view p_id, std::string_view p_robot)
 {
     std::string const robot_id =
         p_robot.empty() ? firstRobot(p_world).id : std::string(p_robot);
     EntityDesc const* owner = findEntity(p_world, robot_id);
     if (owner == nullptr || owner->type != EntityDesc::Type::Robot)
     {
-        return failure("World '" + p_world.id + "' has no robot '" + robot_id + "'");
+        return failure("World '" + p_world.id + "' has no robot '" + robot_id +
+                       "'");
     }
     EntityDesc* chosen = nullptr;
     if (!p_id.empty())
@@ -109,7 +112,8 @@ Result<void> mountTool(CellDesc& p_world, std::string_view p_id, std::string_vie
         }
         if (chosen == nullptr)
         {
-            return failure("World '" + p_world.id + "' has no tool '" + std::string(p_id) + "'");
+            return failure("World '" + p_world.id + "' has no tool '" +
+                           std::string(p_id) + "'");
         }
     }
     for (EntityDesc& spec : p_world.entities)
@@ -130,8 +134,6 @@ Result<void> mountTool(CellDesc& p_world, std::string_view p_id, std::string_vie
     }
     return success();
 }
-
-
 
 /// A description error prefixed with the place it was found.
 static Failure fail(std::string const& p_where, std::string const& p_what)
@@ -173,20 +175,26 @@ static Result<void> validateEntity(EntityDesc const& p_spec,
             if (p_spec.physics != EntityDesc::Physics::None || p_spec.attach)
             {
                 return fail(p_where,
-                            "an actor has no physics and no attach: the story moves it");
+                            "an actor has no physics and no attach: the story "
+                            "moves it");
             }
             if (p_spec.shape && p_spec.shape->type != ShapeDesc::Type::Box)
             {
                 return fail(p_where, "an actor shape must be a box");
             }
             ActorDesc const& actor = p_spec.actor;
-            if (!(actor.height > 0.0) || !(actor.radius >= 0.0) || !(actor.walk_speed > 0.0) ||
-                !(actor.run_speed > 0.0) || !(actor.turn_rate > 0.0) ||
-                !(actor.turn_radius >= 0.0) || !(actor.model_scale > 0.0) || !(actor.fade >= 0.0))
+            if (!(actor.height.value() > 0.0) ||
+                !(actor.radius.value() >= 0.0) ||
+                !(actor.walk_speed.value() > 0.0) ||
+                !(actor.run_speed.value() > 0.0) ||
+                !(actor.turn_rate.value() > 0.0) ||
+                !(actor.turn_radius.value() >= 0.0) ||
+                !(actor.model_scale > 0.0) || !(actor.fade.value() >= 0.0))
             {
-                return fail(p_where,
-                            "actor: height, speeds, turn_rate and model_scale must be "
-                            "positive; radius, turn_radius and fade not negative");
+                return fail(
+                    p_where,
+                    "actor: height, speeds, turn_rate and model_scale must be "
+                    "positive; radius, turn_radius and fade not negative");
             }
             break;
         }

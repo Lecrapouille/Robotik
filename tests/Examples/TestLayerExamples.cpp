@@ -15,9 +15,9 @@
 
 #include "PickPlaceLogic.hpp"
 
-#include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Mission/StandaloneMission.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
+#include "RobotIK/Mission/StandaloneMission.hpp"
+#include "RobotIK/Package/Simulation.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -31,16 +31,16 @@ TEST(LayerExamples, TaskRunsOneSkill)
     arm.model = repoFile("data/packs/robotik.robots/robot_6axis.urdf");
     robotik::EntityDesc cube;
     cube.id = "cube";
-    cube.shape = robotik::ShapeDesc{};             // a 4 cm box
+    cube.shape = robotik::ShapeDesc{}; // a 4 cm box
     cube.pose.position = robotik::Vector3(0.4, 0.2, 0.02);
     robotik::CellDesc description;
     description.entities = { arm, cube };
 
-    robotik::StandaloneMission opened =
-        robotik::require(robotik::StandaloneMission::open(std::move(description)));
+    robotik::StandaloneMission opened = robotik::require(
+        robotik::StandaloneMission::open(std::move(description)));
     robotik::Mission& mission = opened.mission();
     auto const raise = mission.skills().add<robotik::MoveJointSkill>(
-        { .name = "Raise" }, "joint2", 0.5);
+        { .name = "Raise" }, "joint2", robotik::Radians(0.5));
     EXPECT_EQ(mission.run(raise, robotik::Seconds(10.0)),
               robotik::SkillState::Succeeded);
 
@@ -48,8 +48,9 @@ TEST(LayerExamples, TaskRunsOneSkill)
     EXPECT_NEAR(joints.getPosition(joints.requireRevolute("joint2")).value(),
                 0.5,
                 0.02);
-    EXPECT_NEAR(
-        mission.cell().requirePose("cube").position.x, 0.4, 1e-6); // truth, for a measure
+    EXPECT_NEAR(mission.cell().requirePose("cube").position.x,
+                0.4,
+                1e-6); // truth, for a measure
 }
 
 /// The pick-and-place world without its controller, and its scenario logic: the
@@ -101,8 +102,9 @@ TEST(LayerExamples, AchieveRefusesAGoalTheDomainDoesNotKnow)
     PickPlaceLogic logic(true, true);
     auto opened = pickAndPlace(logic);
     ASSERT_TRUE(opened) << opened.error();
-    EXPECT_THROW(opened.value().mission().achieve(cubeInBox("(flying red_cube)")),
-                 std::runtime_error);
+    EXPECT_THROW(
+        opened.value().mission().achieve(cubeInBox("(flying red_cube)")),
+        std::runtime_error);
 }
 
 /// What the hello scenario needs from C++: count the steps, stop after 2 s.

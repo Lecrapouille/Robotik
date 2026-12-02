@@ -297,7 +297,7 @@ description.entities = { arm, cube };
 ROBOTIK_TRY_LET(opened, robotik::StandaloneMission::open(std::move(description)));
 robotik::Mission& mission = opened.mission();
 auto const raise = mission.skills().add<robotik::MoveJointSkill>(
-    { .name = "Raise" }, "joint2", 0.5);
+    { .name = "Raise" }, "joint2", robotik::Radians(0.5));
 robotik::SkillState const state = mission.run(raise, robotik::Seconds(10.0));
 ```
 

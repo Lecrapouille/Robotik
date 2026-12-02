@@ -346,7 +346,7 @@ void App::load(bool p_keep_tool)
     {
         error = prepared.error();
     }
-    m_lag = 0.0;
+    m_lag = robotik::Seconds(0.0);
     m_reported = false;
     playing = false;
 }
@@ -365,11 +365,11 @@ void App::reset(std::uint64_t p_seed)
     playing = true;
     history.clear();
     history.record(*simulation);
-    m_lag = 0.0;
+    m_lag = robotik::Seconds(0.0);
     m_reported = false;
 }
 
-void App::advance(double p_elapsed)
+void App::advance(robotik::Seconds p_elapsed)
 {
     if (!simulation)
     {
@@ -380,10 +380,10 @@ void App::advance(double p_elapsed)
     if (simulation)
     {
         history.record(*simulation);
-        if (playing && p_elapsed > 0.0)
+        if (playing && p_elapsed > robotik::Seconds(0.0))
         {
             float const rate = static_cast<float>(
-                (simulation->time().value() - before) / p_elapsed);
+                (simulation->time().value() - before) / p_elapsed.value());
             ui.realtime_factor = 0.9F * ui.realtime_factor + 0.1F * rate;
         }
         else
@@ -393,25 +393,25 @@ void App::advance(double p_elapsed)
     }
 }
 
-void App::step(double p_elapsed)
+void App::step(robotik::Seconds p_elapsed)
 {
     if (owns_clock)
     {
         if (step_once)
         {
             step_once = false;
-            plugins.afterStep(SIMULATOR_DT_S);
+            plugins.afterStep(robotik::Seconds(SIMULATOR_DT_S));
         }
         else if (!playing)
         {
             plugins.setPaused(true);
-            m_lag = 0.0;
+            m_lag = robotik::Seconds(0.0);
         }
         else
         {
             plugins.setPaused(false);
-            plugins.afterStep(robotik::allowedTime(pace(), robotik::Seconds(p_elapsed))
-                                  .value());
+            plugins.afterStep(
+                robotik::allowedTime(pace(), robotik::Seconds(p_elapsed)));
         }
         seed = simulation->seed().value;
         return;
@@ -433,7 +433,7 @@ void App::step(double p_elapsed)
                                 robotik::Seconds(SIMULATOR_DT_S));
         }
         simulation->step(robotik::Seconds(SIMULATOR_DT_S));
-        plugins.afterStep(SIMULATOR_DT_S);
+        plugins.afterStep(robotik::Seconds(SIMULATOR_DT_S));
         return;
     }
     // In Manual mode the mission is suspended and the robot is live: the
@@ -441,17 +441,17 @@ void App::step(double p_elapsed)
     if (!playing && !teach.manual)
     {
         plugins.setPaused(true);
-        m_lag = 0.0;
+        m_lag = robotik::Seconds(0.0);
         return;
     }
     plugins.setPaused(false);
     // Manual mode runs at the wall speed, whatever the speed of the run.
     robotik::Pacer const manual{ robotik::Pacer::Mode::RealTime, 1.0 };
     m_lag += robotik::allowedTime(playing ? pace() : manual,
-                                  robotik::Seconds(p_elapsed))
-                 .value();
+                                  robotik::Seconds(p_elapsed));
     int steps = 0;
-    while (m_lag >= SIMULATOR_DT_S && steps < SIMULATOR_MAX_STEPS_PER_FRAME)
+    while (m_lag >= robotik::Seconds(SIMULATOR_DT_S) &&
+           steps < SIMULATOR_MAX_STEPS_PER_FRAME)
     {
         if (teach.manual)
         {
@@ -459,13 +459,13 @@ void App::step(double p_elapsed)
                                 robotik::Seconds(SIMULATOR_DT_S));
         }
         simulation->step(robotik::Seconds(SIMULATOR_DT_S));
-        plugins.afterStep(SIMULATOR_DT_S);
+        plugins.afterStep(robotik::Seconds(SIMULATOR_DT_S));
         history.record(*simulation);
-        m_lag -= SIMULATOR_DT_S;
+        m_lag -= robotik::Seconds(SIMULATOR_DT_S);
         ++steps;
     }
     if (steps == SIMULATOR_MAX_STEPS_PER_FRAME)
     {
-        m_lag = 0.0;
+        m_lag = robotik::Seconds(0.0);
     }
 }

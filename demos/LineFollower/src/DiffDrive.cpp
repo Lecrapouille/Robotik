@@ -12,48 +12,52 @@
 
 #define WHEEL_TIME_CONSTANT_S 0.05
 
-void DriveGeometry::twist(double p_left,
-                          double p_right,
-                          double& p_speed,
-                          double& p_yaw_rate) const
+void DriveGeometry::twist(robotik::AngularVelocity p_left,
+                          robotik::AngularVelocity p_right,
+                          robotik::LinearVelocity& p_speed,
+                          robotik::AngularVelocity& p_yaw_rate) const
 {
-    double const left = sign * radius * p_left;
-    double const right = sign * radius * p_right;
-    p_speed = 0.5 * (left + right);
-    p_yaw_rate = (right - left) / track;
+    double const left = sign * radius.value() * p_left.value();
+    double const right = sign * radius.value() * p_right.value();
+    p_speed = robotik::LinearVelocity(0.5 * (left + right));
+    p_yaw_rate = robotik::AngularVelocity((right - left) / track.value());
 }
 
-void DriveGeometry::wheels(double p_speed,
-                           double p_yaw_rate,
-                           double& p_left,
-                           double& p_right) const
+void DriveGeometry::wheels(robotik::LinearVelocity p_speed,
+                           robotik::AngularVelocity p_yaw_rate,
+                           robotik::AngularVelocity& p_left,
+                           robotik::AngularVelocity& p_right) const
 {
-    p_left = (p_speed - 0.5 * track * p_yaw_rate) / (sign * radius);
-    p_right = (p_speed + 0.5 * track * p_yaw_rate) / (sign * radius);
+    p_left = robotik::AngularVelocity(
+        (p_speed.value() - 0.5 * track.value() * p_yaw_rate.value()) /
+        (sign * radius.value()));
+    p_right = robotik::AngularVelocity(
+        (p_speed.value() + 0.5 * track.value() * p_yaw_rate.value()) /
+        (sign * radius.value()));
 }
 
 Pose2 DriveGeometry::integrate(Pose2 const& p_pose,
-                               double p_speed,
-                               double p_yaw_rate,
-                               double p_dt) const
+                               robotik::LinearVelocity p_speed,
+                               robotik::AngularVelocity p_yaw_rate,
+                               robotik::Seconds p_dt) const
 {
-    double x = p_pose.x + axle * std::cos(p_pose.yaw);
-    double y = p_pose.y + axle * std::sin(p_pose.yaw);
-    double const yaw = p_pose.yaw + p_yaw_rate * p_dt;
-    if (std::abs(p_yaw_rate) > 1e-9)
+    double x = p_pose.x.value() + axle.value() * std::cos(p_pose.yaw.value());
+    double y = p_pose.y.value() + axle.value() * std::sin(p_pose.yaw.value());
+    double const yaw = p_pose.yaw.value() + (p_yaw_rate * p_dt).value();
+    if (std::abs(p_yaw_rate.value()) > 1e-9)
     {
-        double const r = p_speed / p_yaw_rate;
-        x += r * (std::sin(yaw) - std::sin(p_pose.yaw));
-        y -= r * (std::cos(yaw) - std::cos(p_pose.yaw));
+        double const r = p_speed.value() / p_yaw_rate.value();
+        x += r * (std::sin(yaw) - std::sin(p_pose.yaw.value()));
+        y -= r * (std::cos(yaw) - std::cos(p_pose.yaw.value()));
     }
     else
     {
-        x += p_speed * p_dt * std::cos(p_pose.yaw);
-        y += p_speed * p_dt * std::sin(p_pose.yaw);
+        x += (p_speed * p_dt).value() * std::cos(p_pose.yaw.value());
+        y += (p_speed * p_dt).value() * std::sin(p_pose.yaw.value());
     }
-    return { x - axle * std::cos(yaw),
-             y - axle * std::sin(yaw),
-             std::remainder(yaw, 2.0 * std::numbers::pi) };
+    return { robotik::Length(x - axle.value() * std::cos(yaw)),
+             robotik::Length(y - axle.value() * std::sin(yaw)),
+             robotik::Radians(std::remainder(yaw, 2.0 * std::numbers::pi)) };
 }
 
 DiffDriveBackend::DiffDriveBackend(std::string p_left,
@@ -100,21 +104,26 @@ void DiffDriveBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
                 : 0.0;
         m_speeds[i] += (target - m_speeds[i]) * blend;
         robotik::AngularVelocity const speed_i(m_speeds[i]);
-        p_robot.measureJoint(
-            wheel,
-            robotik::Radians(p_robot.getPosition(wheel.id)) + speed_i * p_dt,
-            speed_i);
+        p_robot.measureJoint(wheel,
+                             robotik::Radians(p_robot.getPosition(wheel.id)) +
+                                 speed_i * p_dt,
+                             speed_i);
     }
-    double speed = 0.0;
-    double yaw_rate = 0.0;
-    m_geometry.twist(m_speeds[0], m_speeds[1], speed, yaw_rate);
-    m_truth = m_geometry.integrate(m_truth, speed, yaw_rate, dt);
+    robotik::LinearVelocity speed{};
+    robotik::AngularVelocity yaw_rate{};
+    m_geometry.twist(robotik::AngularVelocity(m_speeds[0]),
+                     robotik::AngularVelocity(m_speeds[1]),
+                     speed,
+                     yaw_rate);
+    m_truth = m_geometry.integrate(m_truth, speed, yaw_rate, p_dt);
     p_robot.measureBase({ pose(), {} });
 }
 
 robotik::Pose DiffDriveBackend::pose() const
 {
-    return { { m_truth.x, m_truth.y, m_geometry.height },
-             robotik::Quaternion::fromAngleAxis(robotik::Radians(m_truth.yaw),
-                                                { 0.0, 0.0, 1.0 }) };
+    return {
+        { m_truth.x.value(), m_truth.y.value(), m_geometry.height.value() },
+        robotik::Quaternion::fromAngleAxis(
+            robotik::Radians(m_truth.yaw.value()), { 0.0, 0.0, 1.0 })
+    };
 }

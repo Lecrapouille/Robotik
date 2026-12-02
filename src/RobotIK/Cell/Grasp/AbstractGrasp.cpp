@@ -7,9 +7,9 @@
 
 #include "RobotIK/Cell/Grasp/GraspModel.hpp"
 
+#include "RobotIK/Cell/Grasp/ContainerBounds.hpp"
 #include "RobotIK/Robot/Components/Objects.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Cell/Grasp/ContainerBounds.hpp"
 
 #include "Compages/World/World.hpp"
 #include "RobotIK/Common/Math.hpp"
@@ -89,9 +89,9 @@ static Vector3 settle(compages::world::World& p_world,
                 scene::dropInto(p_object,
                                 center,
                                 p_at,
-                                half_z,
-                                RELEASE_FLOOR_LIFT.value(),
-                                OUTER_FOOTPRINT_SLACK.value());
+                                Length(half_z),
+                                RELEASE_FLOOR_LIFT,
+                                OUTER_FOOTPRINT_SLACK);
             if (!pose)
             {
                 return;

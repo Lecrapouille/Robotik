@@ -24,10 +24,10 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Common/Signal.hpp"
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Robot/Sensors/Image.hpp"
+#include "RobotIK/Common/Signal.hpp"
 #include "RobotIK/Hal/Measurements.hpp"
+#include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
 
 #include <array>
@@ -176,7 +176,7 @@ struct CameraDesc
     /// Image geometry.
     CameraIntrinsics intrinsics;
     /// Capture rate in Hz.
-    double frequency = 30.0;
+    Frequency frequency{ 30.0 };
     /// True for an RGB-D camera (the source should fill the depth image).
     bool depth = false;
     /// Gaussian noise on color channels, as a fraction of 255 (0: none).

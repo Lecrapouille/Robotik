@@ -40,8 +40,8 @@ StandaloneSimulation::~StandaloneSimulation()
 }
 
 // ----------------------------------------------------------------------------
-Result<StandaloneSimulation>
-StandaloneSimulation::open(Scenario p_scenario, ScenarioLogic* p_logic)
+Result<StandaloneSimulation> StandaloneSimulation::open(Scenario p_scenario,
+                                                        ScenarioLogic* p_logic)
 {
     // The cell and the assertions report a wrong world by throwing: this
     // is the border where it becomes a message.
@@ -129,7 +129,7 @@ void StandaloneSimulation::step(Seconds p_dt)
     }
     if (m_plugin)
     {
-        m_plugin->afterStep(p_dt.value());
+        m_plugin->afterStep(p_dt);
     }
 }
 

@@ -10,9 +10,9 @@
 #include "PainterScene.hpp"
 #include "PainterSkills.hpp"
 
+#include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Robot.hpp"
-#include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Robot/Trajectory.hpp"
 
 #include <algorithm>
@@ -23,8 +23,10 @@ void PainterLogic::setup(robotik::Mission& p_mission,
 {
     // The easel and the canvas are entities of painting_lab.world.yaml: the
     // simulation builds them. The scenario logic brings the gestures.
-    robotik::ResourceManager const& resources = p_mission.cell().robot().getResources();
-    robotik::ActuatorSet const& actuators = p_mission.cell().robot().getActuators();
+    robotik::ResourceManager const& resources =
+        p_mission.cell().robot().getResources();
+    robotik::ActuatorSet const& actuators =
+        p_mission.cell().robot().getActuators();
     std::vector<robotik::ResourceRequirement> arm;
     if (auto const* group = actuators.findFirst<robotik::JointGroup>())
     {
@@ -56,9 +58,9 @@ void PainterLogic::setup(robotik::Mission& p_mission,
     robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
     painter::MarkSkill::Settings settings;
     settings.step =
-        robotik::require(parameters.number("stroke_step", settings.step));
+        robotik::require(parameters.quantity("stroke_step", settings.step));
     settings.tolerance = robotik::require(
-        parameters.number("stroke_tolerance", settings.tolerance));
+        parameters.quantity("stroke_tolerance", settings.tolerance));
     skills.add<painter::MarkSkill>(
         describe("mark"), m_stroke, std::move(strokes), settings);
     robotik::ConfigNode const& gains = parameters.at("arm_gains");
@@ -84,7 +86,8 @@ void PainterLogic::setup(robotik::Mission& p_mission,
     m_view = p_view;
     if (p_view != nullptr)
     {
-        compages::world::Entity const canvas = p_mission.cell().entity(painter::CANVAS);
+        compages::world::Entity const canvas =
+            p_mission.cell().entity(painter::CANVAS);
         if (!canvas)
         {
             throw std::runtime_error(

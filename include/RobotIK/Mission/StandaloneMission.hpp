@@ -24,7 +24,7 @@
 /// ROBOTIK_TRY_LET(opened, robotik::StandaloneMission::open(std::move(cell_desc)));
 /// robotik::Mission& mission = opened.mission();
 /// auto const raise = mission.skills().add<robotik::MoveJointSkill>(
-///     { .name = "Raise" }, "joint2", 0.5);
+///     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
 /// mission.run(raise, robotik::Seconds(10.0));
 /// @endcode
 ///

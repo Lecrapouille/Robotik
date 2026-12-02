@@ -194,24 +194,24 @@ struct Attachment
 struct ActorDesc
 {
     /// Height of the body (m); places the default @c head frame.
-    double height = 1.75;
+    Length height{ 1.75 };
     /// Radius of the body seen from above (m): @c (at a b) counts from it.
-    double radius = 0.25;
+    Length radius{ 0.25 };
     /// Speed of @c walk (m/s).
-    double walk_speed = 1.3;
+    LinearVelocity walk_speed{ 1.3 };
     /// Speed of @c run (m/s).
-    double run_speed = 3.0;
+    LinearVelocity run_speed{ 3.0 };
     /// Fastest turn (rad/s).
-    double turn_rate = 3.0;
+    AngularVelocity turn_rate{ 3.0 };
     /// Tightest circle it walks on (m). The legs keep stepping while it
     /// turns: a person does not spin on the spot.
-    double turn_radius = 0.4;
+    Length turn_radius{ 0.4 };
     /// Turn of the model about Z so that it faces +X (rad).
-    double model_yaw = 0.0;
+    Radians model_yaw{ 0.0 };
     /// Scale of the model.
     double model_scale = 1.0;
     /// Time a clip takes to fade into the next one (s).
-    double fade = 0.3;
+    Seconds fade{ 0.3 };
     /// Clip of the model file for each role: idle, walk, run, talk, and any
     /// name a @c play action uses. A role without a clip plays nothing.
     std::map<std::string, std::string, std::less<>> clips;
@@ -265,7 +265,7 @@ struct EntityDesc
     /// How the physics backend treats it.
     Physics physics = Physics::None;
     /// Mass of a primitive body (kg).
-    double mass = 1.0;
+    Mass mass{ 1.0 };
     /// Sliding friction; negative keeps the URDF value.
     double friction = -1.0;
     /// Uniform offsets [min, max] per axis (m), drawn at each reset.
@@ -315,10 +315,12 @@ struct PhysicsSpec
 /// @param p_id Entity or actuator id.
 /// @return Its level.
 // -------------------------------------------------------------------------
-[[nodiscard]] inline PhysicsFidelity fidelityOf(PhysicsSpec const& p_physics, std::string_view p_id)
+[[nodiscard]] inline PhysicsFidelity fidelityOf(PhysicsSpec const& p_physics,
+                                                std::string_view p_id)
 {
     auto const found = p_physics.overrides.find(p_id);
-    return found == p_physics.overrides.end() ? p_physics.fidelity : found->second;
+    return found == p_physics.overrides.end() ? p_physics.fidelity
+                                              : found->second;
 }
 
 // -------------------------------------------------------------------------
@@ -326,8 +328,10 @@ struct PhysicsSpec
 /// @param p_b Id of the other side.
 /// @return Level of an interaction: the most detailed of its two sides.
 // -------------------------------------------------------------------------
-[[nodiscard]] inline PhysicsFidelity fidelityBetween(PhysicsSpec const& p_physics, std::string_view p_a,
-                                   std::string_view p_b)
+[[nodiscard]] inline PhysicsFidelity
+fidelityBetween(PhysicsSpec const& p_physics,
+                std::string_view p_a,
+                std::string_view p_b)
 {
     return std::max(fidelityOf(p_physics, p_a), fidelityOf(p_physics, p_b));
 }
@@ -366,7 +370,8 @@ struct CellDesc
 /// @param p_id Entity id.
 /// @return The entity, or null.
 // ----------------------------------------------------------------------------
-[[nodiscard]] EntityDesc const* findEntity(CellDesc const& p_world, std::string_view p_id);
+[[nodiscard]] EntityDesc const* findEntity(CellDesc const& p_world,
+                                           std::string_view p_id);
 
 // ----------------------------------------------------------------------------
 /// @param p_world A world with one robot at least (the readers check it).

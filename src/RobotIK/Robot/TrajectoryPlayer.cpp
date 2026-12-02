@@ -68,8 +68,8 @@ resolve(Robot const& p_robot, JointPosture const& p_posture)
 // ----------------------------------------------------------------------------
 static Quaternion blend(Quaternion const& p_a, Quaternion p_b, double p_s)
 {
-    double const dot = p_a.w * p_b.w + p_a.x * p_b.x + p_a.y * p_b.y +
-                       p_a.z * p_b.z;
+    double const dot =
+        p_a.w * p_b.w + p_a.x * p_b.x + p_a.y * p_b.y + p_a.z * p_b.z;
     if (dot < 0.0)
     {
         p_b = Quaternion(-p_b.w, -p_b.x, -p_b.y, -p_b.z);
@@ -152,7 +152,8 @@ bool TrajectoryPlayer::solve(Robot const& p_robot,
         return false;
     }
     p_result = p_from;
-    for (std::size_t id = 0; id < p_result.size() && id < model.q_indices.size();
+    for (std::size_t id = 0;
+         id < p_result.size() && id < model.q_indices.size();
          ++id)
     {
         if (int const index = model.q_indices[id]; index >= 0)
@@ -164,12 +165,12 @@ bool TrajectoryPlayer::solve(Robot const& p_robot,
 }
 
 // ----------------------------------------------------------------------------
-double TrajectoryPlayer::durationOf(Robot const& p_robot,
-                                    std::optional<Seconds> p_asked) const
+Seconds TrajectoryPlayer::durationOf(Robot const& p_robot,
+                                     std::optional<Seconds> p_asked) const
 {
     if (p_asked)
     {
-        return std::max(p_asked->value(), MIN_DURATION.value());
+        return std::max(*p_asked, MIN_DURATION);
     }
     JointSet const& joints = p_robot.getJoints();
     double duration = 0.0;
@@ -185,14 +186,15 @@ double TrajectoryPlayer::durationOf(Robot const& p_robot,
             continue;
         }
         limited = true;
-        duration = std::max(
-            duration, QUINTIC_PEAK * std::abs(m_goal[id] - m_start[id]) / speed);
+        duration =
+            std::max(duration,
+                     QUINTIC_PEAK * std::abs(m_goal[id] - m_start[id]) / speed);
     }
     if (!limited)
     {
-        return DEFAULT_DURATION.value();
+        return DEFAULT_DURATION;
     }
-    return std::max(duration, MIN_DURATION.value());
+    return std::max(Seconds(duration), MIN_DURATION);
 }
 
 // ----------------------------------------------------------------------------
@@ -270,7 +272,7 @@ bool TrajectoryPlayer::begin(Robot const& p_robot)
     auto const index = static_cast<std::size_t>(m_cursor);
     m_start = command(p_robot);
     m_goal = m_start;
-    m_time = 0.0;
+    m_time = Seconds(0.0);
     m_linear = false;
     std::optional<Seconds> asked;
     if (auto const* joint = std::get_if<JointTrajectory>(&m_trajectory))
@@ -324,7 +326,9 @@ bool TrajectoryPlayer::begin(Robot const& p_robot)
 }
 
 // ----------------------------------------------------------------------------
-bool TrajectoryPlayer::play(Robot& p_robot, Trajectory p_trajectory, bool p_loop)
+bool TrajectoryPlayer::play(Robot& p_robot,
+                            Trajectory p_trajectory,
+                            bool p_loop)
 {
     if (!prepare(p_robot, std::move(p_trajectory)))
     {
@@ -372,12 +376,13 @@ void TrajectoryPlayer::update(Robot& p_robot, Seconds p_dt)
     {
         return;
     }
-    m_time += p_dt.value();
-    double const s = quintic(std::min(m_time / m_duration, 1.0));
+    m_time += p_dt;
+    double const s = quintic(std::min((m_time / m_duration).value(), 1.0));
     std::vector<double> positions(m_start.size());
     if (m_linear)
     {
-        Pose const along{ m_from.position + (m_to.position - m_from.position) * s,
+        Pose const along{ m_from.position +
+                              (m_to.position - m_from.position) * s,
                           blend(m_from.rotation, m_to.rotation, s) };
         if (!solve(p_robot, along, command(p_robot), positions))
         {
@@ -395,7 +400,7 @@ void TrajectoryPlayer::update(Robot& p_robot, Seconds p_dt)
         }
     }
     apply(p_robot, positions);
-    if (m_time + 1e-12 < m_duration)
+    if (m_time + Seconds(1e-12) < m_duration)
     {
         return;
     }

@@ -85,7 +85,7 @@ public:
 
         result.diagnostics = describe(solved.diagnostics, p_problem);
         result.expanded = solved.stats.expanded;
-        result.milliseconds = solved.stats.total_ms;
+        result.elapsed = Seconds(solved.stats.total_ms / 1000.0);
         switch (solved.status)
         {
             case kairos::Status::Solved:

@@ -133,7 +133,7 @@ struct ImuReading: Measurement
 /// @code
 /// robotik::RangeScanReading const& s = lidar.getReading();
 /// for (std::size_t i = 0; i < s.ranges.size(); ++i)
-///     if (s.ranges[i] < 0.3f)
+///     if (s.ranges[i] < Lengthf(0.3F))
 ///         std::cout << "obstacle at " << (s.angle_min + double(i) *
 ///         s.increment).value() << '\n';
 /// @endcode
@@ -141,7 +141,7 @@ struct ImuReading: Measurement
 struct RangeScanReading: Measurement
 {
     /// One distance per beam (SI: m); max_range when nothing was hit.
-    std::vector<float> ranges;
+    std::vector<Lengthf> ranges;
     /// Angle of the first beam in the scan plane (XY of the sensor frame).
     Radians angle_min{};
     /// Angle between two beams.

@@ -9,8 +9,8 @@
 
 #include "WalkPolicy.hpp"
 
-#include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
+#include "RobotIK/Robot/Joints.hpp"
 
 #include <array>
 #include <string>
@@ -67,7 +67,7 @@ public:
 
     WalkSkill(WalkBody p_body,
               WalkPolicy& p_policy,
-              std::array<double, 3> const& p_command,
+              robotik::PlanarVelocity const& p_command,
               robotik::Seconds p_duration,
               robotik::Seconds p_period);
 
@@ -81,7 +81,7 @@ private:
     WalkBody m_body;
     WalkPolicy& m_policy;
     /// Forward (m/s), lateral (m/s), yaw rate (rad/s), owned by the scenario logic.
-    std::array<double, 3> const& m_command;
+    robotik::PlanarVelocity const& m_command;
     robotik::Seconds m_duration;
     /// Time between two policy runs.
     robotik::Seconds m_period;

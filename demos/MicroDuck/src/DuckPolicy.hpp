@@ -39,7 +39,9 @@ struct DuckContract
     /// Physics step (s). The policy runs at 1 / (decimation * physics_step).
     double physics_step = 0.005;
     /// Largest |vx| (m/s), |vy| (m/s), |yaw rate| (rad/s).
-    std::array<double, 3> max_command{ 0.4, 0.3, 1.0 };
+    robotik::PlanarVelocity max_command{ robotik::LinearVelocity(0.4),
+                                         robotik::LinearVelocity(0.3),
+                                         robotik::AngularVelocity(1.0) };
 
     /// @throws std::runtime_error on a missing or inconsistent field.
     [[nodiscard]] static DuckContract load(std::filesystem::path const& p_path);
@@ -55,7 +57,7 @@ struct DuckInput
     /// IMU angular velocity in the trunk frame (rad/s).
     robotik::Vector3 angular_velocity = robotik::Vector3::ZERO;
     /// Command: forward (m/s), lateral (m/s), yaw rate (rad/s).
-    std::array<double, 3> command{};
+    robotik::PlanarVelocity command{};
     /// Joint positions and velocities, policy order.
     std::span<double const> positions;
     std::span<double const> velocities;

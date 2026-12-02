@@ -137,12 +137,12 @@ void JointGroup::hold()
     }
 }
 
-bool JointGroup::hasReached(double p_tolerance, double p_speed) const
+bool JointGroup::hasReached(JointTolerance const& p_tolerance) const
 {
     return std::ranges::all_of(
         m_joints,
-        [this, p_tolerance, p_speed](JointId p_id)
-        { return m_set->hasReached(p_id, p_tolerance, p_speed); });
+        [this, p_tolerance](JointId p_id)
+        { return m_set->hasReached(p_id, p_tolerance); });
 }
 
 VacuumGripper::VacuumGripper(std::string p_name,

@@ -87,7 +87,7 @@ public:
     /// @param p_config How far it hears.
     // -------------------------------------------------------------------------
     Microphone(std::string p_name, MicrophoneDesc p_config)
-        : Sensor(std::move(p_name), 0.0), m_config(p_config)
+        : Sensor(std::move(p_name), Frequency(0.0)), m_config(p_config)
     {
     }
 

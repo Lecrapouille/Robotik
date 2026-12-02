@@ -8,12 +8,12 @@
 #include "WalkLogic.hpp"
 #include "WalkSkills.hpp"
 
-#include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
-#include "RobotIK/Robot/SceneView.hpp"
-#include "RobotIK/Robot/Sensors/Image.hpp"
+#include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Robot/SceneView.hpp"
+#include "RobotIK/Robot/Sensors/Image.hpp"
 
 #include <cmath>
 #include <limits>
@@ -43,8 +43,7 @@ void WalkLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
 {
     robotik::CellDesc const& cell = p_mission.cell().getDesc();
     m_base = robotik::firstRobot(cell).id + "." + BASE_LINK;
-    std::filesystem::path const& urdf =
-        robotik::firstRobot(cell).model;
+    std::filesystem::path const& urdf = robotik::firstRobot(cell).model;
     WalkContract contract =
         WalkContract::load(urdf.parent_path() / "walk.yaml");
 
@@ -80,9 +79,12 @@ void WalkLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
     }
 
     robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
-    m_command = { robotik::require(parameters.number("vx", 0.3)),
-                  robotik::require(parameters.number("vy", 0.0)),
-                  robotik::require(parameters.number("yaw_rate", 0.3)) };
+    m_command = { robotik::require(
+                      parameters.quantity("vx", robotik::LinearVelocity(0.3))),
+                  robotik::require(
+                      parameters.quantity("vy", robotik::LinearVelocity(0.0))),
+                  robotik::require(parameters.quantity(
+                      "yaw_rate", robotik::AngularVelocity(0.3))) };
     robotik::Seconds const stand(
         robotik::require(parameters.number("stand_duration", 1.0)));
     robotik::Seconds const walk(
@@ -212,8 +214,9 @@ double WalkLogic::turns() const
 
 double WalkLogic::commandedRadius() const
 {
-    return std::abs(m_command[2]) > 1e-6 ? std::abs(m_command[0] / m_command[2])
-                                         : 0.0;
+    return std::abs(m_command.yaw.value()) > 1e-6
+               ? std::abs(m_command.forward.value() / m_command.yaw.value())
+               : 0.0;
 }
 
 // ----------------------------------------------------------------------------

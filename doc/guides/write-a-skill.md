@@ -47,7 +47,7 @@ public:
             robotik::Robot& robot = p_context.robot;
             robotik::Pose target = robot.requireFramePose(robot.getTool());
             target.position = object->position + robotik::Vector3(0.0, 0.0, 0.10);
-            m_move.goal(target);
+            m_move.setGoal(target);
             m_has_goal = true;
         }
         robotik::Status const status = m_move.tick(p_context, p_dt);

@@ -49,7 +49,7 @@ void FaultInjector::update(ResourceManager& p_resources,
     for (RandomFault const& fault : m_random_faults)
     {
         // Poisson process: probability of at least one event during dt.
-        double const probability = 1.0 - std::exp(-fault.rate * p_dt.value());
+        double const probability = 1.0 - std::exp(-(fault.rate * p_dt).value());
         if (m_random.chance(probability))
         {
             p_resources.fail(fault.resource);

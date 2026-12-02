@@ -65,9 +65,8 @@ RangeScanner::RangeScanner(std::string p_name, RangeScannerDesc p_config)
       m_config(std::move(p_config))
 {
     m_config.beams = std::max(m_config.beams, 1U);
-    m_config.noise.min = std::max(m_config.noise.min, 0.0);
-    m_config.noise.max =
-        std::min(m_config.noise.max, m_config.max_range.value());
+    m_config.noise.min = std::max(m_config.noise.min, Length(0.0));
+    m_config.noise.max = std::min(m_config.noise.max, m_config.max_range);
     m_scans.setLatency(m_config.latency);
 }
 
@@ -138,10 +137,11 @@ bool RangeScanner::sample(RobotRuntime const& p_robot, Seconds p_now)
         double range = max_range;
         if (physics != nullptr)
         {
-            range =
-                std::min(range,
-                         physics->raycast(pose.position, direction, max_range)
-                             .value_or(max_range));
+            range = std::min(
+                range,
+                physics->raycast(pose.position, direction, Length(max_range))
+                    .value_or(Length(max_range))
+                    .value());
         }
         for (Box const& box : boxes)
         {
@@ -150,9 +150,9 @@ bool RangeScanner::sample(RobotRuntime const& p_robot, Seconds p_now)
         // A miss stays at max_range: nothing was there to be noisy about.
         if (range < max_range)
         {
-            range = applyNoise(m_config.noise, range, m_random);
+            range = applyNoise(m_config.noise, Length(range), m_random).value();
         }
-        scan.ranges[i] = static_cast<float>(range);
+        scan.ranges[i] = Lengthf(static_cast<float>(range));
     }
     scan.angle_min = Radians(angle_min);
     scan.increment = Radians(increment);

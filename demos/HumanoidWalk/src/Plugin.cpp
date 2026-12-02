@@ -58,8 +58,10 @@ public:
     {
         ScenarioPlugin::setup(p_host, p_scenario);
         m_lag = 0.0;
-        p_host.addPanel("humanoid", "Humanoid",
-                        [this](robotik::Canvas const& p_canvas) { draw(p_canvas); });
+        p_host.addPanel("humanoid",
+                        "Humanoid",
+                        [this](robotik::Canvas const& p_canvas)
+                        { draw(p_canvas); });
     }
 
     void update(robotik::Host& p_host, robotik::Seconds p_dt) override
@@ -93,23 +95,23 @@ private:
             return;
         }
         // Sliders speak cm/s and deg/s; the command is SI.
-        std::array<double, 3>& command = walk->command();
+        robotik::PlanarVelocity& command = walk->command();
         constexpr double DEG = 180.0 / std::numbers::pi;
-        int vx = static_cast<int>(std::lround(command[0] * 100.0));
-        int vy = static_cast<int>(std::lround(command[1] * 100.0));
-        int yaw = static_cast<int>(std::lround(command[2] * DEG));
+        int vx = static_cast<int>(std::lround(command.forward.value() * 100.0));
+        int vy = static_cast<int>(std::lround(command.lateral.value() * 100.0));
+        int yaw = static_cast<int>(std::lround(command.yaw.value() * DEG));
         p_canvas.text("Walk command (applied at once)");
         if (p_canvas.sliderInt("forward cm/s", vx, -50, 50))
         {
-            command[0] = vx / 100.0;
+            command.forward = robotik::LinearVelocity(vx / 100.0);
         }
         if (p_canvas.sliderInt("left cm/s", vy, -30, 30))
         {
-            command[1] = vy / 100.0;
+            command.lateral = robotik::LinearVelocity(vy / 100.0);
         }
         if (p_canvas.sliderInt("turn deg/s", yaw, -28, 28))
         {
-            command[2] = yaw / DEG;
+            command.yaw = robotik::AngularVelocity(yaw / DEG);
         }
         if (p_canvas.button("Stop"))
         {
@@ -120,9 +122,8 @@ private:
             "Path radius %.2f m (commanded %.2f m, exact after one turn)",
             walk->radius(),
             walk->commandedRadius()));
-        p_canvas.text(format("Turns %.2f   distance %.1f m",
-                             walk->turns(),
-                             walk->distance()));
+        p_canvas.text(format(
+            "Turns %.2f   distance %.1f m", walk->turns(), walk->distance()));
         if (walk->height() < 0.6)
         {
             p_canvas.textColored(0.90F, 0.25F, 0.25F, "The robot fell: Replay");

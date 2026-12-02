@@ -136,7 +136,7 @@ robotik::StandaloneMission opened = robotik::require(robotik::StandaloneMission:
 robotik::Mission& mission = opened.mission();
 
 // Register Raise and run it with a ten-second limit.
-auto const raise = mission.skills().add<robotik::MoveJointSkill>({ .name = "Raise" }, "joint2", 0.5);
+auto const raise = mission.skills().add<robotik::MoveJointSkill>({ .name = "Raise" }, "joint2", robotik::Radians(0.5));
 EXPECT_EQ(mission.run(raise, robotik::Seconds(10.0)), robotik::SkillState::Succeeded);
 ```
 

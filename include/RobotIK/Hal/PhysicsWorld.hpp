@@ -67,7 +67,7 @@ struct Contact
 ///
 /// @code
 /// if (robotik::PhysicsWorld const* physics = runtime.getPhysics())
-///     if (auto const hit = physics->raycast(origin, direction, 5.0))
+///     if (auto const hit = physics->raycast(origin, direction, Length(5.0)))
 ///         distance = *hit;
 /// @endcode
 ///
@@ -87,10 +87,10 @@ public:
     /// @param p_max Longest distance looked at (m).
     /// @return Nothing when nothing was hit within @p_max.
     // -------------------------------------------------------------------------
-    [[nodiscard]] virtual std::optional<double>
+    [[nodiscard]] virtual std::optional<Length>
     raycast(Vector3 const& p_origin,
             Vector3 const& p_direction,
-            double p_max) const = 0;
+            Length p_max) const = 0;
 
     // -------------------------------------------------------------------------
     /// Measures the wrench a link receives from its parent link.

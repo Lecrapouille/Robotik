@@ -8,8 +8,8 @@
 #include "ArmSkills.hpp"
 
 #include "RobotIK/Autonomy/Perception/WorldModel.hpp"
-#include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Robot/Robot.hpp"
 
 #include <cmath>
 #include <numbers>
@@ -98,7 +98,8 @@ Status HoverSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         }
         robotik::Vector3 const at = inBase(p_context, object->position);
         double const top =
-            inBase(p_context, robotik::Vector3(0.0, 0.0, robotik::top(*object)))
+            inBase(p_context,
+                   robotik::Vector3(0.0, 0.0, robotik::top(*object).value()))
                 .z;
         double const height =
             top + m_clearance.value() + cup->getLength().value();

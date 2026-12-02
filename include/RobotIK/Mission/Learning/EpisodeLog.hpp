@@ -13,6 +13,8 @@
 /// - Promises: enough to replay each episode: its seed and what produced it.
 #pragma once
 
+#include "RobotIK/Common/Math.hpp"
+
 #include "RobotIK/Mission/Learning/Environment.hpp"
 
 #include <cstdint>
@@ -38,7 +40,7 @@ namespace robotik
 /// log.master_seed = 42;
 /// log.observation = env.observationSpace();
 /// log.action = env.actionSpace();
-/// log.control_period = env.timing().control_period.value();
+/// log.control_period = env.timing().control_period;
 /// log.max_steps = env.timing().max_steps;
 /// std::ofstream file("episodes.json");
 /// robotik::writeEpisodeLog(log, file, episodes);
@@ -57,7 +59,7 @@ struct EpisodeLog
     /// Layout of the action vector.
     Space action;
     /// Time between two actions [s].
-    double control_period = 0.0;
+    Seconds control_period{ 0.0 };
     /// Episode length limit, in steps.
     std::uint32_t max_steps = 0;
 };

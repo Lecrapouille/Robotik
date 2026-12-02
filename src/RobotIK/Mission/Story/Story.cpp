@@ -52,8 +52,10 @@ static double wrap(double p_angle)
 /// Heading (rad) of a rotation about the vertical.
 static double yawOf(Quaternion const& p_rotation)
 {
-    return std::atan2(2.0 * (p_rotation.w * p_rotation.z + p_rotation.x * p_rotation.y),
-                      1.0 - 2.0 * (p_rotation.y * p_rotation.y + p_rotation.z * p_rotation.z));
+    return std::atan2(
+        2.0 * (p_rotation.w * p_rotation.z + p_rotation.x * p_rotation.y),
+        1.0 -
+            2.0 * (p_rotation.y * p_rotation.y + p_rotation.z * p_rotation.z));
 }
 
 static double flat(Vector3 const& p_a, Vector3 const& p_b)
@@ -148,7 +150,10 @@ Story::Story(
             }
             if (actions[i]->type == StoryAction::Type::Custom)
             {
-                bindCustom(*actions[i], spec, p_custom, where + ", " + actions[i]->where);
+                bindCustom(*actions[i],
+                           spec,
+                           p_custom,
+                           where + ", " + actions[i]->where);
             }
         }
         // After the custom actions are bound: they tell their channels.
@@ -178,8 +183,8 @@ static std::string channelNames(unsigned p_channels)
 {
     std::string names;
     for (auto const& [channel, name] : { std::pair{ BODY, "body" },
-                                          std::pair{ VOICE, "voice" },
-                                          std::pair{ FACE, "face" } })
+                                         std::pair{ VOICE, "voice" },
+                                         std::pair{ FACE, "face" } })
     {
         if ((p_channels & channel) != 0U)
         {
@@ -240,7 +245,8 @@ unsigned Story::channelsOf(std::vector<StoryAction> const& p_actions) const
     return channels;
 }
 
-void Story::checkParallel(StoryAction const& p_action, std::string const& p_where)
+void Story::checkParallel(StoryAction const& p_action,
+                          std::string const& p_where)
 {
     std::vector<unsigned> channels;
     for (StoryBranch const& branch : p_action.branches)
@@ -293,19 +299,23 @@ void Story::bindCustom(StoryAction const& p_action,
                        std::vector<CustomStoryAction> const& p_custom,
                        std::string const& p_where)
 {
-    auto const found = std::ranges::find(p_custom, p_action.keyword, &CustomStoryAction::keyword);
+    auto const found = std::ranges::find(
+        p_custom, p_action.keyword, &CustomStoryAction::keyword);
     if (found == p_custom.end())
     {
-        throw std::invalid_argument(p_where + ": unknown action '" + p_action.keyword +
-                                    "' (known: " + knownKeywords(p_custom) + ")");
+        throw std::invalid_argument(
+            p_where + ": unknown action '" + p_action.keyword +
+            "' (known: " + knownKeywords(p_custom) + ")");
     }
     if (found->needs_actor && p_event.actor.empty())
     {
-        throw std::invalid_argument(p_where + ": this action needs the 'actor:' of the event");
+        throw std::invalid_argument(
+            p_where + ": this action needs the 'actor:' of the event");
     }
     if (found->check)
     {
-        if (Result<void> const checked = found->check(p_action.options); !checked)
+        if (Result<void> const checked = found->check(p_action.options);
+            !checked)
         {
             throw std::invalid_argument(p_where + ": " + checked.error());
         }
@@ -340,8 +350,8 @@ void Story::reset(StoryWorld& p_world, Seed p_seed)
     }
     for (ActorState& actor : m_actors)
     {
-        actor.heading = yaw(p_world.requirePose(actor.id).rotation).value();
-        actor.speed = 0.0;
+        actor.heading = yaw(p_world.requirePose(actor.id).rotation);
+        actor.speed = LinearVelocity(0.0);
         actor.shown = true;
         actor.role.clear();
         actor.loop = true;
@@ -420,7 +430,8 @@ Vector3 Story::where(StoryWorld const& p_world,
     return p_world.requirePose(p_target.reference).position;
 }
 
-Vector3 Story::positionOf(StoryWorld const& p_world, ActorState const& p_actor) const
+Vector3 Story::positionOf(StoryWorld const& p_world,
+                          ActorState const& p_actor) const
 {
     return p_world.requirePose(p_actor.id).position;
 }
@@ -433,50 +444,53 @@ void Story::place(StoryWorld& p_world,
 }
 
 // ----------------------------------------------------------------------------
-bool Story::turn(ActorState& p_actor, double p_heading, Seconds p_dt) const
+bool Story::turn(ActorState& p_actor, Radians p_heading, Seconds p_dt) const
 {
-    double const error = wrap(p_heading - p_actor.heading);
-    double const step = p_actor.spec->turn_rate * p_dt.value();
-    p_actor.heading = wrap(p_actor.heading + std::clamp(error, -step, step));
+    double const error = wrap((p_heading - p_actor.heading).value());
+    double const step = (p_actor.spec->turn_rate * p_dt).value();
+    p_actor.heading =
+        Radians(wrap(p_actor.heading.value() + std::clamp(error, -step, step)));
     return std::abs(error) <= std::max(FACING, step);
 }
 
 bool Story::walk(StoryWorld& p_world,
                  ActorState& p_actor,
                  Vector3 const& p_goal,
-                 double p_stop,
-                 double p_speed,
+                 Length p_stop,
+                 LinearVelocity p_speed,
                  Seconds p_dt) const
 {
     Vector3 here = positionOf(p_world, p_actor);
     double const distance = flat(here, p_goal);
-    if (distance <= p_stop + 1e-6)
+    if (distance <= p_stop.value() + 1e-6)
     {
         return true;
     }
     ActorDesc const& spec = *p_actor.spec;
     double const wanted = std::atan2(p_goal.y - here.y, p_goal.x - here.x);
-    double const error = wrap(wanted - p_actor.heading);
+    double const error = wrap(wanted - p_actor.heading.value());
     // Slower while it still turns a lot, but never still: on an arc, the
     // turn follows the steps.
-    double const speed = p_speed * std::max(SLOWEST, std::cos(error));
-    double rate = std::min(spec.turn_rate,
-                           spec.turn_radius > 0.0 ? speed / spec.turn_radius
-                                                  : spec.turn_rate);
-    if (distance < 2.0 * spec.turn_radius)
+    double const speed = p_speed.value() * std::max(SLOWEST, std::cos(error));
+    double rate = std::min(spec.turn_rate.value(),
+                           spec.turn_radius.value() > 0.0
+                               ? speed / spec.turn_radius.value()
+                               : spec.turn_rate.value());
+    if (distance < 2.0 * spec.turn_radius.value())
     {
         // Near the goal, a tighter turn: else it circles round a goal
         // inside its arc.
-        rate = spec.turn_rate;
+        rate = spec.turn_rate.value();
     }
     double const turn_step = rate * p_dt.value();
-    p_actor.heading =
-        wrap(p_actor.heading + std::clamp(error, -turn_step, turn_step));
-    double const step = std::min(speed * p_dt.value(), distance - p_stop);
-    here.x += step * std::cos(p_actor.heading);
-    here.y += step * std::sin(p_actor.heading);
+    p_actor.heading = Radians(wrap(p_actor.heading.value() +
+                                   std::clamp(error, -turn_step, turn_step)));
+    double const step =
+        std::min(speed * p_dt.value(), distance - p_stop.value());
+    here.x += step * std::cos(p_actor.heading.value());
+    here.y += step * std::sin(p_actor.heading.value());
     place(p_world, p_actor, here);
-    p_actor.speed = speed;
+    p_actor.speed = LinearVelocity(speed);
     return false;
 }
 
@@ -502,8 +516,8 @@ void Story::fire(EventState& p_event)
     p_event.armed = false;
     ++p_event.starts;
     p_event.delay_left = Seconds(p_event.spec->delay);
-    p_event.phase =
-        p_event.spec->delay > 0.0 ? EventPhase::Delaying : EventPhase::Running;
+    p_event.phase = p_event.spec->delay > Seconds(0.0) ? EventPhase::Delaying
+                                                       : EventPhase::Running;
     p_event.track = Track{ { Frame{ &p_event.spec->actions, 0U } }, {} };
     note(m_now, p_event.spec->id + ": started");
 }
@@ -610,8 +624,10 @@ Story::Outcome Story::run(StoryWorld& p_world,
         bool const branches = action.type == StoryAction::Type::Parallel ||
                               action.type == StoryAction::Type::Race;
         Outcome const outcome =
-            branches ? together(p_world, p_event, p_track.progress, action, dt, p_failed)
-                     : play(p_world, p_event, p_track.progress, action, dt);
+            branches
+                ? together(
+                      p_world, p_event, p_track.progress, action, dt, p_failed)
+                : play(p_world, p_event, p_track.progress, action, dt);
         if (p_event.phase != EventPhase::Running || outcome == Outcome::Busy)
         {
             return Outcome::Busy;
@@ -644,7 +660,8 @@ Story::Outcome Story::together(StoryWorld& p_world,
         p_progress.begun = true;
         for (StoryBranch const& branch : p_action.branches)
         {
-            p_progress.tracks.push_back(Track{ { Frame{ &branch.actions, 0U } }, {} });
+            p_progress.tracks.push_back(
+                Track{ { Frame{ &branch.actions, 0U } }, {} });
         }
     }
     bool const race = p_action.type == StoryAction::Type::Race;
@@ -666,7 +683,8 @@ Story::Outcome Story::together(StoryWorld& p_world,
             // The first branch that ends wins; the others are dropped with
             // the progress of this action. In a tie, the first in the list.
             note(m_now,
-                 p_event.spec->id + ": race won by branch " + std::to_string(b + 1U) +
+                 p_event.spec->id + ": race won by branch " +
+                     std::to_string(b + 1U) +
                      (outcome == Outcome::Failed ? " (failed)" : ""));
             return outcome;
         }
@@ -691,12 +709,13 @@ Story::Outcome Story::play(StoryWorld& p_world,
     bool const first = !progress.begun;
     progress.begun = true;
     progress.elapsed += p_dt;
-    double const elapsed = progress.elapsed.value();
-    bool const late = p_action.timeout > 0.0 && elapsed > p_action.timeout;
+    Seconds const elapsed = progress.elapsed;
+    bool const late =
+        p_action.timeout > Seconds(0.0) && elapsed > p_action.timeout;
     ActorState* actor =
         p_event.actor == NONE ? nullptr : &m_actors[p_event.actor];
 
-    auto speedOf = [&]() -> double
+    auto speedOf = [&]() -> LinearVelocity
     {
         if (p_action.speed)
         {
@@ -714,9 +733,9 @@ Story::Outcome Story::play(StoryWorld& p_world,
         {
             StoryTarget const& target = p_action.targets.front();
             bool const entity = !target.point && !isPlace(target.reference);
-            double const stop = p_action.distance > 0.0
+            Length const stop = p_action.distance > Length(0.0)
                                     ? p_action.distance
-                                    : (entity ? ENTITY_STOP : PLACE_STOP);
+                                    : Length(entity ? ENTITY_STOP : PLACE_STOP);
             if (walk(p_world,
                      *actor,
                      where(p_world, target),
@@ -734,7 +753,12 @@ Story::Outcome Story::play(StoryWorld& p_world,
             std::size_t const last = p_action.targets.size() - 1U;
             Vector3 const goal =
                 where(p_world, p_action.targets[progress.point]);
-            if (walk(p_world, *actor, goal, PATH_TOLERANCE, speedOf(), p_dt))
+            if (walk(p_world,
+                     *actor,
+                     goal,
+                     Length(PATH_TOLERANCE),
+                     speedOf(),
+                     p_dt))
             {
                 if (progress.point == last && !p_action.loop)
                 {
@@ -765,25 +789,32 @@ Story::Outcome Story::play(StoryWorld& p_world,
                 // point beside it, reached and kept as a walk_to.
                 std::string const& id = p_action.targets.front().reference;
                 double const heading =
-                    isActor(id) ? requireHeading(id)
+                    isActor(id) ? requireHeading(id).value()
                                 : yawOf(p_world.requirePose(id).rotation);
-                double const side = double(p_action.beside) * p_action.distance;
+                double const side =
+                    double(p_action.beside) * p_action.distance.value();
                 Vector3 const spot(target.x - side * std::sin(heading),
-                                   target.y + side * std::cos(heading), target.z);
+                                   target.y + side * std::cos(heading),
+                                   target.z);
                 if (flat(here, spot) > BESIDE_MARGIN_M)
                 {
                     progress.point = 1U;
                 }
                 if (progress.point == 1U)
                 {
-                    if (!walk(p_world, *actor, spot, PLACE_STOP, speedOf(), p_dt))
+                    if (!walk(p_world,
+                              *actor,
+                              spot,
+                              Length(PLACE_STOP),
+                              speedOf(),
+                              p_dt))
                     {
                         actor->role = gaitRole();
                         return Outcome::Busy;
                     }
                     progress.point = 0U;
                 }
-                turn(*actor, heading, p_dt);
+                turn(*actor, Radians(heading), p_dt);
                 place(p_world, *actor, here);
                 return Outcome::Busy;
             }
@@ -791,7 +822,7 @@ Story::Outcome Story::play(StoryWorld& p_world,
             // It goes when the target is a margin farther than the
             // distance, and stops at the distance: it does not start and
             // stop at each step. progress.point says it walks.
-            if (flat(here, goal) > p_action.distance + 0.25)
+            if (flat(here, goal) > p_action.distance.value() + 0.25)
             {
                 progress.point = 1U;
             }
@@ -809,20 +840,22 @@ Story::Outcome Story::play(StoryWorld& p_world,
                 }
                 progress.point = 0U;
             }
-            turn(*actor, std::atan2(goal.y - here.y, goal.x - here.x), p_dt);
+            turn(*actor,
+                 Radians(std::atan2(goal.y - here.y, goal.x - here.x)),
+                 p_dt);
             place(p_world, *actor, here);
             return Outcome::Busy;
         }
         case Type::TurnTo:
         {
-            double heading = p_action.heading.value_or(0.0);
+            double heading = p_action.heading.value_or(Radians(0.0)).value();
             if (!p_action.heading)
             {
                 Vector3 const goal = where(p_world, p_action.targets.front());
                 Vector3 const here = positionOf(p_world, *actor);
                 heading = std::atan2(goal.y - here.y, goal.x - here.x);
             }
-            bool const facing = turn(*actor, heading, p_dt);
+            bool const facing = turn(*actor, Radians(heading), p_dt);
             place(p_world, *actor, positionOf(p_world, *actor));
             return facing ? Outcome::Done : Outcome::Busy;
         }
@@ -830,9 +863,10 @@ Story::Outcome Story::play(StoryWorld& p_world,
         {
             if (first)
             {
-                progress.length = p_action.duration_max > 0.0
-                                      ? p_event.random.uniform(p_action.duration,
-                                                         p_action.duration_max)
+                progress.length = p_action.duration_max > Seconds(0.0)
+                                      ? Seconds(p_event.random.uniform(
+                                            p_action.duration.value(),
+                                            p_action.duration_max.value()))
                                       : p_action.duration;
             }
             return elapsed >= progress.length ? Outcome::Done : Outcome::Busy;
@@ -850,11 +884,12 @@ Story::Outcome Story::play(StoryWorld& p_world,
             if (first)
             {
                 progress.length =
-                    p_action.duration > 0.0
+                    p_action.duration > Seconds(0.0)
                         ? p_action.duration
-                        : std::max(1.0,
-                                   static_cast<double>(words(p_action.text)) /
-                                       WORDS_PER_SECOND);
+                        : Seconds(std::max(
+                              1.0,
+                              static_cast<double>(words(p_action.text)) /
+                                  WORDS_PER_SECOND));
                 m_utterances.push_back({ m_now,
                                          actor->id,
                                          p_action.name,
@@ -866,7 +901,7 @@ Story::Outcome Story::play(StoryWorld& p_world,
                          (p_action.to.empty() ? "" : " to " + p_action.to));
                 p_world.showSpeech(actor->id,
                                    p_action.text,
-                                   Length(actor->spec->height + 0.25));
+                                   Length(actor->spec->height + Length(0.25)));
             }
             // Beside a branch that moves the body, it only speaks.
             if (!p_action.to.empty() && !m_quiet.contains(&p_action))
@@ -874,8 +909,9 @@ Story::Outcome Story::play(StoryWorld& p_world,
                 Vector3 const goal =
                     where(p_world, StoryTarget{ p_action.to, std::nullopt });
                 Vector3 const here = positionOf(p_world, *actor);
-                turn(
-                    *actor, std::atan2(goal.y - here.y, goal.x - here.x), p_dt);
+                turn(*actor,
+                     Radians(std::atan2(goal.y - here.y, goal.x - here.x)),
+                     p_dt);
                 place(p_world, *actor, here);
             }
             if (actor->role.empty())
@@ -888,24 +924,24 @@ Story::Outcome Story::play(StoryWorld& p_world,
         {
             actor->role = p_action.name;
             actor->loop = p_action.loop;
-            double const length =
-                p_action.duration > 0.0 ? p_action.duration : PLAY_LENGTH;
+            Seconds const length = p_action.duration > Seconds(0.0)
+                                       ? p_action.duration
+                                       : Seconds(PLAY_LENGTH);
             return elapsed >= length ? Outcome::Done : Outcome::Busy;
         }
         case Type::Expression:
         {
             actor->expression = p_action.name;
             actor->expression_weight = p_action.value;
-            actor->expression_until =
-                p_action.duration > 0.0
-                    ? m_now + Seconds(p_action.duration)
-                    : Seconds(-1.0);
+            actor->expression_until = p_action.duration > Seconds(0.0)
+                                          ? m_now + Seconds(p_action.duration)
+                                          : Seconds(-1.0);
             actor->face_set = false;
             return Outcome::Done;
         }
         case Type::Teleport:
         {
-            actor->heading = yaw(p_action.pose.rotation).value();
+            actor->heading = yaw(p_action.pose.rotation);
             place(p_world, *actor, p_action.pose.position);
             return Outcome::Done;
         }
@@ -956,12 +992,13 @@ Story::Outcome Story::play(StoryWorld& p_world,
         {
             static std::string const NOBODY;
             CustomStoryAction const& custom = *m_custom.at(&p_action);
-            return custom.play(CustomStoryAction::Step{ p_world,
-                                                        p_action.options,
-                                                        actor != nullptr ? actor->id : NOBODY,
-                                                        progress.elapsed,
-                                                        p_dt,
-                                                        first });
+            return custom.play(
+                CustomStoryAction::Step{ p_world,
+                                         p_action.options,
+                                         actor != nullptr ? actor->id : NOBODY,
+                                         progress.elapsed,
+                                         p_dt,
+                                         first });
         }
     }
     return Outcome::Done;
@@ -974,7 +1011,7 @@ void Story::step(StoryWorld& p_world, Seconds p_dt)
     m_metrics = p_world.getMetrics();
     for (ActorState& actor : m_actors)
     {
-        actor.speed = 0.0;
+        actor.speed = LinearVelocity(0.0);
         actor.role.clear();
         actor.loop = true;
     }
@@ -1057,11 +1094,16 @@ void Story::show(StoryWorld& p_world)
         std::string const name =
             clip != actor.spec->clips.end() ? clip->second : role;
         bool const moving = role == "walk" || role == "run";
-        p_world.animateActor(actor.id, name, Seconds(actor.spec->fade), actor.loop,
-                             LinearVelocity(moving ? actor.speed : 0.0));
+        p_world.animateActor(
+            actor.id,
+            name,
+            Seconds(actor.spec->fade),
+            actor.loop,
+            LinearVelocity(moving ? actor.speed : LinearVelocity(0.0)));
         if (!actor.face_set && !actor.expression.empty())
         {
-            p_world.setExpression(actor.id, actor.expression, actor.expression_weight);
+            p_world.setExpression(
+                actor.id, actor.expression, actor.expression_weight);
             actor.face_set = true;
         }
     }
@@ -1113,7 +1155,7 @@ bool Story::said(std::string_view p_speaker, std::string_view p_id) const
         { return p_utterance.speaker == p_speaker && p_utterance.id == p_id; });
 }
 
-double Story::requireSpeed(std::string_view p_actor) const
+LinearVelocity Story::requireSpeed(std::string_view p_actor) const
 {
     return m_actors[actorIndex(p_actor)].speed;
 }
@@ -1128,7 +1170,7 @@ bool Story::requireSpeaking(std::string_view p_actor) const
     return m_now < m_actors[actorIndex(p_actor)].speaking_until;
 }
 
-double Story::requireHeading(std::string_view p_actor) const
+Radians Story::requireHeading(std::string_view p_actor) const
 {
     return m_actors[actorIndex(p_actor)].heading;
 }
@@ -1152,7 +1194,8 @@ double Story::expression(std::string_view p_actor,
     return actor.expression == p_name ? actor.expression_weight : 0.0;
 }
 
-Vector3 Story::requirePlace(StoryWorld const& p_world, std::string_view p_name) const
+Vector3 Story::requirePlace(StoryWorld const& p_world,
+                            std::string_view p_name) const
 {
     auto const found = m_spec.places.find(p_name);
     if (found == m_spec.places.end())
@@ -1163,9 +1206,11 @@ Vector3 Story::requirePlace(StoryWorld const& p_world, std::string_view p_name) 
     return placeOf(p_world, found->second);
 }
 
-Vector3 Story::placeOf(StoryWorld const& p_world, StoryPlace const& p_place) const
+Vector3 Story::placeOf(StoryWorld const& p_world,
+                       StoryPlace const& p_place) const
 {
-    return placePoint(p_place, p_place.of.empty() ? Pose{} : p_world.requirePose(p_place.of));
+    return placePoint(
+        p_place, p_place.of.empty() ? Pose{} : p_world.requirePose(p_place.of));
 }
 
 // ----------------------------------------------------------------------------
@@ -1178,9 +1223,10 @@ Vector3 placePoint(StoryPlace const& p_place, Pose const& p_of)
     double const heading = yawOf(p_of.rotation);
     double const cosine = std::cos(heading);
     double const sine = std::sin(heading);
-    return Vector3(p_of.position.x + cosine * p_place.point.x - sine * p_place.point.y,
-                   p_of.position.y + sine * p_place.point.x + cosine * p_place.point.y,
-                   p_place.point.z);
+    return Vector3(
+        p_of.position.x + cosine * p_place.point.x - sine * p_place.point.y,
+        p_of.position.y + sine * p_place.point.x + cosine * p_place.point.y,
+        p_place.point.z);
 }
 
 } // namespace robotik

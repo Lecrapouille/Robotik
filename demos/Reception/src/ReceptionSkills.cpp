@@ -47,13 +47,14 @@ void LookAtSkill::drive(robotik::RobotContext& p_context,
         std::clamp(p_goal, limits.lower.value(), limits.upper.value());
     double const now = joints.getPosition(p_joint).value();
     double const error = goal - now;
-    if (std::abs(error) < m_settings.dead_band)
+    if (std::abs(error) < m_settings.dead_band.value())
     {
         joints.moveTo(p_joint, robotik::Radians(now));
         return;
     }
-    double const step = std::clamp(error, -m_settings.speed * p_dt,
-                                   m_settings.speed * p_dt);
+    double const step = std::clamp(error,
+                                   -m_settings.speed.value() * p_dt,
+                                   m_settings.speed.value() * p_dt);
     joints.moveTo(p_joint, robotik::Radians(now + step));
 }
 
@@ -75,9 +76,9 @@ robotik::Status LookAtSkill::tick(robotik::RobotContext& p_context,
     bool const fresh =
         person != nullptr &&
         (p_context.time - person->seen).value() <= FORGET_AFTER_S;
-    bool const searching =
-        !fresh && m_attention.seen.value() >= 0.0 &&
-        (p_context.time - m_attention.seen).value() <= m_settings.search_time;
+    bool const searching = !fresh && m_attention.seen.value() >= 0.0 &&
+                           (p_context.time - m_attention.seen).value() <=
+                               m_settings.search_time.value();
     if (!fresh && !searching)
     {
         drive(p_context, m_yaw, 0.0, dt);
@@ -89,7 +90,7 @@ robotik::Status LookAtSkill::tick(robotik::RobotContext& p_context,
     // world frame (the estimated base), then come back to the base frame.
     robotik::Pose const base = robot.getBase().pose;
     robotik::Vector3 world = base * target;
-    world.z = m_settings.face_height;
+    world.z = m_settings.face_height.value();
     target = base.inverse() * world;
 
     robotik::Vector3 const in_yaw =
@@ -150,7 +151,8 @@ robotik::Status SaySkill::tick(robotik::RobotContext& p_context,
 void SaySkill::cancel(robotik::RobotContext& p_context)
 {
     // The words stop at once.
-    if (auto* voice = p_context.robot.getActuators().findFirst<robotik::Speaker>())
+    if (auto* voice =
+            p_context.robot.getActuators().findFirst<robotik::Speaker>())
     {
         voice->disable(p_context.robot);
     }
@@ -260,7 +262,8 @@ robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
 
 void CheckInSkill::cancel(robotik::RobotContext& p_context)
 {
-    if (auto* voice = p_context.robot.getActuators().findFirst<robotik::Speaker>())
+    if (auto* voice =
+            p_context.robot.getActuators().findFirst<robotik::Speaker>())
     {
         voice->disable(p_context.robot);
     }
@@ -282,12 +285,10 @@ static bool asked(robotik::Robot const& p_robot,
     {
         return false;
     }
-    return std::ranges::any_of(ear->getHeard(),
-                               [&](robotik::Microphone::Heard const& p_heard)
-                               {
-                                   return p_heard.speaker == p_name &&
-                                          p_heard.to == p_robot.getId();
-                               });
+    return std::ranges::any_of(
+        ear->getHeard(),
+        [&](robotik::Microphone::Heard const& p_heard)
+        { return p_heard.speaker == p_name && p_heard.to == p_robot.getId(); });
 }
 
 static bt::Status attend(robotik::Robot const& p_robot,
@@ -307,9 +308,9 @@ static bt::Status attend(robotik::Robot const& p_robot,
         {
             continue;
         }
-        double const distance = robotik::floorDistance(person, robot);
+        double const distance = robotik::floorDistance(person, robot).value();
         bool const comes =
-            robotik::approachSpeed(person, robot) >= APPROACH_SPEED &&
+            robotik::approachSpeed(person, robot).value() >= APPROACH_SPEED &&
             distance <= APPROACH_RANGE;
         bool const greeted =
             p_beliefs.recall("greeted_" + person.name).value_or(0.0) > 0.0;
@@ -393,9 +394,15 @@ void registerNodes(bt::NodeFactory& p_factory,
         [&p_robot, &p_beliefs, p_time, &p_attention, p_score]()
         {
             return std::make_unique<BoardLeaf>(
-                [&p_robot, &p_beliefs, p_time, &p_attention, p_score](bt::Blackboard* p_board)
+                [&p_robot, &p_beliefs, p_time, &p_attention, p_score](
+                    bt::Blackboard* p_board)
                 {
-                    return attend(p_robot, p_beliefs, p_time(), p_attention, p_score, p_board);
+                    return attend(p_robot,
+                                  p_beliefs,
+                                  p_time(),
+                                  p_attention,
+                                  p_score,
+                                  p_board);
                 });
         });
     for (std::string const& fact : p_facts)
@@ -411,7 +418,8 @@ void registerNodes(bt::NodeFactory& p_factory,
                         {
                             return bt::Status::FAILURE;
                         }
-                        p_beliefs.remember(fact + "_" + p_attention.person, 1.0);
+                        p_beliefs.remember(fact + "_" + p_attention.person,
+                                           1.0);
                         return bt::Status::SUCCESS;
                     });
             });

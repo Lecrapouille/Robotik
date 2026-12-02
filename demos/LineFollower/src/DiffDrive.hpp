@@ -15,38 +15,38 @@
 // Planar pose of the robot base in the map.
 struct Pose2
 {
-    double x = 0.0;
-    double y = 0.0;
-    double yaw = 0.0;
+    robotik::Length x{ 0.0 };
+    robotik::Length y{ 0.0 };
+    robotik::Radians yaw{ 0.0 };
 };
 
 // Wheel layout of a differential drive robot.
 struct DriveGeometry
 {
-    double radius = 0.1;
-    double track = 0.3;
+    robotik::Length radius{ 0.1 };
+    robotik::Length track{ 0.3 };
     // Axle midpoint along the base X axis (m).
-    double axle = -0.15;
+    robotik::Length axle{ -0.15 };
     // Base frame origin above the floor (m).
-    double height = 0.075;
+    robotik::Length height{ 0.075 };
     // The URDF wheel axes point to -Y: positive joint speed drives backward.
     double sign = -1.0;
 
     // Forward speed (m/s) and yaw rate (rad/s) of wheel speeds (rad/s).
-    void twist(double p_left,
-               double p_right,
-               double& p_speed,
-               double& p_yaw_rate) const;
+    void twist(robotik::AngularVelocity p_left,
+               robotik::AngularVelocity p_right,
+               robotik::LinearVelocity& p_speed,
+               robotik::AngularVelocity& p_yaw_rate) const;
     // Wheel speeds (rad/s) of a forward speed and a yaw rate.
-    void wheels(double p_speed,
-                double p_yaw_rate,
-                double& p_left,
-                double& p_right) const;
+    void wheels(robotik::LinearVelocity p_speed,
+                robotik::AngularVelocity p_yaw_rate,
+                robotik::AngularVelocity& p_left,
+                robotik::AngularVelocity& p_right) const;
     // Base pose after @p_dt at constant twist (exact arc of the axle midpoint).
     [[nodiscard]] Pose2 integrate(Pose2 const& p_pose,
-                                  double p_speed,
-                                  double p_yaw_rate,
-                                  double p_dt) const;
+                                  robotik::LinearVelocity p_speed,
+                                  robotik::AngularVelocity p_yaw_rate,
+                                  robotik::Seconds p_dt) const;
 };
 
 // Kinematic backend: wheels follow their velocity targets through a first

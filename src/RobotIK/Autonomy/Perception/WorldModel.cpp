@@ -14,22 +14,24 @@
 namespace robotik
 {
 
-double approachSpeed(WorldPerson const& p_person, Vector3 const& p_point)
+LinearVelocity approachSpeed(WorldPerson const& p_person,
+                             Vector3 const& p_point)
 {
     double const dx = p_point.x - p_person.position.x;
     double const dy = p_point.y - p_person.position.y;
     double const distance = std::hypot(dx, dy);
     if (distance < 1e-9)
     {
-        return 0.0;
+        return LinearVelocity(0.0);
     }
-    return (p_person.velocity.x * dx + p_person.velocity.y * dy) / distance;
+    return LinearVelocity(
+        (p_person.velocity.x * dx + p_person.velocity.y * dy) / distance);
 }
 
-double floorDistance(WorldPerson const& p_person, Vector3 const& p_point)
+Length floorDistance(WorldPerson const& p_person, Vector3 const& p_point)
 {
-    return std::hypot(p_point.x - p_person.position.x,
-                      p_point.y - p_person.position.y);
+    return Length(std::hypot(p_point.x - p_person.position.x,
+                             p_point.y - p_person.position.y));
 }
 
 WorldPerson& WorldModel::observePerson(std::string_view p_name,
@@ -128,7 +130,7 @@ bool WorldModel::observe(std::string_view p_name,
     {
         next.z = object->position.z;
     }
-    if ((next - object->position).norm() > m_gate)
+    if ((next - object->position).norm() > m_gate.value())
     {
         return false;
     }
@@ -165,11 +167,10 @@ void WorldModel::update(Detections const& p_detections)
         {
             if (detection.id >= 0 && detection.position)
             {
-                (void)observePerson(
-                    "person_" + std::to_string(detection.id),
-                    camera * *detection.position,
-                    detection.confidence,
-                    p_detections.stamp);
+                (void)observePerson("person_" + std::to_string(detection.id),
+                                    camera * *detection.position,
+                                    detection.confidence,
+                                    p_detections.stamp);
             }
             continue;
         }
@@ -194,7 +195,7 @@ void WorldModel::update(Detections const& p_detections)
             Vector3 const ray =
                 camera.rotation * p_detections.intrinsics.getRay(
                                       detection.center[0], detection.center[1]);
-            double const height = top(*object) - camera.position.z;
+            double const height = top(*object).value() - camera.position.z;
             if (std::abs(ray.z) < 1e-9 || height / ray.z <= 0.0)
             {
                 continue;

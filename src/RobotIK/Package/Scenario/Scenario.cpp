@@ -42,7 +42,8 @@ static Result<void> readFaults(Scenario& p_scenario, ConfigNode const& p_node)
         {
             double rate = 0.0;
             ROBOTIK_TRY_ASSIGN(rate, fault.number("rate", 0.0));
-            p_scenario.mission.random_faults.push_back({ std::move(resource), rate });
+            p_scenario.mission.random_faults.push_back(
+                { std::move(resource), Frequency(rate) });
             continue;
         }
         std::string const action = fault.text("action");
@@ -148,7 +149,8 @@ static Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
     return spec;
 }
 
-Result<ScenarioSource> loadScenarioSource(std::filesystem::path const& p_scenario)
+Result<ScenarioSource>
+loadScenarioSource(std::filesystem::path const& p_scenario)
 {
     ScenarioSource source;
     source.scenario_file =
@@ -181,7 +183,9 @@ Result<ScenarioSource> loadScenarioSource(std::filesystem::path const& p_scenari
     return source;
 }
 
-Result<void> overrideValue(ScenarioSource& p_source, std::string_view p_path, ConfigNode p_value)
+Result<void> overrideValue(ScenarioSource& p_source,
+                           std::string_view p_path,
+                           ConfigNode p_value)
 {
     if (p_path.starts_with("world."))
     {
@@ -191,12 +195,13 @@ Result<void> overrideValue(ScenarioSource& p_source, std::string_view p_path, Co
     {
         return p_source.scenario.set(p_path, std::move(p_value));
     }
-    return failure("Override '" + std::string(p_path) + "' must start with scenario. or world.");
+    return failure("Override '" + std::string(p_path) +
+                   "' must start with scenario. or world.");
 }
 
 /// Maps the words abstract and rigid onto the fidelity enum.
 static Result<PhysicsFidelity> readFidelity(std::string const& p_text,
-                                     std::string const& p_where)
+                                            std::string const& p_where)
 {
     if (p_text == "abstract")
     {
@@ -318,11 +323,11 @@ static Result<void> readPerception(Scenario& p_scenario,
     ROBOTIK_TRY(
         noise.checkKeys({ "sigma", "dropout", "range" }, "perception.noise"));
     ROBOTIK_TRY_ASSIGN(perception.noise.sigma,
-                       noise.number("sigma", perception.noise.sigma));
+                       noise.quantity("sigma", perception.noise.sigma));
     ROBOTIK_TRY_ASSIGN(perception.noise.dropout,
                        noise.number("dropout", perception.noise.dropout));
     ROBOTIK_TRY_ASSIGN(perception.noise.range,
-                       noise.number("range", perception.noise.range));
+                       noise.quantity("range", perception.noise.range));
     double max_age = 0.0;
     ROBOTIK_TRY_ASSIGN(max_age,
                        p_node.number("max_age", perception.max_age.value()));
@@ -331,8 +336,8 @@ static Result<void> readPerception(Scenario& p_scenario,
 }
 
 /// Loads the files of @c story.imports: x.story.yaml files of the package.
-static Result<std::vector<StoryImport>> storyImports(std::filesystem::path const& p_root,
-                                                     ConfigNode const& p_node)
+static Result<std::vector<StoryImport>>
+storyImports(std::filesystem::path const& p_root, ConfigNode const& p_node)
 {
     std::vector<StoryImport> imports;
     if (!p_node.isNull() && !p_node.isSequence())
@@ -345,7 +350,8 @@ static Result<std::vector<StoryImport>> storyImports(std::filesystem::path const
         ROBOTIK_TRY_ASSIGN(path, packageFile(p_root, item.scalar()));
         if (fileRole(path) != FileRole::Story)
         {
-            return failure("story.imports: '" + item.scalar() + "' is not a x.story.yaml file");
+            return failure("story.imports: '" + item.scalar() +
+                           "' is not a x.story.yaml file");
         }
         ConfigNode node;
         ROBOTIK_TRY_ASSIGN(node, ConfigNode::load(path));
@@ -428,8 +434,10 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     scenario.timeout = Seconds(timeout);
     scenario.stop_when = node.text("stop_when");
     std::vector<StoryImport> imports;
-    ROBOTIK_TRY_ASSIGN(imports, storyImports(p_root, node.at("story").at("imports")));
-    ROBOTIK_TRY_ASSIGN(scenario.mission.story, readStory(node.at("story"), imports));
+    ROBOTIK_TRY_ASSIGN(imports,
+                       storyImports(p_root, node.at("story").at("imports")));
+    ROBOTIK_TRY_ASSIGN(scenario.mission.story,
+                       readStory(node.at("story"), imports));
     scenario.mission.parameters = node.at("parameters");
     for (ConfigNode const& item : node.at("assertions").items())
     {

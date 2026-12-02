@@ -9,55 +9,68 @@
 
 #include <algorithm>
 
-Track::Point Track::at(double p_s) const
+/// A sample of the numeric arc calculation, returned with its units.
+static Track::Point point(double p_x, double p_y, double p_heading, double p_s)
 {
-    double const period = perimeter();
-    double s = std::fmod(p_s, period);
+    return { robotik::Length(p_x),
+             robotik::Length(p_y),
+             robotik::Radians(p_heading),
+             robotik::Length(p_s) };
+}
+
+Track::Point Track::at(robotik::Length p_s) const
+{
+    double const period = getPerimeter().value();
+    double s = std::fmod(p_s.value(), period);
     if (s < 0.0)
     {
         s += period;
     }
-    double const half = 0.5 * straight;
-    double const arc = std::numbers::pi * radius;
+    double const half = 0.5 * straight.value();
+    double const arc = std::numbers::pi * radius.value();
     double const pi = std::numbers::pi;
 
-    if (s < straight)
+    if (s < straight.value())
     {
-        return { -half + s, -radius, 0.0, s };
+        return point(-half + s, -radius.value(), 0.0, s);
     }
-    double u = s - straight;
+    double u = s - straight.value();
     if (u < arc)
     {
-        double const phi = -0.5 * pi + u / radius;
-        return { half + radius * std::cos(phi),
-                 radius * std::sin(phi),
-                 phi + 0.5 * pi,
-                 s };
+        double const phi = -0.5 * pi + u / radius.value();
+        return point(half + radius.value() * std::cos(phi),
+                     radius.value() * std::sin(phi),
+                     phi + 0.5 * pi,
+                     s);
     }
     u -= arc;
-    if (u < straight)
+    if (u < straight.value())
     {
-        return { half - u, radius, pi, s };
+        return point(half - u, radius.value(), pi, s);
     }
-    u -= straight;
-    double const phi = 0.5 * pi + u / radius;
-    return { -half + radius * std::cos(phi),
-             radius * std::sin(phi),
-             phi + 0.5 * pi,
-             s };
+    u -= straight.value();
+    double const phi = 0.5 * pi + u / radius.value();
+    return point(-half + radius.value() * std::cos(phi),
+                 radius.value() * std::sin(phi),
+                 phi + 0.5 * pi,
+                 s);
 }
 
-Track::Point Track::closest(double p_x, double p_y) const
+Track::Point Track::closest(robotik::Length p_x_value,
+                            robotik::Length p_y_value) const
 {
-    double const half = 0.5 * straight;
-    double const arc = std::numbers::pi * radius;
+    double const half = 0.5 * straight.value();
+    double const arc = std::numbers::pi * radius.value();
     double const pi = std::numbers::pi;
+    double const p_x = p_x_value.value();
+    double const p_y = p_y_value.value();
 
     if (p_x >= half)
     {
         double const phi =
             std::clamp(std::atan2(p_y, p_x - half), -0.5 * pi, 0.5 * pi);
-        return at(straight + (phi + 0.5 * pi) * radius);
+        return at(robotik::Length(straight.value() +
+                                  (phi + 0.5 * pi) * radius.value()));
     }
     if (p_x <= -half)
     {
@@ -67,11 +80,12 @@ Track::Point Track::closest(double p_x, double p_y) const
             phi += 2.0 * pi;
         }
         phi = std::clamp(phi, 0.5 * pi, 1.5 * pi);
-        return at(2.0 * straight + arc + (phi - 0.5 * pi) * radius);
+        return at(robotik::Length(2.0 * straight.value() + arc +
+                                  (phi - 0.5 * pi) * radius.value()));
     }
     if (p_y < 0.0)
     {
-        return at(p_x + half);
+        return at(robotik::Length(p_x + half));
     }
-    return at(straight + arc + (half - p_x));
+    return at(robotik::Length(straight.value() + arc + (half - p_x)));
 }

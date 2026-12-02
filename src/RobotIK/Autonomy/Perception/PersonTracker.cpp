@@ -30,8 +30,7 @@ static void predictAxis(double& p_position,
 {
     p_position += p_velocity * p_dt;
     auto& [pp, pv, vv] = p_cov;
-    pp += 2.0 * p_dt * pv + p_dt * p_dt * vv +
-          p_q * p_dt * p_dt * p_dt / 3.0;
+    pp += 2.0 * p_dt * pv + p_dt * p_dt * vv + p_q * p_dt * p_dt * p_dt / 3.0;
     pv += p_dt * vv + p_q * p_dt * p_dt / 2.0;
     vv += p_q * p_dt;
 }
@@ -79,7 +78,7 @@ std::optional<Vector3> PersonTracker::locate(Detection const& p_detection,
     std::optional<double> from_box;
     if (p_detection.box[3] > p_detection.box[1])
     {
-        from_box = lens.fy * m_settings.person_height / box_height;
+        from_box = lens.fy * m_settings.person_height.value() / box_height;
     }
     std::optional<double> depth;
     if (p_detection.position)
@@ -87,7 +86,7 @@ std::optional<Vector3> PersonTracker::locate(Detection const& p_detection,
         depth = p_detection.position->z;
     }
     double z = 0.0;
-    if (depth && (*depth <= m_settings.depth_range || !from_box))
+    if (depth && (*depth <= m_settings.depth_range.value() || !from_box))
     {
         return p_frame.camera * *p_detection.position;
     }
@@ -119,8 +118,8 @@ std::optional<Vector3> PersonTracker::locate(Detection const& p_detection,
 
 void PersonTracker::predict(Seconds p_stamp)
 {
-    double const q = m_settings.acceleration_noise *
-                     m_settings.acceleration_noise;
+    double const q =
+        m_settings.acceleration_noise * m_settings.acceleration_noise;
     for (Track& track : m_tracks)
     {
         double const dt = (p_stamp - track.stamp).value();
@@ -138,11 +137,12 @@ void PersonTracker::correct(Track& p_track,
                             Vector3 const& p_point,
                             Seconds p_stamp)
 {
-    double const r = m_settings.measure_noise * m_settings.measure_noise;
-    correctAxis(p_track.position.x, p_track.velocity.x, p_track.cov_x,
-                p_point.x, r);
-    correctAxis(p_track.position.y, p_track.velocity.y, p_track.cov_y,
-                p_point.y, r);
+    double const r =
+        m_settings.measure_noise.value() * m_settings.measure_noise.value();
+    correctAxis(
+        p_track.position.x, p_track.velocity.x, p_track.cov_x, p_point.x, r);
+    correctAxis(
+        p_track.position.y, p_track.velocity.y, p_track.cov_y, p_point.y, r);
     p_track.position.z = p_point.z;
     p_track.seen = p_stamp;
     ++p_track.hits;
@@ -175,7 +175,7 @@ void PersonTracker::match(std::vector<Seen> const& p_seen,
             double const distance =
                 std::hypot(p_seen[s].point.x - m_tracks[t].position.x,
                            p_seen[s].point.y - m_tracks[t].position.y);
-            if (distance <= m_settings.gate)
+            if (distance <= m_settings.gate.value())
             {
                 pairs.emplace_back(distance, s, t);
             }
@@ -244,7 +244,8 @@ void PersonTracker::track(Detections& p_detections)
             continue;
         }
         Track& track = m_tracks.emplace_back();
-        double const r = m_settings.measure_noise * m_settings.measure_noise;
+        double const r =
+            m_settings.measure_noise.value() * m_settings.measure_noise.value();
         track.position = sure[s].point;
         track.cov_x = { r, 0.0, NEW_SPEED_VARIANCE };
         track.cov_y = { r, 0.0, NEW_SPEED_VARIANCE };
@@ -259,12 +260,10 @@ void PersonTracker::track(Detections& p_detections)
     }
 
     // A track not matched for too long is a person gone.
-    std::erase_if(m_tracks,
-                  [this, &p_detections](Track const& p_track)
-                  {
-                      return p_detections.stamp - p_track.seen >
-                             m_settings.lost_after;
-                  });
+    std::erase_if(
+        m_tracks,
+        [this, &p_detections](Track const& p_track)
+        { return p_detections.stamp - p_track.seen > m_settings.lost_after; });
 }
 
 } // namespace robotik

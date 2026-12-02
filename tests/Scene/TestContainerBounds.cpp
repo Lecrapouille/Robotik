@@ -23,7 +23,9 @@ static Shape makeBox()
     Shape box;
     box.name = "box";
     box.type = Shape::Type::CONTAINER;
-    box.size = { robotik::Length(0.16), robotik::Length(0.16), robotik::Length(0.08) };
+    box.size = { robotik::Length(0.16),
+                 robotik::Length(0.16),
+                 robotik::Length(0.08) };
     return box;
 }
 
@@ -33,23 +35,25 @@ static Shape makeCube()
     Shape cube;
     cube.name = "red_cube";
     cube.type = Shape::Type::BOX;
-    cube.size = { robotik::Length(0.04), robotik::Length(0.04), robotik::Length(0.04) };
+    cube.size = { robotik::Length(0.04),
+                  robotik::Length(0.04),
+                  robotik::Length(0.04) };
     return cube;
 }
 
 static Vector3 const BOX_CENTER{ 0.40, -0.20, 0.04 };
 static Vector3 const PICK_CENTER{ 0.40, 0.20, 0.02 };
-static double constexpr SLACK = 0.05;
+static robotik::Length constexpr SLACK{ 0.05 };
 
 TEST(ContainerBounds, CavityMatchesTheRenderedWalls)
 {
     std::optional<robotik::scene::ContainerInner> const inner =
         innerBounds(makeBox(), BOX_CENTER);
     ASSERT_TRUE(inner);
-    EXPECT_NEAR(inner->half_x, 0.075, 1e-12);
-    EXPECT_NEAR(inner->half_y, 0.075, 1e-12);
-    EXPECT_NEAR(inner->floor_z, 0.005, 1e-12);
-    EXPECT_NEAR(inner->rim_z, 0.08, 1e-12);
+    EXPECT_NEAR(inner->half_x.value(), 0.075, 1e-12);
+    EXPECT_NEAR(inner->half_y.value(), 0.075, 1e-12);
+    EXPECT_NEAR(inner->floor_z.value(), 0.005, 1e-12);
+    EXPECT_NEAR(inner->rim_z.value(), 0.08, 1e-12);
     EXPECT_FALSE(innerBounds(makeCube(), PICK_CENTER));
 }
 
@@ -84,15 +88,15 @@ TEST(ContainerBounds, RestsInsideUsesRealExtentsAndTheRim)
 TEST(ContainerBounds, DropStaysOnTheFootprint)
 {
     Shape const box = makeBox();
-    double constexpr HALF_Z = 0.02;
-    double constexpr LIFT = 1e-4;
+    robotik::Length constexpr HALF_Z{ 0.02 };
+    robotik::Length constexpr LIFT{ 1e-4 };
 
     std::optional<Vector3> const placed =
         dropInto(box, BOX_CENTER, { 0.40, -0.08, 0.15 }, HALF_Z, LIFT, SLACK);
     ASSERT_TRUE(placed);
     EXPECT_NEAR(placed->x, BOX_CENTER.x, 1e-12);
     EXPECT_NEAR(placed->y, BOX_CENTER.y, 1e-12);
-    EXPECT_NEAR(placed->z, 0.005 + HALF_Z + LIFT, 1e-12);
+    EXPECT_NEAR(placed->z, 0.005 + HALF_Z.value() + LIFT.value(), 1e-12);
 
     EXPECT_FALSE(dropInto(box, BOX_CENTER, PICK_CENTER, HALF_Z, LIFT, SLACK));
     EXPECT_FALSE(

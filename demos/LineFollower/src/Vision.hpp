@@ -24,7 +24,7 @@ class AprilTagDetector final: public robotik::Detector
 public:
 
     // @p_tag_size: edge of the black square (m).
-    explicit AprilTagDetector(double p_tag_size);
+    explicit AprilTagDetector(robotik::Length p_tag_size);
     ~AprilTagDetector() override;
     AprilTagDetector(AprilTagDetector const&) = delete;
     AprilTagDetector& operator=(AprilTagDetector const&) = delete;
@@ -34,7 +34,7 @@ public:
 
 private:
 
-    double m_tag_size;
+    robotik::Length m_tag_size;
     apriltag_family* m_family;
     apriltag_detector* m_detector;
     cv::Mat m_gray;

@@ -26,7 +26,7 @@ struct RobotContext { Robot& robot; WorldModel& world_model; Seconds time; Secon
 
 `SkillSpec`: `name`, `resources`, `priority`, `wait`, `cancellable`, `urgent`, `stop_timeout`, `preconditions` (`{ text, std::function<bool(RobotContext const&)> }`), `robot` (id of the robot it drives; empty: the first one).
 
-Built-in: `HomeSkill(group)`, `MoveJointSkill(joint, target)`, `MoveJointsSkill(posture)` (a [`JointPosture`](joints.md#-jointposture)), `MoveTCPSkill(frame, target)` + `goal(pose)`, `StopSkill`. See [Skills, the scheduler and behavior trees](../../concepts/04-skills-and-behavior-trees.md).
+Built-in: `HomeSkill(group)`, `MoveJointSkill(joint, target)`, `MoveJointsSkill(posture)` (a [`JointPosture`](joints.md#-jointposture)), `MoveTCPSkill(frame, target)` + `setGoal(pose)`, `StopSkill`. See [Skills, the scheduler and behavior trees](../../concepts/04-skills-and-behavior-trees.md).
 
 ## 📅 `SkillScheduler`
 
@@ -43,3 +43,7 @@ Header: `RobotIK/Autonomy/SkillScheduler.hpp`.
 | `precondition(id)` | The false precondition, if blocked by one |
 | `name(id)`, `description(id)`, `skill(id)` | Introspection |
 | `trace()` | Every run since the last reset (`SkillRun`: state, reason, start, end) |
+
+`MoveJointSkill` takes a target in `Radians` or `Length`. A target whose unit
+does not match the joint fails with `wrong_unit`. Group moves use
+`JointTolerance`, with separate angular and linear errors and settling speeds.

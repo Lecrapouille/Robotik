@@ -79,21 +79,21 @@ public:
         /// A detection less sure than this is ignored.
         float low_confidence = 0.1F;
         /// Largest distance between a prediction and its detection (m).
-        double gate = 1.0;
+        Length gate{ 1.0 };
         /// Number of matches before a track gets an id.
         std::uint32_t confirm_after = 3U;
         /// Time without a match before a track is dropped.
         Seconds lost_after{ 1.0 };
         /// Height of a person, for the distance from the box height (m).
-        double person_height = 1.7;
+        Length person_height{ 1.7 };
         /// Beyond this depth (m), the depth of the camera is noisy: the
         /// height of the box gives the distance too, and the two are mixed.
-        double depth_range = 5.0;
+        Length depth_range{ 5.0 };
         /// Random walk of the speed of a person (m/s per s^1/2): how fast a
         /// person may change speed.
         double acceleration_noise = 1.0;
         /// Noise of a measured position (m).
-        double measure_noise = 0.1;
+        Length measure_noise{ 0.1 };
     };
 
     // ************************************************************************
@@ -120,7 +120,9 @@ public:
 
     PersonTracker() = default;
     /// @param p_settings What the tracker assumes.
-    explicit PersonTracker(Settings const& p_settings) : m_settings(p_settings) {}
+    explicit PersonTracker(Settings const& p_settings) : m_settings(p_settings)
+    {
+    }
 
     // -------------------------------------------------------------------------
     /// Tracks the people of one frame (see the class).
@@ -157,8 +159,8 @@ private:
     };
 
     /// Point of a detection in the frame of the beliefs, if it has one.
-    [[nodiscard]] std::optional<Vector3> locate(Detection const& p_detection,
-                                                Detections const& p_frame) const;
+    [[nodiscard]] std::optional<Vector3>
+    locate(Detection const& p_detection, Detections const& p_frame) const;
     /// Moves every track to @p p_stamp.
     void predict(Seconds p_stamp);
     /// Matches @p p_seen to the tracks not in @p p_taken, nearest first.

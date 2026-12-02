@@ -7,10 +7,10 @@
 
 #include "PickPlaceSkills.hpp"
 
-#include "RobotIK/Robot/Components/Objects.hpp"
-#include "RobotIK/Cell/Grasp/ContainerBounds.hpp"
 #include "RobotIK/Autonomy/Perception/WorldModel.hpp"
 #include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Cell/Grasp/ContainerBounds.hpp"
+#include "RobotIK/Robot/Components/Objects.hpp"
 
 #include "RobotIK/Common/Math.hpp"
 
@@ -128,8 +128,8 @@ Status ApproachSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
         // Default target: hover above the object's reported top + clearance.
         Vector3 at = object->position;
         double const yaw = std::atan2(at.y, at.x);
-        robotik::Length height =
-            robotik::Length(top(*object)) + m_clearance + gripper->getLength();
+        robotik::Length height = robotik::Length(top(*object).value()) +
+                                 m_clearance + gripper->getLength();
 
         // If the object is a box, calculate the TCP height above the inner
         // floor.

@@ -17,13 +17,15 @@
 /// - Expects: joint names exist in the robot.
 #pragma once
 
+#include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/Robot.hpp"
-#include "RobotIK/Autonomy/Skills/Skill.hpp"
 
 #include <string>
 #include <vector>
+
+#include <variant>
 
 namespace robotik
 {
@@ -45,13 +47,10 @@ public:
 
     // -------------------------------------------------------------------------
     /// @param p_group @ref JointGroup name; empty for every joint.
-    /// @param p_tolerance Largest error (rad or m) to call a joint reached.
-    /// @param p_speed Largest joint speed (rad/s or m/s) to call it reached
-    ///   (see @ref JointSet::hasReached).
+    /// @param p_tolerance Arrival thresholds for both kinds of joint.
     // -------------------------------------------------------------------------
     explicit HomeSkill(std::string p_group = {},
-                       double p_tolerance = 1e-2,
-                       double p_speed = SETTLED_SPEED);
+                       JointTolerance p_tolerance = {});
 
     /// Forgets the joints, resolved again at the next tick.
     void reset() override;
@@ -65,9 +64,7 @@ private:
     /// Joint group name; empty for every joint.
     std::string m_group;
     /// Largest error to call a joint reached.
-    double m_tolerance;
-    /// Largest joint speed to call a joint reached.
-    double m_speed;
+    JointTolerance m_tolerance;
     /// Joints of the group.
     std::vector<JointId> m_joints;
     /// @ref m_joints is resolved.
@@ -79,8 +76,8 @@ private:
 ///
 /// @code
 /// auto const id = scheduler.add<robotik::MoveJointSkill>(
-///     { .name = "Raise" }, "joint2", 0.5);
-/// static_cast<robotik::MoveJointSkill&>(scheduler.skill(id)).goal(0.8);
+///     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
+/// static_cast<robotik::MoveJointSkill&>(scheduler.skill(id)).setGoal(robotik::Radians(0.8));
 /// scheduler.request(id);
 /// @endcode
 // ****************************************************************************
@@ -90,24 +87,28 @@ public:
 
     // -------------------------------------------------------------------------
     /// @param p_joint Joint name.
-    /// @param p_target Target position (rad or m).
-    /// @param p_tolerance Largest error to call the target reached.
-    /// @param p_speed Largest joint speed (rad/s or m/s) to call it reached
-    ///   (see @ref JointSet::hasReached).
+    /// @param p_target Target angle.
+    /// @param p_tolerance Largest angular error at arrival.
+    /// @param p_speed Largest turn rate at arrival.
     // -------------------------------------------------------------------------
     MoveJointSkill(std::string p_joint,
-                   double p_target,
-                   double p_tolerance = 1e-2,
-                   double p_speed = SETTLED_SPEED);
+                   Radians p_target,
+                   Radians p_tolerance = Radians(0.01),
+                   AngularVelocity p_speed = AngularVelocity(SETTLED_SPEED));
+
+    /// Drives a sliding joint; distances and speeds are linear.
+    MoveJointSkill(std::string p_joint,
+                   Length p_target,
+                   Length p_tolerance = Length(0.01),
+                   LinearVelocity p_speed = LinearVelocity(SETTLED_SPEED));
 
     // -------------------------------------------------------------------------
-    /// Changes the target, used from the next run.
+    /// Changes the target, used from the next tick.
     /// @param p_target Target position (rad or m).
     // -------------------------------------------------------------------------
-    void goal(double p_target)
-    {
-        m_target = p_target;
-    }
+    void setGoal(Radians p_target);
+    /// Changes a sliding joint target; a turning joint fails with wrong_unit.
+    void setGoal(Length p_target);
 
     /// Finds the joint by name.
     void reset() override;
@@ -120,12 +121,10 @@ private:
 
     /// Joint name.
     std::string m_name;
-    /// Target position.
-    double m_target;
+    /// Target position; its unit is checked against the joint at binding.
+    std::variant<Radians, Length> m_target;
     /// Largest error to call the target reached.
-    double m_tolerance;
-    /// Largest joint speed to call the target reached.
-    double m_speed;
+    JointTolerance m_tolerance;
     /// Joint resolved at reset.
     JointId m_joint = NO_JOINT;
 };
@@ -149,13 +148,10 @@ public:
     /// @param p_targets Target of each joint: angles for the joints that
     ///   turn, lengths for those that slide. A name in the wrong table
     ///   fails the skill with the code @c wrong_unit.
-    /// @param p_tolerance Largest error to call a joint reached.
-    /// @param p_speed Largest joint speed (rad/s or m/s) to call it reached
-    ///   (see @ref JointSet::hasReached).
+    /// @param p_tolerance Arrival thresholds for both kinds of joint.
     // -------------------------------------------------------------------------
     explicit MoveJointsSkill(JointPosture p_targets,
-                             double p_tolerance = 1e-2,
-                             double p_speed = SETTLED_SPEED);
+                             JointTolerance p_tolerance = {});
 
     /// Finds the joints by name.
     void reset() override;
@@ -169,9 +165,7 @@ private:
     /// Joint name to target position.
     JointPosture m_targets;
     /// Largest error to call a joint reached.
-    double m_tolerance;
-    /// Largest joint speed to call a joint reached.
-    double m_speed;
+    JointTolerance m_tolerance;
     /// Joints resolved at reset.
     std::vector<JointId> m_joints;
     /// Target of each joint of @ref m_joints.
@@ -201,30 +195,29 @@ public:
     // -------------------------------------------------------------------------
     /// @param p_frame Link to move; empty for the robot tool frame.
     /// @param p_target Pose of the frame in the robot base frame.
-    /// @param p_tolerance Largest joint error to call the pose reached.
-    /// @param p_speed Largest joint speed (rad/s or m/s) to call it reached
-    ///   (see @ref JointSet::hasReached).
+    /// @param p_tolerance Arrival thresholds for both kinds of joint.
     // -------------------------------------------------------------------------
     explicit MoveTCPSkill(std::string p_frame = {},
                           Pose const& p_target = {},
-                          double p_tolerance = 1e-2,
-                          double p_speed = SETTLED_SPEED);
+                          JointTolerance p_tolerance = {});
 
     // -------------------------------------------------------------------------
     /// Sets a new goal, planned at the next tick.
     /// @param p_target Pose of the frame in the robot base frame.
     // -------------------------------------------------------------------------
-    void goal(Pose const& p_target);
+    void setGoal(Pose const& p_target);
 
     // -------------------------------------------------------------------------
     /// Sets the largest joint speed to call the pose reached (see
     /// @ref JointSet::hasReached). Infinity passes through a waypoint of a
     /// path without stopping; the last waypoint keeps @ref SETTLED_SPEED.
-    /// @param p_speed Speed in rad/s or m/s.
+    /// @param p_angular Largest turn rate to count a joint as settled.
+    /// @param p_linear Largest linear speed to count a joint as settled.
     // -------------------------------------------------------------------------
-    void speed(double p_speed)
+    void setSettlingSpeed(AngularVelocity p_angular, LinearVelocity p_linear)
     {
-        m_speed = p_speed;
+        m_tolerance.angular_speed = p_angular;
+        m_tolerance.linear_speed = p_linear;
     }
 
     /// Asks for a new IK solution.
@@ -241,9 +234,7 @@ private:
     /// Goal pose in the robot base frame.
     Pose m_target;
     /// Largest joint error to call the pose reached.
-    double m_tolerance;
-    /// Largest joint speed to call the pose reached.
-    double m_speed;
+    JointTolerance m_tolerance;
     /// IK solution, indexed by @ref JointId.
     std::vector<double> m_solution;
     /// @ref m_solution matches @ref m_target.

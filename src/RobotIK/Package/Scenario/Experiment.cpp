@@ -37,7 +37,8 @@ static Result<void> readSetup(ExperimentCase& p_case, ConfigNode const& p_setup)
         {
             double rate = 0.0;
             ROBOTIK_TRY_ASSIGN(rate, fault.number("rate", 0.0));
-            p_case.random_faults.push_back({ std::move(resource), rate });
+            p_case.random_faults.push_back(
+                { std::move(resource), Frequency(rate) });
             continue;
         }
         std::string const action = fault.text("action", "disable");
@@ -196,15 +197,16 @@ Result<Scenario> scenarioOf(Experiment const& p_experiment,
     {
         scenario.mission.controller.behavior_tree = p_case.behavior_tree;
     }
-    scenario.mission.faults.insert(
-        scenario.mission.faults.end(), p_case.faults.begin(), p_case.faults.end());
+    scenario.mission.faults.insert(scenario.mission.faults.end(),
+                                   p_case.faults.begin(),
+                                   p_case.faults.end());
     // The injector expects its plan in time order.
     std::ranges::stable_sort(scenario.mission.faults,
                              [](Fault const& p_a, Fault const& p_b)
                              { return p_a.at < p_b.at; });
     scenario.mission.random_faults.insert(scenario.mission.random_faults.end(),
-                                  p_case.random_faults.begin(),
-                                  p_case.random_faults.end());
+                                          p_case.random_faults.begin(),
+                                          p_case.random_faults.end());
     scenario.assertions.insert(scenario.assertions.end(),
                                p_experiment.assertions.begin(),
                                p_experiment.assertions.end());

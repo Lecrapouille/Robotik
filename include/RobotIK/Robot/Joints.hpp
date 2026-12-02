@@ -173,6 +173,23 @@ struct JointGains
 inline constexpr double SETTLED_SPEED = 0.05;
 
 // ****************************************************************************
+/// Arrival thresholds for a group containing turning and sliding joints.
+/// Each kind has its own distance and speed units.
+/// @code
+/// robotik::JointTolerance tolerance;
+/// tolerance.angle = Radians(0.02);
+/// tolerance.length = Length(0.001);
+/// @endcode
+// ****************************************************************************
+struct JointTolerance
+{
+    Radians angle{ 0.01 };                          ///< Allowed angular error.
+    Length length{ 0.01 };                          ///< Allowed linear error.
+    AngularVelocity angular_speed{ SETTLED_SPEED }; ///< Settled turn rate.
+    LinearVelocity linear_speed{ SETTLED_SPEED };   ///< Settled linear speed.
+};
+
+// ****************************************************************************
 /// A position of the robot, joint by joint: a home, the targets of a move.
 ///
 /// Why two tables: the unit of a joint depends on its kind, an angle for a
@@ -345,6 +362,19 @@ public:
     /// @param p_velocity Target speed (rad/s or m/s).
     // -------------------------------------------------------------------------
     void spin(JointId p_id, double p_velocity);
+
+    /// Checks the thresholds for the kind of this joint.
+    [[nodiscard]] bool hasReached(JointId p_id,
+                                  JointTolerance const& p_tolerance) const
+    {
+        return isPrismatic(p_id)
+                   ? hasReached(p_id,
+                                p_tolerance.length.value(),
+                                p_tolerance.linear_speed.value())
+                   : hasReached(p_id,
+                                p_tolerance.angle.value(),
+                                p_tolerance.angular_speed.value());
+    }
 
     // -------------------------------------------------------------------------
     /// @ref push for code that walks joints of both kinds.
