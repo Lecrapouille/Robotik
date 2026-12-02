@@ -11,7 +11,10 @@ TARGETS += robotik-core
 robotik-core.TYPE := shared
 robotik-core.DESCRIPTION := Core library for RobotIK
 robotik-core.SOURCES := $(patsubst $(HERE)%,%,$(call rwildcard,$(patsubst %/,%,$(HERE)),*.cpp))
-robotik-core.PUBLIC_INCLUDES := .. ../../include
+# Plugins and apps see include/ only; src/ holds the private headers of the
+# core, for the core, its tests and its hosts.
+robotik-core.INCLUDES := ..
+robotik-core.PUBLIC_INCLUDES := ../../include
 robotik-core.DEPENDS := Compages-World blackthorn pugixml kairos $(if $(filter forge,$(TARGETS)),forge)
 robotik-core.CXXFLAGS := -Wno-switch-enum -Wno-old-style-cast -Wno-sign-conversion \
     -Wno-duplicated-branches -Wno-useless-cast -Wno-ctor-dtor-privacy -Wno-float-equal

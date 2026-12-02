@@ -19,7 +19,8 @@ RobotIK-tests.SOURCES := **/*.cpp \
     ../demos/FlyBrain/src/FlyController.cpp ../demos/FlyBrain/src/ShiuNetwork.cpp \
     ../demos/FlyBrain/src/FlyBrain.cpp ../demos/FlyBrain/src/FlyEnvironment.cpp \
     ../demos/FlyBrain/src/FlyTrace.cpp ../demos/FlyBrain/src/FlyLogic.cpp
-RobotIK-tests.INCLUDES := . ../demos/Reception/src ../demos/PickAndPlace/src ../demos/FlyBrain/src ../demos/Painter/src
+# ../src: the tests also check the private headers of the core.
+RobotIK-tests.INCLUDES := . ../src ../demos/Reception/src ../demos/PickAndPlace/src ../demos/FlyBrain/src ../demos/Painter/src
 RobotIK-tests.DEPENDS := robotik-core Compages
 RobotIK-tests.PKG_CONFIG := gtest gmock glfw3 glew gl
 RobotIK-tests.CXXFLAGS := -Wno-old-style-cast -Wno-sign-conversion -Wno-duplicated-branches \

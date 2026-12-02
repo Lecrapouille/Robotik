@@ -30,7 +30,6 @@
 
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Cell/CellDesc.hpp"
-#include "RobotIK/Cell/Grasp/GraspModel.hpp"
 #include "RobotIK/Common/Condition.hpp"
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Hal/Clock.hpp"
@@ -52,6 +51,8 @@ class World;
 namespace robotik
 {
 
+class GraspModel;  // Cell/Grasp/GraspModel.hpp, private to the core
+class HeldObjects; // Cell/Grasp/GraspModel.hpp, private to the core
 class Kinematics;
 class MujocoBackend;
 
@@ -264,10 +265,7 @@ public:
     /// @return The entity held, or an invalid id.
     // -------------------------------------------------------------------------
     [[nodiscard]] compages::world::EntityId
-    held(VacuumGripper const& p_gripper) const
-    {
-        return m_held.of(p_gripper);
-    }
+    held(VacuumGripper const& p_gripper) const;
 
     // -------------------------------------------------------------------------
     /// Adds a world query that conditions may use, e.g. a measure only a
@@ -504,7 +502,7 @@ private:
     /// How the grippers hold objects, one model per level in use.
     std::vector<std::unique_ptr<GraspModel>> m_grasps;
     /// The entity each gripper holds (truth, written by the grasp models).
-    HeldObjects m_held;
+    std::unique_ptr<HeldObjects> m_held;
     /// The default clock: the time of the physics.
     SimulatedClock m_simulated_clock;
     /// The clock of the cell: @ref m_simulated_clock or the one of

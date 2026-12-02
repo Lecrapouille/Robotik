@@ -7,6 +7,7 @@
 
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/Plugin/BuiltinPlugins.hpp"
+#include "RobotIK/Package/Plugin/PluginManager.hpp"
 
 #include "RobotIK/Package/Simulation.hpp"
 
@@ -32,6 +33,18 @@ copyName(char* p_dest, std::size_t p_capacity, std::string_view p_value)
         std::memcpy(p_dest, p_value.data(), count);
     }
     p_dest[count] = '\0';
+}
+
+// ----------------------------------------------------------------------------
+PluginSession::PluginSession() : m_manager(std::make_unique<PluginManager>()) {}
+
+// ----------------------------------------------------------------------------
+bool PluginSession::active() const
+{
+    return m_manager->state() == PluginState::Setup ||
+           m_manager->state() == PluginState::Running ||
+           m_manager->state() == PluginState::Paused ||
+           m_manager->state() == PluginState::Stopped;
 }
 
 PluginSession::~PluginSession()
@@ -78,9 +91,9 @@ bool PluginSession::dependenciesMet(PluginPackage const& p_package)
 
 std::string const& PluginSession::error() const
 {
-    if (!m_manager.error().empty())
+    if (!m_manager->error().empty())
     {
-        return m_manager.error();
+        return m_manager->error();
     }
     if (!m_host.error().empty())
     {
@@ -142,11 +155,11 @@ PluginPrepare PluginSession::prepare(std::filesystem::path const& p_scenario)
         unload();
         return PluginPrepare::Failed;
     }
-    if (m_manager.loaded() && m_manager.id() != copy.id)
+    if (m_manager->loaded() && m_manager->id() != copy.id)
     {
         unload();
     }
-    if (!m_manager.loaded())
+    if (!m_manager->loaded())
     {
         // A plugin compiled into the program (web page) has no file.
         std::error_code error;
@@ -156,11 +169,11 @@ PluginPrepare PluginSession::prepare(std::filesystem::path const& p_scenario)
             fallback("plugin library not found: " + copy.library.string());
             return PluginPrepare::Failed;
         }
-        if (m_manager.load(copy.library.string()) != ROBOTIK_PLUGIN_OK)
+        if (m_manager->load(copy.library.string()) != ROBOTIK_PLUGIN_OK)
         {
             return PluginPrepare::Failed;
         }
-        if (m_manager.id() != copy.id)
+        if (m_manager->id() != copy.id)
         {
             unload();
             fallback("plugin id does not match plugin.yaml");
@@ -177,13 +190,13 @@ PluginPrepare PluginSession::prepare(std::filesystem::path const& p_scenario)
     m_scenario_name = chosen.name;
     m_graphics = copy.graphics;
     m_owns_clock = chosen.owns_clock;
-    if (m_manager.create(m_host.api()) != ROBOTIK_PLUGIN_OK)
+    if (m_manager->create(m_host.api()) != ROBOTIK_PLUGIN_OK)
     {
         return PluginPrepare::Failed;
     }
-    if (m_manager.setup(chosen.id) != ROBOTIK_PLUGIN_OK)
+    if (m_manager->setup(chosen.id) != ROBOTIK_PLUGIN_OK)
     {
-        if (m_host.error().empty() && m_manager.error().empty())
+        if (m_host.error().empty() && m_manager->error().empty())
         {
             fallback("scenario setup failed");
         }
@@ -235,7 +248,7 @@ void PluginSession::detach()
 RobotIKPluginStatus PluginSession::start()
 {
     m_checks.clear();
-    RobotIKPluginStatus const status = m_manager.start();
+    RobotIKPluginStatus const status = m_manager->start();
     if (status == ROBOTIK_PLUGIN_OK)
     {
         publishKind(ROBOTIK_EVENT_SCENARIO_STARTED, m_scenario_id, 0);
@@ -245,21 +258,21 @@ RobotIKPluginStatus PluginSession::start()
 
 void PluginSession::setPaused(bool p_paused)
 {
-    if (p_paused && m_manager.state() == PluginState::Running)
+    if (p_paused && m_manager->state() == PluginState::Running)
     {
-        m_manager.pause(true);
+        m_manager->pause(true);
     }
-    else if (!p_paused && m_manager.state() == PluginState::Paused)
+    else if (!p_paused && m_manager->state() == PluginState::Paused)
     {
-        m_manager.pause(false);
+        m_manager->pause(false);
     }
 }
 
 void PluginSession::afterStep(double p_dt)
 {
-    if (m_manager.state() == PluginState::Running)
+    if (m_manager->state() == PluginState::Running)
     {
-        m_manager.update(p_dt);
+        m_manager->update(p_dt);
     }
     emitRuntimeEvents();
 }
@@ -279,13 +292,13 @@ void PluginSession::publish(RobotIKEvent const& p_event)
     {
         return;
     }
-    if (m_manager.state() != PluginState::Setup &&
-        m_manager.state() != PluginState::Running &&
-        m_manager.state() != PluginState::Paused)
+    if (m_manager->state() != PluginState::Setup &&
+        m_manager->state() != PluginState::Running &&
+        m_manager->state() != PluginState::Paused)
     {
         return;
     }
-    m_manager.onEvent(p_event);
+    m_manager->onEvent(p_event);
 }
 
 void PluginSession::publishKind(RobotIKEventKind p_kind,
@@ -348,11 +361,11 @@ void PluginSession::emitRuntimeEvents()
 
 void PluginSession::stop()
 {
-    if (m_manager.state() == PluginState::Running ||
-        m_manager.state() == PluginState::Paused)
+    if (m_manager->state() == PluginState::Running ||
+        m_manager->state() == PluginState::Paused)
     {
         publishKind(ROBOTIK_EVENT_SCENARIO_STOPPED, m_scenario_id, 0);
-        m_manager.stop();
+        m_manager->stop();
     }
 }
 
@@ -361,21 +374,21 @@ void PluginSession::release()
     detach();
     m_host.clearUi();
     m_host.clearSubscriptions();
-    if (m_manager.state() == PluginState::Running ||
-        m_manager.state() == PluginState::Paused)
+    if (m_manager->state() == PluginState::Running ||
+        m_manager->state() == PluginState::Paused)
     {
-        m_manager.stop();
+        m_manager->stop();
     }
-    m_manager.shutdown();
+    m_manager->shutdown();
     m_host.clearLogic();
-    m_manager.destroy();
+    m_manager->destroy();
     m_checks.clear();
 }
 
 void PluginSession::unload()
 {
     release();
-    m_manager.unload();
+    m_manager->unload();
     m_package_id.clear();
     m_scenario_id.clear();
     m_scenario_name.clear();

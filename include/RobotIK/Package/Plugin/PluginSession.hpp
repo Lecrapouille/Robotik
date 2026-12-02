@@ -22,19 +22,21 @@
 #include "RobotIK/Robot/Assets/AssetResolver.hpp"
 #include "RobotIK/Package/Plugin/PluginCatalog.hpp"
 #include "RobotIK/Package/Plugin/PluginHost.hpp"
-#include "RobotIK/Package/Plugin/PluginManager.hpp"
 
 #include "RobotIK/Common/Signal.hpp"
 #include "RobotIK/Autonomy/SkillScheduler.hpp"
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace robotik
 {
+
+class PluginManager; // Package/Plugin/PluginManager.hpp, private to the core
 
 class ScenarioLogic;
 class Simulation;
@@ -92,7 +94,8 @@ class PluginSession
 {
 public:
 
-    PluginSession() = default;
+    /// An empty session: no package scanned, no plugin loaded.
+    PluginSession();
     PluginSession(PluginSession const&) = delete;
     PluginSession& operator=(PluginSession const&) = delete;
 
@@ -160,13 +163,7 @@ public:
     }
 
     /// @return True from @ref prepare until @ref release.
-    [[nodiscard]] bool active() const
-    {
-        return m_manager.state() == PluginState::Setup ||
-               m_manager.state() == PluginState::Running ||
-               m_manager.state() == PluginState::Paused ||
-               m_manager.state() == PluginState::Stopped;
-    }
+    [[nodiscard]] bool active() const;
 
     // -------------------------------------------------------------------------
     /// Checks the asset packs and plugins the package depends on, loads the
@@ -246,8 +243,9 @@ private:
     AssetResolver m_assets;
     /// Services given to the plugin.
     PluginHost m_host;
-    /// Library and instance of the plugin.
-    PluginManager m_manager;
+    /// Library and instance of the plugin (a private header: the hosts do
+    /// not see the loader).
+    std::unique_ptr<PluginManager> m_manager;
     /// Id of the loaded package.
     std::string m_package_id;
     /// Id of the prepared scenario.

@@ -187,6 +187,12 @@ static Vector3 halfSize(EntityDesc const& p_spec)
                         : Vector3::ZERO;
 }
 
+// ----------------------------------------------------------------------------
+compages::world::EntityId RoboticCell::held(VacuumGripper const& p_gripper) const
+{
+    return m_held->of(p_gripper);
+}
+
 RoboticCell::RoboticCell(compages::world::World& p_world,
                          CellDesc p_desc,
                          SceneView* p_view)
@@ -212,7 +218,8 @@ RoboticCell::RoboticCell(compages::world::World& p_world,
               }
               return robots;
           }()),
-      m_robot(m_robots.front().get())
+      m_robot(m_robots.front().get()),
+      m_held(std::make_unique<HeldObjects>())
 {
     m_queries = builtinQueries();
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
@@ -850,10 +857,10 @@ void RoboticCell::step(Seconds p_dt)
     {
         for (std::unique_ptr<GraspModel> const& grasp : m_grasps)
         {
-            grasp->update(*robot, m_held);
+            grasp->update(*robot, *m_held);
         }
         bool through = m_prop_penetration.contains(robot->robot().getId());
-        trackPropPenetration(*robot, m_held, through);
+        trackPropPenetration(*robot, *m_held, through);
         if (through)
         {
             m_prop_penetration.insert(robot->robot().getId());
@@ -875,7 +882,7 @@ void RoboticCell::reset(Seed p_seed)
             if (auto* vacuum = dynamic_cast<VacuumGripper*>(&actuators[i]))
             {
                 vacuum->setSuction(false);
-                m_held.drop(*robot, *vacuum);
+                m_held->drop(*robot, *vacuum);
             }
         }
     }
@@ -1458,7 +1465,7 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
                   return 1.0;
               }
               compages::world::Entity const held =
-                  m_world.entity(m_held.of(*gripper));
+                  m_world.entity(m_held->of(*gripper));
               return boolean(held.name() == p_args[1]);
           } });
 
