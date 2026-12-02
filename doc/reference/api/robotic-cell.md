@@ -235,7 +235,7 @@ sequenceDiagram
     Note over Cell: release grasps, seed the sensors, randomize the true poses
     M->>WM: clear(), add each prop at its described pose
     opt a story
-        M->>Story: reset(mission, view, seed)
+        M->>Story: reset(world of the mission, seed)
     end
     M->>M: loadTree()
     opt a planner
