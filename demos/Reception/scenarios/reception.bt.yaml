@@ -36,7 +36,7 @@ BehaviorTree:
                             name: Register a visitor
                             children:
                               - Condition: { name: "(and (heard ${person} hello) (not (memory answered_${person})))" }
-                              - Action: { name: Say(registered) }
+                              - Action: { name: CheckIn }
                               - Action: { name: Remember(answered) }
                         - Sequence:
                             name: Show the way

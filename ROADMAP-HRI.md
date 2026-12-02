@@ -121,12 +121,14 @@ client) goes in the core only when a second plugin needs it.
       the skills act: each tool it may call is a skill (look up a meeting,
       register a visitor, guide to a room, call the host). A scripted LLM
       (questions and answers in YAML) keeps the tests the same at each run
-- [ ] A calendar and a list of visitors as a service of the plugin, with a
-      file for the tests
-- [ ] Navigation of the robot: a mobile base first (path on a map of the
-      hall), then the walking humanoid (the policy of HumanoidWalk)
-- [ ] Guide a visitor: the robot walks to a room and checks in its beliefs
-      that the person follows (the actor uses `follow: robot`)
+- [x] A local agenda and an arrival register as a service of the plugin,
+      configured by the scenario YAML
+- [ ] A persistent arrival register and an external calendar adapter
+- [x] Kinematic mobile platform mock with configured routes around the desk
+- [ ] Navigation on a map with obstacle avoidance, then the walking humanoid
+      (the policy of HumanoidWalk)
+- [x] Accompany a visitor with the mobile platform mock: check in beliefs
+      that the person follows, wait or abort on loss, then return to the desk
 - [ ] A PDDL domain of the reception: greet, identify, register, guide,
       notify, with observers on the beliefs of the people
 - [ ] Metrics of good manners: distance kept to people, waiting time of a
@@ -141,9 +143,13 @@ client) goes in the core only when a second plugin needs it.
 - [x] The robot greets who comes and answers what it hears (speaker,
       microphone, a tree of reactive behaviors:
       `demos/Reception/scenarios/reception.bt.yaml`)
-- [ ] The robot registers the visitor from the calendar (dialogue skill,
-      function calling)
-- [ ] The robot guides the visitor to the meeting room
+- [x] The robot checks a local agenda and records an arrival from a scripted
+      transcript; a missing or ambiguous appointment produces no arrival
+- [ ] The robot asks for missing appointment details in a dialogue, then
+      registers the visitor (function calling)
+- [x] The robot accompanies the visitor to the meeting room on a kinematic
+      platform mock; scenarios cover a pause, lost tracking and the return
+- [ ] The same accompaniment with the humanoid walking policy
 - [ ] The same, with the camera images and the real detectors instead of
       the mocks: the stages are in the pipeline of the plugin, but no run
       in the simulator has checked them yet

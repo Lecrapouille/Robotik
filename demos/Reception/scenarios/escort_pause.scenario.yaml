@@ -1,0 +1,86 @@
+# Kinematic mobile platform: tests accompaniment, not humanoid walking.
+scenario:
+  id: escort_pause
+  description: Check in, accompany a visitor and return using a kinematic platform mock.
+  world: worlds/hall.world.yaml
+  controller: { behavior_tree: scenarios/escort.bt.yaml }
+  seed: 1
+  perception: { blind: truth }
+  timeout: 100
+  stop_when: (said robot back_at_desk)
+
+  story:
+    imports: [scenarios/hall.story.yaml]
+    places: { desk_home: [0, 0] }
+    events:
+      - id: arrive
+        actor: woman
+        start: (> time 1)
+        actions:
+          - call:
+              behavior: ask_at_counter
+              args: { id: hello, text: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at ten." }
+      - id: follow
+        actor: woman
+        after: arrive
+        actions:
+          - wait_until: { condition: (said robot follow_me), timeout: 30 }
+          # Go around the desk before following beside the platform.
+          - walk_to: [1.6, 1.8]
+          - follow: { target: robot, distance: 1.0, beside: left, speed: 1.0,
+                      until: (skill_succeeded Guide) }
+      - id: pause
+        actor: woman
+        start: (skill_started Guide)
+        delay: 5
+        interrupt: true
+        actions:
+          - wait: 7
+          - follow: { target: robot, distance: 1.0, beside: left, speed: 1.0,
+                      until: (skill_succeeded Guide) }
+
+  parameters:
+    escort:
+      routes:
+        meeting room A: [[0, 1.8, 0], [2, 1.8, 0], [2, 6, 0]]
+      return_path: [[2, 1.8, 0], [0, 1.8, 0], [0, 0, 0]]
+      speed: 0.6
+      stop_distance: 2.2
+      resume_distance: 1.7
+      arrival_distance: 1.4
+      fresh_for: 0.5
+      lost_timeout: 4
+    reception:
+      appointments:
+        - { id: alice_martin_10, visitor: Alice Dupont, host: Ms Martin, time: "10:00", room: meeting room A }
+      requests:
+        - text: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at ten."
+          visitor: Alice Dupont
+          host: Ms Martin
+          time: "10:00"
+    sentences:
+      hello: "Hello, welcome!"
+      follow_me: "Please follow me."
+      arrived: "We have arrived at meeting room A."
+      visitor_lost: "I cannot continue guiding you. I am returning to the reception desk."
+      back_at_desk: "I am back at reception."
+
+  assertions:
+    - { condition: (= reception.navigation_mock 1), phase: always }
+    - name: stop while waiting for the visitor
+      condition: (or (= reception.guide_waiting 0) (< reception.base_speed 0.01))
+      phase: always
+      for: 0.03
+    - { condition: (= reception.registered 1) }
+    - { condition: (skill_succeeded ReturnToDesk) }
+    - { condition: (at robot desk_home 0.12) }
+    - { condition: (not (event_failed arrive)), phase: always }
+    - { condition: (skill_succeeded Guide) }
+    - { condition: (not (skill_failed Guide)), phase: always }
+    - name: visitor and robot reach the room together
+      condition: (and (at robot meeting_room 0.12) (at woman meeting_room 1.5))
+      eventually: true
+    - name: complete visit
+      sequence: [(said robot registered), (said robot follow_me), (said robot arrived), (said robot back_at_desk)]
+    - { condition: (> reception.guide_wait_time 1) }
+    - { condition: (event_done pause) }
