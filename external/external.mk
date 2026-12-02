@@ -115,13 +115,22 @@ else
         TARGETS += forge
         forge.PATH := forge
         forge.PUBLIC_INCLUDES := include include/eigen3
+        # What the CMake package of Pinocchio gives its users: without them,
+        # Boost cannot hold its 25 joint types in one variant.
+        forge.PUBLIC_DEFINES := BOOST_MPL_LIMIT_LIST_SIZE=30 BOOST_MPL_LIMIT_VECTOR_SIZE=30 \
+            BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS BOOST_FUSION_INVOKE_MAX_ARITY=12 \
+            PINOCCHIO_ENABLE_TEMPLATE_INSTANTIATION
         # Under AddressSanitizer Eigen aligns its heap blocks by hand, but
         # the Pinocchio of conda was built without it: a matrix allocated in
         # libpinocchio and freed in our code would free a wrong address.
         ifneq ($(filter address,$(subst $(COMMA), ,$(SANITIZER))),)
-            forge.PUBLIC_DEFINES := EIGEN_MALLOC_ALREADY_ALIGNED=1
+            forge.PUBLIC_DEFINES += EIGEN_MALLOC_ALREADY_ALIGNED=1
         endif
+        # The libraries of conda need its libstdc++, newer than the one of an
+        # older system. A DT_RPATH (--disable-new-dtags) is searched before
+        # LD_LIBRARY_PATH, a DT_RUNPATH after it: a LD_LIBRARY_PATH that names
+        # the system folder would load the old libstdc++ first.
         forge.LIBS := -L$(abspath $(HERE)forge/lib) -Wl,-rpath,$(abspath $(HERE)forge/lib) \
-            -lpinocchio_parsers -lpinocchio_default -lmujoco
+            -Wl,--disable-new-dtags -lpinocchio_parsers -lpinocchio_default -lmujoco
     endif
 endif

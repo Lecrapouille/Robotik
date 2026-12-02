@@ -755,9 +755,24 @@ static Result<void> readShared(std::string const& p_where,
 {
     for (auto const& [name, value] : p_node.at("places").entries())
     {
-        Vector3 point;
-        ROBOTIK_TRY_ASSIGN(point, pointOf(p_where + ", place '" + name + "'", value));
-        if (!p_story.places.emplace(name, point).second)
+        std::string const where = p_where + ", place '" + name + "'";
+        StoryPlace place;
+        if (value.isMap())
+        {
+            // A place that follows an entity: { of: robot, at: [1.2, 0.0] }.
+            ROBOTIK_TRY(value.checkKeys({ "of", "at" }, where));
+            place.of = value.text("of");
+            if (place.of.empty())
+            {
+                return fail(where, "'of' names the entity the place follows");
+            }
+            ROBOTIK_TRY_ASSIGN(place.point, pointOf(where + ", at", value.at("at")));
+        }
+        else
+        {
+            ROBOTIK_TRY_ASSIGN(place.point, pointOf(where, value));
+        }
+        if (!p_story.places.emplace(name, place).second)
         {
             return fail(p_where, "place '" + name + "' is given twice (here and in an import)");
         }

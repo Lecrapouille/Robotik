@@ -39,7 +39,7 @@ scenario:
 
 | Key | Value | Default |
 |-----|-------|---------|
-| `places` | Named points of the floor, `name: [x, y]` or `[x, y, z]` (m, world frame). A target may name them | none |
+| `places` | Named points of the floor, `name: [x, y]` or `[x, y, z]` (m, world frame), or `name: { of: entity, at: [x, y] }`: a point that follows an entity, in its frame (x forward, y left), turned by its heading only, such as a spot in front of a robot that moves. A target may name them | none |
 | `variables` | Story variables and their value at the start, `name: number`. Actions `set` and `add` change them; conditions read them with `(story_var name)` | none |
 | `behaviors` | Lists of actions written once, with parameters; an event plays one with `call` ([Behaviors](#-behaviors-written-once)) | none |
 | `imports` | `x.story.yaml` files of the package, read first: their places, variables and behaviors | none |
@@ -205,7 +205,9 @@ p_mission.addStoryAction(
 | `keyword` | The YAML keyword. It cannot be a built-in keyword, nor be added twice |
 | `needs_actor` | `true` when the event must have an `actor:` |
 | `check` | Reads the value under the keyword at load, and returns a message when it is wrong. Optional |
-| `play` | Called at each step of the action. It gets the cell (the truth, the entities, the physics, as `simulate`), the value under the keyword, the actor (empty for an event of the world), the time since the action began and `first`. It answers `Busy`, `Done` or `Failed` (the event fails) |
+| `play` | Called at each step of the action. It gets the world of the story (`StoryWorld`: the time, the poses, the actors), the value under the keyword, the actor (empty for an event of the world), the time since the action began and `first`. It answers `Busy`, `Done` or `Failed` (the event fails) |
+
+An action that needs more of the mission (its cell, its physics) keeps a reference to it in `setup`.
 
 A keyword is checked when the mission is built, after `setup`: a keyword that no logic added is a load error, as a condition with a typo. The action reads no `timeout` key: compare `elapsed` in `play`.
 
@@ -314,6 +316,22 @@ Every error names the event and the action, as in `story, event 'a', action 1 (j
 | `this action needs the 'actor:' of the event` | A move, a `say` or a `play` in an event without actor |
 | `variable 'x' is not declared in story.variables` | `set` or `add` on an unknown variable |
 | `story, event 'a', start: ...` | The condition does not compile (unknown metric, query or entity) |
+
+## 🔌 Play a story in another program
+
+The `Mission` plays the story of its scenario on its own world. Another program, for example a bridge to another simulator, plays the same story without a mission: it implements `StoryWorld` ([StoryWorld.hpp](../../include/RobotIK/Mission/Story/StoryWorld.hpp)) and calls `Story::reset` once, then `Story::step` at each step.
+
+| Method of `StoryWorld` | What the story asks |
+|------------------------|---------------------|
+| `getTime` | The time of the world now |
+| `getMetrics` | The values the conditions read at this step |
+| `requirePose` | Where an actor, a robot or an object is |
+| `placeActor` | Move an actor to a point, with a heading |
+| `animateActor`, `showSpeech`, `setExpression`, `setShown` | Show the clip, the sentence, the face, the presence of an actor. Optional: they do nothing by default |
+
+The program compiles the conditions of the story with its own vocabulary (the `p_compile` argument of the `Story` constructor); `storyQueries` ([StoryQueries.hpp](../../include/RobotIK/Mission/Story/StoryQueries.hpp)) gives it the queries of this page. To tell the robot's sentences to the story, it calls `Story::addUtterance`.
+
+A program in another language, or built with another compiler, runs `RobotIK-Story` and talks to it with JSON lines: [The story player](story-player.md).
 
 ## 🚧 Limits
 
