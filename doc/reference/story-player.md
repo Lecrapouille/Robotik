@@ -46,6 +46,22 @@ Each `reset` and `step` gets one line:
 
 A wrong message gets `{"error": "..."}` and changes nothing; the program goes on. A scenario that cannot be read stops the program with the exit code 1 and a message on the error stream.
 
+## 🐍 Python client
+
+[python/robotik_story](../../python/robotik_story/__init__.py) runs `RobotIK-Story` and speaks these messages, with no dependency: `pip install -e python`, or put `python/` on the `PYTHONPATH`. `make check-story-client` plays the Reception story with it.
+
+```python
+from robotik_story import Pose, Sentence, StoryPlayer
+
+with StoryPlayer("my_package/scenarios/greeter.scenario.yaml", "build/linux-gcc-debug/bin/RobotIK-Story") as story:
+    answer = story.reset(poses={"robot": Pose.from_yaw(0.0, 0.0, 0.0, 0.0)})
+    answer = story.step(0.05, poses={"robot": robot_pose()}, said=[Sentence("robot", "hello", "Hello!")])
+    for actor in answer.actors.values():
+        move_person(actor.id, actor.position, actor.heading, actor.shown)
+```
+
+Without its path, the client takes `ROBOTIK_STORY`, then `RobotIK-Story` on the `PATH`. A message refused or a program that exited raises `StoryError`.
+
 ## 🔍 Conditions
 
 The conditions of the story read `time`, the `values` and the [queries of the story](story-file.md#-queries-of-the-story). A query on an entity (`at`, `heading_error`, `said`) reads the poses of the messages; a frame (`visitor.head`) is read as its entity.
