@@ -90,11 +90,14 @@ check-layers:
 check-links:
 	@python3 tests/scripts/check_links.py .
 
-#? Play the Reception story with the Python client of RobotIK-Story.
-.PHONY: check-story-client
-check-story-client: RobotIK-Story robotik_reception
-	@python3 tests/scripts/check_story_client.py $(BUILD)/bin/RobotIK-Story \
-	    $(BUILD)/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml
+#? Play a short session of the Reception story with RobotIK-Story: two
+#? answers that show the actors, no error.
+.PHONY: check-story
+check-story: RobotIK-Story robotik_reception
+	@printf '%s\n' '{"op": "reset", "seed": 1}' '{"op": "step", "time": 0.5}' '{"op": "quit"}' | \
+	    $(BUILD)/bin/RobotIK-Story $(BUILD)/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml > $(BUILD)/check-story.jsonl
+	@test "$$(grep -c '"actors": \[{' $(BUILD)/check-story.jsonl)" = 2 && ! grep -q '"error"' $(BUILD)/check-story.jsonl \
+	    && echo "check-story: passed" || (cat $(BUILD)/check-story.jsonl; exit 1)
 
 ###############################################################################
 # Checks of the memory.

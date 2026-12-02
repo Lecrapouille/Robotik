@@ -25,7 +25,7 @@ The scenario is in a package (a folder with a `plugin.yaml`), as for the other h
 | `seed` | Seed of the drawn times and branches of the story | `1` |
 | `time` | Time of the world now (s). It never goes back | the last time |
 | `poses` | Where the entities of the other program are: `{ "robot": { "position": [x, y, z], "rpy": [r, p, y] } }`, or `quaternion: [w, x, y, z]` instead of `rpy`. An actor is refused: the story moves it. An entity without a pose stays where the world file puts it | none |
-| `values` | Numbers the conditions of the story read by their name: `{ "visitor_registered": 1 }`. The names sent with `reset` are the only ones the conditions may use | none |
+| `values` | Numbers the conditions of the story read by their name: `{ "visitor_registered": 1 }`. The names sent with `reset` are the only ones the conditions may use. A name in parentheses is the answer of a query that only the other program knows: `{ "(skill_succeeded CheckIn)": 1 }` (see [Conditions](#-conditions)) | none |
 | `said` | What the robot said since the last step: `[ { "speaker": "robot", "id": "registered", "text": "...", "to": "woman" } ]`. The story hears it as `(said robot registered)` | none |
 
 ```json
@@ -53,25 +53,15 @@ The run ends as in the other hosts: the verdicts are then final, and the story g
 
 A wrong message gets `{"error": "..."}` and changes nothing; the program goes on. A scenario that cannot be read stops the program with the exit code 1 and a message on the error stream.
 
-## 🐍 Python client
+## 🐍 Clients in other languages
 
-[python/robotik_story](../../python/robotik_story/__init__.py) runs `RobotIK-Story` and speaks these messages, with no dependency: `pip install -e python`, or put `python/` on the `PYTHONPATH`. `make check-story-client` plays the Reception story with it.
-
-```python
-from robotik_story import Pose, Sentence, StoryPlayer
-
-with StoryPlayer("my_package/scenarios/greeter.scenario.yaml", "build/linux-gcc-debug/bin/RobotIK-Story") as story:
-    answer = story.reset(poses={"robot": Pose.from_yaw(0.0, 0.0, 0.0, 0.0)})
-    answer = story.step(0.05, poses={"robot": robot_pose()}, said=[Sentence("robot", "hello", "Hello!")])
-    for actor in answer.actors.values():
-        move_person(actor.id, actor.position, actor.heading, actor.shown)
-```
-
-Without its path, the client takes `ROBOTIK_STORY`, then `RobotIK-Story` on the `PATH`. A message refused or a program that exited raises `StoryError`.
+A client in Python or in another language lives in its own repository: this repository has the C++ only. The messages of this page are the contract between the two programs. `make check-story` plays a short session of the Reception story and checks the answers.
 
 ## 🔍 Conditions
 
 The conditions of the story and of the assertions read `time`, the `values` and the [queries of the story](story-file.md#-queries-of-the-story). A query on an entity (`at`, `heading_error`, `said`) reads the poses of the messages; a frame (`visitor.head`) is read as its entity.
+
+A query that is not a query of the story (`(skill_succeeded CheckIn)`, `(skill_started Guide)`) is a query of the other program: the other program runs the robot and its skills, so it knows the answer. `RobotIK-Story` reads it in the `values`, with the term as it is written in the scenario as the name: one space between the words. Until the other program sends it, the answer is 0. A typo in the name of such a query is not found at load: the query stays at 0.
 
 ## 🚧 Limits
 

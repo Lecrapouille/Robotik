@@ -125,6 +125,14 @@ struct ConditionVocabulary
     std::vector<std::string> metrics;
     /// Queries on the world.
     std::vector<ConditionQuery> queries;
+    /// Answers a query that no entry of @ref queries names, with its name
+    /// and its arguments (any count); empty: such a query is a load error.
+    /// For a program that receives the answers from another one (the story
+    /// player: the other simulator runs the skills). The compiler calls it
+    /// once to check the arguments, as @ref ConditionQuery::answer.
+    std::function<std::optional<double>(std::string const& p_name,
+                                        std::vector<std::string> const& p_args)>
+        other_query;
 };
 
 // ****************************************************************************

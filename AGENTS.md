@@ -73,7 +73,6 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             PluginAPI.hpp, catalog, session)
 src/Simulator/  RobotIK-Simulator (ImGui host)  src/Headless/  RobotIK-Headless (CLI host)
 src/StoryPlayer/  RobotIK-Story (plays the story of a scenario for another simulator, JSON lines)
-python/robotik_story/  Python client of RobotIK-Story (pure Python, no dependency)
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
