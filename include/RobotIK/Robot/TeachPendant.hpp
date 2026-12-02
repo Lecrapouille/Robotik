@@ -216,9 +216,6 @@ public:
 
 private:
 
-    /// Writes joint targets inside the joint limits.
-    static void apply(Robot& p_robot, std::vector<double> const& p_positions);
-
     /// Recorded waypoints.
     JointTrajectory m_trajectory;
     /// Link chosen by @ref setFrame; empty for the tool.

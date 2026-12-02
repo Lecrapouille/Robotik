@@ -9,7 +9,7 @@
 
 #include "RobotIK/Common/Config.hpp"
 
-#include <onnxruntime_cxx_api.h>
+#include "../../common/PolicyRuntime.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -21,30 +21,6 @@
 #define ACTION_LEN 14
 
 /// Reads a YAML sequence of numbers of the expected length.
-static std::vector<double> numbers(robotik::ConfigNode const& p_node,
-                                   std::string_view p_key,
-                                   std::size_t p_size)
-{
-    std::vector<double> values;
-    for (robotik::ConfigNode const& item : p_node.at(p_key).items())
-    {
-        std::optional<double> const value = item.asNumber();
-        if (!value)
-        {
-            throw std::runtime_error("walk." + std::string(p_key) +
-                                     ": not a number");
-        }
-        values.push_back(*value);
-    }
-    if (values.size() != p_size)
-    {
-        throw std::runtime_error("walk." + std::string(p_key) + ": " +
-                                 std::to_string(values.size()) +
-                                 " values for " + std::to_string(p_size) +
-                                 " joints");
-    }
-    return values;
-}
 
 // ----------------------------------------------------------------------------
 DuckContract DuckContract::load(std::filesystem::path const& p_path)
@@ -65,13 +41,16 @@ DuckContract DuckContract::load(std::filesystem::path const& p_path)
     {
         throw std::runtime_error("walk.joints: the policy commands 14 servos");
     }
-    contract.kp = numbers(walk, "kp", count);
-    contract.kd = numbers(walk, "kd", count);
-    contract.damping = numbers(walk, "damping", count);
-    contract.default_angle = numbers(walk, "default_angle", count);
-    contract.action_scale = numbers(walk, "action_scale", count);
-    contract.torque_limit = numbers(walk, "torque_limit", count);
-    contract.armature = numbers(walk, "armature", count);
+    contract.kp = policy_support::numbers(walk, "kp", count);
+    contract.kd = policy_support::numbers(walk, "kd", count);
+    contract.damping = policy_support::numbers(walk, "damping", count);
+    contract.default_angle =
+        policy_support::numbers(walk, "default_angle", count);
+    contract.action_scale =
+        policy_support::numbers(walk, "action_scale", count);
+    contract.torque_limit =
+        policy_support::numbers(walk, "torque_limit", count);
+    contract.armature = policy_support::numbers(walk, "armature", count);
     contract.decimation = static_cast<int>(
         robotik::require(walk.number("decimation", contract.decimation)));
     contract.physics_step =
@@ -82,7 +61,8 @@ DuckContract DuckContract::load(std::filesystem::path const& p_path)
     {
         throw std::runtime_error("walk.observations must be 61");
     }
-    std::vector<double> const command = numbers(walk, "max_command", 3U);
+    std::vector<double> const command =
+        policy_support::numbers(walk, "max_command", 3U);
     contract.max_command = { robotik::LinearVelocity(command[0]),
                              robotik::LinearVelocity(command[1]),
                              robotik::AngularVelocity(command[2]) };
@@ -90,44 +70,6 @@ DuckContract DuckContract::load(std::filesystem::path const& p_path)
 }
 
 // ****************************************************************************
-struct DuckPolicy::Onnx
-{
-    explicit Onnx(std::filesystem::path const& p_model)
-        : env(ORT_LOGGING_LEVEL_WARNING, "robotik_microduck"),
-          session(env, p_model.c_str(), options()),
-          memory(
-              Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault))
-    {
-        Ort::AllocatorWithDefaultOptions allocator;
-        input = session.GetInputNameAllocated(0, allocator).get();
-        output = session.GetOutputNameAllocated(0, allocator).get();
-        std::vector<std::int64_t> const in =
-            session.GetInputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
-        std::vector<std::int64_t> const out =
-            session.GetOutputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
-        if (in.size() != 2U || in.back() != OBS_LEN || out.size() != 2U ||
-            out.back() != ACTION_LEN)
-        {
-            throw std::runtime_error("policy graph is not [1,61] -> [1,14]");
-        }
-    }
-
-    static Ort::SessionOptions options()
-    {
-        // One thread: the step is a few microseconds and runs in the
-        // simulation loop, next to parallel environments.
-        Ort::SessionOptions options;
-        options.SetIntraOpNumThreads(1);
-        options.SetInterOpNumThreads(1);
-        return options;
-    }
-
-    Ort::Env env;
-    Ort::Session session;
-    Ort::MemoryInfo memory;
-    std::string input;
-    std::string output;
-};
 
 // ----------------------------------------------------------------------------
 DuckPolicy::DuckPolicy(std::filesystem::path const& p_model,
@@ -136,7 +78,15 @@ DuckPolicy::DuckPolicy(std::filesystem::path const& p_model,
 {
     try
     {
-        m_onnx = std::make_unique<Onnx>(p_model);
+        m_onnx = std::make_unique<policy_support::Session>(p_model,
+                                                           "robotik_microduck");
+        auto const in = m_onnx->getInputShape();
+        auto const out = m_onnx->getOutputShape();
+        if (in.size() != 2U || in.back() != OBS_LEN || out.size() != 2U ||
+            out.back() != ACTION_LEN)
+        {
+            throw std::runtime_error("policy graph is not [1,61] -> [1,14]");
+        }
     }
     catch (Ort::Exception const& e)
     {
@@ -210,15 +160,7 @@ std::span<double const> DuckPolicy::act(DuckInput const& p_input)
     }
 
     std::array<std::int64_t, 2> const shape{ 1, OBS_LEN };
-    Ort::Value input = Ort::Value::CreateTensor<float>(m_onnx->memory,
-                                                       m_observation.data(),
-                                                       m_observation.size(),
-                                                       shape.data(),
-                                                       shape.size());
-    char const* const inputs[] = { m_onnx->input.c_str() };
-    char const* const outputs[] = { m_onnx->output.c_str() };
-    std::vector<Ort::Value> result = m_onnx->session.Run(
-        Ort::RunOptions{ nullptr }, inputs, &input, 1U, outputs, 1U);
+    std::vector<Ort::Value> result = m_onnx->run(m_observation, shape);
 
     float const* const actions = result.front().GetTensorData<float>();
     for (std::size_t i = 0; i < count; ++i)

@@ -7,6 +7,8 @@
 
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"
 
+#include "JointCommands.hpp"
+
 #include "RobotIK/Robot/Robot.hpp"
 
 #include <algorithm>
@@ -18,19 +20,6 @@ namespace robotik
 
 /// Peak speed of a quintic over its mean speed.
 static constexpr double QUINTIC_PEAK = 1.875;
-
-// ----------------------------------------------------------------------------
-/// Keeps a target inside the limits of a joint, when it has some.
-// ----------------------------------------------------------------------------
-template <class Position>
-static Position clampJoint(JointSet const& p_joints,
-                           JointHandle<Position> p_joint,
-                           Position p_value)
-{
-    JointLimits<Position> const limits = p_joints.getLimits(p_joint);
-    return isBounded(limits) ? std::clamp(p_value, limits.lower, limits.upper)
-                             : p_value;
-}
 
 // ----------------------------------------------------------------------------
 /// Joint values of a posture by joint id; an error names an unknown joint.
@@ -101,30 +90,6 @@ std::vector<double> TrajectoryPlayer::command(Robot const& p_robot) const
                          : joints.getPosition(id);
     }
     return values;
-}
-
-// ----------------------------------------------------------------------------
-void TrajectoryPlayer::apply(Robot& p_robot,
-                             std::vector<double> const& p_positions)
-{
-    JointSet& joints = p_robot.getJoints();
-    std::size_t const count =
-        std::min(joints.countJoints(), p_positions.size());
-    for (JointId id = 0; id < count; ++id)
-    {
-        if (joints.isPrismatic(id))
-        {
-            Prismatic const joint = joints.requirePrismatic(id);
-            joints.moveTo(joint,
-                          clampJoint(joints, joint, Length(p_positions[id])));
-        }
-        else
-        {
-            Revolute const joint = joints.requireRevolute(id);
-            joints.moveTo(joint,
-                          clampJoint(joints, joint, Radians(p_positions[id])));
-        }
-    }
 }
 
 // ----------------------------------------------------------------------------
@@ -399,7 +364,7 @@ void TrajectoryPlayer::update(Robot& p_robot, Seconds p_dt)
             positions[i] = m_start[i] + (m_goal[i] - m_start[i]) * s;
         }
     }
-    apply(p_robot, positions);
+    detail::applyJointPositions(p_robot, positions);
     if (m_time + Seconds(1e-12) < m_duration)
     {
         return;

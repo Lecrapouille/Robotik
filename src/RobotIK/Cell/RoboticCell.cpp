@@ -6,7 +6,6 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Cell/RoboticCell.hpp"
-#include "ShapeOf.hpp"
 
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Cell/Grasp/ContainerBounds.hpp"
@@ -37,6 +36,21 @@
 
 namespace robotik
 {
+
+/// Shape of @p_spec, which must have a @c shape: section.
+[[nodiscard]] static ecs::Shape shapeOf(EntityDesc const& p_spec)
+{
+    ecs::Shape object;
+    object.name = p_spec.id;
+    object.type = p_spec.shape->type == ShapeDesc::Type::Container
+                      ? ecs::Shape::Type::CONTAINER
+                      : ecs::Shape::Type::BOX;
+    object.size = { Length(p_spec.shape->size.x),
+                    Length(p_spec.shape->size.y),
+                    Length(p_spec.shape->size.z) };
+    object.color = p_spec.shape->color;
+    return object;
+}
 
 /// Reads an entity position as a double vector.
 static Vector3 positionOf(compages::world::Entity p_entity)

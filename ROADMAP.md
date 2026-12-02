@@ -396,7 +396,7 @@ Done on 2026-12-02: `robotik-core` exports `include/` only (`src/` is a
 private include of the core; the tests add `../src`), so a plugin, an app or
 a host that includes a private header does not compile. Moved to
 `src/RobotIK/`: `Common/File.hpp`, `Common/SExpression.hpp`,
-`Robot/Components/Queries.hpp` (no demo includes it any more),
+`Robot/Components/Queries.hpp` (now a local function in `RigidGrasp.cpp`),
 `Autonomy/Perception/BeliefQueries.hpp`, `Cell/Grasp/GraspModel.hpp`
 (`RoboticCell` keeps `GraspModel` and `HeldObjects` behind forward
 declarations, `held()` out of line) and `Package/Plugin/PluginManager.hpp`
@@ -418,7 +418,7 @@ The following headers need consumer changes or a split before moving:
 |--------|---------------|----------------------------|
 | `Robot/Kinematics.hpp` | Private implementation | Replace public `Robot::getKinematics()` with robot-level frame/axis queries; migrate TeachPanel, TeachPendant and Camera; retain public `IkGoal` data separately |
 | `Backends/Mujoco/MujocoBackend.hpp` | Private concrete implementation | Extract physics options and rotor specifications used by Walk/Duck; provide session construction through data; retain `RobotBackend` for custom drivers |
-| `Robot/Components/Queries.hpp` | Private lookup helper | Replace PickPlaceSkills' ECS lookup with belief access; keep privileged lookups inside the core |
+| `Robot/Components/Queries.hpp` | Removed | The lookup is local to `Cell/Grasp/RigidGrasp.cpp` |
 | `Robot/Components/Objects.hpp` | Split, then private ECS components | Migrate ArmSkills/PickPlaceSkills to beliefs; expose render shape data for SceneView without publishing physics markers; migrate Fly rendering and simulator inspectors |
 | `Robot/Components/Robots.hpp` | Private components | Share privately between joint publication and TeachPanel; keep public sensor readings in `Measurements.hpp` |
 | `Task/Grasp/ContainerBounds.hpp` | Private simulator geometry | Migrate PickPlaceSkills to belief geometry, or expose only the pure geometry functions it needs |

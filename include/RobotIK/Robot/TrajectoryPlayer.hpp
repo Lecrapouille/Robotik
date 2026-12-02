@@ -183,11 +183,6 @@ private:
                                      std::optional<Seconds> p_asked) const;
 
     // -------------------------------------------------------------------------
-    /// Sends targets, inside the joint limits.
-    // -------------------------------------------------------------------------
-    static void apply(Robot& p_robot, std::vector<double> const& p_positions);
-
-    // -------------------------------------------------------------------------
     /// Ends the replay with an error.
     // -------------------------------------------------------------------------
     void fail(std::string p_error);
