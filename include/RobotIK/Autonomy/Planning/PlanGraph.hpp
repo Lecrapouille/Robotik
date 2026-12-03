@@ -52,7 +52,7 @@ namespace robotik
 ///
 /// @code
 /// robotik::StepFootprint f = robotik::footprint(domain.actions.at("pick"),
-/// step); f.resources = { resources.require("left_arm") };
+/// step); f.resources = { resources.require("left.arm") };
 /// @endcode
 // ****************************************************************************
 struct StepFootprint

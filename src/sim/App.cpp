@@ -73,9 +73,22 @@ std::size_t JointHistory::latest() const
 }
 
 // -----------------------------------------------------------------------------
-void JointHistory::record(robotik::Simulation const& p_simulation)
+robotik::RobotRuntime& shownRuntime(App& p_app)
 {
-    robotik::JointSet const& joints = p_simulation.cell().robot().getJoints();
+    return p_app.simulation->cell().requireRuntime(p_app.ui.robot);
+}
+
+// -----------------------------------------------------------------------------
+robotik::Robot& shownRobot(App& p_app)
+{
+    return shownRuntime(p_app).robot();
+}
+
+// -----------------------------------------------------------------------------
+void JointHistory::record(robotik::Robot const& p_robot,
+                          robotik::Seconds p_time)
+{
+    robotik::JointSet const& joints = p_robot.getJoints();
     std::size_t const size = joints.countJoints();
     if (position.size() != size || time.size() != CAPACITY)
     {
@@ -87,7 +100,7 @@ void JointHistory::record(robotik::Simulation const& p_simulation)
         effort.assign(size, std::vector<float>(CAPACITY, 0.0F));
     }
     std::size_t const previous = latest();
-    float const now = static_cast<float>(p_simulation.time().value());
+    float const now = static_cast<float>(p_time.value());
     if (previous != CAPACITY && now <= time[previous])
     {
         return;
@@ -124,7 +137,7 @@ static void report(robotik::Simulation const& p_simulation)
 {
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
-        p_simulation.cell().robot().getResources();
+        p_simulation.cell().getResources();
     for (robotik::SkillRun const& run : skills.trace())
     {
         if (run.state == robotik::SkillState::Succeeded)
@@ -204,6 +217,7 @@ void App::load(bool p_keep_tool)
     {
         tool_override = false;
         tool_override_name.clear();
+        tool_override_robot.clear();
     }
     plugins.stop();
     plugins.detach();
@@ -257,7 +271,9 @@ void App::load(bool p_keep_tool)
         if (tool_override)
         {
             if (robotik::Result<void> mounted =
-                    robotik::mountTool(scenario.cell, tool_override_name);
+                    robotik::mountTool(scenario.cell,
+                                       tool_override_name,
+                                       tool_override_robot);
                 !mounted)
             {
                 error = mounted.error();
@@ -294,18 +310,24 @@ void App::load(bool p_keep_tool)
         plugins.release();
         return;
     }
-    if (ui.workspace == Workspace::Robot &&
-        !simulation->cell().robots().empty())
-        ui.selection = { SelectionKind::Robot,
-                         simulation->cell().robots().front()->getId() };
+    // The panels of one robot show the first one of the file until the
+    // operator chooses another (Joints panel).
+    if (simulation->cell().findRobot(ui.robot) == nullptr)
+    {
+        ui.robot = simulation->cell().robots().empty()
+                       ? std::string()
+                       : simulation->cell().robots().front()->getId();
+    }
+    if (ui.workspace == Workspace::Robot && !ui.robot.empty())
+        ui.selection = { SelectionKind::Robot, ui.robot };
     seed = simulation->seed().value;
-    ui.plotted.assign(simulation->cell().robot().getJoints().countJoints(),
+    ui.plotted.assign(shownRobot(*this).getJoints().countJoints(),
                       false);
     if (!ui.plotted.empty())
         ui.plotted.front() = true;
     ui.place_plugin_panels = true;
     ui.focus_plugin_panel = true;
-    history.record(*simulation);
+    history.record(shownRobot(*this), simulation->time());
 
     // Compages uses Y pointing up. After converting the robot model, the robot
     // stands on the XZ plane. View the table from above and in front. A package
@@ -373,7 +395,7 @@ void App::reset(std::uint64_t p_seed)
     // Replay (or a new seed) means: run it again, even from a pause.
     playing = true;
     history.clear();
-    history.record(*simulation);
+    history.record(shownRobot(*this), simulation->time());
     m_lag = robotik::Seconds(0.0);
     m_reported = false;
 }
@@ -389,7 +411,7 @@ void App::advance(robotik::Seconds p_elapsed)
     step(p_elapsed);
     if (simulation)
     {
-        history.record(*simulation);
+        history.record(shownRobot(*this), simulation->time());
         if (playing && p_elapsed > robotik::Seconds(0.0))
         {
             float const rate = static_cast<float>(
@@ -440,7 +462,7 @@ void App::step(robotik::Seconds p_elapsed)
         step_once = false;
         if (teach.manual)
         {
-            teach.player.update(simulation->cell().robot(),
+            teach.player.update(shownRobot(*this),
                                 robotik::Seconds(SIMULATOR_DT_S));
         }
         simulation->step(robotik::Seconds(SIMULATOR_DT_S));
@@ -466,12 +488,12 @@ void App::step(robotik::Seconds p_elapsed)
     {
         if (teach.manual)
         {
-            teach.player.update(simulation->cell().robot(),
+            teach.player.update(shownRobot(*this),
                                 robotik::Seconds(SIMULATOR_DT_S));
         }
         simulation->step(robotik::Seconds(SIMULATOR_DT_S));
         plugins.afterStep(robotik::Seconds(SIMULATOR_DT_S));
-        history.record(*simulation);
+        history.record(shownRobot(*this), simulation->time());
         m_lag -= robotik::Seconds(SIMULATOR_DT_S);
         ++steps;
     }

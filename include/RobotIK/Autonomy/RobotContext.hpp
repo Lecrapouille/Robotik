@@ -17,16 +17,10 @@
 /// - Expects: a skill keeps nothing of it after the tick.
 #pragma once
 
-#include "RobotIK/Common/Math.hpp"
-
-#include <span>
-#include <string_view>
+#include "RobotIK/Autonomy/CellContext.hpp"
 
 namespace robotik
 {
-
-class Robot;
-class WorldModel;
 
 // ****************************************************************************
 /// Per-tick view handed to skills: the robot API and the beliefs.
@@ -36,10 +30,11 @@ class WorldModel;
 /// scheduler gives a skill this view and nothing else: what the robot
 /// measures and what it believes. A skill cannot tell MuJoCo from hardware.
 ///
-/// It is a plain struct of references, built again at each tick: it is
-/// valid during the tick only, and a skill keeps none of it. With several
-/// robots, @ref robot is the one the skill drives (@c SkillSpec::robot)
-/// and @ref team lets it read the others, never command them.
+/// It is the @ref CellContext of the cell (beliefs, time, the other
+/// robots, the devices of the cell) plus @ref robot, the robot the skill
+/// drives (@c SkillSpec::robot). It is a plain struct of references, built
+/// again at each tick: it is valid during the tick only, and a skill keeps
+/// none of it.
 ///
 /// @code
 /// Status Reach::tick(RobotContext& p_context, Seconds)
@@ -53,22 +48,11 @@ class WorldModel;
 /// }
 /// @endcode
 // ****************************************************************************
-struct RobotContext
+struct RobotContext: CellContext
 {
-    /// Joints, sensors, actuators, resources and kinematics.
+    /// Joints, sensors, actuators, resources and kinematics of the robot
+    /// the skill drives.
     Robot& robot;
-    /// Beliefs about the objects around the robot.
-    WorldModel& world_model;
-    /// Robot clock at the start of the tick.
-    Seconds time{};
-    /// Duration of the tick.
-    Seconds dt{};
-    /// Every robot of the world, @ref robot included, in world file order:
-    /// what they measure of themselves (joints, base, sensors), as a real
-    /// cell shares it on its network. Empty for a robot alone. Read only:
-    /// a skill commands its own @ref robot, never another one (the
-    /// scheduler leases would not see it).
-    std::span<Robot const* const> team{};
 };
 
 // ----------------------------------------------------------------------------
@@ -86,15 +70,5 @@ struct RobotContext
 // ----------------------------------------------------------------------------
 [[nodiscard]] Vector3 toBase(RobotContext const& p_context,
                              Vector3 const& p_belief);
-
-// ----------------------------------------------------------------------------
-/// Finds a robot of the team by its entity id, the robot of the context
-/// included: an observer of the planner reads the arm that a plan names.
-/// @param p_context Context of the tick.
-/// @param p_id Robot entity id, often read from a plan or a file.
-/// @return The robot, read only, or null when the world has no such robot.
-// ----------------------------------------------------------------------------
-[[nodiscard]] Robot const* findTeammate(RobotContext const& p_context,
-                                        std::string_view p_id);
 
 } // namespace robotik

@@ -28,8 +28,8 @@ void DuckLogic::setup(robotik::Mission& p_mission,
                       robotik::SceneView* /*p_view*/)
 {
     robotik::CellDesc const& cell = p_mission.cell().getDesc();
-    m_base = robotik::firstRobot(cell).id + "." + TRUNK;
-    std::filesystem::path const& urdf = robotik::firstRobot(cell).model;
+    m_base = robotik::onlyRobot(cell).id + "." + TRUNK;
+    std::filesystem::path const& urdf = robotik::onlyRobot(cell).model;
     DuckContract contract =
         DuckContract::load(urdf.parent_path() / "walk.yaml");
     m_step = robotik::Seconds(contract.physics_step);

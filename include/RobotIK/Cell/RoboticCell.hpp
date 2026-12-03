@@ -151,23 +151,44 @@ public:
 
     // --- The robots ----------------------------------------------------------
 
-    /// @return The first robot of the world file, as its skills see it.
+    // -------------------------------------------------------------------------
+    /// The robot of a cell that has one, as its skills see it. A cell with
+    /// several robots has no implicit one: name it with @ref requireRobot.
+    /// @return The only robot.
+    /// @throws std::logic_error when the cell has several robots.
+    // -------------------------------------------------------------------------
     [[nodiscard]] Robot& robot()
     {
-        return m_robot->robot();
+        return runtime().robot();
     }
 
-    /// @return The first robot, read only.
+    /// @copydoc robot()
     [[nodiscard]] Robot const& robot() const
     {
-        return m_robot->robot();
+        return onlyRuntime().robot();
     }
 
-    /// @return The robot of entity @p p_id, as its skills see it, or null.
-    [[nodiscard]] Robot* robot(std::string_view p_id);
+    // -------------------------------------------------------------------------
+    /// @param p_id Robot entity id, written in C++ (@c "left").
+    /// @return The robot, as its skills see it.
+    /// @throws std::invalid_argument when the cell has no such robot.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Robot& requireRobot(std::string_view p_id)
+    {
+        return requireRuntime(p_id).robot();
+    }
 
-    /// @copydoc robot(std::string_view)
-    [[nodiscard]] Robot const* robot(std::string_view p_id) const;
+    /// @copydoc requireRobot(std::string_view)
+    [[nodiscard]] Robot const& requireRobot(std::string_view p_id) const
+    {
+        return requireRuntime(p_id).robot();
+    }
+
+    /// @return The robot of entity @p p_id (an id read in a file), or null.
+    [[nodiscard]] Robot* findRobot(std::string_view p_id);
+
+    /// @copydoc findRobot(std::string_view)
+    [[nodiscard]] Robot const* findRobot(std::string_view p_id) const;
 
     /// @return Every robot as its skills see it, read only, in world file
     ///   order (the first is @ref robot()).
@@ -176,24 +197,38 @@ public:
         return m_robot_views;
     }
 
-    /// @return What runs the first robot: its true base, its backend, its
-    ///   entities, its writable sensors (see @ref RobotRuntime).
+    // -------------------------------------------------------------------------
+    /// What runs the robot of a cell that has one: its true base, its
+    /// backend, its entities, its writable sensors (see @ref RobotRuntime).
+    /// @throws std::logic_error when the cell has several robots: name one
+    ///   with @ref requireRuntime.
+    // -------------------------------------------------------------------------
     [[nodiscard]] RobotRuntime& runtime()
     {
-        return *m_robot;
+        return const_cast<RobotRuntime&>(std::as_const(*this).onlyRuntime());
     }
 
     /// @copydoc runtime()
     [[nodiscard]] RobotRuntime const& runtime() const
     {
-        return *m_robot;
+        return onlyRuntime();
     }
 
-    /// @return What runs robot @p p_id, or null.
-    [[nodiscard]] RobotRuntime* runtime(std::string_view p_id);
+    // -------------------------------------------------------------------------
+    /// @param p_id Robot entity id, written in C++ (@c "left").
+    /// @return What runs the robot.
+    /// @throws std::invalid_argument when the cell has no such robot.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] RobotRuntime& requireRuntime(std::string_view p_id);
 
-    /// @copydoc runtime(std::string_view)
-    [[nodiscard]] RobotRuntime const* runtime(std::string_view p_id) const;
+    /// @copydoc requireRuntime(std::string_view)
+    [[nodiscard]] RobotRuntime const& requireRuntime(std::string_view p_id) const;
+
+    /// @return What runs robot @p p_id (an id read in a file), or null.
+    [[nodiscard]] RobotRuntime* findRuntime(std::string_view p_id);
+
+    /// @copydoc findRuntime(std::string_view)
+    [[nodiscard]] RobotRuntime const* findRuntime(std::string_view p_id) const;
 
     /// @return What runs every robot, in world file order.
     [[nodiscard]] std::vector<std::unique_ptr<RobotRuntime>> const& runtimes()
@@ -213,11 +248,36 @@ public:
         return *m_resources;
     }
 
-    /// @return First camera of the robots, or null.
-    [[nodiscard]] Camera* camera();
+    /// @copydoc getResources()
+    [[nodiscard]] ResourceManager const& getResources() const
+    {
+        return *m_resources;
+    }
 
-    /// @copydoc camera()
-    [[nodiscard]] Camera const* camera() const;
+    // -------------------------------------------------------------------------
+    /// The devices fixed to the cell (world file @c cell:), as a robot
+    /// without joints and with the id @c cell: a camera above the table, a
+    /// speaker of the hall. Their resources are @c cell.<device>. It is not
+    /// in @ref robots(): a skill reads it through @c CellContext::devices.
+    ///
+    /// A plugin adds its own devices here in its setup, as on a robot:
+    /// @code
+    /// robotik::Camera const& top = p_mission.cell().getDevices().robot()
+    ///     .requireSensor<robotik::Camera>("top_camera");
+    /// @endcode
+    /// @return What runs the devices of the cell; always there, without
+    ///   devices when the world declares none.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] RobotRuntime& getDevices()
+    {
+        return *m_devices;
+    }
+
+    /// @copydoc getDevices()
+    [[nodiscard]] RobotRuntime const& getDevices() const
+    {
+        return *m_devices;
+    }
 
     // --- Ground truth: for metrics, assertions, RL rewards; never for skills -
 
@@ -419,8 +479,11 @@ private:
     void addRigidProps(MujocoBackend& p_physics);
     /// Builds the shared MuJoCo physics and connects every robot to it.
     void connectBackend();
+    /// The runtime of the only robot; throws std::logic_error when the cell
+    /// has several robots.
+    [[nodiscard]] RobotRuntime const& onlyRuntime() const;
     /// Robot that carries @p_spec: a robot itself, the robot a tool is
-    /// mounted on, else the first robot.
+    /// mounted on, else the host robot of the physics (a body, a prop).
     [[nodiscard]] RobotRuntime const& ownerOf(EntityDesc const& p_spec) const;
     /// MuJoCo prefix of the names of robot @p_id (empty for the first).
     [[nodiscard]] std::string prefixOf(std::string_view p_id) const;
@@ -462,8 +525,11 @@ private:
     std::vector<RobotRuntime const*> m_runtime_views;
     /// The robots as the skills see them, read only, for @ref robots().
     std::vector<Robot const*> m_robot_views;
-    /// The first robot.
+    /// The host robot: its backend steps the physics that every robot
+    /// shares (internal; the API has no implicit robot).
     RobotRuntime* m_robot = nullptr;
+    /// The devices fixed to the cell: a robot without joints nor backend.
+    std::unique_ptr<RobotRuntime> m_devices;
     /// Z-up frame of the world entities (Compages is Y-up).
     compages::world::Entity m_frame;
     /// One per world entity, in file order (a tool in storage has none).

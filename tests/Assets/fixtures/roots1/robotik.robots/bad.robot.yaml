@@ -1,0 +1,4 @@
+# A robot file of a pack that names its model by a file name: refused.
+robots:
+  bad:
+    model: arm.urdf

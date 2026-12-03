@@ -117,6 +117,22 @@ normalize(std::span<ResourceRequirement const> p_requirements);
 
 class ResourceManager;
 
+// ----------------------------------------------------------------------------
+/// Names the resource of a device: @c left.camera is the camera of the robot
+/// @c left. Two robots may then both have a device @c camera.
+/// @param p_robot Id of the robot carrying the device; empty for a robot
+///   built without id (a test), whose resources keep the device name.
+/// @param p_device Name of the device on its robot.
+/// @return @c <robot>.<device>, or @p_device alone.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline std::string resourceName(std::string_view p_robot,
+                                              std::string_view p_device)
+{
+    return p_robot.empty()
+               ? std::string(p_device)
+               : std::string(p_robot) + "." + std::string(p_device);
+}
+
 // ****************************************************************************
 /// Reserves devices and releases them automatically when this object is
 /// destroyed.
@@ -209,11 +225,12 @@ private:
 /// a health: a fault makes it unavailable, and the scheduler stops the
 /// skills that hold it.
 ///
-/// Sensors and actuators declare themselves under their own name (see
-/// @ref DeviceSet); a scenario logic may add more (a table, a shared zone).
-/// The manager only answers and records; it never stops a skill itself
-/// (the @ref SkillScheduler does). With several robots, one manager holds
-/// the resources of the whole world, so names are unique in the world.
+/// Sensors and actuators declare themselves under the name of their robot
+/// and their own (@c left.arm, see @ref resourceName and @ref DeviceSet); a
+/// scenario logic may add more (a table, a shared zone). The manager only
+/// answers and records; it never stops a skill itself (the
+/// @ref SkillScheduler does). With several robots, one manager holds the
+/// resources of the whole world: two robots may both have an @c arm.
 ///
 /// @code
 /// robotik::ResourceManager resources;
@@ -325,15 +342,19 @@ public:
 
     // -------------------------------------------------------------------------
     /// Declares a resource.
-    /// @param p_name Resource name, unique in the world.
+    /// @param p_name Resource name, unique in the world: a device is named
+    ///   after its robot (@ref resourceName).
     /// @return Its id; the existing id for a known name.
     // -------------------------------------------------------------------------
     ResourceId add(std::string p_name);
 
     // -------------------------------------------------------------------------
     /// Finds a resource whose name may be missing (a name read in a file).
-    /// @param p_name Resource name.
-    /// @return Its id, or @ref NO_RESOURCE.
+    /// A short name without a dot (@c camera) finds @c left.camera when no
+    /// other resource ends with @c .camera: a scenario with one robot does
+    /// not repeat its id.
+    /// @param p_name Resource name, full (@c left.camera) or short.
+    /// @return Its id, or @ref NO_RESOURCE when none or several match.
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceId find(std::string_view p_name) const;
 

@@ -240,7 +240,7 @@ static void skillView(App& p_app, robotik::SkillId p_id)
     robotik::Simulation const& simulation = *p_app.simulation;
     robotik::Mission const& mission = simulation.mission();
     robotik::SkillScheduler const& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().robot().getResources();
+    robotik::ResourceManager const& resources = mission.cell().getResources();
     robotik::SkillSpec const& description = skills.description(p_id);
     robotik::SkillState const state = skills.state(p_id);
     double const now = simulation.time().value();
@@ -461,7 +461,7 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
 {
     robotik::Mission const& mission = p_app.simulation->mission();
     robotik::SkillScheduler const& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().robot().getResources();
+    robotik::ResourceManager const& resources = mission.cell().getResources();
 
     ImVec4 color;
     char const* word = resourceState(resources, p_id, color);
@@ -814,7 +814,7 @@ static void overview(App& p_app)
 {
     robotik::Mission const& mission = p_app.simulation->mission();
     robotik::SkillScheduler const& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().robot().getResources();
+    robotik::ResourceManager const& resources = mission.cell().getResources();
     header(p_app,
            "RUN",
            p_app.scenario_title.empty() ? std::string("Run")
@@ -961,7 +961,7 @@ void inspectorPanel(App& p_app, char const* p_key)
         case SelectionKind::Resource:
         {
             robotik::ResourceManager const& resources =
-                mission.cell().robot().getResources();
+                mission.cell().getResources();
             robotik::ResourceId const id = resources.find(shown.name);
             if (id == robotik::NO_RESOURCE)
             {
@@ -973,7 +973,7 @@ void inspectorPanel(App& p_app, char const* p_key)
         }
         case SelectionKind::Robot:
         {
-            robotik::RobotRuntime const* robot = mission.cell().runtime(shown.name);
+            robotik::RobotRuntime const* robot = mission.cell().findRuntime(shown.name);
             if (robot == nullptr)
             {
                 emptyState("This robot is not in the loaded scenario.");

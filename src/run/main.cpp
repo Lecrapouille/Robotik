@@ -6,12 +6,15 @@
 // See LICENSING.md for details.
 
 /// @file main.cpp
-/// Runs a scenario, or every case of an experiment, without a window.
+/// Runs a scenario, every case of an experiment, or a factory (several
+/// cells joined by buffers), without a window.
 ///
 /// Exit code: 0 when every run passed its assertions, 2 when one failed, 1
 /// when a file or a plugin could not be loaded.
 
+#include "RobotIK/Package/Factory.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
+#include "RobotIK/Package/Scenario/FileRole.hpp"
 #include "RobotIK/Package/RunReport.hpp"
 #include "RobotIK/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Mission/Story/Story.hpp"
@@ -51,7 +54,7 @@ struct Options
 static void usage()
 {
     std::cerr << "usage: robotik-run <x.scenario.yaml | x.rl.yaml | "
-                 "x.experiment.yaml> [--seed N]\n"
+                 "x.experiment.yaml | x.factory.yaml> [--seed N]\n"
                  "                        [--report report.json] [--trace]\n"
                  "                        [--real-time [factor]]\n";
 }
@@ -124,7 +127,7 @@ static void printTrace(robotik::Simulation const& p_simulation)
     }
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
-        p_simulation.cell().robot().getResources();
+        p_simulation.cell().getResources();
     for (robotik::SkillRun const& run : skills.trace())
     {
         std::cout << "  " << run.start << "  " << skills.name(run.skill) << "  "
@@ -241,6 +244,65 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
 }
 
 // -----------------------------------------------------------------------------
+/// Runs a factory until its job is done, its timeout or the safety net.
+/// @return The exit code: 0 passed, 2 failed, 1 a load error.
+static int runFactory(Options const& p_options)
+{
+    if (p_options.seed || !p_options.report.empty())
+    {
+        std::cerr << "a factory takes neither --seed nor --report: each "
+                     "cell runs with the seed of its scenario\n";
+        return 1;
+    }
+    robotik::Result<robotik::Factory> opened =
+        robotik::Factory::open(p_options.file);
+    if (!opened)
+    {
+        std::cerr << opened.error() << '\n';
+        return 1;
+    }
+    robotik::Factory& factory = opened.value();
+    robotik::Seconds const dt(HEADLESS_DT_S);
+    double host = 0.0;
+    auto const start = std::chrono::steady_clock::now();
+    while (!factory.isFinished() && host < HEADLESS_TIMEOUT_S)
+    {
+        for (;;)
+        {
+            std::chrono::duration<double> const wall =
+                std::chrono::steady_clock::now() - start;
+            if (robotik::allowedTime(p_options.pace,
+                                     robotik::Seconds(wall.count()))
+                    .value() >= host + HEADLESS_DT_S)
+            {
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        factory.step(dt);
+        host += HEADLESS_DT_S;
+    }
+    factory.conclude();
+    for (robotik::Check const& check : factory.getChecks())
+    {
+        std::cout << '[' << robotik::toString(check.verdict) << "] "
+                  << check.text << "  (" << check.detail << ")\n";
+    }
+    robotik::Metrics const metrics = factory.getMetrics();
+    std::cout << "factory " << factory.getDesc().id << ": "
+              << factory.getOutcome() << " at "
+              << factory.getTime().value() << " s\n";
+    for (std::string const& name : metrics.names())
+    {
+        std::cout << "  " << name << " = " << metrics.get(name).value_or(0.0)
+                  << '\n';
+    }
+    std::cout << (factory.isPassed() ? "[PASS] " : "[FAIL] ")
+              << factory.getDesc().id << std::endl;
+    return factory.isPassed() ? 0 : 2;
+}
+
+// -----------------------------------------------------------------------------
 int main(int argc, char** argv)
 {
     std::optional<Options> const options = parse(argc, argv);
@@ -252,6 +314,10 @@ int main(int argc, char** argv)
 
     try
     {
+        if (robotik::fileRole(options->file) == robotik::FileRole::Factory)
+        {
+            return runFactory(*options);
+        }
         robotik::RunReport report;
 
         if (robotik::isExperiment(options->file))

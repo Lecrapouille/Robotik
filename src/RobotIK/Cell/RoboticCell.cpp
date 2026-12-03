@@ -24,10 +24,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
+
+#include <unistd.h>
 
 #define ON_TOLERANCE_M 0.005
 #define JOINT_LIMIT_TOLERANCE 1e-3
@@ -219,6 +223,37 @@ RoboticCell::held(VacuumGripper const& p_gripper) const
 }
 
 // -----------------------------------------------------------------------------
+/// The model of the devices fixed to the cell: one link, no joint. Written
+/// once per process in the folder of temporary files, since the runtime
+/// reads a model from a file.
+static std::filesystem::path const& cellModel()
+{
+    static std::filesystem::path const path = []
+    {
+        std::filesystem::path const folder =
+            std::filesystem::temp_directory_path();
+        std::filesystem::path const file = folder / "robotik-cell-1.urdf";
+        if (!std::filesystem::exists(file))
+        {
+            // Another process may write it too: same text, atomic rename.
+            std::filesystem::path const draft =
+                folder / ("robotik-cell-1." + std::to_string(::getpid()) +
+                          ".urdf");
+            {
+                std::ofstream out(draft);
+                out << "<?xml version=\"1.0\"?>\n"
+                       "<robot name=\"cell\">\n"
+                       "  <link name=\"cell_base\"/>\n"
+                       "</robot>\n";
+            }
+            std::filesystem::rename(draft, file);
+        }
+        return file;
+    }();
+    return path;
+}
+
+// -----------------------------------------------------------------------------
 RoboticCell::RoboticCell(compages::world::World& p_world,
                          CellDesc p_desc,
                          SceneView* p_view)
@@ -253,6 +288,10 @@ RoboticCell::RoboticCell(compages::world::World& p_world,
         m_runtime_views.push_back(robot.get());
         m_robot_views.push_back(&robot->robot());
     }
+    // The devices fixed to the cell: a robot without joints nor backend.
+    m_devices = std::make_unique<RobotRuntime>(
+        p_world, cellModel(), p_view, ToolMount{}, m_resources);
+    m_devices->setId(std::string(CELL_DEVICES));
     // Robot devices, props and bodies of the world file.
     build(p_view);
 }
@@ -274,7 +313,7 @@ void RoboticCell::connect()
     // Hold the home position, now with the backend.
     for (EntityDesc const* spec : robotsOf(m_desc))
     {
-        runtime(spec->id)->hold(spec->home);
+        requireRuntime(spec->id).hold(spec->home);
     }
 }
 
@@ -288,10 +327,16 @@ void RoboticCell::build(SceneView* p_view)
     m_blind = true;
     for (EntityDesc const* robot_spec : robotsOf(m_desc))
     {
-        RobotRuntime& robot = *runtime(robot_spec->id);
+        RobotRuntime& robot = requireRuntime(robot_spec->id);
         EntityDesc const* tool = mountedTool(m_desc, robot_spec->id);
         buildDevices(robot, *robot_spec, tool, p_view);
     }
+    EntityDesc cell;
+    cell.id = CELL_DEVICES;
+    cell.type = EntityDesc::Type::Robot;
+    cell.sensors = m_desc.sensors;
+    cell.actuators = m_desc.actuators;
+    buildDevices(*m_devices, cell, nullptr, p_view);
 
     // --- Entities: one record each, in file order. ---------------------------
     m_frame = m_world.entity(WORLD_FRAME_ENTITY);
@@ -524,7 +569,7 @@ Pose RoboticCell::resolveNominal(EntityDesc const& p_spec) const
     Pose base{ Vector3::ZERO, Quaternion{} };
     if (parent->type == EntityDesc::Type::Robot)
     {
-        base = robot(parent->id)->requireWorldPose(attach.parent_frame);
+        base = requireRobot(parent->id).requireWorldPose(attach.parent_frame);
     }
     else
     {
@@ -708,7 +753,9 @@ void RoboticCell::addRigidProps(MujocoBackend& p_physics)
             for (RigidGrasp::Graspable const& object : graspable)
             {
                 p_physics.addWeld(
-                    RigidGrasp::weldName(actuator.name, object.id),
+                    RigidGrasp::weldName(
+                        resourceName(owner.robot().getId(), actuator.name),
+                        object.id),
                     link,
                     object.id);
                 for (std::string const& tool_link : tool_links)
@@ -724,12 +771,12 @@ void RoboticCell::addRigidProps(MujocoBackend& p_physics)
     m_grasps.push_back(std::make_unique<RigidGrasp>(std::move(graspable)));
 }
 // -----------------------------------------------------------------------------
-RobotRuntime const* RoboticCell::runtime(std::string_view p_id) const
+RobotRuntime const* RoboticCell::findRuntime(std::string_view p_id) const
 {
-    return const_cast<RoboticCell*>(this)->runtime(p_id);
+    return const_cast<RoboticCell*>(this)->findRuntime(p_id);
 }
 // -----------------------------------------------------------------------------
-RobotRuntime* RoboticCell::runtime(std::string_view p_id)
+RobotRuntime* RoboticCell::findRuntime(std::string_view p_id)
 {
     for (std::unique_ptr<RobotRuntime> const& runtime : m_robots)
     {
@@ -741,15 +788,48 @@ RobotRuntime* RoboticCell::runtime(std::string_view p_id)
     return nullptr;
 }
 // -----------------------------------------------------------------------------
-Robot const* RoboticCell::robot(std::string_view p_id) const
+RobotRuntime const& RoboticCell::requireRuntime(std::string_view p_id) const
 {
-    RobotRuntime const* found = runtime(p_id);
+    return const_cast<RoboticCell*>(this)->requireRuntime(p_id);
+}
+// -----------------------------------------------------------------------------
+RobotRuntime& RoboticCell::requireRuntime(std::string_view p_id)
+{
+    RobotRuntime* const found = findRuntime(p_id);
+    if (found == nullptr)
+    {
+        throw std::invalid_argument("The cell has no robot '" +
+                                    std::string(p_id) + "'");
+    }
+    return *found;
+}
+// -----------------------------------------------------------------------------
+RobotRuntime const& RoboticCell::onlyRuntime() const
+{
+    if (m_robots.size() != 1U)
+    {
+        std::string ids;
+        for (std::unique_ptr<RobotRuntime> const& runtime : m_robots)
+        {
+            ids += (ids.empty() ? "" : ", ") + runtime->robot().getId();
+        }
+        throw std::logic_error("The cell has " +
+                               std::to_string(m_robots.size()) +
+                               " robots (" + ids +
+                               "): name one with requireRobot(id)");
+    }
+    return *m_robot;
+}
+// -----------------------------------------------------------------------------
+Robot const* RoboticCell::findRobot(std::string_view p_id) const
+{
+    RobotRuntime const* found = findRuntime(p_id);
     return found != nullptr ? &found->robot() : nullptr;
 }
 // -----------------------------------------------------------------------------
-Robot* RoboticCell::robot(std::string_view p_id)
+Robot* RoboticCell::findRobot(std::string_view p_id)
 {
-    RobotRuntime* found = runtime(p_id);
+    RobotRuntime* found = findRuntime(p_id);
     return found != nullptr ? &found->robot() : nullptr;
 }
 // -----------------------------------------------------------------------------
@@ -760,7 +840,7 @@ RobotRuntime const& RoboticCell::ownerOf(EntityDesc const& p_spec) const
         : p_spec.type == EntityDesc::Type::Tool && p_spec.attach
             ? std::string_view(p_spec.attach->parent)
             : std::string_view();
-    RobotRuntime const* const found = id.empty() ? nullptr : runtime(id);
+    RobotRuntime const* const found = id.empty() ? nullptr : findRuntime(id);
     return found != nullptr ? *found : *m_robot;
 }
 // -----------------------------------------------------------------------------
@@ -776,23 +856,6 @@ void RoboticCell::syncClock()
     {
         m_simulated_clock.set(m_robot->getTime());
     }
-}
-// -----------------------------------------------------------------------------
-Camera const* RoboticCell::camera() const
-{
-    return const_cast<RoboticCell*>(this)->camera();
-}
-// -----------------------------------------------------------------------------
-Camera* RoboticCell::camera()
-{
-    for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
-    {
-        if (Camera* camera = robot->getSensors().findFirst<Camera>())
-        {
-            return camera;
-        }
-    }
-    return nullptr;
 }
 // -----------------------------------------------------------------------------
 void RoboticCell::syncBodies()
@@ -856,10 +919,12 @@ void RoboticCell::step(Seconds p_dt)
     {
         robot->prepare(p_dt);
     }
+    m_devices->prepare(p_dt);
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {
         robot->advance(p_dt);
     }
+    m_devices->advance(p_dt);
     syncClock();
     // One time for all: the entities take the bodies of this physics step
     // before the sensors, the grippers and the truth beliefs read them.
@@ -868,6 +933,7 @@ void RoboticCell::step(Seconds p_dt)
     {
         robot->sense();
     }
+    m_devices->sense();
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {
         for (std::unique_ptr<GraspModel> const& grasp : m_grasps)
@@ -903,7 +969,13 @@ void RoboticCell::reset(Seed p_seed)
         }
     }
 
+    std::vector<RobotRuntime*> seeded;
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+    {
+        seeded.push_back(robot.get());
+    }
+    seeded.push_back(m_devices.get());
+    for (RobotRuntime* robot : seeded)
     {
         SensorSet& sensors = robot->getSensors();
         for (std::size_t i = 0; i < sensors.countDevices(); ++i)
@@ -932,6 +1004,7 @@ void RoboticCell::reset(Seed p_seed)
     {
         robot->reset();
     }
+    m_devices->reset();
     // One time for the new episode: zero, then the time of the physics.
     m_clock->reset();
     syncClock();
@@ -1481,19 +1554,27 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
           2U,
           [this, boolean](Arguments const& p_args) -> std::optional<double>
           {
+              // left.gripper, or gripper when one robot has it.
+              ResourceId const resource = m_resources->find(p_args[0]);
               VacuumGripper const* gripper = nullptr;
               for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
               {
-                  gripper =
-                      gripper != nullptr
-                          ? gripper
-                          : robot->robot().getActuators().find<VacuumGripper>(
-                                p_args[0]);
+                  ActuatorSet const& actuators = robot->robot().getActuators();
+                  for (std::size_t i = 0; i < actuators.countDevices(); ++i)
+                  {
+                      if (actuators.getResource(i) == resource)
+                      {
+                          gripper =
+                              dynamic_cast<VacuumGripper const*>(&actuators[i]);
+                      }
+                  }
               }
               if (gripper == nullptr)
               {
-                  throw std::invalid_argument("'" + p_args[0] +
-                                              "' is not a vacuum gripper");
+                  throw std::invalid_argument(
+                      "'" + p_args[0] +
+                      "' is not a vacuum gripper (left.gripper, or gripper "
+                      "when one robot has it)");
               }
               if (!gripper->isHolding())
               {
@@ -1515,7 +1596,7 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
                         1U,
                         [this](Arguments const& p_args) -> std::optional<double>
                         {
-                            RobotRuntime const* found = runtime(p_args[0]);
+                            RobotRuntime const* found = findRuntime(p_args[0]);
                             if (found == nullptr)
                             {
                                 throw std::invalid_argument("'" + p_args[0] +

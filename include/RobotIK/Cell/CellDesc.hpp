@@ -299,8 +299,8 @@ struct EntityDesc
 /// robotik::CellDesc world;
 /// world.entities.push_back({ .id = "arm", .type = robotik::EntityDesc::Type::Robot,
 ///                            .model = "arm.urdf" });
-/// robotik::EntityDesc const& robot = robotik::firstRobot(world);
-/// (void)robotik::mountTool(world, "gripper");  // swap the tool of the first robot
+/// robotik::EntityDesc const& robot = robotik::onlyRobot(world);
+/// (void)robotik::mountTool(world, "gripper");  // swap the tool of the robot
 /// @endcode
 // ****************************************************************************
 struct PhysicsSpec
@@ -336,6 +336,10 @@ fidelityBetween(PhysicsSpec const& p_physics,
     return std::max(fidelityOf(p_physics, p_a), fidelityOf(p_physics, p_b));
 }
 
+/// Id of the devices fixed to the cell (world file @c cell:): their
+/// resources are @c cell.<device>, so no entity may take this id.
+inline constexpr std::string_view CELL_DEVICES = "cell";
+
 // ****************************************************************************
 /// Everything a @ref RoboticCell is built from.
 ///
@@ -358,6 +362,13 @@ struct CellDesc
     double floor_friction = 1.0;
     /// Every entity, in file order.
     std::vector<EntityDesc> entities;
+    /// Sensors fixed to the cell, not to a robot (world file @c cell:): a
+    /// camera above the table. Their @c parent is empty: the pose of a
+    /// camera is in the world frame. Camera, range scanner, microphone.
+    std::vector<SensorDesc> sensors;
+    /// Actuators fixed to the cell (a speaker); a plugin adds its own in C++
+    /// (@c RoboticCell::getDevices).
+    std::vector<ActuatorDesc> actuators;
     /// Physics fidelity of the entities (the scenario chooses it).
     PhysicsSpec physics;
     /// Packs the models were resolved with; scenario logics resolve their own
@@ -374,10 +385,13 @@ struct CellDesc
                                            std::string_view p_id);
 
 // ----------------------------------------------------------------------------
-/// @param p_world A world with one robot at least (the readers check it).
-/// @return The first robot entity.
+/// The robot of a world that has one. A world with several robots has no
+/// implicit one: walk @ref robotsOf or find one by id (@ref findEntity).
+/// @param p_world A world with one robot.
+/// @return The robot entity.
+/// @throws std::logic_error when the world has several robots.
 // ----------------------------------------------------------------------------
-[[nodiscard]] EntityDesc const& firstRobot(CellDesc const& p_world);
+[[nodiscard]] EntityDesc const& onlyRobot(CellDesc const& p_world);
 
 // ----------------------------------------------------------------------------
 /// @param p_world World to search.
@@ -387,7 +401,8 @@ struct CellDesc
 
 // ----------------------------------------------------------------------------
 /// @param p_world World to search.
-/// @param p_robot Robot id; empty for the first robot.
+/// @param p_robot Robot id; empty for the only robot (throws
+///   std::logic_error when there are several).
 /// @return Tool attached to the flange of that robot, or null.
 // ----------------------------------------------------------------------------
 [[nodiscard]] EntityDesc const* mountedTool(CellDesc const& p_world,
@@ -399,7 +414,8 @@ struct CellDesc
 /// flange; @c frame is the tool mounting frame. Missing link names use the @ref
 /// ToolMount defaults.
 /// @param p_world World to search.
-/// @param p_robot Robot id; empty for the first robot.
+/// @param p_robot Robot id; empty for the only robot (throws
+///   std::logic_error when there are several).
 /// @return The mount, without URDF when the robot has no tool.
 // ----------------------------------------------------------------------------
 [[nodiscard]] ToolMount toolMountOf(CellDesc const& p_world,
@@ -422,8 +438,9 @@ struct CellDesc
 /// storage.
 /// @param p_world World to change.
 /// @param p_id Tool id; empty removes the tool.
-/// @param p_robot Robot id; empty for the first robot.
-/// @return Fails for an unknown tool or robot.
+/// @param p_robot Robot id; empty for the only robot.
+/// @return Fails for an unknown tool or robot, or an empty @p p_robot in a
+///   world with several robots.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<void> mountTool(CellDesc& p_world,
                                      std::string_view p_id,

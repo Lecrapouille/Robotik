@@ -14,6 +14,12 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
+std::string const& robotIdOf(Robot const& p_robot)
+{
+    return p_robot.getId();
+}
+
+// -----------------------------------------------------------------------------
 /// A serial number never given before in this process (0 is "no robot").
 static std::uint64_t nextSerial()
 {

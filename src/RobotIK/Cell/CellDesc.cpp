@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Cell/CellDesc.hpp"
+#include "RobotIK/Robot/Resources.hpp"
 
 #include <algorithm>
 #include <map>
@@ -24,17 +25,23 @@ EntityDesc const* findEntity(CellDesc const& p_world, std::string_view p_id)
 }
 
 // ----------------------------------------------------------------------------
-EntityDesc const& firstRobot(CellDesc const& p_world)
+EntityDesc const& onlyRobot(CellDesc const& p_world)
 {
-    for (EntityDesc const& spec : p_world.entities)
+    std::vector<EntityDesc const*> const robots = robotsOf(p_world);
+    if (robots.size() != 1U)
     {
-        if (spec.type == EntityDesc::Type::Robot)
+        std::string ids;
+        for (EntityDesc const* robot : robots)
         {
-            return spec;
+            ids += (ids.empty() ? "" : ", ") + robot->id;
         }
+        // The readers refuse a world without robot; several robots are
+        // named by their id.
+        throw std::logic_error("World '" + p_world.id + "' has " +
+                               std::to_string(robots.size()) + " robots (" +
+                               ids + "): name one");
     }
-    // The readers refuse a world without robot: reaching here is a bug.
-    throw std::logic_error("World '" + p_world.id + "' has no robot");
+    return *robots.front();
 }
 
 // ----------------------------------------------------------------------------
@@ -55,7 +62,7 @@ std::vector<EntityDesc const*> robotsOf(CellDesc const& p_world)
 EntityDesc const* mountedTool(CellDesc const& p_world, std::string_view p_robot)
 {
     std::string const robot =
-        p_robot.empty() ? firstRobot(p_world).id : std::string(p_robot);
+        p_robot.empty() ? onlyRobot(p_world).id : std::string(p_robot);
     for (EntityDesc const& spec : p_world.entities)
     {
         if (spec.type == EntityDesc::Type::Tool && spec.attach &&
@@ -92,8 +99,13 @@ ToolMount toolMountOf(CellDesc const& p_world, std::string_view p_robot)
 Result<void>
 mountTool(CellDesc& p_world, std::string_view p_id, std::string_view p_robot)
 {
+    if (p_robot.empty() && robotsOf(p_world).size() != 1U)
+    {
+        return failure("World '" + p_world.id +
+                       "' has several robots: name the robot of the tool");
+    }
     std::string const robot_id =
-        p_robot.empty() ? firstRobot(p_world).id : std::string(p_robot);
+        p_robot.empty() ? onlyRobot(p_world).id : std::string(p_robot);
     EntityDesc const* owner = findEntity(p_world, robot_id);
     if (owner == nullptr || owner->type != EntityDesc::Type::Robot)
     {
@@ -270,6 +282,76 @@ validateAttachment(CellDesc const& p_world,
     return success();
 }
 
+// -----------------------------------------------------------------------------
+/// The robot that carries the devices of @p_spec: the robot itself, or the
+/// entity a tool hangs from; empty for a tool in storage.
+static std::string carrierOf(EntityDesc const& p_spec)
+{
+    if (p_spec.type == EntityDesc::Type::Tool)
+    {
+        return p_spec.attach ? p_spec.attach->parent : std::string();
+    }
+    return p_spec.id;
+}
+
+// ----------------------------------------------------------------------------
+/// The devices fixed to the cell: no joint, no link but the world. Adds
+/// their resource names to @p p_devices.
+static Result<void>
+validateCellDevices(CellDesc const& p_world,
+                    std::string const& p_where,
+                    std::map<std::string, std::string, std::less<>>& p_devices)
+{
+    std::string const where = p_where + ", cell";
+    std::vector<std::string> names;
+    for (SensorDesc const& sensor : p_world.sensors)
+    {
+        std::string const device = where + ", sensor '" + sensor.name + "'";
+        bool const parented =
+            (sensor.type == SensorDesc::Type::Camera &&
+             !sensor.camera.parent.empty()) ||
+            (sensor.type == SensorDesc::Type::Range &&
+             !sensor.range.parent.empty());
+        if (sensor.type == SensorDesc::Type::Imu ||
+            sensor.type == SensorDesc::Type::ForceTorque)
+        {
+            return fail(device,
+                        "a sensor of the cell does not move: camera, "
+                        "range or microphone");
+        }
+        if (parented)
+        {
+            return fail(device,
+                        "a sensor of the cell has no parent link: its "
+                        "pose is in the world frame");
+        }
+        names.push_back(sensor.name);
+    }
+    for (ActuatorDesc const& actuator : p_world.actuators)
+    {
+        if (actuator.type != ActuatorDesc::Type::Speaker)
+        {
+            return fail(where + ", actuator '" + actuator.name + "'",
+                        "the cell has no joint: a speaker only");
+        }
+        names.push_back(actuator.name);
+    }
+    for (std::string const& name : names)
+    {
+        if (name.empty() || name.find('.') != std::string::npos)
+        {
+            return fail(where, "every device needs a name without '.'");
+        }
+        auto const [found, inserted] = p_devices.emplace(
+            resourceName(CELL_DEVICES, name), std::string(CELL_DEVICES));
+        if (!inserted)
+        {
+            return fail(where, "device '" + name + "' is declared twice");
+        }
+    }
+    return success();
+}
+
 // ----------------------------------------------------------------------------
 Result<void> validate(CellDesc const& p_world)
 {
@@ -281,6 +363,12 @@ Result<void> validate(CellDesc const& p_world)
         if (spec.id.empty() || spec.id.find('.') != std::string::npos)
         {
             return fail(where, "every entity needs an id without '.'");
+        }
+        if (spec.id == CELL_DEVICES)
+        {
+            return fail(where,
+                        "the id 'cell' is the devices of the cell "
+                        "(world 'cell:'): give the entity another id");
         }
         for (std::size_t j = 0; j < i; ++j)
         {
@@ -322,14 +410,24 @@ Result<void> validate(CellDesc const& p_world)
         }
     }
 
-    // Robots share one resource manager: device names are unique in the world.
+    // Robots share one resource manager: a device is the resource
+    // <robot>.<device>, so its name is unique on its robot (its own devices
+    // and those of its mounted tool).
     std::map<std::string, std::string, std::less<>> devices;
+    std::map<std::string, std::vector<std::string>, std::less<>> actuators;
     for (EntityDesc const& spec : p_world.entities)
     {
+        std::string const carrier = carrierOf(spec);
+        if (carrier.empty())
+        {
+            continue; // A tool in storage: its devices are not built.
+        }
         std::vector<std::string> names;
         for (ActuatorDesc const& actuator : spec.actuators)
         {
             names.push_back(actuator.name);
+            actuators[actuator.name].push_back(
+                resourceName(carrier, actuator.name));
         }
         for (SensorDesc const& sensor : spec.sensors)
         {
@@ -337,25 +435,35 @@ Result<void> validate(CellDesc const& p_world)
         }
         for (std::string const& name : names)
         {
-            auto const [found, inserted] = devices.emplace(name, spec.id);
-            if (!inserted && found->second != spec.id)
+            auto const [found, inserted] =
+                devices.emplace(resourceName(carrier, name), spec.id);
+            if (!inserted)
             {
                 return fail(where,
                             "device '" + name + "' is declared by '" +
                                 found->second + "' and by '" + spec.id +
-                                "': names are unique in the world");
+                                "' on the robot '" + carrier + "'");
             }
         }
     }
+    ROBOTIK_TRY(validateCellDevices(p_world, where, devices));
     for (auto const& [id, level] : p_world.physics.overrides)
     {
-        bool known = findEntity(p_world, id) != nullptr;
-        for (EntityDesc const& entity : p_world.entities)
+        auto const short_name = actuators.find(id);
+        bool const known =
+            findEntity(p_world, id) != nullptr ||
+            (devices.contains(id) && id.find('.') != std::string::npos) ||
+            (short_name != actuators.end() && short_name->second.size() == 1U);
+        if (!known && short_name != actuators.end())
         {
-            for (ActuatorDesc const& actuator : entity.actuators)
+            std::string names;
+            for (std::string const& full : short_name->second)
             {
-                known = known || actuator.name == id;
+                names += (names.empty() ? "" : ", ") + full;
             }
+            return failure("physics.overrides: '" + id +
+                           "' is an actuator of several robots: write " +
+                           names);
         }
         if (!known)
         {
@@ -364,6 +472,21 @@ Result<void> validate(CellDesc const& p_world)
         }
     }
     return success();
+}
+
+// -----------------------------------------------------------------------------
+/// The level of an actuator: set by its full name (@c left.gripper), else
+/// by its short name (@c gripper, one robot has it: checked at load).
+static PhysicsFidelity actuatorFidelity(PhysicsSpec const& p_physics,
+                                        std::string const& p_carrier,
+                                        std::string const& p_name)
+{
+    std::string const full = resourceName(p_carrier, p_name);
+    if (p_physics.overrides.contains(full))
+    {
+        return fidelityOf(p_physics, full);
+    }
+    return fidelityOf(p_physics, p_name);
 }
 
 // -----------------------------------------------------------------------------
@@ -388,7 +511,8 @@ bool isRigidProp(CellDesc const& p_world, EntityDesc const& p_prop)
             rigid_gripper =
                 rigid_gripper ||
                 (actuator.type == ActuatorDesc::Type::Vacuum &&
-                 fidelityOf(physics, actuator.name) == PhysicsFidelity::Rigid);
+                 actuatorFidelity(physics, carrierOf(entity), actuator.name) ==
+                     PhysicsFidelity::Rigid);
         }
         rigid_box = rigid_box ||
                     (entity.type == EntityDesc::Type::Prop && entity.shape &&

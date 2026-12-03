@@ -155,7 +155,7 @@ public:
 protected:
 
     // -------------------------------------------------------------------------
-    /// @param p_name Sensor name, unique in the world.
+    /// @param p_name Sensor name, unique on its robot.
     /// @param p_frequency Sampling rate in Hz; 0 samples at every update.
     // -------------------------------------------------------------------------
     Sensor(std::string p_name, Frequency p_frequency)

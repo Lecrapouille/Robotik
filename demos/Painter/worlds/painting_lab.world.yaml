@@ -6,13 +6,10 @@ world:
   floor: { friction: 0.8 }
 
   entities:
+    # The arm and its home, tool pointing down, clear of the easel
+    # (data/packs/robotik.robots).
     - id: robot
-      type: robot
-      model: robotik.robots.robot_6axis
-      # Tool pointing down, clear of the easel.
-      home: { joint1: 0.0, joint2: 0.3, joint3: 1.3, joint4: 0.0, joint5: 1.54, joint6: 0.0 }
-      actuators:
-        arm: { type: joint_group }
+      use: robotik.robots.arm_6axis
 
     - id: brush
       type: tool

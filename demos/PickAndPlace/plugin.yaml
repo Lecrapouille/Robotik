@@ -11,7 +11,7 @@ library:
 
 resources:
   packs:
-    - { id: robotik.robots, version: "1.0" }
+    - { id: robotik.robots, version: "1.1" }
     - { id: robotik.tools, version: "1.0" }
 
 # menu: submenu of the Demos menu. clock: plugin when the plugin update

@@ -13,52 +13,28 @@ world:
   id: conveyor_cell
 
   entities:
+    # The two arms: the same arm (arm.robot.yaml), 0.70 m apart.
     - id: left
-      type: robot
+      use: worlds/arm.robot.yaml
       kind: arm                 # an object of the PDDL planner too
-      model: robotik.robots.robot_6axis
       pose: { position: [0.0, -0.35, 0.0] }
-      # The tool points down.
-      home: { joint1: 0.0, joint2: 0.3, joint3: 1.3, joint4: 0.0, joint5: 1.54, joint6: 0.0 }
-      sensors:
-        left_camera:
-          type: camera
-          parent: link6
-          position: [0.05, 0.0, 0.0]
-          fov: 70
-          resolution: [320, 240]
-          frequency: 15
-      actuators:
-        left_arm: { type: joint_group }
     - id: left_cup
       type: tool
       model: robotik.tools.vacuum
       attach: { parent: left.flange, frame: tool_mount }
       actuators:
-        left_gripper: { type: vacuum }
+        gripper: { type: vacuum }
 
     - id: right
-      type: robot
+      use: worlds/arm.robot.yaml
       kind: arm
-      model: robotik.robots.robot_6axis
       pose: { position: [0.0, 0.35, 0.0] }
-      home: { joint1: 0.0, joint2: 0.3, joint3: 1.3, joint4: 0.0, joint5: 1.54, joint6: 0.0 }
-      sensors:
-        right_camera:
-          type: camera
-          parent: link6
-          position: [0.05, 0.0, 0.0]
-          fov: 70
-          resolution: [320, 240]
-          frequency: 15
-      actuators:
-        right_arm: { type: joint_group }
     - id: right_cup
       type: tool
       model: robotik.tools.vacuum
       attach: { parent: right.flange, frame: tool_mount }
       actuators:
-        right_gripper: { type: vacuum }
+        gripper: { type: vacuum }
 
     # The conveyor: a fixed body, its belt top 0.10 m high. The belt runs
     # from x = 0.30 (end stop) to x = 1.30, then the infeed table to 1.44.

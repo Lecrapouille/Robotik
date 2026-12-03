@@ -53,7 +53,7 @@ static void skillEvents(robotik::Simulation const& p_simulation,
 {
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
-        p_simulation.cell().robot().getResources();
+        p_simulation.cell().getResources();
     std::span<robotik::SkillRun const> const trace = skills.trace();
     // Last line of each skill: the same line again only counts it.
     std::vector<std::size_t> previous(skills.size(),
@@ -159,7 +159,7 @@ static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
 {
     robotik::Simulation const& simulation = *p_app.simulation;
     robotik::ResourceManager const& resources =
-        simulation.cell().robot().getResources();
+        simulation.cell().getResources();
     TimelineMemory const& memory = p_app.ui.timeline_memory;
     for (FaultSpan const& span : memory.faults)
     {

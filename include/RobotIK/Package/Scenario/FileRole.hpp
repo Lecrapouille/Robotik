@@ -11,6 +11,7 @@
 ///
 /// @code{.text}
 /// worlds/arm.world.yaml                   world
+/// worlds/duck.robot.yaml                  robot (model, home, devices)
 /// scenarios/wave.scenario.yaml            scenario
 /// scenarios/pick.rl.yaml                  learned policy scenario (id pick_rl)
 /// scenarios/wave.bt.yaml                  behavior tree
@@ -59,6 +60,8 @@ enum class FileRole
     Trajectory, ///< @c x.trajectory.yaml: a list of waypoints.
     Story,      ///< @c x.story.yaml: places and behaviors a story imports.
     Experiment, ///< @c x.experiment.yaml: several runs to compare.
+    Robot,      ///< @c x.robot.yaml: a model with its home and devices.
+    Factory,    ///< @c x.factory.yaml: cells joined by buffers.
     /// No known double extension.
     Unknown,
 };

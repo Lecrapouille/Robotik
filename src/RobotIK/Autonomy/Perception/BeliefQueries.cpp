@@ -11,20 +11,28 @@
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
+#include <algorithm>
+
 namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Where the robot is in the frame of the beliefs.
-static Vector3 robotPoint(RobotContext const& p_context)
+/// Where the robot of the cell is in the frame of the beliefs: a robot
+/// alone keeps them in its base frame, so it is at their origin.
+/// @throws std::logic_error when the cell has several robots: a distance
+///   "to the robot" would not say which one.
+static Vector3 robotPoint(CellContext const& p_context)
 {
-    return p_context.team.empty() ? Vector3::ZERO
-                                  : p_context.robot.getBase().pose.position;
+    if (p_context.team.size() > 1U)
+    {
+        (void)onlyRobot(p_context); // Throws: names the robots to choose.
+    }
+    return Vector3::ZERO;
 }
 
 // -----------------------------------------------------------------------------
 /// The person @p p_name if the robot saw it less than @p p_max_age ago.
-static WorldPerson const* fresh(RobotContext const& p_context,
+static WorldPerson const* fresh(CellContext const& p_context,
                                 std::string const& p_name,
                                 Seconds p_max_age)
 {
@@ -37,11 +45,11 @@ static WorldPerson const* fresh(RobotContext const& p_context,
 }
 
 // -----------------------------------------------------------------------------
-ConditionVocabulary beliefVocabulary(RobotContext const& p_context,
+ConditionVocabulary beliefVocabulary(CellContext const& p_context,
                                      BeliefThresholds const& p_thresholds)
 {
     using Arguments = std::vector<std::string>;
-    RobotContext const* const context = &p_context;
+    CellContext const* const context = &p_context;
     ConditionVocabulary vocabulary;
     vocabulary.metrics.emplace_back("time");
     vocabulary.queries.push_back(
@@ -111,17 +119,28 @@ ConditionVocabulary beliefVocabulary(RobotContext const& p_context,
           2U,
           [context](Arguments const& p_args) -> std::optional<double>
           {
-              SensorSet const& sensors = context->robot.getSensors();
-              for (std::size_t i = 0; i < sensors.countDevices(); ++i)
+              // Any microphone of the cell: a robot or the cell itself.
+              auto heard = [&p_args](Robot const& p_robot)
               {
-                  auto const* ear =
-                      dynamic_cast<Microphone const*>(&sensors[i]);
-                  if (ear != nullptr && ear->hasHeard(p_args[0], p_args[1]))
+                  SensorSet const& sensors = p_robot.getSensors();
+                  for (std::size_t i = 0; i < sensors.countDevices(); ++i)
                   {
-                      return 1.0;
+                      auto const* ear =
+                          dynamic_cast<Microphone const*>(&sensors[i]);
+                      if (ear != nullptr &&
+                          ear->hasHeard(p_args[0], p_args[1]))
+                      {
+                          return true;
+                      }
                   }
-              }
-              return 0.0;
+                  return false;
+              };
+              bool const any =
+                  std::ranges::any_of(context->team,
+                                      [&heard](Robot const* p_robot)
+                                      { return heard(*p_robot); }) ||
+                  (context->devices != nullptr && heard(*context->devices));
+              return any ? 1.0 : 0.0;
           } });
     vocabulary.queries.push_back(
         { "memory",
@@ -133,7 +152,7 @@ ConditionVocabulary beliefVocabulary(RobotContext const& p_context,
 }
 
 // -----------------------------------------------------------------------------
-Metrics beliefMetrics(RobotContext const& p_context)
+Metrics beliefMetrics(CellContext const& p_context)
 {
     Metrics metrics;
     metrics.set("time", p_context.time.value());

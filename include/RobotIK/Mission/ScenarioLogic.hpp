@@ -125,7 +125,7 @@ public:
     // -------------------------------------------------------------------------
     /// Robot side of a step: command the robot, update what the robot
     /// itself knows (odometry, a control law). Called after each physics
-    /// step, with the context of the first robot (the others are in
+    /// step, once per robot with its own context (its teammates are in
     /// @c p_context.team).
     /// @param p_context Robot API, beliefs and time; no ground truth.
     /// @param p_dt Duration of the step.
@@ -177,9 +177,11 @@ public:
     /// Outcome for scenario logics without behavior tree nor planner. Ignored
     /// otherwise. It is a decision of the robot, so it sees what @ref act
     /// sees.
-    /// @param p_context Robot API, beliefs and time of the first robot.
-    /// @return @ref Status::SUCCESS or @ref Status::FAILURE end the episode;
-    ///   any other value lets it go on.
+    /// Called once per robot: a @ref Status::FAILURE of one robot ends the
+    /// episode, a @ref Status::SUCCESS ends it when every robot answers it.
+    /// @param p_context Robot API, beliefs and time of one robot.
+    /// @return @ref Status::SUCCESS, @ref Status::FAILURE, or any other value
+    ///   to go on.
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual Status
     status(RobotContext const& /*p_context*/) const

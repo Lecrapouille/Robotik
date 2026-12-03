@@ -100,13 +100,42 @@ static double finiteOr(double p_value, double p_fallback)
 /// Robot name, model and joint count.
 static void header(App& p_app)
 {
-    robotik::Robot& robot = p_app.simulation->cell().robot();
-    robotik::Scenario const& scenario = p_app.simulation->scenario();
+    robotik::RoboticCell const& cell = p_app.simulation->cell();
+    if (cell.robots().size() > 1U)
+    {
+        // Several robots: no implicit one, the operator chooses which one
+        // the Joints, Teach Pendant and Cameras panels show.
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0F);
+        if (ImGui::BeginCombo("##robot", p_app.ui.robot.c_str()))
+        {
+            for (robotik::Robot const* other : cell.robots())
+            {
+                bool const chosen = other->getId() == p_app.ui.robot;
+                if (ImGui::Selectable(other->getId().c_str(), chosen) &&
+                    !chosen)
+                {
+                    p_app.ui.robot = other->getId();
+                    p_app.history.clear();
+                    p_app.ui.plotted.assign(
+                        other->getJoints().countJoints(), false);
+                    if (!p_app.ui.plotted.empty())
+                        p_app.ui.plotted.front() = true;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SetItemTooltip("Robot shown by the Joints, Teach Pendant and "
+                              "Cameras panels.");
+        ImGui::SameLine();
+    }
+    robotik::Robot& robot = shownRobot(p_app);
+    robotik::EntityDesc const* entity =
+        robotik::findEntity(p_app.simulation->scenario().cell, robot.getId());
     ImGui::TextUnformatted(robot.getName().c_str());
     ImGui::SameLine();
     ImGui::TextDisabled("%zu joints", robot.getJoints().countJoints());
     ImGui::SetItemTooltip(
-        "%s", robotik::firstRobot(scenario.cell).model_ref.c_str());
+        "%s", entity != nullptr ? entity->model_ref.c_str() : "");
 
     // Who moves the robot: the mission, or the operator.
     bool const rl = p_app.owns_clock;
@@ -168,7 +197,7 @@ static void header(App& p_app)
             // The truth, and what the program says it took when it differs.
             std::string const truth =
                 compages::world::Entity(
-                    p_app.simulation->cell().runtime().getWorld(),
+                    shownRuntime(p_app).getWorld(),
                     p_app.simulation->cell().held(*gripper))
                     .name();
             std::string const& label = gripper->getLabel();
@@ -197,7 +226,7 @@ static void header(App& p_app)
 static void
 positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
 {
-    robotik::Robot& robot = p_app.simulation->cell().robot();
+    robotik::Robot& robot = shownRobot(p_app);
     robotik::JointSet& joints = robot.getJoints();
     double const position = joints.getPosition(p_id);
     bool const commanded = joints.getMode(p_id) == robotik::JointMode::Position;
@@ -276,7 +305,7 @@ positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
 /// Table of every joint: mode, position, velocity and plot toggle.
 static void jointsTable(App& p_app)
 {
-    robotik::Robot& robot = p_app.simulation->cell().robot();
+    robotik::Robot& robot = shownRobot(p_app);
     robotik::JointSet& joints = robot.getJoints();
     if (p_app.ui.plotted.size() != joints.countJoints())
     {
@@ -533,7 +562,7 @@ void plotsView(App& p_app)
         return;
     }
     robotik::JointSet const& joints =
-        p_app.simulation->cell().robot().getJoints();
+        shownRobot(p_app).getJoints();
     JointHistory const& history = p_app.history;
     if (p_app.ui.plotted.size() != joints.countJoints())
     {

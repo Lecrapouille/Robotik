@@ -130,6 +130,12 @@ TEST(AssetResolver, RepositoryPacksHaveTheirModels)
                 std::filesystem::is_regular_file(robotik::findModel(pack, key)))
                 << pack.id << "." << key;
         }
+        for (auto const& [key, file] : pack.robots)
+        {
+            EXPECT_TRUE(
+                std::filesystem::is_regular_file(robotik::findRobot(pack, key)))
+                << pack.id << "." << key;
+        }
     }
     EXPECT_TRUE(testAssets().getErrors().empty())
         << (testAssets().getErrors().empty()

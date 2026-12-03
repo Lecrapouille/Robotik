@@ -1,3 +1,7 @@
+# A pack is a folder of 3D models that several plugins share. This file
+# gives the name of the pack, its version and the license of its files.
+# A world names a model as <pack id>.<model name>, for example robotik.robots.t12.t12.
+# `models:` gives each model name with its file (URDF: the parts and joints).
 id: robotik.robots.t12
 version: 1.0.0
 license: Apache-2.0

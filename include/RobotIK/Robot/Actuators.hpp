@@ -88,8 +88,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The name of the actuator, also the name of its resource: a
-    ///   skill reserves it with this name.
+    /// @return The name of the actuator on its robot. Its resource is
+    ///   @c <robot>.<name> (@ref DeviceSet::getResource).
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& getName() const
     {
@@ -99,7 +99,7 @@ public:
 protected:
 
     // -------------------------------------------------------------------------
-    /// @param p_name Actuator name, unique in the world.
+    /// @param p_name Actuator name, unique on its robot.
     // -------------------------------------------------------------------------
     explicit Actuator(std::string p_name) : m_name(std::move(p_name)) {}
 

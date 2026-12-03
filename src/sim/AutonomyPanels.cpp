@@ -206,19 +206,24 @@ void perceptionPanel(App& p_app)
         return;
     }
     robotik::Simulation& simulation = *p_app.simulation;
-    robotik::Camera const* camera = simulation.cell().camera();
+    robotik::Camera const* camera = simulation.mission().getDetectionCamera();
     if (camera == nullptr)
     {
-        emptyState("The robot has no camera: nothing to detect.");
+        emptyState(robotCameras(p_app).empty()
+                       ? "The robot has no camera: nothing to detect."
+                       : "No camera frame yet: press Play or Step.");
         ImGui::End();
         return;
     }
+    robotik::ResourceManager const& resources =
+        std::as_const(simulation.cell()).getResources();
+    robotik::ResourceId const resource = cameraResource(p_app, *camera);
     ImGui::TextDisabled(
         "Detections of %s, frame #%llu",
-        camera->getName().c_str(),
+        resource == robotik::NO_RESOURCE ? camera->getName().c_str()
+                                         : resources.getName(resource).c_str(),
         static_cast<unsigned long long>(camera->getFrame().sequence));
-    if (!simulation.cell().robot().getResources().isAvailable(
-            camera->getName()))
+    if (!resources.isAvailable(resource))
     {
         ImGui::SameLine();
         badge("CAMERA FAULT", RED);

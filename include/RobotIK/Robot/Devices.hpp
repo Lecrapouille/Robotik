@@ -9,14 +9,14 @@
 /// Owns the sensors or the devices that act on one robot.
 ///
 /// Each device is a named resource; see doc/reference/glossary.md. A skill
-/// reserves a camera by that name. A fault on the same resource makes the
+/// reserves the camera through it. A fault on the same resource makes the
 /// camera unavailable.
 ///
 /// @par Contract
-/// - Promises: each device is a resource of the same name; a failed resource
-///   stops its device at the next step.
-/// - Expects: device names are unique in the world (several robots share one
-///   resource manager).
+/// - Promises: each device is a resource named @c <robot id>.<device name>
+///   (@ref resourceName), so two robots may both have a @c camera; a
+///   failed resource stops its device at the next step.
+/// - Expects: device names are unique on one robot.
 /// - Errors: a duplicated name throws @c std::invalid_argument.
 #pragma once
 
@@ -35,6 +35,13 @@ namespace robotik
 class Robot;
 class RobotRuntime;
 
+// ----------------------------------------------------------------------------
+/// @return The id of @p_robot (@ref Robot::getId): the first part of the
+///   resource names of its devices. Defined with @ref Robot, which this
+///   header cannot include.
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::string const& robotIdOf(Robot const& p_robot);
+
 // ****************************************************************************
 /// The devices of a robot: find, read, command; only the runtime adds one.
 ///
@@ -43,9 +50,12 @@ class RobotRuntime;
 /// calls it (@ref RobotRuntime::addSensor, @ref RobotRuntime::addActuator),
 /// a skill gets the set from @ref Robot and only finds and uses.
 ///
-/// Each device is a resource of the same name (see
-/// doc/reference/glossary.md: "Resource"): a skill that needs the camera
-/// reserves @c wrist_camera, and a fault on @c wrist_camera stops it.
+/// Each device is a resource (see doc/reference/glossary.md: "Resource")
+/// named after its robot: the camera @c wrist_camera of the robot @c left is
+/// the resource @c left.wrist_camera. A skill that needs the camera reserves
+/// @ref getResource, and a fault on @c left.wrist_camera stops it. A
+/// scenario may write the short name @c wrist_camera when one robot only
+/// has it (@ref ResourceManager::find).
 ///
 /// Skills can read this list, but only the robot runtime can add devices. A @c
 /// friend declaration grants that one operation without introducing another
@@ -54,7 +64,7 @@ class RobotRuntime;
 /// @code
 /// auto& camera = runtime.addSensor<robotik::Camera>("wrist_camera", config);
 /// auto* gripper = robot.getActuators().findFirst<robotik::VacuumGripper>();
-/// auto const* imu = robot.getSensors().find<robotik::Imu>("imu");
+/// auto const* imu = robot.findSensor<robotik::Imu>("imu");
 /// @endcode
 ///
 /// @tparam Base @ref Sensor or @ref Actuator.
@@ -195,6 +205,31 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    /// Gives the resource of a device of this set: a skill reserves it to
+    /// use the device alone.
+    /// @code
+    /// if (auto const* group = actuators.findFirst<robotik::JointGroup>())
+    ///     arm.push_back({ actuators.getResource(*group) });
+    /// @endcode
+    /// @param p_device A device of this set.
+    /// @return Its resource.
+    /// @throws std::logic_error when @p_device is not in this set (a device
+    ///   of another robot: a mistake in the code).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] ResourceId getResource(Base const& p_device) const
+    {
+        for (std::size_t i = 0; i < m_devices.size(); ++i)
+        {
+            if (m_devices[i].get() == &p_device)
+            {
+                return m_ids[i];
+            }
+        }
+        throw std::logic_error("Device '" + p_device.getName() +
+                               "' is not a device of this robot");
+    }
+
+    // -------------------------------------------------------------------------
     /// @return The number of devices: the indexes go from 0 to this number
     ///   minus one.
     // -------------------------------------------------------------------------
@@ -222,16 +257,25 @@ private:
             throw std::invalid_argument("Duplicated device '" +
                                         device->getName() + "'");
         }
-        // The resource exists before bind: an actuator guards its joints
-        // with it.
-        ResourceId const resource = m_resources.add(device->getName());
-        if constexpr (requires { device->bind(m_robot); })
-        {
-            device->bind(m_robot);
-        }
+        // The device is in the set before bind: an actuator guards its
+        // joints with its resource (getResource).
         T& added = *device;
-        m_ids.push_back(resource);
+        m_ids.push_back(m_resources.add(
+            resourceName(robotIdOf(m_robot), device->getName())));
         m_devices.push_back(std::move(device));
+        if constexpr (requires { added.bind(m_robot); })
+        {
+            try
+            {
+                added.bind(m_robot);
+            }
+            catch (...)
+            {
+                m_devices.pop_back();
+                m_ids.pop_back();
+                throw;
+            }
+        }
         return added;
     }
 

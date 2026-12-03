@@ -34,8 +34,8 @@ static_assert(
     std::is_const_v<std::remove_reference_t<
         decltype(std::declval<robotik::RoboticCell const&>().robot())>>);
 static_assert(
-    std::is_const_v<std::remove_pointer_t<
-        decltype(std::declval<robotik::RoboticCell const&>().camera())>>);
+    std::is_const_v<std::remove_reference_t<
+        decltype(std::declval<robotik::RoboticCell const&>().getDevices())>>);
 static_assert(
     std::is_const_v<std::remove_reference_t<
         decltype(std::declval<robotik::RoboticCell const&>().runtime())>>);

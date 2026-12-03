@@ -6,24 +6,9 @@ world:
   id: pick_place_cell
 
   entities:
+    # The arm, its home and its wrist camera (data/packs/robotik.robots).
     - id: robot
-      type: robot
-      model: robotik.robots.robot_6axis
-      # The tool points down.
-      home: { joint1: 0.0, joint2: 0.3, joint3: 1.3, joint4: 0.0, joint5: 1.54, joint6: 0.0 }
-      sensors:
-        wrist_camera:
-          type: camera            # camera | rgbd
-          parent: link6
-          # Optical frame (z forward, x right, y down) in the parent link frame.
-          position: [0.05, 0.0, 0.0]
-          rpy: [0.0, 0.0, 0.0]
-          fov: 70                 # vertical, degrees
-          resolution: [320, 240]
-          frequency: 15           # Hz
-          noise: 0.01             # gaussian, fraction of the color range
-      actuators:
-        arm: { type: joint_group }   # no joints listed: every joint
+      use: robotik.robots.arm_6axis_camera
 
     # The mounted tool brings its actuator. The others wait in storage; the
     # simulator can swap them.

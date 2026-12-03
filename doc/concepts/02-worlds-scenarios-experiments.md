@@ -51,6 +51,7 @@ The name of a file says its role: `<name>.<role>.yaml`. You see what a file is w
 | Double extension | Role | Example |
 |------------------|------|---------|
 | `.world.yaml` | world | `worlds/arm.world.yaml` |
+| `.robot.yaml` | a robot ready for a world: model, home, devices ([Reuse a robot](../reference/world-file.md#-reuse-a-robot-the-robot-file)) | `worlds/microduck.robot.yaml` |
 | `.scenario.yaml` | scenario | `scenarios/wave.scenario.yaml` |
 | `.rl.yaml` | scenario driven by a learned policy (reinforcement learning) | `scenarios/pick_and_place.rl.yaml` |
 | `.bt.yaml` | behavior tree | `scenarios/skills.bt.yaml` |

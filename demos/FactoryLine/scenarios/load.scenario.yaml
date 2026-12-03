@@ -1,0 +1,14 @@
+# The loading station: 2 seconds a part. Alone, it works without end; in the
+# factory, it takes a part when the job has one and the belt has room.
+scenario:
+  id: load
+  description: Loading station. An arm takes a part on its left and puts it on its right.
+  world: worlds/station.world.yaml
+  seed: 1
+  timeout: 12
+  parameters:
+    work: 2.0      # s, time on one part
+    swing: 0.8     # rad, the base turns this far to each side
+  assertions:
+    - (>= factory.parts_out 4)
+    - { condition: (== (collision_count arm) 0), phase: always }

@@ -24,7 +24,7 @@ PlanarBase::PlanarBase(std::string p_name) : Actuator(std::move(p_name)) {}
 void PlanarBase::bind(robotik::Robot& p_robot)
 {
     m_resources = &p_robot.getResources();
-    m_resource = m_resources->require(getName()).id;
+    m_resource = p_robot.getActuators().getResource(*this);
 }
 
 // -----------------------------------------------------------------------------

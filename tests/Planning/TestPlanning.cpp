@@ -63,7 +63,7 @@ static std::vector<robotik::PlanningEntity> world()
 static robotik::PlanningDomain complete()
 {
     robotik::PlanningDomain domain;
-    auto unknown = [](robotik::RobotContext const&, robotik::Args) noexcept
+    auto unknown = [](robotik::CellContext const&, robotik::Args) noexcept
     { return robotik::Truth::Unknown; };
     domain.observe("at", unknown);
     domain.observe("holding", unknown);
@@ -248,7 +248,7 @@ TEST(Planning, ExecutorListsEveryProblemOfTheSetup)
     bt::NodeFactory factory;
     robotik::PlanningDomain domain = complete();
     domain.observe("hold",
-                   [](robotik::RobotContext const&, robotik::Args) noexcept
+                   [](robotik::CellContext const&, robotik::Args) noexcept
                    { return robotik::Truth::True; });
     domain.bind("place", { "Place({2})" });
     robotik::PlanningDomain partial = domain;

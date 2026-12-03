@@ -64,10 +64,10 @@ normalize(std::span<ResourceRequirement const> p_requirements)
 {
     std::vector<ResourceRequirement> merged(p_requirements.begin(),
                                             p_requirements.end());
-    std::ranges::sort(merged,
-                      [](ResourceRequirement const& p_a,
-                         ResourceRequirement const& p_b)
-                      { return p_a.id < p_b.id; });
+    std::ranges::sort(
+        merged,
+        [](ResourceRequirement const& p_a, ResourceRequirement const& p_b)
+        { return p_a.id < p_b.id; });
     std::size_t kept = 0U;
     for (std::size_t i = 0U; i < merged.size(); ++i)
     {
@@ -88,9 +88,12 @@ normalize(std::span<ResourceRequirement const> p_requirements)
 // -----------------------------------------------------------------------------
 ResourceId ResourceManager::add(std::string p_name)
 {
-    if (ResourceId const existing = find(p_name); existing != NO_RESOURCE)
+    // The full name only: a short name would find the device of another
+    // robot.
+    auto const known = std::ranges::find(m_names, p_name);
+    if (known != m_names.end())
     {
-        return existing;
+        return static_cast<ResourceId>(known - m_names.begin());
     }
     if (m_names.size() >= NO_RESOURCE)
     {
@@ -113,7 +116,26 @@ ResourceId ResourceManager::find(std::string_view p_name) const
             return static_cast<ResourceId>(i);
         }
     }
-    return NO_RESOURCE;
+    if (p_name.empty() || p_name.find('.') != std::string_view::npos)
+    {
+        return NO_RESOURCE;
+    }
+    // A short name: the device of the only robot that has one.
+    ResourceId found = NO_RESOURCE;
+    for (std::size_t i = 0; i < m_names.size(); ++i)
+    {
+        std::string_view const name = m_names[i];
+        if (name.size() > p_name.size() && name.ends_with(p_name) &&
+            name[name.size() - p_name.size() - 1U] == '.')
+        {
+            if (found != NO_RESOURCE)
+            {
+                return NO_RESOURCE;
+            }
+            found = static_cast<ResourceId>(i);
+        }
+    }
+    return found;
 }
 
 // -----------------------------------------------------------------------------
@@ -123,8 +145,16 @@ ResourceRequirement ResourceManager::require(std::string_view p_name,
     ResourceId const id = find(p_name);
     if (id == NO_RESOURCE)
     {
-        throw std::invalid_argument("Unknown resource '" + std::string(p_name) +
-                                    "'");
+        std::string message = "Unknown resource '" + std::string(p_name) + "'";
+        std::string const suffix = "." + std::string(p_name);
+        for (std::string const& name : m_names)
+        {
+            if (name.ends_with(suffix))
+            {
+                message += "; give the robot: " + name;
+            }
+        }
+        throw std::invalid_argument(message);
     }
     return { id, p_access };
 }
@@ -223,12 +253,13 @@ ResourceManager::acquire(std::span<ResourceRequirement const> p_requirements,
 }
 
 // -----------------------------------------------------------------------------
-void ResourceManager::refuseWrite(ResourceId p_id, std::string_view p_what) const
+void ResourceManager::refuseWrite(ResourceId p_id,
+                                  std::string_view p_what) const
 {
     OwnerId const owner = m_owners[p_id];
-    std::string const holder = owner == ANONYMOUS
-                                   ? std::string("a lease outside the scheduler")
-                                   : "skill #" + std::to_string(owner);
+    std::string const holder =
+        owner == ANONYMOUS ? std::string("a lease outside the scheduler")
+                           : "skill #" + std::to_string(owner);
     std::string const writer = m_writer == ANONYMOUS
                                    ? std::string("a command outside the skills")
                                    : "skill #" + std::to_string(m_writer);

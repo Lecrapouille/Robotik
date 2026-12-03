@@ -9,7 +9,7 @@
 #include "RobotIK/Autonomy/Perception/WorldModel.hpp"
 #include "RobotIK/Autonomy/Planning/PlanGraph.hpp"
 
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/CellContext.hpp"
 #include "RobotIK/Autonomy/SkillScheduler.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 #include "RobotIK/Robot/Robot.hpp"
@@ -413,7 +413,7 @@ TreeClock PlanExecutor::treeClock() const
 }
 
 // ----------------------------------------------------------------------------
-Status PlanExecutor::tick(RobotContext const& p_context)
+Status PlanExecutor::tick(CellContext const& p_context)
 {
     m_context = &p_context;
     m_now = p_context.time;
@@ -507,7 +507,7 @@ bt::Tree const* PlanExecutor::tree() const
 }
 
 // ----------------------------------------------------------------------------
-void PlanExecutor::plan(RobotContext const& p_context, std::string p_cause)
+void PlanExecutor::plan(CellContext const& p_context, std::string p_cause)
 {
     PlanningRecord record;
     record.time = p_context.time;
@@ -787,7 +787,7 @@ std::vector<Literal> PlanExecutor::effects(std::size_t p_step,
 
 // ----------------------------------------------------------------------------
 bt::Status PlanExecutor::check(std::size_t p_step,
-                               RobotContext const& p_context)
+                               CellContext const& p_context)
 {
     if (p_step >= m_plan.size())
     {
@@ -824,7 +824,7 @@ bt::Status PlanExecutor::check(std::size_t p_step,
 }
 
 // ----------------------------------------------------------------------------
-bt::Status PlanExecutor::skip(std::size_t p_step, RobotContext const& p_context)
+bt::Status PlanExecutor::skip(std::size_t p_step, CellContext const& p_context)
 {
     bool partial = true;
     std::vector<Literal> const expected = effects(p_step, partial);
@@ -984,7 +984,7 @@ std::vector<StepOrder> PlanExecutor::partialOrder() const
 
 // ----------------------------------------------------------------------------
 bool PlanExecutor::seenSince(Atom const& p_atom,
-                             RobotContext const& p_context,
+                             CellContext const& p_context,
                              Seconds p_since) const
 {
     if (evaluate(p_atom, p_context) == Truth::Unknown)
@@ -1006,7 +1006,7 @@ bool PlanExecutor::seenSince(Atom const& p_atom,
 
 // ----------------------------------------------------------------------------
 Truth PlanExecutor::evaluate(Atom const& p_atom,
-                             RobotContext const& p_context) const
+                             CellContext const& p_context) const
 {
     if (Observer const* observer = m_domain.observer(p_atom.predicate))
     {
@@ -1036,7 +1036,7 @@ Truth PlanExecutor::evaluate(Atom const& p_atom,
 }
 
 // ----------------------------------------------------------------------------
-std::string PlanExecutor::goalReached(RobotContext const& p_context) const
+std::string PlanExecutor::goalReached(CellContext const& p_context) const
 {
     for (Literal const& goal : m_spec.goal)
     {
@@ -1050,7 +1050,7 @@ std::string PlanExecutor::goalReached(RobotContext const& p_context) const
 }
 
 // ----------------------------------------------------------------------------
-std::string PlanExecutor::stepFailure(RobotContext const& p_context) const
+std::string PlanExecutor::stepFailure(CellContext const& p_context) const
 {
     std::size_t const failed = failingStep();
     if (failed >= m_plan.size())
@@ -1083,7 +1083,7 @@ std::string PlanExecutor::stepFailure(RobotContext const& p_context) const
         if (ResourceId const blocker = m_skills.blocker(id);
             blocker != NO_RESOURCE)
         {
-            text += ": " + p_context.robot.getResources().getName(blocker);
+            text += ": " + m_skills.getResources().getName(blocker);
         }
         return text + ")";
     }
@@ -1098,7 +1098,7 @@ void PlanExecutor::fail(std::string p_why)
 }
 
 // ----------------------------------------------------------------------------
-void PlanExecutor::retry(RobotContext const& p_context, std::string p_cause)
+void PlanExecutor::retry(CellContext const& p_context, std::string p_cause)
 {
     if (m_replans >= m_spec.max_replans)
     {
@@ -1130,7 +1130,7 @@ PlanExecutor::ids(std::vector<std::string> const& p_names) const
 
 // ----------------------------------------------------------------------------
 std::vector<ObservedAtom>
-PlanExecutor::observe(RobotContext const& p_context) const
+PlanExecutor::observe(CellContext const& p_context) const
 {
     std::vector<ObservedAtom> result;
     for (auto const& [name, observer] : m_domain.observers())
@@ -1183,7 +1183,7 @@ PlanExecutor::observe(RobotContext const& p_context) const
 }
 
 // ----------------------------------------------------------------------------
-std::string PlanExecutor::problem(RobotContext const& p_context) const
+std::string PlanExecutor::problem(CellContext const& p_context) const
 {
     return problemOf(observe(p_context));
 }
@@ -1254,7 +1254,7 @@ bool PlanExecutor::acting(std::size_t p_action) const
 
 // ----------------------------------------------------------------------------
 bt::Status PlanExecutor::condition(std::size_t p_condition,
-                                   RobotContext const& p_context)
+                                   CellContext const& p_context)
 {
     BackchainCondition const& condition = m_backchain.conditions[p_condition];
     // An action checks its start conditions when it starts. Its expected result
@@ -1284,7 +1284,7 @@ bt::Status PlanExecutor::condition(std::size_t p_condition,
 }
 
 // ----------------------------------------------------------------------------
-bool PlanExecutor::grow(RobotContext const& p_context)
+bool PlanExecutor::grow(CellContext const& p_context)
 {
     /// Most actions put under one condition: the ones that need the fewest
     /// changes first.
@@ -1369,7 +1369,7 @@ bool PlanExecutor::grow(RobotContext const& p_context)
 }
 
 // ----------------------------------------------------------------------------
-void PlanExecutor::compileBackchain(RobotContext const& p_context,
+void PlanExecutor::compileBackchain(CellContext const& p_context,
                                     std::string p_cause)
 {
     // The steps are the actions of the tree; the ones done stay done.

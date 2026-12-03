@@ -90,7 +90,7 @@ See [Tools and frames](03-tools-and-frames.md) for the tool centre point (TCP).
 The player and `toJoint` accept cartesian poses in the selected robot's base frame.
 Their input must have `frame == robot.getId()`.
 `Mission::requireTrajectory(name, robot_id)` returns a copy with its poses transformed into that base frame.
-Without `robot_id`, it selects the first robot.
+Without `robot_id`, it selects the robot of a cell that has one; with several robots, name it.
 A joint trajectory needs no frame transformation.
 
 For this transformation, the mission uses the reference entity's described pose and the robot's estimated base pose.

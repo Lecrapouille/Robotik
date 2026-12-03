@@ -33,11 +33,8 @@ protected:
     robotik::WorldModel beliefs;
     reception::Visit visit{ "track_7", "A" };
     reception::EscortSkill::Settings settings;
-    robotik::RobotContext context{ platform.robot(),
-                                   beliefs,
-                                   0.0_s,
-                                   0.1_s,
-                                   {} };
+    robotik::RobotContext context{ { beliefs, 0.0_s, 0.1_s },
+                                   platform.robot() };
 
     // -----------------------------------------------------------------------------
     void SetUp() override

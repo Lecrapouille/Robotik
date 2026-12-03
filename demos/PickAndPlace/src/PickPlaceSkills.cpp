@@ -85,7 +85,7 @@ tcpHeightOverOpenBox(ecs::Shape const& p_box,
 VacuumGripper* findGripper(Robot& p_robot, std::string const& p_name)
 {
     return p_name.empty() ? p_robot.getActuators().findFirst<VacuumGripper>()
-                          : p_robot.getActuators().find<VacuumGripper>(p_name);
+                          : p_robot.findActuator<VacuumGripper>(p_name);
 }
 
 // -----------------------------------------------------------------------------
@@ -93,7 +93,7 @@ VacuumGripper const* findGripper(Robot const& p_robot,
                                  std::string const& p_name)
 {
     return p_name.empty() ? p_robot.getActuators().findFirst<VacuumGripper>()
-                          : p_robot.getActuators().find<VacuumGripper>(p_name);
+                          : p_robot.findActuator<VacuumGripper>(p_name);
 }
 
 // -----------------------------------------------------------------------------

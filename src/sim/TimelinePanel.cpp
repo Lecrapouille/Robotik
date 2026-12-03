@@ -248,7 +248,7 @@ static std::string phaseSentence(robotik::Simulation const& p_simulation,
 {
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
-        p_simulation.cell().robot().getResources();
+        p_simulation.cell().getResources();
     robotik::SkillRun const& run = skills.trace()[p_index];
     std::string text = skills.name(run.skill);
     text += " · ";
@@ -291,7 +291,7 @@ static std::string momentSentence(robotik::Simulation const& p_simulation,
 {
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
-        p_simulation.cell().robot().getResources();
+        p_simulation.cell().getResources();
     std::string running;
     std::string waiting;
     double const eps = 1e-6;
@@ -365,7 +365,7 @@ static std::vector<Row> rowsOf(App const& p_app)
 {
     robotik::Mission const& mission = p_app.simulation->mission();
     robotik::SkillScheduler const& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().robot().getResources();
+    robotik::ResourceManager const& resources = mission.cell().getResources();
     TimelineView const& view = p_app.ui.timeline;
     std::vector<Row> rows;
     std::vector<TreeFailure> const& failures =
@@ -742,7 +742,7 @@ void sampleTimeline(App& p_app)
 
     // Resource faults: the manager knows only the present.
     robotik::ResourceManager const& resources =
-        simulation.cell().robot().getResources();
+        simulation.cell().getResources();
     for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
     {
         auto open = std::ranges::find_if(
@@ -887,7 +887,7 @@ void timelineView(App& p_app)
     robotik::Simulation const& simulation = *p_app.simulation;
     robotik::Mission const& mission = simulation.mission();
     robotik::SkillScheduler const& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().robot().getResources();
+    robotik::ResourceManager const& resources = mission.cell().getResources();
     std::span<robotik::SkillRun const> const trace = skills.trace();
     TimelineView& view = p_app.ui.timeline;
     TimelineMemory& memory = p_app.ui.timeline_memory;

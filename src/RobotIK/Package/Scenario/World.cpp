@@ -9,6 +9,7 @@
 
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
 #include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Package/Scenario/FileRole.hpp"
 #include "RobotIK/Package/Scenario/PackagePath.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 
@@ -430,6 +431,15 @@ static std::pair<std::string, std::string> splitFrame(std::string const& p_text)
 }
 
 // -----------------------------------------------------------------------------
+/// True when a model reference is a file name, not a model id.
+static bool isModelFile(std::string const& p_model)
+{
+    return p_model.find('/') != std::string::npos ||
+           p_model.ends_with(".urdf") || p_model.ends_with(".glb") ||
+           p_model.ends_with(".gltf");
+}
+
+// -----------------------------------------------------------------------------
 /// Reads the fields of one entity; errors name the entity.
 static Result<void> readEntity(EntityDesc& p_spec,
                                std::string const& p_where,
@@ -463,11 +473,7 @@ static Result<void> readEntity(EntityDesc& p_spec,
     if (!spec.model_ref.empty())
     {
         // A file name (not a model id) stays in the package.
-        bool const file = spec.model_ref.find('/') != std::string::npos ||
-                          spec.model_ref.ends_with(".urdf") ||
-                          spec.model_ref.ends_with(".glb") ||
-                          spec.model_ref.ends_with(".gltf");
-        if (file)
+        if (isModelFile(spec.model_ref))
         {
             ROBOTIK_TRY_ASSIGN(spec.model,
                                packageFile(p_directory, spec.model_ref));
@@ -590,6 +596,198 @@ static Result<void> readEntity(EntityDesc& p_spec,
 }
 
 // -----------------------------------------------------------------------------
+/// The entry @p_key of a map, kept even when its value is null (a null value
+/// removes a field of a robot file); null when the map has no such key.
+static std::pair<std::string, ConfigNode> const*
+entryOf(ConfigNode const& p_map, std::string_view p_key)
+{
+    auto const found = std::ranges::find(
+        p_map.entries(), p_key, &std::pair<std::string, ConfigNode>::first);
+    return found == p_map.entries().end() ? nullptr : &*found;
+}
+
+// -----------------------------------------------------------------------------
+/// @p_over written over @p_base: two maps merge key by key, a null value
+/// removes the key, anything else (a value, a list) replaces.
+static ConfigNode overlay(ConfigNode const& p_base, ConfigNode const& p_over)
+{
+    if (!p_base.isMap() || !p_over.isMap())
+    {
+        return p_over;
+    }
+    ConfigNode result;
+    for (auto const& [key, value] : p_base.entries())
+    {
+        auto const* over = entryOf(p_over, key);
+        if (over == nullptr)
+        {
+            result.put(key, value);
+        }
+        else if (!over->second.isNull())
+        {
+            result.put(key, overlay(value, over->second));
+        }
+    }
+    for (auto const& [key, value] : p_over.entries())
+    {
+        if (entryOf(p_base, key) == nullptr && !value.isNull())
+        {
+            result.put(key, value);
+        }
+    }
+    return result;
+}
+
+// -----------------------------------------------------------------------------
+/// @p_node without the key @p_key.
+static ConfigNode without(ConfigNode const& p_node, std::string_view p_key)
+{
+    ConfigNode result;
+    for (auto const& [key, value] : p_node.entries())
+    {
+        if (key != p_key)
+        {
+            result.put(key, value);
+        }
+    }
+    return result;
+}
+
+// -----------------------------------------------------------------------------
+/// The robot @p_name of the robot file @p_file, with what its @c use: chain
+/// gives: a robot of the same file (a name) or of a pack (an id). An empty
+/// @p_name takes the only robot of the file. @p_chain holds the robots
+/// being read, to refuse a loop.
+static Result<ConfigNode> expandRobot(std::filesystem::path const& p_file,
+                                      std::string p_name,
+                                      bool p_in_pack,
+                                      AssetResolver const& p_assets,
+                                      std::vector<std::string>& p_chain)
+{
+    std::string const file_name = p_file.filename().string();
+    ConfigNode loaded;
+    ROBOTIK_TRY_ASSIGN(loaded, within(file_name, ConfigNode::load(p_file)));
+    ConfigNode const& robots = loaded.at("robots");
+    if (!robots.isMap())
+    {
+        return fail(file_name, "no 'robots:' section");
+    }
+    if (p_name.empty())
+    {
+        if (robots.entries().size() != 1U)
+        {
+            return fail(file_name,
+                        "the file holds several robots: name one by its id "
+                        "in a pack");
+        }
+        p_name = robots.entries().front().first;
+    }
+    std::string const where = file_name + ", robot '" + p_name + "'";
+    ConfigNode const& robot = robots.at(p_name);
+    if (!robot.isMap())
+    {
+        return fail(file_name, "no robot '" + p_name + "'");
+    }
+    std::string const key = p_file.string() + "#" + p_name;
+    if (std::ranges::find(p_chain, key) != p_chain.end())
+    {
+        return fail(where, "its 'use:' comes back to itself");
+    }
+    ROBOTIK_TRY(robot.checkKeys(
+        { "use", "model", "home", "sensors", "actuators" }, where));
+    std::string const use = robot.text("use");
+    std::string const model = robot.text("model");
+    if (use.empty() == model.empty())
+    {
+        return fail(where, "give either a model or a robot to 'use:'");
+    }
+    if (use.empty())
+    {
+        // A file name would be read from the package of the world, not
+        // from the pack of the robot file.
+        if (p_in_pack && isModelFile(model))
+        {
+            return fail(where,
+                        "a robot file of a pack names its model by id "
+                        "(<pack>.<model>), not by a file name");
+        }
+        return robot;
+    }
+    p_chain.push_back(key);
+    ConfigNode base;
+    if (use.find('.') == std::string::npos)
+    {
+        ROBOTIK_TRY_ASSIGN(
+            base, expandRobot(p_file, use, p_in_pack, p_assets, p_chain));
+    }
+    else
+    {
+        std::filesystem::path file;
+        ROBOTIK_TRY_ASSIGN(file, within(where, p_assets.resolveRobot(use)));
+        ROBOTIK_TRY_ASSIGN(base,
+                           expandRobot(file,
+                                       use.substr(use.rfind('.') + 1U),
+                                       true,
+                                       p_assets,
+                                       p_chain));
+    }
+    p_chain.pop_back();
+    return overlay(base, without(robot, "use"));
+}
+
+// -----------------------------------------------------------------------------
+/// The entity @p_node laid over the robot it names with @c use: (a robot
+/// id of a pack, or the path of a robot file of the package that holds one
+/// robot); @p_node itself when it names none.
+static Result<ConfigNode>
+withRobotFile(std::string const& p_where,
+              ConfigNode const& p_node,
+              std::filesystem::path const& p_directory,
+              AssetResolver const& p_assets)
+{
+    std::string const reference = p_node.text("use");
+    if (reference.empty())
+    {
+        return p_node;
+    }
+    if (p_node.has("model"))
+    {
+        return fail(p_where, "the model comes from the robot of 'use:'");
+    }
+    std::string const type = p_node.text("type");
+    if (!type.empty() && type != "robot")
+    {
+        return fail(p_where, "'use:' names a robot: the type is robot");
+    }
+    bool const path = reference.find('/') != std::string::npos ||
+                      fileRole(reference) == FileRole::Robot;
+    std::filesystem::path file;
+    std::string name;
+    if (path)
+    {
+        ROBOTIK_TRY_ASSIGN(
+            file, within(p_where, packageFile(p_directory, reference)));
+    }
+    else
+    {
+        ROBOTIK_TRY_ASSIGN(file,
+                           within(p_where, p_assets.resolveRobot(reference)));
+        name = reference.substr(reference.rfind('.') + 1U);
+    }
+    std::vector<std::string> chain;
+    ConfigNode robot;
+    ROBOTIK_TRY_ASSIGN(
+        robot,
+        within(p_where, expandRobot(file, name, !path, p_assets, chain)));
+    ConfigNode merged = overlay(robot, without(p_node, "use"));
+    if (type.empty())
+    {
+        merged.put("type", ConfigNode("robot"));
+    }
+    return merged;
+}
+
+// -----------------------------------------------------------------------------
 /// Reads one entity, including its model, shape and devices.
 static Result<EntityDesc> entity(std::string const& p_world,
                                  ConfigNode const& p_node,
@@ -603,8 +801,11 @@ static Result<EntityDesc> entity(std::string const& p_world,
         return fail(p_world, "every entity needs an id without '.'");
     }
     std::string const where = p_world + ", entity '" + spec.id + "'";
+    ConfigNode node;
+    ROBOTIK_TRY_ASSIGN(node,
+                       withRobotFile(where, p_node, p_directory, p_assets));
     ROBOTIK_TRY(
-        within(where, readEntity(spec, where, p_node, p_directory, p_assets)));
+        within(where, readEntity(spec, where, node, p_directory, p_assets)));
 
     // A primitive body without a physics keyword falls freely.
     if (spec.type == EntityDesc::Type::Body &&
@@ -627,7 +828,8 @@ Result<CellDesc> readWorld(ConfigNode const& p_world,
     {
         return fail("world", "an id is required");
     }
-    ROBOTIK_TRY(p_world.checkKeys({ "id", "floor", "entities" }, where));
+    ROBOTIK_TRY(
+        p_world.checkKeys({ "id", "floor", "cell", "entities" }, where));
     ConfigNode const& floor = p_world.at("floor");
     if (floor.isMap())
     {
@@ -639,6 +841,24 @@ Result<CellDesc> readWorld(ConfigNode const& p_world,
     {
         ROBOTIK_TRY_ASSIGN(world.floor,
                            within(where, p_world.flag("floor", false)));
+    }
+    // The devices fixed to the cell: a camera above the table.
+    if (ConfigNode const& cell = p_world.at("cell"); !cell.isNull())
+    {
+        std::string const at = where + ", cell";
+        ROBOTIK_TRY(cell.checkKeys({ "sensors", "actuators" }, at));
+        for (auto const& [name, node] : cell.at("sensors").entries())
+        {
+            SensorDesc spec;
+            ROBOTIK_TRY_ASSIGN(spec, sensor(at, name, node));
+            world.sensors.push_back(std::move(spec));
+        }
+        for (auto const& [name, node] : cell.at("actuators").entries())
+        {
+            ActuatorDesc spec;
+            ROBOTIK_TRY_ASSIGN(spec, actuator(at, name, node));
+            world.actuators.push_back(std::move(spec));
+        }
     }
     if (!p_world.at("entities").isSequence())
     {

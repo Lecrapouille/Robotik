@@ -45,7 +45,7 @@ $(1).INCLUDES += src
 $(1).DEPENDS += robotik-core
 $(1).INSTALL := no
 $(1).STAGE := lib/robotik/plugins/$(2)
-$(1).STAGE_FILES := plugin.yaml worlds scenarios experiments data
+$(1).STAGE_FILES := plugin.yaml worlds scenarios experiments factories data
 ifeq ($$(SHARED_SUPPORTED),)
 $(1).DEFINES += ROBOTIK_PLUGIN_LIBRARY="lib$(1).so"
 endif

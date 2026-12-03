@@ -280,11 +280,26 @@ public:
     // -------------------------------------------------------------------------
     /// What the skills of one robot receive: the robot, the beliefs, the
     /// time, the team.
-    /// @param p_id Robot entity id; empty for the first robot.
+    /// @param p_id Robot entity id; empty for the only robot of the cell.
     /// @return Context of the robot.
     /// @throws std::invalid_argument if there is no such robot.
+    /// @throws std::logic_error for an empty @p p_id in a cell with several
+    ///   robots: there is no implicit robot.
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotContext& requireContext(std::string_view p_id = {});
+
+    // -------------------------------------------------------------------------
+    /// What decides for the whole cell reads: the planner, the conditions of
+    /// the behavior tree, the observers of the planner and the skills of the
+    /// cell (@ref CellSkill). It holds the beliefs (one store for every
+    /// robot), the time, the robots (@c team, read only) and the devices of
+    /// the cell; it names no robot.
+    /// @return The context of the cell, valid as long as the mission.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] CellContext const& getCellContext() const
+    {
+        return m_cell_context;
+    }
 
     // -------------------------------------------------------------------------
     /// @return Factory the behavior tree is built from. Skills registered
@@ -388,6 +403,14 @@ public:
         return m_perception;
     }
 
+    /// @return The camera whose frame gave the last detections of
+    ///   @ref perception (a robot's or the cell's), or null before the
+    ///   first frame: an interface draws the boxes on that picture only.
+    [[nodiscard]] Camera const* getDetectionCamera() const
+    {
+        return m_detection_camera;
+    }
+
 
 
 
@@ -446,7 +469,7 @@ public:
     /// stay unchanged. Pass the result to @ref TrajectoryPlayer or @ref
     /// toJoint, or read its positions with @ref toPoses.
     /// @param p_name Key under @c trajectories: in the scenario.
-    /// @param p_robot Robot id; empty for the first robot.
+    /// @param p_robot Robot id; empty for the only robot of the cell.
     /// @return The trajectory.
     /// @throws std::invalid_argument for an unknown trajectory, robot or
     ///   frame.
@@ -512,6 +535,9 @@ private:
     void addSkills();
     /// Builds the behavior tree of the scenario, if it has one.
     void loadTree();
+    /// Gives the time of the tick to the cell context and to each robot
+    /// context.
+    void setTime(Seconds p_time, Seconds p_dt);
     /// @ref beliefFrame from the true base: turns the truth into beliefs
     /// (perception fidelity @c truth and @c noisy_truth).
     [[nodiscard]] Pose trueBeliefFrame() const;
@@ -529,10 +555,14 @@ private:
     ScenarioLogic* m_logic = nullptr;
     /// Rendering hooks, or null.
     SceneView* m_view = nullptr;
-    /// @ref RobotContext::team — every robot when there are several.
+    /// @ref CellContext::team: every robot of the cell.
     std::vector<Robot const*> m_team;
     /// Beliefs shared by the robots.
     WorldModel m_world_model;
+    /// What the planner, the tree conditions and the cell skills read.
+    CellContext m_cell_context{ m_world_model };
+    /// Camera of the last frame given to the perception, or null.
+    Camera const* m_detection_camera = nullptr;
     /// Detectors run on every camera frame.
     PerceptionPipeline m_perception;
     /// Scheduler of every skill.

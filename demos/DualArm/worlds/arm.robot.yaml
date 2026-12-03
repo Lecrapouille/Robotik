@@ -1,0 +1,26 @@
+# One arm of the DualArm cells. Each world places this arm twice, as "left"
+# and "right": only the place (`pose:`) and, in the tray cell, the start
+# position change.
+#
+# The two arms have devices with the same names ("wrist_camera", "arm"):
+# each device belongs to its robot. A scenario names it with the id of the
+# robot first: "left.wrist_camera", "right.arm".
+#
+# A world takes it with `use: worlds/arm.robot.yaml`. `make` copies this
+# file with the worlds.
+#
+# Units: metres for lengths, radians for angles (3.14 = half a turn).
+# Axes: z points up.
+robots:
+  arm:
+    # The six-axis arm of the shared pack with its wrist camera: its 3D
+    # model, its start position (the tool points down), the camera and the
+    # motors (data/packs/robotik.robots).
+    use: robotik.robots.arm_6axis_camera
+    sensors:
+      # A clean picture: no random grain.
+      wrist_camera: { noise: 0.0 }
+    actuators:
+      # The six motors of the arm. They are listed: the motor that turns
+      # the drill of the tray cell is not one of them.
+      arm: { joints: [joint1, joint2, joint3, joint4, joint5, joint6] }

@@ -1,0 +1,3 @@
+# A robot that uses itself: refused.
+robots:
+  a: { use: a }

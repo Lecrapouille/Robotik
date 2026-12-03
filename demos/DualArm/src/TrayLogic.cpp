@@ -112,15 +112,15 @@ void TrayLogic::setup(robotik::Mission& p_mission,
 void TrayLogic::addCarrierSkills(robotik::Mission& p_mission,
                                  robotik::Robot const& p_robot)
 {
-    robotik::ResourceManager const& resources = p_robot.getResources();
+    robotik::ActuatorSet const& actuators = p_robot.getActuators();
     std::vector<robotik::ResourceRequirement> arm;
-    if (auto const* group =
-            p_robot.getActuators().findFirst<robotik::JointGroup>())
+    if (auto const* group = actuators.findFirst<robotik::JointGroup>())
     {
-        arm.push_back(resources.require(group->getName()));
+        arm.push_back({ actuators.getResource(*group) });
     }
-    std::vector<robotik::ResourceRequirement> const cup = { resources.require(
-        cupOf(p_robot)->getName()) };
+    std::vector<robotik::ResourceRequirement> const cup = {
+        { actuators.getResource(*cupOf(p_robot)) }
+    };
 
     // The cup points up: it slides under the tray between the rails, at the
     // height it waits at, then rises to its bottom face.
@@ -168,7 +168,7 @@ void TrayLogic::addDrillSkills(robotik::Mission& p_mission,
     if (auto const* group =
             p_robot.getActuators().findFirst<robotik::JointGroup>())
     {
-        arm.push_back(p_robot.getResources().require(group->getName()));
+        arm.push_back({ p_robot.getActuators().getResource(*group) });
     }
     // The path is a trajectory of the scenario, drawn in the frame of the tray.
     auto const& trajectories = p_mission.getSpec().trajectories;
@@ -213,7 +213,7 @@ static bool overFootprint(robotik::WorldObject const& p_a,
 
 // -----------------------------------------------------------------------------
 /// An arm of the cell holds @p_object.
-static bool heldByAnyone(robotik::RobotContext const& p_context,
+static bool heldByAnyone(robotik::CellContext const& p_context,
                          std::string const& p_object)
 {
     return std::ranges::any_of(p_context.team,
@@ -225,14 +225,14 @@ static bool heldByAnyone(robotik::RobotContext const& p_context,
 void TrayLogic::addPlanning(robotik::Mission& p_mission)
 {
     using robotik::Args;
-    using robotik::RobotContext;
+    using robotik::CellContext;
     using robotik::Truth;
 
     robotik::PlanningDomain& domain = p_mission.planning();
 
     // --- State, on the shared beliefs and what each arm measures -----------
     domain.observe("free",
-                   [](RobotContext const& p_context, Args p_args)
+                   [](CellContext const& p_context, Args p_args)
                    {
                        robotik::Robot const* arm =
                            robotik::findTeammate(p_context, p_args[0]);
@@ -248,7 +248,7 @@ void TrayLogic::addPlanning(robotik::Mission& p_mission)
                    });
     domain.observe(
         "holding",
-        [](RobotContext const& p_context, Args p_args)
+        [](CellContext const& p_context, Args p_args)
         {
             robotik::Robot const* arm = robotik::findTeammate(p_context, p_args[0]);
             return arm == nullptr
@@ -257,7 +257,7 @@ void TrayLogic::addPlanning(robotik::Mission& p_mission)
         });
     // Resting: not held, over the pad of a stand (the stands hold it up).
     domain.observe("rests",
-                   [](RobotContext const& p_context, Args p_args)
+                   [](CellContext const& p_context, Args p_args)
                    {
                        robotik::WorldObject const* tray =
                            p_context.world_model.find(p_args[0]);
@@ -272,7 +272,7 @@ void TrayLogic::addPlanning(robotik::Mission& p_mission)
                            overFootprint(*tray, *pad));
                    });
     domain.observe("above",
-                   [](RobotContext const& p_context, Args p_args)
+                   [](CellContext const& p_context, Args p_args)
                    {
                        robotik::WorldObject const* tray =
                            p_context.world_model.find(p_args[0]);
@@ -288,10 +288,10 @@ void TrayLogic::addPlanning(robotik::Mission& p_mission)
                    });
     // A token of the plan: nothing to see outside of a carry.
     domain.observe("in_motion",
-                   [](RobotContext const&, Args) noexcept
+                   [](CellContext const&, Args) noexcept
                    { return Truth::False; });
     domain.observe("drilled",
-                   [this](RobotContext const&, Args p_args)
+                   [this](CellContext const&, Args p_args)
                    { return robotik::truth(m_drilled.contains(p_args[0])); });
 
     // --- Actions, as skills of each robot ----------------------------------

@@ -44,8 +44,11 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace robotik
@@ -237,6 +240,94 @@ public:
     [[nodiscard]] JointSet const& getJoints() const
     {
         return m_joints;
+    }
+
+    // -------------------------------------------------------------------------
+    /// Finds a sensor named in C++: a skill or a scenario logic keeps the
+    /// result, found once (the devices of a robot do not move in memory).
+    /// @code
+    /// auto const& camera =
+    ///     cell.requireRobot("left").requireSensor<robotik::Camera>("wrist_camera");
+    /// @endcode
+    /// @tparam T Sensor type (@ref Camera, @ref Imu, ...).
+    /// @param p_name Name of the sensor on this robot (@c wrist_camera).
+    /// @return The sensor, read only.
+    /// @throws std::invalid_argument when the robot has no sensor of this
+    ///   name and type (a mistake in the code).
+    // -------------------------------------------------------------------------
+    template <std::derived_from<Sensor> T>
+    [[nodiscard]] T const& requireSensor(std::string_view p_name) const
+    {
+        T const* const found = findSensor<T>(p_name);
+        if (found == nullptr)
+        {
+            throw std::invalid_argument("Robot '" + m_id +
+                                        "' has no sensor '" +
+                                        std::string(p_name) + "' of this type");
+        }
+        return *found;
+    }
+
+    // -------------------------------------------------------------------------
+    /// Finds a sensor whose name was read in a file, or which may be
+    /// missing (a robot without camera).
+    /// @param p_name Name of the sensor on this robot.
+    /// @return The sensor, or null when absent or of another type.
+    // -------------------------------------------------------------------------
+    template <std::derived_from<Sensor> T>
+    [[nodiscard]] T const* findSensor(std::string_view p_name) const
+    {
+        return m_sensors.template find<T>(p_name);
+    }
+
+    // -------------------------------------------------------------------------
+    /// Finds an actuator named in C++ (see @ref requireSensor).
+    /// @code
+    /// auto& arm = robot.requireActuator<robotik::JointGroup>("arm");
+    /// @endcode
+    /// @tparam T Actuator type (@ref JointGroup, @ref VacuumGripper, ...).
+    /// @param p_name Name of the actuator on this robot (@c arm).
+    /// @return The actuator.
+    /// @throws std::invalid_argument when the robot has no actuator of this
+    ///   name and type.
+    // -------------------------------------------------------------------------
+    template <std::derived_from<Actuator> T>
+    [[nodiscard]] T& requireActuator(std::string_view p_name)
+    {
+        return const_cast<T&>(std::as_const(*this).template requireActuator<T>(p_name));
+    }
+
+    /// @copydoc requireActuator(std::string_view)
+    template <std::derived_from<Actuator> T>
+    [[nodiscard]] T const& requireActuator(std::string_view p_name) const
+    {
+        T const* const found = findActuator<T>(p_name);
+        if (found == nullptr)
+        {
+            throw std::invalid_argument("Robot '" + m_id +
+                                        "' has no actuator '" +
+                                        std::string(p_name) + "' of this type");
+        }
+        return *found;
+    }
+
+    // -------------------------------------------------------------------------
+    /// Finds an actuator whose name was read in a file, or which may be
+    /// missing.
+    /// @param p_name Name of the actuator on this robot.
+    /// @return The actuator, or null when absent or of another type.
+    // -------------------------------------------------------------------------
+    template <std::derived_from<Actuator> T>
+    [[nodiscard]] T* findActuator(std::string_view p_name)
+    {
+        return m_actuators.template find<T>(p_name);
+    }
+
+    /// @copydoc findActuator(std::string_view)
+    template <std::derived_from<Actuator> T>
+    [[nodiscard]] T const* findActuator(std::string_view p_name) const
+    {
+        return m_actuators.template find<T>(p_name);
     }
 
     // -------------------------------------------------------------------------

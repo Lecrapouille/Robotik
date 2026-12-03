@@ -1,8 +1,21 @@
+# A pack is a folder of 3D models that several plugins share. This file
+# gives the name of the pack, its version and the license of its files.
+#
+# A world names a model as <pack id>.<model name>:
+# robotik.robots.robot_6axis is the file robot_6axis.urdf of this folder.
+
+# Name of the pack: the first part of the names of its models.
 id: robotik.robots
-version: 1.0.0
+# Version: a plugin asks for "1.1" and accepts 1.1.0 and newer 1.x.
+version: 1.1.0
+# Who may copy these files, and on which terms (SPDX name of the license).
 license: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+# Where the files come from, for the credits.
 source: https://github.com/Lecrapouille/RobotIK
 description: Robots modelled for RobotIK (arms, mobile bases, test chains).
+
+# The 3D models: a name, then the URDF file that describes the parts and
+# the joints of the robot.
 models:
   robot_6axis: robot_6axis.urdf
   robot_6axis_vacuum: robot_6axis_vacuum.urdf
@@ -12,3 +25,9 @@ models:
   simple_prismatic_robot: simple_prismatic_robot.urdf
   diff_drive_robot: diff_drive_robot.urdf
   simple_diff_drive_robot: simple_diff_drive_robot.urdf
+
+# Robots ready for a world: a model with its start position and its
+# devices. A world takes one with `use: robotik.robots.<robot name>`.
+# The robot names are in the files (doc/reference/world-file.md).
+robots:
+  - arm_6axis.robot.yaml        # arm_6axis, arm_6axis_camera

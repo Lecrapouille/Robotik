@@ -15,3 +15,4 @@ The pages are numbered in reading order. Each page uses the words of the pages b
 7. [The teach pendant](07-teach-pendant.md): move a robot by hand, save positions (waypoints) and replay them with a smooth move.
 8. [Waypoints and trajectories](08-waypoints-and-trajectories.md): the two kinds of target (joint values or a pose), how a trajectory is replayed, and how a taught motion goes into a scenario.
 9. [Perceiving people](09-perceiving-people.md): from the camera images to beliefs about people: find them, measure how far they are, follow them, tell who they are, and hear them.
+10. [Cells and factories](10-cells-and-factories.md): the context of a cell without a robot, the devices fixed to a cell, and a factory of cells joined by buffers, with its cycle time (a flowshop).

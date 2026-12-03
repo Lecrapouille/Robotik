@@ -136,8 +136,12 @@ void toggleEmergency(App& p_app);
 void camerasPanel(App& p_app, char const* p_key);
 /// The camera of the inset, large, without a window (maximized).
 void cameraView(App& p_app);
-/// The cameras of the first robot (none without a scenario).
+/// The cameras of the robot the panels show, then those fixed to the cell
+/// (none without a scenario).
 std::vector<robotik::Camera*> robotCameras(App& p_app);
+/// The resource of a camera of a robot or of the cell (its fault state),
+/// or NO_RESOURCE: a short name is ambiguous with several robots.
+robotik::ResourceId cameraResource(App& p_app, robotik::Camera const& p_camera);
 /// One robot camera over the bottom-right corner of the 3D view drawn at
 /// @p_view_at, with the detections; a button shows it again once hidden.
 void cameraInset(App& p_app, ImVec2 p_view_at, ImVec2 p_view_size);
@@ -190,6 +194,11 @@ void teachPanel(App& p_app);
 void syncTeachAxes(App& p_app, bool p_visible);
 /// Takes the arm from the mission for manual moves.
 void takeArm(App& p_app);
+/// What runs the robot the panels of one robot show (@c UiState::robot);
+/// a simulation must be loaded (App.cpp).
+robotik::RobotRuntime& shownRuntime(App& p_app);
+/// The robot the panels of one robot show, as its skills see it.
+robotik::Robot& shownRobot(App& p_app);
 
 // --- Selection and Inspector (InspectorPanel.cpp) ----------------------------
 

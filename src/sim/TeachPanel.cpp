@@ -33,7 +33,7 @@ void takeArm(App& p_app)
     if (p_app.simulation && p_app.teach.player.isPlaying())
     {
         // A jog or a new replay stops the one that runs.
-        p_app.teach.player.stop(p_app.simulation->cell().robot());
+        p_app.teach.player.stop(shownRobot(p_app));
     }
     if (p_app.teach.manual || p_app.owns_clock || !p_app.simulation)
     {
@@ -41,7 +41,7 @@ void takeArm(App& p_app)
     }
     p_app.teach.manual = true;
     p_app.simulation->mission().suspend(true);
-    p_app.simulation->cell().robot().getJoints().hold();
+    shownRobot(p_app).getJoints().hold();
 }
 
 // -----------------------------------------------------------------------------
@@ -52,7 +52,7 @@ void syncTeachAxes(App& p_app, bool p_visible)
         return;
     }
     TeachWatch& teach = p_app.teach;
-    robotik::Robot& robot = p_app.simulation->cell().robot();
+    robotik::Robot& robot = shownRobot(p_app);
     std::string const& frame = teach.pendant.getFrame(robot);
     bool const show =
         p_visible && teach.show_axes && !frame.empty() && !p_app.owns_clock;
@@ -75,7 +75,7 @@ void syncTeachAxes(App& p_app, bool p_visible)
                 p_app.scene->box(NAMES[i],
                                  compages::renderer::color(
                                      COLORS[i][0], COLORS[i][1], COLORS[i][2]));
-            teach.axes[i].parent(p_app.simulation->cell().runtime().getRoot());
+            teach.axes[i].parent(shownRuntime(p_app).getRoot());
             p_app.scene_view->overlay(teach.axes[i]);
         }
         teach.axes_made = true;
@@ -124,14 +124,14 @@ static void syncMarkers(App& p_app)
         return;
     }
     // Where the moved frame is at each waypoint (forward kinematics).
-    robotik::Robot const& robot = p_app.simulation->cell().robot();
+    robotik::Robot const& robot = shownRobot(p_app);
     robotik::Result<robotik::CartesianTrajectory> poses = robotik::toCartesian(
         robot, p_app.teach.pendant.getTrajectory(), p_app.teach.pendant.getFrame(robot));
     std::vector<robotik::CartesianWaypoint> const points =
         poses ? poses.take().waypoints : std::vector<robotik::CartesianWaypoint>{};
     std::vector<compages::world::Entity>& markers = p_app.teach.markers;
     compages::world::Entity const root =
-        p_app.simulation->cell().runtime().getRoot();
+        shownRuntime(p_app).getRoot();
     for (std::size_t i = 0; i < points.size(); ++i)
     {
         if (i == markers.size() || !p_app.world->alive(markers[i].id()))
@@ -175,7 +175,8 @@ static void syncMarkers(App& p_app)
 static bool changeTool(App& p_app)
 {
     robotik::CellDesc const& world = p_app.simulation->scenario().cell;
-    robotik::EntityDesc const* mounted = robotik::mountedTool(world);
+    robotik::EntityDesc const* mounted =
+        robotik::mountedTool(world, p_app.ui.robot);
     std::string const current =
         mounted != nullptr ? mounted->id : std::string{};
     std::string const label = current.empty() ? std::string("None") : current;
@@ -215,6 +216,7 @@ static bool changeTool(App& p_app)
     }
     p_app.tool_override = true;
     p_app.tool_override_name = std::move(chosen);
+    p_app.tool_override_robot = p_app.ui.robot;
     p_app.load(true);
     return true;
 }
@@ -224,8 +226,8 @@ static bool changeTool(App& p_app)
 static void triggerTool(App& p_app, robotik::Robot& p_robot)
 {
     // Kind of tool: the model key of its asset id (robotik.tools.vacuum).
-    robotik::EntityDesc const* tool =
-        robotik::mountedTool(p_app.simulation->scenario().cell);
+    robotik::EntityDesc const* tool = robotik::mountedTool(
+        p_app.simulation->scenario().cell, p_robot.getId());
     std::string mounted;
     if (tool != nullptr)
     {
@@ -343,7 +345,7 @@ static void jogRow(App& p_app,
                    robotik::Vector3rad const& p_turn,
                    bool p_movable)
 {
-    robotik::Robot& robot = p_app.simulation->cell().robot();
+    robotik::Robot& robot = shownRobot(p_app);
     ImGui::PushID(p_axis);
     ImGui::BeginDisabled(!p_movable);
     char const* const why = "The joints above this frame cannot move it "
@@ -383,7 +385,7 @@ static void jogRow(App& p_app,
 /// other link: a foot of a humanoid, a leg tip of a hexapod...
 static void frameChoice(App& p_app)
 {
-    robotik::Robot& robot = p_app.simulation->cell().robot();
+    robotik::Robot& robot = shownRobot(p_app);
     robotik::TeachPendant& pendant = p_app.teach.pendant;
     std::string const& current = pendant.getFrame(robot);
     std::string const work = robot.getTool().empty()
@@ -420,7 +422,7 @@ static void frameChoice(App& p_app)
 /// Jog buttons that move a frame by one step in the base frame.
 static void cartesianJog(App& p_app)
 {
-    robotik::Robot& robot = p_app.simulation->cell().robot();
+    robotik::Robot& robot = shownRobot(p_app);
     ImGui::SeparatorText("Move a frame");
     ImGui::SameLine();
     helpMarker("Each press moves the chosen frame by one step in the robot "
@@ -509,7 +511,7 @@ static void cartesianJog(App& p_app)
 /// Record, edit and play the pendant waypoints.
 static void waypoints(App& p_app)
 {
-    robotik::Robot& robot = p_app.simulation->cell().robot();
+    robotik::Robot& robot = shownRobot(p_app);
     robotik::TeachPendant& pendant = p_app.teach.pendant;
     ImGui::SeparatorText("Waypoints");
     ImGui::SameLine();
@@ -673,7 +675,7 @@ void teachPanel(App& p_app)
             ImGui::End();
             return;
         }
-        triggerTool(p_app, p_app.simulation->cell().robot());
+        triggerTool(p_app, shownRobot(p_app));
     }
 
     cartesianJog(p_app);

@@ -92,7 +92,7 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
                                 robotik::Seconds p_dt)
 {
     robotik::Robot& robot = p_context.robot;
-    auto const* imu = robot.getSensors().find<robotik::Imu>(m_body.imu);
+    auto const* imu = robot.findSensor<robotik::Imu>(m_body.imu);
     if (imu == nullptr || !imu->getReading().valid)
     {
         damp(robot.getJoints(), m_body.joints);

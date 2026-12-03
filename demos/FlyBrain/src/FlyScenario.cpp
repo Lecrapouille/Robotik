@@ -104,7 +104,7 @@ FlyScenario FlyScenario::from(robotik::CellDesc const& p_cell,
     scenario.arena =
         robotik::require(parameters.vector3("arena", scenario.arena));
 
-    robotik::EntityDesc const& fly = robotik::firstRobot(p_cell);
+    robotik::EntityDesc const& fly = robotik::onlyRobot(p_cell);
     scenario.robot_model = fly.model;
     scenario.fly.x = fly.pose.position.x;
     scenario.fly.y = fly.pose.position.y;

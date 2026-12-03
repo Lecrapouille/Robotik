@@ -1,0 +1,6 @@
+# A robot file in a package: the world names it by its path. It holds one
+# robot, which changes a robot of a pack.
+robots:
+  arm:
+    use: robotik.robots.arm_6axis
+    home: { joint1: 0.1 }

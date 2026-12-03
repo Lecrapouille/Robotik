@@ -22,7 +22,7 @@ its name in the `checkKeys` list of the reader (`ConfigNode::checkKeys`).
 Free values of the scenario logic go under `scenario.parameters` (not checked). Quote a
 text with a comma inside a flow map `{ name: "a, b" }`.
 Edit `demos/...` (or `doc/tutorials/HelloWorld/...`), then `make <target>` (it overwrites `build/`).
-File names carry their role (doc/concepts/02-worlds-scenarios-experiments.md): `x.world.yaml`, `x.scenario.yaml`,
+File names carry their role (doc/concepts/02-worlds-scenarios-experiments.md): `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
 `x.rl.yaml` (RL scenario), `x.bt.yaml`, `x.domain.pddl`,
 `x.trajectory.yaml`, `x.story.yaml` (imported by a story), `x.experiment.yaml`; `.yaml`, never `.yml`. id = name without `.yaml`
 and `.scenario`, other dots → `_` (`pick.rl.yaml` → `pick_rl`,
@@ -53,6 +53,11 @@ world:
         arm: { type: joint_group }                  # all joints if none listed
         wheel: { type: motor, joint: left_wheel_joint }
         voice: { type: speaker }                    # Speaker::say -> story utterance, (said robot id)
+    - id: arm2                         # robot file x.robot.yaml: robots: { name: {model|use, home, sensors, actuators} }
+      use: robotik.robots.arm_6axis    # pack id (pack.yaml robots: [files]) or worlds/x.robot.yaml (1 robot)
+      pose: { position: [0, 1, 0] }
+      home: { joint2: 0.5 }            # maps merge key by key; lists/values replace; ~ removes; no model: here
+      sensors: { wrist_camera: ~ }     # resource = <robot>.<device>: arm2.arm, arm2.wrist_camera
     - id: vacuum                       # mounted tool (one per robot at a time)
       type: tool
       model: robotik.tools.vacuum
@@ -84,14 +89,32 @@ drift ~1 cm: prefer `prop` for exact tutorials/tests.
 
 Several robots (`demos/DualArm/worlds/*.world.yaml`): one entity
 `type: robot` each, each with its tool (`attach: { parent: <robot>.flange,
-frame: tool_mount }`); sensor/actuator names unique in the world
-(`left_arm`, `right_arm`), refused otherwise. Queries take the robot id:
+frame: tool_mount }`); a device belongs to its robot: resource
+`<robot>.<device>` (`left.arm`; a tool's devices: robot that carries it,
+`left.gripper`); unique per robot only. Scenarios write `left.gripper`
+(faults, physics.overrides, `(holding left.gripper)`); the short name is
+accepted when one robot only has it. Queries take the robot id:
 `(collision_count left)`, `pose(right.tcp)`; a contact with another robot is
 a collision. Core skills become `left.Home`, `left.Stop`. Two `body`
 entities may share a model. A tool that works by contact lists its
 workpieces: `touches: [tray]` (those contacts are not collisions). A
 `joint_group` without `joints` includes the tool joints (drill spindle).
 A vacuum cup takes a box by its top or bottom face.
+
+Devices of the cell (fixed to the cell, no robot): world key `cell:` beside
+`entities:` (`demos/DualArm/worlds/tray_cell.world.yaml`):
+
+```yaml
+cell:
+  sensors:                             # camera, range, microphone only; pose in the world frame, no parent
+    top_camera: { type: camera, pose: { position: [0.6, 0, 1.8], rpy: [3.14159, 0, 0] },
+                  fov: 70, rate: 10 }
+  actuators: { horn: { type: speaker } }
+```
+
+Resource `cell.top_camera` (faults, `requireSensor` on
+`RoboticCell::getDevices().robot()`); entity id `cell` is reserved.
+Doc: doc/reference/world-file.md#-devices-of-the-cell.
 ## Scenario
 
 ```yaml
@@ -257,6 +280,31 @@ experiment:
     assertions: [ { condition: (joint_limits_respected robot), phase: always } ]
     metrics: [ time, (collision_count robot) ]
 ```
+
+## Factory (doc/reference/factory-file.md)
+
+Several cells (one scenario each, own physics) on one clock, joined by
+buffers; `factories/<f>.factory.yaml` (staged by `make`; not listed in
+`plugin.yaml`, but its scenarios are):
+
+```yaml
+factory:
+  id: line
+  parts: 5                             # the job; 0 = no limit
+  timeout: 40
+  cells:                               # one input and one output buffer at most, no loop
+    - { id: load, scenario: scenarios/load.scenario.yaml, cycle: 2 }   # cycle: for factory.cycle only
+    - { id: weld, scenario: scenarios/weld.scenario.yaml, cycle: 3 }
+  buffers:
+    - { id: belt, from: load, to: weld, capacity: 2, transit: 1.5 }
+  assertions: [ (== factory.produced 5), (== factory.errors 0), { condition: (<= belt.level 2), phase: always } ]
+```
+
+The cell logic reads `(memory parts_waiting)`, `(memory output_room)`
+(`Factory::WAITING`, `ROOM`; `1e6` when no buffer) and publishes
+`factory.parts_in`, `factory.parts_out`. Metrics: `factory.started|produced|wip|throughput|cycle|errors`,
+`<cell>.parts_in|out`, `<buffer>.level|ready`. Example: `demos/FactoryLine`.
+`robotik-run` only (no `--seed`, no `--report`); the simulator opens one cell.
 
 ## Verify
 

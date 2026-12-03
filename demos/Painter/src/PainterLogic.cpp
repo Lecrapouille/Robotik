@@ -29,7 +29,7 @@ void PainterLogic::setup(robotik::Mission& p_mission,
     std::vector<robotik::ResourceRequirement> arm;
     if (auto const* group = actuators.findFirst<robotik::JointGroup>())
     {
-        arm.push_back(resources.require(group->getName()));
+        arm.push_back({ actuators.getResource(*group) });
     }
     auto describe = [&](std::string p_name)
     {
@@ -117,18 +117,18 @@ void PainterLogic::measure(robotik::Mission const& /*p_mission*/,
 void PainterLogic::registerPlanning(robotik::Mission& p_mission)
 {
     using robotik::Args;
-    using robotik::RobotContext;
+    using robotik::CellContext;
     robotik::PlanningDomain& domain = p_mission.planning();
     painter::Stroke const& stroke = m_stroke;
     domain.observe("clean",
-                   [&stroke](RobotContext const&, Args) noexcept
+                   [&stroke](CellContext const&, Args) noexcept
                    { return robotik::truth(stroke.brush.empty()); });
     domain.observe("loaded",
-                   [&stroke](RobotContext const&, Args p_args) noexcept
+                   [&stroke](CellContext const&, Args p_args) noexcept
                    { return robotik::truth(stroke.brush == p_args[0]); });
     domain.observe(
         "painted",
-        [&stroke](RobotContext const&, Args p_args)
+        [&stroke](CellContext const&, Args p_args)
         { return robotik::truth(stroke.painted.contains(p_args[0])); });
     // The tree actions read the stroke colour from the step shared memory.
     domain.bind("dip", { "Dip", "Home" }, { { "color", "{0}" } });

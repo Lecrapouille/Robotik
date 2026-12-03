@@ -59,6 +59,59 @@ Any entity may also have a `kind`: its type for the PDDL planner (`kind: cube`).
 
 `model: robotik.robots.robot_6axis` is not a path. It is `<pack>.<model>`: the file is found in an **asset pack** (`data/packs/robotik.robots/pack.yaml`). See [Share 3D models in an asset pack](../guides/share-3d-models.md).
 
+## 🤖 Reuse a robot: the robot file
+
+Several worlds often place the same robot with the same `home`, sensors and actuators. Write them once in a **robot file** (`x.robot.yaml`), then name the robot with `use:` in the entity. The entity adds its `id` and `pose`, and changes what it needs.
+
+A robot file holds one or more robots under `robots:`. A robot gives a `model`, or takes another robot with `use:` and changes it:
+
+```yaml
+# data/packs/robotik.robots/arm_6axis.robot.yaml
+robots:
+  arm_6axis:
+    model: robotik.robots.robot_6axis
+    home: { joint1: 0.0, joint2: 0.3, joint3: 1.3, joint4: 0.0, joint5: 1.54, joint6: 0.0 }
+    actuators:
+      arm: { type: joint_group }
+  arm_6axis_camera:
+    use: arm_6axis                     # all of arm_6axis, plus a camera
+    sensors:
+      wrist_camera: { type: camera, parent: link6, position: [0.05, 0.0, 0.0], fov: 70 }
+```
+
+```yaml
+# a world
+    - id: robot
+      use: robotik.robots.arm_6axis_camera
+      pose: { position: [0.0, -0.35, 0.0] }
+      home: { joint2: 0.5 }                  # the other joints keep the robot file
+      sensors:
+        wrist_camera: { noise: 0.0 }         # the other camera keys keep the robot file
+```
+
+A robot of a robot file has the keys `model` or `use`, then `home`, `sensors` and `actuators`. The `type` of the entity is `robot`; you can omit it. The entity cannot give a `model`: it comes from the robot.
+
+A robot is written over the robot it uses, and the entity over the result, with these rules:
+
+| In the entity (or the robot that uses) | Result |
+|---------------|--------|
+| A map (`home`, `sensors`, one sensor) | Merged key by key with the map below |
+| A value or a list | Replaces the value below |
+| `~` (null) | Removes the key: `sensors: { wrist_camera: ~ }` removes the camera |
+| A key that the robot below does not have | Added, for example a second sensor |
+
+`use:` names a robot in one of these ways:
+
+- **A robot id** (`robotik.robots.arm_6axis`): the robot is in a robot file listed in `robots:` of a `pack.yaml` ([Share 3D models in an asset pack](../guides/share-3d-models.md#-5-give-a-ready-robot)). Use it for a robot that several plugins share. The `model` of a robot of a pack must be a model id, not a file name.
+- **A path in the package** (`worlds/microduck.robot.yaml`), in a world only: the file must hold one robot. Use it for a robot of one plugin. Put the file in `worlds/`, so that `make` copies it with the worlds.
+- **A name without a dot** (`arm_6axis`), in a robot file only: a robot of the same file.
+
+A `use:` that comes back to a robot already read is a load error.
+
+A world may place the same robot twice: each device belongs to its robot, so both arms of `demos/DualArm` have a `wrist_camera` and an `arm`. A scenario names them with the robot id first, `left.wrist_camera` ([Several robots](#-several-robots)).
+
+An experiment changes the fields of an entity before the merge (`world.entities.robot.home.joint2`), so its value wins over the robot file.
+
 ## 📎 Attach an entity to another
 
 `attach.parent` names an entity, or one of its links: `easel.canvas_mount` is the link `canvas_mount` of the easel URDF. `transform` places the entity in that frame. For a free body, this is only the start pose: physics decides after that.
@@ -136,23 +189,19 @@ A world may have several entities of type `robot`: two arms of a cell, an arm an
 
 ```yaml
     - id: left
-      type: robot
+      use: worlds/arm.robot.yaml          # devices: wrist_camera, arm
       kind: arm
-      model: robotik.robots.robot_6axis
-      ...
-      actuators:
-        left_arm: { type: joint_group, joints: [joint1, joint2, joint3, joint4, joint5, joint6] }
+      home: { joint1: 0.0, joint2: 0.686, joint3: 0.979, joint4: 0.0, joint5: -1.665, joint6: 0.0 }
     - id: left_cup
       type: tool
       model: robotik.tools.vacuum
       attach: { parent: left.flange, frame: tool_mount }
       actuators:
-        left_gripper: { type: vacuum }
+        gripper: { type: vacuum }
 
     - id: right
-      type: robot
+      use: worlds/arm.robot.yaml          # the same names, on another robot
       kind: arm
-      model: robotik.robots.robot_6axis
       pose: { position: [1.02, 0.0, 0.55], rpy: [0.0, 0.0, 3.141592653589793] }
       ...
 ```
@@ -160,15 +209,44 @@ A world may have several entities of type `robot`: two arms of a cell, an arm an
 Rules:
 
 - Each robot has its own tool: `attach: { parent: <robot>.flange, frame: tool_mount }`.
-- The names of the sensors and actuators are **unique in the world** (`left_arm`, `right_arm`): they are the names of the resources, and the robots share the resource manager. A second `gripper` is refused when the world is loaded.
+- A sensor or an actuator belongs to its robot: its resource is `<robot>.<device>` (`left.arm`, `right.arm`). The devices of a mounted tool belong to the robot that carries it (`left.gripper`). On one robot, a name is used once, the devices of its tool included.
+- A scenario names a device by its full name (`left.gripper` in `physics.overrides`, `resource: left.wrist_camera` in a fault, `(holding left.gripper)`). The short name (`gripper`) is accepted when one robot only has this device.
 - Each robot keeps the names of its own URDF: both arms have a `joint1`. In the same way, two `body` entities may use the same model (the two stands of the tray cell).
 - A `joint_group` without `joints` takes every joint of the robot, the joints of its tool too (the spindle of a drill). List the arm joints when the tool has joints of its own.
-- The first robot of the file is `RoboticCell::robot()`. The others are `RoboticCell::robot("right")`; all of them are `RoboticCell::robots()`. What runs each one (true base, backend) is `RoboticCell::runtime("right")`.
+- No robot is implicit. `RoboticCell::requireRobot("right")` gives a robot, `findRobot` the same or null for an id read in a file, and `RoboticCell::robots()` all of them in file order. What runs each one (true base, backend) is `RoboticCell::requireRuntime("right")`. `RoboticCell::robot()` and `runtime()` without id are for a cell with one robot: with several, they throw.
 - The skills of the core are named after the robot: `left.Home`, `right.Stop`. With one robot they stay `Home` and `Stop`.
 - The queries take the robot id: `pose(right.tcp)`, `(collision_count left)`, `(joint_limits_respected right)`. A contact with the other robot is a collision.
 - The shared beliefs are in the **world frame** (with one robot, they stay in its base frame: see [Truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)).
 
 How a skill drives one robot of the cell: [Several robots](../concepts/04-skills-and-behavior-trees.md#-several-robots).
+
+## 📷 Devices of the cell
+
+A camera fixed above the table belongs to the cell, not to a robot. List it under `cell:`, next to `entities:`. From `demos/DualArm/worlds/tray_cell.world.yaml`:
+
+```yaml
+world:
+  id: tray_cell
+  cell:
+    sensors:
+      top_camera:
+        type: camera
+        position: [0.6, 0.0, 1.8]
+        rpy: [3.141592653589793, 0.0, 0.0]   # the camera looks along its z axis: down
+        fov: 70
+        frequency: 10
+  entities:
+    ...
+```
+
+Rules:
+
+- The resource of a device of the cell is `cell.<device>`: `cell.top_camera`, next to `left.wrist_camera`. A fault, a skill and a condition name it this way.
+- Nothing of the cell moves: its sensors are `camera`, `range` and `microphone`, its actuators `speaker`. They have no `parent`: their pose (`position`, `rpy`) is in the world frame.
+- `cell` is reserved: no entity takes this id.
+- In C++, the devices of the cell are a robot without joints (`RoboticCell::getDevices()`), outside `robots()`. A skill reads them through `CellContext::devices`: `p_context.devices->requireSensor<robotik::Camera>("top_camera")`.
+
+Why the cell has devices: [Cells and factories](../concepts/10-cells-and-factories.md#-devices-of-the-cell).
 
 ## 📡 Sensors and actuators
 

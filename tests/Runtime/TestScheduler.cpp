@@ -117,7 +117,7 @@ protected:
     // -----------------------------------------------------------------------------
     SchedulerTest()
         : robot(world, assetFile("robotik.robots.simple_revolute_robot")),
-          context{ robot.robot(), beliefs, {}, robotik::Seconds(0.01) },
+          context{ { beliefs, {}, robotik::Seconds(0.01) }, robot.robot() },
           skills(robot.getResources())
     {
         robot.getResources().add("arm");
@@ -734,7 +734,7 @@ protected:
     // -----------------------------------------------------------------------------
     GuardedJoints()
         : robot(world, assetFile("robotik.robots.simple_revolute_robot")),
-          context{ robot.robot(), beliefs, {}, robotik::Seconds(0.01) },
+          context{ { beliefs, {}, robotik::Seconds(0.01) }, robot.robot() },
           skills(robot.getResources())
     {
         robot.addActuator<robotik::JointGroup>("body");

@@ -96,8 +96,27 @@ failure; a demo or test shows it; the docs give its dependencies and limits;
       (`RobotPanel.cpp`).
 - [ ] Sensor panel: live readings of the IMU, range scanner and
       force/torque sensor (the World view only lists the sensors).
-- [ ] Several robots: the Joints and Teach Pendant panels show only the
-      first robot (`cell().robot()`).
+- [x] Several robots: the Joints, Teach Pendant and Cameras panels show
+      the robot chosen in the Joints panel (`UiState::robot`).
+- [x] Devices of the cell: world section `cell:` (cameras, range,
+      microphones, speakers), resources `cell.<device>`, held by a robot
+      without joints (`RoboticCell::getDevices()`, not in `robots()`).
+      `CellContext` (no robot) for the planner, the observers, the tree
+      conditions and `CellSkill` (the DualArm belt). `RoboticCell::camera()`
+      removed; `getTeamContext()` became `getCellContext()`.
+- [x] Factory: several cells (one scenario each) on one clock, joined by
+      buffers (`x.factory.yaml`, `Package/Factory.hpp`, demo FactoryLine);
+      cycle time of a line in max-plus algebra, `.flowshop` table for
+      TimedPetriNetEditor (`writeFlowshop`).
+- [ ] Factory in the simulator: open a factory file, one 3D view per cell,
+      the buffers and their levels. Today `robotik-run` only.
+- [ ] Factory with branches and several kinds of parts (columns of a
+      flowshop); `factory.cycle` for a graph of cells, not only a line.
+- [ ] Factory coordinated by a Petri net written by hand (the runtime of
+      TimedPetriNetEditor) instead of the buffer rule in C++; a command to
+      write the `.flowshop` table (`robotik-run --flowshop`).
+- [ ] A part that leaves a cell becomes an entity of the next one (today
+      the cells exchange counters).
 
 ### Build, tools and API
 

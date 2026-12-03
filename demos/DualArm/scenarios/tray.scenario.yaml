@@ -29,7 +29,7 @@ scenario:
   physics:
     fidelity: abstract
     overrides:
-      left_gripper: rigid
+      left.gripper: rigid
 
   perception: { fidelity: truth }   # the simulator gives the poses
 

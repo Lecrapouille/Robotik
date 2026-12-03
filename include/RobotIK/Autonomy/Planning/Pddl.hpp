@@ -36,7 +36,7 @@ namespace robotik
 /// (closed world) and is not a failure when an effect is checked.
 ///
 /// @code
-/// domain.observe("on_table", [](robotik::RobotContext const& p_context,
+/// domain.observe("on_table", [](robotik::CellContext const& p_context,
 /// robotik::Args p_args) {
 ///     auto const* o = p_context.world_model.find(p_args[0]);
 ///     if (o == nullptr || !o->observed())

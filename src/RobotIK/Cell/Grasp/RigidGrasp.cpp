@@ -83,7 +83,10 @@ void RigidGrasp::update(RobotRuntime& p_robot, HeldObjects& p_held)
         if (!gripper->isSuctionOn() && held != nullptr)
         {
             // Release: the weld goes, the object falls.
-            (void)physics->weld(weldName(gripper->getName(), held->id), false);
+            (void)physics->weld(weldName(resourceName(p_robot.robot().getId(),
+                                                      gripper->getName()),
+                                         held->id),
+                                false);
             p_held.drop(p_robot, *gripper);
         }
         else if (gripper->isSuctionOn() && !held_id.valid())
@@ -118,7 +121,10 @@ void RigidGrasp::update(RobotRuntime& p_robot, HeldObjects& p_held)
                 }
             }
             if (best != nullptr &&
-                physics->weld(weldName(gripper->getName(), best->id), true))
+                physics->weld(weldName(resourceName(p_robot.robot().getId(),
+                                                    gripper->getName()),
+                                       best->id),
+                              true))
             {
                 p_held.hold(p_robot, *gripper, best_id);
             }

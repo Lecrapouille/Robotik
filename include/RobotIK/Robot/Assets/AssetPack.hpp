@@ -7,14 +7,16 @@
 
 /// @file AssetPack.hpp
 /// Describes a folder of reusable robot models, tools and objects. Its
-/// pack.yaml file lists their names, versions and licenses.
+/// pack.yaml file lists their names, versions and licenses, and the robot
+/// files (@c x.robot.yaml) that equip a model for the worlds.
 ///
 /// An *asset* is such a reusable file; a *pack* is the folder that groups them
 /// with a version and a license; @c pack.yaml is its *manifest* (see
 /// doc/reference/glossary.md). A model is named by the pack id and its key:
 /// @c robotik.tools.vacuum. Nobody outside the pack builds a path to its
-/// files, so the pack can be moved or updated alone. Example:
-/// data/packs/robotik.tools/pack.yaml.
+/// files, so the pack can be moved or updated alone. A robot file is named
+/// the same way: @c robotik.robots.arm_6axis. Example:
+/// data/packs/robotik.robots/pack.yaml.
 ///
 /// @par Contract
 /// - Promises: @c loadAssetPack returns a @c Result; the message names the
@@ -49,6 +51,8 @@ namespace robotik
 /// models:
 ///   vacuum: tool_vacuum.urdf
 ///   gripper: tool_gripper.urdf
+/// robots:                     # optional: robot files (x.robot.yaml)
+///   - vacuum_arm.robot.yaml
 /// @endcode
 ///
 /// @code
@@ -76,13 +80,17 @@ struct AssetPack
     std::string description;
     /// Model key to its file, relative to @ref root.
     std::map<std::string, std::filesystem::path, std::less<>> models;
+    /// Robot name to the @c x.robot.yaml file that holds it, relative to
+    /// @ref root. One file may hold several robots.
+    std::map<std::string, std::filesystem::path, std::less<>> robots;
 };
 
 // ----------------------------------------------------------------------------
 /// Reads a pack manifest.
 /// @param p_manifest Path of a @c pack.yaml.
 /// @return The pack, with absolute paths; fails when a required field is
-///   missing, or a model file does not exist or leaves the pack folder.
+///   missing, or a model or robot file does not exist or leaves the pack
+///   folder.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<AssetPack> loadAssetPack(std::filesystem::path const& p_manifest);
 
@@ -101,6 +109,15 @@ struct AssetPack
 /// @return Absolute file of the model, or empty when the pack has none.
 // ----------------------------------------------------------------------------
 [[nodiscard]] std::filesystem::path findModel(AssetPack const& p_pack,
+                                              std::string const& p_key);
+
+// ----------------------------------------------------------------------------
+/// Gives the robot file (@c x.robot.yaml) that holds one robot of a pack.
+/// @param p_pack Pack that owns the robot file.
+/// @param p_key Robot name in the pack (e.g. @c arm_6axis).
+/// @return Absolute robot file, or empty when the pack has none.
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::filesystem::path findRobot(AssetPack const& p_pack,
                                               std::string const& p_key);
 
 } // namespace robotik
