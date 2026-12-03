@@ -14,7 +14,7 @@
 ///
 /// @par Contract
 /// - Promises: every query reads the @ref WorldModel of one
-///   @ref RobotContext, never the truth of a simulation. A query on a name
+///   @ref CellContext, never the truth of a simulation. A query on a name
 ///   the robot does not know answers 0 (or nothing for a measure), it does
 ///   not refuse: a person may come later.
 /// - Expects: the context outlives the vocabulary.
@@ -23,7 +23,7 @@
 ///   what it decided with @c (memory k).
 #pragma once
 
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/CellContext.hpp"
 #include "RobotIK/Common/Condition.hpp"
 
 namespace robotik
@@ -54,8 +54,10 @@ struct BeliefThresholds
 /// | `(heard p id)` | 1 when a microphone of the robot heard the sentence @c id of @c p |
 /// | `(memory k)` | the fact @c k the robot wrote (@ref WorldModel::remember), 0 when never written |
 ///
-/// The robot is at the origin of the beliefs, or at its estimated base when
-/// several robots share the beliefs in the world frame (@c team not empty).
+/// The distances are from the only robot of the cell (a query on a person
+/// throws @c std::logic_error when the cell has several robots). It is at
+/// the origin of the beliefs, its base frame. @c heard asks every
+/// microphone of the cell, on a robot or fixed to the cell.
 ///
 /// @code
 /// robotik::ConditionVocabulary const beliefs =
@@ -63,17 +65,17 @@ struct BeliefThresholds
 /// auto const near = robotik::compileCondition("(< (person_distance woman) 2)",
 ///                                             beliefs).take();
 /// @endcode
-/// @param p_context The robot and its beliefs; kept by reference.
+/// @param p_context The cell and its beliefs; kept by reference.
 /// @param p_thresholds The thresholds.
 /// @return The vocabulary, with the metric @c time (the clock of the robot).
 // ----------------------------------------------------------------------------
 [[nodiscard]] ConditionVocabulary
-beliefVocabulary(RobotContext const& p_context,
+beliefVocabulary(CellContext const& p_context,
                  BeliefThresholds const& p_thresholds = {});
 
 // ----------------------------------------------------------------------------
 /// @return The metrics the belief conditions read: @c time only.
 // ----------------------------------------------------------------------------
-[[nodiscard]] Metrics beliefMetrics(RobotContext const& p_context);
+[[nodiscard]] Metrics beliefMetrics(CellContext const& p_context);
 
 } // namespace robotik

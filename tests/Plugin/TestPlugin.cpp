@@ -162,10 +162,10 @@ TEST(Scenario, ModelIdResolvesThroughTheAssetPacks)
             testAssets())
             .take();
     EXPECT_EQ(scenario.mission.id, "hello");
-    EXPECT_EQ(robotik::firstRobot(scenario.cell).model.filename(),
+    EXPECT_EQ(robotik::onlyRobot(scenario.cell).model.filename(),
               "robot_6axis.urdf");
     EXPECT_TRUE(
-        std::filesystem::exists(robotik::firstRobot(scenario.cell).model));
+        std::filesystem::exists(robotik::onlyRobot(scenario.cell).model));
 }
 
 // -----------------------------------------------------------------------------
@@ -186,7 +186,7 @@ TEST(PluginCatalog, ReadsTheResourcesAndHostSections)
     EXPECT_EQ(painter->resources.filename(), "data");
     ASSERT_EQ(painter->packs.size(), 2U);
     EXPECT_EQ(painter->packs[0].id, "robotik.robots");
-    EXPECT_EQ(robotik::toString(painter->packs[0].version), "1.0.0");
+    EXPECT_EQ(robotik::toString(painter->packs[0].version), "1.1.0");
     EXPECT_FALSE(painter->owns_clock);
     robotik::PluginPackage const* pick =
         catalog.findPackage("robotik.pick_and_place");

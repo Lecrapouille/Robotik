@@ -43,8 +43,8 @@ robotik::Seconds WalkLogic::physicsStep()
 void WalkLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
 {
     robotik::CellDesc const& cell = p_mission.cell().getDesc();
-    m_base = robotik::firstRobot(cell).id + "." + BASE_LINK;
-    std::filesystem::path const& urdf = robotik::firstRobot(cell).model;
+    m_base = robotik::onlyRobot(cell).id + "." + BASE_LINK;
+    std::filesystem::path const& urdf = robotik::onlyRobot(cell).model;
     WalkContract contract =
         WalkContract::load(urdf.parent_path() / "walk.yaml");
 

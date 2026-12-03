@@ -22,7 +22,7 @@ static std::vector<JointId> jointsOf(Robot const& p_robot,
     if (!p_group.empty())
     {
         if (auto const* group =
-                p_robot.getActuators().find<JointGroup>(p_group))
+                p_robot.findActuator<JointGroup>(p_group))
         {
             return { group->getJoints().begin(), group->getJoints().end() };
         }

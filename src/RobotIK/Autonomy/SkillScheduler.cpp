@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <string>
 
 namespace robotik
 {
@@ -99,6 +100,20 @@ SkillId SkillScheduler::add(SkillSpec p_description,
                                         "' needs an unknown resource");
         }
     }
+    auto* cell_skill = dynamic_cast<CellSkill*>(p_skill.get());
+    if (cell_skill != nullptr && !p_description.robot.empty())
+    {
+        throw std::logic_error("Skill '" + p_description.name +
+                               "' is a skill of the cell: it drives no "
+                               "robot, so its robot must stay empty");
+    }
+    if (cell_skill != nullptr && !p_description.preconditions.empty())
+    {
+        throw std::logic_error("Skill '" + p_description.name +
+                               "' is a skill of the cell: a precondition "
+                               "reads a robot, and it has none");
+    }
+    m_cell_skills.push_back(cell_skill);
     m_skills.push_back(std::move(p_skill));
     m_descriptions.push_back(std::move(p_description));
     m_states.push_back(SkillState::Idle);
@@ -413,11 +428,29 @@ void SkillScheduler::finish(SkillId p_id,
 }
 
 // -----------------------------------------------------------------------------
-RobotContext& SkillScheduler::contextOf(SkillId p_id) const
+CellContext& SkillScheduler::contextOf(SkillId p_id) const
+{
+    if (m_cell_skills[p_id] != nullptr)
+    {
+        return *m_cell;
+    }
+    return robotContextOf(p_id);
+}
+
+// -----------------------------------------------------------------------------
+RobotContext& SkillScheduler::robotContextOf(SkillId p_id) const
 {
     std::string const& robot = m_descriptions[p_id].robot;
     if (robot.empty())
     {
+        // The only robot: with several, a skill names the one it drives.
+        if (m_contexts.size() != 1U)
+        {
+            throw std::logic_error(
+                "Skill '" + m_descriptions[p_id].name + "' names no robot, "
+                "and the cell has " + std::to_string(m_contexts.size()) +
+                " robots: set SkillSpec::robot");
+        }
         return m_contexts.front();
     }
     for (RobotContext& context : m_contexts)
@@ -433,12 +466,45 @@ RobotContext& SkillScheduler::contextOf(SkillId p_id) const
 }
 
 // -----------------------------------------------------------------------------
+Status SkillScheduler::tickSkill(SkillId p_id)
+{
+    if (CellSkill* skill = m_cell_skills[p_id])
+    {
+        return skill->tick(*m_cell, m_cell->dt);
+    }
+    RobotContext& context = robotContextOf(p_id);
+    return m_skills[p_id]->tick(context, context.dt);
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::cancelSkill(SkillId p_id)
+{
+    if (CellSkill* skill = m_cell_skills[p_id])
+    {
+        skill->cancel(*m_cell);
+        return;
+    }
+    m_skills[p_id]->cancel(robotContextOf(p_id));
+}
+
+// -----------------------------------------------------------------------------
+Status SkillScheduler::stoppingSkill(SkillId p_id)
+{
+    if (CellSkill* skill = m_cell_skills[p_id])
+    {
+        return skill->stopping(*m_cell, m_cell->dt);
+    }
+    RobotContext& context = robotContextOf(p_id);
+    return m_skills[p_id]->stopping(context, context.dt);
+}
+
+// -----------------------------------------------------------------------------
 void SkillScheduler::stop(SkillId p_id,
                           SkillState p_state,
                           SkillReason p_reason,
                           bool p_at_once)
 {
-    RobotContext& context = contextOf(p_id);
+    CellContext const& context = contextOf(p_id);
     if (m_states[p_id] == SkillState::Stopping)
     {
         if (p_at_once)
@@ -455,7 +521,7 @@ void SkillScheduler::stop(SkillId p_id,
     }
     {
         WriterScope const writer(m_resources, p_id);
-        m_skills[p_id]->cancel(context);
+        cancelSkill(p_id);
     }
     if (p_at_once)
     {
@@ -475,11 +541,11 @@ void SkillScheduler::stop(SkillId p_id,
 // -----------------------------------------------------------------------------
 void SkillScheduler::stopping(SkillId p_id)
 {
-    RobotContext& context = contextOf(p_id);
+    CellContext const& context = contextOf(p_id);
     Status status = Status::RUNNING;
     {
         WriterScope const writer(m_resources, p_id);
-        status = m_skills[p_id]->stopping(context, context.dt);
+        status = stoppingSkill(p_id);
     }
     bool const late = context.time - m_stop_since[p_id] >=
                       m_descriptions[p_id].stop_timeout;
@@ -584,9 +650,8 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
 // -----------------------------------------------------------------------------
 void SkillScheduler::admit(SkillId p_id)
 {
-    RobotContext& p_context = contextOf(p_id);
     SkillSpec const& description = m_descriptions[p_id];
-    Seconds const now = p_context.time;
+    Seconds const now = contextOf(p_id).time;
     // A new run: the failure of the last one is no longer true.
     m_skills[p_id]->m_failure = {};
 
@@ -603,7 +668,7 @@ void SkillScheduler::admit(SkillId p_id)
     for (std::size_t i = 0; i < description.preconditions.size(); ++i)
     {
         Precondition const& precondition = description.preconditions[i];
-        if (precondition.holds && !precondition.holds(p_context))
+        if (precondition.holds && !precondition.holds(robotContextOf(p_id)))
         {
             m_preconditions[p_id] = static_cast<std::uint8_t>(i);
             m_blockers[p_id] = NO_RESOURCE;
@@ -681,17 +746,14 @@ void SkillScheduler::admit(SkillId p_id)
 // -----------------------------------------------------------------------------
 void SkillScheduler::update(RobotContext& p_context)
 {
-    update(std::span<RobotContext>(&p_context, 1U));
+    update(p_context, std::span<RobotContext>(&p_context, 1U));
 }
 
 // -----------------------------------------------------------------------------
-void SkillScheduler::update(std::span<RobotContext> p_contexts)
+void SkillScheduler::update(CellContext& p_cell,
+                            std::span<RobotContext> p_contexts)
 {
-    if (p_contexts.empty())
-    {
-        throw std::invalid_argument(
-            "SkillScheduler::update needs a robot context");
-    }
+    m_cell = &p_cell;
     m_contexts = p_contexts;
     // Explicit cancellations.
     for (SkillId id = 0; id < m_skills.size(); ++id)
@@ -775,12 +837,12 @@ void SkillScheduler::update(std::span<RobotContext> p_contexts)
         {
             continue;
         }
-        RobotContext& context = contextOf(id);
+        CellContext const& context = contextOf(id);
         Status status = Status::RUNNING;
         {
             // The skill can command only the devices it has reserved.
             WriterScope const writer(m_resources, id);
-            status = m_skills[id]->tick(context, context.dt);
+            status = tickSkill(id);
         }
         if (status == Status::SUCCESS)
         {

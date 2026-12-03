@@ -32,8 +32,16 @@ public:
 // Composite: return status == FAILURE ? fail(m_child.failure()) : status;
 ```
 
-`RobotContext { Robot& robot; WorldModel& world_model; Seconds time, dt; }`
-— no simulator, no ground truth. Read objects with
+`RobotContext : CellContext { Robot& robot; }`; `CellContext { WorldModel&
+world_model; Seconds time, dt; span<Robot const* const> team; Robot*
+devices; }` — no simulator, no ground truth. A teammate:
+`findTeammate(context, id)` / `requireTeammate`; `onlyRobot(context)` throws
+with several robots. A skill that drives no robot (a belt, a cell camera)
+derives from `robotik::CellSkill` and overrides `tick/cancel/stopping` on
+`CellContext&`; its `SkillSpec::robot` stays empty and it has no
+precondition (`logic_error` otherwise). Example: DualArm `ConveySkill`
+(`demos/DualArm/src/Conveyor.hpp`). A robot skill with an empty `robot`
+runs on the only robot; with several robots the scheduler throws. Read objects with
 `p_context.world_model.find("cube")` (`observed()`, `position`, `size`,
 `confidence`). Reuse inside skills: `MoveTCPSkill(frame = robot.getTool(),
 target)` + `setGoal(pose)` (IK once per goal), `MoveJointSkill(joint, target)`,
@@ -149,8 +157,9 @@ Verified pattern: `doc/tutorials/HelloWorld/scenarios/skills_retry.bt.yaml`.
 
 Scenario `controller.planner` (goal) + `scenarios/<x>.domain.pddl` + world
 `kind:`. In `ScenarioLogic::setup`: `p_simulation.planning().observe("holding",
-[](RobotContext const&, Args a){ return truth(...); })` per predicate
-(beliefs only; `Truth::Unknown` when not observable), and
+[](CellContext const& c, Args a){ return truth(...); })` per predicate
+(the cell context, `Mission::getCellContext()`: name the robot from `a` with
+`findTeammate(c, a[0])`, or `onlyRobot(c)` for a lone robot; beliefs only; `Truth::Unknown` when not observable), and
 `bind("pick", {"Approach({0})", "Grasp({0})"}, {{"color", "{0}"}})` per
 action (BT node names; parameters go to the step blackboard). Missing
 observer/binding/kind → scenario refused with the list. Examples:

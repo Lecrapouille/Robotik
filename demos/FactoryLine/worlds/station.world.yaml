@@ -1,0 +1,20 @@
+# One station of the line: an arm between the place where the parts arrive
+# (on its left, y > 0) and the place where they leave (on its right, y < 0).
+# A camera above the station belongs to the cell, not to the arm: its
+# resource is cell.top_camera.
+world:
+  id: station
+
+  cell:
+    sensors:
+      top_camera:
+        type: camera
+        position: [0.4, 0.0, 1.6]
+        rpy: [3.141592653589793, 0.0, 0.0]   # looks down
+        fov: 70
+        frequency: 10
+
+  entities:
+    # The arm of the pack (data/packs/robotik.robots), without its camera.
+    - id: arm
+      use: robotik.robots.arm_6axis

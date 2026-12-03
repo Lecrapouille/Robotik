@@ -38,7 +38,9 @@ For every method and its contract, run `make doc`, then open `doc/doxygen/html/i
 | `worldModel()` | `WorldModel&`: beliefs shared by the robots |
 | `perception()` | `PerceptionPipeline&`: add detectors here |
 | `faults()` | `FaultInjector&` |
-| `requireContext()`, `requireContext(id)` | `RobotContext&`: the context passed to skills for the first robot or robot `id`; an unknown id throws |
+| `requireContext(id)`, `requireContext()` | `RobotContext&` (the cell context plus the robot): the context passed to the skills of robot `id`; without id, the robot of a cell that has one (several robots: throws); an unknown id throws |
+| `getCellContext()` | `CellContext const&`: what the planner, the tree conditions, the observers and the skills of the cell read: the shared beliefs, the time, the robots (`team`, read only) and the devices of the cell; it names no robot |
+| `getDetectionCamera()` | `Camera const*`: the camera whose frame gave the last detections (a robot's or the cell's), or null |
 | `factory()` | `bt::NodeFactory&`: register custom tree nodes (include `RobotIK/Autonomy/Skills/SkillNodes.hpp`) |
 | `getSpec()` | `MissionSpec const&` (controller, trajectories, parameters, …) |
 | `planning()` | `PlanningDomain&`: observers and bindings for the PDDL planner ([The PDDL planner: reference](../pddl-planner.md)) |
@@ -106,15 +108,16 @@ From a const cell, both interfaces are read only.
 
 | Method | Returns |
 |--------|---------|
-| `robot()` | `Robot&` for the first robot, as seen by its skills: joints, read-only sensors, actuators, and kinematics |
-| `robot(id)`, `robots()` | A robot selected by its entity id (or null), or all robots in file order (`Robot const*`) |
-| `runtime()`, `runtime(id)`, `runtimes()` | The corresponding `RobotRuntime` objects: true base pose, backend, entities, and writable sensors; access is read-only from a const mission |
+| `requireRobot(id)`, `findRobot(id)`, `robots()` | A robot by its entity id (throws, or null for an id read in a file), or all robots in file order (`Robot const*`), as seen by their skills: joints, read-only sensors, actuators, kinematics |
+| `robot()` | The robot of a cell that has one; with several robots it throws: no robot is implicit |
+| `requireRuntime(id)`, `findRuntime(id)`, `runtime()`, `runtimes()` | The corresponding `RobotRuntime` objects: true base pose, backend, entities, and writable sensors; access is read-only from a const mission |
+| `robot.requireSensor<T>(name)`, `robot.requireActuator<T>(name)` | A device of a robot named in C++ (throws when missing); `findSensor` / `findActuator` for a name read in a file (null) |
 | `connect()` | Builds the default shared physics if no backend was connected; call once before stepping a directly constructed cell |
 | `step(dt)`, `reset(seed)` | Advances the physical world, or starts a new episode; use the owning mission or simulation when present |
 | `getResources()` | The `ResourceManager` shared by all robots of the cell |
 | `physicsOptions()` | Physics options applied after `ScenarioLogic::setup`. Set them there: floating base, gravity compensation, time step, `armature`, `damping`, and `exact_inertia`. The world still supplies its bodies and floor |
 | `worldFrame()` | The entity for the world frame, with the z-axis pointing up. Attach objects fixed in the world here; a floating robot’s root moves |
-| `camera()` | `Camera*`: the first camera, or null |
+| `getDevices()` | The `RobotRuntime` of the devices fixed to the cell (world file `cell:`): a robot without joints, with the id `cell`, not in `robots()`. Its resources are `cell.<device>`: `getDevices().robot().requireSensor<Camera>("top_camera")` |
 | `getDesc()` | `CellDesc const&` (entities, physics fidelity, assets) |
 | `time()`, `useClock(clock)` | Elapsed time (the time of the mission), or selection of another clock |
 

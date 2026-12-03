@@ -142,8 +142,8 @@ AssetPack const* AssetResolver::findCompatible(std::string_view p_id,
 }
 
 // -----------------------------------------------------------------------------
-Result<std::filesystem::path>
-AssetResolver::resolveModel(std::string_view p_id) const
+Result<AssetPack const*> AssetResolver::findOwner(std::string_view p_id,
+                                                  char const* p_what) const
 {
     AssetPack const* best = nullptr;
     for (AssetPack const& pack : m_packs)
@@ -160,18 +160,42 @@ AssetResolver::resolveModel(std::string_view p_id) const
     {
         // A pack that could not be read is often the cause: say it, since a
         // headless host shows no Assets panel.
-        std::string message = "No asset pack provides '" + std::string(p_id) + "'";
+        std::string message = "No asset pack provides " + std::string(p_what) +
+                              "'" + std::string(p_id) + "'";
         for (std::string const& error : m_errors)
         {
             message += "; " + error;
         }
         return failure(message);
     }
-    std::string const key(p_id.substr(best->id.size() + 1U));
-    std::filesystem::path file = robotik::findModel(*best, key);
+    return best;
+}
+
+// -----------------------------------------------------------------------------
+Result<std::filesystem::path>
+AssetResolver::resolveModel(std::string_view p_id) const
+{
+    ROBOTIK_TRY_LET(pack, findOwner(p_id, ""));
+    std::string const key(p_id.substr(pack->id.size() + 1U));
+    std::filesystem::path file = robotik::findModel(*pack, key);
     if (file.empty())
     {
-        return failure("Pack '" + best->id + "' has no model '" + key + "'");
+        return failure("Pack '" + pack->id + "' has no model '" + key + "'");
+    }
+    return file;
+}
+
+// -----------------------------------------------------------------------------
+Result<std::filesystem::path>
+AssetResolver::resolveRobot(std::string_view p_id) const
+{
+    ROBOTIK_TRY_LET(pack, findOwner(p_id, "the robot "));
+    std::string const key(p_id.substr(pack->id.size() + 1U));
+    std::filesystem::path file = robotik::findRobot(*pack, key);
+    if (file.empty())
+    {
+        return failure("Pack '" + pack->id + "' has no robot '" + key +
+                       "' (robots: of its pack.yaml)");
     }
     return file;
 }

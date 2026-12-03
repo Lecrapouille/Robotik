@@ -33,7 +33,7 @@ models:
   arm: my_arm.urdf
 ```
 
-The keys are `id`, `version`, `license`, `source`, `description` and `models`. Each entry of `models` gives a key and a file, relative to the folder of the pack. The `license` is an SPDX expression: it tells who can copy the models. Write `NOASSERTION` when nobody checked it yet (the ABB meshes are in this case). Check the license before you give the files to other people.
+The keys are `id`, `version`, `license`, `source`, `description`, `models` and, optionally, `robots` ([step 5](#-5-give-a-ready-robot)). Each entry of `models` gives a key and a file, relative to the folder of the pack. The `license` is an SPDX expression: it tells who can copy the models. Write `NOASSERTION` when nobody checked it yet (the ABB meshes are in this case). Check the license before you give the files to other people.
 
 ## 🔌 3. Declare the pack in the plugin
 
@@ -60,7 +60,29 @@ In the world file, name the model by its id:
 
 Run a scenario of this world. If the run starts, the resolver found the model.
 
-## 🐞 5. Read the errors
+## 🤖 5. Give a ready robot
+
+A world places a robot with its `home`, its sensors and its actuators. When several worlds place the same robot, write these fields once in a robot file next to the model, `demos/MyRobot/data/arm.robot.yaml`:
+
+```yaml
+robots:
+  ready_arm:
+    model: my.robots.arm
+    home: { joint1: 0.0, joint2: 0.3 }
+    actuators:
+      arm: { type: joint_group }
+```
+
+Then list the file under `robots:` in `pack.yaml`. One file can hold several robots:
+
+```yaml
+robots:
+  - arm.robot.yaml
+```
+
+A world names the robot `use: my.robots.ready_arm` and gives only the `id` and the `pose`. The rules of the merge are in [the world file](../reference/world-file.md#-reuse-a-robot-the-robot-file).
+
+## 🐞 6. Read the errors
 
 If the key of the model is wrong (`my.robots.arms`), the message names the pack and the key:
 

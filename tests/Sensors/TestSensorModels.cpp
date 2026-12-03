@@ -124,7 +124,7 @@ entities:
     robotik::CellDesc const description =
         robotik::readWorld(world, ".", testAssets()).take();
     std::vector<robotik::SensorDesc> const& sensors =
-        robotik::firstRobot(description).sensors;
+        robotik::onlyRobot(description).sensors;
     ASSERT_EQ(sensors.size(), 4U);
     EXPECT_EQ(sensors[0].type, robotik::SensorDesc::Type::Camera);
     EXPECT_TRUE(sensors[0].camera.depth);

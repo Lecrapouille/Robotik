@@ -18,11 +18,13 @@
 /// - Promises: @c reset before the first tick; @c cancel when the scheduler
 ///   stops the skill; @c failure tells a tree (its code) and a person (its
 ///   words) why the run failed.
-/// - Expects: a skill reads only its @ref robotik::RobotContext; it declares
-///   the resources it needs in its @ref robotik::SkillSpec.
+/// - Expects: a skill reads only its @ref robotik::RobotContext (a skill
+///   of the cell, @ref robotik::CellSkill, its @ref robotik::CellContext);
+///   it declares the resources it needs in its @ref robotik::SkillSpec.
 #pragma once
 
 #include "RobotIK/Robot/Resources.hpp"
+#include "RobotIK/Autonomy/RobotContext.hpp"
 #include "RobotIK/Autonomy/Status.hpp"
 
 #include "RobotIK/Common/Math.hpp"
@@ -35,8 +37,6 @@
 
 namespace robotik
 {
-
-struct RobotContext;
 
 /// Higher runs first and may preempt lower (e.g. stop = 1000).
 using Priority = std::int32_t;
@@ -81,6 +81,8 @@ struct Precondition
     /// Human-readable text shown when the skill is blocked.
     std::string text;
     /// Returns true when the skill may start. Reads beliefs, not the truth.
+    /// A skill of the cell (@ref CellSkill) has no robot: it takes no
+    /// precondition (the scheduler refuses it).
     std::function<bool(RobotContext const&)> holds;
 };
 
@@ -126,8 +128,10 @@ struct SkillSpec
     Seconds stop_timeout{ 1.0 };
     /// Conditions checked before the start.
     std::vector<Precondition> preconditions{};
-    /// Id of the robot the skill drives (world entity); empty: the first
-    /// robot. The skill gets the @ref RobotContext of that robot.
+    /// Id of the robot the skill drives (world entity): the skill gets the
+    /// @ref RobotContext of that robot. Empty: the only robot of the cell
+    /// (the scheduler throws when there are several), or no robot for a
+    /// skill of the cell (@ref CellSkill), which must leave it empty.
     std::string robot{};
 };
 
@@ -265,6 +269,83 @@ private:
 
     /// Why the current run failed.
     SkillFailure m_failure;
+};
+
+// ****************************************************************************
+/// Skill of the cell: it drives no robot, but devices of the cell or of a
+/// plugin (a conveyor belt, a door, a light).
+///
+/// A belt that carries a part between two arms belongs to neither of
+/// them. Before this class, such a skill got the context of the first
+/// robot of the world file. A cell skill gets the @ref CellContext: the
+/// beliefs, the time, the robots (read only) and the devices of the cell.
+/// It reserves its devices like any skill, by its resources.
+///
+/// It leaves @ref SkillSpec::robot empty and takes no precondition: the
+/// scheduler refuses both, since there is no robot to give them.
+///
+/// @code
+/// // demos/DualArm/src/Conveyor.hpp
+/// class ConveySkill final: public robotik::CellSkill
+/// {
+/// public:
+///     robotik::Status tick(robotik::CellContext& p_context,
+///                          robotik::Seconds p_dt) override;
+///     void cancel(robotik::CellContext& p_context) override;
+/// };
+/// @endcode
+// ****************************************************************************
+class CellSkill: public Skill
+{
+public:
+
+    // -------------------------------------------------------------------------
+    /// Advances the skill by one step.
+    /// @param p_context Beliefs, robots and devices of the cell.
+    /// @param p_dt Duration of the tick.
+    /// @return @ref Status::RUNNING until the goal is met or failed.
+    // -------------------------------------------------------------------------
+    virtual Status tick(CellContext& p_context, Seconds p_dt) = 0;
+
+    // -------------------------------------------------------------------------
+    /// Cooperative stop: bring the devices of the skill to a safe state
+    /// (see @ref Skill::cancel).
+    /// @param p_context Beliefs, robots and devices of the cell.
+    // -------------------------------------------------------------------------
+    virtual void cancel(CellContext& /*p_context*/)
+    {
+        /* no-op */
+    }
+
+    // -------------------------------------------------------------------------
+    /// Stopping phase after @ref cancel (see @ref Skill::stopping).
+    /// @param p_context Beliefs, robots and devices of the cell.
+    /// @param p_dt Duration of the tick.
+    /// @return @ref Status::RUNNING while stopping. The default stops at once.
+    // -------------------------------------------------------------------------
+    virtual Status stopping(CellContext& /*p_context*/, Seconds /*p_dt*/)
+    {
+        return Status::SUCCESS;
+    }
+
+private:
+
+    // A composite skill may hold a cell skill as a child and call it with
+    // the context of its robot: the cell part of that context is given.
+    Status tick(RobotContext& p_context, Seconds p_dt) final
+    {
+        return tick(static_cast<CellContext&>(p_context), p_dt);
+    }
+
+    void cancel(RobotContext& p_context) final
+    {
+        cancel(static_cast<CellContext&>(p_context));
+    }
+
+    Status stopping(RobotContext& p_context, Seconds p_dt) final
+    {
+        return stopping(static_cast<CellContext&>(p_context), p_dt);
+    }
 };
 
 } // namespace robotik

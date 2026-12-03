@@ -63,7 +63,7 @@ TEST(Scenario, LoadsWorldEntitiesFaultsAndAssertions)
 
     robotik::CellDesc const& world = scenario.cell;
     EXPECT_EQ(world.id, "pick_place_cell");
-    robotik::EntityDesc const& robot = robotik::firstRobot(world);
+    robotik::EntityDesc const& robot = robotik::onlyRobot(world);
     ASSERT_EQ(robot.sensors.size(), 1U);
     EXPECT_EQ(robot.sensors[0].name, "wrist_camera");
     EXPECT_EQ(robot.sensors[0].camera.parent, "link6");
@@ -116,7 +116,7 @@ TEST(Scenario, OverridesChangeTheWorldBeforeItIsRead)
     EXPECT_DOUBLE_EQ(
         robotik::findEntity(scenario.cell, "red_cube")->pose.position.x, 0.30);
     EXPECT_DOUBLE_EQ(
-        robotik::firstRobot(scenario.cell).sensors[0].camera.noise, 0.05);
+        robotik::onlyRobot(scenario.cell).sensors[0].camera.noise, 0.05);
     EXPECT_FALSE(robotik::overrideValue(
         source, "world.entities.nobody.mass", robotik::ConfigNode("1")));
     EXPECT_FALSE(
@@ -226,7 +226,7 @@ TEST(Simulation, SurvivesACameraFailure)
     Outcome const outcome = run(simulation, robotik::Seed{ 7 });
     EXPECT_TRUE(outcome.passed);
     EXPECT_FALSE(
-        simulation.cell().robot().getResources().isAvailable("wrist_camera"));
+        simulation.cell().getResources().isAvailable("wrist_camera"));
 }
 
 // -----------------------------------------------------------------------------

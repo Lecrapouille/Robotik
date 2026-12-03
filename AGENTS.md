@@ -55,10 +55,12 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Kinematics (Pinocchio), SceneView, Assets/ (packs, resolver),
             Components/ (ECS data on entities)
   Cell/     several robots and objects: CellDesc (data: entities, physics
-            fidelity, assets), RoboticCell (robots, objects, physics, truth,
-            world queries, clock), StandaloneCell (StandaloneCell::open: no
+            fidelity, assets, devices of the cell), RoboticCell (robots,
+            objects, devices `getDevices()`, physics, truth, world queries,
+            clock), StandaloneCell (StandaloneCell::open: no
             job), Grasp/ (how a gripper holds, per fidelity)
-  Autonomy/ what decides: Skills/, SkillScheduler, RobotContext, Status,
+  Autonomy/ what decides: Skills/ (Skill, CellSkill), SkillScheduler,
+            CellContext, RobotContext, Status,
             TreeTypes, Perception/ (WorldModel), Planning/ (Pddl, PlannerSpec,
             PlanningDomain, PlanExecutor, PlanGraph, Kairos/), Agents/
   Mission/  a job in C++: MissionSpec (data: controller, faults, perception,
@@ -69,12 +71,13 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Story/ (actors moved by the story: events, actions, queries)
   Package/  files and plugins: Simulation (scenario = cell + verdict),
             StandaloneSimulation (StandaloneSimulation::open, headless),
-            RunReport, Scenario/ (World, Scenario, Experiment, Assertions,
+            RunReport, Factory (cells joined by buffers, one clock),
+            Scenario/ (World, Scenario, Experiment, FactoryFile, Assertions,
             Trajectory, PackagePath, FileRole), Plugin/ (PluginABI.h,
             PluginAPI.hpp, catalog, session)
 src/sim/  robotik-sim (ImGui host)  src/run/  robotik-run (CLI host)
 src/story/  robotik-story (plays the story of a scenario for another simulator, JSON lines)
-demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, data/
+demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
 tests/       GoogleTest; tests/Plugin uses doc/tutorials/HelloWorld as fixture
@@ -88,7 +91,8 @@ DualArm (two robots, parallel and temporal PDDL plans), MicroDuck (a small
 walking robot pushing a box in a room, ONNX policy), Reception (people
 played by a story in the hall of a reception robot; the robot looks at,
 greets and answers them: reactive tree, people tracker, YOLOX/YuNet/SFace
-on ONNX, speaker and microphone; see ROADMAP-HRI.md).
+on ONNX, speaker and microphone; see ROADMAP-HRI.md), FactoryLine (two
+stations joined by a belt: a factory file, doc/concepts/10-cells-and-factories.md).
 
 ## Commands
 
@@ -102,10 +106,11 @@ make check-asan              # tests with ASan (+UBSan if it links: SANITIZER=au
 make check-valgrind          # = make memcheck: tests under valgrind (values read before written)
 ./build/linux-gcc-debug/bin/RobotIK-tests --gtest_filter='Plugin*'
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/<Name>/scenarios/<s>.scenario.yaml [--seed N] [--trace] [--report r.json] [--real-time [factor]]
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/FactoryLine/factories/line.factory.yaml   # a factory: no --seed, no --report
 ```
 
 Headless exit code: 0 pass, 2 a run failed, 1 load error. `make` copies
-`worlds/ scenarios/ experiments/ data/` over `build/linux-gcc-debug/lib/robotik/plugins/<Name>/`: edit
+`worlds/ scenarios/ experiments/ factories/ data/` over `build/linux-gcc-debug/lib/robotik/plugins/<Name>/`: edit
 sources, not `build/`. Third parties are MyMakefile 3 targets: the core
 ones in `external/external.mk` (Compages, BlackThorn
 read by their `.mk` files), a plugin's own in its `<Name>.mk`; their commits
@@ -140,9 +145,9 @@ sources. At run time the hosts find the built packages with
   truth (`perception.fidelity: truth | noisy_truth`, per object): it is a
   mock of the detectors, done by the `Mission` and written in the run report,
   never by a skill.
-- File names carry their role: `x.world.yaml`, `x.scenario.yaml`,
+- File names carry their role: `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
   `x.rl.yaml`, `x.bt.yaml`, `x.domain.pddl`, `x.trajectory.yaml`,
-  `x.story.yaml`, `x.experiment.yaml`
+  `x.story.yaml`, `x.experiment.yaml`, `x.factory.yaml`
   (doc/concepts/02-worlds-scenarios-experiments.md).
   id = name without `.yaml` and `.scenario`, other dots → `_`
   (`pick.rl.yaml` → `pick_rl`).
@@ -173,10 +178,29 @@ sources. At run time the hosts find the built packages with
 - `ScenarioLogic::status` ends a run only when the scenario has no behavior tree
   and no planner.
 - Several robots in a world share one physics, one `ResourceManager`, one
-  `SkillScheduler` and the beliefs: device names are unique in the world;
+  `SkillScheduler` and the beliefs: a device belongs to its robot, its
+  resource is `<robot>.<device>` (`left.arm`; short name accepted when
+  unique), C++ reserves `devices.getResource(device)`;
   `SkillSpec::robot` says which robot a skill drives; with several
   robots the beliefs are in the world frame (`beliefFrame(mission)`), a
-  robot alone keeps its base frame; a skill calls `toBase(context, p)`. `RoboticCell::robot()` is the first one.
+  robot alone keeps its base frame; a skill calls `toBase(context, p)`. No
+  robot is implicit: `requireRobot(id)` / `findRobot(id)` (`requireRuntime`,
+  `findRuntime`); `robot()`, `runtime()`, `requireContext()`, `onlyRobot(desc)`
+  throw with several robots. A device: `robot.requireSensor<T>(name)`,
+  `requireActuator<T>(name)` (`find...` for a name read in a file).
+  `ScenarioLogic::act`/`status` run once per robot; the planner, tree
+  conditions and observers read `Mission::getCellContext()` (`CellContext`:
+  beliefs, time, `team` = every robot, `devices`; no robot: `onlyRobot(context)`
+  throws with several). A skill that drives no robot (a belt) derives from
+  `CellSkill` (empty `robot`, no precondition). A device fixed to the cell
+  (world `cell:` section: cameras, range, microphones, speakers) is
+  `cell.<device>`, held by a joint-less robot `RoboticCell::getDevices()`
+  that is not in `robots()`.
+- A factory (`x.factory.yaml`, `Package/Factory.hpp`) runs several cells (one
+  scenario each, own physics) on one clock, joined by buffers. It writes
+  `(memory parts_waiting)` / `(memory output_room)` in each cell's beliefs; a
+  cell logic publishes the counters `factory.parts_in` / `factory.parts_out`.
+  The factory never reads the truth of a cell. Not in the simulator.
 - `RobotBackend` (`Hal/`) is the hardware abstraction layer of one robot
   (`attach`, `reset`, `step`, `time`, `getHealth`). It sees a `RobotIo`, a
   non-virtual view on the joint arrays of the robot (names, commands,

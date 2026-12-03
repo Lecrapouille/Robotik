@@ -65,7 +65,7 @@ namespace robotik
 {
 
 class SkillScheduler;
-struct RobotContext;
+struct CellContext;
 
 // ****************************************************************************
 /// An entity of the world, as the planner sees it: its id and its kind.
@@ -259,7 +259,7 @@ public:
     /// @param p_context Robot API and beliefs of this tick.
     /// @return @c RUNNING, or @c SUCCESS / @c FAILURE once the run is over.
     // -------------------------------------------------------------------------
-    Status tick(RobotContext const& p_context);
+    Status tick(CellContext const& p_context);
 
     // -------------------------------------------------------------------------
     /// Drops the current plan and plans again at the next tick (user
@@ -272,14 +272,14 @@ public:
     /// @param p_context Robot API and beliefs.
     /// @return The PDDL problem the planner would get now.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string problem(RobotContext const& p_context) const;
+    [[nodiscard]] std::string problem(CellContext const& p_context) const;
 
     // -------------------------------------------------------------------------
     /// @param p_context Robot API and beliefs.
     /// @return Every atom with an observer, read now on the beliefs.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<ObservedAtom>
-    observe(RobotContext const& p_context) const;
+    observe(CellContext const& p_context) const;
 
     // --- Introspection ------------------------------------------------------
 
@@ -392,29 +392,29 @@ private:
     void load(std::vector<PlanningEntity> const& p_entities,
               PlanningDomain const& p_domain);
     /// Builds the problem, calls the planner and compiles the plan.
-    void plan(RobotContext const& p_context, std::string p_cause);
+    void plan(CellContext const& p_context, std::string p_cause);
     /// Orders the steps and builds the behavior tree of the plan.
     void compile();
     /// PA-BT: builds the behavior tree of @ref m_backchain.
-    void compileBackchain(RobotContext const& p_context, std::string p_cause);
+    void compileBackchain(CellContext const& p_context, std::string p_cause);
     /// PA-BT: puts the actions that make true the first condition that
     /// failed at the last tick under it. @return False when none can be.
-    [[nodiscard]] bool grow(RobotContext const& p_context);
+    [[nodiscard]] bool grow(CellContext const& p_context);
     /// PA-BT tree node: SUCCESS when condition @p_condition holds.
     [[nodiscard]] bt::Status condition(std::size_t p_condition,
-                                       RobotContext const& p_context);
+                                       CellContext const& p_context);
     /// PA-BT: true while action @p_action runs in the tree.
     [[nodiscard]] bool acting(std::size_t p_action) const;
     /// Ends the episode in @ref PlanState::Failed.
     void fail(std::string p_why);
     /// Waits replan.delay then plans again, or fails when no replan is left.
-    void retry(RobotContext const& p_context, std::string p_cause);
+    void retry(CellContext const& p_context, std::string p_cause);
     /// Tree node: SUCCESS when the effects of @p_step hold (or verify is off).
     [[nodiscard]] bt::Status check(std::size_t p_step,
-                                   RobotContext const& p_context);
+                                   CellContext const& p_context);
     /// Tree node: SUCCESS when every effect of @p_step already holds.
     [[nodiscard]] bt::Status skip(std::size_t p_step,
-                                  RobotContext const& p_context);
+                                  CellContext const& p_context);
     /// SUCCESS once @p_step may start (marks it started), else RUNNING.
     [[nodiscard]] bt::Status ready(std::size_t p_step);
     /// SUCCESS once @p_step may end, else RUNNING.
@@ -436,15 +436,15 @@ private:
     /// True when the atom is known and every belief it names was observed
     /// at or after @p_since (the @c observed check).
     [[nodiscard]] bool seenSince(Atom const& p_atom,
-                                 RobotContext const& p_context,
+                                 CellContext const& p_context,
                                  Seconds p_since) const;
     /// Value of a ground atom: a fact, or its observer on the beliefs.
     [[nodiscard]] Truth evaluate(Atom const& p_atom,
-                                 RobotContext const& p_context) const;
+                                 CellContext const& p_context) const;
     /// Empty when the goal holds; else which goal literal is false.
-    [[nodiscard]] std::string goalReached(RobotContext const& p_context) const;
+    [[nodiscard]] std::string goalReached(CellContext const& p_context) const;
     /// Explains why the tree failed: the step and its failed skill.
-    [[nodiscard]] std::string stepFailure(RobotContext const& p_context) const;
+    [[nodiscard]] std::string stepFailure(CellContext const& p_context) const;
     /// Entity ids of PDDL object names (unknown names are kept).
     [[nodiscard]] std::vector<std::string>
     ids(std::vector<std::string> const& p_names) const;
@@ -505,7 +505,7 @@ private:
     /// Set by a failed check: why the tree failed.
     std::string m_check_failure;
     /// Context of the tick in progress, for the check nodes.
-    RobotContext const* m_context = nullptr;
+    CellContext const* m_context = nullptr;
     /// Blackboard of the tree (step parameters).
     std::shared_ptr<bt::Blackboard> m_blackboard;
     /// Tree of the current plan.

@@ -1,0 +1,24 @@
+# Two cells of a factory line. Each scenario is one station: an arm takes a
+# part, works on it, then puts it out. Alone, a station works without end.
+# In the factory (factories/line.factory.yaml, run with robotik-run) the
+# loading station feeds the welding station through a belt.
+plugin:
+  id: robotik.factory_line
+  name: Factory line
+  version: 1.0.0
+  api_version: 1
+  category: Demo
+  description: Two cells of a factory joined by a belt. robotik-run factories/line.factory.yaml runs them together.
+
+library:
+  entrypoint: librobotik_factory_line.so
+
+resources:
+  packs:
+    - { id: robotik.robots, version: "1.1" }
+
+scenarios:
+  directory: scenarios
+  entries:
+    - { id: load, name: Loading station, file: load.scenario.yaml }
+    - { id: weld, name: Welding station, file: weld.scenario.yaml }

@@ -53,7 +53,7 @@ void Conveyor::reset()
 void Conveyor::simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
 {
     if (!m_running || m_jammed ||
-        !p_cell.robot().getResources().isAvailable(RESOURCE))
+        !p_cell.getResources().isAvailable(RESOURCE))
     {
         return;
     }
@@ -108,7 +108,7 @@ ConveySkill::ConveySkill(Conveyor& p_conveyor,
 }
 
 // -----------------------------------------------------------------------------
-robotik::Status ConveySkill::tick(robotik::RobotContext& p_context,
+robotik::Status ConveySkill::tick(robotik::CellContext& p_context,
                                   robotik::Seconds /*p_dt*/)
 {
     if (!m_started)
@@ -141,7 +141,7 @@ robotik::Status ConveySkill::tick(robotik::RobotContext& p_context,
 }
 
 // -----------------------------------------------------------------------------
-void ConveySkill::cancel(robotik::RobotContext& /*p_context*/)
+void ConveySkill::cancel(robotik::CellContext& /*p_context*/)
 {
     m_conveyor.stop();
 }

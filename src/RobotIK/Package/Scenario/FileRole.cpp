@@ -22,7 +22,7 @@ struct Spelling
     std::string_view extension;
 };
 
-static constexpr std::array<Spelling, 15> SPELLINGS{ {
+static constexpr std::array<Spelling, 19> SPELLINGS{ {
     { FileRole::World, ".world.yaml" },
     { FileRole::Scenario, ".scenario.yaml" },
     { FileRole::Rl, ".rl.yaml" },
@@ -31,6 +31,8 @@ static constexpr std::array<Spelling, 15> SPELLINGS{ {
     { FileRole::Trajectory, ".trajectory.yaml" },
     { FileRole::Story, ".story.yaml" },
     { FileRole::Experiment, ".experiment.yaml" },
+    { FileRole::Robot, ".robot.yaml" },
+    { FileRole::Factory, ".factory.yaml" },
     { FileRole::World, ".world.yml" },
     { FileRole::Scenario, ".scenario.yml" },
     { FileRole::Rl, ".rl.yml" },
@@ -38,6 +40,8 @@ static constexpr std::array<Spelling, 15> SPELLINGS{ {
     { FileRole::Trajectory, ".trajectory.yml" },
     { FileRole::Story, ".story.yml" },
     { FileRole::Experiment, ".experiment.yml" },
+    { FileRole::Robot, ".robot.yml" },
+    { FileRole::Factory, ".factory.yml" },
 } };
 
 // -----------------------------------------------------------------------------
@@ -113,6 +117,8 @@ bool runnableRole(std::filesystem::path const& p_file)
         case FileRole::Domain:
         case FileRole::Trajectory:
         case FileRole::Story:
+        case FileRole::Robot:
+        case FileRole::Factory: // robotik-run only: several cells at once.
             break;
     }
     return false;

@@ -393,6 +393,8 @@ static FileTab kindOf(std::filesystem::path const& p_path,
             return FileTab::Planner;
         case robotik::FileRole::Trajectory:
         case robotik::FileRole::Story:
+        case robotik::FileRole::Robot:
+        case robotik::FileRole::Factory:
             return FileTab::Other;
         case robotik::FileRole::Unknown:
             break;

@@ -153,7 +153,13 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
     }
     field("id", "%s", scenario.mission.id.c_str());
     field("world", "%s", scenario.cell.id.c_str());
-    field("robot", "%s", robotik::firstRobot(scenario.cell).model_ref.c_str());
+    std::string models;
+    for (robotik::EntityDesc const* robot : robotik::robotsOf(scenario.cell))
+    {
+        models += (models.empty() ? "" : ", ") + robot->id + " (" +
+                  robot->model_ref + ")";
+    }
+    field("robots", "%s", models.c_str());
     std::string const controller =
         scenario.mission.controller.planner
             ? "PDDL planner, " +

@@ -188,7 +188,7 @@ robotik::Space PickPlaceAction::space() const
 // -----------------------------------------------------------------------------
 void PickPlaceAction::setup(robotik::Mission& p_mission)
 {
-    m_arm = p_mission.cell().robot().getActuators().find<robotik::JointGroup>("arm");
+    m_arm = p_mission.cell().robot().findActuator<robotik::JointGroup>("arm");
     if (m_arm == nullptr)
     {
         throw std::runtime_error(

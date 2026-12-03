@@ -18,9 +18,10 @@
 /// {
 ///     robotik::PlanningDomain& domain = p_mission.planning();
 ///     // State: computed on the beliefs, never on the ground truth.
-///     domain.observe("holding", [](robotik::RobotContext const& p_context,
+///     domain.observe("holding", [](robotik::CellContext const& p_context,
 ///                                  robotik::Args p_args) {
-///         return robotik::truth(heldObject(p_context) == p_args[0]);
+///         return robotik::truth(
+///             heldObject(robotik::onlyRobot(p_context)) == p_args[0]);
 ///     });
 ///     // Action -> behavior tree nodes; {0} is the first argument.
 ///     domain.bind("pick", { "Approach({0})", "Reach({0})", "Grasp({0})" });
@@ -53,7 +54,7 @@
 namespace robotik
 {
 
-struct RobotContext;
+struct CellContext;
 
 /// Arguments of an observed atom: entity ids, in the order of the PDDL
 /// parameters.
@@ -61,7 +62,7 @@ using Args = std::span<std::string const>;
 
 /// Value of a predicate for these arguments, from the beliefs. Return
 /// @c Truth::Unknown when the beliefs cannot tell.
-using Observer = std::function<Truth(RobotContext const&, Args)>;
+using Observer = std::function<Truth(CellContext const&, Args)>;
 
 // ****************************************************************************
 /// Behavior tree nodes run for one action of the plan, in order.

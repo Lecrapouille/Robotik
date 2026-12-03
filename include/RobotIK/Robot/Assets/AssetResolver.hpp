@@ -96,6 +96,17 @@ public:
     resolveModel(std::string_view p_id) const;
 
     // -------------------------------------------------------------------------
+    /// Gives the robot file (@c x.robot.yaml) that holds a robot named by
+    /// @c use: in a world or in another robot file. The pack is chosen as
+    /// in @ref resolveModel; the robot name is the part after the pack id.
+    /// @param p_id Robot id, @c <pack-id>.<name> (e.g.
+    ///   @c robotik.robots.arm_6axis).
+    /// @return Absolute robot file; fails when no pack provides it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<std::filesystem::path>
+    resolveRobot(std::string_view p_id) const;
+
+    // -------------------------------------------------------------------------
     /// Loads the pack at a root, or every pack one level below it. A
     /// manifest that cannot be read is kept in @ref getErrors, not thrown:
     /// one bad pack does not stop the others.
@@ -152,6 +163,13 @@ private:
     /// Loads one pack and checks it against the packs already known.
     // -------------------------------------------------------------------------
     void addPack(std::filesystem::path const& p_root);
+
+    // -------------------------------------------------------------------------
+    /// Finds the pack with the longest id prefixing @p_id.
+    /// @return The pack, or a message naming @p_what and the scan errors.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<AssetPack const*> findOwner(std::string_view p_id,
+                                                     char const* p_what) const;
 
     /// Packs found, in search order.
     std::vector<AssetPack> m_packs;

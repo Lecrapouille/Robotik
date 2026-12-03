@@ -94,7 +94,7 @@ struct JointHistory
     std::size_t count = 0;
 
     void clear();
-    void record(robotik::Simulation const& p_simulation);
+    void record(robotik::Robot const& p_robot, robotik::Seconds p_time);
     /// Index of the latest sample, or CAPACITY when empty.
     [[nodiscard]] std::size_t latest() const;
 };
@@ -387,6 +387,10 @@ struct UiState
     /// The item chosen in any panel, and the one the Inspector keeps
     /// (kind None: the Inspector follows the selection).
     Selection selection;
+    /// Id of the robot that the Joints, Teach Pendant and Cameras panels
+    /// show. Set at load to the first robot of the world file; with
+    /// several robots, the operator chooses it in the Joints panel.
+    std::string robot;
     Selection pinned;
     /// Windows to bring to the front once the panels are drawn (a click
     /// in the status bar, a new layout), in this order.
@@ -518,9 +522,11 @@ struct App
         return { robotik::Pacer::Mode::RealTime, static_cast<double>(speed) };
     }
     std::uint64_t seed = 0;
-    /// When set, replaces @c robot.tool read from the scenario file.
+    /// When set, replaces the tool read from the world file on the robot
+    /// @c tool_override_robot.
     bool tool_override = false;
     std::string tool_override_name;
+    std::string tool_override_robot;
 
     /// Stops the plugin before the simulation it listens to is freed.
     ~App();

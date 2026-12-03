@@ -1,0 +1,13 @@
+# The welding station: 3 seconds a part, the slowest of the line.
+scenario:
+  id: weld
+  description: Welding station. An arm takes a part, welds it, puts it out.
+  world: worlds/station.world.yaml
+  seed: 1
+  timeout: 12
+  parameters:
+    work: 3.0      # s, time on one part
+    swing: 0.6     # rad
+  assertions:
+    - (>= factory.parts_out 3)
+    - { condition: (== (collision_count arm) 0), phase: always }

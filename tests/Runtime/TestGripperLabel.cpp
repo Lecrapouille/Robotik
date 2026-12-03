@@ -30,7 +30,7 @@ TEST(GripperLabel, TheVacuumIsMeasuredTheEntityStaysInTheCell)
 {
     robotik::StandaloneRobot robot = armWithCup();
     auto& cup =
-        *robot.robot().getActuators().find<robotik::VacuumGripper>("vacuum");
+        robot.robot().requireActuator<robotik::VacuumGripper>("vacuum");
     compages::world::EntityId const cube = robot.getWorld().entity("cube").id();
     robotik::HeldObjects held;
 
@@ -52,7 +52,7 @@ TEST(GripperLabel, LosingTheVacuumForgetsTheLabel)
 {
     robotik::StandaloneRobot robot = armWithCup();
     auto& cup =
-        *robot.robot().getActuators().find<robotik::VacuumGripper>("vacuum");
+        robot.robot().requireActuator<robotik::VacuumGripper>("vacuum");
     robot.runtime().measureHolding(cup, true);
     cup.setLabel("red_cube");
     EXPECT_EQ(cup.getLabel(), "red_cube");

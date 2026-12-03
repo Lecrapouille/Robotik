@@ -192,14 +192,13 @@ Mission::Mission(compages::world::World& p_world,
         robot->setLocalization(m_spec.localization);
     }
     m_queries = missionQueries();
-    if (m_cell.runtimes().size() > 1U)
-    {
-        m_team = m_cell.robots();
-    }
+    m_team = m_cell.robots();
+    m_cell_context.team = m_team;
+    m_cell_context.devices = &m_cell.getDevices().robot();
+    m_cell_context.id = m_cell.getDesc().id;
     for (std::unique_ptr<RobotRuntime> const& robot : m_cell.runtimes())
     {
-        m_contexts.push_back(
-            RobotContext{ robot->robot(), m_world_model, {}, {}, m_team });
+        m_contexts.push_back(RobotContext{ m_cell_context, robot->robot() });
     }
     connectPerception();
 
@@ -288,9 +287,16 @@ void Mission::addStoryAction(CustomStoryAction p_action)
 // -----------------------------------------------------------------------------
 void Mission::connectPerception()
 {
+    // The cameras of the robots and of the cell, with what carries them.
+    std::vector<RobotRuntime*> carriers;
     for (std::unique_ptr<RobotRuntime> const& robot : m_cell.runtimes())
     {
-        RobotRuntime& runtime = *robot;
+        carriers.push_back(robot.get());
+    }
+    carriers.push_back(&m_cell.getDevices());
+    for (RobotRuntime* carrier : carriers)
+    {
+        RobotRuntime& runtime = *carrier;
         SensorSet& sensors = runtime.getSensors();
         for (std::size_t i = 0; i < sensors.countDevices(); ++i)
         {
@@ -300,19 +306,24 @@ void Mission::connectPerception()
                 continue;
             }
             camera->onFrame(
-                [this, &runtime](CameraFrame const& p_frame)
+                [this, &runtime, camera](CameraFrame const& p_frame)
                 {
+                    m_detection_camera = camera;
                     Detections const& detections =
                         m_perception.process(p_frame);
-                    if (m_cell.runtimes().size() == 1U)
+                    // The frame is in the base frame of its carrier; the
+                    // beliefs in the base frame of a robot alone, or in
+                    // the world frame with several robots.
+                    if (m_team.size() == 1U &&
+                        &runtime.robot() == m_team.front())
                     {
                         m_world_model.update(detections);
                         return;
                     }
-                    // Shared beliefs live in the world frame.
                     Detections lifted = detections;
-                    lifted.camera =
-                        runtime.robot().getBase().pose * lifted.camera;
+                    lifted.camera = beliefFrame(*this).inverse() *
+                                    runtime.robot().getBase().pose *
+                                    lifted.camera;
                     m_world_model.update(lifted);
                 });
         }
@@ -330,6 +341,7 @@ void Mission::reset(Seed p_seed)
 
     m_cell.getResources().restoreAll();
     m_scheduler->reset();
+    m_detection_camera = nullptr;
     m_faults.reset(p_seed.derive("faults"));
     m_perception_random = Random(p_seed.derive("perception"));
 
@@ -393,21 +405,16 @@ void Mission::step(Seconds p_dt)
     if (!m_suspended && !stalled)
     {
         m_faults.update(m_cell.getResources(), before, elapsed);
-        // One context per robot, in the same order (see the constructor).
-        for (RobotContext& context : m_contexts)
-        {
-            context.time = before;
-            context.dt = elapsed;
-        }
+        setTime(before, elapsed);
         if (m_executor && !m_controller_stopped)
         {
-            m_status = m_executor->tick(m_contexts.front());
+            m_status = m_executor->tick(m_cell_context);
         }
         else if (m_tree && !m_controller_stopped)
         {
             m_status = toStatus(m_tree->tick());
         }
-        m_scheduler->update(m_contexts);
+        m_scheduler->update(m_cell_context, m_contexts);
     }
 
     m_cell.step(p_dt);
@@ -433,26 +440,32 @@ void Mission::step(Seconds p_dt)
     {
         // The robot side sees the time after the physics step, like status,
         // and the duration of that step as the clock measured it.
+        setTime(m_cell.time(), m_cell.time() - before);
+        // Each robot acts with its own context: no robot is the default.
         for (RobotContext& context : m_contexts)
         {
-            context.time = m_cell.time();
-            context.dt = m_cell.time() - before;
+            m_logic->act(context, p_dt);
         }
-        m_logic->act(m_contexts.front(), p_dt);
         m_logic->simulate(m_cell, p_dt);
         m_logic->observe(std::as_const(*this), p_dt);
         if (m_tree == nullptr && m_executor == nullptr)
         {
-            switch (m_logic->status(m_contexts.front()))
+            // A failure of one robot ends the run; a success needs all.
+            std::size_t successes = 0U;
+            for (RobotContext const& context : m_contexts)
             {
-                case Status::SUCCESS:
-                    m_status = Status::SUCCESS;
-                    break;
-                case Status::FAILURE:
+                Status const status = m_logic->status(context);
+                if (status == Status::FAILURE)
+                {
                     m_status = Status::FAILURE;
                     break;
-                default:
-                    break;
+                }
+                successes += status == Status::SUCCESS ? 1U : 0U;
+            }
+            if (m_status != Status::FAILURE &&
+                successes == m_contexts.size())
+            {
+                m_status = Status::SUCCESS;
             }
         }
     }
@@ -759,7 +772,7 @@ std::vector<ConditionQuery> Mission::missionQueries() const
                       "' (the scenario logic gives them to the planner)");
               }
               Args const args(p_args.begin() + 1, p_args.end());
-              switch ((*observer)(m_contexts.front(), args))
+              switch ((*observer)(m_cell_context, args))
               {
                   case Truth::True:
                       return 1.0;
@@ -917,7 +930,7 @@ void Mission::addSkills()
         std::vector<ResourceRequirement> arm;
         if (auto const* group = actuators.findFirst<JointGroup>())
         {
-            arm.push_back(resources.require(group->getName()));
+            arm.push_back({ actuators.getResource(*group) });
         }
         std::vector<ResourceRequirement> everything;
         for (std::size_t i = 0; i < actuators.countDevices(); ++i)
@@ -942,6 +955,17 @@ void Mission::addSkills()
     }
 }
 // -----------------------------------------------------------------------------
+void Mission::setTime(Seconds p_time, Seconds p_dt)
+{
+    m_cell_context.time = p_time;
+    m_cell_context.dt = p_dt;
+    for (RobotContext& context : m_contexts)
+    {
+        context.time = p_time;
+        context.dt = p_dt;
+    }
+}
+// -----------------------------------------------------------------------------
 Pose Mission::trueBeliefFrame() const
 {
     return m_cell.runtimes().size() == 1U ? m_cell.runtime().getTrueBase().pose
@@ -952,7 +976,8 @@ RobotContext& Mission::requireContext(std::string_view p_id)
 {
     if (p_id.empty())
     {
-        return m_contexts.front();
+        // The only robot: the cell refuses an implicit one among several.
+        p_id = m_cell.robot().getId();
     }
     for (RobotContext& context : m_contexts)
     {
@@ -1005,7 +1030,7 @@ void Mission::loadTree()
         return;
     }
     m_blackboard = std::make_shared<bt::Blackboard>();
-    // The conditions written as text read the beliefs of the first robot.
+    // The conditions written as text read the beliefs of the team.
     Result<ConfigNode> const yaml = ConfigNode::load(file);
     if (!yaml)
     {
@@ -1016,13 +1041,7 @@ void Mission::loadTree()
     collectConditionTexts(yaml.value(), texts);
     if (!texts.empty())
     {
-        if (m_contexts.empty())
-        {
-            throw std::runtime_error("Behavior tree '" + file.string() +
-                                     "': a condition reads the beliefs of "
-                                     "a robot, and the world has none");
-        }
-        RobotContext const& context = m_contexts.front();
+        CellContext const& context = m_cell_context;
         BeliefThresholds thresholds;
         thresholds.max_age = m_spec.perception.max_age;
         Result<void> const registered =
@@ -1085,7 +1104,7 @@ Trajectory Mission::requireTrajectory(std::string_view p_name,
         return found->second;
     }
     RobotRuntime const* runtime =
-        p_robot.empty() ? &m_cell.runtime() : m_cell.runtime(p_robot);
+        p_robot.empty() ? &m_cell.runtime() : m_cell.findRuntime(p_robot);
     if (runtime == nullptr)
     {
         throw std::invalid_argument("the cell has no robot '" +

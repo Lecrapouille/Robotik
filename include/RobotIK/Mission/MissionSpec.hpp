@@ -174,7 +174,7 @@ struct MissionSpec
 /// posture only on robots and tools; an attachment names another entity
 /// (a tool lands its tool_mount on the flange of a robot, one tool per
 /// robot, two levels of nesting at most); a tool touches other entities;
-/// device names are unique in the world (one resource manager).
+/// device names are unique on their robot (resource @c <robot>.<device>).
 ///
 /// @code
 /// robotik::CellDesc world;   // no entity

@@ -15,38 +15,41 @@
 world:
   id: tray_cell
 
+  # What belongs to the cell, not to an arm: a camera fixed above the
+  # stands, looking down (the camera looks along its z axis, so the half
+  # turn about x points it at the floor). Its resource is cell.top_camera,
+  # next to left.wrist_camera and right.wrist_camera.
+  cell:
+    sensors:
+      top_camera:
+        type: camera
+        position: [0.6, 0.0, 1.8]
+        rpy: [3.141592653589793, 0.0, 0.0]
+        fov: 70
+        frequency: 10
+
   entities:
+    # The two arms: the same arm (arm.robot.yaml), each with its own place
+    # and start position.
     - id: left
-      type: robot
+      use: worlds/arm.robot.yaml
       kind: arm
-      model: robotik.robots.robot_6axis
       # The cup points up, below the height of the rails, between the stands.
       home: { joint1: 0.0, joint2: 0.686, joint3: 0.979, joint4: 0.0, joint5: -1.665, joint6: 0.0 }
-      sensors:
-        left_camera: { type: camera, parent: link6, position: [0.05, 0.0, 0.0], fov: 70,
-                       resolution: [320, 240], frequency: 15 }
-      actuators:
-        left_arm: { type: joint_group, joints: [joint1, joint2, joint3, joint4, joint5, joint6] }
     - id: left_cup
       type: tool
       model: robotik.tools.vacuum
       attach: { parent: left.flange, frame: tool_mount }
       actuators:
-        left_gripper: { type: vacuum }
+        gripper: { type: vacuum }
 
     - id: right
-      type: robot
+      use: worlds/arm.robot.yaml
       kind: arm
-      model: robotik.robots.robot_6axis
+      # On the pedestal, turned to face the left arm.
       pose: { position: [1.02, 0.0, 0.55], rpy: [0.0, 0.0, 3.141592653589793] }
       # Turned aside, the drill pointing down, out of the way of the tray.
       home: { joint1: 1.2, joint2: -0.1, joint3: 1.55, joint4: 0.0, joint5: 1.69, joint6: 0.0 }
-      sensors:
-        right_camera: { type: camera, parent: link6, position: [0.05, 0.0, 0.0], fov: 70,
-                        resolution: [320, 240], frequency: 15 }
-      actuators:
-        # The arm alone: the spindle of the drill is not one of its joints.
-        right_arm: { type: joint_group, joints: [joint1, joint2, joint3, joint4, joint5, joint6] }
     - id: right_drill
       type: tool
       model: robotik.tools.drill
@@ -56,7 +59,7 @@ world:
       sensors:
         # Force received by the spindle from the drill body: the drill feels
         # the tray instead of trusting where it believes the tray is.
-        right_ft: { type: force_torque, link: drill_spindle, force: 0.05, torque: 0.005 }
+        ft: { type: force_torque, link: drill_spindle, force: 0.05, torque: 0.005 }
 
     # Furniture: fixed bodies of the physics.
     - id: pedestal

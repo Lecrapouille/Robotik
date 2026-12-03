@@ -303,13 +303,16 @@ public:
     void update(RobotContext& p_context);
 
     // -------------------------------------------------------------------------
-    /// Same, for a world of several robots: each skill gets the context of
-    /// the robot it drives (@ref SkillSpec::robot, the first context
-    /// when empty).
-    /// @param p_contexts One context per robot.
+    /// Same, for a cell: each skill gets the context of the robot it drives
+    /// (@ref SkillSpec::robot; empty: the only robot), a skill of the cell
+    /// (@ref CellSkill) gets @p p_cell.
+    /// @param p_cell The cell: beliefs, time, robots, devices of the cell.
+    /// @param p_contexts One context per robot of the cell.
     /// @throws std::runtime_error for a skill driving an unknown robot.
+    /// @throws std::logic_error for a skill that names no robot in a cell
+    ///   of several robots.
     // -------------------------------------------------------------------------
-    void update(std::span<RobotContext> p_contexts);
+    void update(CellContext& p_cell, std::span<RobotContext> p_contexts);
 
     // -------------------------------------------------------------------------
     /// Forgets every run and releases every resource (episode reset).
@@ -420,6 +423,14 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    /// @return The resources the skills reserve: their names for a message.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] ResourceManager const& getResources() const
+    {
+        return m_resources;
+    }
+
+    // -------------------------------------------------------------------------
     /// @return Chronological list of runs since the last @ref reset.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::span<SkillRun const> trace() const
@@ -429,8 +440,17 @@ public:
 
 private:
 
+    /// Context of skill @p_id (during @ref update): its robot's, or the
+    /// cell's for a skill of the cell.
+    [[nodiscard]] CellContext& contextOf(SkillId p_id) const;
     /// Context of the robot skill @p_id drives (during @ref update).
-    [[nodiscard]] RobotContext& contextOf(SkillId p_id) const;
+    [[nodiscard]] RobotContext& robotContextOf(SkillId p_id) const;
+    /// Ticks skill @p_id with its context.
+    Status tickSkill(SkillId p_id);
+    /// Calls @ref Skill::cancel of skill @p_id with its context.
+    void cancelSkill(SkillId p_id);
+    /// Calls @ref Skill::stopping of skill @p_id with its context.
+    Status stoppingSkill(SkillId p_id);
     /// Starts a waiting skill whose resources and preconditions are met.
     void admit(SkillId p_id);
     /// Finds in @ref m_victims every holder that blocks @p_by, without
@@ -467,6 +487,8 @@ private:
 
     /// Skills, indexed by @ref SkillId.
     std::vector<std::unique_ptr<Skill>> m_skills;
+    /// The same skill when it is a skill of the cell, else null.
+    std::vector<CellSkill*> m_cell_skills;
     /// Description of each skill.
     std::vector<SkillSpec> m_descriptions;
     /// State of each skill.
@@ -503,6 +525,8 @@ private:
 
     /// Contexts of the @ref update in progress.
     std::span<RobotContext> m_contexts;
+    /// Context of the cell of the @ref update in progress.
+    CellContext* m_cell = nullptr;
     /// Phases since the last reset.
     std::vector<SkillRun> m_trace;
     /// Skills to admit, sorted by priority then order.

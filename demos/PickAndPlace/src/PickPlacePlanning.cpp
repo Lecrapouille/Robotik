@@ -23,12 +23,12 @@ static constexpr double FRESH_BELIEF = 0.5;
 void registerPlanning(robotik::PlanningDomain& p_domain)
 {
     using robotik::Args;
-    using robotik::RobotContext;
+    using robotik::CellContext;
     using robotik::Truth;
 
     // --- State, from the beliefs only --------------------------------------
     p_domain.observe("seen",
-                     [](RobotContext const& p_context, Args p_args)
+                     [](CellContext const& p_context, Args p_args)
                      {
                          robotik::WorldObject const* object =
                              p_context.world_model.find(p_args[0]);
@@ -36,16 +36,16 @@ void registerPlanning(robotik::PlanningDomain& p_domain)
                                                observed(*object));
                      });
     p_domain.observe("holding",
-                     [](RobotContext const& p_context, Args p_args)
+                     [](CellContext const& p_context, Args p_args)
                      {
                          return robotik::truth(
-                             robotik::heldObject(p_context.robot) == p_args[0]);
+                             robotik::heldObject(robotik::onlyRobot(p_context)) == p_args[0]);
                      });
     p_domain.observe("hand_empty",
-                     [](RobotContext const& p_context, Args)
+                     [](CellContext const& p_context, Args)
                      {
                          robotik::VacuumGripper const* gripper =
-                             robotik::findGripper(p_context.robot, {});
+                             robotik::findGripper(robotik::onlyRobot(p_context), {});
                          if (gripper == nullptr)
                          {
                              return Truth::Unknown;
@@ -59,7 +59,7 @@ void registerPlanning(robotik::PlanningDomain& p_domain)
     // unknown, not false.
     p_domain.observe(
         "in",
-        [](RobotContext const& p_context, Args p_args)
+        [](CellContext const& p_context, Args p_args)
         {
             robotik::WorldObject const* object =
                 p_context.world_model.find(p_args[0]);
@@ -69,7 +69,7 @@ void registerPlanning(robotik::PlanningDomain& p_domain)
             {
                 return Truth::Unknown;
             }
-            if (robotik::heldObject(p_context.robot) == p_args[0])
+            if (robotik::heldObject(robotik::onlyRobot(p_context)) == p_args[0])
             {
                 return Truth::False;
             }

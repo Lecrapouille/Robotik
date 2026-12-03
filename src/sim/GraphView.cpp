@@ -94,7 +94,7 @@ static std::string detailOf(App const& p_app, std::string const& p_name)
     for (robotik::ResourceRequirement const& need : description.resources)
     {
         text += (&need == &description.resources.front() ? "  " : " ") +
-                mission.cell().robot().getResources().getName(need.id);
+                mission.cell().getResources().getName(need.id);
     }
     return text;
 }
@@ -323,7 +323,7 @@ static void fromPlan(App& p_app,
                 box.tip +=
                     (box.tip.empty() ? "" : "\n") + name + ": " +
                     skillWhy(skills,
-                             p_app.simulation->cell().robot().getResources(),
+                             p_app.simulation->cell().getResources(),
                              id);
             }
         }
@@ -363,7 +363,7 @@ static std::size_t fromNode(App& p_app,
         if (skills.state(id) == robotik::SkillState::Waiting)
         {
             box.tip = skillWhy(
-                skills, p_app.simulation->cell().robot().getResources(), id);
+                skills, p_app.simulation->cell().getResources(), id);
         }
     }
     p_boxes.push_back(std::move(box));
@@ -591,7 +591,7 @@ static void skillCells(App& p_app, robotik::SkillId p_id)
 {
     robotik::Mission& mission = p_app.simulation->mission();
     robotik::SkillScheduler& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().robot().getResources();
+    robotik::ResourceManager const& resources = mission.cell().getResources();
     robotik::SkillSpec const& description = skills.description(p_id);
     robotik::SkillState const state = skills.state(p_id);
     ImGui::TableNextColumn();

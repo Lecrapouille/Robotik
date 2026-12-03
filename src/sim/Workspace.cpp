@@ -824,7 +824,7 @@ static std::string alertOf(App const& p_app, Workspace p_workspace)
             line("Emergency stop engaged.");
         }
         robotik::ResourceManager const& resources =
-            simulation.cell().robot().getResources();
+            simulation.cell().getResources();
         for (std::size_t i = 0; i < resources.countResources(); ++i)
         {
             robotik::ResourceId const id = static_cast<robotik::ResourceId>(i);
@@ -1079,7 +1079,7 @@ static void statusBar(App& p_app)
             ImGui::SetItemTooltip("Show the assertions.");
 
             robotik::ResourceManager const& resources =
-                simulation.cell().robot().getResources();
+                simulation.cell().getResources();
             std::size_t faults = 0;
             std::string first;
             for (robotik::ResourceId id = 0; id < resources.countResources();

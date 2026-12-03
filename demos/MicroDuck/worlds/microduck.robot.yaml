@@ -1,0 +1,38 @@
+# The Microduck, a small walking robot by Pollen Robotics (about 25 cm tall,
+# 14 motors), ready for the worlds of this plugin.
+#
+# A world takes it with `use: worlds/microduck.robot.yaml` and gives it a
+# place (`pose:`). Its 3D model is made by the Makefile of the plugin
+# (data/microduck), which is not kept in git: this file stays here, in
+# worlds/, so that `make` copies it next to the worlds.
+#
+# Units: metres for lengths, radians for angles (3.14 = half a turn).
+# Axes: z points up.
+robots:
+  microduck:
+    # The 3D model: robot "microduck" of the pack robotik.pollen.
+    model: robotik.pollen.microduck
+    # Start position, one angle per joint: the duck stands, in the pose
+    # from which its walking program (the policy) learned to walk.
+    home:
+      left_hip_yaw: 0.0
+      left_hip_roll: -0.087266463
+      left_hip_pitch: -0.457924
+      left_knee: -0.00494
+      left_ankle: 0.452984
+      neck_pitch: 0.34906585
+      head_pitch: 0.34906585
+      head_yaw: 0.0
+      head_roll: 0.0
+      right_hip_yaw: 0.0
+      right_hip_roll: 0.087266463
+      right_hip_pitch: 0.457924
+      right_knee: 0.00494
+      right_ankle: -0.452984
+    sensors:
+      # The balance sensor (IMU) in the body: it measures the tilt and the
+      # turn speed, 200 times per second. The walking program reads it.
+      imu: { type: imu, parent: trunk_base, frequency: 200 }
+    actuators:
+      # All the motors together, under the name "body".
+      body: { type: joint_group }

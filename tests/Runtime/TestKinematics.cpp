@@ -163,7 +163,7 @@ TEST(RobotRuntime, MoveJointReachesTheCommand)
     (void)physics->load(urdf);
     robot.connect(std::move(physics));
     robotik::WorldModel beliefs;
-    robotik::RobotContext context{ robot.robot(), beliefs, {}, {} };
+    robotik::RobotContext context{ { beliefs }, robot.robot() };
     robotik::MoveJointSkill skill(
         "revolute_joint", robotik::Radians(0.5), robotik::Radians(0.05));
     skill.reset();
@@ -208,7 +208,7 @@ TEST(RobotRuntime, MoveJointRejectsATargetWithTheWrongUnit)
     robotik::RobotRuntime robot(
         world, assetFile("robotik.robots.simple_revolute_robot"));
     robotik::WorldModel beliefs;
-    robotik::RobotContext context{ robot.robot(), beliefs };
+    robotik::RobotContext context{ { beliefs }, robot.robot() };
     robotik::MoveJointSkill skill("revolute_joint", robotik::Length(0.1));
     EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
               robotik::Status::FAILURE);
@@ -226,7 +226,7 @@ TEST(RobotRuntime, MoveJointCanCancelAfterAnInvalidNewGoal)
     robotik::RobotRuntime robot(
         world, assetFile("robotik.robots.simple_revolute_robot"));
     robotik::WorldModel beliefs;
-    robotik::RobotContext context{ robot.robot(), beliefs };
+    robotik::RobotContext context{ { beliefs }, robot.robot() };
     robotik::MoveJointSkill skill("revolute_joint", robotik::Radians(0.5));
     EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
               robotik::Status::RUNNING);

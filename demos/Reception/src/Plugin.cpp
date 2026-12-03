@@ -36,7 +36,7 @@ public:
     /// the scenario: one skill Say(id) per sentence.
     void setup(robotik::Mission& p_mission, robotik::SceneView* /*p_view*/) override
     {
-        robotik::ResourceManager const& resources = p_mission.cell().robot().getResources();
+        robotik::ResourceManager const& resources = p_mission.cell().getResources();
         robotik::SkillScheduler& skills = p_mission.skills();
         robotik::SkillSpec look;
         look.name = "LookAt";

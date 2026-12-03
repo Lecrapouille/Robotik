@@ -28,7 +28,7 @@ CXX_STANDARD := c++20
 ###############################################################################
 
 #? The plugins to build: PLUGINS="A B" builds only A and B.
-PLUGINS ?= HelloWorld Painter PickAndPlace DualArm LineFollower FlyBrain \
+PLUGINS ?= HelloWorld Painter PickAndPlace DualArm LineFollower FlyBrain FactoryLine \
     MicroDuck HumanoidWalk Reception
 override PLUGINS := $(sort $(PLUGINS))
 

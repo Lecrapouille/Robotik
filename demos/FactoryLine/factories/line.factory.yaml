@@ -1,0 +1,25 @@
+# A factory line of two cells. Each cell is a scenario with its own physics,
+# arm and beliefs. The belt between them holds 2 parts and takes 1.5 s from
+# one end to the other. The job is 5 parts.
+#
+#   load (2 s a part) --belt (2 parts, 1.5 s)--> weld (3 s a part)
+#
+# Run it with: robotik-run factories/line.factory.yaml
+# The welding cell is the slowest: the line gives one part every 3 s
+# (factory.cycle), once it runs at full speed.
+factory:
+  id: line
+  description: Loading and welding cells joined by a belt.
+  parts: 5
+  timeout: 40
+  cells:
+    - { id: load, scenario: scenarios/load.scenario.yaml, cycle: 2 }
+    - { id: weld, scenario: scenarios/weld.scenario.yaml, cycle: 3 }
+  buffers:
+    - { id: belt, from: load, to: weld, capacity: 2, transit: 1.5 }
+  assertions:
+    - (== factory.produced 5)
+    - (== factory.errors 0)
+    - { condition: (<= belt.level 2), phase: always }
+    # Full speed: about one part each cycle (3 s) after the first one.
+    - (< time 22)

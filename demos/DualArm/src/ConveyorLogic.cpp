@@ -93,7 +93,7 @@ void ConveyorLogic::setup(robotik::Mission& p_mission,
           } });
 
     // The belt is a resource of the cell, next to the arms and the cups.
-    robotik::ResourceManager& resources = p_mission.cell().runtime().getResources();
+    robotik::ResourceManager& resources = p_mission.cell().getResources();
     std::vector<robotik::ResourceRequirement> const belt = {
         { resources.add(Conveyor::RESOURCE), robotik::Access::Exclusive }
     };
@@ -132,12 +132,12 @@ void ConveyorLogic::addArmSkills(robotik::Mission& p_mission,
     std::vector<robotik::ResourceRequirement> arm;
     if (auto const* group = actuators.findFirst<robotik::JointGroup>())
     {
-        arm.push_back(resources.require(group->getName()));
+        arm.push_back({ actuators.getResource(*group) });
     }
     std::vector<robotik::ResourceRequirement> cup;
     if (auto const* vacuum = actuators.findFirst<robotik::VacuumGripper>())
     {
-        cup.push_back(resources.require(vacuum->getName()));
+        cup.push_back({ actuators.getResource(*vacuum) });
     }
 
     // "left.Hover(p1)": one family per robot, named after its id.
@@ -187,27 +187,18 @@ static bool onFootprint(robotik::WorldObject const& p_object,
 
 // -----------------------------------------------------------------------------
 /// An arm of the cell holds @p_part.
-static bool heldByAnyone(robotik::RobotContext const& p_context,
+static bool heldByAnyone(robotik::CellContext const& p_context,
                          std::string const& p_part)
 {
-    if (heldObject(p_context.robot) == p_part)
-    {
-        return true;
-    }
-    for (robotik::Robot const* robot : p_context.team)
-    {
-        if (heldObject(*robot) == p_part)
-        {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(p_context.team,
+                               [&p_part](robotik::Robot const* p_robot)
+                               { return heldObject(*p_robot) == p_part; });
 }
 
 // -----------------------------------------------------------------------------
 /// (at part place) on the beliefs: on its footprint, not held. A
 /// part not seen yet is where the world file says (the prior).
-static robotik::Truth resting(robotik::RobotContext const& p_context,
+static robotik::Truth resting(robotik::CellContext const& p_context,
                               std::string const& p_part,
                               std::string const& p_place)
 {
@@ -228,14 +219,14 @@ static robotik::Truth resting(robotik::RobotContext const& p_context,
 void ConveyorLogic::addPlanning(robotik::Mission& p_mission)
 {
     using robotik::Args;
-    using robotik::RobotContext;
+    using robotik::CellContext;
     using robotik::Truth;
 
     robotik::PlanningDomain& domain = p_mission.planning();
 
     // --- State, on the shared beliefs and what each arm measures -----------
     domain.observe("free",
-                   [](RobotContext const& p_context, Args p_args)
+                   [](CellContext const& p_context, Args p_args)
                    {
                        robotik::Robot const* arm =
                            robotik::findTeammate(p_context, p_args[0]);
@@ -251,7 +242,7 @@ void ConveyorLogic::addPlanning(robotik::Mission& p_mission)
                    });
     domain.observe(
         "holding",
-        [](RobotContext const& p_context, Args p_args)
+        [](CellContext const& p_context, Args p_args)
         {
             robotik::Robot const* arm = robotik::findTeammate(p_context, p_args[0]);
             return arm == nullptr
@@ -259,10 +250,10 @@ void ConveyorLogic::addPlanning(robotik::Mission& p_mission)
                        : robotik::truth(heldObject(*arm) == p_args[1]);
         });
     domain.observe("at",
-                   [](RobotContext const& p_context, Args p_args)
+                   [](CellContext const& p_context, Args p_args)
                    { return resting(p_context, p_args[0], p_args[1]); });
     domain.observe("zone_free",
-                   [this](RobotContext const& p_context, Args p_args)
+                   [this](CellContext const& p_context, Args p_args)
                    {
                        for (std::string const& part : m_parts)
                        {

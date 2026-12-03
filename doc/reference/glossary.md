@@ -42,7 +42,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Pace** (`Pacer`): how fast a host runs a mission: as fast as the computer can (tests, RL), in real time (the simulator), or at the rhythm of the hardware.
 - **Pinocchio**: the library that computes kinematics.
 - **Pose**: a position plus a rotation.
-- **Resource**: something a skill reserves to run (the arm, the gripper, the camera). Two skills cannot hold the same resource. A failure makes a resource unavailable.
+- **Resource**: something a skill reserves to run (the arm, the gripper, the camera). Two skills cannot hold the same resource. A failure makes a resource unavailable. A device is the resource `<robot>.<device>`: `left.arm` is the arm of the robot `left`.
 - **Robot clock**: the time of a robot, given by its backend after each step: the simulated time, or the stamp of the last reading on hardware. In a cell, the decisions read one *clock* for all the robots (see **Clock**).
 - **RobotIo**: what a backend reads and writes of one robot: the joint names, their commands, the measured positions and the base. A view on the arrays of the robot, without the robot class.
 - **Sensor**: a device that measures: camera, IMU (motion), lidar (distance), force-torque.
@@ -58,6 +58,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 
 - **Asset**: a file a robot project reuses: a robot model, a tool, an object.
 - **Asset pack**: a folder of assets with a `pack.yaml` file that lists them, with a version and a license. A model is named `pack_id.key`, for example `robotik.tools.vacuum`.
+- **Robot file**: a file `x.robot.yaml` that gives one or more robots: a model with its home position, its sensors and its actuators. A world entity names it with `use:` and changes some of its fields ([world file](world-file.md#-reuse-a-robot-the-robot-file)).
 - **Manifest**: a small file that describes a folder: what it contains, its version, what it needs. `pack.yaml` is the manifest of an asset pack, `plugin.yaml` the manifest of a plugin package.
 - **Package (plugin package)**: a folder with a `plugin.yaml`, a shared library, and its `worlds/`, `scenarios/`, `experiments/`, `data/`. Paths in its files start at this folder.
 - **Plugin**: a shared library (`.so`) that adds a demo to RobotIK: its skills, its scenario logic, its panels. It talks to the host through a C border (ABI) only.
@@ -88,11 +89,14 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Perception fidelity**: where beliefs come from. `truth`: the simulator writes the true pose (a mock, as when a car simulator gives the lane marks instead of an image). `noisy_truth`: the true pose with noise, delay and misses. `sensed`: real detectors on the images. The run report says which one was used.
 - **Preemption**: a request of higher priority takes the resources of a running skill. The scheduler preempts all the holders of a request or none. A preempted skill that may wait starts again later.
 - **Robotic cell (cell)**: the place where robots work, as in a factory: robots, objects, one physics, and the true state of this world. The `RoboticCell` class holds it; it decides nothing.
+- **Cell context** (`CellContext`): what decides for the whole cell reads: the beliefs, the time, the robots (read only) and the devices of the cell, with no robot chosen. The planner, its observers, the conditions of a tree and the skills of the cell read it. See [Cells and factories](../concepts/10-cells-and-factories.md).
+- **Cell skill** (`CellSkill`): a skill that drives no robot, but devices of the cell or of a plugin (a belt). It gets the cell context.
+- **Devices of the cell**: the sensors and actuators fixed to the cell, not to a robot (a camera above the table): world file `cell:`, resources `cell.<device>` ([world file](world-file.md#-devices-of-the-cell)).
 - **Run (of a skill)**: one execution of a skill, from its request to its end. Its ticket is a `RunId`.
 - **RunId (ticket)**: what `request` returns: the skill and the number of the request. A caller reads and cancels its own run with it.
 - **Scenario logic** (`ScenarioLogic`): the C++ part of a scenario: its skills, its metrics, what it does at each step.
 - **Scheduler**: decides which requested skills can run now (resources, priorities) and runs them.
-- **Skill**: one behaviour of the robot (move to a pose, grasp, dip a brush). A skill reads only its `RobotContext`: the robot and the beliefs.
+- **Skill**: one behaviour of the robot (move to a pose, grasp, dip a brush). A skill reads only its `RobotContext`: the cell context plus the robot it drives.
 - **Stopping**: the state of a cancelled or preempted run that keeps its resources until the skill says the robot is safe.
 - **Track**: one person followed from image to image by the tracker, with a position, a speed and an id; its belief is `person_<id>`. See [Perceiving people](../concepts/09-perceiving-people.md#-the-same-person-from-image-to-image-the-tracker).
 - **Writer**: who sends the commands now: the skill that the scheduler ticks, or a command outside the skills. An actuator refuses a command from a writer that does not hold its resource.
@@ -121,6 +125,10 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Condition**: a question about the run, in the notation of PDDL: `(< time 30)`, `(inside red_cube box)`, `(and ... )`. The operator comes first, inside parentheses. RobotIK reads it once when the scenario loads and refuses an unknown name ([conditions](scenario-file.md#-conditions)).
 - **Event (of a story)**: a list of actions that one actor plays when a condition becomes true ([events](story-file.md#-events)). Not a host event of a plugin.
 - **Experiment**: several cases, each run with several seeds, compared.
+- **Buffer**: what holds the parts between two cells of a factory (a belt, a shelf), with a capacity and a transit time ([factory file](factory-file.md)).
+- **Cycle time**: the time between two parts at the end of a line that runs at full speed. Its slowest machine, its bottleneck, sets it. See [Cells and factories](../concepts/10-cells-and-factories.md#-the-cycle-time-a-flowshop-in-max-plus-algebra).
+- **Factory**: several cells, each a scenario with its own physics, joined by buffers and run on one clock (`x.factory.yaml`, run by `robotik-run`).
+- **Flowshop**: a factory where every part visits the same machines in the same order. Its cycle time comes from max-plus algebra; TimedPetriNetEditor opens its table (`.flowshop`).
 - **Metric**: a named number a run publishes (`time`, `laps`).
 - **Outcome**: why a run ended: success, failure, timeout, stop condition.
 - **Place**: a named point of the floor in a story (`counter: [1.6, 0.0]`), a target of the moves.

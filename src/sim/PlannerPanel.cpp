@@ -254,7 +254,7 @@ void beliefsView(App& p_app)
     }
     bool& only_true = p_app.ui.beliefs_only_true;
     std::vector<robotik::ObservedAtom> const atoms =
-        executor->observe(p_app.simulation->mission().requireContext());
+        executor->observe(p_app.simulation->mission().getCellContext());
     if (!beginTable("beliefs",
                     2,
                     ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV))
@@ -440,7 +440,7 @@ void plannerTexts(App& p_app)
         else
         {
             textView(folder / "problem.pddl",
-                     executor->problem(simulation.mission().requireContext()));
+                     executor->problem(simulation.mission().getCellContext()));
         }
         ImGui::EndTabItem();
     }

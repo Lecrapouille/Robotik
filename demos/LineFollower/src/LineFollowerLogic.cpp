@@ -55,10 +55,14 @@ void LineFollowerLogic::placeTags()
 // -----------------------------------------------------------------------------
 void LineFollowerLogic::bindCamera(robotik::Mission& p_mission)
 {
-    robotik::Camera* camera = p_mission.cell().camera();
+    // The camera of the world file (worlds/line_track.world.yaml): the
+    // runtime gives it writable, to set its mount and its picture source.
+    robotik::Camera* camera =
+        p_mission.cell().runtime().getSensors().find<robotik::Camera>(
+            "front_camera");
     if (camera == nullptr)
     {
-        throw std::runtime_error("Line follower needs a camera");
+        throw std::runtime_error("Line follower needs its front_camera");
     }
     double const pitch = CAMERA_PITCH_DEG * std::numbers::pi / 180.0;
     double const c = std::cos(pitch);
@@ -96,9 +100,9 @@ void LineFollowerLogic::setup(robotik::Mission& p_mission,
     m_drive = backend.get();
     p_mission.cell().runtime().connect(std::move(backend));
 
-    m_left = p_mission.cell().robot().getActuators().find<robotik::Motor>(
+    m_left = p_mission.cell().robot().findActuator<robotik::Motor>(
         "left_wheel");
-    m_right = p_mission.cell().robot().getActuators().find<robotik::Motor>(
+    m_right = p_mission.cell().robot().findActuator<robotik::Motor>(
         "right_wheel");
     if (m_left == nullptr || m_right == nullptr)
     {
@@ -113,7 +117,7 @@ void LineFollowerLogic::setup(robotik::Mission& p_mission,
     m_navigation = std::make_unique<Navigation>(m_track, m_drive->geometry());
 
     robotik::ResourceManager& resources =
-        p_mission.cell().runtime().getResources();
+        p_mission.cell().getResources();
     robotik::SkillSpec describe;
     describe.priority = SKILL_PRIORITY;
     describe.resources = { resources.require("left_wheel"),

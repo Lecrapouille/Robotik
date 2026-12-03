@@ -28,7 +28,7 @@ void Motor::bind(Robot& p_robot)
     m_joint = m_joints->requireRevolute(m_joint_name);
     m_joints->guard(m_joint.id,
                     p_robot.getResources(),
-                    p_robot.getResources().find(getName()));
+                    p_robot.getActuators().getResource(*this));
 }
 
 // -----------------------------------------------------------------------------
@@ -106,7 +106,7 @@ void JointGroup::bind(Robot& p_robot)
     }
     // A command for one of these joints requires a reservation for the whole
     // group.
-    ResourceId const resource = p_robot.getResources().find(getName());
+    ResourceId const resource = p_robot.getActuators().getResource(*this);
     for (JointId const id : m_joints)
     {
         m_set->guard(id, p_robot.getResources(), resource);
@@ -184,7 +184,7 @@ void VacuumGripper::bind(Robot& p_robot)
                                     "': unknown link '" + m_link + "'");
     }
     m_resources = &p_robot.getResources();
-    m_resource = p_robot.getResources().find(getName());
+    m_resource = p_robot.getActuators().getResource(*this);
 }
 
 // -----------------------------------------------------------------------------

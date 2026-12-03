@@ -15,6 +15,13 @@
 /// describes its parts and joints. The world gives each copy its name, position
 /// and attachment.
 ///
+/// An entity may name a robot of a robot file (@c x.robot.yaml: model, home,
+/// sensors, actuators) with @c use:, a robot id of a pack or the path of a
+/// file of the package. A robot may itself use another one. Fields are
+/// written over the robot used: maps merge key by key, a null value removes
+/// a key (doc/reference/world-file.md). Device names are unique on one
+/// robot only: the resource of a device is @c <robot>.<device>.
+///
 /// @code
 /// world:
 ///   id: painting_lab

@@ -23,16 +23,48 @@ std::vector<robotik::Camera*> robotCameras(App& p_app)
     {
         return cameras;
     }
-    robotik::SensorSet& sensors =
-        p_app.simulation->cell().runtime().getSensors();
-    for (std::size_t i = 0; i < sensors.countDevices(); ++i)
+    // The cameras of the robot shown, then those fixed to the cell.
+    for (robotik::RobotRuntime* carrier :
+         { &shownRuntime(p_app), &p_app.simulation->cell().getDevices() })
     {
-        if (auto* camera = dynamic_cast<robotik::Camera*>(&sensors[i]))
+        robotik::SensorSet& sensors = carrier->getSensors();
+        for (std::size_t i = 0; i < sensors.countDevices(); ++i)
         {
-            cameras.push_back(camera);
+            if (auto* camera = dynamic_cast<robotik::Camera*>(&sensors[i]))
+            {
+                cameras.push_back(camera);
+            }
         }
     }
     return cameras;
+}
+
+// -----------------------------------------------------------------------------
+robotik::ResourceId cameraResource(App& p_app, robotik::Camera const& p_camera)
+{
+    if (!p_app.simulation)
+    {
+        return robotik::NO_RESOURCE;
+    }
+    robotik::RoboticCell& cell = p_app.simulation->cell();
+    std::vector<robotik::RobotRuntime*> carriers;
+    for (std::unique_ptr<robotik::RobotRuntime> const& robot : cell.runtimes())
+    {
+        carriers.push_back(robot.get());
+    }
+    carriers.push_back(&cell.getDevices());
+    for (robotik::RobotRuntime* carrier : carriers)
+    {
+        robotik::SensorSet const& sensors = carrier->getSensors();
+        for (std::size_t i = 0; i < sensors.countDevices(); ++i)
+        {
+            if (&sensors[i] == &p_camera)
+            {
+                return sensors.getResource(i);
+            }
+        }
+    }
+    return robotik::NO_RESOURCE;
 }
 
 /// The picture of camera @p_index: the frame the robot got, else what its
@@ -60,10 +92,13 @@ pictureOf(App& p_app, robotik::Camera const& p_camera, std::size_t p_index)
         ShownPicture const& shown = view.frameTarget(p_index);
         picture = { &shown.color, shown.width, shown.height };
     }
-    else if (p_index < view.cameras().size() &&
-             view.cameras()[p_index]->target().valid())
+    else if (auto const* source =
+                 dynamic_cast<RenderedCamera const*>(p_camera.getSource());
+             source != nullptr && source->target().valid())
     {
-        RenderTarget const& drawn = view.cameras()[p_index]->target();
+        // What its own renderer last drew (the cameras of every robot and
+        // of the cell share the view, so not an index there).
+        RenderTarget const& drawn = source->target();
         picture = { &drawn.color(), drawn.width(), drawn.height() };
     }
     return picture;
@@ -80,16 +115,17 @@ overlay(App& p_app, robotik::Camera const& p_camera, ImVec2 p_at, ImVec2 p_size)
 {
     robotik::Simulation& simulation = *p_app.simulation;
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    if (!simulation.cell().robot().getResources().isAvailable(
-            p_camera.getName()))
+    if (!simulation.cell().getResources().isAvailable(
+            cameraResource(p_app, p_camera)))
     {
         draw->AddRectFilled(p_at,
                             ImVec2(p_at.x + p_size.x, p_at.y + p_size.y),
                             IM_COL32(0, 0, 0, 160));
         return;
     }
-    // Perception runs on the first camera: draw what it found.
-    if (&p_camera != simulation.cell().camera())
+    // Perception runs on every camera: draw what it found on the camera of
+    // the last detections only.
+    if (&p_camera != simulation.mission().getDetectionCamera())
     {
         return;
     }
@@ -136,9 +172,15 @@ static void cameraCell(App& p_app,
                        ImVec2 p_cell)
 {
     robotik::Simulation& simulation = *p_app.simulation;
-    bool const available = simulation.cell().robot().getResources().isAvailable(
-        p_camera.getName());
-    ImGui::TextUnformatted(p_camera.getName().c_str());
+    robotik::ResourceManager const& resources =
+        std::as_const(simulation.cell()).getResources();
+    robotik::ResourceId const resource = cameraResource(p_app, p_camera);
+    bool const available = resources.isAvailable(resource);
+    // Its resource name says whose it is: right.wrist_camera, cell.top.
+    std::string const name = resource == robotik::NO_RESOURCE
+                                 ? p_camera.getName()
+                                 : resources.getName(resource);
+    ImGui::TextUnformatted(name.c_str());
     ImGui::SameLine();
     ImGui::TextDisabled(
         "%ux%u  fov %.0f°  #%llu",
