@@ -944,7 +944,9 @@ Story::Outcome Story::play(StoryWorld& p_world,
                                          actor->id,
                                          p_action.name,
                                          p_action.text,
-                                         p_action.to });
+                                         p_action.to,
+                                         p_action.tells,
+                                         p_action.asks });
                 actor->speaking_until = m_now + Seconds(progress.length);
                 note(m_now,
                      actor->id + " says '" + p_action.text + "'" +
@@ -1329,6 +1331,34 @@ bool Story::said(std::string_view p_speaker, std::string_view p_id) const
         m_utterances | std::views::take(count),
         [&](Utterance const& p_utterance)
         { return p_utterance.speaker == p_speaker && p_utterance.id == p_id; });
+}
+
+// -----------------------------------------------------------------------------
+bool Story::told(std::string_view p_speaker, std::string_view p_slot) const
+{
+    std::size_t const count =
+        m_frozen ? m_seen_utterances : m_utterances.size();
+    return std::ranges::any_of(m_utterances | std::views::take(count),
+                               [&](Utterance const& p_utterance)
+                               {
+                                   return p_utterance.speaker == p_speaker &&
+                                          p_utterance.tells.contains(p_slot);
+                               });
+}
+
+// -----------------------------------------------------------------------------
+bool Story::asked(std::string_view p_speaker, std::string_view p_slot) const
+{
+    std::size_t const count =
+        m_frozen ? m_seen_utterances : m_utterances.size();
+    return std::ranges::any_of(m_utterances | std::views::take(count),
+                               [&](Utterance const& p_utterance)
+                               {
+                                   return p_utterance.speaker == p_speaker &&
+                                          std::ranges::find(p_utterance.asks,
+                                                            p_slot) !=
+                                              p_utterance.asks.end();
+                               });
 }
 
 // -----------------------------------------------------------------------------

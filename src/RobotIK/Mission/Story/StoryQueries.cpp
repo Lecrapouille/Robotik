@@ -122,6 +122,34 @@ storyQueries(StorySpec const& p_spec,
                             return boolean(played != nullptr &&
                                            played->said(p_args[0], p_args[1]));
                         } });
+    // What a sentence tells or asks: (told woman name), (asked robot host).
+    auto slotQuery =
+        [p_story, p_pose, boolean](char const* p_name, auto p_answer)
+    {
+        return ConditionQuery{
+            p_name,
+            2U,
+            2U,
+            [p_story, p_pose, boolean, p_answer](
+                Arguments const& p_args) -> std::optional<double>
+            {
+                static_cast<void>(p_pose(p_args[0]));
+                Story const* const played = p_story();
+                return boolean(played != nullptr &&
+                               p_answer(*played, p_args[0], p_args[1]));
+            }
+        };
+    };
+    queries.push_back(slotQuery("told",
+                                [](Story const& p_played,
+                                   std::string const& p_who,
+                                   std::string const& p_slot)
+                                { return p_played.told(p_who, p_slot); }));
+    queries.push_back(slotQuery("asked",
+                                [](Story const& p_played,
+                                   std::string const& p_who,
+                                   std::string const& p_slot)
+                                { return p_played.asked(p_who, p_slot); }));
     auto actorQuery = [p_story, actor](char const* p_name, auto p_answer)
     {
         return ConditionQuery{

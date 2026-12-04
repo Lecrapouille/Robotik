@@ -7,7 +7,8 @@
 
 /// @file Fidelity.hpp
 /// Selects how closely a run models the real world: its physics, the
-/// information the robot receives, and its position estimate.
+/// information the robot receives, what it understands of the words it
+/// hears, and its position estimate.
 ///
 /// Choose a simpler model when a test does not need every real-world detail.
 /// The report records that choice. Physics, object information and base
@@ -104,6 +105,36 @@ enum class LocalizationFidelity
 toString(LocalizationFidelity p_localization)
 {
     return p_localization == LocalizationFidelity::Truth ? "truth" : "plugin";
+}
+
+// ****************************************************************************
+/// What a microphone gives the robot of a sentence (@c hearing:).
+///
+/// A story sentence carries its words and its meaning (@c tells:, @c asks:).
+/// A real robot hears words only, and must find the meaning itself (a
+/// parser, an LLM). To test the dialogue apart from the understanding, a
+/// scenario may give the meaning with the words: a mock, written in the
+/// run report.
+///
+/// @code{.yaml}
+/// hearing: { fidelity: meaning }   # text (default) | meaning
+/// @endcode
+// ****************************************************************************
+enum class HearingFidelity : std::uint8_t
+{
+    /// The words only (a perfect transcript): the robot understands them.
+    Text,
+    /// The words and their meaning: what the sentence tells and asks (a
+    /// mock of understanding).
+    Meaning,
+};
+
+// ----------------------------------------------------------------------------
+/// @return "text" or "meaning", the word of the scenario file.
+// ----------------------------------------------------------------------------
+[[nodiscard]] constexpr char const* toString(HearingFidelity p_hearing)
+{
+    return p_hearing == HearingFidelity::Text ? "text" : "meaning";
 }
 
 } // namespace robotik

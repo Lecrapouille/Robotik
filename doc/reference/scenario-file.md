@@ -43,6 +43,7 @@ scenario:
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
 | `physics` | What simulates the world, `backend`: `mujoco` (default) or `external` ([Another simulator](#-another-simulator)); physics fidelity: `abstract` (default) or `rigid`, per entity (see below) |
 | `localization` | Where the base pose of the skills comes from: `truth` (default) or `plugin` ([Localization](#-localization)) |
+| `hearing` | What a microphone gives of a sentence: `text` (default) or `meaning` ([Hearing](#-hearing)) |
 | `timeout` | Maximum simulated time, in seconds |
 | `stop_when` | A condition that ends the run as soon as it is true |
 | `story` | What the actors of the world do: places, variables, events ([The story of a scenario](story-file.md)) |
@@ -186,6 +187,21 @@ localization: truth    # truth (default) | plugin
 | `plugin` | what the plugin writes with `estimateBase`; the start pose until then | test a localization or a calibration algorithm |
 
 A robot bolted to a table has the same base in both levels. The report gives the level (`localization` in `--report`; the console says it when it is not `truth`).
+
+## 👂 Hearing
+
+A `microphone` gives the robot the words of the sentences said near it ([Perceiving people](../concepts/09-perceiving-people.md#-hear-a-perfect-transcript-first)). A sentence of the story can also carry its meaning: the slots it tells and asks ([What a sentence means](story-file.md#-what-a-sentence-means)). A real robot must find the meaning in the words itself, with a parser or a language model.
+
+```yaml
+hearing: { fidelity: meaning }    # text (default) | meaning
+```
+
+| Level | The microphone gives | Use it to |
+|-------|----------------------|-----------|
+| `text` | the words and the id of the sentence | test the understanding of the robot |
+| `meaning` | the words, and the slots the sentence tells and asks (`Microphone::Heard::tells`, `asks`): a mock of the understanding | test the dialogue without a model of the language |
+
+The report gives the level: `hearing` in `--report`, and `microphones: perfect transcript and meaning` in the perception of the console. The queries `(told who slot)` and `(asked who slot)` read the story, not the microphone: they work at both levels.
 
 ## 🏁 When does a run end?
 

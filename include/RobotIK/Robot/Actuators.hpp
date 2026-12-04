@@ -27,6 +27,8 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 
+#include <functional>
+#include <map>
 #include <span>
 #include <string>
 #include <utility>
@@ -473,6 +475,11 @@ public:
         std::string text;
         /// Whom it is said to, or empty.
         std::string to;
+        /// What it tells, a value per slot: a microphone with the hearing
+        /// @c meaning gives it with the words.
+        std::map<std::string, std::string, std::less<>> tells;
+        /// The slots it asks for (@c (asked robot name)).
+        std::vector<std::string> asks;
     };
 
     /// Words said in one second: gives the time a sentence lasts.
@@ -494,6 +501,13 @@ public:
     // -------------------------------------------------------------------------
     void
     say(std::string p_id, std::string p_text, std::string p_to, Seconds p_now);
+
+    // -------------------------------------------------------------------------
+    /// Says a sentence with its meaning: what it tells and asks. Same rules
+    /// as the other @c say.
+    /// @param p_sentence The sentence; its @c time is the clock of the robot.
+    // -------------------------------------------------------------------------
+    void say(Sentence p_sentence);
 
     // -------------------------------------------------------------------------
     /// @param p_now Clock of the robot.

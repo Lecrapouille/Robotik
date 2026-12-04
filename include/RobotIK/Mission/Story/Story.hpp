@@ -138,6 +138,12 @@ struct Utterance
     std::string text;
     /// Whom it was said to, or empty.
     std::string to;
+    /// What the sentence tells: a value per slot (@c name: Alice Dupont).
+    /// The oracle reads it with @c (told who slot); a microphone gives it
+    /// to the robot when the hearing is @c meaning.
+    std::map<std::string, std::string, std::less<>> tells;
+    /// The slots the sentence asks for (@c (asked who slot)).
+    std::vector<std::string> asks;
 };
 
 // ****************************************************************************
@@ -257,6 +263,12 @@ public:
     /// @return True when @p_speaker said the sentence @p_id.
     [[nodiscard]] bool said(std::string_view p_speaker,
                             std::string_view p_id) const;
+    /// @return True when @p_speaker said a sentence that tells @p_slot.
+    [[nodiscard]] bool told(std::string_view p_speaker,
+                            std::string_view p_slot) const;
+    /// @return True when @p_speaker said a sentence that asks for @p_slot.
+    [[nodiscard]] bool asked(std::string_view p_speaker,
+                             std::string_view p_slot) const;
     /// @return Speed of an actor now (m/s); throws when it is no actor.
     [[nodiscard]] LinearVelocity requireSpeed(std::string_view p_actor) const;
     /// @return True while an actor is in the world (see the show action).

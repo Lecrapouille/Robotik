@@ -14,7 +14,9 @@
 /// source. A tree can already use conditions such as "(heard person_2 hello)".
 /// The speaker name comes from the nearest estimated person within one metre of
 /// the voice. If none is close enough, use @c unknown. Do not expose the actual
-/// actor id.
+/// actor id. With @c hearing: meaning in the scenario, a sentence also
+/// gives the slots it tells and asks (@ref Heard::tells): a mock of the
+/// understanding, written in the report too.
 ///
 /// @par Contract
 /// - Promises: each sentence heard once, in the order said; never the
@@ -27,6 +29,8 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
 
+#include <functional>
+#include <map>
 #include <span>
 #include <string>
 #include <utility>
@@ -80,6 +84,11 @@ public:
         std::string text;
         /// Whom it was said to, or empty.
         std::string to;
+        /// What the sentence tells, a value per slot; empty when the
+        /// hearing is @c text (the robot must understand the words).
+        std::map<std::string, std::string, std::less<>> tells;
+        /// The slots it asks for; empty when the hearing is @c text.
+        std::vector<std::string> asks;
     };
 
     // -------------------------------------------------------------------------

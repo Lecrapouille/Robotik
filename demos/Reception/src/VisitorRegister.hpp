@@ -25,15 +25,17 @@ namespace reception
 
 // ****************************************************************************
 /// Checks a declared name, host and time against the local agenda.
-/// Scripted requests map exact microphone text to those fields. This keeps
-/// the demo repeatable before a dialogue interpreter supplies the fields.
-/// Times such as "10:00" are agenda labels, not mission clock values.
-/// Arrivals live in memory for one run; they do not notify the host.
+/// The fields come from what the visitor told (the slots @c name, @c host
+/// and @c time of the sentences the microphone heard); the register does
+/// not read words. Times such as "10:00" are agenda labels, not mission
+/// clock values. Arrivals live in memory for one run; they do not notify
+/// the host.
 ///
 /// @code
 /// reception::VisitorRegister visitors;
 /// robotik::require(visitors.configure(parameters.at("reception")));
-/// auto reply = visitors.checkIn(sentence.text, context.time);
+/// auto reply = visitors.checkIn({ "Alice Dupont", "Ms Martin", "10:00" },
+///                               context.time);
 /// @endcode
 // ****************************************************************************
 class VisitorRegister
@@ -49,28 +51,35 @@ public:
         std::string room;
     };
 
+    /// What the visitor declared.
+    struct Request
+    {
+        std::string visitor;
+        std::string host;
+        std::string time;
+    };
+
     enum class Outcome
     {
         Registered,
         AlreadyRegistered,
         NotFound,
-        Ambiguous,
-        Unrecognized
+        Ambiguous
     };
 
     struct Reply
     {
-        Outcome outcome = Outcome::Unrecognized;
+        Outcome outcome = Outcome::NotFound;
         /// Present for a unique match; a copy survives configure() and reset().
         Appointment appointment;
     };
 
-    /// Validates appointments and scripted requests; failure keeps the old data.
+    /// Validates the appointments; failure keeps the old data.
     [[nodiscard]] robotik::Result<void>
     configure(robotik::ConfigNode const& p_node);
 
     /// Records at most one arrival per appointment, even across repeated requests.
-    [[nodiscard]] Reply checkIn(std::string_view p_text,
+    [[nodiscard]] Reply checkIn(Request const& p_request,
                                 robotik::Seconds p_now);
 
     /// Starts another run with the same agenda and no arrivals.
@@ -81,16 +90,7 @@ public:
 
 private:
 
-    struct Request
-    {
-        std::string text;
-        std::string visitor;
-        std::string host;
-        std::string time;
-    };
-
     std::vector<Appointment> m_appointments;
-    std::vector<Request> m_requests;
     std::map<std::string, robotik::Seconds> m_arrivals;
 };
 

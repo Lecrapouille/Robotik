@@ -35,20 +35,15 @@ VisitorRegister::configure(robotik::ConfigNode const& p_node)
     {
         return robotik::failure("reception: expected an agenda map");
     }
-    ROBOTIK_TRY(p_node.checkKeys({ "appointments", "requests" }, "reception"));
+    ROBOTIK_TRY(p_node.checkKeys({ "appointments" }, "reception"));
     // ConfigNode represents an empty YAML sequence as a null node.
     auto const& appointments_node = p_node.at("appointments");
-    auto const& requests_node = p_node.at("requests");
-    if ((!appointments_node.isNull() && !appointments_node.isSequence()) ||
-        (!requests_node.isNull() && !requests_node.isSequence()))
+    if (!appointments_node.isNull() && !appointments_node.isSequence())
     {
-        return robotik::failure(
-            "reception: appointments and requests must be sequences");
+        return robotik::failure("reception: appointments must be a sequence");
     }
     std::vector<Appointment> appointments;
-    std::vector<Request> requests;
     std::set<std::string> ids;
-    std::set<std::string> texts;
     for (auto const& node : p_node.at("appointments").items())
     {
         ROBOTIK_TRY(node.checkKeys({ "id", "visitor", "host", "time", "room" },
@@ -66,43 +61,21 @@ VisitorRegister::configure(robotik::ConfigNode const& p_node)
         }
         appointments.push_back(std::move(appointment));
     }
-    for (auto const& node : p_node.at("requests").items())
-    {
-        ROBOTIK_TRY(node.checkKeys({ "text", "visitor", "host", "time" },
-                                   "reception request"));
-        Request request;
-        ROBOTIK_TRY_ASSIGN(request.text, readText(node, "text"));
-        ROBOTIK_TRY_ASSIGN(request.visitor, readText(node, "visitor"));
-        ROBOTIK_TRY_ASSIGN(request.host, readText(node, "host"));
-        ROBOTIK_TRY_ASSIGN(request.time, readText(node, "time"));
-        if (!texts.insert(request.text).second)
-        {
-            return robotik::failure("reception: duplicate request text '" +
-                                    request.text + "'");
-        }
-        requests.push_back(std::move(request));
-    }
     m_appointments = std::move(appointments);
-    m_requests = std::move(requests);
     reset();
     return robotik::success();
 }
 
 // -----------------------------------------------------------------------------
-VisitorRegister::Reply VisitorRegister::checkIn(std::string_view p_text,
+VisitorRegister::Reply VisitorRegister::checkIn(Request const& p_request,
                                                 robotik::Seconds p_now)
 {
-    auto const request = std::ranges::find(m_requests, p_text, &Request::text);
-    if (request == m_requests.end())
-    {
-        return {};
-    }
     Appointment const* match = nullptr;
     for (Appointment const& appointment : m_appointments)
     {
-        if (appointment.visitor != request->visitor ||
-            appointment.host != request->host ||
-            appointment.time != request->time)
+        if (appointment.visitor != p_request.visitor ||
+            appointment.host != p_request.host ||
+            appointment.time != p_request.time)
         {
             continue;
         }

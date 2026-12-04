@@ -186,6 +186,10 @@ struct StoryAction
     std::string text;
     /// @c say: whom it speaks to (for the report; it turns to them).
     std::string to;
+    /// @c say: what the sentence tells, a value per slot (@c tells:).
+    std::map<std::string, std::string, std::less<>> tells;
+    /// @c say: the slots it asks for (@c asks:).
+    std::vector<std::string> asks;
     /// @c set/@c add: the value; @c expression: the weight in [0, 1];
     /// @c show: 1 or 0.
     double value = 0.0;

@@ -12,6 +12,7 @@ scenario:
     behavior_tree: scenarios/reception.bt.yaml
   seed: 1
   perception: { blind: truth }
+  hearing: { fidelity: meaning }        # the robot gets what the words tell
   timeout: 90
   stop_when: (and (event_done to_meeting) (event_done man_leaves))
 
@@ -23,9 +24,12 @@ scenario:
         actor: woman
         start: (> time 1)
         actions:
-          - call:
-              behavior: ask_at_counter
-              args: { id: hello, text: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at ten." }
+          - call: come_to_counter
+          # The words, and what they tell: the robot hears both
+          # (hearing: meaning); the assertions read the slots.
+          - say: { id: hello, to: robot,
+                   text: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at ten.",
+                   tells: { name: Alice Dupont, host: Ms Martin, time: "10:00" } }
 
       # She waits for the robot to register her.
       - id: check_in
@@ -77,17 +81,12 @@ scenario:
               - { weight: 1, actions: [ { run_to: door } ] }
           - hide: true
 
-  # Local agenda and scripted interpretation of a microphone transcript.
-  # The declared name is independent of the perceived track name.
+  # Local agenda. The declared name comes from what the visitor told; it
+  # is independent of the perceived track name.
   parameters:
     reception:
       appointments:
         - { id: alice_martin_10, visitor: Alice Dupont, host: Ms Martin, time: "10:00", room: meeting room A }
-      requests:
-        - text: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at ten."
-          visitor: Alice Dupont
-          host: Ms Martin
-          time: "10:00"
     sentences:
       hello: "Hello, welcome!"
       toilets: "The toilets are behind you, on the left."

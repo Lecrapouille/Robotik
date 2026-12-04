@@ -85,6 +85,8 @@ The node `Attend` chooses one person among the people seen. Each person gets a s
 
 A `microphone` sensor of the world file hears the sentences of the story said within its range. The robot gets the words of a sentence when the sentence ends, as with a real speech recognizer. The speaker is named as the robot knows it: the person of its beliefs nearest to the voice, within 1 m, or `unknown`. It is a mock of speech recognition and of the direction of the sound, written in the run report. The robot speaks with a `speaker` actuator; its sentences go into the story, so that `(said robot hello)` can start an event.
 
+A sentence of the story may carry its meaning: the slots it tells (`name: Alice Dupont`) and asks. With `hearing: { fidelity: meaning }`, the microphone gives these slots with the words: a second mock, of the understanding. The check-in of Reception reads the slots and asks for the missing ones. With `text`, the robot gets the words only; a language model that finds the slots is future work ([HRI roadmap](../../ROADMAP-HRI.md)).
+
 ## 🚧 Limits
 
 - The networks are trained on photos. The people of the simulator are rendered models: check that the detector finds them. If it does not, the simulator knows the true boxes of the actors, and can make the images to train it again.

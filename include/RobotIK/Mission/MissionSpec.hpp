@@ -196,6 +196,9 @@ struct MissionSpec
     PerceptionSpec perception;
     /// Where the base pose the skills read comes from (every robot).
     LocalizationFidelity localization = LocalizationFidelity::Truth;
+    /// What the microphones give of a sentence: the words, or the words
+    /// and their meaning.
+    HearingFidelity hearing = HearingFidelity::Text;
     /// What the actors of the world do (see StorySpec.hpp).
     StorySpec story;
     /// Values the scenario logic reads (gains, model choices...).

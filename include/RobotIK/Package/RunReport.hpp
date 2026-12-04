@@ -112,6 +112,9 @@ struct RunRecord
     /// Where the base the skills read comes from: "truth" (a mock) or
     /// "plugin" (see @ref LocalizationFidelity).
     std::string localization;
+    /// What the microphones gave: "text", or "meaning" (a mock of the
+    /// understanding, see @ref HearingFidelity).
+    std::string hearing;
     /// Physics fidelity, e.g. "abstract" or "abstract, red_cube: rigid":
     /// never compare metrics of runs at different levels.
     std::string physics;

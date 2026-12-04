@@ -433,6 +433,7 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
                                  "faults",
                                  "perception",
                                  "localization",
+                                 "hearing",
                                  "physics",
                                  "timeout",
                                  "stop_when",
@@ -488,6 +489,17 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     {
         return failure("localization must be truth or plugin, not '" +
                        localization + "'");
+    }
+    ConfigNode const& hearing = node.at("hearing");
+    ROBOTIK_TRY(hearing.checkKeys({ "fidelity" }, "hearing"));
+    if (std::string const level = hearing.text("fidelity"); level == "meaning")
+    {
+        scenario.mission.hearing = HearingFidelity::Meaning;
+    }
+    else if (!level.empty() && level != "text")
+    {
+        return failure("hearing.fidelity must be text or meaning, not '" +
+                       level + "'");
     }
     double timeout = 0.0;
     ROBOTIK_TRY_ASSIGN(timeout, node.number("timeout", 0.0));

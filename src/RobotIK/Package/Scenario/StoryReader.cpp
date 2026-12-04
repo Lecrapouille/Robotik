@@ -187,6 +187,44 @@ static Result<std::vector<std::string>> namesOf(std::string const& p_where,
     return names;
 }
 
+// -----------------------------------------------------------------------------
+/// @c tells: of a @c say, a map slot -> text value; null: nothing told.
+static Result<std::map<std::string, std::string, std::less<>>>
+readTells(ConfigNode const& p_node, std::string const& p_where)
+{
+    std::map<std::string, std::string, std::less<>> tells;
+    if (p_node.isNull())
+    {
+        return tells;
+    }
+    if (!p_node.isMap())
+    {
+        return fail(p_where, "tells: a map slot: value is expected");
+    }
+    for (auto const& [slot, value] : p_node.entries())
+    {
+        if (!value.isScalar())
+        {
+            return fail(p_where,
+                        "tells: the value of '" + slot + "' must be a text");
+        }
+        tells.emplace(slot, value.scalar());
+    }
+    return tells;
+}
+
+// -----------------------------------------------------------------------------
+/// @c asks: of a @c say, a slot or a list of slots; null: nothing asked.
+static Result<std::vector<std::string>> readAsks(ConfigNode const& p_node,
+                                                 std::string const& p_where)
+{
+    if (p_node.isNull())
+    {
+        return std::vector<std::string>{};
+    }
+    return namesOf(p_where + ", asks", p_node);
+}
+
 /// The behaviors a story may call, and the calls being expanded.
 struct Library
 {
@@ -379,11 +417,14 @@ static Result<StoryAction> actionOf(std::string const& p_where,
         action.type = Type::Say;
         if (value.isMap())
         {
-            ROBOTIK_TRY(
-                value.checkKeys({ "id", "text", "to", "duration" }, where));
+            ROBOTIK_TRY(value.checkKeys(
+                { "id", "text", "to", "duration", "tells", "asks" }, where));
             action.name = value.text("id");
             action.text = value.text("text");
             action.to = value.text("to");
+            ROBOTIK_TRY_ASSIGN(action.tells,
+                               readTells(value.at("tells"), where));
+            ROBOTIK_TRY_ASSIGN(action.asks, readAsks(value.at("asks"), where));
             ROBOTIK_TRY_ASSIGN(action.duration,
                                value.quantity("duration", Seconds(0.0)));
         }
