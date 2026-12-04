@@ -1,0 +1,20 @@
+# The robot says hello in another simulator; the visitor answers and walks
+# to the desk once the other simulator tells that its CheckIn skill succeeded.
+scenario:
+  id: desk_external
+  world: worlds/desk.world.yaml
+  timeout: 20
+  stop_when: (event_done go)
+  physics:
+    backend: external
+    queries: [ skill_succeeded ]
+  story:
+    places: { at_desk: { of: desk, at: [-0.6, 0.0] } }
+    events:
+      - { id: answer, actor: visitor, start: (said robot hello),
+          actions: [ { say: { id: hi, text: "Hi robot", to: robot } } ] }
+      - { id: go, actor: visitor, start: (skill_succeeded CheckIn),
+          actions: [ { walk_to: at_desk } ] }
+  assertions:
+    - { name: she answers, condition: (said visitor hi), eventually: true }
+    - { name: she reaches the desk, condition: (at visitor at_desk 0.15), eventually: true }

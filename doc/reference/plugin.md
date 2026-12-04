@@ -157,7 +157,7 @@ experiments:
 
 | Key | Notes |
 |-----|-------|
-| `library.entrypoint` | A file name ending in `.so`, with no folder and no `..` |
+| `library.entrypoint` | A file name ending in `.so`, with no folder and no `..`. Without `library`, the package holds scenarios only: they run without a scenario logic, with the story, the behavior tree or the planner of the scenario, or with [another simulator](external-simulator.md) |
 | `resources.packs` | A missing pack, or one with an incompatible version: the scenario is refused with the reason. Version `"1.2"` accepts 1.2.0 and any newer 1.x, not 2.0 |
 | `host.clock: plugin` | The host does not call `Simulation::step`: `update(dt)` advances the simulation. Default for every scenario; an entry can change it with its own `clock:` (the RL scenario of PickAndPlace). It says who steps, not how fast: the host still chooses the pace (`Hal/Pacer.hpp`: real time times the speed in the simulator, as fast as possible or `--real-time` in robotik-run) and gives it as the `dt` of `update` |
 | `entries[].menu` | Groups the scenario in a submenu of the package in the **Demos** (or **Tutorials**) menu (PickAndPlace: Behavior tree, PDDL planner, Reinforcement learning) |

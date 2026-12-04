@@ -1,0 +1,11 @@
+# A package of scenarios only: no library, no scenario logic.
+plugin:
+  id: robotik.scenarios_only
+  name: Scenarios only
+  version: 1
+  api_version: 1
+scenarios:
+  directory: scenarios
+  entries:
+    - { id: desk_walk, name: A visitor walks to the desk, file: desk_walk.scenario.yaml }
+    - { id: desk_external, name: The same visitor with another simulator, file: desk_external.scenario.yaml }

@@ -231,6 +231,29 @@ TEST(PluginSession, RefusesAPackageWhosePackIsMissing)
 }
 
 // -----------------------------------------------------------------------------
+TEST(PluginSession, APackageOfScenariosOnlyRunsWithoutALibrary)
+{
+    std::filesystem::path const scenario =
+        repo("tests/Plugin/fixtures/scenarios_only/scenarios/desk_walk.scenario.yaml");
+    robotik::PluginSession session;
+    session.setHeadless(true);
+    ASSERT_EQ(session.prepare(scenario), robotik::PluginPrepare::Ready)
+        << session.error();
+    EXPECT_EQ(session.logic(), nullptr);
+    EXPECT_EQ(session.start(), ROBOTIK_PLUGIN_OK);
+
+    auto opened = robotik::StandaloneSimulation::openPlugin(scenario);
+    ASSERT_TRUE(opened) << opened.error();
+    robotik::Simulation& simulation = opened.value().simulation();
+    while (!simulation.finished())
+    {
+        opened.value().step(robotik::Seconds(0.05));
+    }
+    EXPECT_TRUE(simulation.passed());
+    EXPECT_EQ(simulation.outcome(), robotik::Simulation::Outcome::StopCondition);
+}
+
+// -----------------------------------------------------------------------------
 TEST(PluginManager, MissingLibraryAndIncompatibleAbi)
 {
     std::filesystem::path const directory = buildRoot() / "plugins-fixtures";
