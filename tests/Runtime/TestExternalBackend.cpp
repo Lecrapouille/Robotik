@@ -13,6 +13,7 @@
 #include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Mission/StandaloneMission.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Package/StandaloneSimulation.hpp"
 
 // -----------------------------------------------------------------------------
 /// An arm on the external backend, and a prop.
@@ -93,23 +94,29 @@ TEST(ExternalBackend, NothingIsSimulatedHere)
 }
 
 // -----------------------------------------------------------------------------
-TEST(ExternalBackend, TheScenarioChoosesTheBackend)
+/// A scenario of one robot, with @p p_physics as its physics block.
+static robotik::Result<robotik::Scenario>
+readScenario(std::string const& p_physics)
 {
-    auto read = [](std::string const& p_physics)
-    {
-        robotik::ScenarioSource source;
-        source.scenario = robotik::ConfigNode::parse(
-                              "scenario:\n  id: s\n  physics: " + p_physics)
-                              .take();
-        source.world = robotik::ConfigNode::parse(R"(
+    robotik::ScenarioSource source;
+    source.scenario =
+        robotik::ConfigNode::parse("scenario:\n  id: s\n  physics: " + p_physics)
+            .take();
+    source.world = robotik::ConfigNode::parse(R"(
 world:
   id: w
   entities: [ { id: robot, type: robot, model: robotik.robots.robot_6axis } ]
 )")
-                           .take();
-        source.package = ".";
-        return robotik::readScenario(source, testAssets());
-    };
+                       .take();
+    source.package = ".";
+    return robotik::readScenario(source, testAssets());
+}
+
+// -----------------------------------------------------------------------------
+TEST(ExternalBackend, TheScenarioChoosesTheBackend)
+{
+    auto const read = [](std::string const& p_physics)
+    { return readScenario(p_physics); };
     robotik::Result<robotik::Scenario> const external =
         read("{ backend: external }");
     ASSERT_TRUE(external) << external.error();
@@ -159,4 +166,39 @@ TEST(ExternalBackend, PropsActorsAndRobotsStartWhereTheOtherSimulatorPutsThem)
     mission.reset(robotik::Seed{ 1U });
     EXPECT_NEAR(cell.requirePose("visitor").position.x, 3.0, 1e-6)
         << "without a pose sent, the world file places the actor";
+}
+
+// -----------------------------------------------------------------------------
+TEST(ExternalBackend, TheConditionsReadWhatTheOtherSimulatorMeasures)
+{
+    robotik::Scenario const scenario = robotik::require(readScenario(R"({
+      backend: external, metrics: [ visitor_registered ], queries: [ skill_succeeded ] })"));
+    auto opened =
+        robotik::require(robotik::StandaloneSimulation::open(scenario));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    robotik::ExternalWorld& world = *simulation.cell().external();
+    EXPECT_FALSE(simulation.evaluate("(= visitor_registered 1)").holds)
+        << "0 until the other simulator sends it";
+    EXPECT_FALSE(simulation.evaluate("(skill_succeeded CheckIn)").holds);
+
+    world.setValue("visitor_registered", 1.0);
+    world.setValue("(skill_succeeded CheckIn)", 1.0);
+    world.setTime(robotik::Seconds(0.05));
+    simulation.step(robotik::Seconds(0.05));
+    EXPECT_TRUE(simulation.evaluate("(= visitor_registered 1)").holds);
+    EXPECT_TRUE(simulation.evaluate("(skill_succeeded CheckIn)").holds)
+        << "the other simulator answers the query, not the skills of RobotIK";
+    EXPECT_FALSE(simulation.evaluate("(skill_succeeded Guide)").holds);
+}
+
+// -----------------------------------------------------------------------------
+TEST(ExternalBackend, OnlyAnExternalBackendSendsMetrics)
+{
+    robotik::Result<robotik::Scenario> const mujoco =
+        readScenario("{ metrics: [ visitor_registered ] }");
+    ASSERT_FALSE(mujoco);
+    EXPECT_NE(mujoco.error().find("only another simulator sends them"),
+              std::string::npos)
+        << mujoco.error();
 }

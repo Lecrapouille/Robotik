@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <map>
 #include <stdexcept>
@@ -1148,6 +1149,13 @@ Metrics Mission::metrics() const
     {
         m_logic->measure(*this, metrics);
     }
+    if (ExternalWorld const* external = m_cell.external())
+    {
+        for (std::string const& name : m_cell.getDesc().physics.external_metrics)
+        {
+            metrics.set(name, external->getValue(name));
+        }
+    }
     return metrics;
 }
 // -----------------------------------------------------------------------------
@@ -1156,7 +1164,29 @@ ConditionVocabulary Mission::vocabulary() const
     ConditionVocabulary vocabulary;
     Metrics const table = metrics();
     vocabulary.metrics.assign(table.names().begin(), table.names().end());
-    vocabulary.queries = m_cell.getQueries();
+    // The queries the other simulator answers come first: the compiler takes
+    // the first query of a name.
+    if (ExternalWorld const* external = m_cell.external())
+    {
+        for (std::string const& name : m_cell.getDesc().physics.external_queries)
+        {
+            vocabulary.queries.push_back(ConditionQuery{
+                name,
+                0U,
+                SIZE_MAX,
+                [external, name](std::vector<std::string> const& p_args)
+                {
+                    std::string term = "(" + name;
+                    for (std::string const& arg : p_args)
+                    {
+                        term += " " + arg;
+                    }
+                    return std::optional<double>(external->getValue(term + ")"));
+                } });
+        }
+    }
+    std::vector<ConditionQuery> const& cell = m_cell.getQueries();
+    vocabulary.queries.insert(vocabulary.queries.end(), cell.begin(), cell.end());
     vocabulary.queries.insert(
         vocabulary.queries.end(), m_queries.begin(), m_queries.end());
     return vocabulary;
