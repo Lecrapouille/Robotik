@@ -224,3 +224,55 @@ TEST(Inputs, AnAssertionOnAnInputIsCheckedAtLoad)
               std::string::npos)
         << opened.error();
 }
+
+// -----------------------------------------------------------------------------
+TEST(Inputs, AnAssertionAppliesToTheRunsItSpeaksOf)
+{
+    std::string const body = R"(
+  story:
+    events:
+      - id: arrive
+        actor: visitor
+        start: (> time 0.5)
+        actions:
+          - say: { id: hello, text: "Hello" }
+          - say: { id: bye, text: "Bye" }
+  assertions:
+    - response: { trigger: (event_started arrive), then: (said visitor hello), within: 1 }
+    - for_each: { word: [hello, bye] }
+      condition: (said visitor ${word})
+      eventually: true
+    - { condition: (said visitor hello), eventually: true, when: (input host_here true) }
+    - { condition: (not (said visitor hello)), phase: always, when: (input host_here true) }
+)";
+    for (char const* const host : { "true", "false" })
+    {
+        robotik::Scenario const scenario =
+            scenarioWith(body, { { "host_here", host } }).take();
+        ASSERT_EQ(scenario.assertions.size(), 5U);
+        auto opened =
+            robotik::require(robotik::StandaloneSimulation::open(scenario));
+        robotik::Simulation& simulation = opened.simulation();
+        simulation.reset(robotik::Seed{ 1U });
+        while (simulation.time() < robotik::Seconds(3.0))
+        {
+            simulation.step(robotik::Seconds(0.01));
+        }
+        simulation.conclude();
+        std::vector<robotik::Check> const& checks = simulation.checks();
+        bool const here = std::string(host) == "true";
+        for (std::size_t i = 0; i < 4U; ++i)
+        {
+            EXPECT_EQ(checks[i].verdict,
+                      here || i < 3U ? robotik::Check::Verdict::Passed
+                                     : robotik::Check::Verdict::NotApplicable)
+                << host << ": " << checks[i].text << ": " << checks[i].detail;
+        }
+        // The last one fails when it applies: the visitor said hello.
+        EXPECT_EQ(checks[4].verdict,
+                  here ? robotik::Check::Verdict::Failed
+                       : robotik::Check::Verdict::NotApplicable)
+            << host;
+        EXPECT_EQ(simulation.passed(), !here) << host;
+    }
+}

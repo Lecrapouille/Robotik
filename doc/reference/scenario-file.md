@@ -226,6 +226,7 @@ assertions:
 | `within: t` | Must become true before time `t` |
 | `eventually: true` | Must become true before the end |
 | `sequence: [...]` | The conditions must become true in this order |
+| `response: { trigger, then, within }` | Each time `trigger` becomes true, `then` must hold within `within` seconds ([Answers in time](#-answers-in-time)) |
 
 Two keys change how a step is judged:
 
@@ -233,6 +234,42 @@ Two keys change how a step is judged:
 |-----|--------|
 | `for: t` | With `phase: always`: the condition may stay false up to `t` seconds in a row. A longer run of false steps fails, dated at its start |
 | `unknown: skip` | A step where the condition has no answer is not judged (default `fail`). A condition that never has an answer still fails at the end |
+
+### 🔀 Assertions that depend on the run
+
+A scenario with [inputs](#-inputs) has runs where an assertion has nothing to say. "The robot says that the host is absent" is a requirement only when the host is absent. `when:` gives the condition under which the assertion applies:
+
+```yaml
+- { condition: (said robot host_absent), eventually: true, when: (input host_here false) }
+```
+
+`when:` is judged at the end of the run. When it is false, the verdict is `N/A` (not applicable), whatever the assertion measured during the run. A run with `N/A` verdicts passes, and the report writes them apart: "the vanish never happened" is not "the robot handled the vanish". A `when:` without an answer at the end fails the assertion. `when:` and `stop: true` do not go together, because the guard is known only at the end.
+
+`when:` can read the story too: `when: (event_started vanish)` judges the reaction to a perturbation only in the runs where the perturbation was played.
+
+### ⏳ Answers in time
+
+`response:` checks a reaction each time its cause happens, wherever it happens in the run:
+
+```yaml
+- response: { trigger: (said woman hello), then: (said robot welcome), within: 3 }
+```
+
+Each time `trigger` becomes true (a rising edge), a deadline of `within` seconds starts. `then` must hold at a step before the deadline. A `then` that holds answers every trigger that waits. The first late answer fails the assertion, with the time of its trigger. A trigger that still waits when the run ends fails too, unless the response says `open_at_end: skip`. A condition without an answer counts as false here: no trigger, no answer.
+
+A query of the past, such as `(said robot welcome)`, stays true once it is true: it answers the later triggers at once. To check each answer, compare counts, or write one assertion per case with `for_each`.
+
+### 🔁 One assertion for several values
+
+`for_each` writes one assertion per value: `${name}` is replaced in every text of the entry. With several names, there is one assertion per combination.
+
+```yaml
+- for_each: { slot: [name, host, time] }
+  condition: (said woman ${slot})
+  eventually: true
+```
+
+This gives three assertions, `(said woman name)`, `(said woman host)` and `(said woman time)`. The report shows each one. The `evaluation.assertions` of an [experiment](experiment-file.md) and the assertions of a factory read `for_each` too.
 
 ### 🧠 Check what the robot believes
 

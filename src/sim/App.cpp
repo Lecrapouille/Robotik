@@ -157,7 +157,7 @@ static void report(robotik::Simulation const& p_simulation)
     auto const& checks = p_simulation.checks();
     for (robotik::Check const& check : checks)
     {
-        passed += check.verdict == robotik::Check::Verdict::Passed ? 1U : 0U;
+        passed += robotik::accepted(check) ? 1U : 0U;
         if (check.verdict == robotik::Check::Verdict::Failed)
         {
             std::cout << "  failed " << check.text << ' ' << check.detail

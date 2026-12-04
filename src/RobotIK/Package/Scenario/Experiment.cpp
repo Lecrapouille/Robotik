@@ -145,12 +145,8 @@ static Result<void> readExperiment(Experiment& p_experiment,
     ConfigNode const& evaluation = node.at("evaluation");
     ROBOTIK_TRY(
         evaluation.checkKeys({ "assertions", "metrics" }, "evaluation"));
-    for (ConfigNode const& item : evaluation.at("assertions").items())
-    {
-        AssertionSpec assertion;
-        ROBOTIK_TRY_ASSIGN(assertion, readAssertion(item));
-        experiment.assertions.push_back(std::move(assertion));
-    }
+    ROBOTIK_TRY_ASSIGN(experiment.assertions,
+                       readAssertions(evaluation.at("assertions")));
     experiment.metrics = evaluation.strings("metrics");
     return success();
 }

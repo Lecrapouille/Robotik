@@ -222,15 +222,23 @@ static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
             continue;
         }
         bool const failed = check.verdict == robotik::Check::Verdict::Failed;
-        std::string text =
-            (failed ? "Assertion failed: " : "Assertion holds: ") + check.text;
+        bool const ignored =
+            check.verdict == robotik::Check::Verdict::NotApplicable;
+        std::string text = (failed    ? "Assertion failed: "
+                            : ignored ? "Assertion not applicable: "
+                                      : "Assertion holds: ") +
+                           check.text;
         if (failed && !check.detail.empty())
         {
             text += " (" + check.detail + ")";
         }
-        p_events.push_back({ check.time.value(), RunEventKind::Verdict, failed,
-                             failed ? RED : GREEN, std::move(text),
-                             SelectionKind::None, {} });
+        p_events.push_back({ check.time.value(),
+                             RunEventKind::Verdict,
+                             failed,
+                             failed ? RED : (ignored ? GREY : GREEN),
+                             std::move(text),
+                             SelectionKind::None,
+                             {} });
     }
 }
 

@@ -147,19 +147,17 @@ on the order of the events in the file. Two faults today, seen in
 
 ## ✅ 3. Assertions that depend on the inputs
 
-- [ ] `when:` on an assertion: a condition judged at the end of the run.
-      When it is false, the verdict is `not applicable` (new
-      `Check::Verdict`), shown apart from `pass` in the text and JSON
-      report: "the vanish never happened" is not "the robot handled it".
-- [ ] `response: { trigger, then, within }`: each rising edge of `trigger`
-      opens a deadline; `then` must become true before it. The first late
-      response is kept (time of the trigger, delay). A deadline still open
-      at the end fails, unless `open_at_end: skip`. This is the observer of
-      Esterel and Lustre: it does not know the path of the run.
-- [ ] `for_each` on an assertion, expanded at load (same code as 5.3).
-- [ ] Tests in `TestAssertions.cpp`: `when` false → not applicable; two
-      triggers, one late response; open deadline at the end.
-- [ ] doc/reference/scenario-file.md, "Moments" and "Assertions".
+- [x] `when:`: judged at the end; false gives `N/A`
+      (`Check::Verdict::NotApplicable`), apart from `PASS` in the reports
+      and the simulator; no answer fails; refused with `stop: true`.
+- [x] `response: { trigger, then, within, open_at_end }`
+      (`AssertionPhase::Response`).
+- [x] `for_each` on an assertion (`readAssertions`), also in the
+      experiments and the factories.
+- [x] Tests: `TestAssertions.cpp` (`WhenFalse...`, `EachTrigger...`,
+      `ForEach...`), `Inputs.AnAssertionAppliesToTheRunsItSpeaksOf`.
+- [x] doc/reference/scenario-file.md: "Assertions that depend on the run",
+      "Answers in time", "One assertion for several values".
 
 ## 🔁 4. Play the failures again
 
