@@ -94,6 +94,9 @@ struct RunRecord
     std::string scenario;
     /// Seed of the run: replay with it.
     std::uint64_t seed = 0;
+    /// Name and value of each input of the scenario: replay with them
+    /// (@c robotik-run @c --input name=value).
+    std::vector<std::pair<std::string, std::string>> inputs;
     /// How the run ended (e.g. "controller succeeded", "timeout").
     std::string outcome;
     /// Simulated time at the end (s).

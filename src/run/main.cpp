@@ -34,6 +34,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <optional>
 #include <string>
 #include <thread>
@@ -56,6 +57,8 @@ struct Options
     /// --external: the TCP port on which another simulator plays the
     /// scenario (0: one the system chooses).
     std::optional<unsigned short> external;
+    /// --input name=value: the values of inputs of the scenario.
+    std::map<std::string, std::string, std::less<>> inputs;
 };
 
 // -----------------------------------------------------------------------------
@@ -66,6 +69,7 @@ static void usage()
                  "x.experiment.yaml | x.factory.yaml> [--seed N]\n"
                  "                        [--report report.json] [--trace]\n"
                  "                        [--real-time [factor]]\n"
+                 "                        [--input name=value]...\n"
                  "                        [--external port]\n";
 }
 
@@ -93,6 +97,16 @@ static std::optional<Options> parse(int argc, char** argv)
                 return std::nullopt;
             }
             options.external = static_cast<unsigned short>(port);
+        }
+        else if (argument == "--input" && i + 1 < argc)
+        {
+            std::string const pair = argv[++i];
+            std::size_t const equal = pair.find('=');
+            if (equal == std::string::npos || equal == 0U)
+            {
+                return std::nullopt;
+            }
+            options.inputs[pair.substr(0U, equal)] = pair.substr(equal + 1U);
         }
         else if (argument == "--trace")
         {
@@ -397,6 +411,13 @@ int main(int argc, char** argv)
                          "experiment nor a factory\n";
             return 1;
         }
+        if (!options->inputs.empty() &&
+            (factory || robotik::isExperiment(options->file)))
+        {
+            std::cerr << "robotik-run: --input gives the inputs of one "
+                         "scenario, not of an experiment nor a factory\n";
+            return 1;
+        }
         if (factory)
         {
             return runFactory(*options);
@@ -462,7 +483,23 @@ int main(int argc, char** argv)
         }
         else
         {
-            auto opened = robotik::StandaloneSimulation::openPlugin(options->file);
+            // The inputs given on the command line, read with the files.
+            robotik::StandaloneSimulation::PluginSetup setup;
+            if (!options->inputs.empty())
+            {
+                setup.scenario =
+                    [&options](robotik::AssetResolver const& p_assets)
+                    -> robotik::Result<robotik::Scenario>
+                {
+                    robotik::ScenarioSource source;
+                    ROBOTIK_TRY_ASSIGN(
+                        source, robotik::loadScenarioSource(options->file));
+                    source.inputs = options->inputs;
+                    return robotik::readScenario(source, p_assets);
+                };
+            }
+            auto opened = robotik::StandaloneSimulation::openPlugin(
+                options->file, std::move(setup));
             if (!opened)
             {
                 std::cerr << opened.error() << '\n';

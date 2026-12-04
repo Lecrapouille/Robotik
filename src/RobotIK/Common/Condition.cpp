@@ -22,10 +22,11 @@ namespace robotik
 using Op = ConditionNode::Op;
 
 /// Words of the notation, with what they compute.
-static constexpr std::array<std::pair<std::string_view, Op>, 10> OPERATORS = { {
+static constexpr std::array<std::pair<std::string_view, Op>, 11> OPERATORS = { {
     { "and", Op::And },
     { "or", Op::Or },
     { "not", Op::Not },
+    { "implies", Op::Implies },
     { "<", Op::Less },
     { "<=", Op::LessEqual },
     { ">", Op::Greater },
@@ -230,6 +231,10 @@ private:
         {
             return fail(p_node, "(" + word + " ...) takes one condition or more");
         }
+        if (p_op == Op::Implies && operands != 2U)
+        {
+            return fail(p_node, "(implies a b) takes two conditions");
+        }
         if (comparison(p_op) && operands != 2U)
         {
             return fail(p_node, "(" + word + " a b) compares two values");
@@ -376,6 +381,23 @@ public:
                     }
                 }
                 return unknown ? *unknown : evaluation(node.children.front());
+            }
+            case Op::Implies:
+            {
+                // (or (not a) b): a false premise holds, and says so.
+                Evaluation premise = evaluation(node.children[0]);
+                if (premise.known && !premise.holds)
+                {
+                    premise.holds = true;
+                    premise.expected = "premise false";
+                    return premise;
+                }
+                Evaluation then = evaluation(node.children[1]);
+                if (!premise.known && !(then.known && then.holds))
+                {
+                    return premise;
+                }
+                return then;
             }
             default:
                 break;

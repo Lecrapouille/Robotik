@@ -17,6 +17,52 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
+ConditionQuery inputQuery(InputValues const& p_inputs)
+{
+    InputValues const* inputs = &p_inputs;
+    return ConditionQuery{
+        "input",
+        1U,
+        2U,
+        [inputs](
+            std::vector<std::string> const& p_args) -> std::optional<double>
+        {
+            auto const found = inputs->find(p_args[0]);
+            if (found == inputs->end())
+            {
+                std::string known;
+                for (auto const& [name, value] : *inputs)
+                {
+                    known += (known.empty() ? "" : ", ") + name;
+                }
+                throw std::invalid_argument(
+                    "the scenario has no input '" + p_args[0] + "' (known: " +
+                    (known.empty() ? std::string("none") : known) + ")");
+            }
+            InputValue const& input = found->second;
+            if (p_args.size() == 2U)
+            {
+                if (std::ranges::find(input.choices, p_args[1]) ==
+                    input.choices.end())
+                {
+                    throw std::invalid_argument(
+                        "input '" + p_args[0] + "' cannot be '" + p_args[1] +
+                        "': it is no value of its one_of");
+                }
+                return input.text == p_args[1] ? 1.0 : 0.0;
+            }
+            if (!input.number)
+            {
+                throw std::invalid_argument("input '" + p_args[0] +
+                                            "' is a text: write (input " +
+                                            p_args[0] + " value)");
+            }
+            return *input.number;
+        }
+    };
+}
+
+// -----------------------------------------------------------------------------
 /// A description error prefixed with the place it was found.
 static Failure fail(std::string const& p_where, std::string const& p_what)
 {

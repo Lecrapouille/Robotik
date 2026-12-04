@@ -12,6 +12,11 @@
 
 #include "StoryReader.hpp"
 
+#include <cctype>
+#include <cmath>
+#include <sstream>
+#include <tuple>
+
 namespace robotik
 {
 
@@ -433,6 +438,8 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
                                  "stop_when",
                                  "story",
                                  "parameters",
+                                 "inputs",
+                                 "constraints",
                                  "assertions" },
                                "scenario"));
     scenario.mission.id = node.text("id");
@@ -502,6 +509,282 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
 }
 
 // -----------------------------------------------------------------------------
+/// A number as a file writes it: @c 0.1, @c 1200.
+static std::string formatNumber(double p_value)
+{
+    std::ostringstream text;
+    text << p_value;
+    return text.str();
+}
+
+// -----------------------------------------------------------------------------
+/// True when @p_name can follow @c input. in a file and stand in a condition.
+static bool isInputName(std::string const& p_name)
+{
+    return !p_name.empty() &&
+           std::ranges::all_of(
+               p_name,
+               [](char p_char)
+               {
+                   return std::isalnum(static_cast<unsigned char>(p_char)) !=
+                              0 ||
+                          p_char == '_' || p_char == '-';
+               });
+}
+
+// -----------------------------------------------------------------------------
+/// Reads two numbers @c [a, b] with a <= b.
+static Result<std::pair<double, double>> readBounds(ConfigNode const& p_node,
+                                                    std::string const& p_where)
+{
+    if (!p_node.isSequence() || p_node.items().size() != 2U ||
+        !p_node.items()[0].asNumber() || !p_node.items()[1].asNumber())
+    {
+        return failure(p_where + " takes [min, max]");
+    }
+    double const low = *p_node.items()[0].asNumber();
+    double const high = *p_node.items()[1].asNumber();
+    if (high < low)
+    {
+        return failure(p_where + ": min is greater than max");
+    }
+    return std::pair{ low, high };
+}
+
+// -----------------------------------------------------------------------------
+/// Reads the declaration of one input.
+static Result<ScenarioInput> readInput(std::string const& p_name,
+                                       ConfigNode const& p_node)
+{
+    std::string const where = "inputs." + p_name;
+    if (!isInputName(p_name))
+    {
+        return failure(where + ": a name of letters, digits, _ and -");
+    }
+    ROBOTIK_TRY(p_node.checkKeys(
+        { "one_of", "range", "step", "uniform", "normal", "default" }, where));
+    int const kinds = static_cast<int>(p_node.has("one_of")) +
+                      static_cast<int>(p_node.has("range")) +
+                      static_cast<int>(p_node.has("uniform")) +
+                      static_cast<int>(p_node.has("normal"));
+    if (kinds != 1)
+    {
+        return failure(where + " takes one of one_of, range, uniform, normal");
+    }
+    ScenarioInput input;
+    input.name = p_name;
+    if (p_node.has("one_of"))
+    {
+        input.kind = ScenarioInput::Kind::OneOf;
+        for (ConfigNode const& item : p_node.at("one_of").items())
+        {
+            if (!item.isScalar())
+            {
+                return failure(where +
+                               ".one_of: each value is a text or a number");
+            }
+            input.choices.push_back(item.scalar());
+        }
+        if (input.choices.empty())
+        {
+            return failure(where + ".one_of takes a list of values");
+        }
+        input.fallback = input.choices.front();
+    }
+    else if (p_node.has("range"))
+    {
+        input.kind = ScenarioInput::Kind::Range;
+        std::pair<double, double> bounds;
+        ROBOTIK_TRY_ASSIGN(bounds,
+                           readBounds(p_node.at("range"), where + ".range"));
+        std::tie(input.min, input.max) = bounds;
+        ROBOTIK_TRY_ASSIGN(input.step, p_node.number("step", 0.0));
+        if (input.step < 0.0)
+        {
+            return failure(where + ".step is not negative");
+        }
+        input.fallback = p_node.at("range").items()[0].scalar();
+    }
+    else if (p_node.has("uniform"))
+    {
+        input.kind = ScenarioInput::Kind::Uniform;
+        std::pair<double, double> bounds;
+        ROBOTIK_TRY_ASSIGN(
+            bounds, readBounds(p_node.at("uniform"), where + ".uniform"));
+        std::tie(input.min, input.max) = bounds;
+        input.fallback = formatNumber((input.min + input.max) / 2.0);
+    }
+    else
+    {
+        input.kind = ScenarioInput::Kind::Normal;
+        ConfigNode const& normal = p_node.at("normal");
+        ROBOTIK_TRY(normal.checkKeys({ "mean", "sigma" }, where + ".normal"));
+        ROBOTIK_TRY_ASSIGN(input.mean, normal.number("mean", 0.0));
+        ROBOTIK_TRY_ASSIGN(input.sigma, normal.number("sigma", 0.0));
+        if (input.sigma < 0.0)
+        {
+            return failure(where + ".normal.sigma is not negative");
+        }
+        input.fallback =
+            normal.text("mean").empty() ? "0" : normal.text("mean");
+    }
+    if (p_node.has("default"))
+    {
+        input.fallback = p_node.text("default");
+    }
+    return input;
+}
+
+// -----------------------------------------------------------------------------
+/// The value of @p_input for @p_text, or why the input cannot take it.
+static Result<InputValue> inputValue(ScenarioInput const& p_input,
+                                     std::string const& p_text)
+{
+    InputValue value;
+    value.text = p_text;
+    value.choices = p_input.choices;
+    if (p_text == "true" || p_text == "false")
+    {
+        value.number = p_text == "true" ? 1.0 : 0.0;
+    }
+    else
+    {
+        value.number = ConfigNode(p_text).asNumber();
+    }
+    std::string const where = "input '" + p_input.name + "' = '" + p_text + "'";
+    if (p_input.kind == ScenarioInput::Kind::OneOf)
+    {
+        if (std::ranges::find(p_input.choices, p_text) == p_input.choices.end())
+        {
+            std::string known;
+            for (std::string const& choice : p_input.choices)
+            {
+                known += (known.empty() ? "" : ", ") + choice;
+            }
+            return failure(where + ": not one of " + known);
+        }
+        return value;
+    }
+    if (!value.number)
+    {
+        return failure(where + ": a number is expected");
+    }
+    double const number = *value.number;
+    if (p_input.kind == ScenarioInput::Kind::Normal)
+    {
+        return value;
+    }
+    if (number < p_input.min || number > p_input.max)
+    {
+        return failure(where + ": outside [" + formatNumber(p_input.min) +
+                       ", " + formatNumber(p_input.max) + "]");
+    }
+    if (p_input.kind == ScenarioInput::Kind::Range && p_input.step > 0.0)
+    {
+        double const steps = (number - p_input.min) / p_input.step;
+        if (std::abs(steps - std::round(steps)) > 1e-9)
+        {
+            return failure(where + ": not on a step of " +
+                           formatNumber(p_input.step) + " from " +
+                           formatNumber(p_input.min));
+        }
+    }
+    return value;
+}
+
+// -----------------------------------------------------------------------------
+/// Reads the inputs and the constraints, chooses the value of each input
+/// (given in @p_given, else its default) and checks the constraints.
+static Result<void>
+readInputs(Scenario& p_scenario,
+           ConfigNode const& p_node,
+           std::map<std::string, std::string, std::less<>> const& p_given)
+{
+    for (auto const& [name, node] : p_node.at("inputs").entries())
+    {
+        ScenarioInput input;
+        ROBOTIK_TRY_ASSIGN(input, readInput(name, node));
+        p_scenario.inputs.push_back(std::move(input));
+    }
+    for (auto const& [name, text] : p_given)
+    {
+        if (std::ranges::none_of(p_scenario.inputs,
+                                 [&](ScenarioInput const& p_input)
+                                 { return p_input.name == name; }))
+        {
+            std::string known;
+            for (ScenarioInput const& input : p_scenario.inputs)
+            {
+                known += (known.empty() ? "" : ", ") + input.name;
+            }
+            return failure("the scenario has no input '" + name + "' (known: " +
+                           (known.empty() ? std::string("none") : known) + ")");
+        }
+    }
+    for (ScenarioInput const& input : p_scenario.inputs)
+    {
+        auto const given = p_given.find(input.name);
+        std::string const& text =
+            given != p_given.end() ? given->second : input.fallback;
+        InputValue value;
+        ROBOTIK_TRY_ASSIGN(value, inputValue(input, text));
+        p_scenario.mission.inputs.emplace(input.name, std::move(value));
+    }
+    ConditionVocabulary vocabulary;
+    vocabulary.queries.push_back(inputQuery(p_scenario.mission.inputs));
+    for (ConfigNode const& item : p_node.at("constraints").items())
+    {
+        std::string const text =
+            item.isScalar() ? item.scalar() : std::string();
+        Condition condition;
+        ROBOTIK_TRY_ASSIGN(condition,
+                           prefixed("constraint '" + text + "'",
+                                    compileCondition(text, vocabulary)));
+        Evaluation const verdict = evaluate(condition, Metrics{});
+        if (!verdict.known || !verdict.holds)
+        {
+            std::string values;
+            for (auto const& [name, value] : p_scenario.mission.inputs)
+            {
+                values +=
+                    (values.empty() ? "" : ", ") + name + "=" + value.text;
+            }
+            return failure("the inputs (" + values +
+                           ") break the constraint '" + text + "'");
+        }
+        p_scenario.constraints.push_back(text);
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+/// Copy of @p_root where each @c ${input.x} is the value of the input @c x.
+/// Other @c ${name} stay: they are the arguments of story behaviors.
+static Result<ConfigNode> withInputs(ConfigNode const& p_root,
+                                     InputValues const& p_inputs)
+{
+    return substitute(
+        p_root,
+        [&p_inputs](
+            std::string_view p_name) -> Result<std::optional<ConfigNode>>
+        {
+            if (!p_name.starts_with("input."))
+            {
+                return std::optional<ConfigNode>();
+            }
+            std::string_view const name = p_name.substr(6U);
+            auto const found = p_inputs.find(name);
+            if (found == p_inputs.end())
+            {
+                return failure("'${" + std::string(p_name) +
+                               "}': the scenario has no input '" +
+                               std::string(name) + "'");
+            }
+            return std::optional<ConfigNode>(ConfigNode(found->second.text));
+        });
+}
+
+// -----------------------------------------------------------------------------
 Result<Scenario> readScenario(ScenarioSource const& p_source,
                               AssetResolver const& p_assets)
 {
@@ -511,11 +794,26 @@ Result<Scenario> readScenario(ScenarioSource const& p_source,
     Scenario scenario;
     scenario.cell.assets = p_assets;
     scenario.file = p_source.scenario_file;
+    // The inputs first: their values go into both files before they are read.
+    ROBOTIK_TRY(prefixed(where,
+                         readInputs(scenario,
+                                    p_source.scenario.at("scenario"),
+                                    p_source.inputs)));
+    ConfigNode scenario_root;
+    ROBOTIK_TRY_ASSIGN(
+        scenario_root,
+        prefixed(where,
+                 withInputs(p_source.scenario, scenario.mission.inputs)));
+    ConfigNode world_root;
+    ROBOTIK_TRY_ASSIGN(
+        world_root,
+        prefixed(p_source.world_file.string(),
+                 withInputs(p_source.world, scenario.mission.inputs)));
     ROBOTIK_TRY(prefixed(
         where,
-        readScenarioSection(scenario, p_source.scenario.at("scenario"), root)));
+        readScenarioSection(scenario, scenario_root.at("scenario"), root)));
 
-    ConfigNode const& world = p_source.world.at("world");
+    ConfigNode const& world = world_root.at("world");
     if (!world.isMap())
     {
         return failure(p_source.world_file.string() + ": no 'world:' section");
@@ -530,7 +828,7 @@ Result<Scenario> readScenario(ScenarioSource const& p_source,
     cell.assets = std::move(scenario.cell.assets);
     scenario.cell = std::move(cell);
     for (auto const& [name, file] :
-         p_source.scenario.at("scenario").at("trajectories").entries())
+         scenario_root.at("scenario").at("trajectories").entries())
     {
         std::filesystem::path path;
         ROBOTIK_TRY_ASSIGN(path, packageFile(root, file.scalar()));

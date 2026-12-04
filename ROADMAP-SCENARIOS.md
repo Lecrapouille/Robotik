@@ -123,28 +123,27 @@ on the order of the events in the file. Two faults today, seen in
 
 ## 🎛 2. Inputs of a scenario
 
-- [ ] `inputs:` in `Scenario.cpp`: `one_of` (texts, numbers or booleans),
-      `range` + `step`, `uniform: [min, max]` and `normal: { mean, sigma }`
-      (drawn from a stream of the seed named after the input). Without a
-      choice from outside, an input takes its first value (`one_of`), its
-      `min` (`range`) or a draw: the file runs alone.
-- [ ] Substitution of `${input.x}` in every text of the scenario and of its
-      story, before they are read; the code of `${name}` in
-      `StoryReader.cpp` (behavior arguments) is shared, not copied. An
-      unknown input is a load error that names it.
-- [ ] Queries: `(input x)` is the number of a numeric input;
-      `(input x value)` is 1 or 0 for a `one_of` input (no text compare in
-      `Common/Condition`). Also published as metrics for the report.
-- [ ] `constraints:`: conditions on inputs only, checked at load; a set of
-      values that breaks one is refused with the constraint.
-- [ ] `implies` in `Common/Condition` (`(implies a b)` = `(or (not a) b)`),
-      usable everywhere.
-- [ ] `robotik-run --input x=v` (repeat it), and in the simulator: a field
-      per input in the scenario panel.
-- [ ] Run report (`RunReport.cpp`): the values of the inputs, text and JSON.
-- [ ] Tests: `TestScenario`/`TestExperiment` fixtures with inputs; refused
-      constraint; unknown `${input.y}`.
-- [ ] doc/reference/scenario-file.md: section "Inputs".
+- [x] `inputs:` in `Scenario.cpp`: `one_of`, `range` + `step`, `uniform`,
+      `normal`, `default`. No draw at load: the default is the first value,
+      the min, the middle or the mean, so the file runs alone and the same
+      way each time; the draws are for the generation (5).
+- [x] `${input.x}` in the scenario and world files, before they are read,
+      with `substitute` (`Common/Config.hpp`), shared with the arguments of
+      the story behaviors. The imported `x.story.yaml` files do not read
+      inputs (an argument of a behavior carries them).
+- [x] `(input x)` and `(input x value)` (`inputQuery`, `MissionSpec.hpp`),
+      checked at load. Not published as metrics: the report writes the
+      inputs apart.
+- [x] `constraints:`, checked at load with the values.
+- [x] `implies` in `Common/Condition`.
+- [x] `robotik-run --input x=v`; refused with an experiment or a factory
+      (the experiment chooses its values in 4 and 5).
+- [ ] The simulator: a field per input in the scenario panel, and open
+      again with the new values.
+- [x] Run report: the values of the inputs, text and JSON.
+- [x] Tests: `tests/Scenario/TestInputs.cpp`, `Condition.ImpliesHolds...`.
+- [x] doc/reference/scenario-file.md, section "Inputs"; glossary; the
+      options of `robotik-run` in tutorial 1.
 
 ## ✅ 3. Assertions that depend on the inputs
 

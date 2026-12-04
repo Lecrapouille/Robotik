@@ -24,6 +24,7 @@
 
 #include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
 #include "RobotIK/Cell/CellDesc.hpp"
+#include "RobotIK/Common/Condition.hpp"
 #include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
@@ -43,6 +44,43 @@
 
 namespace robotik
 {
+
+// ****************************************************************************
+/// The value of one input of the scenario for this run.
+///
+/// An input is what changes from one run of a scenario to the next (when
+/// the visitor arrives, whether the host is here). The scenario file
+/// declares it, the run chooses its value (`robotik-run --input`, an
+/// experiment), and the conditions read it with @c (input x) or
+/// @c (input x value) (doc/reference/scenario-file.md, Inputs).
+// ****************************************************************************
+struct InputValue
+{
+    /// As written: @c "name_host", @c "600", @c "true".
+    std::string text;
+    /// The number, or 1 and 0 for @c true and @c false; none for a text.
+    std::optional<double> number;
+    /// The values a @c one_of allows; empty for a range.
+    std::vector<std::string> choices;
+};
+
+/// The inputs of a run, by name.
+using InputValues = std::map<std::string, InputValue, std::less<>>;
+
+// ----------------------------------------------------------------------------
+/// The query @c input on these values: @c (input x) is the number of @c x,
+/// @c (input x value) is 1 when @c x is @c value, else 0.
+///
+/// @code
+/// robotik::ConditionVocabulary vocabulary;
+/// vocabulary.queries.push_back(robotik::inputQuery(inputs));
+/// // (implies (input host_here true) (< (input arrival) 900))
+/// @endcode
+/// @param p_inputs The values; must outlive the query.
+/// @return The query. It refuses at compile time an unknown input, a value
+///   that the @c one_of does not list, and @c (input x) on a text.
+// ----------------------------------------------------------------------------
+[[nodiscard]] ConditionQuery inputQuery(InputValues const& p_inputs);
 
 // ****************************************************************************
 /// The strategy driving the robot: a behavior tree, a planner goal, or
@@ -162,6 +200,8 @@ struct MissionSpec
     StorySpec story;
     /// Values the scenario logic reads (gains, model choices...).
     ConfigNode parameters;
+    /// The inputs of the scenario, with their value for this run.
+    InputValues inputs;
 };
 
 // ----------------------------------------------------------------------------
