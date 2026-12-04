@@ -139,7 +139,7 @@ TEST(Camera, SamplesAtItsFrequencyFromItsSource)
 {
     compages::world::World world;
     robotik::RobotRuntime robot(
-        world, assetFile("robotik.robots.simple_revolute_robot"));
+        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robotik::CameraDesc config;
     config.frequency = robotik::Frequency(10.0);
     config.mount = downward();

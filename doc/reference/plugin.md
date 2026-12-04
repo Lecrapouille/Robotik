@@ -129,7 +129,7 @@ library:
 resources:
   directory: data                  # the asset pack of this plugin (optional)
   packs:                           # packs needed at run time
-    - { id: robotik.robots, version: "1.0" }
+    - { id: robotik.robots.generic.arm6, version: "1.0" }
     - { id: robotik.tools, version: "1.0" }
 
 dependencies:

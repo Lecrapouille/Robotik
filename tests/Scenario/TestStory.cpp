@@ -34,7 +34,7 @@ static char const* const HALL = R"(
 world:
   id: hall
   entities:
-    - { id: robot, type: robot, model: robotik.robots.robot_6axis }
+    - { id: robot, type: robot, model: robotik.robots.generic.arm6.robot_6axis }
     - { id: desk, type: prop, shape: { type: box, size: [0.8, 0.4, 0.75] },
         pose: { position: [1.5, 0.0, 0.375] } }
     - id: visitor
@@ -906,7 +906,7 @@ world:
   entities:
     - id: robot
       type: robot
-      model: robotik.robots.robot_6axis
+      model: robotik.robots.generic.arm6.robot_6axis
       sensors: { ear: { type: microphone, range: 4.0 } }
       actuators: { voice: { type: speaker } }
     - id: visitor
@@ -1018,7 +1018,7 @@ world:
   entities:
     - id: robot
       type: robot
-      model: robotik.robots.robot_6axis
+      model: robotik.robots.generic.arm6.robot_6axis
       sensors: { ear: { type: microphone, range: 4.0 } }
       actuators: { voice: { type: speaker } }
     - id: visitor
@@ -1059,7 +1059,7 @@ scenario:
 world:
   id: hall
   entities:
-    - { id: robot, type: robot, model: robotik.robots.robot_6axis }
+    - { id: robot, type: robot, model: robotik.robots.generic.arm6.robot_6axis }
     - { id: visitor, type: actor, actor: { height: 1.8 } }
 )")
                        .take();

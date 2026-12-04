@@ -34,7 +34,7 @@ library:
 
 resources:
   packs:
-    - { id: robotik.robots, version: "1.0" }
+    - { id: robotik.robots.generic.arm6, version: "1.0" }
 
 scenarios:
   directory: scenarios
@@ -42,7 +42,7 @@ scenarios:
     - { id: nod, name: Nod, file: nod.scenario.yaml }
 ```
 
-The host reads this file before it loads any code. The `id` identifies the plugin. The `entrypoint` is the name of the library that `make` builds. The `packs` are the folders of 3D models that the plugin uses: the arm comes from the pack `robotik.robots` (in `data/packs/`). Each entry of `scenarios` is a scenario that the simulator shows in its menu. A scenario file that is not in this list is refused.
+The host reads this file before it loads any code. The `id` identifies the plugin. The `entrypoint` is the name of the library that `make` builds. The `packs` are the folders of 3D models that the plugin uses: the arm comes from the pack `robotik.robots.generic.arm6` (in `data/packs/`). Each entry of `scenarios` is a scenario that the simulator shows in its menu. A scenario file that is not in this list is refused.
 
 ## 🔨 2. Write the build recipe
 
@@ -68,7 +68,7 @@ world:
   entities:
     - id: robot
       type: robot
-      model: robotik.robots.robot_6axis
+      model: robotik.robots.generic.arm6.robot_6axis
       actuators:
         arm: { type: joint_group }
 ```
@@ -202,19 +202,19 @@ The data packs have other robots. Their `pack.yaml` files list them:
 cat data/packs/*/pack.yaml
 ```
 
-Try the SCARA arm of the pack `robotik.robots.scara`. Its joints have other names, but it also has a `joint2`. Add the pack to `plugin.yaml`:
+Try the SCARA arm of the pack `robotik.robots.generic.scara`. Its joints have other names, but it also has a `joint2`. Add the pack to `plugin.yaml`:
 
 ```yaml
 resources:
   packs:
-    - { id: robotik.robots, version: "1.0" }
-    - { id: robotik.robots.scara, version: "1.0" }
+    - { id: robotik.robots.generic.arm6, version: "1.0" }
+    - { id: robotik.robots.generic.scara, version: "1.0" }
 ```
 
 Then change the `model` in the world file, and build and run again:
 
 ```yaml
-      model: robotik.robots.scara.scara_robot
+      model: robotik.robots.generic.scara.scara_robot
 ```
 
 ```text
@@ -229,7 +229,7 @@ nod: 0/1 runs passed
 The arm nods, but the run fails at 0.01 s, before any motion. The SCARA has a third joint, `end_effector`, which slides between 0.038 m and 0.16 m. All the joints start at 0, so `end_effector` starts outside its limits. Give it a home position inside its limits in the world file:
 
 ```yaml
-      model: robotik.robots.scara.scara_robot
+      model: robotik.robots.generic.scara.scara_robot
       home: { end_effector: 0.05 }
 ```
 

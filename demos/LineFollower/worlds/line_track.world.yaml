@@ -5,7 +5,7 @@ world:
   entities:
     - id: robot
       type: robot
-      model: robotik.robots.diff_drive_robot
+      model: robotik.robots.generic.diffdrive.diff_drive_robot
       sensors:
         front_camera:
           type: camera

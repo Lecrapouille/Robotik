@@ -1,0 +1,15 @@
+# A pack is a folder of 3D models that several plugins share.
+#
+# "generic": this robot is made up for RobotIK; it copies no real or
+# commercial robot.
+#
+# A world names the model robotik.robots.generic.diffdrive.diff_drive_robot.
+
+id: robotik.robots.generic.diffdrive
+version: 1.0.0
+license: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+source: https://github.com/Lecrapouille/RobotIK
+description: Generic mobile base with two driven wheels (differential drive).
+
+models:
+  diff_drive_robot: diff_drive_robot.urdf

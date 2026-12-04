@@ -101,7 +101,7 @@ TEST(Joints, ReachedNeedsTheJointToBeSlow)
     // A joint passing through its target at speed has not arrived.
     compages::world::World world;
     robotik::RobotRuntime robot(
-        world, assetFile("robotik.robots.simple_revolute_robot"));
+        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robotik::JointSet& joints = robot.robot().getJoints();
     joints.moveTo(0, 0.5);
     robot.measureJoint(robot.robot().getJoints().requireRevolute(0),
@@ -153,7 +153,7 @@ TEST(Clock, ComesFromTheBackend)
 {
     compages::world::World world;
     robotik::RobotRuntime robot(
-        world, assetFile("robotik.robots.simple_revolute_robot"));
+        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robot.connect(std::make_unique<OwnClock>(2.0));
     robot.step(robotik::Seconds(0.01));
     robot.step(robotik::Seconds(0.01));
@@ -165,7 +165,7 @@ TEST(Clock, CountsTheStepsWithoutABackendClock)
 {
     compages::world::World world;
     robotik::RobotRuntime robot(
-        world, assetFile("robotik.robots.simple_revolute_robot"));
+        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robot.step(robotik::Seconds(0.01));
     robot.step(robotik::Seconds(0.01));
     EXPECT_NEAR(robot.getTime().value(), 0.02, 1e-12);
@@ -177,7 +177,7 @@ TEST(JointPosture, AnAngleOnAJointThatSlidesIsRefused)
     using namespace robotik::literals;
     compages::world::World world;
     robotik::RobotRuntime runtime(
-        world, assetFile("robotik.robots.scara.scara_robot"));
+        world, assetFile("robotik.robots.generic.scara.scara_robot"));
     // joint1 turns, end_effector slides: each one in its table.
     runtime.hold({ .angles = { { "joint1", 0.4_rad } },
                    .lengths = { { "end_effector", 0.05_m } } });
@@ -196,7 +196,7 @@ TEST(JointPosture, AnAngleOnAJointThatSlidesIsRefused)
 TEST(JointPosture, TheUrdfSaysWhichJointsTurnAndWhichSlide)
 {
     auto const types =
-        robotik::readJointTypes(assetFile("robotik.robots.scara.scara_robot"));
+        robotik::readJointTypes(assetFile("robotik.robots.generic.scara.scara_robot"));
     ASSERT_TRUE(types) << types.error();
     EXPECT_EQ(types.value().at("joint1"), robotik::JointType::Revolute);
     EXPECT_EQ(types.value().at("end_effector"), robotik::JointType::Prismatic);

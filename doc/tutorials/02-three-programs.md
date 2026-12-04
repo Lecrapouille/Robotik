@@ -55,7 +55,7 @@ The first program has one robot, no object and no controller. A [URDF](../refere
 ```cpp
 // Load the robot model, its world and its physics.
 robotik::StandaloneRobot arm = robotik::require(
-    robotik::StandaloneRobot::open(repoFile("data/packs/robotik.robots/robot_6axis.urdf").string()));
+    robotik::StandaloneRobot::open(repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string()));
 
 // Find joint2 and set its target to 0.3 radians.
 robotik::JointSet& joints = arm.robot().getJoints();
@@ -113,7 +113,7 @@ The third program describes a robot and a cube in C++. An `EntityDesc` is the da
 robotik::EntityDesc arm;
 arm.id = "arm";
 arm.type = robotik::EntityDesc::Type::Robot;
-arm.model = repoFile("data/packs/robotik.robots/robot_6axis.urdf");
+arm.model = repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf");
 
 // Define a 4 cm cube
 robotik::EntityDesc cube;

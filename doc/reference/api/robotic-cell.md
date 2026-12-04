@@ -291,7 +291,7 @@ in `tests/Examples/TestLayerExamples.cpp`. Run it from the repository root so th
 robotik::EntityDesc arm;
 arm.id = "arm";
 arm.type = robotik::EntityDesc::Type::Robot;
-arm.model = "data/packs/robotik.robots/robot_6axis.urdf";
+arm.model = "data/packs/robotik.robots.generic.arm6/robot_6axis.urdf";
 robotik::EntityDesc cube;
 cube.id = "cube";
 cube.shape = robotik::ShapeDesc{};

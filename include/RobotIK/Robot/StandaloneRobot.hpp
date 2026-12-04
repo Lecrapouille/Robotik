@@ -12,7 +12,7 @@
 /// In a function that returns a @c robotik::Result (a test writes
 /// @c robotik::require instead, see tests/Robot/TestStandaloneRobot.cpp):
 /// @code
-/// ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.robot_6axis"));
+/// ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis"));
 /// robotik::JointSet& joints = arm.robot().getJoints();
 /// joints.moveTo(joints.requireRevolute("joint2"), robotik::Radians(0.3));
 /// for (int i = 0; i < 200; ++i)
@@ -63,11 +63,11 @@ namespace robotik
 ///     { .physics = robotik::MujocoOptions{ .floating_base = true,
 ///                                          .floor = true } });
 /// // An arm without physics: the joints move when the code places them.
-/// auto arm = robotik::StandaloneRobot::open("robotik.robots.robot_6axis",
+/// auto arm = robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis",
 ///                                           { .physics = std::nullopt });
 /// // Another backend: a driver of real motors, a kinematic model.
 /// auto real = robotik::StandaloneRobot::open(
-///     "robotik.robots.robot_6axis",
+///     "robotik.robots.generic.arm6.robot_6axis",
 ///     { .backend = [](std::filesystem::path const&, robotik::ToolMount const&)
 ///       { return std::make_unique<MyDriver>("/dev/ttyUSB0"); } });
 /// @endcode
@@ -104,7 +104,7 @@ public:
     /// Load a robot, mount its tool and connect its physics or driver. Send
     /// commands that hold its home position.
     /// @param p_model URDF file, or a model name of an asset pack
-    ///   (@c robotik.robots.robot_6axis, see @ref AssetResolver).
+    ///   (@c robotik.robots.generic.arm6.robot_6axis, see @ref AssetResolver).
     /// @param p_setup Tool, home position and physics.
     /// @return The robot, or why it could not be loaded.
     // -------------------------------------------------------------------------

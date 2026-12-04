@@ -22,7 +22,7 @@ TEST(SensorBench, DISABLED_ManySensorsOnOneRobot)
 {
     // No physics: measure the sensors, not MuJoCo.
     auto arm = robotik::StandaloneRobot::open(
-        repoFile("data/packs/robotik.robots/robot_6axis.urdf").string(),
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(),
         { .physics = std::nullopt });
     ASSERT_TRUE(arm) << arm.error();
     for (int i = 0; i < 64; ++i)

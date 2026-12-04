@@ -22,7 +22,7 @@ static robotik::CellDesc externalCell()
     robotik::EntityDesc arm;
     arm.id = "arm";
     arm.type = robotik::EntityDesc::Type::Robot;
-    arm.model = repoFile("data/packs/robotik.robots/robot_6axis.urdf");
+    arm.model = repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf");
     robotik::EntityDesc box;
     box.id = "box";
     box.type = robotik::EntityDesc::Type::Prop;
@@ -105,7 +105,7 @@ readScenario(std::string const& p_physics)
     source.world = robotik::ConfigNode::parse(R"(
 world:
   id: w
-  entities: [ { id: robot, type: robot, model: robotik.robots.robot_6axis } ]
+  entities: [ { id: robot, type: robot, model: robotik.robots.generic.arm6.robot_6axis } ]
 )")
                        .take();
     source.package = ".";

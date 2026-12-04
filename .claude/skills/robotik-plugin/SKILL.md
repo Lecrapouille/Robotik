@@ -116,7 +116,7 @@ canvas (`text`, `textColored`, `button`, `checkbox`,
   ```
 - Must run headless (no view, no camera image → `perception: { blind: truth }`).
 - `host.clock: plugin` (or `clock: plugin` on one scenario entry) → `update(dt)` must advance the simulation itself.
-- Models are asset ids (`robotik.robots.robot_6axis`), never paths; a
+- Models are asset ids (`robotik.robots.generic.arm6.robot_6axis`), never paths; a
   plugin-local pack goes in `demos/<Name>/data/pack.yaml` +
   `resources.directory: data`.
 

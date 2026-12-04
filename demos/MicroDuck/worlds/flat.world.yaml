@@ -6,5 +6,5 @@ world:
 
   entities:
     - id: duck
-      use: worlds/microduck.robot.yaml
+      use: robotik.pollen.microduck
       pose: { position: [0.0, 0.0, 0.12] }

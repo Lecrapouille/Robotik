@@ -38,7 +38,7 @@ The plugin must declare each pack that it uses. In the `plugin.yaml` of your plu
 ```yaml
 resources:
   packs:
-    - { id: robotik.robots, version: "1.0" }
+    - { id: robotik.robots.generic.arm6, version: "1.0" }
     - { id: robotik.tools, version: "1.0" }
 ```
 

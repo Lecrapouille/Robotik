@@ -23,7 +23,7 @@ static robotik::CellDesc armAndCube()
     robotik::EntityDesc arm;
     arm.id = "arm";
     arm.type = robotik::EntityDesc::Type::Robot;
-    arm.model = repoFile("data/packs/robotik.robots/robot_6axis.urdf");
+    arm.model = repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf");
     robotik::EntityDesc cube;
     cube.id = "cube";
     cube.type = robotik::EntityDesc::Type::Body;
@@ -98,7 +98,7 @@ TEST(StandaloneRobot, BuildsTheBackendItIsGiven)
     InstantDriver* driver = nullptr;
     robotik::StandaloneRobot arm =
         robotik::require(robotik::StandaloneRobot::open(
-            "robotik.robots.robot_6axis",
+            "robotik.robots.generic.arm6.robot_6axis",
             { .backend =
                   [&driver](std::filesystem::path const&,
                             robotik::ToolMount const&)

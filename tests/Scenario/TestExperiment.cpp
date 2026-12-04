@@ -536,7 +536,7 @@ static robotik::CellDesc armWorld()
     robotik::EntityDesc arm;
     arm.id = "arm";
     arm.type = robotik::EntityDesc::Type::Robot;
-    arm.model = assetFile("robotik.robots.robot_6axis");
+    arm.model = assetFile("robotik.robots.generic.arm6.robot_6axis");
     world.entities.push_back(arm);
     return world;
 }

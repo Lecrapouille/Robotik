@@ -43,7 +43,7 @@ TEST(BackendHealth, ALostLinkFailsTheActuatorsUntilItIsBack)
 {
     compages::world::World world;
     robotik::RobotRuntime runtime(
-        world, assetFile("robotik.robots.simple_revolute_robot"));
+        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     runtime.addActuator<robotik::JointGroup>("arm");
     auto owned = std::make_unique<FakeDriver>();
     FakeDriver& driver = *owned;
@@ -74,7 +74,7 @@ TEST(BackendHealth, AFaultOfTheScenarioStaysAfterTheLinkIsBack)
 {
     compages::world::World world;
     robotik::RobotRuntime runtime(
-        world, assetFile("robotik.robots.simple_revolute_robot"));
+        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     runtime.addActuator<robotik::JointGroup>("arm");
     auto owned = std::make_unique<FakeDriver>();
     FakeDriver& driver = *owned;

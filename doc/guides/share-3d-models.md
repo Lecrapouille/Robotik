@@ -8,13 +8,13 @@ A robot, a tool or an object is described by a model file (a URDF file). Several
 
 - An asset is a file that a project reuses: a robot model, a tool, a mesh.
 - An asset pack is a folder with a `pack.yaml` file. This file gives the id of the pack, its version, its license, and the list of its models.
-- A model id is `<pack id>.<model key>`, for example `robotik.robots.robot_6axis`. A world file names a model by its id, never by a path. The asset resolver (`AssetResolver`) finds the file.
+- A model id is `<pack id>.<model key>`, for example `robotik.robots.generic.arm6.robot_6axis`. A world file names a model by its id, never by a path. The asset resolver (`AssetResolver`) finds the file.
 
 ## 📁 1. Choose where the pack goes
 
 | Where | When | Example |
 |-------|------|---------|
-| `data/packs/<id>/` | several plugins use the models | `robotik.robots`, `robotik.tools`, `robotik.robots.abb` |
+| `data/packs/<id>/` | several plugins use the models | `robotik.robots.generic.arm6`, `robotik.tools`, `robotik.robots.abb` |
 | `demos/<Name>/data/` | only this plugin uses them | `robotik.painter` (the easel of the Painter) |
 
 This guide makes a pack in the folder of a plugin `MyRobot`. The steps are the same for a shared pack, without step 3.
@@ -43,7 +43,7 @@ In `demos/MyRobot/plugin.yaml`, `resources.directory` gives the folder of the pa
 resources:
   directory: data
   packs:
-    - { id: robotik.robots, version: "1.0" }
+    - { id: robotik.robots.generic.arm6, version: "1.0" }
 ```
 
 `make` copies `data/` with the other folders of the plugin.
@@ -109,7 +109,9 @@ The resolver looks for packs in this order:
 
 The first pack with an id wins. If another folder has a pack with the same id and another version, the resolver reports a conflict.
 
-When two pack ids fit a model id, the longest one wins: `robotik.robots.abb.irb2400` is in the pack `robotik.robots.abb`, not in `robotik.robots`.
+When two pack ids fit a model id, the longest one wins: `robotik.robots.generic.arm6.robot_6axis` is in the pack `robotik.robots.generic.arm6`, not in a pack `robotik.robots.generic`.
+
+The packs `robotik.robots.generic.*` hold robots made up for RobotIK (an arm, a mobile base, a gantry, a SCARA). They copy no real product. The real, commercial robots have the name of their maker: `robotik.robots.abb`, `robotik.robots.t12`.
 
 ## 🔗 See also
 

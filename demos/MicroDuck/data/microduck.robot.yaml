@@ -1,10 +1,10 @@
 # The Microduck, a small walking robot by Pollen Robotics (about 25 cm tall,
 # 14 motors), ready for the worlds of this plugin.
 #
-# A world takes it with `use: worlds/microduck.robot.yaml` and gives it a
-# place (`pose:`). Its 3D model is made by the Makefile of the plugin
-# (data/microduck), which is not kept in git: this file stays here, in
-# worlds/, so that `make` copies it next to the worlds.
+# A world takes it with `use: robotik.pollen.microduck` and gives it a place
+# (`pose:`). Its 3D model is made by the Makefile of the plugin
+# (data/microduck, not kept in git); prepare_assets.py copies this file into
+# that pack and lists it in `robots:` of its pack.yaml.
 #
 # Units: metres for lengths, radians for angles (3.14 = half a turn).
 # Axes: z points up.

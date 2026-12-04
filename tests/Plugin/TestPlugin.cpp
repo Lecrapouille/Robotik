@@ -185,8 +185,8 @@ TEST(PluginCatalog, ReadsTheResourcesAndHostSections)
     EXPECT_EQ(robotik::toString(painter->version), "1.0.0");
     EXPECT_EQ(painter->resources.filename(), "data");
     ASSERT_EQ(painter->packs.size(), 2U);
-    EXPECT_EQ(painter->packs[0].id, "robotik.robots");
-    EXPECT_EQ(robotik::toString(painter->packs[0].version), "1.1.0");
+    EXPECT_EQ(painter->packs[0].id, "robotik.robots.generic.arm6");
+    EXPECT_EQ(robotik::toString(painter->packs[0].version), "1.0.0");
     EXPECT_FALSE(painter->owns_clock);
     robotik::PluginPackage const* pick =
         catalog.findPackage("robotik.pick_and_place");

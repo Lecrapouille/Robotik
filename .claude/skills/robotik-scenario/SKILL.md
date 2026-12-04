@@ -38,7 +38,7 @@ world:
   entities:
     - id: robot                        # one or more robots (see below)
       type: robot
-      model: robotik.robots.robot_6axis    # <pack>.<key> from data/packs/*/pack.yaml
+      model: robotik.robots.generic.arm6.robot_6axis    # <pack>.<key> from data/packs/*/pack.yaml
       pose: { position: [0, 0, 0], rpy: [0, 0, 0] }
       home: { joint1: 0.0, joint2: 0.3 }
       sensors:
@@ -54,7 +54,7 @@ world:
         wheel: { type: motor, joint: left_wheel_joint }
         voice: { type: speaker }                    # Speaker::say -> story utterance, (said robot id)
     - id: arm2                         # robot file x.robot.yaml: robots: { name: {model|use, home, sensors, actuators} }
-      use: robotik.robots.arm_6axis    # pack id (pack.yaml robots: [files]) or worlds/x.robot.yaml (1 robot)
+      use: robotik.robots.generic.arm6.arm_6axis    # pack id (pack.yaml robots: [files]) or worlds/x.robot.yaml (1 robot)
       pose: { position: [0, 1, 0] }
       home: { joint2: 0.5 }            # maps merge key by key; lists/values replace; ~ removes; no model: here
       sensors: { wrist_camera: ~ }     # resource = <robot>.<device>: arm2.arm, arm2.wrist_camera

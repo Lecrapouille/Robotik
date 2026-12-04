@@ -2,5 +2,5 @@
 # robot, which changes a robot of a pack.
 robots:
   arm:
-    use: robotik.robots.arm_6axis
+    use: robotik.robots.generic.arm6.arm_6axis
     home: { joint1: 0.1 }

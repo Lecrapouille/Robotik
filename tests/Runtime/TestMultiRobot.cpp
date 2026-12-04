@@ -24,7 +24,7 @@ id: two_arms
 entities:
   - id: left
     type: robot
-    model: robotik.robots.robot_6axis
+    model: robotik.robots.generic.arm6.robot_6axis
     pose: { position: [0.0, -0.6, 0.0] }
     actuators:
       arm: { type: joint_group }
@@ -36,7 +36,7 @@ entities:
       gripper: { type: vacuum }
   - id: right
     type: robot
-    model: robotik.robots.robot_6axis
+    model: robotik.robots.generic.arm6.robot_6axis
     pose: { position: [0.0, 0.6, 0.0] }
     actuators:
       arm: { type: joint_group }

@@ -7,9 +7,9 @@ world:
 
   entities:
     # The arm and its home, tool pointing down, clear of the easel
-    # (data/packs/robotik.robots).
+    # (data/packs/robotik.robots.generic.arm6).
     - id: robot
-      use: robotik.robots.arm_6axis
+      use: robotik.robots.generic.arm6.arm_6axis
 
     - id: brush
       type: tool

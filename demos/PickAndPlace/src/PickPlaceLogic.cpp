@@ -61,7 +61,7 @@ void PickPlaceLogic::setup(robotik::Mission& p_mission,
         gripper.push_back({ actuators.getResource(*vacuum) });
     }
     std::vector<robotik::ResourceRequirement> camera;
-    // The camera of the robot file (robotik.robots.arm_6axis_camera); a
+    // The camera of the robot file (robotik.robots.generic.arm6.arm_6axis_camera); a
     // world may remove it (sensors: { wrist_camera: ~ }).
     robotik::Robot const& robot = p_mission.cell().robot();
     if (robotik::Camera const* found =

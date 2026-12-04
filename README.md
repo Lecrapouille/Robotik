@@ -122,7 +122,7 @@ world:
   entities:
     - id: robot
       type: robot
-      model: robotik.robots.robot_6axis
+      model: robotik.robots.generic.arm6.robot_6axis
       sensors:
         wrist_camera: { type: camera, parent: link6, fov: 70, frequency: 15 }
     - id: red_cube

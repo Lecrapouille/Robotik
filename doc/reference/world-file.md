@@ -14,7 +14,7 @@ world:
   entities:
     - id: robot
       type: robot
-      model: robotik.robots.robot_6axis
+      model: robotik.robots.generic.arm6.robot_6axis
       home: { joint1: 0.0, joint2: 0.3, joint3: 1.3, joint4: 0.0, joint5: 1.54, joint6: 0.0 }
       actuators:
         arm: { type: joint_group }
@@ -57,7 +57,7 @@ Any entity may also have a `kind`: its type for the PDDL planner (`kind: cube`).
 
 ## 🏷 Models are asset ids
 
-`model: robotik.robots.robot_6axis` is not a path. It is `<pack>.<model>`: the file is found in an **asset pack** (`data/packs/robotik.robots/pack.yaml`). See [Share 3D models in an asset pack](../guides/share-3d-models.md).
+`model: robotik.robots.generic.arm6.robot_6axis` is not a path. It is `<pack>.<model>`: the file is found in an **asset pack** (`data/packs/robotik.robots.generic.arm6/pack.yaml`). See [Share 3D models in an asset pack](../guides/share-3d-models.md).
 
 ## 🤖 Reuse a robot: the robot file
 
@@ -66,10 +66,10 @@ Several worlds often place the same robot with the same `home`, sensors and actu
 A robot file holds one or more robots under `robots:`. A robot gives a `model`, or takes another robot with `use:` and changes it:
 
 ```yaml
-# data/packs/robotik.robots/arm_6axis.robot.yaml
+# data/packs/robotik.robots.generic.arm6/arm_6axis.robot.yaml
 robots:
   arm_6axis:
-    model: robotik.robots.robot_6axis
+    model: robotik.robots.generic.arm6.robot_6axis
     home: { joint1: 0.0, joint2: 0.3, joint3: 1.3, joint4: 0.0, joint5: 1.54, joint6: 0.0 }
     actuators:
       arm: { type: joint_group }
@@ -82,7 +82,7 @@ robots:
 ```yaml
 # a world
     - id: robot
-      use: robotik.robots.arm_6axis_camera
+      use: robotik.robots.generic.arm6.arm_6axis_camera
       pose: { position: [0.0, -0.35, 0.0] }
       home: { joint2: 0.5 }                  # the other joints keep the robot file
       sensors:
@@ -102,8 +102,8 @@ A robot is written over the robot it uses, and the entity over the result, with 
 
 `use:` names a robot in one of these ways:
 
-- **A robot id** (`robotik.robots.arm_6axis`): the robot is in a robot file listed in `robots:` of a `pack.yaml` ([Share 3D models in an asset pack](../guides/share-3d-models.md#-5-give-a-ready-robot)). Use it for a robot that several plugins share. The `model` of a robot of a pack must be a model id, not a file name.
-- **A path in the package** (`worlds/microduck.robot.yaml`), in a world only: the file must hold one robot. Use it for a robot of one plugin. Put the file in `worlds/`, so that `make` copies it with the worlds.
+- **A robot id** (`robotik.robots.generic.arm6.arm_6axis`): the robot is in a robot file listed in `robots:` of a `pack.yaml` ([Share 3D models in an asset pack](../guides/share-3d-models.md#-5-give-a-ready-robot)). Use it for a robot that several plugins share. The `model` of a robot of a pack must be a model id, not a file name.
+- **A path in the package** (`worlds/arm.robot.yaml` of DualArm), in a world only: the file must hold one robot. Use it for a robot of one plugin. Put the file in `worlds/`, so that `make` copies it with the worlds.
 - **A name without a dot** (`arm_6axis`), in a robot file only: a robot of the same file.
 
 A `use:` that comes back to a robot already read is a load error.
