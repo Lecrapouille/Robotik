@@ -7,9 +7,11 @@
 
 #include "RobotIK/Package/Scenario/Experiment.hpp"
 
+#include "RobotIK/Package/Scenario/FileRole.hpp"
 #include "RobotIK/Package/Scenario/PackagePath.hpp"
 
 #include <algorithm>
+#include <fstream>
 
 namespace robotik
 {
@@ -56,6 +58,73 @@ static Result<void> readSetup(ExperimentCase& p_case, ConfigNode const& p_setup)
 }
 
 // -----------------------------------------------------------------------------
+/// Reads a map of input values: @c { name: value }.
+static Result<std::map<std::string, std::string, std::less<>>>
+readInputValues(ConfigNode const& p_node, std::string const& p_where)
+{
+    std::map<std::string, std::string, std::less<>> values;
+    if (!p_node.isNull() && !p_node.isMap())
+    {
+        return failure(p_where + " takes a map: { name: value }");
+    }
+    for (auto const& [name, value] : p_node.entries())
+    {
+        if (!value.isScalar())
+        {
+            return failure(p_where + "." + name + " is a text or a number");
+        }
+        values.emplace(name, value.scalar());
+    }
+    return values;
+}
+
+// -----------------------------------------------------------------------------
+/// True when @p_experiment has a case @p_id.
+static bool hasCase(Experiment const& p_experiment, std::string_view p_id)
+{
+    return std::ranges::any_of(p_experiment.cases,
+                               [&](ExperimentCase const& p_case)
+                               { return p_case.id == p_id; });
+}
+
+// -----------------------------------------------------------------------------
+/// Reads a list of runs: @c { case, seed, inputs } each.
+static Result<std::vector<ExperimentRun>>
+readRuns(Experiment const& p_experiment,
+         ConfigNode const& p_node,
+         std::string const& p_where)
+{
+    std::vector<ExperimentRun> runs;
+    std::size_t number = 0U;
+    for (ConfigNode const& item : p_node.items())
+    {
+        ++number;
+        std::string const where = p_where + ", run " + std::to_string(number);
+        ROBOTIK_TRY(item.checkKeys({ "case", "seed", "inputs" }, where));
+        ExperimentRun run;
+        run.case_id = item.text("case");
+        if (!hasCase(p_experiment, run.case_id))
+        {
+            return failure(where + ": the experiment has no case '" +
+                           run.case_id + "'");
+        }
+        if (item.has("seed"))
+        {
+            std::optional<double> const seed = item.at("seed").asNumber();
+            if (!seed || *seed < 0.0)
+            {
+                return failure(where + ": seed is a non-negative integer");
+            }
+            run.seed = static_cast<std::uint64_t>(*seed);
+        }
+        ROBOTIK_TRY_ASSIGN(
+            run.inputs, readInputValues(item.at("inputs"), where + ", inputs"));
+        runs.push_back(std::move(run));
+    }
+    return runs;
+}
+
+// -----------------------------------------------------------------------------
 /// Reads one case of the experiment.
 static Result<ExperimentCase> readCase(Experiment const& p_experiment,
                                        std::filesystem::path const& p_root,
@@ -63,7 +132,7 @@ static Result<ExperimentCase> readCase(Experiment const& p_experiment,
 {
     ExperimentCase run;
     ROBOTIK_TRY(p_item.checkKeys(
-        { "id", "scenario", "controller", "overrides", "setup" },
+        { "id", "scenario", "controller", "overrides", "setup", "inputs" },
         "case '" + p_item.text("id") + "'"));
     ROBOTIK_TRY(
         p_item.at("controller").checkKeys({ "behavior_tree" }, "controller"));
@@ -88,6 +157,9 @@ static Result<ExperimentCase> readCase(Experiment const& p_experiment,
     {
         run.overrides.emplace_back(path, value);
     }
+    ROBOTIK_TRY_ASSIGN(
+        run.inputs,
+        readInputValues(p_item.at("inputs"), "case '" + run.id + "', inputs"));
     if (Result<void> const setup = readSetup(run, p_item.at("setup")); !setup)
     {
         return failure("case '" + run.id + "': " + setup.error());
@@ -109,9 +181,14 @@ static Result<void> readExperiment(Experiment& p_experiment,
         return failure("no 'experiment:' section");
     }
     ROBOTIK_TRY(p_document.checkKeys({ "experiment" }, "file"));
-    ROBOTIK_TRY(node.checkKeys(
-        { "id", "description", "world", "seeds", "cases", "evaluation" },
-        "experiment"));
+    ROBOTIK_TRY(node.checkKeys({ "id",
+                                 "description",
+                                 "world",
+                                 "seeds",
+                                 "cases",
+                                 "regressions",
+                                 "evaluation" },
+                               "experiment"));
     experiment.id = node.text("id");
     if (experiment.id.empty())
     {
@@ -148,6 +225,30 @@ static Result<void> readExperiment(Experiment& p_experiment,
     ROBOTIK_TRY_ASSIGN(experiment.assertions,
                        readAssertions(evaluation.at("assertions")));
     experiment.metrics = evaluation.strings("metrics");
+    ROBOTIK_TRY_ASSIGN(experiment.regressions,
+                       packageFile(root, node.text("regressions")));
+    if (experiment.regressions.empty())
+    {
+        return success();
+    }
+    if (fileRole(experiment.regressions) != FileRole::Regressions)
+    {
+        return failure("regressions: '" + node.text("regressions") +
+                       "' is not a x.regressions.yaml file");
+    }
+    // Declared before the first failure: the file comes later.
+    if (!std::filesystem::exists(experiment.regressions))
+    {
+        return success();
+    }
+    ConfigNode document;
+    ROBOTIK_TRY_ASSIGN(document, ConfigNode::load(experiment.regressions));
+    ROBOTIK_TRY(
+        document.checkKeys({ "regressions" }, experiment.regressions.string()));
+    ROBOTIK_TRY_ASSIGN(experiment.regression_runs,
+                       readRuns(experiment,
+                                document.at("regressions"),
+                                experiment.regressions.string()));
     return success();
 }
 
@@ -179,6 +280,7 @@ Result<Scenario> scenarioOf(Experiment const& p_experiment,
 {
     ScenarioSource source;
     ROBOTIK_TRY_ASSIGN(source, loadScenarioSource(p_case.scenario));
+    source.inputs = p_case.inputs;
     if (!p_experiment.world.empty())
     {
         ROBOTIK_TRY_ASSIGN(source.world, ConfigNode::load(p_experiment.world));
@@ -213,6 +315,166 @@ Result<Scenario> scenarioOf(Experiment const& p_experiment,
                                p_experiment.assertions.begin(),
                                p_experiment.assertions.end());
     return scenario;
+}
+
+// -----------------------------------------------------------------------------
+std::vector<ExperimentRun> planRuns(Experiment const& p_experiment,
+                                    std::optional<std::uint64_t> p_seed)
+{
+    std::vector<ExperimentRun> runs = p_experiment.regression_runs;
+    std::vector<std::optional<std::uint64_t>> seeds;
+    if (p_seed)
+    {
+        seeds.emplace_back(*p_seed);
+    }
+    else
+    {
+        seeds.assign(p_experiment.seeds.begin(), p_experiment.seeds.end());
+    }
+    if (seeds.empty())
+    {
+        seeds.emplace_back(std::nullopt);
+    }
+    for (ExperimentCase const& item : p_experiment.cases)
+    {
+        for (std::optional<std::uint64_t> const seed : seeds)
+        {
+            runs.push_back(ExperimentRun{ item.id, {}, seed });
+        }
+    }
+    return runs;
+}
+
+// -----------------------------------------------------------------------------
+Result<ExperimentCase> caseOf(Experiment const& p_experiment,
+                              ExperimentRun const& p_run)
+{
+    for (ExperimentCase const& item : p_experiment.cases)
+    {
+        if (item.id == p_run.case_id)
+        {
+            ExperimentCase result = item;
+            for (auto const& [name, value] : p_run.inputs)
+            {
+                result.inputs[name] = value;
+            }
+            return result;
+        }
+    }
+    return failure(p_experiment.file.string() + ": no case '" + p_run.case_id +
+                   "'");
+}
+
+// -----------------------------------------------------------------------------
+Result<std::vector<ExperimentRun>>
+readFailedRuns(Experiment const& p_experiment,
+               std::filesystem::path const& p_report)
+{
+    // A JSON file is a YAML file: the reader of the scenarios reads it.
+    ConfigNode report;
+    ROBOTIK_TRY_ASSIGN(report, ConfigNode::load(p_report));
+    std::string const where = p_report.string();
+    if (report.text("experiment") != p_experiment.id)
+    {
+        return failure(where + ": the report of '" + report.text("experiment") +
+                       "', not of the experiment '" + p_experiment.id + "'");
+    }
+    ConfigNode failed;
+    for (ConfigNode const& run : report.at("runs").items())
+    {
+        if (run.text("passed") == "true")
+        {
+            continue;
+        }
+        ConfigNode entry;
+        entry.put("case", ConfigNode(run.text("case")));
+        entry.put("seed", run.at("seed"));
+        entry.put("inputs", run.at("inputs"));
+        failed.push(std::move(entry));
+    }
+    return readRuns(p_experiment, failed, where);
+}
+
+// -----------------------------------------------------------------------------
+/// A text between double quotes, for a YAML flow map.
+static std::string quotedText(std::string const& p_text)
+{
+    std::string text = "\"";
+    for (char const c : p_text)
+    {
+        if (c == '"' || c == '\\')
+        {
+            text += '\\';
+        }
+        text += c;
+    }
+    return text + "\"";
+}
+
+// -----------------------------------------------------------------------------
+/// True when two runs are the same case, values and seed.
+static bool sameRun(ExperimentRun const& p_a, ExperimentRun const& p_b)
+{
+    return p_a.case_id == p_b.case_id && p_a.seed == p_b.seed &&
+           p_a.inputs == p_b.inputs;
+}
+
+// -----------------------------------------------------------------------------
+Result<std::size_t> keepFailures(Experiment const& p_experiment,
+                                 RunReport const& p_report)
+{
+    if (p_experiment.regressions.empty())
+    {
+        return failure(p_experiment.file.string() +
+                       ": keep the failures where? Give the experiment a "
+                       "regressions: x.regressions.yaml file");
+    }
+    std::vector<ExperimentRun> runs = p_experiment.regression_runs;
+    std::size_t added = 0U;
+    for (RunRecord const& record : p_report.runs)
+    {
+        if (record.passed)
+        {
+            continue;
+        }
+        ExperimentRun run{ record.case_id,
+                           { record.inputs.begin(), record.inputs.end() },
+                           record.seed };
+        if (std::ranges::none_of(runs,
+                                 [&](ExperimentRun const& p_known)
+                                 { return sameRun(p_known, run); }))
+        {
+            runs.push_back(std::move(run));
+            ++added;
+        }
+    }
+    std::ofstream file(p_experiment.regressions);
+    file << "# Runs that failed once. robotik-run plays them before the other "
+            "runs of\n# the experiment; --keep-failures adds the new "
+            "failures.\nregressions:\n";
+    for (ExperimentRun const& run : runs)
+    {
+        file << "  - { case: " << quotedText(run.case_id);
+        if (run.seed)
+        {
+            file << ", seed: " << *run.seed;
+        }
+        file << ", inputs: {";
+        bool first = true;
+        for (auto const& [name, value] : run.inputs)
+        {
+            file << (first ? " " : ", ") << quotedText(name) << ": "
+                 << quotedText(value);
+            first = false;
+        }
+        file << (first ? "} }\n" : " } }\n");
+    }
+    if (!file)
+    {
+        return failure(p_experiment.regressions.string() +
+                       ": cannot be written");
+    }
+    return added;
 }
 
 } // namespace robotik

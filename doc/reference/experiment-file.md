@@ -53,6 +53,8 @@ hello_experiment: 6/6 runs passed
 | `cases[].overrides` | Changes applied to the files **before** they are read (see below) |
 | `cases[].controller` | Replaces the strategy of the scenario |
 | `cases[].setup` | Faults added to those of the scenario |
+| `cases[].inputs` | Values of [inputs](scenario-file.md#-inputs) of the scenario, `{ name: value }`; the others keep their default |
+| `regressions` | A `x.regressions.yaml` file: runs that failed once, played first ([Play the failures again](#-play-the-failures-again)) |
 | `evaluation.assertions` | Added to the assertions of each scenario |
 | `evaluation.metrics` | Values read at the end of each run (same syntax as conditions) |
 
@@ -69,6 +71,45 @@ hello_experiment: 6/6 runs passed
 A case is a **variant**, not a change of the previous case: each run reads its files again and rebuilds its world. Several seeds of one case start from the same world, reset.
 
 The JSON report has, for each run: case, scenario, seed, outcome, time, perception mode, metrics, and every assertion with its verdict, value, bound and time.
+
+## 🔁 Play the failures again
+
+An experiment of many runs is slow. When three runs fail, you fix the code, then you want to play these three runs, not the whole experiment. A run is known by its case, the values of its inputs and its seed: the JSON report writes all three, and `--only-failed` reads them back.
+
+```bash
+robotik-run experiments/reception.experiment.yaml --report r.json      # 3 runs fail
+robotik-run experiments/reception.experiment.yaml --only-failed r.json  # the 3 runs only
+```
+
+The report must be one of this experiment, and its cases must still exist: the message says when not.
+
+A failure found once must not come back unseen. Give the experiment a regressions file, and add `--keep-failures`:
+
+```yaml
+experiment:
+  id: hello_experiment
+  regressions: experiments/hello.regressions.yaml
+```
+
+```bash
+robotik-run experiments/hello.experiment.yaml --keep-failures
+```
+
+```text
+regressions: 2 run(s) added to .../experiments/hello.regressions.yaml
+```
+
+```yaml
+# Runs that failed once. robotik-run plays them before the other runs of
+# the experiment; --keep-failures adds the new failures.
+regressions:
+  - { case: "skills_arm_fault", seed: 1, inputs: {} }
+  - { case: "skills_arm_fault", seed: 2, inputs: {} }
+```
+
+Each run of this file is played before the other runs of the experiment, with its own seed (`--seed` does not change it). `--keep-failures` does not add a run that the file already has. The file may be missing until the first failure.
+
+`robotik-run` writes the file next to the experiment it plays, often the copy in `build/`. Copy the file into the sources of the package and add it to git: `make` copies it to `build/` again, and the failures stay tested.
 
 ## 🌱 Seeds and reproducibility
 
