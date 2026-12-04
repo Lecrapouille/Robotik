@@ -23,7 +23,7 @@ protected:
 
     robotik::StandaloneRobot platform =
         robotik::require(robotik::StandaloneRobot::open(
-            repoFile("data/packs/robotik.robots/robot_6axis.urdf").string(),
+            repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(),
             { .tool = {},
               .home = {},
               .physics = std::nullopt,

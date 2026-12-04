@@ -15,8 +15,8 @@ robots:
   arm:
     # The six-axis arm of the shared pack with its wrist camera: its 3D
     # model, its start position (the tool points down), the camera and the
-    # motors (data/packs/robotik.robots).
-    use: robotik.robots.arm_6axis_camera
+    # motors (data/packs/robotik.robots.generic.arm6).
+    use: robotik.robots.generic.arm6.arm_6axis_camera
     sensors:
       # A clean picture: no random grain.
       wrist_camera: { noise: 0.0 }

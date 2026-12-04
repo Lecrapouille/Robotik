@@ -47,7 +47,7 @@ namespace robotik
 // ****************************************************************************
 /// Catalog of the asset packs visible to a run.
 ///
-/// A world normally names models by id, such as @c robotik.robots.robot_6axis.
+/// A world normally names models by id, such as @c robotik.robots.generic.arm6.robot_6axis.
 /// This avoids machine-specific paths and copies between plugins. The resolver
 /// searches the standard and host-provided folders. It checks that a required
 /// version has the same major number and is recent enough. A missing package or
@@ -100,7 +100,7 @@ public:
     /// @c use: in a world or in another robot file. The pack is chosen as
     /// in @ref resolveModel; the robot name is the part after the pack id.
     /// @param p_id Robot id, @c <pack-id>.<name> (e.g.
-    ///   @c robotik.robots.arm_6axis).
+    ///   @c robotik.robots.generic.arm6.arm_6axis).
     /// @return Absolute robot file; fails when no pack provides it.
     // -------------------------------------------------------------------------
     [[nodiscard]] Result<std::filesystem::path>

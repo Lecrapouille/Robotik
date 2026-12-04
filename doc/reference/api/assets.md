@@ -6,7 +6,7 @@ Header: `RobotIK/Robot/Assets/AssetResolver.hpp`.
 
 ```cpp
 robotik::AssetResolver const assets = robotik::AssetResolver::standard();
-std::filesystem::path const urdf = robotik::require(assets.resolveModel("robotik.robots.robot_6axis"));
+std::filesystem::path const urdf = robotik::require(assets.resolveModel("robotik.robots.generic.arm6.robot_6axis"));
 ```
 
 | Method | Does |

@@ -26,7 +26,7 @@
 /// resources:                  # runtime dependencies
 ///   directory: data           # this package's own asset pack
 ///   packs:
-///     - { id: robotik.robots, version: "1.0" }
+///     - { id: robotik.robots.generic.arm6, version: "1.0" }
 /// dependencies:
 ///   plugins: [ robotik.other ]  # must be in the catalog to run
 ///   system: [ { name: opencv4, license: Apache-2.0 } ]

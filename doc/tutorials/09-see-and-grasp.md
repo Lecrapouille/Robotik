@@ -43,7 +43,7 @@ Note `(perception truth)` on the last lines. Without a window, the camera makes 
 ```yaml
     - id: robot
       type: robot
-      model: robotik.robots.robot_6axis
+      model: robotik.robots.generic.arm6.robot_6axis
       sensors:
         wrist_camera:
           type: camera            # camera | rgbd

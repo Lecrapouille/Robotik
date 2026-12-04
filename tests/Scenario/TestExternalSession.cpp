@@ -24,7 +24,7 @@ world:
   entities:
     - id: robot
       type: robot
-      model: robotik.robots.robot_6axis
+      model: robotik.robots.generic.arm6.robot_6axis
       actuators: { voice: { type: speaker } }
     - { id: desk, type: prop, shape: { type: box, size: [0.8, 0.4, 0.75] } }
     - id: visitor

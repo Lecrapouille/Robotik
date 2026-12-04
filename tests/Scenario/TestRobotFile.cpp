@@ -29,7 +29,7 @@ TEST(RobotFile, EntityTakesTheRobotOfAPackAndOverridesItsFields)
 id: cell
 entities:
   - id: robot
-    use: robotik.robots.arm_6axis_camera
+    use: robotik.robots.generic.arm6.arm_6axis_camera
     pose: { position: [1.0, 0.0, 0.0] }
     home: { joint2: 0.5 }
     sensors: { wrist_camera: { noise: 0.0 } }
@@ -37,7 +37,7 @@ entities:
     ASSERT_TRUE(cell) << cell.error();
     robotik::EntityDesc const& robot = cell.value().entities.at(0);
     EXPECT_EQ(robot.type, robotik::EntityDesc::Type::Robot);
-    EXPECT_EQ(robot.model_ref, "robotik.robots.robot_6axis");
+    EXPECT_EQ(robot.model_ref, "robotik.robots.generic.arm6.robot_6axis");
     EXPECT_DOUBLE_EQ(robot.pose.position.x, 1.0);
     // joint2 from the world, the other joints from the robot file.
     EXPECT_DOUBLE_EQ(robot.home.angles.at("joint2").value(), 0.5);
@@ -57,7 +57,7 @@ TEST(RobotFile, NullRemovesAFieldOfTheRobotFile)
 id: cell
 entities:
   - id: robot
-    use: robotik.robots.arm_6axis_camera
+    use: robotik.robots.generic.arm6.arm_6axis_camera
     sensors: { wrist_camera: ~ }
     actuators: { joints: { type: joint_group } }
 )");
@@ -72,7 +72,7 @@ entities:
 // -----------------------------------------------------------------------------
 TEST(RobotFile, PathIsReadInThePackageAndDevicesBelongToTheirRobot)
 {
-    // arm.robot.yaml uses robotik.robots.arm_6axis and changes joint1. The
+    // arm.robot.yaml uses robotik.robots.generic.arm6.arm_6axis and changes joint1. The
     // two robots both have the actuator "arm": a device belongs to its robot.
     auto const cell = world(R"(
 id: cell
@@ -107,7 +107,7 @@ TEST(RobotFile, MistakesAreLoadErrors)
     auto const unknown = world(R"(
 id: cell
 entities:
-  - { id: robot, use: robotik.robots.no_such_robot }
+  - { id: robot, use: robotik.robots.generic.arm6.no_such_robot }
 )");
     ASSERT_FALSE(unknown);
     EXPECT_NE(unknown.error().find("no robot 'no_such_robot'"),
@@ -117,7 +117,7 @@ entities:
     auto const model = world(R"(
 id: cell
 entities:
-  - { id: robot, use: robotik.robots.arm_6axis, model: robotik.robots.robot_6axis }
+  - { id: robot, use: robotik.robots.generic.arm6.arm_6axis, model: robotik.robots.generic.arm6.robot_6axis }
 )");
     ASSERT_FALSE(model);
     EXPECT_NE(model.error().find("entity 'robot'"), std::string::npos)
@@ -126,14 +126,14 @@ entities:
     auto const type = world(R"(
 id: cell
 entities:
-  - { id: robot, type: tool, use: robotik.robots.arm_6axis }
+  - { id: robot, type: tool, use: robotik.robots.generic.arm6.arm_6axis }
 )");
     EXPECT_FALSE(type);
 
     auto const joint = world(R"(
 id: cell
 entities:
-  - { id: robot, use: robotik.robots.arm_6axis, home: { joint9: 0.0 } }
+  - { id: robot, use: robotik.robots.generic.arm6.arm_6axis, home: { joint9: 0.0 } }
 )");
     ASSERT_FALSE(joint);
     EXPECT_NE(joint.error().find("joint9"), std::string::npos) << joint.error();

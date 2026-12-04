@@ -6,9 +6,9 @@ world:
   id: pick_place_rl_cell
 
   entities:
-    # The arm, its home and its wrist camera (data/packs/robotik.robots).
+    # The arm, its home and its wrist camera (data/packs/robotik.robots.generic.arm6).
     - id: robot
-      use: robotik.robots.arm_6axis_camera
+      use: robotik.robots.generic.arm6.arm_6axis_camera
 
     # The mounted tool brings its actuator. The others wait in storage; the
     # simulator can swap them.

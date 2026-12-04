@@ -15,7 +15,7 @@ Three separate notions:
 ```cpp
 compages::world::World world;
 robotik::AssetResolver const assets = robotik::AssetResolver::standard();
-std::filesystem::path const urdf = assets.resolveModel("robotik.robots.robot_6axis");
+std::filesystem::path const urdf = assets.resolveModel("robotik.robots.generic.arm6.robot_6axis");
 
 robotik::RobotRuntime runtime(world, urdf);
 auto physics = std::make_unique<robotik::MujocoBackend>();

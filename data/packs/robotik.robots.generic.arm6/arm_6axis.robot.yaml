@@ -1,4 +1,4 @@
-# Ready-to-use versions of the six-axis arm (robot_6axis.urdf).
+# Ready-to-use versions of the six-axis arm (robot_6axis.urdf, robotik.robots.generic.arm6).
 #
 # The URDF file gives the shape of the arm: its parts and its joints. This
 # file adds what a world needs to use it: the position it starts from, and
@@ -7,7 +7,7 @@
 # A world takes one of these robots by its name, then gives it a place:
 #
 #   - id: robot
-#     use: robotik.robots.arm_6axis_camera
+#     use: robotik.robots.generic.arm6.arm_6axis_camera
 #     pose: { position: [0.0, 0.0, 0.0] }
 #
 # The world can also change one value, for example the angle of one joint
@@ -20,7 +20,7 @@ robots:
   # The bare arm.
   arm_6axis:
     # The 3D model of the arm, from pack.yaml of this folder.
-    model: robotik.robots.robot_6axis
+    model: robotik.robots.generic.arm6.robot_6axis
     # Start position, one angle per joint. With these angles the tool at the
     # end of the arm points down, ready to take an object on the table.
     home: { joint1: 0.0, joint2: 0.3, joint3: 1.3, joint4: 0.0, joint5: 1.54, joint6: 0.0 }

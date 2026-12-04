@@ -20,7 +20,7 @@ static char const* const WORLD = R"(
 world:
   id: desk
   entities:
-    - { id: robot, type: robot, model: robotik.robots.robot_6axis }
+    - { id: robot, type: robot, model: robotik.robots.generic.arm6.robot_6axis }
     - { id: desk, type: prop, shape: { type: box, size: [0.8, 0.4, 0.75] },
         pose: { position: ["${input.desk_x}", 0.0, 0.375] } }
     - id: visitor

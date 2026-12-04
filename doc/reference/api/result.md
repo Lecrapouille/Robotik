@@ -78,7 +78,7 @@ robotik::Result<void> run()
 `ROBOTIK_TRY_ASSIGN` assigns, it does not declare: `target` must exist before the macro, and its type must be assignable. `StandaloneRobot`, `StandaloneMission` and `StandaloneSimulation` are not assignable: an assignment would destroy the old world before the old cell. For them, use `ROBOTIK_TRY_LET`. It declares `name` as a reference to the value, and the value stays in a hidden `Result` until the end of the block:
 
 ```cpp
-ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.robot_6axis"));
+ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis"));
 arm.step(0.01_s);
 ```
 

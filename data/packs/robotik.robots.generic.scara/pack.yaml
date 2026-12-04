@@ -1,11 +1,11 @@
 # A pack is a folder of 3D models that several plugins share. This file
 # gives the name of the pack, its version and the license of its files.
-# A world names a model as <pack id>.<model name>, for example robotik.robots.cartesian.cartesian_robot.
+# A world names a model as <pack id>.<model name>, for example robotik.robots.generic.scara.scara_robot.
 # `models:` gives each model name with its file (URDF: the parts and joints).
-id: robotik.robots.cartesian
+id: robotik.robots.generic.scara
 version: 1.0.0
 license: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
 source: https://github.com/Lecrapouille/RobotIK
-description: Cartesian (gantry) robot and its reference pictures.
+description: SCARA arm (generic, made up for RobotIK). Picture in doc/images/packs/.
 models:
-  cartesian_robot: cartesian_robot.urdf
+  scara_robot: scara_robot.urdf

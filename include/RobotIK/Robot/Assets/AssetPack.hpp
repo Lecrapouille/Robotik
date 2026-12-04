@@ -15,8 +15,8 @@
 /// doc/reference/glossary.md). A model is named by the pack id and its key:
 /// @c robotik.tools.vacuum. Nobody outside the pack builds a path to its
 /// files, so the pack can be moved or updated alone. A robot file is named
-/// the same way: @c robotik.robots.arm_6axis. Example:
-/// data/packs/robotik.robots/pack.yaml.
+/// the same way: @c robotik.robots.generic.arm6.arm_6axis. Example:
+/// data/packs/robotik.robots.generic.arm6/pack.yaml.
 ///
 /// @par Contract
 /// - Promises: @c loadAssetPack returns a @c Result; the message names the

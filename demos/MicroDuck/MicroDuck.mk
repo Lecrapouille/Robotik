@@ -22,5 +22,5 @@ $(eval $(call ROBOTIK_PLUGIN,robotik_microduck,MicroDuck))
 # The body, the scenes and the policy, made from microduck_rl.
 DUCK_DIR := $(HERE)
 robotik_microduck.STAGE_DEPENDS := $(abspath $(HERE)data/microduck)/walk.onnx
-$(abspath $(HERE)data/microduck)/walk.onnx: $(HERE)prepare_assets.py | microduck_rl
+$(abspath $(HERE)data/microduck)/walk.onnx: $(HERE)prepare_assets.py $(HERE)data/microduck.robot.yaml | microduck_rl
 	python3 -I $(DUCK_DIR)prepare_assets.py $(microduck_rl.DIR) $(DUCK_DIR)

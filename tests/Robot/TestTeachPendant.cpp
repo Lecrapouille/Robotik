@@ -37,7 +37,7 @@ static robotik::StandaloneRobot readyArm(bool p_physics)
         setup.physics = std::nullopt;
     }
     return robotik::require(
-        robotik::StandaloneRobot::open("robotik.robots.robot_6axis", setup));
+        robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis", setup));
 }
 
 // -----------------------------------------------------------------------------
@@ -45,7 +45,7 @@ TEST(TeachPendant, QuinticReturnsToTheRecordedJoints)
 {
     compages::world::World world;
     robotik::RobotRuntime runtime(
-        world, assetFile("robotik.robots.simple_revolute_robot"));
+        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robotik::Robot& robot = runtime.robot();
     robotik::TeachPendant pendant;
 
@@ -233,7 +233,7 @@ TEST(TeachPendant, AWaypointOfOtherJointsIsRefusedWithTheSameCount)
     // Two arms with six joints each, but named joint1.. and joint_1..: the
     // angles of one mean nothing on the other.
     compages::world::World world;
-    robotik::RobotRuntime first(world, assetFile("robotik.robots.robot_6axis"));
+    robotik::RobotRuntime first(world, assetFile("robotik.robots.generic.arm6.robot_6axis"));
     robotik::RobotRuntime second(world,
                                  assetFile("robotik.robots.abb.irb2400"));
     ASSERT_EQ(first.robot().getJoints().countJoints(),

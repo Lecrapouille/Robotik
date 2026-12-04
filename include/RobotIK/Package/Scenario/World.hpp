@@ -29,7 +29,7 @@
 ///   entities:
 ///     - id: robot
 ///       type: robot                       # the controlled robot (one)
-///       model: robotik.robots.robot_6axis
+///       model: robotik.robots.generic.arm6.robot_6axis
 ///       home: { joint2: 0.3, joint3: 1.3, joint5: 1.54 }
 ///       sensors:
 ///         wrist_camera: { type: camera, parent: link6, fov: 70 }

@@ -116,7 +116,7 @@ protected:
 
     // -----------------------------------------------------------------------------
     SchedulerTest()
-        : robot(world, assetFile("robotik.robots.simple_revolute_robot")),
+        : robot(world, repoFile("tests/data/robots/simple_revolute_robot.urdf")),
           context{ { beliefs, {}, robotik::Seconds(0.01) }, robot.robot() },
           skills(robot.getResources())
     {
@@ -733,7 +733,7 @@ protected:
 
     // -----------------------------------------------------------------------------
     GuardedJoints()
-        : robot(world, assetFile("robotik.robots.simple_revolute_robot")),
+        : robot(world, repoFile("tests/data/robots/simple_revolute_robot.urdf")),
           context{ { beliefs, {}, robotik::Seconds(0.01) }, robot.robot() },
           skills(robot.getResources())
     {

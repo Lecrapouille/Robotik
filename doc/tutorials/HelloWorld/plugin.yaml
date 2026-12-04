@@ -13,7 +13,7 @@ library:
 
 resources:
   packs:
-    - { id: robotik.robots, version: "1.0" }
+    - { id: robotik.robots.generic.arm6, version: "1.0" }
 
 scenarios:
   directory: scenarios

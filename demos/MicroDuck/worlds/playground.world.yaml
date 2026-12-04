@@ -8,7 +8,7 @@ world:
   entities:
     # The duck, its standing pose and its IMU (microduck.robot.yaml).
     - id: duck
-      use: worlds/microduck.robot.yaml
+      use: robotik.pollen.microduck
       # Facing +x, at a corner of the free middle of the room.
       pose: { position: [-0.4, -0.4, 0.12] }
 

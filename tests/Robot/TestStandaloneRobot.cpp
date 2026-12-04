@@ -30,7 +30,7 @@ static_assert(!std::is_default_constructible_v<robotik::StandaloneSimulation>);
 TEST(StandaloneRobot, MovesAJointInAFewLines)
 {
     robotik::StandaloneRobot arm = robotik::require(robotik::StandaloneRobot::open(
-        repoFile("data/packs/robotik.robots/robot_6axis.urdf").string()));
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string()));
     robotik::JointSet& joints = arm.robot().getJoints();
     robotik::Revolute const joint = joints.requireRevolute("joint2");
     joints.moveTo(joint, robotik::Radians(0.3));
@@ -45,7 +45,7 @@ TEST(StandaloneRobot, MovesAJointInAFewLines)
 TEST(StandaloneRobot, MissingModelIsAMessageNotAnException)
 {
     auto missing =
-        robotik::StandaloneRobot::open("robotik.robots.no_such_robot");
+        robotik::StandaloneRobot::open("robotik.robots.generic.arm6.no_such_robot");
     ASSERT_FALSE(missing);
     EXPECT_NE(missing.error().find("no_such_robot"), std::string::npos);
 }
@@ -54,7 +54,7 @@ TEST(StandaloneRobot, MissingModelIsAMessageNotAnException)
 TEST(StandaloneRobot, ResolvedLinkGivesTheSamePoseAsItsName)
 {
     auto arm = robotik::StandaloneRobot::open(
-        repoFile("data/packs/robotik.robots/robot_6axis.urdf").string(),
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(),
         { .physics = std::nullopt });
     ASSERT_TRUE(arm) << arm.error();
     robotik::JointSet& joints = arm.value().robot().getJoints();
@@ -79,7 +79,7 @@ TEST(StandaloneRobot, ResolvedLinkGivesTheSamePoseAsItsName)
 TEST(StandaloneRobot, LinkOfAnotherRobotIsAMistakeInTheCode)
 {
     std::string const urdf =
-        repoFile("data/packs/robotik.robots/robot_6axis.urdf").string();
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string();
     auto left =
         robotik::StandaloneRobot::open(urdf, { .physics = std::nullopt });
     auto right =
@@ -104,7 +104,7 @@ TEST(StandaloneRobot, LinkOfAnotherRobotIsAMistakeInTheCode)
 TEST(StandaloneRobot, SkillsReadTheEstimatedBaseSensorsTheTrueOne)
 {
     auto arm = robotik::StandaloneRobot::open(
-        repoFile("data/packs/robotik.robots/robot_6axis.urdf").string(),
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(),
         { .physics = std::nullopt });
     ASSERT_TRUE(arm) << arm.error();
     robotik::RobotRuntime& robot = arm.value().runtime();
@@ -147,7 +147,7 @@ TEST(StandaloneRobot, AToolIsMountedTheSameWayInEveryPart)
     // becomes the working reference frame. The physics includes the gripper at
     // each step.
     auto arm = robotik::StandaloneRobot::open(
-        "robotik.robots.robot_6axis",
+        "robotik.robots.generic.arm6.robot_6axis",
         { .tool = { .urdf = assetFile("robotik.tools.gripper") } });
     ASSERT_TRUE(arm) << arm.error();
     robotik::Robot const& robot = arm.value().robot();
@@ -158,7 +158,7 @@ TEST(StandaloneRobot, AToolIsMountedTheSameWayInEveryPart)
 
     // A flange that the robot does not have is a message, not a crash.
     auto wrong = robotik::StandaloneRobot::open(
-        "robotik.robots.robot_6axis",
+        "robotik.robots.generic.arm6.robot_6axis",
         { .tool = { .urdf = assetFile("robotik.tools.gripper"),
                     .flange = "no_such_link" } });
     ASSERT_FALSE(wrong);

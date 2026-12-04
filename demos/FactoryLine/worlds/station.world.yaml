@@ -15,6 +15,6 @@ world:
         frequency: 10
 
   entities:
-    # The arm of the pack (data/packs/robotik.robots), without its camera.
+    # The arm of the pack (data/packs/robotik.robots.generic.arm6), without its camera.
     - id: arm
-      use: robotik.robots.arm_6axis
+      use: robotik.robots.generic.arm6.arm_6axis

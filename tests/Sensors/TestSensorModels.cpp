@@ -73,7 +73,7 @@ TEST(Imu, ReadingHasAHeaderALatencyAndGoesInvalidOnFailure)
 {
     compages::world::World world;
     robotik::RobotRuntime robot(
-        world, assetFile("robotik.robots.simple_revolute_robot"));
+        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robotik::ImuDesc config;
     config.parent = "base_link";
     config.frequency = robotik::Frequency(100.0);
@@ -106,7 +106,7 @@ id: lab
 entities:
   - id: robot
     type: robot
-    model: robotik.robots.robot_6axis
+    model: robotik.robots.generic.arm6.robot_6axis
     sensors:
       eye: { type: rgbd, parent: link6, fov: 60, resolution: [64, 48] }
       imu:

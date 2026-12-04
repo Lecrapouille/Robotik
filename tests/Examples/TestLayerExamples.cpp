@@ -29,7 +29,7 @@ TEST(LayerExamples, TaskRunsOneSkill)
     robotik::EntityDesc arm;
     arm.id = "arm";
     arm.type = robotik::EntityDesc::Type::Robot;
-    arm.model = repoFile("data/packs/robotik.robots/robot_6axis.urdf");
+    arm.model = repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf");
     robotik::EntityDesc cube;
     cube.id = "cube";
     cube.shape = robotik::ShapeDesc{}; // a 4 cm box

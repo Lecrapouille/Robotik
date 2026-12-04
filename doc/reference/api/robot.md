@@ -210,7 +210,7 @@ With several robots, the cell calls `prepare` for all of them, then `advance` (t
 
 ```cpp
 // In a function that returns a robotik::Result (see Errors: result.md)
-ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.robot_6axis"));  // a missing model goes up as a message
+ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis"));  // a missing model goes up as a message
 robotik::RobotRuntime& runtime = arm.runtime();              // what runs it (arm.step(dt) is runtime.step(dt))
 robotik::Robot& robot = runtime.robot();                      // what a skill gets
 robotik::JointSet& joints = robot.getJoints();
@@ -229,7 +229,7 @@ auto legs = robotik::StandaloneRobot::open(
 ```cpp
 // A driver of real motors instead of MuJoCo (a RobotBackend that sees a RobotIo).
 auto real = robotik::StandaloneRobot::open(
-    "robotik.robots.robot_6axis",
+    "robotik.robots.generic.arm6.robot_6axis",
     { .backend = [](std::filesystem::path const&, robotik::ToolMount const&)
       { return std::make_unique<MyDriver>("/dev/ttyUSB0"); } });
 ```
