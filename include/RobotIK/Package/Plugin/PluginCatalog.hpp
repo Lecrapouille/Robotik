@@ -195,7 +195,8 @@ struct PluginPackage
     bool has_background = false;
     /// Color behind the scene (red, green, blue in [0, 1]).
     float background[3] = { 0.0F, 0.0F, 0.0F };
-    /// Absolute path of the shared library.
+    /// Absolute path of the shared library; empty for a package of
+    /// scenarios only, whose scenarios run without a scenario logic.
     std::filesystem::path library;
     /// Scenario files.
     std::vector<PluginScenario> scenarios;

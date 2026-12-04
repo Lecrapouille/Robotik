@@ -546,14 +546,17 @@ void PluginCatalog::loadPackage(std::filesystem::path const& p_root)
         return;
     }
 
-    // --- library ------------------------------------------------------------
-    std::string const library = node.at("library").text("entrypoint");
-    if (!libraryName(library))
+    // --- library: none for a package of scenarios only ----------------------
+    if (node.has("library"))
     {
-        reject("library.entrypoint must be a file name ending in .so");
-        return;
+        std::string const library = node.at("library").text("entrypoint");
+        if (!libraryName(library))
+        {
+            reject("library.entrypoint must be a file name ending in .so");
+            return;
+        }
+        package.library = resolveLibrary(p_root, library);
     }
-    package.library = resolveLibrary(p_root, library);
 
     // --- resources: own pack and required packs ------------------------------
     ConfigNode const& resources = node.at("resources");
