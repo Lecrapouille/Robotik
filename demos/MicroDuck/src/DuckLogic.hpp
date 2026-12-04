@@ -7,9 +7,10 @@
 
 #pragma once
 
+#include "DuckDriver.hpp"
 #include "DuckPolicy.hpp"
 
-#include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Robot/Joints.hpp"
 
 #include <array>
 #include <memory>
@@ -32,7 +33,7 @@
 /// duck.distance (m, path length in the plane, sway included) and
 /// duck.displacement (m, from the start to now, in the plane).
 // ****************************************************************************
-class DuckLogic final: public robotik::ScenarioLogic
+class DuckLogic final: public DuckDriver
 {
 public:
 
@@ -44,28 +45,22 @@ public:
     void measure(robotik::Mission const& p_mission,
                  robotik::Metrics& p_metrics) const override;
 
-    /// Command of the Walk skill: forward (m/s), lateral (m/s), yaw
-    /// rate (rad/s). Starts from the scenario parameters; a panel may change it
-    /// while the duck walks.
-    [[nodiscard]] robotik::PlanarVelocity& command()
+    /// Steps the physics at the rate of the training, whatever the host
+    /// rate; a slow frame does not pile up a lag never caught up.
+    void advance(robotik::Simulation& p_simulation,
+                 robotik::Seconds p_dt) override;
+    [[nodiscard]] char const* getSource() const override
     {
-        return m_command;
+        return "Policy in RobotIK (MuJoCo)";
     }
-
-    /// Trunk height now (m), ground truth.
-    [[nodiscard]] double height() const
+    [[nodiscard]] robotik::Length getHeight() const override
     {
-        return m_height;
+        return robotik::Length(m_height);
     }
-    [[nodiscard]] double distance() const
+    /// Path length in the plane, sway included.
+    [[nodiscard]] robotik::Length getDistance() const override
     {
-        return m_distance;
-    }
-
-    /// Physics step of the backend.
-    [[nodiscard]] robotik::Seconds physicsStep() const
-    {
-        return m_step;
+        return robotik::Length(m_distance);
     }
 
 private:
@@ -73,13 +68,17 @@ private:
     std::unique_ptr<DuckPolicy> m_policy;
     /// Ground truth reference of the trunk: "<robot id>.trunk_base".
     std::string m_base;
+    /// Head yaw joint, for the duck.head_yaw metric (rad).
+    robotik::JointId m_head_yaw{};
+    double m_head_yaw_now = 0.0;
     robotik::Seconds m_step{ 0.005 };
 
-    robotik::PlanarVelocity m_command{};
     /// Fixed commands of Forward and TurnLeft.
     robotik::PlanarVelocity m_forward{};
     robotik::PlanarVelocity m_turn{};
 
+    /// Host time not yet simulated (s).
+    double m_lag = 0.0;
     double m_height = 0.0;
     double m_height_min = 0.0;
     double m_distance = 0.0;

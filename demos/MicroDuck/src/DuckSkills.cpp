@@ -66,11 +66,13 @@ void StandSkill::cancel(robotik::RobotContext& p_context)
 WalkSkill::WalkSkill(DuckBody p_body,
                      DuckPolicy& p_policy,
                      robotik::PlanarVelocity const& p_command,
+                     DuckHead const& p_head,
                      robotik::Seconds p_duration,
                      robotik::Seconds p_period)
     : m_body(std::move(p_body)),
       m_policy(p_policy),
       m_command(p_command),
+      m_head(p_head),
       m_duration(p_duration),
       m_period(p_period),
       m_positions(m_body.joints.size()),
@@ -117,8 +119,10 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
             std::clamp(m_command.lateral, -limit.lateral, limit.lateral);
         command.yaw = std::clamp(m_command.yaw, -limit.yaw, limit.yaw);
         DuckInput const input{ imu->getReading().orientation,
-                               robotik::plain(imu->getReading().angular_velocity),
+                               robotik::plain(
+                                   imu->getReading().angular_velocity),
                                command,
+                               m_head,
                                m_positions,
                                m_velocities };
         std::span<double const> const targets = m_policy.act(input);

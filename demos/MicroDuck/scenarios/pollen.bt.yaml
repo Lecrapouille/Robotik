@@ -1,0 +1,4 @@
+# Walk commands an actuator; only the transport reads the simulated body.
+BehaviorTree:
+  Action:
+    name: Walk

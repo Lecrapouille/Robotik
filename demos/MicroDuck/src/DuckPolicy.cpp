@@ -152,8 +152,15 @@ std::span<double const> DuckPolicy::act(DuckInput const& p_input)
     {
         put(value);
     }
-    // Head (4) and body (6) stay zero: x, y and yaw are unbound, and this
-    // scenario does not steer the head or the trunk pose.
+    // Head offsets, in the order of the training (neck_pitch, head_pitch,
+    // head_yaw, head_roll); the body pose (6) stays zero.
+    for (robotik::Radians angle : { p_input.head.neck_pitch,
+                                    p_input.head.head_pitch,
+                                    p_input.head.head_yaw,
+                                    p_input.head.head_roll })
+    {
+        put(angle.value());
+    }
     while (at < OBS_LEN)
     {
         put(0.0);

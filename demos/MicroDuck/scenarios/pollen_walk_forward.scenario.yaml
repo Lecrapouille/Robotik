@@ -1,0 +1,21 @@
+# A finite check of the actual external body, independent of the UI.
+scenario:
+  id: pollen_walk_forward
+  description: Walk for eight seconds through the official Pollen controller.
+  world: worlds/flat.world.yaml
+  seed: 1
+  physics: { backend: external }
+  controller: { behavior_tree: scenarios/pollen.bt.yaml }
+  timeout: 15
+  parameters:
+    robot_socket: .cache/microduck-env/state/duck-a.sock
+    body_port: 7801
+    walk_duration: 8.0
+    vx: 0.4
+    vy: 0.0
+    yaw_rate: 0.0
+  assertions:
+    - { condition: duck.connected, phase: always, stop: true }
+    - controller.success
+    - { condition: (> duck.height_min 0.09), phase: always, stop: true }
+    - (> duck.displacement 0.3)

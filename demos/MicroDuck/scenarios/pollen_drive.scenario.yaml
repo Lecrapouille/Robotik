@@ -1,0 +1,21 @@
+# RobotIK sends velocities to the official robotd; duck-body owns the physics.
+# Start the Pollen simulator first. Socket paths are relative to the host's
+# working directory. Use Stop in the Micro Duck panel to request zero velocity.
+scenario:
+  id: pollen_drive
+  description: Drive the official Pollen simulator from the RobotIK panel.
+  world: worlds/flat.world.yaml
+  seed: 1
+  physics: { backend: external }
+  controller: { behavior_tree: scenarios/pollen.bt.yaml }
+  timeout: 600
+  parameters:
+    robot_socket: .cache/microduck-env/state/duck-a.sock
+    body_port: 7801
+    walk_duration: 0.0
+    vx: 0.0
+    vy: 0.0
+    yaw_rate: 0.0
+  assertions:
+    - { condition: duck.connected, phase: always, stop: true }
+    - { condition: (> duck.height_min 0.09), phase: always, stop: true }
