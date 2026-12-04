@@ -933,27 +933,36 @@ Story::Outcome Story::play(StoryWorld& p_world,
         {
             if (first)
             {
+                // One of the sentences, drawn by the stream of the event.
+                std::string text = p_action.text;
+                if (!p_action.texts.empty())
+                {
+                    double const draw = p_event.random.uniform(
+                        0.0, static_cast<double>(p_action.texts.size()));
+                    text =
+                        p_action.texts[std::min(static_cast<std::size_t>(draw),
+                                                p_action.texts.size() - 1U)];
+                }
                 progress.length =
                     p_action.duration > Seconds(0.0)
                         ? p_action.duration
-                        : Seconds(std::max(
-                              1.0,
-                              static_cast<double>(words(p_action.text)) /
-                                  WORDS_PER_SECOND));
+                        : Seconds(std::max(1.0,
+                                           static_cast<double>(words(text)) /
+                                               WORDS_PER_SECOND));
+                note(m_now,
+                     actor->id + " says '" + text + "'" +
+                         (p_action.to.empty() ? "" : " to " + p_action.to));
+                p_world.showSpeech(actor->id,
+                                   text,
+                                   Length(actor->spec->height + Length(0.25)));
                 m_utterances.push_back({ m_now,
                                          actor->id,
                                          p_action.name,
-                                         p_action.text,
+                                         std::move(text),
                                          p_action.to,
                                          p_action.tells,
                                          p_action.asks });
                 actor->speaking_until = m_now + Seconds(progress.length);
-                note(m_now,
-                     actor->id + " says '" + p_action.text + "'" +
-                         (p_action.to.empty() ? "" : " to " + p_action.to));
-                p_world.showSpeech(actor->id,
-                                   p_action.text,
-                                   Length(actor->spec->height + Length(0.25)));
             }
             // Beside a branch that moves the body, it only speaks.
             if (!p_action.to.empty() && !m_quiet.contains(&p_action))

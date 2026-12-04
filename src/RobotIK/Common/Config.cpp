@@ -14,6 +14,7 @@
 #include <charconv>
 #include <cmath>
 #include <limits>
+#include <map>
 
 namespace robotik
 {
@@ -454,9 +455,17 @@ Result<ConfigNode> substitute(
         ConfigNode copy;
         for (auto const& [key, value] : p_node.entries())
         {
+            // A key may name a value too: tells: { "${slot}": ... }.
+            ConfigNode name;
+            ROBOTIK_TRY_ASSIGN(name, substitute(ConfigNode(key), p_lookup));
+            if (!name.isScalar())
+            {
+                return failure("the key '" + key +
+                               "' must stay a text or a number");
+            }
             ConfigNode inner;
             ROBOTIK_TRY_ASSIGN(inner, substitute(value, p_lookup));
-            copy.put(key, std::move(inner));
+            copy.put(name.scalar(), std::move(inner));
         }
         return copy;
     }
@@ -475,22 +484,24 @@ Result<ConfigNode> substitute(
     {
         return p_node;
     }
-    std::string const& text = p_node.scalar();
+    std::string text = p_node.scalar();
     std::string result;
     std::size_t at = 0U;
     while (at < text.size())
     {
-        std::size_t const open = text.find("${", at);
-        if (open == std::string::npos)
+        std::size_t const first = text.find("${", at);
+        if (first == std::string::npos)
         {
             result += text.substr(at);
             break;
         }
-        std::size_t const close = text.find('}', open);
+        std::size_t const close = text.find('}', first);
         if (close == std::string::npos)
         {
             return failure("'${' without '}' in '" + text + "'");
         }
+        // The innermost name first: ${knows.${slot}}.
+        std::size_t const open = text.rfind("${", close);
         std::string const name = text.substr(open + 2U, close - open - 2U);
         std::optional<ConfigNode> value;
         ROBOTIK_TRY_ASSIGN(value, p_lookup(name));
@@ -499,6 +510,20 @@ Result<ConfigNode> substitute(
             // Not ours: kept for another reader.
             result += text.substr(at, close + 1U - at);
             at = close + 1U;
+            continue;
+        }
+        if (open != first)
+        {
+            // A name inside a name: replace it in the text, and read the
+            // outer name again.
+            if (!value->isScalar())
+            {
+                return failure("'${" + name +
+                               "}' is inside a name: its value must be a "
+                               "text or a number");
+            }
+            text = text.substr(0U, open) + value->scalar() +
+                   text.substr(close + 1U);
             continue;
         }
         if (open == 0U && close + 1U == text.size())
@@ -515,6 +540,69 @@ Result<ConfigNode> substitute(
         at = close + 1U;
     }
     return ConfigNode(result);
+}
+
+// -----------------------------------------------------------------------------
+Result<std::vector<ConfigNode>> expandForEach(ConfigNode const& p_entry)
+{
+    if (!p_entry.isMap() || !p_entry.has("for_each"))
+    {
+        return std::vector<ConfigNode>{ p_entry };
+    }
+    ConfigNode const& names = p_entry.at("for_each");
+    if (!names.isMap() || names.entries().empty())
+    {
+        return failure("for_each takes a map: { name: [values] }");
+    }
+    ConfigNode body;
+    for (auto const& [key, value] : p_entry.entries())
+    {
+        if (key != "for_each")
+        {
+            body.put(key, value);
+        }
+    }
+    // One map of values per combination, the last name changing first.
+    std::vector<std::map<std::string, ConfigNode, std::less<>>> combinations(
+        1U);
+    for (auto const& [name, values] : names.entries())
+    {
+        if (!values.isSequence() || values.items().empty())
+        {
+            return failure("for_each." + name + " takes a list of values");
+        }
+        std::vector<std::map<std::string, ConfigNode, std::less<>>> next;
+        for (auto const& combination : combinations)
+        {
+            for (ConfigNode const& value : values.items())
+            {
+                auto more = combination;
+                more.emplace(name, value);
+                next.push_back(std::move(more));
+            }
+        }
+        combinations = std::move(next);
+    }
+    std::vector<ConfigNode> entries;
+    for (auto const& combination : combinations)
+    {
+        ConfigNode entry;
+        ROBOTIK_TRY_ASSIGN(
+            entry,
+            substitute(body,
+                       [&combination](std::string_view p_name)
+                           -> Result<std::optional<ConfigNode>>
+                       {
+                           auto const found = combination.find(p_name);
+                           if (found == combination.end())
+                           {
+                               return std::optional<ConfigNode>();
+                           }
+                           return std::optional<ConfigNode>(found->second);
+                       }));
+        entries.push_back(std::move(entry));
+    }
+    return entries;
 }
 
 } // namespace robotik

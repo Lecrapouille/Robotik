@@ -40,10 +40,24 @@ The story cannot change the register. A visitor who asks for directions does not
 The robot does not notify the host or create a new appointment yet.
 
 The `welcome` scenario checks one arrival and the order of the queue.
-The refusal scenario checks the questions and an empty agenda: the visitor forgets the time, the robot asks for it, then finds no appointment and records no arrival:
+
+## 🎲 One check-in, many runs
+
+What the visitor says changes from one run to the next. The [check_in scenario](scenarios/check_in.scenario.yaml) writes the visitor once and declares four inputs: what she says first (`all`, `name`, `nothing`), whom she comes to see (`Martin`, in the agenda, or `Durand`, not in it), whether she answers the questions, and what the microphone gives (`meaning` or `text`). The assertions say what must happen in each case, with `when:`.
+
+The visitor is written in [scenarios/visitor.story.yaml](scenarios/visitor.story.yaml): `introduce_all`, `introduce_name`, `introduce_nothing`, and `answer`. Her words come from what the actor knows (`story.actors.woman.knows`: name, host, time, and the sentences that say them). One event per slot answers the question of the robot (`for_each: { slot: [name, host, time] }`).
+
+Run the first value of each input, or other values:
 
 ```bash
-./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/check_in_refused.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/check_in.scenario.yaml --trace
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/check_in.scenario.yaml --input says_first=nothing --input host=Durand --trace
+```
+
+The [reception experiment](experiments/reception.experiment.yaml) plays the family: 7 pairwise runs of the 20 combinations, 3 runs for the case where the agenda has no match, and the 3 escorts. Its report gives the coverage of each input value, and the assertions that no run judged:
+
+```bash
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Reception/experiments/reception.experiment.yaml
 ```
 
 ## ▶ Accompany a visitor
@@ -75,9 +89,13 @@ An observation older than `fresh_for` also stops the platform.
 After `lost_timeout` without a fresh observation, the skill fails and the tree returns the robot to reception.
 The failure does not announce arrival at the meeting room.
 
-The [pause scenario](scenarios/escort_pause.scenario.yaml) stops the visitor for seven seconds, then lets her follow again.
-The [lost visitor scenario](scenarios/escort_lost.scenario.yaml) hides her during accompaniment.
-All three scenarios check the return to the desk and that the platform stops while it waits.
+The input `trouble` chooses what the visitor does on the way: `none`, `pause` (she stops for seven seconds, then follows again) or `lost` (she leaves the world during accompaniment).
+All three runs check the return to the desk and that the platform stops while it waits:
+
+```bash
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/escort.scenario.yaml --input trouble=lost --trace
+```
+
 `reception.guide_wait_time` measures the time spent waiting.
 
 ## 🧍 The people
@@ -103,5 +121,5 @@ The first run downloads three asset packs of MakeHuman into `~/.cache/robotik/mp
 - The clips come from a Mixamo character, so their license is not checked.
 - The renderer does not show the morph targets yet: the faces keep the neutral expression.
 - The detectors are trained on photos; no run in the simulator has checked them on the rendered people yet.
-- Dialogue uses exact scripted transcripts. Arrivals stay in memory for one run; no external calendar is connected.
+- The robot gets the meaning of the words from the story (`hearing: meaning`); with `text`, it understands nothing yet. Arrivals stay in memory for one run; no external calendar is connected.
 - Accompaniment uses a kinematic mock with manually configured paths. Humanoid walking and obstacle avoidance remain to be connected.

@@ -216,22 +216,34 @@ on the order of the events in the file. Two faults today, seen in
 
 ## 🧑 7. Actors that react
 
-- [ ] `story.actors.<id>.knows`: text values, read by `${knows.x}` in the
-      events of this actor (substituted at load). Story variables stay
-      numbers.
-- [ ] `for_each: { name: [values] }` on an event: expanded at load into one
-      event per value, `${name}` replaced in its id and actions. The
+- [x] `story.actors.<id>.knows`: values read by `${knows.x}` in the
+      events of this actor and the behaviors they call (substituted at
+      load). Story variables stay numbers. A name inside a name
+      (`${knows.say_${slot}}`) and the keys of a map are replaced too
+      (`substitute`, `Common/Config.hpp`).
+- [x] `for_each: { name: [values] }` on an event (`expandForEach`, shared
+      with the assertions): one event per value, `${name}` replaced in its
+      id and actions; two events with the same id are a load error. The
       engine does not change: the log and the queries see the expanded
       events.
-- [ ] `text: { one_of: [...] }` in `say`: a sentence drawn by the stream of
+- [x] `text: { one_of: [...] }` in `say`: a sentence drawn by the stream of
       the event (same seed, same sentence).
-- [ ] Reception: `scenarios/visitor.story.yaml` with `introduce` and the
-      answers; `check_in.scenario.yaml` replaces `welcome` and
-      `check_in_refused`; the escort scenarios become one `escort` with the
-      inputs `pause_at` and `lost_at` (none, or a time) instead of
-      `escort_pause` and `escort_lost`. Same assertions, more runs.
-- [ ] doc/reference/story-file.md; doc/case-studies (Reception) with the
-      experiment and its coverage.
+- [x] Reception: `scenarios/visitor.story.yaml` with `introduce_<level>`
+      and `answer`; `check_in.scenario.yaml` (inputs `says_first`, `host`,
+      `answers`, `hearing`) replaces `check_in_refused`; `welcome` stays,
+      as the hall with three people, and uses `introduce_all`; the escort
+      scenarios become one `escort` with the input `trouble: none | pause |
+      lost`. `experiments/reception.experiment.yaml`: 13 runs.
+- [x] Text report: an assertion is counted in the runs that have it
+      (two assertions with the same text stay apart).
+- [x] Tests: `ConfigSubstitute.*`, `Story.AnActorAnswersWithWhatItKnows...`,
+      `Story.WhatAnActorDoesNotKnowIsALoadError`,
+      `RunReport.CoverageCounts...`; doc/reference/story-file.md "Actors
+      that know", "One event per value"; demos/Reception/README.md "One
+      check-in, many runs" (Reception has no case-study page).
+- [ ] Pairwise covers pairs, not triples: the experiment adds a case for
+      the triple of `no_appointment`. A strategy that covers the triples
+      an assertion needs (from its `when:`) would find it alone.
 
 ## 🕰 8. Time of day
 

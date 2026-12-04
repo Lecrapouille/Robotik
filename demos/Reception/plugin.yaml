@@ -30,10 +30,8 @@ scenarios:
   directory: scenarios
   entries:
     - { id: escort, name: Accompany a visitor, file: escort.scenario.yaml }
-    - { id: escort_pause, name: Wait for a visitor, file: escort_pause.scenario.yaml }
-    - { id: escort_lost, name: Lost visitor and return, file: escort_lost.scenario.yaml }
     - { id: welcome, name: Welcome three visitors, file: welcome.scenario.yaml }
-    - { id: check_in_refused, name: Visitor without an appointment, file: check_in_refused.scenario.yaml }
+    - { id: check_in, name: Check in a visitor, file: check_in.scenario.yaml }
 
 # The view (Y-up: x, z up, -y) looks at the hall from behind the door.
 host:

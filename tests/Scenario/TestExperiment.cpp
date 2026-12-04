@@ -483,6 +483,51 @@ TEST(RunReport, JsonEscapesAndCountsRuns)
 }
 
 // -----------------------------------------------------------------------------
+TEST(RunReport, CoverageCountsEachAssertionInTheRunsThatHaveIt)
+{
+    using Verdict = robotik::Check::Verdict;
+    auto check = [](std::string p_text, Verdict p_verdict)
+    {
+        robotik::Check made;
+        made.text = std::move(p_text);
+        made.verdict = p_verdict;
+        return made;
+    };
+    robotik::RunReport report;
+    for (char const* const here : { "true", "false" })
+    {
+        robotik::RunRecord run;
+        run.scenario = "desk";
+        run.passed = true;
+        run.inputs = { { "here", here } };
+        bool const is_here = std::string(here) == "true";
+        // Two assertions with the same text, apart.
+        run.checks = { check("(said robot hello)",
+                             is_here ? Verdict::Passed
+                                     : Verdict::NotApplicable),
+                       check("(said robot hello)", Verdict::NotApplicable) };
+        report.runs.push_back(run);
+    }
+    robotik::RunRecord other;
+    other.scenario = "hall";
+    other.passed = true;
+    other.checks = { check("(event_done a)", Verdict::Passed) };
+    report.runs.push_back(other);
+    std::ostringstream text;
+    robotik::writeText(report, text);
+    EXPECT_NE(text.str().find("here:  true (1, 0)  false (1, 0)"),
+              std::string::npos)
+        << text.str();
+    EXPECT_NE(text.str().find(
+                  "not applicable in 1/2 runs of desk: (said robot hello)\n"
+                  "not applicable in 2/2 runs of desk: (said robot hello)\n"),
+              std::string::npos)
+        << text.str();
+    EXPECT_EQ(text.str().find("(event_done a)"), std::string::npos)
+        << "an assertion judged in every run is not listed";
+}
+
+// -----------------------------------------------------------------------------
 /// The world uses the six-axis arm. Its model file identifies the unit of each
 /// joint.
 static robotik::CellDesc armWorld()

@@ -350,7 +350,9 @@ private:
 /// behavior (@c ${id}), an input of the scenario (@c ${input.arrival}).
 /// When a text is only @c ${name}, the value replaces it whole, of any
 /// shape (a list, a map); inside a longer text, the value must be one
-/// text or number.
+/// text or number. A name inside a name is replaced first:
+/// @c ${knows.${slot}} becomes @c ${knows.name}, then its value. The keys
+/// of a map are replaced too, and must stay texts.
 ///
 /// @code
 /// auto const tree = robotik::ConfigNode::parse("start: (> time ${input.t})").take();
@@ -369,5 +371,25 @@ private:
     ConfigNode const& p_node,
     std::function<Result<std::optional<ConfigNode>>(std::string_view)> const&
         p_lookup);
+
+// ----------------------------------------------------------------------------
+/// The copies of a map entry, one for each combination of the values of
+/// its @c for_each key, with @c ${name} replaced.
+///
+/// One entry of a list then stands for several: an assertion per slot, a
+/// story event per slot. The last name changes first.
+///
+/// @code
+/// auto const entry = robotik::ConfigNode::parse(
+///     "{ for_each: { slot: [name, host] }, id: answer_${slot} }").take();
+/// auto const entries = robotik::expandForEach(entry).take();
+/// // entries[0].text("id") == "answer_name", entries[1]: answer_host
+/// @endcode
+/// @param p_entry A map; without @c for_each, it is the only copy.
+/// @return The copies, without the @c for_each key; fails when @c for_each
+///   is not a map of non-empty lists, or as @ref substitute fails.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<std::vector<ConfigNode>>
+expandForEach(ConfigNode const& p_entry);
 
 } // namespace robotik

@@ -1,0 +1,35 @@
+# How a visitor talks to the reception robot, whoever the visitor is. The
+# words come from what the actor knows (story.actors.<id>.knows of the
+# scenario): name, host, time, and the sentences to say them. A scenario
+# imports this file with hall.story.yaml, calls introduce_<level> from an
+# event, and answer from one event per slot (doc/reference/story-file.md).
+story:
+  behaviors:
+    # Comes to the desk and says hello, nothing more: the robot must ask.
+    introduce_nothing:
+      actions:
+        - call: come_to_counter
+        - say: { id: hello, to: robot, text: { one_of: [ "Hello.", "Good morning." ] } }
+
+    # Gives the name only.
+    introduce_name:
+      actions:
+        - call: come_to_counter
+        - say: { id: hello, to: robot, text: "Hello, I am ${knows.name}.",
+                 tells: { name: "${knows.name}" } }
+
+    # Gives the name, the host and the time of the meeting.
+    introduce_all:
+      actions:
+        - call: come_to_counter
+        - say: { id: hello, to: robot,
+                 text: "Hello, I am ${knows.name}. I have a meeting with ${knows.host} at ${knows.time}.",
+                 tells: { name: "${knows.name}", host: "${knows.host}", time: "${knows.time}" } }
+
+    # Answers a question of the robot on one slot, with one of its
+    # sentences for it (knows.say_<slot>: a list).
+    answer:
+      parameters: [ slot ]
+      actions:
+        - say: { id: "tell_${slot}", to: robot, text: { one_of: "${knows.say_${slot}}" },
+                 tells: { "${slot}": "${knows.${slot}}" } }
