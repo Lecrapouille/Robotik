@@ -107,6 +107,133 @@ TEST(Experiment, InvalidFilesAreRefused)
 }
 
 // -----------------------------------------------------------------------------
+/// An experiment of two cases with two seeds and a regressions file.
+static robotik::Experiment
+regressionExperiment(std::string const& p_regressions)
+{
+    std::filesystem::path const regressions =
+        write("robotik_runs.regressions.yaml", p_regressions);
+    std::filesystem::remove(regressions.parent_path() /
+                            "missing.regressions.yaml");
+    std::filesystem::path const file = write(
+        "robotik_runs.experiment.yaml",
+        "experiment:\n  id: runs\n  seeds: [1, 2]\n"
+        "  regressions: experiments/robotik_runs.regressions.yaml\n"
+        "  cases:\n"
+        "    - { id: a, scenario: s.scenario.yaml, inputs: { x: 1, y: low } }\n"
+        "    - { id: b, scenario: s.scenario.yaml }\n");
+    return robotik::loadExperiment(file).take();
+}
+
+// -----------------------------------------------------------------------------
+TEST(Experiment, PlaysItsRegressionsFirst)
+{
+    robotik::Experiment const experiment = regressionExperiment(
+        "regressions:\n  - { case: a, seed: 7, inputs: { x: \"3\" } }\n");
+    EXPECT_EQ(find(experiment, "a").inputs.at("y"), "low");
+    std::vector<robotik::ExperimentRun> const runs =
+        robotik::planRuns(experiment, std::nullopt);
+    ASSERT_EQ(runs.size(), 5U);
+    EXPECT_EQ(runs[0].case_id, "a");
+    EXPECT_EQ(runs[0].seed, 7U);
+    EXPECT_EQ(runs[1].seed, 1U);
+    EXPECT_EQ(runs[4].case_id, "b");
+    // A seed given to robotik-run replaces the seeds of the experiment, not
+    // those of the regressions.
+    std::vector<robotik::ExperimentRun> const seeded =
+        robotik::planRuns(experiment, 9U);
+    ASSERT_EQ(seeded.size(), 3U);
+    EXPECT_EQ(seeded[0].seed, 7U);
+    EXPECT_EQ(seeded[2].seed, 9U);
+    // The values of the run win over those of the case.
+    robotik::ExperimentCase const replay =
+        robotik::caseOf(experiment, runs[0]).take();
+    EXPECT_EQ(replay.inputs.at("x"), "3");
+    EXPECT_EQ(replay.inputs.at("y"), "low");
+
+    std::filesystem::path const unknown =
+        write("robotik_unknown.experiment.yaml",
+              "experiment:\n  id: runs\n"
+              "  regressions: experiments/robotik_runs.regressions.yaml\n"
+              "  cases: [ { id: b, scenario: s.scenario.yaml } ]\n");
+    robotik::Result<robotik::Experiment> const refused =
+        robotik::loadExperiment(unknown);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().find("the experiment has no case 'a'"),
+              std::string::npos)
+        << refused.error();
+    std::filesystem::path const role =
+        write("robotik_role.experiment.yaml",
+              "experiment:\n  id: runs\n  regressions: experiments/runs.yaml\n"
+              "  cases: [ { id: b, scenario: s.scenario.yaml } ]\n");
+    EXPECT_FALSE(robotik::loadExperiment(role));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Experiment, ReadsTheFailedRunsOfItsReport)
+{
+    robotik::Experiment const experiment =
+        regressionExperiment("regressions: []\n");
+    robotik::RunReport report;
+    report.experiment = "runs";
+    robotik::RunRecord passed;
+    passed.case_id = "a";
+    passed.seed = 1U;
+    passed.passed = true;
+    robotik::RunRecord failed = passed;
+    failed.passed = false;
+    failed.seed = 2U;
+    failed.inputs = { { "x", "a \"b\"" }, { "y", "low" } };
+    report.runs = { passed, failed };
+    std::filesystem::path const path =
+        std::filesystem::temp_directory_path() / "robotik_runs_report.json";
+    {
+        std::ofstream file(path);
+        robotik::writeJson(report, file);
+    }
+    std::vector<robotik::ExperimentRun> const runs =
+        robotik::readFailedRuns(experiment, path).take();
+    ASSERT_EQ(runs.size(), 1U);
+    EXPECT_EQ(runs[0].case_id, "a");
+    EXPECT_EQ(runs[0].seed, 2U);
+    EXPECT_EQ(runs[0].inputs.at("x"), "a \"b\"");
+
+    report.experiment = "other";
+    {
+        std::ofstream file(path);
+        robotik::writeJson(report, file);
+    }
+    robotik::Result<std::vector<robotik::ExperimentRun>> const other =
+        robotik::readFailedRuns(experiment, path);
+    ASSERT_FALSE(other);
+    EXPECT_NE(other.error().find("the report of 'other'"), std::string::npos);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Experiment, KeepsEachFailureOnce)
+{
+    robotik::Experiment experiment = regressionExperiment("regressions: []\n");
+    robotik::RunReport report;
+    report.experiment = "runs";
+    robotik::RunRecord failed;
+    failed.case_id = "b";
+    failed.seed = 4U;
+    failed.inputs = { { "x", "say \"hi\"" } };
+    report.runs = { failed, failed };
+    EXPECT_EQ(robotik::keepFailures(experiment, report).take(), 1U);
+    // Read again: the file holds the run, and keeping it again adds nothing.
+    experiment = robotik::loadExperiment(experiment.file).take();
+    ASSERT_EQ(experiment.regression_runs.size(), 1U);
+    EXPECT_EQ(experiment.regression_runs[0].case_id, "b");
+    EXPECT_EQ(experiment.regression_runs[0].seed, 4U);
+    EXPECT_EQ(experiment.regression_runs[0].inputs.at("x"), "say \"hi\"");
+    EXPECT_EQ(robotik::keepFailures(experiment, report).take(), 0U);
+
+    experiment.regressions.clear();
+    EXPECT_FALSE(robotik::keepFailures(experiment, report));
+}
+
+// -----------------------------------------------------------------------------
 TEST(PackagePath, NamesStartAtThePackageRootAndStayInside)
 {
     std::filesystem::path const file =

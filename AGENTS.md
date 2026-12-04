@@ -147,7 +147,7 @@ sources. At run time the hosts find the built packages with
   never by a skill.
 - File names carry their role: `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
   `x.rl.yaml`, `x.bt.yaml`, `x.domain.pddl`, `x.trajectory.yaml`,
-  `x.story.yaml`, `x.experiment.yaml`, `x.factory.yaml`
+  `x.story.yaml`, `x.experiment.yaml`, `x.factory.yaml`, `x.regressions.yaml`
   (doc/concepts/02-worlds-scenarios-experiments.md).
   id = name without `.yaml` and `.scenario`, other dots → `_`
   (`pick.rl.yaml` → `pick_rl`).

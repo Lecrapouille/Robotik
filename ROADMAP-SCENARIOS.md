@@ -161,14 +161,19 @@ on the order of the events in the file. Two faults today, seen in
 
 ## 🔁 4. Play the failures again
 
-- [ ] The JSON report of an experiment writes, for each run, the case id,
-      the values of the inputs and the seed: enough to play it alone.
-- [ ] `robotik-run x.experiment.yaml --only-failed r.json`: plays only the
-      runs that failed in `r.json`, with the same values and seeds.
-- [ ] `regressions: x.regressions.yaml` in an experiment: a list of
-      `{ case, inputs, seed }` played before the other runs, kept in git.
-      `--keep-failures` adds the new failures to it (no duplicate).
-- [ ] Tests in `TestExperiment.cpp`; doc/reference/experiment-file.md.
+- [x] The JSON report writes, for each run, the case id, the values of the
+      inputs and the seed (phase 2).
+- [x] `robotik-run x.experiment.yaml --only-failed r.json`
+      (`readFailedRuns`: the JSON report is read as YAML).
+- [x] `regressions: x.regressions.yaml` (new file role), played first
+      (`planRuns`); `--keep-failures` adds the new failures
+      (`keepFailures`, no duplicate).
+- [x] `cases[].inputs` in an experiment.
+- [x] Tests in `TestExperiment.cpp`; doc/reference/experiment-file.md.
+- [ ] `--keep-failures` writes next to the experiment it plays (the copy
+      in `build/`): find the source of the package, or say it in the
+      output.
+- [ ] The output tells a regression run from the others.
 
 ## 🧮 5. Generate the runs
 

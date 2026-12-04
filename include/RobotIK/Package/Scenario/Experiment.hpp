@@ -24,6 +24,10 @@
 ///       controller: { behavior_tree: scenarios/other.bt.yaml }
 ///       setup:
 ///         - inject_fault: { resource: wrist_camera, at: 2.0, action: disable }
+///     - id: late_visitor
+///       scenario: scenarios/check_in.scenario.yaml
+///       inputs: { arrival: 1200 }      # values of the scenario inputs
+///   regressions: experiments/painter.regressions.yaml   # played first
 ///   evaluation:
 ///     assertions:                      # added to the scenario's own
 ///       - { condition: (< (pose_error easel) 0.002), phase: always }
@@ -40,11 +44,14 @@
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
+#include "RobotIK/Package/RunReport.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Robot/Assets/AssetResolver.hpp"
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -75,6 +82,32 @@ struct ExperimentCase
     std::vector<Fault> faults;
     /// Random faults added to those of the scenario.
     std::vector<RandomFault> random_faults;
+    /// Values of inputs of the scenario, by name, as text; the others keep
+    /// their default.
+    std::map<std::string, std::string, std::less<>> inputs;
+};
+
+// ****************************************************************************
+/// One run an experiment plays: a case, values of its inputs, a seed.
+///
+/// A failed run is written as one (the run report, a regressions file), so
+/// that it can be played again alone, with the same values and the same
+/// seed (@ref readFailedRuns, @ref keepFailures).
+///
+/// @code{.yaml}
+/// # experiments/reception.regressions.yaml
+/// regressions:
+///   - { case: check_in, seed: 2, inputs: { arrival: "600", host_here: "false" } }
+/// @endcode
+// ****************************************************************************
+struct ExperimentRun
+{
+    /// Id of a case of the experiment.
+    std::string case_id;
+    /// Values of inputs, added to those of the case (they win).
+    std::map<std::string, std::string, std::less<>> inputs;
+    /// Seed of the run; none: the seed of the scenario.
+    std::optional<std::uint64_t> seed;
 };
 
 // ****************************************************************************
@@ -112,7 +145,10 @@ struct Experiment
     std::vector<AssertionSpec> assertions;
     /// Values recorded at the end of every run (metric names or queries).
     std::vector<std::string> metrics;
-
+    /// The @c x.regressions.yaml file (@c regressions:); empty for none.
+    std::filesystem::path regressions;
+    /// The runs of this file, played before the others.
+    std::vector<ExperimentRun> regression_runs;
 };
 
 // ----------------------------------------------------------------------------
@@ -140,5 +176,51 @@ struct Experiment
 [[nodiscard]] Result<Scenario> scenarioOf(Experiment const& p_experiment,
                                           ExperimentCase const& p_case,
                                           AssetResolver const& p_assets);
+
+// ----------------------------------------------------------------------------
+/// The runs of an experiment, in the order to play them: the regressions
+/// first, then each case with each seed.
+/// @param p_experiment The experiment.
+/// @param p_seed A seed that replaces the seeds of the experiment (not
+///   those of the regressions); none: the seeds of the experiment, or the
+///   seed of each scenario when it gives none.
+/// @return The runs.
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::vector<ExperimentRun>
+planRuns(Experiment const& p_experiment, std::optional<std::uint64_t> p_seed);
+
+// ----------------------------------------------------------------------------
+/// The case of a run, with the inputs of the run added.
+/// @param p_experiment The experiment.
+/// @param p_run A run of this experiment.
+/// @return The case; fails when the experiment has no such case.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<ExperimentCase> caseOf(Experiment const& p_experiment,
+                                            ExperimentRun const& p_run);
+
+// ----------------------------------------------------------------------------
+/// The runs that failed in a JSON run report of this experiment, to play
+/// them again (@c robotik-run @c --only-failed).
+/// @param p_experiment The experiment.
+/// @param p_report A file written by @c robotik-run @c --report.
+/// @return The failed runs, with their values and seeds; fails when the
+///   file cannot be read, is the report of another experiment, or names a
+///   case the experiment no longer has.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<std::vector<ExperimentRun>>
+readFailedRuns(Experiment const& p_experiment,
+               std::filesystem::path const& p_report);
+
+// ----------------------------------------------------------------------------
+/// Adds the failed runs of a report to the regressions file of the
+/// experiment, without the runs it already has (@c robotik-run
+/// @c --keep-failures). It writes the file again, with every run.
+/// @param p_experiment The experiment, with its @c regressions:.
+/// @param p_report The runs just played.
+/// @return How many runs were added; fails when the experiment has no
+///   regressions file or the file cannot be written.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<std::size_t> keepFailures(Experiment const& p_experiment,
+                                               RunReport const& p_report);
 
 } // namespace robotik

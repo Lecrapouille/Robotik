@@ -59,6 +59,10 @@ struct Options
     std::optional<unsigned short> external;
     /// --input name=value: the values of inputs of the scenario.
     std::map<std::string, std::string, std::less<>> inputs;
+    /// --only-failed report.json: play again the failed runs of a report.
+    std::filesystem::path only_failed;
+    /// --keep-failures: add the failed runs to the regressions file.
+    bool keep_failures = false;
 };
 
 // -----------------------------------------------------------------------------
@@ -70,6 +74,8 @@ static void usage()
                  "                        [--report report.json] [--trace]\n"
                  "                        [--real-time [factor]]\n"
                  "                        [--input name=value]...\n"
+                 "                        [--only-failed report.json] "
+                 "[--keep-failures]\n"
                  "                        [--external port]\n";
 }
 
@@ -107,6 +113,14 @@ static std::optional<Options> parse(int argc, char** argv)
                 return std::nullopt;
             }
             options.inputs[pair.substr(0U, equal)] = pair.substr(equal + 1U);
+        }
+        else if (argument == "--only-failed" && i + 1 < argc)
+        {
+            options.only_failed = argv[++i];
+        }
+        else if (argument == "--keep-failures")
+        {
+            options.keep_failures = true;
         }
         else if (argument == "--trace")
         {
@@ -411,6 +425,13 @@ int main(int argc, char** argv)
                          "experiment nor a factory\n";
             return 1;
         }
+        if ((!options->only_failed.empty() || options->keep_failures) &&
+            !robotik::isExperiment(options->file))
+        {
+            std::cerr << "robotik-run: --only-failed and --keep-failures "
+                         "play the runs of an experiment\n";
+            return 1;
+        }
         if (!options->inputs.empty() &&
             (factory || robotik::isExperiment(options->file)))
         {
@@ -435,50 +456,67 @@ int main(int argc, char** argv)
             }
             robotik::Experiment const experiment = loaded.take();
             report.experiment = experiment.id;
-            std::vector<std::optional<std::uint64_t>> seeds;
-            if (options->seed)
+            std::vector<robotik::ExperimentRun> runs;
+            if (!options->only_failed.empty())
             {
-                seeds.emplace_back(*options->seed);
-            }
-            for (std::uint64_t seed : experiment.seeds)
-            {
-                if (!options->seed)
+                robotik::Result<std::vector<robotik::ExperimentRun>> failed =
+                    robotik::readFailedRuns(experiment, options->only_failed);
+                if (!failed)
                 {
-                    seeds.emplace_back(seed);
+                    std::cerr << failed.error() << '\n';
+                    return 1;
+                }
+                runs = failed.take();
+                if (runs.empty())
+                {
+                    std::cout << options->only_failed.string()
+                              << ": no failed run to play again\n";
                 }
             }
-            if (seeds.empty())
+            else
             {
-                seeds.emplace_back(std::nullopt);
+                runs = robotik::planRuns(experiment, options->seed);
             }
-            for (robotik::ExperimentCase const& item : experiment.cases)
+            for (robotik::ExperimentRun const& planned : runs)
             {
-                for (std::optional<std::uint64_t> const seed : seeds)
+                // Each run loads its plugin and reads its files again: a
+                // case never inherits the world nor the plugin state of the
+                // previous one.
+                robotik::ExperimentCase const item =
+                    robotik::caseOf(experiment, planned).take();
+                robotik::StandaloneSimulation::PluginSetup setup;
+                setup.scenario =
+                    [&experiment, &item](robotik::AssetResolver const& p_assets)
+                { return robotik::scenarioOf(experiment, item, p_assets); };
+                report.runs.push_back(
+                    run(robotik::StandaloneSimulation::openPlugin(
+                            item.scenario, std::move(setup)),
+                        item.scenario.stem().string(),
+                        item.id,
+                        planned.seed,
+                        experiment.metrics,
+                        options->trace,
+                        options->pace));
+                robotik::RunRecord const& last = report.runs.back();
+                if (!last.error.empty())
                 {
-                    // Each run loads its plugin and reads its files again: a
-                    // case never inherits the world nor the plugin state of
-                    // the previous one.
-                    robotik::StandaloneSimulation::PluginSetup setup;
-                    setup.scenario =
-                        [&experiment, &item](robotik::AssetResolver const& p_assets)
-                    { return robotik::scenarioOf(experiment, item, p_assets); };
-                    report.runs.push_back(
-                        run(robotik::StandaloneSimulation::openPlugin(
-                                item.scenario, std::move(setup)),
-                            item.scenario.stem().string(),
-                            item.id,
-                            seed,
-                            experiment.metrics,
-                            options->trace,
-                            options->pace));
-                    robotik::RunRecord const& last = report.runs.back();
-                    if (!last.error.empty())
-                    {
-                        std::cerr << item.id << ": " << last.error << '\n';
-                    }
-                    std::cout << (last.passed ? "[PASS] " : "[FAIL] ")
-                              << item.id << " seed=" << last.seed << std::endl;
+                    std::cerr << item.id << ": " << last.error << '\n';
                 }
+                std::cout << (last.passed ? "[PASS] " : "[FAIL] ") << item.id
+                          << " seed=" << last.seed << std::endl;
+            }
+            if (options->keep_failures)
+            {
+                robotik::Result<std::size_t> const kept =
+                    robotik::keepFailures(experiment, report);
+                if (!kept)
+                {
+                    std::cerr << kept.error() << '\n';
+                    return 1;
+                }
+                std::cout << "regressions: " << kept.value()
+                          << " run(s) added to "
+                          << experiment.regressions.string() << '\n';
             }
         }
         else

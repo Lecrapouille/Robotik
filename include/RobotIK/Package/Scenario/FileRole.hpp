@@ -52,16 +52,17 @@ namespace robotik
 // ****************************************************************************
 enum class FileRole
 {
-    World,      ///< @c x.world.yaml: robots, objects, sensors.
-    Scenario,   ///< @c x.scenario.yaml: a world plus a scenario logic.
-    Rl,         ///< @c x.rl.yaml: a scenario driven by a learned policy.
-    Tree,       ///< @c x.bt.yaml: a behavior tree.
-    Domain,     ///< @c x.domain.pddl: a PDDL domain.
-    Trajectory, ///< @c x.trajectory.yaml: a list of waypoints.
-    Story,      ///< @c x.story.yaml: places and behaviors a story imports.
-    Experiment, ///< @c x.experiment.yaml: several runs to compare.
-    Robot,      ///< @c x.robot.yaml: a model with its home and devices.
-    Factory,    ///< @c x.factory.yaml: cells joined by buffers.
+    World,       ///< @c x.world.yaml: robots, objects, sensors.
+    Scenario,    ///< @c x.scenario.yaml: a world plus a scenario logic.
+    Rl,          ///< @c x.rl.yaml: a scenario driven by a learned policy.
+    Tree,        ///< @c x.bt.yaml: a behavior tree.
+    Domain,      ///< @c x.domain.pddl: a PDDL domain.
+    Trajectory,  ///< @c x.trajectory.yaml: a list of waypoints.
+    Story,       ///< @c x.story.yaml: places and behaviors a story imports.
+    Experiment,  ///< @c x.experiment.yaml: several runs to compare.
+    Robot,       ///< @c x.robot.yaml: a model with its home and devices.
+    Factory,     ///< @c x.factory.yaml: cells joined by buffers.
+    Regressions, ///< @c x.regressions.yaml: runs an experiment plays first.
     /// No known double extension.
     Unknown,
 };
