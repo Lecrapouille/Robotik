@@ -105,12 +105,8 @@ static Result<void> readFactory(FactoryDesc& p_factory,
         ROBOTIK_TRY_ASSIGN(buffer, readBuffer(item));
         p_factory.buffers.push_back(std::move(buffer));
     }
-    for (ConfigNode const& item : node.at("assertions").items())
-    {
-        AssertionSpec assertion;
-        ROBOTIK_TRY_ASSIGN(assertion, readAssertion(item));
-        p_factory.assertions.push_back(std::move(assertion));
-    }
+    ROBOTIK_TRY_ASSIGN(p_factory.assertions,
+                       readAssertions(node.at("assertions")));
     return validate(p_factory);
 }
 

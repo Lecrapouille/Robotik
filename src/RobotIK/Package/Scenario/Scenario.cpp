@@ -499,12 +499,8 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     ROBOTIK_TRY_ASSIGN(scenario.mission.story,
                        readStory(node.at("story"), imports));
     scenario.mission.parameters = node.at("parameters");
-    for (ConfigNode const& item : node.at("assertions").items())
-    {
-        AssertionSpec assertion;
-        ROBOTIK_TRY_ASSIGN(assertion, readAssertion(item));
-        scenario.assertions.push_back(std::move(assertion));
-    }
+    ROBOTIK_TRY_ASSIGN(scenario.assertions,
+                       readAssertions(node.at("assertions")));
     return success();
 }
 

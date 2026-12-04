@@ -120,7 +120,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 ## 🎬 Scenarios and runs
 
 - **Actor**: an entity of the world that moves by itself, a person or a vehicle. The story moves it; no skill commands it and no physics acts on it ([actors](world-file.md#-actors)).
-- **Assertion**: a condition checked during or at the end of a run (`(inside red_cube box)`), with a verdict: passed, failed or pending.
+- **Assertion**: a condition checked during or at the end of a run (`(inside red_cube box)`), with a verdict: passed, failed, pending, or not applicable (its `when:` was false).
 - **Case**: one variant of an experiment (a scenario plus overrides).
 - **Condition**: a question about the run, in the notation of PDDL: `(< time 30)`, `(inside red_cube box)`, `(and ... )`. The operator comes first, inside parentheses. RobotIK reads it once when the scenario loads and refuses an unknown name ([conditions](scenario-file.md#-conditions)).
 - **Event (of a story)**: a list of actions that one actor plays when a condition becomes true ([events](story-file.md#-events)). Not a host event of a plugin.

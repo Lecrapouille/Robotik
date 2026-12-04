@@ -1057,8 +1057,7 @@ static void statusBar(App& p_app)
             auto const& checks = simulation.checks();
             for (robotik::Check const& check : checks)
             {
-                passed +=
-                    check.verdict == robotik::Check::Verdict::Passed ? 1U : 0U;
+                passed += robotik::accepted(check) ? 1U : 0U;
                 failed +=
                     check.verdict == robotik::Check::Verdict::Failed ? 1U : 0U;
             }
@@ -1446,7 +1445,7 @@ static void endNotice(App& p_app)
     std::size_t passed = 0;
     for (robotik::Check const& check : simulation.checks())
     {
-        passed += check.verdict == robotik::Check::Verdict::Passed ? 1U : 0U;
+        passed += robotik::accepted(check) ? 1U : 0U;
     }
     ImGuiViewport const* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->GetCenter(),

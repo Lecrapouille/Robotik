@@ -792,17 +792,26 @@ void assertionsView(App& p_app)
     robotik::Simulation const& simulation = *p_app.simulation;
     std::size_t passed = 0;
     std::size_t failed = 0;
+    std::size_t ignored = 0;
     for (robotik::Check const& check : simulation.checks())
     {
         passed += check.verdict == robotik::Check::Verdict::Passed ? 1U : 0U;
         failed += check.verdict == robotik::Check::Verdict::Failed ? 1U : 0U;
+        ignored +=
+            check.verdict == robotik::Check::Verdict::NotApplicable ? 1U : 0U;
     }
-    std::size_t const pending = simulation.checks().size() - passed - failed;
+    std::size_t const pending =
+        simulation.checks().size() - passed - failed - ignored;
     ImGui::TextColored(GREEN, "%zu passed", passed);
     ImGui::SameLine();
     ImGui::TextColored(failed > 0U ? RED : GREY, "%zu failed", failed);
     ImGui::SameLine();
     ImGui::TextColored(GREY, "%zu pending", pending);
+    if (ignored > 0U)
+    {
+        ImGui::SameLine();
+        ImGui::TextColored(GREY, "%zu not applicable", ignored);
+    }
     ImGui::SameLine();
     ImGui::TextDisabled("   run: %s   contacts seen: %d",
                         robotik::toString(simulation.outcome()),
@@ -848,6 +857,9 @@ void assertionsView(App& p_app)
                 case robotik::Check::Verdict::Pending:
                     badge(check.holds ? "holds" : "wait",
                           check.holds ? GREEN : GREY);
+                    break;
+                case robotik::Check::Verdict::NotApplicable:
+                    badge("N/A", GREY);
                     break;
             }
             ImGui::TableNextColumn();

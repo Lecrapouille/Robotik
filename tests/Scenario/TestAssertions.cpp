@@ -320,6 +320,117 @@ TEST(Assertions, InvalidSpecsAreRefused)
 }
 
 // -----------------------------------------------------------------------------
+TEST(Assertions, WhenFalseMakesAnAssertionNotApplicable)
+{
+    Board board{ { { "host_here", 0.0 }, { "greeted", 0.0 } } };
+    robotik::AssertionEngine engine(
+        { spec("{ condition: (> greeted 0), eventually: true, when: (> "
+               "host_here 0) }"),
+          spec("{ condition: (> greeted 0), phase: always, when: (< host_here "
+               "1) }") });
+    engine.update(robotik::Seconds(1.0), board.probe(engine));
+    EXPECT_EQ(engine.checks()[1].verdict, Verdict::Failed) << "judged live";
+    engine.conclude(robotik::Seconds(2.0), board.probe(engine));
+    // The host was absent: the first one says nothing of this run; the
+    // second applies and failed.
+    EXPECT_EQ(engine.checks()[0].verdict, Verdict::NotApplicable);
+    EXPECT_EQ(engine.checks()[0].detail, "when (> host_here 0) is false");
+    EXPECT_EQ(engine.checks()[1].verdict, Verdict::Failed);
+    EXPECT_FALSE(engine.passed());
+
+    // Not applicable is not a failure.
+    robotik::AssertionEngine alone(
+        { spec("{ condition: (> greeted 0), eventually: true, when: (> "
+               "host_here 0) }") });
+    alone.conclude(robotik::Seconds(2.0), board.probe(alone));
+    EXPECT_TRUE(alone.passed());
+    EXPECT_STREQ(robotik::toString(alone.checks()[0].verdict), "N/A");
+
+    // A guard without answer fails: the run cannot tell.
+    robotik::AssertionEngine unknown(
+        { spec("{ condition: (> greeted 0), when: (> nothing 0) }") });
+    unknown.conclude(robotik::Seconds(2.0), board.probe(unknown));
+    EXPECT_EQ(unknown.checks()[0].verdict, Verdict::Failed);
+    EXPECT_FALSE(read("{ condition: a, when: b, stop: true }"));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Assertions, EachTriggerNeedsAnAnswerInTime)
+{
+    Board board{ { { "asked", 0.0 }, { "told", 0.0 } } };
+    robotik::AssertionEngine engine(
+        { spec("{ response: { trigger: (> asked 0), then: (> told 0), within: "
+               "2 } }") });
+    auto at = [&](double p_time, double p_asked, double p_told)
+    {
+        board.values["asked"] = p_asked;
+        board.values["told"] = p_told;
+        engine.update(robotik::Seconds(p_time), board.probe(engine));
+    };
+    at(1.0, 1.0, 0.0); // asked
+    at(2.0, 1.0, 1.0); // answered after 1 s
+    at(3.0, 0.0, 0.0);
+    EXPECT_EQ(engine.checks()[0].verdict, Verdict::Pending);
+    EXPECT_EQ(engine.checks()[0].detail, "1 answered, 0 waiting");
+    at(4.0, 1.0, 0.0); // asked again: no answer
+    at(5.0, 1.0, 0.0);
+    at(6.5, 1.0, 0.0);
+    robotik::Check const& late = engine.checks()[0];
+    EXPECT_EQ(late.verdict, Verdict::Failed);
+    EXPECT_EQ(late.detail, "no answer within 2 s to the trigger at 4 s");
+    EXPECT_EQ(engine.checks()[0].text, "(> asked 0) -> (> told 0)");
+
+    // A trigger left open at the end fails, unless open_at_end: skip.
+    for (char const* const open : { "fail", "skip" })
+    {
+        robotik::AssertionEngine last({ spec(
+            std::string("{ response: { trigger: (> asked 0), then: (> told 0), "
+                        "within: 5, open_at_end: ") +
+            open + " } }") });
+        board.values = { { "asked", 1.0 }, { "told", 0.0 } };
+        last.update(robotik::Seconds(1.0), board.probe(last));
+        last.conclude(robotik::Seconds(2.0), board.probe(last));
+        EXPECT_EQ(last.checks()[0].verdict,
+                  std::string(open) == "skip" ? Verdict::Passed
+                                              : Verdict::Failed)
+            << open;
+    }
+    EXPECT_FALSE(read("{ response: { trigger: a, then: b } }"));
+    EXPECT_FALSE(
+        read("{ condition: c, response: { trigger: a, then: b, within: 1 } }"));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Assertions, ForEachWritesOneAssertionPerValue)
+{
+    robotik::ConfigNode const list = robotik::ConfigNode::parse(R"(
+- (> a 0)
+- for_each: { slot: [name, host], who: [woman, man] }
+  condition: (> ${slot}_${who} 0)
+  name: ${who} tells the ${slot}
+  eventually: true
+)")
+                                         .take();
+    std::vector<robotik::AssertionSpec> const specs =
+        robotik::readAssertions(list).take();
+    ASSERT_EQ(specs.size(), 5U);
+    EXPECT_EQ(specs[1].condition, "(> name_woman 0)");
+    EXPECT_EQ(specs[1].name, "woman tells the name");
+    EXPECT_EQ(specs[2].condition, "(> name_man 0)");
+    EXPECT_EQ(specs[4].condition, "(> host_man 0)");
+    EXPECT_EQ(specs[4].phase, robotik::AssertionPhase::Eventually);
+
+    robotik::Result<std::vector<robotik::AssertionSpec>> const wrong =
+        robotik::readAssertions(
+            robotik::ConfigNode::parse(
+                "- (> a 0)\n- { for_each: { slot: x }, condition: c }")
+                .take());
+    ASSERT_FALSE(wrong);
+    EXPECT_EQ(wrong.error(),
+              "assertion 2: for_each.slot takes a list of values");
+}
+
+// -----------------------------------------------------------------------------
 TEST(Simulation, AMisplacedCanvasBreaksThePainterAssertions)
 {
     // Same world, the canvas hangs 1 m behind the easel, 35 cm above the
