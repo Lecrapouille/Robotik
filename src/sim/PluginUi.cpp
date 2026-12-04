@@ -91,6 +91,80 @@ static int canvasRadio(RobotIKCanvas const* /*p_canvas*/,
 }
 
 // -----------------------------------------------------------------------------
+/// Canvas callback: a key held while the panel has the keyboard focus.
+static int canvasKeyDown(RobotIKCanvas const* /*p_canvas*/, std::int32_t p_key)
+{
+    if (ImGui::GetIO().WantTextInput ||
+        !ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows))
+    {
+        return 0;
+    }
+    ImGuiKey key = ImGuiKey_None;
+    if (p_key >= 'A' && p_key <= 'Z')
+    {
+        key = static_cast<ImGuiKey>(ImGuiKey_A + (p_key - 'A'));
+    }
+    else if (p_key >= '0' && p_key <= '9')
+    {
+        key = static_cast<ImGuiKey>(ImGuiKey_0 + (p_key - '0'));
+    }
+    else
+    {
+        switch (p_key)
+        {
+            case ROBOTIK_KEY_UP:
+                key = ImGuiKey_UpArrow;
+                break;
+            case ROBOTIK_KEY_DOWN:
+                key = ImGuiKey_DownArrow;
+                break;
+            case ROBOTIK_KEY_LEFT:
+                key = ImGuiKey_LeftArrow;
+                break;
+            case ROBOTIK_KEY_RIGHT:
+                key = ImGuiKey_RightArrow;
+                break;
+            case ROBOTIK_KEY_SPACE:
+                key = ImGuiKey_Space;
+                break;
+            default:
+                return 0;
+        }
+    }
+    return ImGui::IsKeyDown(key) ? 1 : 0;
+}
+
+// -----------------------------------------------------------------------------
+/// Canvas callback: a curve of values, oldest first.
+static void canvasPlotLines(RobotIKCanvas const* /*p_canvas*/,
+                            char const* p_label,
+                            float const* p_values,
+                            std::int32_t p_count,
+                            float p_min,
+                            float p_max)
+{
+    if (p_values == nullptr || p_count <= 0)
+    {
+        return;
+    }
+    ImGui::PlotLines(p_label != nullptr ? p_label : "",
+                     p_values,
+                     p_count,
+                     0,
+                     nullptr,
+                     p_min,
+                     p_max,
+                     ImVec2(0.0F, 60.0F));
+}
+
+// -----------------------------------------------------------------------------
+/// Canvas callback: the next widget on the same line.
+static void canvasSameLine(RobotIKCanvas const* /*p_canvas*/)
+{
+    ImGui::SameLine();
+}
+
+// -----------------------------------------------------------------------------
 /// Canvas callback: a separator.
 static void canvasSeparator(RobotIKCanvas const* /*p_canvas*/)
 {
@@ -110,6 +184,9 @@ static RobotIKCanvas makeCanvas()
     canvas.slider_int = &canvasSlider;
     canvas.separator = &canvasSeparator;
     canvas.radio = &canvasRadio;
+    canvas.key_down = &canvasKeyDown;
+    canvas.plot_lines = &canvasPlotLines;
+    canvas.same_line = &canvasSameLine;
     return canvas;
 }
 
