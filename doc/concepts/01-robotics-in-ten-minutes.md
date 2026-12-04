@@ -100,7 +100,7 @@ The **ground truth** is the real state of the simulated world: the exact positio
 
 **Perception** turns raw sensor data into useful facts. "This image has a red blob at pixel (120, 80)" becomes "there is a red cube at (0.40, 0.20, 0.02), I am 87 % sure".
 
-What the robot *thinks* about the world is its **belief**. In RobotIK, beliefs live in the **WorldModel**. A belief can be wrong: that is normal, and it is what we want to test.
+What the robot *thinks* about the world is its **belief**. In RobotIK, beliefs live in the **Beliefs**. A belief can be wrong: that is normal, and it is what we want to test.
 
 ### 🌳 Skills and behavior trees
 

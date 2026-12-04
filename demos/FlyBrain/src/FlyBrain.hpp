@@ -71,7 +71,7 @@ public:
     /// @ref Agent entry. The observation must hold
     /// @ref FlyObservation::SIZE floats.
     // ------------------------------------------------------------------------
-    robotik::Action update(robotik::Observation const& p_observation,
+    robotik::AgentAction update(robotik::AgentObservation const& p_observation,
                            robotik::Seconds p_dt) override;
 
     // ------------------------------------------------------------------------

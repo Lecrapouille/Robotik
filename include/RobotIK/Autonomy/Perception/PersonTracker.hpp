@@ -29,7 +29,7 @@
 /// together may exchange ids.
 #pragma once
 
-#include "RobotIK/Autonomy/Perception/Detector.hpp"
+#include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
 
 #include <array>
 #include <cstdint>
@@ -49,17 +49,17 @@ namespace robotik
 /// depth image. Use the box height when depth is missing or too far away. Match
 /// reliable detections first, then less reliable ones to remaining tracks. A
 /// Kalman filter smooths the estimated positions and speeds. @ref
-/// WorldModel::update saves each result as @c person_<id>.
+/// Beliefs::update saves each result as @c person_<id>.
 ///
 /// @code
 /// robotik::PerceptionPipeline pipeline;
 /// pipeline.add<MyPersonDetector>();               // boxes labelled "person"
 /// pipeline.add<robotik::DepthEstimator>(3);
 /// pipeline.add<robotik::PersonTracker>();
-/// world_model.update(pipeline.process(frame));   // person_1, person_2 ...
+/// beliefs.update(pipeline.process(frame));   // person_1, person_2 ...
 /// @endcode
 // ****************************************************************************
-class PersonTracker final: public Detector
+class PersonTracker final: public CameraDetector
 {
 public:
 

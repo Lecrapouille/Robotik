@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "RobotIK/Autonomy/Perception/Detector.hpp"
+#include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
 
 #include <array>
 #include <cstdint>
@@ -17,7 +17,7 @@
 // Hue-based blob detector on RGB8 images: the largest connected region of
 // each target color. One of the interchangeable perception stages: a learned
 // detector would implement the same interface.
-class ColorDetector final: public robotik::Detector
+class ColorDetector final: public robotik::CameraDetector
 {
 public:
 

@@ -6,7 +6,7 @@ A reception robot must know who is in front of it, how far each person is, and w
 
 ## 🧭 The chain
 
-Each step is a stage of the perception pipeline of the mission (`PerceptionPipeline`, `Autonomy/Perception/Detector.hpp`). A stage reads the image and the detections of the stages before it, and adds to them. The last result goes into the beliefs (`WorldModel`):
+Each step is a stage of the perception pipeline of the mission (`PerceptionPipeline`, `Autonomy/Perception/CameraDetector.hpp`). A stage reads the image and the detections of the stages before it, and adds to them. The last result goes into the beliefs (`Beliefs`):
 
 ```mermaid
 flowchart LR
@@ -14,7 +14,7 @@ flowchart LR
     yolo --> depth[DepthEstimator<br/>a 3D point per box]
     depth --> track[PersonTracker<br/>same id from image to image]
     track --> face[FaceIdentity<br/>same id when the person comes back]
-    face --> beliefs[WorldModel<br/>person_1, person_2 ...]
+    face --> beliefs[Beliefs<br/>person_1, person_2 ...]
     beliefs --> tree[Behavior tree<br/>approaching, seen, heard]
 ```
 
@@ -101,8 +101,8 @@ A sentence of the story may carry its meaning: the slots it tells (`name: Alice 
 | File | What |
 |------|------|
 | `include/RobotIK/Autonomy/Perception/PersonTracker.hpp` | The tracker |
-| `include/RobotIK/Autonomy/Perception/WorldModel.hpp` | `WorldPerson`, `approachSpeed`, `remember` |
-| `src/RobotIK/Autonomy/Perception/BeliefQueries.hpp` (private) | The queries on the beliefs |
+| `include/RobotIK/Autonomy/Beliefs.hpp` | `WorldPerson`, `approachSpeed`, `remember` |
+| `src/RobotIK/Autonomy/BeliefQueries.hpp` (private) | The queries on the beliefs |
 | `include/RobotIK/Robot/Sensors/Microphone.hpp`, `Robot/Actuators.hpp` | The microphone and the speaker |
 | `demos/Reception/src/PeopleDetectors.cpp` | YOLOX, YuNet and SFace with ONNX Runtime |
 | `demos/Reception/src/ReceptionSkills.cpp` | `LookAt`, `Say`, `Attend`, `Remember` |

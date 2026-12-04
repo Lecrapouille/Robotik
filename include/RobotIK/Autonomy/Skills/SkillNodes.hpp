@@ -29,7 +29,7 @@
 /// - Expects: the skill is registered in the scheduler.
 #pragma once
 
-#include "RobotIK/Autonomy/Status.hpp"
+#include "RobotIK/Common/Status.hpp"
 #include "RobotIK/Common/Condition.hpp"
 
 #include <span>

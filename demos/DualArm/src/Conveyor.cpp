@@ -7,8 +7,8 @@
 
 #include "Conveyor.hpp"
 
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 
 #include "Compages/World/World.hpp"
@@ -114,7 +114,7 @@ robotik::Status ConveySkill::tick(robotik::CellContext& p_context,
     if (!m_started)
     {
         // The belt runs in the world frame, as the shared beliefs.
-        robotik::WorldModel const& beliefs = p_context.world_model;
+        robotik::Beliefs const& beliefs = p_context.beliefs;
         robotik::WorldObject const* part = beliefs.find(m_part);
         robotik::WorldObject const* feeder = beliefs.find(m_feeder);
         robotik::WorldObject const* zone = beliefs.find(m_zone);

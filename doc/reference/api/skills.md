@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Headers: `RobotIK/Autonomy/Skills/Skill.hpp`, `RobotIK/Autonomy/Skills/MotionSkills.hpp`, `RobotIK/Autonomy/RobotContext.hpp`.
+Headers: `RobotIK/Autonomy/Skills/Skill.hpp`, `RobotIK/Autonomy/Skills/MotionSkills.hpp`, `RobotIK/Autonomy/Context.hpp`.
 
 ```cpp
 class Skill
@@ -18,7 +18,7 @@ protected:
 
 struct SkillFailure { std::string code; std::string why; };  // code for the tree, why for a person
 
-struct RobotContext { Robot& robot; WorldModel& world_model; Seconds time; Seconds dt;
+struct RobotContext { Robot& robot; Beliefs& beliefs; Seconds time; Seconds dt;
                       std::span<Robot const* const> team; };   // team: every robot, read only; empty when alone
 
 Vector3 toBase(RobotContext const&, Vector3 const& belief);         // a belief in the base frame of the robot
@@ -33,7 +33,7 @@ Built-in: `HomeSkill(group)`, `MoveJointSkill(joint, target)`, `MoveJointsSkill(
 
 ## 📅 `SkillScheduler`
 
-Header: `RobotIK/Autonomy/SkillScheduler.hpp`.
+Header: `RobotIK/Autonomy/Skills/SkillScheduler.hpp`.
 
 | Method | Does |
 |--------|------|

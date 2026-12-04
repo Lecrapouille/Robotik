@@ -58,7 +58,7 @@ classDiagram
     class RoboticCell
     class RobotContext {
         +robot Robot&
-        +world_model WorldModel&
+        +beliefs Beliefs&
         +time Seconds
         +team read-only robots
     }

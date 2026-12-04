@@ -145,7 +145,7 @@ Known leaks (October 2026), to fix:
 | `Mission/Mission.cpp` built-in `Home` | needs an arm joint group; no sense for a humanoid or a fly | `Home` only when the robot declares a `home:` pose |
 | `src/sim/TeachPanel.cpp` `triggerTool` | knows vacuum, gripper, drill and `drill_spindle_joint` | each tool declares its trigger (actuator) in its pack |
 | `ecs::Shape` | box and container only | sphere, cylinder, mesh |
-| `Autonomy/Perception/WorldModel.cpp` monocular estimate | objects on a known top plane (tabletop) | a depth source or a declared support |
+| `Autonomy/Beliefs.cpp` monocular estimate | objects on a known top plane (tabletop) | a depth source or a declared support |
 
 ## Errors
 

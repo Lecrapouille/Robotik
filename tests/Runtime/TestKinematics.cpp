@@ -7,8 +7,8 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
@@ -162,7 +162,7 @@ TEST(RobotRuntime, MoveJointReachesTheCommand)
     auto physics = std::make_unique<robotik::MujocoBackend>();
     (void)physics->load(urdf);
     robot.connect(std::move(physics));
-    robotik::WorldModel beliefs;
+    robotik::Beliefs beliefs;
     robotik::RobotContext context{ { beliefs }, robot.robot() };
     robotik::MoveJointSkill skill(
         "revolute_joint", robotik::Radians(0.5), robotik::Radians(0.05));
@@ -207,7 +207,7 @@ TEST(RobotRuntime, MoveJointRejectsATargetWithTheWrongUnit)
     compages::world::World world;
     robotik::RobotRuntime robot(
         world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
-    robotik::WorldModel beliefs;
+    robotik::Beliefs beliefs;
     robotik::RobotContext context{ { beliefs }, robot.robot() };
     robotik::MoveJointSkill skill("revolute_joint", robotik::Length(0.1));
     EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
@@ -225,7 +225,7 @@ TEST(RobotRuntime, MoveJointCanCancelAfterAnInvalidNewGoal)
     compages::world::World world;
     robotik::RobotRuntime robot(
         world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
-    robotik::WorldModel beliefs;
+    robotik::Beliefs beliefs;
     robotik::RobotContext context{ { beliefs }, robot.robot() };
     robotik::MoveJointSkill skill("revolute_joint", robotik::Radians(0.5));
     EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),

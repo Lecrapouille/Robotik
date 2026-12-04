@@ -47,4 +47,4 @@ Read them in this order. Each one answers one question.
 
 ## 🤔 Why this separation matters
 
-You can replace **MuJoCo** by a **hardware backend** without rewriting the scenario, the tree, the skills, the scheduler, the WorldModel or the assertions. You can replace an **OpenCV detector** by a **neural detector** without touching the scenario. This interchangeability is most of the value of RobotIK.
+You can replace **MuJoCo** by a **hardware backend** without rewriting the scenario, the tree, the skills, the scheduler, the Beliefs or the assertions. You can replace an **OpenCV detector** by a **neural detector** without touching the scenario. This interchangeability is most of the value of RobotIK.

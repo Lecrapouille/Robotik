@@ -5,11 +5,11 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Detector.hpp
+/// @file CameraDetector.hpp
 /// Passes a camera image through a sequence of steps that find objects or
 /// people.
 ///
-/// RobotIK knows what a @ref robotik::Detector is, not which algorithms exist:
+/// RobotIK knows what a @ref robotik::CameraDetector is, not which algorithms exist:
 /// color blobs, AprilTag, YOLO or OpenCV detectors live in applications and
 /// plug in here. Stages run in order on the same @ref robotik::Detections, so a
 /// later stage can refine what an earlier one found (@ref
@@ -34,14 +34,14 @@ namespace robotik
 /// One perception stage: reads a frame, adds or refines detections.
 ///
 /// RobotIK runs the stages in order on each camera frame and gives the
-/// result to the @ref WorldModel. A stage may find objects (colour, AprilTag,
+/// result to the @ref Beliefs. A stage may find objects (colour, AprilTag,
 /// a neural network) or refine what an earlier stage found (a depth, a 3D
 /// point). Write one to plug your own vision; OpenCV or any library stays in
 /// your plugin. A stage keeps no frame after @ref detect returns, and must
 /// work on any image size: a headless run may give smaller frames, or none.
 ///
 /// @code
-/// class BrightSpot final : public robotik::Detector
+/// class BrightSpot final : public robotik::CameraDetector
 /// {
 /// public:
 ///     void detect(robotik::CameraFrame const& p_frame,
@@ -56,11 +56,11 @@ namespace robotik
 /// };
 /// @endcode
 // ****************************************************************************
-class Detector
+class CameraDetector
 {
 public:
 
-    virtual ~Detector() = default;
+    virtual ~CameraDetector() = default;
 
     // -------------------------------------------------------------------------
     /// Processes one frame.
@@ -83,7 +83,7 @@ public:
 /// colors.add("red_cube", {0.9f, 0.1f, 0.1f});
 /// pipeline.add<robotik::DepthEstimator>();
 /// camera.onFrame([&](auto const& p_frame) {
-///     world_model.update(pipeline.process(p_frame));
+///     beliefs.update(pipeline.process(p_frame));
 /// });
 /// @endcode
 // ****************************************************************************
@@ -97,7 +97,7 @@ public:
     /// @param p_args Arguments of the constructor of @p T.
     /// @return The new stage, for configuration.
     // -------------------------------------------------------------------------
-    template <std::derived_from<Detector> T, typename... Args>
+    template <std::derived_from<CameraDetector> T, typename... Args>
     T& add(Args&&... p_args)
     {
         auto stage = std::make_unique<T>(std::forward<Args>(p_args)...);
@@ -111,7 +111,7 @@ public:
     /// @param p_stage Stage to own.
     /// @return The stage.
     // -------------------------------------------------------------------------
-    Detector& add(std::unique_ptr<Detector> p_stage)
+    CameraDetector& add(std::unique_ptr<CameraDetector> p_stage)
     {
         m_stages.push_back(std::move(p_stage));
         return *m_stages.back();
@@ -152,7 +152,7 @@ public:
 private:
 
     /// Stages, in run order.
-    std::vector<std::unique_ptr<Detector>> m_stages;
+    std::vector<std::unique_ptr<CameraDetector>> m_stages;
     /// Output buffer, reused from frame to frame.
     Detections m_detections;
 };
@@ -167,7 +167,7 @@ private:
 /// pipeline.add<robotik::DepthEstimator>(3); // 7x7 pixel window
 /// @endcode
 // ****************************************************************************
-class DepthEstimator final: public Detector
+class DepthEstimator final: public CameraDetector
 {
 public:
 

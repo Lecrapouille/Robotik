@@ -7,7 +7,7 @@
 
 #include "RobotIK/Mission/Mission.hpp"
 
-#include "RobotIK/Autonomy/Perception/BeliefQueries.hpp"
+#include "RobotIK/Autonomy/BeliefQueries.hpp"
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
@@ -232,7 +232,7 @@ Mission::Mission(compages::world::World& p_world,
     m_cell.connect();
     if (m_any_sensed)
     {
-        m_world_model.setGate(Length(WORLD_MODEL_GATE_M));
+        m_beliefs.setGate(Length(WORLD_MODEL_GATE_M));
     }
 
     addSkills();
@@ -319,14 +319,14 @@ void Mission::connectPerception()
                     if (m_team.size() == 1U &&
                         &runtime.robot() == m_team.front())
                     {
-                        m_world_model.update(detections);
+                        m_beliefs.update(detections);
                         return;
                     }
                     Detections lifted = detections;
                     lifted.camera = beliefFrame(*this).inverse() *
                                     runtime.robot().getBase().pose *
                                     lifted.camera;
-                    m_world_model.update(lifted);
+                    m_beliefs.update(lifted);
                 });
         }
     }
@@ -352,12 +352,12 @@ void Mission::reset(Seed p_seed)
     // The robot only knows the nominal layout (in its base frame); the true
     // positions are randomized by the cell.
     Pose const to_base = trueBeliefFrame().inverse();
-    m_world_model.clear();
+    m_beliefs.clear();
     for (EntityDesc const& entity : m_cell.getDesc().entities)
     {
         if (entity.type == EntityDesc::Type::Prop)
         {
-            m_world_model.add(
+            m_beliefs.add(
                 entity.id,
                 to_base * m_cell.requireDescribedPose(entity.id).position,
                 entity.shape->size);
@@ -504,7 +504,7 @@ void Mission::observe()
     {
         if (entity.type == EntityDesc::Type::Prop)
         {
-            m_world_model.place(entity.id,
+            m_beliefs.place(entity.id,
                                 to_base *
                                     m_cell.requirePose(entity.id).position,
                                 m_cell.time());
@@ -576,7 +576,7 @@ void Mission::hear()
         Vector3 const voice = trueBeliefFrame().inverse() * from;
         std::string speaker = "unknown";
         double nearest = SPEAKER_MATCH_M;
-        for (WorldPerson const& person : m_world_model.persons())
+        for (WorldPerson const& person : m_beliefs.persons())
         {
             double const d = std::hypot(person.position.x - voice.x,
                                         person.position.y - voice.y);
@@ -649,7 +649,7 @@ void Mission::perceiveTruth()
         {
             if (actor)
             {
-                m_world_model.observePerson(entity.id,
+                m_beliefs.observePerson(entity.id,
                                             to_base * truth,
                                             1.0F,
                                             m_cell.time(),
@@ -657,7 +657,7 @@ void Mission::perceiveTruth()
             }
             else
             {
-                m_world_model.place(
+                m_beliefs.place(
                     entity.id, to_base * truth, m_cell.time(), BeliefSource::Truth);
             }
             continue;
@@ -678,7 +678,7 @@ void Mission::perceiveTruth()
         truth.z = m_perception_random.normal(truth.z, noise.sigma.value());
         if (actor)
         {
-            m_world_model.observePerson(entity.id,
+            m_beliefs.observePerson(entity.id,
                                         to_base * truth,
                                         1.0F,
                                         m_cell.time(),
@@ -686,7 +686,7 @@ void Mission::perceiveTruth()
         }
         else
         {
-            m_world_model.place(
+            m_beliefs.place(
                 entity.id, to_base * truth, m_cell.time(), BeliefSource::NoisyTruth);
         }
     }
@@ -808,7 +808,7 @@ std::vector<ConditionQuery> Mission::missionQueries() const
               compages::world::Entity const entity =
                   const_cast<RoboticCell&>(m_cell).entity(p_args[0]);
               if (WorldPerson const* person =
-                      m_world_model.findPerson(p_args[0]))
+                      m_beliefs.findPerson(p_args[0]))
               {
                   if (m_cell.time() - person->seen > m_spec.perception.max_age)
                   {
@@ -817,7 +817,7 @@ std::vector<ConditionQuery> Mission::missionQueries() const
                   return norm(robotik::beliefFrame(*this) * person->position -
                               truth.position);
               }
-              WorldObject const* belief = m_world_model.find(p_args[0]);
+              WorldObject const* belief = m_beliefs.find(p_args[0]);
               if (belief == nullptr || !observed(*belief) ||
                   m_cell.time() - belief->seen > m_spec.perception.max_age)
               {

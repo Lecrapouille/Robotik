@@ -17,7 +17,7 @@
 ///
 /// @par Contract
 /// - Promises: same descriptions and same seed, same run. The beliefs
-///   (@ref robotik::Mission::worldModel) are kept apart from the truth, which
+///   (@ref robotik::Mission::getBeliefs) are kept apart from the truth, which
 ///   is read on the cell (@ref robotik::Mission::cell): the skills and the
 ///   planner are compiled without the Cell layer (@c make @c check-layers).
 /// - Expects: one @ref robotik::Mission::step per control period.
@@ -27,14 +27,14 @@
 ///   @c std::invalid_argument (methods that start with @c require).
 #pragma once
 
-#include "RobotIK/Autonomy/Perception/Detector.hpp"
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
-#include "RobotIK/Autonomy/SkillScheduler.hpp"
-#include "RobotIK/Autonomy/Status.hpp"
-#include "RobotIK/Autonomy/TreeTypes.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
+#include "RobotIK/Common/Status.hpp"
+#include "RobotIK/Common/TreeTypes.hpp"
 #include "RobotIK/Cell/RoboticCell.hpp"
 #include "RobotIK/Common/Condition.hpp"
 #include "RobotIK/Common/Metrics.hpp"
@@ -373,21 +373,21 @@ public:
     /// @c cell().requirePose to measure the perception.
     ///
     /// @code
-    /// if (robotik::WorldObject const* cube = mission.worldModel().find("red_cube"))
+    /// if (robotik::WorldObject const* cube = mission.getBeliefs().find("red_cube"))
     ///     double const believed_x = cube->position.x;
     /// @endcode
     ///
     /// @return The beliefs.
     // -------------------------------------------------------------------------
-    [[nodiscard]] WorldModel& worldModel()
+    [[nodiscard]] Beliefs& getBeliefs()
     {
-        return m_world_model;
+        return m_beliefs;
     }
 
-    /// @copydoc worldModel()
-    [[nodiscard]] WorldModel const& worldModel() const
+    /// @copydoc getBeliefs()
+    [[nodiscard]] Beliefs const& getBeliefs() const
     {
-        return m_world_model;
+        return m_beliefs;
     }
 
 
@@ -415,7 +415,7 @@ public:
 
 
     // -------------------------------------------------------------------------
-    /// Copies the true prop positions into the @ref WorldModel, whatever
+    /// Copies the true prop positions into the @ref Beliefs, whatever
     /// their perception level. Used by the RL overlay (same observations as
     /// the headless environment). A mock of the perception: never call it
     /// from a skill.
@@ -558,9 +558,9 @@ private:
     /// @ref CellContext::team: every robot of the cell.
     std::vector<Robot const*> m_team;
     /// Beliefs shared by the robots.
-    WorldModel m_world_model;
+    Beliefs m_beliefs;
     /// What the planner, the tree conditions and the cell skills read.
-    CellContext m_cell_context{ m_world_model };
+    CellContext m_cell_context{ m_beliefs };
     /// Camera of the last frame given to the perception, or null.
     Camera const* m_detection_camera = nullptr;
     /// Detectors run on every camera frame.
@@ -621,7 +621,7 @@ private:
 /// robots share the beliefs. A host draws a belief with
 /// @c beliefFrame(mission) * belief; a skill uses @ref toBase instead.
 /// @param p_mission The mission.
-/// @return The frame of @c Mission::worldModel in the world.
+/// @return The frame of @c Mission::getBeliefs in the world.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Pose beliefFrame(Mission const& p_mission);
 

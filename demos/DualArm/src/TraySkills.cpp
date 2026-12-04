@@ -9,10 +9,10 @@
 
 #include "ArmSkills.hpp"
 
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Robot.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
 
 #include <algorithm>
@@ -117,7 +117,7 @@ Status PathSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         if (!m_object.empty())
         {
             robotik::WorldObject const* object =
-                p_context.world_model.find(m_object);
+                p_context.beliefs.find(m_object);
             if (object == nullptr)
             {
                 return fail("unknown_object",
@@ -214,7 +214,7 @@ Status TraceSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     }
     if (m_offsets.empty())
     {
-        robotik::WorldObject const* tray = p_context.world_model.find(m_tray);
+        robotik::WorldObject const* tray = p_context.beliefs.find(m_tray);
         if (tray == nullptr || m_path.empty())
         {
             return tray == nullptr ? fail("unknown_object",

@@ -180,7 +180,7 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
         }
         blind.conclude();
         EXPECT_FALSE(blind.passed());
-        EXPECT_FALSE(observed(*blind.mission().worldModel().find("red_cube")));
+        EXPECT_FALSE(observed(*blind.mission().getBeliefs().find("red_cube")));
     }
     {
         PickPlaceLogic logic;

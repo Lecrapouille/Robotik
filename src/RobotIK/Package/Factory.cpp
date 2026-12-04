@@ -7,7 +7,7 @@
 
 #include "RobotIK/Package/Factory.hpp"
 
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 
 #include <algorithm>
@@ -135,7 +135,7 @@ void Factory::tell()
                 m_desc.buffers[counters.output].capacity -
                 m_flows[counters.output].parts.size());
         }
-        WorldModel& beliefs = m_cells[i].simulation().mission().worldModel();
+        Beliefs& beliefs = m_cells[i].simulation().mission().getBeliefs();
         beliefs.remember(WAITING, waiting);
         beliefs.remember(ROOM, room);
     }

@@ -7,9 +7,9 @@
 
 #include "PainterSkills.hpp"
 
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
-#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 
 #include <cmath>
 #include <limits>
@@ -174,7 +174,7 @@ robotik::Status DipSkill::tick(robotik::RobotContext& p_context,
 {
     if (!m_ready)
     {
-        robotik::WorldObject const* pot = p_context.world_model.find(m_color);
+        robotik::WorldObject const* pot = p_context.beliefs.find(m_color);
         if (pot == nullptr)
         {
             return fail("unknown_object", m_color + " is not in the beliefs");
@@ -333,7 +333,7 @@ robotik::Status RinseSkill::tick(robotik::RobotContext& p_context,
 {
     if (!m_ready)
     {
-        robotik::WorldObject const* water = p_context.world_model.find("water");
+        robotik::WorldObject const* water = p_context.beliefs.find("water");
         if (water == nullptr)
         {
             return fail("unknown_object", "water is not in the beliefs");

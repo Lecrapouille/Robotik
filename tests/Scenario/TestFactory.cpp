@@ -8,8 +8,8 @@
 // A factory: cells joined by buffers, run on one clock (Factory.hpp).
 
 #include "main.hpp"
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Package/Factory.hpp"
 #include "RobotIK/Package/Scenario/FileRole.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
@@ -34,7 +34,7 @@ public:
     // -------------------------------------------------------------------------
     void act(robotik::RobotContext& p_context, robotik::Seconds) override
     {
-        robotik::WorldModel const& beliefs = p_context.world_model;
+        robotik::Beliefs const& beliefs = p_context.beliefs;
         double const waiting =
             beliefs.recall(robotik::Factory::WAITING).value_or(0.0);
         double const room = beliefs.recall(robotik::Factory::ROOM).value_or(0.0);
@@ -179,8 +179,8 @@ TEST(Factory, MovesThePartsAlongTheLine)
 
     // The cells see the job and the room of the belt in their beliefs.
     factory.step(0.01_s);
-    robotik::WorldModel const& beliefs =
-        factory.requireCell("weld").simulation().mission().worldModel();
+    robotik::Beliefs const& beliefs =
+        factory.requireCell("weld").simulation().mission().getBeliefs();
     EXPECT_EQ(beliefs.recall(robotik::Factory::ROOM).value_or(-1.0),
               robotik::Factory::UNLIMITED);
 

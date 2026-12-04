@@ -11,9 +11,9 @@
 #include "TraySkills.hpp"
 
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 
 #include <algorithm>
@@ -260,9 +260,9 @@ void TrayLogic::addPlanning(robotik::Mission& p_mission)
                    [](CellContext const& p_context, Args p_args)
                    {
                        robotik::WorldObject const* tray =
-                           p_context.world_model.find(p_args[0]);
+                           p_context.beliefs.find(p_args[0]);
                        robotik::WorldObject const* pad =
-                           p_context.world_model.find(p_args[1]);
+                           p_context.beliefs.find(p_args[1]);
                        if (tray == nullptr || pad == nullptr)
                        {
                            return Truth::Unknown;
@@ -275,9 +275,9 @@ void TrayLogic::addPlanning(robotik::Mission& p_mission)
                    [](CellContext const& p_context, Args p_args)
                    {
                        robotik::WorldObject const* tray =
-                           p_context.world_model.find(p_args[0]);
+                           p_context.beliefs.find(p_args[0]);
                        robotik::WorldObject const* pad =
-                           p_context.world_model.find(p_args[1]);
+                           p_context.beliefs.find(p_args[1]);
                        if (tray == nullptr || pad == nullptr)
                        {
                            return Truth::Unknown;

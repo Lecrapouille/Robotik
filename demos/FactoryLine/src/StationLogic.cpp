@@ -7,7 +7,7 @@
 
 #include "StationLogic.hpp"
 
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Package/Factory.hpp"
 
@@ -28,7 +28,7 @@ void StationLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 
 // -----------------------------------------------------------------------------
 /// A fact the factory wrote in the beliefs; without a factory, no limit.
-static double factoryFact(robotik::WorldModel const& p_beliefs,
+static double factoryFact(robotik::Beliefs const& p_beliefs,
                           std::string_view p_key)
 {
     return p_beliefs.recall(p_key).value_or(robotik::Factory::UNLIMITED);
@@ -39,7 +39,7 @@ void StationLogic::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt
 {
     robotik::JointSet& joints = p_context.robot.getJoints();
     robotik::Radians const home = joints.getHome(m_base);
-    robotik::WorldModel const& beliefs = p_context.world_model;
+    robotik::Beliefs const& beliefs = p_context.beliefs;
     switch (m_phase)
     {
         case Phase::Idle:

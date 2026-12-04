@@ -81,20 +81,17 @@ void ColorDetector::detect(robotik::CameraFrame const& p_frame,
     {
         // Build a binary mask for pixels matching the registered object colour.
         Hsv const want = hsv(target.color[0], target.color[1], target.color[2]);
-        for (std::uint32_t y = 0; y < height; ++y)
-        {
-            std::uint8_t const* pixel = image.getRow<std::uint8_t>(y);
-            std::uint8_t* mask = m_mask.data() + y * width;
-            for (std::uint32_t x = 0; x < width; ++x, pixel += 3)
+        image.forEachPixel<robotik::Rgb8>(
+            [&](std::uint32_t p_x, std::uint32_t p_y, robotik::Rgb8 const& p_rgb)
             {
-                Hsv const have = hsv(
-                    pixel[0] / 255.0F, pixel[1] / 255.0F, pixel[2] / 255.0F);
-                mask[x] =
+                Hsv const have = hsv(p_rgb.red / 255.0F,
+                                     p_rgb.green / 255.0F,
+                                     p_rgb.blue / 255.0F);
+                m_mask[p_y * width + p_x] =
                     have.value >= COLOR_MIN_VALUE &&
                     have.saturation >= COLOR_MIN_SATURATION &&
                     hueDistance(have.hue, want.hue) <= COLOR_MAX_HUE_DISTANCE;
-            }
-        }
+            });
 
         // Largest connected component → bounding box + image-space centre.
         robotik::Detection best;

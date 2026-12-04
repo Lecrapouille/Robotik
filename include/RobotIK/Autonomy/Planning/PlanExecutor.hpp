@@ -43,14 +43,12 @@
 #pragma once
 
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Autonomy/Planning/Backchaining.hpp"
-#include "RobotIK/Autonomy/Planning/PlanGraph.hpp"
+#include "RobotIK/Autonomy/Planning/PlanTypes.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
-#include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
 #include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
 
-#include "RobotIK/Autonomy/Status.hpp"
-#include "RobotIK/Autonomy/TreeTypes.hpp"
+#include "RobotIK/Common/Status.hpp"
+#include "RobotIK/Common/TreeTypes.hpp"
 
 #include <cstdint>
 #include <limits>
@@ -63,6 +61,8 @@
 
 namespace robotik
 {
+
+class PlanningEngine;
 
 class SkillScheduler;
 struct CellContext;
@@ -213,17 +213,28 @@ public:
     /// @param p_factory Holds the skill nodes; the executor adds its own.
     ///   It and @p_skills must outlive the executor.
     /// @param p_skills Scheduler running the skills of the plan.
-    /// @param p_engine Planner; Kairos by default.
+    /// The planner is Kairos.
     /// @throws std::runtime_error listing every problem found.
     // -------------------------------------------------------------------------
-    PlanExecutor(
-        PlannerSpec p_spec,
-        std::vector<PlanningEntity> const& p_entities,
-        PlanningDomain const& p_domain,
-        std::string const& p_name,
-        bt::NodeFactory& p_factory,
-        SkillScheduler& p_skills,
-        std::unique_ptr<PlanningEngine> p_engine = makeKairosPlanner());
+    PlanExecutor(PlannerSpec p_spec,
+                 std::vector<PlanningEntity> const& p_entities,
+                 PlanningDomain const& p_domain,
+                 std::string const& p_name,
+                 bt::NodeFactory& p_factory,
+                 SkillScheduler& p_skills);
+
+    // -------------------------------------------------------------------------
+    /// Same, with another planner (a test gives a mock). PlanningEngine.hpp
+    /// is private to the core and its tests.
+    /// @param p_engine Planner, not null.
+    // -------------------------------------------------------------------------
+    PlanExecutor(PlannerSpec p_spec,
+                 std::vector<PlanningEntity> const& p_entities,
+                 PlanningDomain const& p_domain,
+                 std::string const& p_name,
+                 bt::NodeFactory& p_factory,
+                 SkillScheduler& p_skills,
+                 std::unique_ptr<PlanningEngine> p_engine);
     ~PlanExecutor();
 
     // -------------------------------------------------------------------------

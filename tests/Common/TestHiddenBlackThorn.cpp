@@ -23,10 +23,10 @@ concept Complete = requires { sizeof(T); };
 
 static_assert(!Complete<bt::Tree>,
               "a public header includes BlackThorn: name the tree types with "
-              "RobotIK/Autonomy/TreeTypes.hpp instead");
+              "RobotIK/Common/TreeTypes.hpp instead");
 static_assert(!Complete<bt::NodeFactory>,
               "a public header includes BlackThorn: name the tree types with "
-              "RobotIK/Autonomy/TreeTypes.hpp instead");
+              "RobotIK/Common/TreeTypes.hpp instead");
 
 // -----------------------------------------------------------------------------
 TEST(HiddenBlackThorn, MissionAnswersWithTheRobotIKStatus)

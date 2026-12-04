@@ -11,12 +11,12 @@
 ///
 /// These components are the truth of the simulator: metrics, assertions and
 /// RL rewards may read them, skills never do (they read the
-/// @ref robotik::WorldModel).
+/// @ref robotik::Beliefs).
 ///
 /// @par Contract
 /// - Promises: plain data, no logic.
 /// - Expects: only metrics, assertions, RL rewards and the grasp models read
-///   them; skills read beliefs (@ref robotik::WorldModel).
+///   them; skills read beliefs (@ref robotik::Beliefs).
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"

@@ -7,7 +7,7 @@
 
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 
-#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 
 #include <map>
 #include <memory>

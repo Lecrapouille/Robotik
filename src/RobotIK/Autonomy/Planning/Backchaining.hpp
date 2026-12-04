@@ -37,7 +37,7 @@
 /// - Errors: none; an action of an unknown name has no precondition.
 #pragma once
 
-#include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/PlanTypes.hpp"
 
 #include <cstddef>
 #include <limits>
@@ -48,61 +48,6 @@
 
 namespace robotik
 {
-
-/// No action: a condition of the goal has no parent action.
-inline constexpr std::size_t NO_ACTION =
-    std::numeric_limits<std::size_t>::max();
-
-// ****************************************************************************
-/// A condition of the tree: a ground literal, read on the beliefs at each
-/// tick.
-// ****************************************************************************
-struct BackchainCondition
-{
-    /// Ground literal (PDDL names).
-    Literal literal;
-    /// Action this condition is a precondition of; @ref NO_ACTION for a
-    /// condition of the goal.
-    std::size_t action = NO_ACTION;
-    /// The actions that make it true were looked for (maybe none).
-    bool expanded = false;
-    /// Actions that make it true, in the order they are tried.
-    std::vector<std::size_t> achievers;
-};
-
-// ****************************************************************************
-/// An action of the tree: a ground action of the domain and its
-/// preconditions.
-// ****************************************************************************
-struct BackchainAction
-{
-    /// Ground action (PDDL names).
-    GroundAction action;
-    /// Condition this action makes true.
-    std::size_t condition = 0U;
-    /// Its preconditions, as conditions of the tree.
-    std::vector<std::size_t> preconditions;
-};
-
-// ****************************************************************************
-/// The whole tree, in two flat lists: conditions and actions point at each
-/// other by index.
-///
-/// @code
-/// robotik::BackchainTree tree = robotik::backchainTree(spec.goal);
-/// for (robotik::GroundAction const& a : robotik::achievers(schema, objects, goal))
-///     robotik::attach(tree, 0U, a, robotik::groundPreconditions(schema, a));
-/// @endcode
-// ****************************************************************************
-struct BackchainTree
-{
-    /// Every condition; the first ones are the goal.
-    std::vector<BackchainCondition> conditions;
-    /// Every action.
-    std::vector<BackchainAction> actions;
-    /// Conditions of the goal, in order.
-    std::vector<std::size_t> goal;
-};
 
 // ----------------------------------------------------------------------------
 /// @param p_goal Conjunction to reach (PDDL names).

@@ -71,7 +71,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Agent**: something that maps an observation to an action: a learned policy, a fly brain, a scripted player.
 - **Behavior tree**: a tree of small actions and conditions, ticked again and again, that decides what the robot does next. RobotIK uses BlackThorn.
 - **Approach speed**: the speed of a person toward the robot: positive when the person comes nearer, negative when it goes away. See [Perceiving people](../concepts/09-perceiving-people.md#-who-comes-the-speed-toward-the-robot).
-- **Belief**: what the robot thinks is true about an object (its pose, if it is held) or a person (its position, its speed). Beliefs live in the `WorldModel`. They can be wrong or old.
+- **Belief**: what the robot thinks is true about an object (its pose, if it is held) or a person (its position, its speed). Beliefs live in the `Beliefs`. They can be wrong or old.
 - **Embedding**: a list of numbers a network gives for a face; two faces of the same person give near lists. See [Perceiving people](../concepts/09-perceiving-people.md#-who-it-is-the-face).
 - **Hysteresis**: a margin that stops a decision from changing back and forth near a threshold (the robot looks at another person only when that person is clearly more important).
 - **Belief error**: the gap between a belief and the truth, measured by the conditions `believed`, `belief_error` and `base_error`. See [Check what the robot believes](scenario-file.md#-check-what-the-robot-believes).

@@ -10,9 +10,9 @@
 #include "ArmSkills.hpp"
 
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 
 #include <algorithm>
@@ -202,8 +202,8 @@ static robotik::Truth resting(robotik::CellContext const& p_context,
                               std::string const& p_part,
                               std::string const& p_place)
 {
-    robotik::WorldObject const* part = p_context.world_model.find(p_part);
-    robotik::WorldObject const* place = p_context.world_model.find(p_place);
+    robotik::WorldObject const* part = p_context.beliefs.find(p_part);
+    robotik::WorldObject const* place = p_context.beliefs.find(p_place);
     if (part == nullptr || place == nullptr)
     {
         return robotik::Truth::Unknown;

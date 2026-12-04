@@ -27,7 +27,7 @@ static_assert(
 template <typename T>
 concept HasSkills = requires(T& p_value) { p_value.skills(); };
 template <typename T>
-concept HasBeliefs = requires(T& p_value) { p_value.worldModel(); };
+concept HasBeliefs = requires(T& p_value) { p_value.getBeliefs(); };
 static_assert(!HasSkills<robotik::RoboticCell>);
 static_assert(!HasBeliefs<robotik::RoboticCell>);
 static_assert(

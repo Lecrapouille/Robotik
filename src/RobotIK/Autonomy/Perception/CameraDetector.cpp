@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Autonomy/Perception/Detector.hpp"
+#include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -21,7 +21,7 @@ Detections const& PerceptionPipeline::process(CameraFrame const& p_frame)
     m_detections.intrinsics = p_frame.intrinsics;
     m_detections.stamp = p_frame.stamp;
     m_detections.sequence = p_frame.sequence;
-    for (std::unique_ptr<Detector> const& stage : m_stages)
+    for (std::unique_ptr<CameraDetector> const& stage : m_stages)
     {
         stage->detect(p_frame, m_detections);
     }

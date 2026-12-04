@@ -56,6 +56,30 @@ enum class PixelFormat : std::uint8_t
 }
 
 // ****************************************************************************
+/// One pixel of a @ref PixelFormat::RGB8 image, to read a row as pixels
+/// rather than bytes: `image.getRow<Rgb8>(y)[x].red`.
+// ****************************************************************************
+struct Rgb8
+{
+    std::uint8_t red;   ///< 0 to 255.
+    std::uint8_t green; ///< 0 to 255.
+    std::uint8_t blue;  ///< 0 to 255.
+};
+static_assert(sizeof(Rgb8) == 3U, "an RGB8 pixel is three bytes");
+
+// ****************************************************************************
+/// One pixel of a @ref PixelFormat::RGBA8 image.
+// ****************************************************************************
+struct Rgba8
+{
+    std::uint8_t red;   ///< 0 to 255.
+    std::uint8_t green; ///< 0 to 255.
+    std::uint8_t blue;  ///< 0 to 255.
+    std::uint8_t alpha; ///< 0 (transparent) to 255 (opaque).
+};
+static_assert(sizeof(Rgba8) == 4U, "an RGBA8 pixel is four bytes");
+
+// ****************************************************************************
 /// Owning image with rows stored top to bottom and no padding.
 ///
 /// Why its own type: the detectors and the cameras share images without
@@ -68,12 +92,15 @@ enum class PixelFormat : std::uint8_t
 ///              image.getData());
 /// @endcode
 ///
-/// Reading a pixel:
+/// Reading the pixels, as @c cv::Mat::forEach does:
 /// @code
-/// robotik::Image image(640, 480, robotik::PixelFormat::RGB8);
-/// std::uint8_t const* p = image.getRow(y) + 3 * x;
-/// std::uint8_t red = p[0], green = p[1], blue = p[2];
+/// // demos/PickAndPlace/src/ColorDetector.cpp
+/// image.forEachPixel<robotik::Rgb8>(
+///     [&](std::uint32_t p_x, std::uint32_t p_y, robotik::Rgb8 const& p_rgb)
+///     { mask[p_y * width + p_x] = isRed(p_rgb); });
 /// @endcode
+/// One pixel: @c image.getRow<robotik::Rgb8>(y)[x]; a depth:
+/// @c image.getRow<float>(y)[x].
 // ****************************************************************************
 class Image
 {
@@ -149,6 +176,46 @@ public:
         void const* const first = m_pixels.data() + p_y * getStride();
         assert(reinterpret_cast<std::uintptr_t>(first) % alignof(T) == 0);
         return static_cast<T const*>(first);
+    }
+
+    // -------------------------------------------------------------------------
+    /// Calls @p p_visit on each pixel, row after row from the top: the loop
+    /// on @c y then @c x that every detector writes, done once.
+    /// @tparam Pixel Type of one pixel, of the size of the format: @ref Rgb8,
+    ///   @ref Rgba8, @c std::uint8_t (Gray8), @c float (Depth32F). Checked
+    ///   by an assert in debug builds.
+    /// @param p_visit Called as @c p_visit(x, y, pixel); @c pixel is a
+    ///   reference that may be written in a non-const image.
+    // -------------------------------------------------------------------------
+    template <typename Pixel, typename Visit>
+    void forEachPixel(Visit&& p_visit)
+    {
+        assert(sizeof(Pixel) == bytesPerPixel(m_format));
+        for (std::uint32_t y = 0; y < m_height; ++y)
+        {
+            Pixel* const row = getRow<Pixel>(y);
+            for (std::uint32_t x = 0; x < m_width; ++x)
+            {
+                p_visit(x, y, row[x]);
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    /// @copydoc forEachPixel(Visit&&)
+    // -------------------------------------------------------------------------
+    template <typename Pixel, typename Visit>
+    void forEachPixel(Visit&& p_visit) const
+    {
+        assert(sizeof(Pixel) == bytesPerPixel(m_format));
+        for (std::uint32_t y = 0; y < m_height; ++y)
+        {
+            Pixel const* const row = getRow<Pixel>(y);
+            for (std::uint32_t x = 0; x < m_width; ++x)
+            {
+                p_visit(x, y, row[x]);
+            }
+        }
     }
 
     // -------------------------------------------------------------------------

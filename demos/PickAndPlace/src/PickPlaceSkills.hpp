@@ -8,7 +8,7 @@
 /// @file PickPlaceSkills.hpp
 /// Pick-and-place skills with a vacuum gripper.
 ///
-/// Object positions come from the @ref WorldModel (what the robot believes),
+/// Object positions come from the @ref Beliefs (what the robot believes),
 /// never from the simulator.
 #pragma once
 
@@ -108,7 +108,7 @@ private:
 };
 
 // ****************************************************************************
-/// Waits for a fresh observation of an object in the @ref WorldModel.
+/// Waits for a fresh observation of an object in the @ref Beliefs.
 // ****************************************************************************
 class DetectSkill final: public Skill
 {

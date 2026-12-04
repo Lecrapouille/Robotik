@@ -82,7 +82,7 @@ Resources, beliefs and preconditions answer different questions. A decision that
 | Question about a camera and a cube | Answered by |
 |------------------------------------|-------------|
 | Does the camera work? Who uses it? | `ResourceManager` |
-| Does the robot believe it saw the cube? | `WorldModel` |
+| Does the robot believe it saw the cube? | `Beliefs` |
 | Is the cube really there? | the ground truth (assertions only) |
 | May the robot grasp the cube now? | a precondition of the skill |
 | Must the cube be in the box? | the goal of the planner |

@@ -44,7 +44,7 @@ external/                 third-party sources (downloaded)
 | `Mission/` | `MissionSpec` (controller, faults, perception, story, parameters: what to do), `Mission` (controller, scheduler, beliefs; owns its `RoboticCell`), `StandaloneMission`, `ScenarioLogic`, `FaultInjector` |
 | `Autonomy/` | `SkillScheduler`, `RobotContext`, `Status`, `TreeTypes` |
 | `Autonomy/Skills/` | `Skill`, `MotionSkills` (`Home`, `MoveJoint(s)`, `MoveTCP`, `Stop`), `SkillNodes` (BT bridge) |
-| `Autonomy/Perception/` | `Detector`, `PerceptionPipeline`, `Detection`, `WorldModel`, `Localization` |
+| `Autonomy/Perception/` | `CameraDetector`, `PerceptionPipeline`, `Detection`, `Beliefs`, `Localization` |
 | `Autonomy/Planning/` | `Pddl` (symbols, domain schema), `PlannerSpec`, `PlanningDomain` (observers, bindings), `PlanningEngine` (Kairos behind it), `PlanExecutor` (plan → behavior tree, checks, replans), `PlanGraph` |
 | `Cell/Grasp/` | `GraspModel`: how a gripper holds an object, per physics fidelity (`AbstractGrasp`, `RigidGrasp`); container geometry |
 | `Mission/Learning/` | RL: `Environment`, `Space`, `SimulationEnvironment`, `EnvironmentPool`, `EpisodeLog` |

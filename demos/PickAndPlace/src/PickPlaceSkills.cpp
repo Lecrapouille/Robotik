@@ -7,8 +7,8 @@
 
 #include "PickPlaceSkills.hpp"
 
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Cell/Grasp/ContainerBounds.hpp"
 #include "RobotIK/Robot/Components/Objects.hpp"
 
@@ -29,7 +29,7 @@ static constexpr robotik::Length MAX_FINAL_APPROACH_CLEARANCE{ 0.03 };
 // -----------------------------------------------------------------------------
 /// Half height of the object the gripper holds, from the beliefs of its
 /// label; the default cube half height when the size is not known.
-static robotik::Length carriedHalfHeight(WorldModel const& p_beliefs,
+static robotik::Length carriedHalfHeight(Beliefs const& p_beliefs,
                                          VacuumGripper const& p_gripper)
 {
     WorldObject const* held =
@@ -63,7 +63,7 @@ static robotik::Length clearanceAboveCavity(robotik::Length p_clearance)
 /// file.
 static std::optional<robotik::Length>
 tcpHeightOverOpenBox(ecs::Shape const& p_box,
-                     WorldModel const& p_beliefs,
+                     Beliefs const& p_beliefs,
                      VacuumGripper const& p_gripper,
                      robotik::Length p_clearance,
                      Vector3 const& p_at)
@@ -121,12 +121,12 @@ Status ApproachSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
     if (!m_planned)
     {
         // Believed pose from perception (or oracle), not ECS ground truth.
-        WorldObject const* object = p_context.world_model.find(m_object);
+        WorldObject const* object = p_context.beliefs.find(m_object);
         VacuumGripper const* gripper = findGripper(p_context.robot, m_gripper);
         if (object == nullptr)
         {
             return fail("unknown_object",
-                        m_object + " is not in the world model");
+                        m_object + " is not in the beliefs");
         }
         if (gripper == nullptr)
         {
@@ -145,7 +145,7 @@ Status ApproachSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
         {
             if (std::optional<robotik::Length> over_box =
                     tcpHeightOverOpenBox(*m_container,
-                                         p_context.world_model,
+                                         p_context.beliefs,
                                          *gripper,
                                          m_clearance,
                                          at))
@@ -288,17 +288,17 @@ Status DetectSkill::tick(RobotContext& p_context, robotik::Seconds /*p_dt*/)
         m_started = true;
 
         // Ignore detections from before this attempt (e.g. stale camera frame).
-        if (WorldObject const* prior = p_context.world_model.find(m_object))
+        if (WorldObject const* prior = p_context.beliefs.find(m_object))
         {
             m_observations_at_start = prior->observations;
         }
     }
 
     // Find the object by name.
-    WorldObject const* object = p_context.world_model.find(m_object);
+    WorldObject const* object = p_context.beliefs.find(m_object);
     if (object == nullptr)
     {
-        return fail("unknown_object", m_object + " is not in the world model");
+        return fail("unknown_object", m_object + " is not in the beliefs");
     }
 
     // Check if the object is fresh and has been seen since the start.

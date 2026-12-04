@@ -11,7 +11,7 @@
 
 #include "PainterScene.hpp"
 
-#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 
 #include "BlackThorn/BlackThorn.hpp"

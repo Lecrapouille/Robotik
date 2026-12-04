@@ -78,7 +78,7 @@ robotik::Status LookAtSkill::tick(robotik::RobotContext& p_context,
 
     // Where to look: the person, the last place seen, or the front.
     robotik::WorldPerson const* person =
-        p_context.world_model.findPerson(m_attention.person);
+        p_context.beliefs.findPerson(m_attention.person);
     bool const fresh =
         person != nullptr &&
         (p_context.time - person->seen).value() <= FORGET_AFTER_S;
@@ -252,7 +252,7 @@ robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
         {
             return robotik::Status::RUNNING;
         }
-        p_context.world_model.remember("registered_" + m_attention.person, 0.0);
+        p_context.beliefs.remember("registered_" + m_attention.person, 0.0);
         voice->say("request_not_understood",
                    "I could not understand your appointment details. Please "
                    "ask the reception staff.",
@@ -284,7 +284,7 @@ void CheckInSkill::answer(robotik::RobotContext& p_context,
             *m_visit = { m_attention.person, reply.appointment.room };
         }
     }
-    p_context.world_model.remember("registered_" + m_attention.person,
+    p_context.beliefs.remember("registered_" + m_attention.person,
                                    known ? 1.0 : 0.0);
     robotik::Speaker::Sentence sentence;
     sentence.time = p_context.time;
@@ -350,7 +350,7 @@ void CheckInSkill::cancel(robotik::RobotContext& p_context)
 /// Chooses the person to attend to (see AttentionScore).
 /// True when @p p_name said something to the robot that it did not answer.
 static bool asked(robotik::Robot const& p_robot,
-                  robotik::WorldModel const& p_beliefs,
+                  robotik::Beliefs const& p_beliefs,
                   std::string const& p_name)
 {
     if (p_beliefs.recall("answered_" + p_name).value_or(0.0) > 0.0)
@@ -370,7 +370,7 @@ static bool asked(robotik::Robot const& p_robot,
 
 // -----------------------------------------------------------------------------
 static bt::Status attend(robotik::Robot const& p_robot,
-                         robotik::WorldModel const& p_beliefs,
+                         robotik::Beliefs const& p_beliefs,
                          robotik::Seconds p_now,
                          Attention& p_attention,
                          AttentionScore const& p_score,
@@ -465,7 +465,7 @@ private:
 void registerNodes(bt::NodeFactory& p_factory,
                    std::vector<std::string> const& p_facts,
                    robotik::Robot const& p_robot,
-                   robotik::WorldModel& p_beliefs,
+                   robotik::Beliefs& p_beliefs,
                    std::function<robotik::Seconds()> p_time,
                    Attention& p_attention,
                    AttentionScore p_score)

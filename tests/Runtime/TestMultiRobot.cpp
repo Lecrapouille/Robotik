@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 
 #include "RobotIK/Package/StandaloneSimulation.hpp"
 

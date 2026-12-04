@@ -373,7 +373,7 @@ TEST(Story, TheTruthMockPutsTheShownActorsInTheBeliefs)
     robotik::Simulation& simulation = opened.simulation();
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 2.0);
-    robotik::WorldModel const& beliefs = simulation.mission().worldModel();
+    robotik::Beliefs const& beliefs = simulation.mission().getBeliefs();
     robotik::WorldPerson const* visitor = beliefs.findPerson("visitor");
     ASSERT_NE(visitor, nullptr);
     EXPECT_EQ(visitor->source, robotik::BeliefSource::Truth);

@@ -32,8 +32,8 @@ public:
 // Composite: return status == FAILURE ? fail(m_child.failure()) : status;
 ```
 
-`RobotContext : CellContext { Robot& robot; }`; `CellContext { WorldModel&
-world_model; Seconds time, dt; span<Robot const* const> team; Robot*
+`RobotContext : CellContext { Robot& robot; }`; `CellContext { Beliefs&
+beliefs; Seconds time, dt; span<Robot const* const> team; Robot*
 devices; }` — no simulator, no ground truth. A teammate:
 `findTeammate(context, id)` / `requireTeammate`; `onlyRobot(context)` throws
 with several robots. A skill that drives no robot (a belt, a cell camera)
@@ -42,7 +42,7 @@ derives from `robotik::CellSkill` and overrides `tick/cancel/stopping` on
 precondition (`logic_error` otherwise). Example: DualArm `ConveySkill`
 (`demos/DualArm/src/Conveyor.hpp`). A robot skill with an empty `robot`
 runs on the only robot; with several robots the scheduler throws. Read objects with
-`p_context.world_model.find("cube")` (`observed()`, `position`, `size`,
+`p_context.beliefs.find("cube")` (`observed()`, `position`, `size`,
 `confidence`). Reuse inside skills: `MoveTCPSkill(frame = robot.getTool(),
 target)` + `setGoal(pose)` (IK once per goal), `MoveJointSkill(joint, target)`,
 `MoveJointsSkill({{"joint1", 0.5}})`, `HomeSkill(group)`; each takes
@@ -132,7 +132,7 @@ from another. `SkillScheduler::failure(RunId)` gives it in C++.
 Condition on the beliefs: `Condition: { name: "(approaching ${person})" }`.
 A name starting with `(` is compiled at tree load by `Mission::loadTree`
 (`registerConditions`, Autonomy/Skills/SkillNodes.hpp) with the belief
-vocabulary only (private header src/RobotIK/Autonomy/Perception/BeliefQueries.hpp): `seen p`,
+vocabulary only (private header src/RobotIK/Autonomy/BeliefQueries.hpp): `seen p`,
 `person_distance p`, `approach_speed p`, `approaching p`, `heard p id`,
 `memory k`, `time`. Typo or truth query (`distance`) = load error.
 `${key}` = string on the blackboard each tick (missing key: FAILURE).
@@ -140,7 +140,7 @@ Reactive behaviors (Half-Life schedules): `ReactiveSelector` of branches,
 first = most urgent; `ReactiveSequence [Condition, skills]` stops when the
 condition turns false, `Sequence [Condition, skills]` tests it once. Example:
 `demos/Reception/scenarios/reception.bt.yaml`. Robot memory:
-`WorldModel::remember(k, v)` / `recall(k)`. People: `WorldModel::persons()`,
+`Beliefs::remember(k, v)` / `recall(k)`. People: `Beliefs::persons()`,
 `approachSpeed`, `floorDistance`. Speak: `Speaker::say` (actuator); hear:
 `Microphone::getHeard()` (sensor, written by the mission).
 
@@ -166,7 +166,7 @@ observer/binding/kind → scenario refused with the list. Examples:
 `demos/PickAndPlace/src/PickPlacePlanning.cpp`, Painter `registerPlanning`.
 Metrics `planner.plans|replans|steps|done`. Details: doc/concepts/05-pddl-planner.md.
 `method: pabt` (PA-BT): no search, a reactive tree grows from the goal with
-the same observers and bindings (`Autonomy/Planning/Backchaining.hpp`); reads
+the same observers and bindings (`src/RobotIK/Autonomy/Planning/Backchaining.hpp`, private); reads
 only plain preconditions, reaches the goal conditions one after the other.
 
 Independent steps run together (`planner.parallel: true`, default): order

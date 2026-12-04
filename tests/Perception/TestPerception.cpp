@@ -7,10 +7,10 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Autonomy/Perception/Detector.hpp"
+#include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
 #include "RobotIK/Autonomy/Perception/Localization.hpp"
 #include "RobotIK/Autonomy/Perception/PersonTracker.hpp"
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
@@ -52,7 +52,7 @@ public:
 };
 
 /// Reports one object at a fixed pixel.
-class FixedDetector final: public robotik::Detector
+class FixedDetector final: public robotik::CameraDetector
 {
 public:
 
@@ -172,7 +172,7 @@ TEST(Camera, SamplesAtItsFrequencyFromItsSource)
 }
 
 // -----------------------------------------------------------------------------
-TEST(WorldModel, MonocularDetectionLandsOnTheTopPlane)
+TEST(Beliefs, MonocularDetectionLandsOnTheTopPlane)
 {
     robotik::CameraFrame frame;
     frame.pose = downward();
@@ -188,7 +188,7 @@ TEST(WorldModel, MonocularDetectionLandsOnTheTopPlane)
     robotik::PerceptionPipeline pipeline;
     pipeline.add<FixedDetector>(std::array<float, 2>{
         static_cast<float>((*pixel)[0]), static_cast<float>((*pixel)[1]) });
-    robotik::WorldModel beliefs;
+    robotik::Beliefs beliefs;
     beliefs.add("cube", { 0.25, 0.15, 0.02 }, { 0.04, 0.04, 0.04 });
     EXPECT_FALSE(observed(*beliefs.find("cube")));
 
@@ -203,9 +203,9 @@ TEST(WorldModel, MonocularDetectionLandsOnTheTopPlane)
 }
 
 // -----------------------------------------------------------------------------
-TEST(WorldModel, GateRejectsOutliers)
+TEST(Beliefs, GateRejectsOutliers)
 {
-    robotik::WorldModel beliefs;
+    robotik::Beliefs beliefs;
     beliefs.setGate(robotik::Length(0.1));
     beliefs.add("cube", { 0.4, 0.2, 0.02 }, { 0.04, 0.04, 0.04 });
     EXPECT_TRUE(beliefs.observe(
@@ -219,9 +219,9 @@ TEST(WorldModel, GateRejectsOutliers)
 }
 
 // ----------------------------------------------------------------------------
-TEST(WorldModel, APersonHasASmoothedVelocity)
+TEST(Beliefs, APersonHasASmoothedVelocity)
 {
-    robotik::WorldModel beliefs;
+    robotik::Beliefs beliefs;
     EXPECT_EQ(beliefs.findPerson("visitor"), nullptr);
     // Walks toward the origin at 1 m/s along -x, seen every 0.1 s.
     for (int i = 0; i <= 10; ++i)
@@ -276,7 +276,7 @@ peopleAt(double p_time,
 TEST(PersonTracker, KeepsTheIdOfAPersonHiddenForAFewFrames)
 {
     robotik::PersonTracker tracker;
-    robotik::WorldModel beliefs;
+    robotik::Beliefs beliefs;
     double const dt = 1.0 / 30.0;
     for (int i = 0; i < 40; ++i)
     {

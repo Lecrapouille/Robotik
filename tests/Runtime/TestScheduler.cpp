@@ -9,10 +9,10 @@
 
 #include <limits>
 
-#include "RobotIK/Autonomy/Perception/BeliefQueries.hpp"
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
-#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/BeliefQueries.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
@@ -156,7 +156,7 @@ protected:
 
     compages::world::World world;
     robotik::RobotRuntime robot;
-    robotik::WorldModel beliefs;
+    robotik::Beliefs beliefs;
     robotik::RobotContext context;
     robotik::SkillScheduler skills;
 };
@@ -748,7 +748,7 @@ protected:
 
     compages::world::World world;
     robotik::RobotRuntime robot;
-    robotik::WorldModel beliefs;
+    robotik::Beliefs beliefs;
     robotik::RobotContext context;
     robotik::SkillScheduler skills;
 };

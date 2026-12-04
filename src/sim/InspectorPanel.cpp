@@ -710,7 +710,7 @@ static bool inWorld(App& p_app, std::string const& p_name)
 static void objectView(App& p_app, std::string const& p_name)
 {
     robotik::Mission const& mission = p_app.simulation->mission();
-    robotik::WorldObject const* belief = mission.worldModel().find(p_name);
+    robotik::WorldObject const* belief = mission.getBeliefs().find(p_name);
     bool const real = inWorld(p_app, p_name);
 
     ImVec4 source_color = GREY;
@@ -892,7 +892,7 @@ static void overview(App& p_app)
         ImGui::TextDisabled("none");
     }
     std::span<robotik::WorldObject const> const objects =
-        mission.worldModel().objects();
+        mission.getBeliefs().objects();
     if (!objects.empty())
     {
         factName("Objects");

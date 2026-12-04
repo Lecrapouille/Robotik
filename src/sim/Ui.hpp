@@ -14,7 +14,7 @@
 #include "App.hpp"
 #include "Colors.hpp"
 
-#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 
 #include <imgui.h>
@@ -291,7 +291,7 @@ void beliefsView(App& p_app);
 
 // --- Autonomy workspace (AutonomyPanels.cpp) --------------------------------
 
-void worldModelPanel(App& p_app);
+void beliefsPanel(App& p_app);
 void perceptionPanel(App& p_app);
 
 // --- Plugin UI (PluginUi.cpp) -----------------------------------------------

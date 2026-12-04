@@ -69,7 +69,7 @@ TEST(TruthPose, ATruthBeliefIsTheBodyOfThisStep)
     }
     double const truth = mission.cell().requirePose("cube").position.z;
     ASSERT_LT(truth, 1.0 - 0.01) << "the cube falls in rigid physics";
-    robotik::WorldObject const* belief = mission.worldModel().find("cube");
+    robotik::WorldObject const* belief = mission.getBeliefs().find("cube");
     ASSERT_NE(belief, nullptr);
     EXPECT_NEAR(belief->position.z, truth, 1e-6)
         << "the belief stamped now must hold the pose of now";

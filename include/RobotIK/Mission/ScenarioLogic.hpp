@@ -26,8 +26,8 @@
 
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
-#include "RobotIK/Autonomy/Status.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Common/Status.hpp"
 
 #include "RobotIK/Common/Math.hpp"
 

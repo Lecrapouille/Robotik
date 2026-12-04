@@ -38,7 +38,7 @@ namespace robotik
 /// @code
 /// domain.observe("on_table", [](robotik::CellContext const& p_context,
 /// robotik::Args p_args) {
-///     auto const* o = p_context.world_model.find(p_args[0]);
+///     auto const* o = p_context.beliefs.find(p_args[0]);
 ///     if (o == nullptr || !o->observed())
 ///         return robotik::Truth::Unknown;
 ///     return robotik::truth(o->position.z < 0.05);

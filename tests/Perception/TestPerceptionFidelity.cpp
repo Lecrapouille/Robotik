@@ -73,10 +73,10 @@ TEST(PerceptionFidelity, EachObjectSaysWhereItsBeliefComesFrom)
     EXPECT_EQ(robotik::perceptionOf(simulation.mission(), "red_cube"), robotik::PerceptionFidelity::Truth);
     EXPECT_EQ(robotik::perceptionOf(simulation.mission(), "box"), robotik::PerceptionFidelity::Sensed);
     simulation.step(robotik::Seconds(0.01));
-    robotik::WorldObject const* cube = simulation.mission().worldModel().find("red_cube");
+    robotik::WorldObject const* cube = simulation.mission().getBeliefs().find("red_cube");
     ASSERT_NE(cube, nullptr);
     EXPECT_EQ(cube->source, robotik::BeliefSource::Truth);
-    EXPECT_EQ(simulation.mission().worldModel().find("box")->source, robotik::BeliefSource::Prior);
+    EXPECT_EQ(simulation.mission().getBeliefs().find("box")->source, robotik::BeliefSource::Prior);
 
     // The report says it: a mocked perception is never hidden.
     runFor(simulation, 1.0);
@@ -102,7 +102,7 @@ TEST(PerceptionFidelity, NoisyTruthCanMissAnObject)
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    EXPECT_FALSE(observed(*simulation.mission().worldModel().find("red_cube")));
+    EXPECT_FALSE(observed(*simulation.mission().getBeliefs().find("red_cube")));
 }
 
 // ----------------------------------------------------------------------------

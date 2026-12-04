@@ -387,7 +387,7 @@ broad phase separately if large worlds make that loop dominant.
       indirectly and does not itself solve scattered storage.
 - [ ] Reuse a typed list of grippers instead of repeating `dynamic_cast` in
       both grasp models and penetration tracking. Rebuild it when devices change.
-- [ ] Keep `Mission`, `Skill`, `RobotBackend`, `Detector` and `PlanningEngine`
+- [ ] Keep `Mission`, `Skill`, `RobotBackend`, `CameraDetector` and `PlanningEngine`
       as extension points unless their own profiles justify a change. Calls
       once per robot/skill/frame differ from calls once per beam or object.
 - [ ] Keep scheduler state separate from skill descriptions, as it is today.
@@ -421,7 +421,7 @@ private include of the core; the tests add `../src`), so a plugin, an app or
 a host that includes a private header does not compile. Moved to
 `src/RobotIK/`: `Common/File.hpp`, `Common/SExpression.hpp`,
 `Robot/Components/Queries.hpp` (now a local function in `RigidGrasp.cpp`),
-`Autonomy/Perception/BeliefQueries.hpp`, `Cell/Grasp/GraspModel.hpp`
+`Autonomy/BeliefQueries.hpp`, `Cell/Grasp/GraspModel.hpp`
 (`RoboticCell` keeps `GraspModel` and `HeldObjects` behind forward
 declarations, `held()` out of line) and `Package/Plugin/PluginManager.hpp`
 (`PluginSession` holds it by `unique_ptr`). The tables below keep the
@@ -467,7 +467,7 @@ header. Hiding the struct now would break the resolver's useful inspection API.
 
 Keep the following extension APIs public, outside the default umbrella where
 possible: `PluginABI.h`, `PluginAPI.hpp`, `RobotBackend.hpp`, `SceneView.hpp`,
-`Sensor.hpp`, concrete sensor headers, `Detector.hpp`, `PlanningEngine.hpp`,
+`Sensor.hpp`, concrete sensor headers, `CameraDetector.hpp`, `PlanningEngine.hpp`,
 `PlanningDomain.hpp`, `Pddl.hpp`, `Skill.hpp`, `SkillNodes.hpp`, and RL headers.
 The project promises custom drivers, sensors, planners and plugins. Making
 these interfaces private would remove that capability.
@@ -658,7 +658,7 @@ nor reach an entity.
       thing. Rename what task 19 keeps public; what it makes private can
       wait.
 - [x] 21.5 `Task/Scheduler.hpp` holds `SkillScheduler`: now
-      `Autonomy/SkillScheduler.hpp` (task 23).
+      `Autonomy/Skills/SkillScheduler.hpp` (task 23).
 - [ ] 21.6 Simulator `UiState` mixes three lifetimes: the application
       (preferences, layout), the loaded package (open files, caches,
       experiment) and the episode (manual faults, run history). Split it in
@@ -672,7 +672,7 @@ nor reach an entity.
       (decision path, one step, time), `02-robot.md` (model, state,
       backend, JointSet, fast data), `03-robot-runtime.md` (new: `Robot`,
       `RobotModel`, `RobotRuntime`, who sees what), `04-resources.md`,
-      `05-truth-and-belief.md` (sensors, WorldModel, who owns which state),
+      `05-truth-and-belief.md` (sensors, Beliefs, who owns which state),
       `06-hosts-and-layout.md`. Update the links (AGENTS.md, skills,
       concepts README) and the rules of AGENTS.md; `make check-links`.
 
