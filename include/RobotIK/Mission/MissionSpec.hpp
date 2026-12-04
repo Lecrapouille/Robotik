@@ -199,6 +199,9 @@ struct MissionSpec
     /// What the microphones give of a sentence: the words, or the words
     /// and their meaning.
     HearingFidelity hearing = HearingFidelity::Text;
+    /// The hour at the start of each run of the simulated clock, as the
+    /// time since midnight (@c clock: @c { time_of_day: "09:40" }).
+    Seconds start_of_day{ 0.0 };
     /// What the actors of the world do (see StorySpec.hpp).
     StorySpec story;
     /// Values the scenario logic reads (gains, model choices...).

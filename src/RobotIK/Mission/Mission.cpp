@@ -192,6 +192,7 @@ Mission::Mission(compages::world::World& p_world,
     {
         robot->setLocalization(m_spec.localization);
     }
+    m_cell.setStartOfDay(m_spec.start_of_day);
     m_queries = missionQueries();
     m_team = m_cell.robots();
     m_cell_context.team = m_team;
@@ -968,11 +969,18 @@ void Mission::addSkills()
 // -----------------------------------------------------------------------------
 void Mission::setTime(Seconds p_time, Seconds p_dt)
 {
+    // The hour of the same instant as p_time (the clock may be ahead).
+    Seconds const hour =
+        Seconds(std::fmod(m_cell.getTimeOfDay().value() -
+                              (m_cell.time() - p_time).value() + Clock::DAY_S,
+                          Clock::DAY_S));
     m_cell_context.time = p_time;
+    m_cell_context.time_of_day = hour;
     m_cell_context.dt = p_dt;
     for (RobotContext& context : m_contexts)
     {
         context.time = p_time;
+        context.time_of_day = hour;
         context.dt = p_dt;
     }
 }
@@ -1144,6 +1152,7 @@ Metrics Mission::metrics() const
 {
     Metrics metrics;
     metrics.set("time", m_cell.time().value());
+    metrics.set("time_of_day", m_cell.getTimeOfDay().value());
     metrics.set("controller.success", m_status == Status::SUCCESS ? 1.0 : 0.0);
     if (m_executor)
     {

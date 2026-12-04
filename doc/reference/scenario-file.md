@@ -44,6 +44,7 @@ scenario:
 | `physics` | What simulates the world, `backend`: `mujoco` (default) or `external` ([Another simulator](#-another-simulator)); physics fidelity: `abstract` (default) or `rigid`, per entity (see below) |
 | `localization` | Where the base pose of the skills comes from: `truth` (default) or `plugin` ([Localization](#-localization)) |
 | `hearing` | What a microphone gives of a sentence: `text` (default) or `meaning` ([Hearing](#-hearing)) |
+| `clock` | The hour at the start of the run: `time_of_day`, and `offset` in seconds ([Time of day](#-time-of-day)) |
 | `timeout` | Maximum simulated time, in seconds |
 | `stop_when` | A condition that ends the run as soon as it is true |
 | `story` | What the actors of the world do: places, variables, events ([The story of a scenario](story-file.md)) |
@@ -203,6 +204,19 @@ hearing: { fidelity: meaning }    # text (default) | meaning
 
 The report gives the level: `hearing` in `--report`, and `microphones: perfect transcript and meaning` in the perception of the console. The queries `(told who slot)` and `(asked who slot)` read the story, not the microphone: they work at both levels.
 
+## 🕰 Time of day
+
+A reception robot compares the hour with the time of a meeting. The clock of a run gives the hour, as the time since midnight: `RobotContext::time_of_day` for a skill, the metric `time_of_day` for a condition. A simulated run starts at midnight, or at the hour that `clock:` gives:
+
+```yaml
+clock: { time_of_day: "09:40" }                          # HH:MM or HH:MM:SS
+clock: { time_of_day: "10:00", offset: "${input.arrival}" }   # 10:00 plus an input, in seconds
+```
+
+`offset` moves the hour by an [input](#-inputs): a family of runs then starts at several hours without one file each. The hour goes back to 00:00 at midnight. A skill compares the hour with an hour of a file through `parseTimeOfDay("10:00")` (`Hal/Clock.hpp`), never with `std::chrono`. On a real robot, a `SteadyClock` gives the hour of the computer, and `clock:` changes nothing.
+
+Conditions have no arithmetic: write the hour in seconds, `(> time_of_day 36900)` for "after 10:15".
+
 ## 🏁 When does a run end?
 
 A run ends when:
@@ -327,6 +341,7 @@ A value is a number, a metric, or a query on the world:
 | Value | Measures |
 |-------|----------|
 | `time` | Simulated time (s) |
+| `time_of_day` | The hour of the clock, as the seconds since midnight: 36000 at 10:00 ([Time of day](#-time-of-day)) |
 | `controller.success` | 1 if the controller succeeded |
 | `(input x)`, `(input x value)` | The value of an input of the scenario ([Inputs](#-inputs)) |
 | plugin metrics | Any name published by the plugin: `hello.ticks`, `laps`, `cross_track.max`… |

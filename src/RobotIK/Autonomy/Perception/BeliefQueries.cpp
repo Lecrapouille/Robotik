@@ -52,6 +52,7 @@ ConditionVocabulary beliefVocabulary(CellContext const& p_context,
     CellContext const* const context = &p_context;
     ConditionVocabulary vocabulary;
     vocabulary.metrics.emplace_back("time");
+    vocabulary.metrics.emplace_back("time_of_day");
     vocabulary.queries.push_back(
         { "seen",
           1U,
@@ -156,6 +157,7 @@ Metrics beliefMetrics(CellContext const& p_context)
 {
     Metrics metrics;
     metrics.set("time", p_context.time.value());
+    metrics.set("time_of_day", p_context.time_of_day.value());
     return metrics;
 }
 

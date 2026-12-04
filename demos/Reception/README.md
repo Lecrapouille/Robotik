@@ -20,7 +20,7 @@ make robotik_reception
 
 The scenario parameters contain the local agenda under `reception.appointments`.
 Each appointment has an `id`, a `visitor`, a `host`, a `time` and a `room`.
-The time is a label such as `"10:00"`; it does not use the simulation clock.
+The time is an hour such as `"10:00"`; the check-in compares it with the hour of the clock of the mission.
 
 The visitor's sentences tell their meaning beside their words: the slots `name`, `host` and `time` (`tells:` of a `say`).
 The scenarios use `hearing: { fidelity: meaning }`, so the microphone gives these slots to the robot: a mock of the understanding, written in the report.
@@ -43,7 +43,9 @@ The `welcome` scenario checks one arrival and the order of the queue.
 
 ## 🎲 One check-in, many runs
 
-What the visitor says changes from one run to the next. The [check_in scenario](scenarios/check_in.scenario.yaml) writes the visitor once and declares four inputs: what she says first (`all`, `name`, `nothing`), whom she comes to see (`Martin`, in the agenda, or `Durand`, not in it), whether she answers the questions, and what the microphone gives (`meaning` or `text`). The assertions say what must happen in each case, with `when:`.
+What the visitor says changes from one run to the next. The [check_in scenario](scenarios/check_in.scenario.yaml) writes the visitor once and declares five inputs: when she comes (`arrival`, from 20 min early to 30 min late), what she says first (`all`, `name`, `nothing`), whom she comes to see (`Martin`, in the agenda, or `Durand`, not in it), whether she answers the questions, and what the microphone gives (`meaning` or `text`). The assertions say what must happen in each case, with `when:`.
+
+The run starts at the hour she comes: `clock: { time_of_day: "10:00", offset: "${input.arrival}" }`. `CheckIn` compares the hour of the clock (`RobotContext::time_of_day`) with the time of the meeting. A visitor more than 15 min late (`reception.late_after`, in seconds) hears `too_late` and is not registered; a visitor more than 5 min early is registered and hears that the host expects her later.
 
 The visitor is written in [scenarios/visitor.story.yaml](scenarios/visitor.story.yaml): `introduce_all`, `introduce_name`, `introduce_nothing`, and `answer`. Her words come from what the actor knows (`story.actors.woman.knows`: name, host, time, and the sentences that say them). One event per slot answers the question of the robot (`for_each: { slot: [name, host, time] }`).
 
@@ -54,7 +56,7 @@ Run the first value of each input, or other values:
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/check_in.scenario.yaml --input says_first=nothing --input host=Durand --trace
 ```
 
-The [reception experiment](experiments/reception.experiment.yaml) plays the family: 7 pairwise runs of the 20 combinations, 3 runs for the case where the agenda has no match, and the 3 escorts. Its report gives the coverage of each input value, and the assertions that no run judged:
+The [reception experiment](experiments/reception.experiment.yaml) plays the family: 18 pairwise runs of the 120 combinations, 3 runs where the agenda has no match, the 6 arrivals of a visitor the robot understands, and the 3 escorts, in about 20 s. Its report gives the coverage of each input value, and the assertions that no run judged:
 
 ```bash
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Reception/experiments/reception.experiment.yaml

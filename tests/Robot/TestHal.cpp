@@ -108,12 +108,42 @@ public:
         return m_now;
     }
     // -----------------------------------------------------------------------------
+    [[nodiscard]] robotik::Seconds getTimeOfDay() const override
+    {
+        return robotik::Seconds(36000.0) + m_now;
+    }
+    // -----------------------------------------------------------------------------
     void reset() override
     {
         m_now = robotik::Seconds{};
     }
     robotik::Seconds m_now{};
 };
+
+// ----------------------------------------------------------------------------
+TEST(Clock, GivesTheHourOfTheDay)
+{
+    EXPECT_DOUBLE_EQ(robotik::parseTimeOfDay("09:40").take().value(), 34800.0);
+    EXPECT_DOUBLE_EQ(robotik::parseTimeOfDay("23:59:30").take().value(),
+                     86370.0);
+    for (char const* const wrong :
+         { "9:40", "24:00", "09:60", "09:40:", "ten" })
+    {
+        EXPECT_FALSE(robotik::parseTimeOfDay(wrong)) << wrong;
+    }
+    EXPECT_EQ(robotik::formatTimeOfDay(robotik::Seconds(34800.0)), "09:40");
+    EXPECT_EQ(robotik::formatTimeOfDay(robotik::Seconds(34830.0)), "09:40:30");
+    robotik::SimulatedClock clock;
+    clock.setStartOfDay(robotik::Seconds(86340.0)); // 23:59
+    clock.advance(robotik::Seconds(90.0));
+    EXPECT_EQ(robotik::formatTimeOfDay(clock.getTimeOfDay()), "00:00:30")
+        << "midnight starts the day again";
+    clock.reset();
+    EXPECT_EQ(robotik::formatTimeOfDay(clock.getTimeOfDay()), "23:59");
+    robotik::SteadyClock wall;
+    EXPECT_GE(wall.getTimeOfDay().value(), 0.0);
+    EXPECT_LT(wall.getTimeOfDay().value(), robotik::Clock::DAY_S);
+}
 
 // ----------------------------------------------------------------------------
 TEST(Clock, TheCellReadsOneClockForTheMission)

@@ -7,6 +7,8 @@
 
 #include "VisitorRegister.hpp"
 
+#include "RobotIK/Hal/Clock.hpp"
+
 #include <algorithm>
 #include <set>
 
@@ -35,7 +37,11 @@ VisitorRegister::configure(robotik::ConfigNode const& p_node)
     {
         return robotik::failure("reception: expected an agenda map");
     }
-    ROBOTIK_TRY(p_node.checkKeys({ "appointments" }, "reception"));
+    ROBOTIK_TRY(
+        p_node.checkKeys({ "appointments", "late_after" }, "reception"));
+    robotik::Seconds late_after{ 0.0 };
+    ROBOTIK_TRY_ASSIGN(late_after,
+                       p_node.quantity("late_after", robotik::Seconds(900.0)));
     // ConfigNode represents an empty YAML sequence as a null node.
     auto const& appointments_node = p_node.at("appointments");
     if (!appointments_node.isNull() && !appointments_node.isSequence())
@@ -53,6 +59,13 @@ VisitorRegister::configure(robotik::ConfigNode const& p_node)
         ROBOTIK_TRY_ASSIGN(appointment.visitor, readText(node, "visitor"));
         ROBOTIK_TRY_ASSIGN(appointment.host, readText(node, "host"));
         ROBOTIK_TRY_ASSIGN(appointment.time, readText(node, "time"));
+        if (robotik::Result<robotik::Seconds> const hour =
+                robotik::parseTimeOfDay(appointment.time);
+            !hour)
+        {
+            return robotik::failure("reception appointment '" + appointment.id +
+                                    "': " + hour.error());
+        }
         ROBOTIK_TRY_ASSIGN(appointment.room, readText(node, "room"));
         if (!ids.insert(appointment.id).second)
         {
@@ -62,13 +75,15 @@ VisitorRegister::configure(robotik::ConfigNode const& p_node)
         appointments.push_back(std::move(appointment));
     }
     m_appointments = std::move(appointments);
+    m_late_after = late_after;
     reset();
     return robotik::success();
 }
 
 // -----------------------------------------------------------------------------
 VisitorRegister::Reply VisitorRegister::checkIn(Request const& p_request,
-                                                robotik::Seconds p_now)
+                                                robotik::Seconds p_now,
+                                                robotik::Seconds p_hour)
 {
     Appointment const* match = nullptr;
     for (Appointment const& appointment : m_appointments)
@@ -89,9 +104,16 @@ VisitorRegister::Reply VisitorRegister::checkIn(Request const& p_request,
     {
         return { Outcome::NotFound, {} };
     }
+    robotik::Seconds const before =
+        robotik::parseTimeOfDay(match->time).value() - p_hour;
+    if (before < robotik::Seconds(0.0) - m_late_after)
+    {
+        return { Outcome::TooLate, *match, before };
+    }
     bool const inserted = m_arrivals.emplace(match->id, p_now).second;
     return { inserted ? Outcome::Registered : Outcome::AlreadyRegistered,
-             *match };
+             *match,
+             before };
 }
 
 // -----------------------------------------------------------------------------

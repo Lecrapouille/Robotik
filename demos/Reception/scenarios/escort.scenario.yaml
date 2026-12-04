@@ -8,6 +8,7 @@ scenario:
   controller: { behavior_tree: scenarios/escort.bt.yaml }
   seed: 1
   perception: { blind: truth }
+  clock: { time_of_day: "09:55" }       # the meeting is at ten
   hearing: { fidelity: meaning }        # the robot gets what the words tell
   inputs:
     trouble: { one_of: [none, pause, lost] }
