@@ -25,8 +25,8 @@
 /// Words: a metric is a number the run publishes (@c time, @c laps); a
 /// query asks the world with arguments (@c (inside red_cube box)); the
 /// comparisons are @c < @c <= @c > @c >= @c = @c == @c != ; @c and, @c or,
-/// @c not combine conditions. A number or a value used as a condition holds
-/// when it is not 0.
+/// @c not and @c implies combine conditions. A number or a value used as
+/// a condition holds when it is not 0.
 ///
 /// @par Contract
 /// - Promises: @ref compileCondition resolves every name once: an unknown
@@ -147,6 +147,7 @@ struct ConditionNode
         Not,          ///< One child.
         And,          ///< All children hold.
         Or,           ///< A child holds.
+        Implies,      ///< Two children: the second holds, or the first does not.
         Less,         ///< Two children.
         LessEqual,    ///< Two children.
         Greater,      ///< Two children.

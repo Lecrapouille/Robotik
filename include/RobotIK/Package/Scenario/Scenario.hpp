@@ -39,6 +39,8 @@
 ///     overrides: { red_cube: truth }       # per object
 ///   timeout: 30
 ///   stop_when: (inside red_cube box)       # optional
+///   inputs:                                # see ScenarioInput
+///     cube_x: { range: [0.3, 0.5], step: 0.1 }
 ///   parameters:                            # free, read by the scenario logic
 ///     approach_height: 0.10
 ///   assertions:
@@ -110,6 +112,55 @@ struct ScenarioSource
     ConfigNode world;
     /// Path of the world file.
     std::filesystem::path world_file;
+    /// Values chosen for the inputs of the scenario, by name, as text
+    /// (@c robotik-run @c --input, an experiment). An input not given here
+    /// takes its default.
+    std::map<std::string, std::string, std::less<>> inputs;
+};
+
+// ****************************************************************************
+/// One input of a scenario, as its file declares it: what may change from
+/// one run to the next, and its limits.
+///
+/// @code
+/// inputs:
+///   says_first: { one_of: [nothing, name, all] }      # default: the first
+///   arrival:    { range: [-1200, 2400], step: 600 }   # default: the min
+///   speed:      { uniform: [0.8, 1.2] }               # default: the middle
+///   noise:      { normal: { mean: 0, sigma: 0.01 } }  # default: the mean
+///   host_here:  { one_of: [true, false], default: false }
+/// @endcode
+///
+/// The value of a run replaces @c ${input.name} in the scenario and world
+/// files before they are read; the conditions read it with @c (input x).
+// ****************************************************************************
+struct ScenarioInput
+{
+    /// How the values are given.
+    enum class Kind : std::uint8_t
+    {
+        OneOf,   ///< A list of values (texts, numbers, booleans).
+        Range,   ///< From min to max, every step (any value when step is 0).
+        Uniform, ///< Any number from min to max.
+        Normal   ///< Any number, around a mean.
+    };
+
+    /// Name, read by @c ${input.name} and @c (input name).
+    std::string name;
+    /// How the values are given.
+    Kind kind = Kind::OneOf;
+    /// The values of a @ref Kind::OneOf, as written.
+    std::vector<std::string> choices;
+    /// Bounds of a @ref Kind::Range or @ref Kind::Uniform.
+    double min = 0.0;
+    double max = 0.0;
+    /// Step of a @ref Kind::Range; 0 for any value.
+    double step = 0.0;
+    /// Mean and standard deviation of a @ref Kind::Normal.
+    double mean = 0.0;
+    double sigma = 0.0;
+    /// The value when the run does not choose one.
+    std::string fallback;
 };
 
 // ****************************************************************************
@@ -148,6 +199,11 @@ struct Scenario
     std::string stop_when;
     /// What is checked during and at the end of the run.
     std::vector<AssertionSpec> assertions;
+    /// What may change from one run to the next; the values of this run
+    /// are in @c mission.inputs.
+    std::vector<ScenarioInput> inputs;
+    /// Conditions on the inputs that every run must meet (checked at load).
+    std::vector<std::string> constraints;
 };
 
 // ----------------------------------------------------------------------------

@@ -829,6 +829,7 @@ std::vector<ConditionQuery> Mission::missionQueries() const
               }
               return norm(robotik::beliefFrame(*this) * belief->position - truth.position);
           } });
+    queries.push_back(inputQuery(m_spec.inputs));
     std::vector<ConditionQuery> const story_queries = storyQueries(
         m_spec.story,
         m_cell.getDesc(),

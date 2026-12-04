@@ -555,78 +555,31 @@ static Result<StoryAction> actionOf(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Copy @p_node and replace each @c ${name} with its argument. If a value
-/// contains only @c ${name}, the argument can be any node, including a list. A
-/// replacement inside longer text must be a single value.
+/// Copy @p_node and replace each @c ${name} with its argument (see
+/// @ref substitute). The inputs of the scenario (@c ${input.x}) are already
+/// replaced when the story is read.
 static Result<ConfigNode>
 substituted(std::string const& p_where,
             ConfigNode const& p_node,
             std::map<std::string, ConfigNode, std::less<>> const& p_args)
 {
-    if (p_node.isMap())
+    Result<ConfigNode> copy = substitute(
+        p_node,
+        [&p_args](std::string_view p_name) -> Result<std::optional<ConfigNode>>
+        {
+            auto const found = p_args.find(p_name);
+            if (found == p_args.end())
+            {
+                return failure("'${" + std::string(p_name) +
+                               "}' is no parameter of the behavior");
+            }
+            return std::optional<ConfigNode>(found->second);
+        });
+    if (!copy)
     {
-        ConfigNode copy;
-        for (auto const& [key, value] : p_node.entries())
-        {
-            ConfigNode inner;
-            ROBOTIK_TRY_ASSIGN(inner, substituted(p_where, value, p_args));
-            copy.put(key, std::move(inner));
-        }
-        return copy;
+        return fail(p_where, copy.error());
     }
-    if (p_node.isSequence())
-    {
-        ConfigNode copy;
-        for (ConfigNode const& item : p_node.items())
-        {
-            ConfigNode inner;
-            ROBOTIK_TRY_ASSIGN(inner, substituted(p_where, item, p_args));
-            copy.push(std::move(inner));
-        }
-        return copy;
-    }
-    std::string const& text = p_node.scalar();
-    if (!p_node.isScalar() || text.find("${") == std::string::npos)
-    {
-        return p_node;
-    }
-    std::string result;
-    std::size_t at = 0U;
-    while (at < text.size())
-    {
-        std::size_t const open = text.find("${", at);
-        if (open == std::string::npos)
-        {
-            result += text.substr(at);
-            break;
-        }
-        std::size_t const close = text.find('}', open);
-        if (close == std::string::npos)
-        {
-            return fail(p_where, "'${' without '}' in '" + text + "'");
-        }
-        std::string const name = text.substr(open + 2U, close - open - 2U);
-        auto const found = p_args.find(name);
-        if (found == p_args.end())
-        {
-            return fail(p_where,
-                        "'${" + name + "}' is no parameter of the behavior");
-        }
-        if (open == 0U && close + 1U == text.size())
-        {
-            return found->second; // the whole argument, of any shape
-        }
-        if (!found->second.isScalar())
-        {
-            return fail(p_where,
-                        "'${" + name +
-                            "}' is inside a text: its argument must be a text "
-                            "or a number");
-        }
-        result += text.substr(at, open - at) + found->second.scalar();
-        at = close + 1U;
-    }
-    return ConfigNode(result);
+    return copy;
 }
 
 // -----------------------------------------------------------------------------

@@ -37,6 +37,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <initializer_list>
 #include <optional>
 #include <string>
@@ -341,5 +342,32 @@ private:
     /// Entries of a map, in file order.
     std::vector<std::pair<std::string, ConfigNode>> m_entries;
 };
+
+// ----------------------------------------------------------------------------
+/// Copy of a tree where each @c ${name} is replaced by a value.
+///
+/// A file names a value written elsewhere: an argument of a story
+/// behavior (@c ${id}), an input of the scenario (@c ${input.arrival}).
+/// When a text is only @c ${name}, the value replaces it whole, of any
+/// shape (a list, a map); inside a longer text, the value must be one
+/// text or number.
+///
+/// @code
+/// auto const tree = robotik::ConfigNode::parse("start: (> time ${input.t})").take();
+/// auto const done = robotik::substitute(tree,
+///     [](std::string_view p_name) -> robotik::Result<std::optional<robotik::ConfigNode>>
+///     { return std::optional(robotik::ConfigNode("5")); });
+/// // done.value().text("start") == "(> time 5)"
+/// @endcode
+/// @param p_node The tree, not changed.
+/// @param p_lookup Gives the value of a name; an empty optional leaves the
+///   @c ${name} as it is (a name for another reader); a failure stops.
+/// @return The copy, or the failure of @p_lookup, or a text with @c ${
+///   and no @c }, or a value that is no text inside a longer text.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<ConfigNode> substitute(
+    ConfigNode const& p_node,
+    std::function<Result<std::optional<ConfigNode>>(std::string_view)> const&
+        p_lookup);
 
 } // namespace robotik

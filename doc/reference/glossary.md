@@ -129,6 +129,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Cycle time**: the time between two parts at the end of a line that runs at full speed. Its slowest machine, its bottleneck, sets it. See [Cells and factories](../concepts/10-cells-and-factories.md#-the-cycle-time-a-flowshop-in-max-plus-algebra).
 - **Factory**: several cells, each a scenario with its own physics, joined by buffers and run on one clock (`x.factory.yaml`, run by `robotik-run`).
 - **Flowshop**: a factory where every part visits the same machines in the same order. Its cycle time comes from max-plus algebra; TimedPetriNetEditor opens its table (`.flowshop`).
+- **Input**: what changes from one run of a scenario to the next (`arrival`, `host_here`), declared with its limits in `inputs:`. The run chooses its value; the files read it as `${input.x}`, the conditions as `(input x)` ([Inputs](scenario-file.md#-inputs)).
 - **Metric**: a named number a run publishes (`time`, `laps`).
 - **Outcome**: why a run ended: success, failure, timeout, stop condition.
 - **Place**: a named point of the floor in a story (`counter: [1.6, 0.0]`), a target of the moves.

@@ -443,4 +443,78 @@ void ConfigNode::put(std::string p_key, ConfigNode p_value)
     m_entries.emplace_back(std::move(p_key), std::move(p_value));
 }
 
+// -----------------------------------------------------------------------------
+Result<ConfigNode> substitute(
+    ConfigNode const& p_node,
+    std::function<Result<std::optional<ConfigNode>>(std::string_view)> const&
+        p_lookup)
+{
+    if (p_node.isMap())
+    {
+        ConfigNode copy;
+        for (auto const& [key, value] : p_node.entries())
+        {
+            ConfigNode inner;
+            ROBOTIK_TRY_ASSIGN(inner, substitute(value, p_lookup));
+            copy.put(key, std::move(inner));
+        }
+        return copy;
+    }
+    if (p_node.isSequence())
+    {
+        ConfigNode copy;
+        for (ConfigNode const& item : p_node.items())
+        {
+            ConfigNode inner;
+            ROBOTIK_TRY_ASSIGN(inner, substitute(item, p_lookup));
+            copy.push(std::move(inner));
+        }
+        return copy;
+    }
+    if (!p_node.isScalar() || p_node.scalar().find("${") == std::string::npos)
+    {
+        return p_node;
+    }
+    std::string const& text = p_node.scalar();
+    std::string result;
+    std::size_t at = 0U;
+    while (at < text.size())
+    {
+        std::size_t const open = text.find("${", at);
+        if (open == std::string::npos)
+        {
+            result += text.substr(at);
+            break;
+        }
+        std::size_t const close = text.find('}', open);
+        if (close == std::string::npos)
+        {
+            return failure("'${' without '}' in '" + text + "'");
+        }
+        std::string const name = text.substr(open + 2U, close - open - 2U);
+        std::optional<ConfigNode> value;
+        ROBOTIK_TRY_ASSIGN(value, p_lookup(name));
+        if (!value)
+        {
+            // Not ours: kept for another reader.
+            result += text.substr(at, close + 1U - at);
+            at = close + 1U;
+            continue;
+        }
+        if (open == 0U && close + 1U == text.size())
+        {
+            return *value; // the whole value, of any shape
+        }
+        if (!value->isScalar())
+        {
+            return failure("'${" + name +
+                           "}' is inside a text: its value must be a text "
+                           "or a number");
+        }
+        result += text.substr(at, open - at) + value->scalar();
+        at = close + 1U;
+    }
+    return ConfigNode(result);
+}
+
 } // namespace robotik

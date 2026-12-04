@@ -46,6 +46,8 @@ scenario:
 | `timeout` | Maximum simulated time, in seconds |
 | `stop_when` | A condition that ends the run as soon as it is true |
 | `story` | What the actors of the world do: places, variables, events ([The story of a scenario](story-file.md)) |
+| `inputs` | What changes from one run to the next, with its limits ([Inputs](#-inputs)) |
+| `constraints` | Conditions that the values of the inputs must meet ([Inputs](#-inputs)) |
 | `assertions` | What is checked ([Assertions](#-assertions)) |
 
 **File names.** Every file named in a world, scenario or experiment file (`world`, `behavior_tree`, `trajectories`, `scenario`, a URDF path) is relative to the **package root**: the folder of `plugin.yaml`. It is the same in every file, whatever the folder of the file:
@@ -62,6 +64,55 @@ scenario:
 ```
 
 A name may not leave the package. `..` and symbolic links are allowed, but the real file (its canonical path) must be inside the package folder; an absolute path is refused. Otherwise the load fails with the reason. So a package is a closed folder: you can copy or install it as a whole. A model of an asset pack is named by its id (`robotik.tools.vacuum`), not by a path.
+
+## 🎛 Inputs
+
+One scenario often has variants: the visitor arrives early or late, the host is here or not, the cube is 10 cm to the left. An **input** names what changes from one run to the next, with its limits. The run chooses its value; without a choice, the input takes its default.
+
+```yaml
+scenario:
+  id: check_in
+  world: worlds/hall.world.yaml
+  timeout: "${input.limit}"
+  inputs:
+    says_first: { one_of: [nothing, name, all] }       # default: the first
+    arrival:    { range: [-1200, 2400], step: 600 }    # default: the min
+    host_here:  { one_of: [true, false], default: true }
+    speed:      { uniform: [0.8, 1.2] }                # default: the middle
+    noise:      { normal: { mean: 0, sigma: 0.01 } }   # default: the mean
+    limit:      { range: [10, 120], default: 60 }
+  constraints:
+    - (implies (input says_first nothing) (>= (input arrival) 0))
+  assertions:
+    - (implies (input host_here false) (said robot host_absent))
+```
+
+| Key of an input | Values | Default |
+|-----------------|--------|---------|
+| `one_of` | A list of texts, numbers or booleans | the first |
+| `range` + `step` | Numbers from min to max; with `step`, only min, min + step... | the min |
+| `uniform` | Any number from min to max | the middle |
+| `normal` | `{ mean, sigma }`: any number | the mean |
+| `default` | Replaces the default. It must be a value of the input | |
+
+The name of an input has letters, digits, `_` and `-`.
+
+Two places read the value of a run:
+
+- `${input.x}` in any text of the scenario file and of its world file. RobotIK replaces it before it reads the files, as an [override](experiment-file.md) does. Put quotes around a value that is only `${input.x}` in YAML. The imported story files (`x.story.yaml`) do not read inputs: give the value to a behavior as an argument (`args: { at: "${input.place}" }`).
+- `(input x)` in a condition is the number of `x` (`true` is 1, `false` is 0). `(input x value)` is 1 when `x` is `value`, else 0. An unknown input, a value that `one_of` does not list, and `(input x)` on a text are load errors.
+
+`constraints` are conditions on the inputs only. A run whose values break one is refused at load with exit code 1, and the message gives the values.
+
+The run chooses the values with `robotik-run --input name=value` (repeat it for each input). The run report writes the value of every input, so the run can be played again:
+
+```text
+[PASS] default                  seed=1      limit=20 mode=slow controller succeeded at 6 s  time=6
+```
+
+```text
+wave.scenario.yaml: input 'limit' = '0': outside [1, 60]
+```
 
 ## 🌐 Another simulator
 
@@ -216,6 +267,7 @@ A condition uses the notation of PDDL: the operator comes first, inside parenthe
 | `(and c1 c2 ...)` | every condition holds |
 | `(or c1 c2 ...)` | one condition holds |
 | `(not c)` | `c` does not hold |
+| `(implies a b)` | `b` holds, or `a` does not hold. When `a` does not hold, the report says `premise false` |
 
 A value is a number, a metric, or a query on the world:
 
@@ -223,6 +275,7 @@ A value is a number, a metric, or a query on the world:
 |-------|----------|
 | `time` | Simulated time (s) |
 | `controller.success` | 1 if the controller succeeded |
+| `(input x)`, `(input x value)` | The value of an input of the scenario ([Inputs](#-inputs)) |
 | plugin metrics | Any name published by the plugin: `hello.ticks`, `laps`, `cross_track.max`… |
 | `(pose_error e)` | How far `e` moved since the start of the episode (m) |
 | `(orientation_error e)` | How much `e` turned since the start (rad) |

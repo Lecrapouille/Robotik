@@ -80,6 +80,10 @@ RunRecord captureRun(Simulation const& p_simulation,
     record.case_id = std::move(p_case);
     record.scenario = p_simulation.scenario().mission.id;
     record.seed = p_simulation.seed().value;
+    for (auto const& [name, value] : p_simulation.scenario().mission.inputs)
+    {
+        record.inputs.emplace_back(name, value.text);
+    }
     record.outcome = toString(p_simulation.outcome());
     record.time = p_simulation.time();
     record.passed = p_simulation.passed();
@@ -150,6 +154,10 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
         p_out << (run.passed ? "[PASS] " : "[FAIL] ") << std::left
               << std::setw(24) << run.case_id << " seed=" << std::setw(6)
               << run.seed;
+        for (auto const& [name, value] : run.inputs)
+        {
+            p_out << ' ' << name << '=' << value;
+        }
         if (!run.error.empty())
         {
             p_out << " error: " << run.error << '\n';
@@ -215,6 +223,13 @@ void writeJson(RunReport const& p_report, std::ostream& p_out)
               << "      \"case\": " << quoted(run.case_id) << ",\n"
               << "      \"scenario\": " << quoted(run.scenario) << ",\n"
               << "      \"seed\": " << run.seed << ",\n"
+              << "      \"inputs\": {";
+        for (std::size_t k = 0; k < run.inputs.size(); ++k)
+        {
+            p_out << (k == 0U ? "" : ", ") << quoted(run.inputs[k].first)
+                  << ": " << quoted(run.inputs[k].second);
+        }
+        p_out << "},\n"
               << "      \"outcome\": " << quoted(run.outcome) << ",\n"
               << "      \"time\": " << number(run.time.value()) << ",\n"
               << "      \"passed\": " << (run.passed ? "true" : "false")

@@ -197,6 +197,7 @@ Options:
 | `--seed N` | Replaces the seed of the scenario (random layout, sensor noise, faults) |
 | `--report file.json` | Writes a full JSON report: outcome, metrics, assertions, and the plans of the PDDL planner |
 | `--trace` | Prints the history of the skills |
+| `--input name=value` | Gives a value to an input of the scenario ([Inputs](../reference/scenario-file.md#-inputs)); repeat it for each input |
 | `--real-time [factor]` | Runs at the speed of the wall clock (times the factor, 1 by default) instead of as fast as possible: for a demo to watch, or a robot in the loop |
 
 ```bash
