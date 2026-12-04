@@ -42,6 +42,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace robotik
@@ -200,6 +201,16 @@ public:
 
     // ------------------------------------------------------------------------
     /// Plays one step of every event and moves the actors.
+    ///
+    /// A step is one instant, so that the order of the events in the file
+    /// does not change the run. Every condition of the step (start,
+    /// stop_when, wait_until, follow until) and every query sees the story
+    /// as it was at the end of the previous step: the starts are decided
+    /// first, then the conflicts on an actor are settled (an event with
+    /// interrupt first, then the order of the file; one event takes an
+    /// actor per step), then the actions play. What an action changes (an
+    /// event done, a variable, a sentence, a pose, a stop of another event)
+    /// is seen at the next step.
     /// @param p_world The world: time, values of the conditions, poses of
     ///   the targets; what moves and shows the actors.
     /// @param p_dt Time of the step.
@@ -316,6 +327,16 @@ private:
         Track track;
     };
 
+    /// What the queries see of an event during a step.
+    struct EventView
+    {
+        EventPhase phase = EventPhase::Waiting;
+        std::uint32_t starts = 0U;
+        std::uint32_t completions = 0U;
+        std::uint32_t failures = 0U;
+        std::uint32_t cancellations = 0U;
+    };
+
     struct ActorState
     {
         std::string id;
@@ -331,6 +352,21 @@ private:
         double expression_weight = 0.0;
         Seconds expression_until{ -1.0 };
         bool face_set = false; ///< the view was told the expression
+        /// Where it goes this step; written to the world at the end of the
+        /// step, so that the other events read the poses of the instant.
+        std::optional<Vector3> moved;
+        bool taken = false; ///< an event took it in this step
+    };
+
+    /// What the queries see of an actor during a step.
+    struct ActorView
+    {
+        LinearVelocity speed{ 0.0 };
+        bool shown = true;
+        bool speaking = false;
+        Radians heading{ 0.0 };
+        std::string expression;
+        double expression_weight = 0.0;
     };
 
     /// How an event ends, for its counters.
@@ -360,6 +396,11 @@ private:
                                      ActorState const& p_actor) const;
     void
     place(StoryWorld& p_world, ActorState& p_actor, Vector3 const& p_at) const;
+    [[nodiscard]] std::size_t indexOf(EventState const& p_event) const;
+    [[nodiscard]] EventView viewOf(std::size_t p_event) const;
+    [[nodiscard]] ActorView viewOf(ActorState const& p_actor) const;
+    void freeze();
+    void take(EventState& p_event);
     void fire(EventState& p_event);
     void finish(EventState& p_event, Ending p_ending, std::string const& p_how);
     void advance(StoryWorld& p_world, EventState& p_event, Seconds p_dt);
@@ -411,6 +452,18 @@ private:
     Metrics m_metrics;
     /// Time of the world this step.
     Seconds m_now{ 0.0 };
+    /// True during step: the queries read the views below.
+    bool m_frozen = false;
+    /// The story at the end of the previous step, read by the queries.
+    std::vector<EventView> m_seen_events;
+    std::vector<ActorView> m_seen_actors;
+    std::map<std::string, double, std::less<>> m_seen_variables;
+    std::size_t m_seen_utterances = 0U;
+    /// Events to start in this step, in the order they take their actor.
+    std::vector<std::size_t> m_starting;
+    /// Events that a stop action of another event cancels at the end of
+    /// the step.
+    std::vector<std::pair<std::size_t, std::size_t>> m_stops;
 };
 
 } // namespace robotik

@@ -18,6 +18,7 @@
 
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 
@@ -434,6 +435,122 @@ TEST(Story, EventsChainRepeatAndCancel)
     robotik::Simulation& simulation = opened.simulation();
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 6.0);
+    EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+}
+
+// -----------------------------------------------------------------------------
+/// The log of a story played 4 s with these events, in this order, sorted:
+/// the lines of one step come in the order of the file.
+static std::vector<std::string>
+sortedLog(std::vector<std::string> const& p_events)
+{
+    std::string body = R"(
+  story:
+    variables: { visits: 0 }
+    events:
+)";
+    for (std::string const& event : p_events)
+    {
+        body += event;
+    }
+    robotik::Scenario const scenario = scenarioWith(body).take();
+    auto opened =
+        robotik::require(robotik::StandaloneSimulation::open(scenario));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    runFor(simulation, 4.0);
+    std::vector<std::string> log = simulation.mission().story()->log();
+    robotik::RoboticCell const& cell = simulation.cell();
+    for (char const* const actor : { "visitor", "child" })
+    {
+        robotik::Vector3 const at = cell.requirePose(actor).position;
+        log.push_back(std::string(actor) + " " + std::to_string(at.x) + " " +
+                      std::to_string(at.y));
+    }
+    std::ranges::sort(log);
+    return log;
+}
+
+// -----------------------------------------------------------------------------
+TEST(Story, TheOrderOfTheEventsDoesNotChangeTheRun)
+{
+    // Each event reads what another one changes: an end (after), a
+    // variable, a pose (follow), a stop.
+    std::vector<std::string> const events = {
+        "      - { id: first,"
+        " actions: [ { wait: 1 }, { add: { visits: 1 } } ] }\n",
+        "      - { id: second, after: first, actions: [ { wait: 0.5 } ] }\n",
+        "      - { id: counted, start: (> (story_var visits) 0),"
+        " actions: [ { wait: 0.2 } ] }\n",
+        "      - { id: walker, actor: visitor,"
+        " actions: [ { walk_to: [0.0, 5.0] } ] }\n",
+        "      - { id: follower, actor: child, actions: [ { follow:"
+        " { target: visitor, distance: 1.0, until: (> time 3) } } ] }\n",
+        "      - { id: stopper, start: (event_done second),"
+        " actions: [ { stop: walker } ] }\n",
+    };
+    std::vector<std::string> reversed(events.rbegin(), events.rend());
+    EXPECT_EQ(sortedLog(events), sortedLog(reversed));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Story, TwoStartsOnOneActorInOneStep)
+{
+    robotik::Scenario const scenario = scenarioWith(R"(
+  story:
+    events:
+      - id: polite
+        actor: visitor
+        start: (> time 1)
+        actions: [ { wait: 1 } ]
+      - id: urgent
+        actor: visitor
+        start: (> time 1)
+        interrupt: true
+        actions: [ { wait: 1 } ]
+  assertions:
+    # The interrupt takes the actor first; polite waits, it is not cancelled.
+    - { condition: (and (event_running urgent) (not (event_started polite))), at: 1.5 }
+    - { condition: (not (event_cancelled polite)), phase: always }
+    - { condition: (event_running polite), at: 2.5 }
+)")
+                                           .take();
+    auto opened =
+        robotik::require(robotik::StandaloneSimulation::open(scenario));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    runFor(simulation, 3.0);
+    EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Story, AnInterruptTakesItsActorAfterItsDelay)
+{
+    robotik::Scenario const scenario = scenarioWith(R"(
+  story:
+    events:
+      - id: walk
+        actor: visitor
+        actions: [ { walk_to: [0.0, 6.0] } ]
+      - id: pause
+        actor: visitor
+        start: (> time 1)
+        delay: 1
+        interrupt: true
+        actions: [ { wait: 0.5 } ]
+  assertions:
+    # During the delay, the visitor still walks.
+    - { condition: (and (event_running walk) (event_running pause)), at: 1.5 }
+    - { condition: (> (actor_speed visitor) 0), at: 1.5 }
+    - { condition: (and (event_cancelled walk) (= (actor_speed visitor) 0)), at: 2.2 }
+    - { condition: (event_done pause), at: 2.7 }
+)")
+                                           .take();
+    auto opened =
+        robotik::require(robotik::StandaloneSimulation::open(scenario));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    runFor(simulation, 3.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
 }
 

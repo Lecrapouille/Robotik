@@ -43,7 +43,7 @@ scenario:
 | `variables` | Story variables and their value at the start, `name: number`. Actions `set` and `add` change them; conditions read them with `(story_var name)` | none |
 | `behaviors` | Lists of actions written once, with parameters; an event plays one with `call` ([Behaviors](#-behaviors-written-once)) | none |
 | `imports` | `x.story.yaml` files of the package, read first: their places, variables and behaviors | none |
-| `events` | The list of events, in the order they are checked at each step | none |
+| `events` | The list of events. Their order in the file changes nothing, except which event takes an actor when two start in the same step ([One step, one instant](#-one-step-one-instant)) | none |
 
 ## 🎬 Events
 
@@ -57,7 +57,7 @@ An event is a list of actions that one actor plays when a condition becomes true
 | `after` | An event or a list of events that must be done (once at least) before it starts | none |
 | `delay` | Seconds between the start and the first action | `0` |
 | `repeat` | How many times it may run: a whole number (1, 2...), or `forever` | `1` |
-| `interrupt` | `true` cancels the event its actor plays, instead of waiting for it | `false` |
+| `interrupt` | `true` cancels the event its actor plays at the end of its `delay`, instead of waiting for it | `false` |
 | `stop_when` | A condition that cancels it while it runs | none |
 | `actions` | The actions, played one after the other ([actions](#-actions)) | required |
 
@@ -71,7 +71,7 @@ When the event ends and `repeat` allows another run, it waits for the next risin
 
 ### 👤 One event per actor
 
-An actor plays one event at a time. When a second event of the same actor starts, it waits until the first one ends (the phase is `pending`). With `interrupt: true`, the second event cancels the first one and starts at once. The first one counts as cancelled: `(event_cancelled e)` becomes true.
+An actor plays one event at a time. When a second event of the same actor starts, it waits until the first one ends (the phase is `pending`). With `interrupt: true`, the second event cancels the first one and starts at once. The first one counts as cancelled: `(event_cancelled e)` becomes true. When the second event has a `delay`, the first one goes on during the delay and is cancelled when the delay ends: "keep on following for 5 s, then stop" is `delay: 5` and `interrupt: true`.
 
 To make an actor do two things at once (walk and talk), put them in one event with [`parallel`](#-several-actions-at-once).
 
@@ -84,6 +84,18 @@ To make an actor do two things at once (walk and talk), put them in one event wi
 | Cancelled | `stop_when` became true, another event used `stop`, or an event with `interrupt` took the actor | `(event_cancelled e)` |
 
 A failed event does not stop the run. If a failure must fail the test, write an assertion: `{ condition: (not (event_failed man_queues)), phase: always }`.
+
+### 🕐 One step, one instant
+
+At each step, the story does three things in this order:
+
+1. It decides which events start. Every condition (`start`, `after`) reads the story as it was at the end of the previous step.
+2. It settles who takes an actor. When several events of one actor start in the same step, an event with `interrupt` comes first, then the order of the file. One event takes an actor per step; the others wait (`pending`).
+3. It plays the actions of the running events.
+
+What an action changes is seen at the next step by the conditions and the queries: an event done, a variable, a sentence, the pose of an actor, a `start` or a `stop` of another event. During a step, `wait_until`, `stop_when` and the `until` of `follow` read the story of the end of the previous step too. So two files that list the same events in another order give the same run. The test `Story.TheOrderOfTheEventsDoesNotChangeTheRun` checks it.
+
+An event reads what it did itself at once: a `walk_to` after a `teleport` starts from the new point, in the same step.
 
 ## 🏃 Actions
 
@@ -142,11 +154,11 @@ An `expression` needs a model with morph targets. The renderer does not read the
 | `hide` | `true` or `false` | The opposite of `show` |
 | `set` | `{ variable: number }` | Gives a value to a declared variable |
 | `add` | `{ variable: number }` | Adds a number (negative to subtract) to a declared variable |
-| `start` | an event or a list | Starts waiting events now, without their `start` condition and without `after`. Their actor must still be free |
-| `stop` | an event or a list | Cancels running or pending events, and disarms waiting ones |
+| `start` | an event or a list | Starts waiting events at the next step, without their `start` condition and without `after`. Their actor must still be free |
+| `stop` | an event or a list | Cancels running or pending events, and disarms waiting ones, at the end of the step: they play this step. An event that stops itself stops at once |
 | `choose` | a list of `{ weight, actions }` | Draws one branch from the seed, with a chance in proportion to its `weight` (default 1), and plays its actions |
 
-Every action of this table ends at once, and the next action starts in the same step.
+Every action of this table ends at once, and the next action of the event starts in the same step.
 
 ### 🔀 Several actions at once
 
