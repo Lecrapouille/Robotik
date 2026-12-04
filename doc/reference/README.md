@@ -11,7 +11,7 @@ Files:
 - [The experiment file](experiment-file.md): cases, overrides, seeds.
 - [The factory file](factory-file.md): cells joined by buffers, what a cell reads and publishes, the metrics of a factory.
 - [The story of a scenario](story-file.md): what the actors (people, vehicles) do: events, actions, the queries of the story.
-- [The story player](story-player.md): `robotik-story`, which plays a story for another simulator, and its JSON messages.
+- [Another simulator](external-simulator.md): a scenario played with another simulator that owns the physics and the time, and its JSON messages.
 - [Plugins](plugin.md): the plugin class, its lifecycle, `plugin.yaml`, where the hosts look for plugins, the rules of a good plugin.
 - [The PDDL planner: reference](pddl-planner.md): the `controller.planner` keys, the planner metrics, the C++ calls, debugging.
 

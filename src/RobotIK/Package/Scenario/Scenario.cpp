@@ -227,14 +227,56 @@ static Result<PhysicsFidelity> readFidelity(std::string const& p_text,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the fidelity and the per-entity overrides under physics.
+/// Reads the backend, the fidelity and the per-entity overrides under
+/// physics.
 static Result<void> readPhysics(Scenario& p_scenario, ConfigNode const& p_node)
 {
     if (!p_node.isMap())
     {
         return success();
     }
-    ROBOTIK_TRY(p_node.checkKeys({ "fidelity", "overrides" }, "physics"));
+    ROBOTIK_TRY(p_node.checkKeys(
+        { "backend", "metrics", "queries", "fidelity", "overrides" }, "physics"));
+    std::string const backend = p_node.text("backend", "mujoco");
+    if (backend == "mujoco")
+    {
+        p_scenario.cell.physics.backend = PhysicsSpec::Backend::Mujoco;
+    }
+    else if (backend == "external")
+    {
+        p_scenario.cell.physics.backend = PhysicsSpec::Backend::External;
+    }
+    else
+    {
+        return failure("physics.backend must be mujoco or external, not '" +
+                       backend + "'");
+    }
+    for (char const* key : { "metrics", "queries" })
+    {
+        if (!p_node.has(key))
+        {
+            continue;
+        }
+        if (p_scenario.cell.physics.backend != PhysicsSpec::Backend::External)
+        {
+            return failure(std::string("physics.") + key +
+                           ": only another simulator sends them (backend: "
+                           "external)");
+        }
+        std::vector<std::string>& names =
+            std::string_view(key) == "metrics"
+                ? p_scenario.cell.physics.external_metrics
+                : p_scenario.cell.physics.external_queries;
+        for (ConfigNode const& name : p_node.at(key).items())
+        {
+            if (!name.isScalar() || name.scalar().empty())
+            {
+                return failure(std::string("physics.") + key +
+                               " is a list of names");
+            }
+            names.push_back(name.scalar());
+        }
+    }
     ROBOTIK_TRY_ASSIGN(
         p_scenario.cell.physics.fidelity,
         readFidelity(p_node.text("fidelity", "abstract"), "physics.fidelity"));

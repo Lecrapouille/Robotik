@@ -39,7 +39,7 @@ scenario:
 
 | Key | Value | Default |
 |-----|-------|---------|
-| `places` | Named points of the floor, `name: [x, y]` or `[x, y, z]` (m, world frame), or `name: { of: entity, at: [x, y] }`: a point that follows an entity, in its frame (x forward, y left), turned by its heading only, such as a spot in front of a robot that moves. A target may name them | none |
+| `places` | Named points of the floor, `name: [x, y]` or `[x, y, z]` (m, world frame), or `name: { of: entity, at: [x, y] }`: a point that follows an entity, in its frame (x forward, y left), turned by its heading only, such as a spot in front of a robot that moves. Without `at`, the place is where the entity stands, such as a desk whose pose [another simulator](external-simulator.md) gives. A target may name them | none |
 | `variables` | Story variables and their value at the start, `name: number`. Actions `set` and `add` change them; conditions read them with `(story_var name)` | none |
 | `behaviors` | Lists of actions written once, with parameters; an event plays one with `call` ([Behaviors](#-behaviors-written-once)) | none |
 | `imports` | `x.story.yaml` files of the package, read first: their places, variables and behaviors | none |
@@ -331,7 +331,7 @@ The `Mission` plays the story of its scenario on its own world. Another program,
 
 The program compiles the conditions of the story with its own vocabulary (the `p_compile` argument of the `Story` constructor); `storyQueries` ([StoryQueries.hpp](../../include/RobotIK/Mission/Story/StoryQueries.hpp)) gives it the queries of this page. To tell the robot's sentences to the story, it calls `Story::addUtterance`.
 
-A program in another language, or built with another compiler, runs `robotik-story` and talks to it with JSON lines: [The story player](story-player.md).
+A program in another language, or built with another compiler, plays the whole scenario with RobotIK over a TCP port: [Another simulator](external-simulator.md).
 
 ## 🚧 Limits
 

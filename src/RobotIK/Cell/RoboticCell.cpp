@@ -543,10 +543,13 @@ void RoboticCell::buildRecord(Record& p_record, SceneView* p_view)
         return;
     }
     // MuJoCo names of a model body start with its id: two copies of a
-    // model can share the world.
+    // model can share the world. Another simulator names the whole model by
+    // the id of its entity.
     UrdfLinks const links = readLinks(spec.model);
     std::string const prefix = spec.id + "/";
-    p_record.body = prefix + links.root;
+    p_record.body = m_desc.physics.backend == PhysicsSpec::Backend::External
+                        ? spec.id
+                        : prefix + links.root;
     for (std::string const& link : links.names)
     {
         p_record.links.insert(prefix + link);
@@ -598,6 +601,16 @@ Pose RoboticCell::resolveNominal(EntityDesc const& p_spec) const
 void RoboticCell::connectBackend()
 {
     CellDesc const& world = m_desc;
+    if (world.physics.backend == PhysicsSpec::Backend::External)
+    {
+        m_external = std::make_shared<ExternalWorld>();
+        for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+        {
+            robot->connect(
+                ExternalWorld::member(m_external, robot->robot().getId()));
+        }
+        return;
+    }
     MujocoOptions options = m_physics_options;
     // Rigid props rest on the ground: they need a floor.
     bool const rigid = std::ranges::any_of(
@@ -1009,13 +1022,25 @@ void RoboticCell::reset(Seed p_seed)
     m_clock->reset();
     syncClock();
 
-    // Props and actors: where the world file puts them, shifted per seed.
+    // Props and actors: where another simulator puts them, else where the
+    // world file does, shifted per seed.
     Random random(p_seed.derive("world"));
+    auto const placedOutside = [this](Record& p_record)
+    {
+        std::optional<Pose> const sent =
+            m_external ? m_external->findPose(p_record.spec->id) : std::nullopt;
+        if (sent)
+        {
+            p_record.entity.position(toFloat(sent->position))
+                .rotation(toFloat(sent->rotation));
+        }
+        return sent.has_value();
+    };
     for (Record& record : m_records)
     {
         record.peak_contacts = 0;
         EntityDesc const& spec = *record.spec;
-        if (spec.type != EntityDesc::Type::Prop)
+        if (spec.type != EntityDesc::Type::Prop || placedOutside(record))
         {
             continue;
         }
@@ -1036,7 +1061,7 @@ void RoboticCell::reset(Seed p_seed)
     for (Record& record : m_records)
     {
         EntityDesc const& spec = *record.spec;
-        if (spec.type != EntityDesc::Type::Actor)
+        if (spec.type != EntityDesc::Type::Actor || placedOutside(record))
         {
             continue;
         }

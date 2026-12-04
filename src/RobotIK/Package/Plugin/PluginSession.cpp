@@ -166,6 +166,18 @@ PluginPrepare PluginSession::prepare(std::filesystem::path const& p_scenario)
     {
         unload();
     }
+    if (copy.library.empty())
+    {
+        // A package of scenarios only: no library, no scenario logic.
+        unload();
+        m_host.setScenarioPath(chosen.file.string());
+        m_package_id = copy.id;
+        m_scenario_id = chosen.id;
+        m_scenario_name = chosen.name;
+        m_graphics = copy.graphics;
+        m_owns_clock = false;
+        return PluginPrepare::Ready;
+    }
     if (!m_manager->loaded())
     {
         // A plugin compiled into the program (web page) has no file.
@@ -260,7 +272,9 @@ void PluginSession::detach()
 RobotIKPluginStatus PluginSession::start()
 {
     m_checks.clear();
-    RobotIKPluginStatus const status = m_manager->start();
+    // A package of scenarios only has no plugin to start.
+    RobotIKPluginStatus const status =
+        m_manager->loaded() ? m_manager->start() : ROBOTIK_PLUGIN_OK;
     if (status == ROBOTIK_PLUGIN_OK)
     {
         publishKind(ROBOTIK_EVENT_SCENARIO_STARTED, m_scenario_id, 0);

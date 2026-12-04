@@ -41,7 +41,7 @@ scenario:
 | `trajectories` | Named paths, one file each ([Trajectories](#-trajectories)) |
 | `perception` | Where the beliefs come from: `fidelity`, `blind`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)) |
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
-| `physics` | Physics fidelity: `abstract` (default) or `rigid`, per entity (see below) |
+| `physics` | What simulates the world, `backend`: `mujoco` (default) or `external` ([Another simulator](#-another-simulator)); physics fidelity: `abstract` (default) or `rigid`, per entity (see below) |
 | `localization` | Where the base pose of the skills comes from: `truth` (default) or `plugin` ([Localization](#-localization)) |
 | `timeout` | Maximum simulated time, in seconds |
 | `stop_when` | A condition that ends the run as soon as it is true |
@@ -62,6 +62,22 @@ scenario:
 ```
 
 A name may not leave the package. `..` and symbolic links are allowed, but the real file (its canonical path) must be inside the package folder; an absolute path is refused. Otherwise the load fails with the reason. So a package is a closed folder: you can copy or install it as a whole. A model of an asset pack is named by its id (`robotik.tools.vacuum`), not by a path.
+
+## 🌐 Another simulator
+
+With `backend: external`, another simulator (Gazebo, a game engine) owns the physics and the time, and RobotIK plays the scenario on what it sends: the time, the base and the joints of each robot, the poses of the props. Nothing is simulated in RobotIK: no ray, no contact, no weld. The story, the assertions and the beliefs work as with MuJoCo.
+
+```yaml
+scenario:
+  physics:
+    backend: external
+    metrics: [ visitor_registered ]               # measured by the other simulator
+    queries: [ skill_succeeded, skill_started ]   # answered by the other simulator
+```
+
+A joint that the other simulator does not send keeps its position; the speed of a joint is its change over a step. The robot clock is the time of the other simulator.
+
+When the other simulator runs the robot software, it knows what RobotIK cannot measure. `metrics` names the numbers it sends, which the conditions read by their names; `queries` names the queries it answers, such as `(skill_succeeded CheckIn)` when the skills run there: they replace the queries of RobotIK of the same name. Each is 0 until the other simulator sends it. A typo in the arguments of such a query is not found at load: the query stays at 0.
 
 ## 🔬 Physics fidelity
 

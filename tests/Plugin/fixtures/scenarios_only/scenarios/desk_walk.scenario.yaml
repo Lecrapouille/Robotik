@@ -1,0 +1,11 @@
+scenario:
+  id: desk_walk
+  world: worlds/desk.world.yaml
+  timeout: 10
+  stop_when: (event_done go)
+  story:
+    places: { at_desk: { of: desk, at: [-0.6, 0.0] } }
+    events:
+      - { id: go, actor: visitor, actions: [ { walk_to: at_desk } ] }
+  assertions:
+    - { condition: (at visitor at_desk 0.15), eventually: true }

@@ -44,8 +44,11 @@ int main(int argc, char** argv)
     // robotik-sim [scenario] [--screenshot file.png] [--screenshot-ui
     // file.png] [--at seconds] [--workspace plugin|robot|mission|autonomy]
     // [--select skill:<name>|resource:<name>|robot:<id>|object:<name>]
-    // [--maximize <view>] [--view <view>], view: scene|camera|timeline|
-    // plots|tree|planner|graph|events (--view opens and focuses the editor)
+    // [--maximize <view>] [--view <view>] [--external port]
+    // [--exit-with-client], view: scene|camera|timeline|plots|tree|planner|
+    // graph|events (--view opens and focuses the editor; --external: another
+    // simulator plays the scenario; --exit-with-client: exit when it ends its
+    // session, with 0 when every assertion passed, 2 otherwise)
     std::string select;
     std::optional<Workspace> preset;
     std::optional<PanelKind> view;
@@ -91,6 +94,20 @@ int main(int argc, char** argv)
         {
             app.screenshot_at = std::stod(argv[++i]);
         }
+        else if (argument == "--external" && i + 1 < argc)
+        {
+            unsigned long const port = std::stoul(argv[++i]);
+            if (port > 65535UL)
+            {
+                std::cerr << "--external: no TCP port " << port << '\n';
+                return 1;
+            }
+            app.external_port = static_cast<unsigned short>(port);
+        }
+        else if (argument == "--exit-with-client")
+        {
+            app.exit_with_client = true;
+        }
         else
         {
             app.scenario_path = std::filesystem::path(argument);
@@ -117,6 +134,12 @@ int main(int argc, char** argv)
     if (!app.scenario_path.empty())
     {
         app.load();
+        // Another simulator waits for the port: tell it why there is none.
+        if (app.external_port && !app.error.empty())
+        {
+            std::cerr << "robotik-sim: " << app.error << '\n';
+            return 1;
+        }
         // --select: what the Inspector shows first (load clears it).
         if (std::size_t const colon = select.find(':');
             colon != std::string::npos)
@@ -156,5 +179,13 @@ int main(int argc, char** argv)
         toggleMaximized(app, panelName(*maximized));
     }
     runMainLoop(window, app);
-    return app.error.empty() ? 0 : 1;
+    if (!app.error.empty())
+    {
+        return 1;
+    }
+    // As robotik-run: 2 when a finished run of the other simulator failed.
+    bool const failed = app.exit_with_client && app.simulation &&
+                        app.simulation->finished() &&
+                        !app.simulation->passed();
+    return failed ? 2 : 0;
 }

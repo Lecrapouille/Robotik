@@ -275,6 +275,38 @@ TEST(Story, LoadErrorsNameTheEventAndTheAction)
 }
 
 // -----------------------------------------------------------------------------
+TEST(Story, APlaceWithoutAtIsWhereItsEntityStands)
+{
+    robotik::Scenario const scenario = scenarioWith(R"(
+  timeout: 20
+  stop_when: (event_done arrive)
+  story:
+    places: { desk_place: { of: desk } }
+    events:
+      - { id: arrive, actor: visitor, actions: [ { walk_to: { target: desk_place, distance: 0.5 } } ] }
+  assertions:
+    - { condition: (event_done arrive), eventually: true }
+    - { condition: (at visitor desk_place 0.6) }
+)")
+                                           .take();
+    robotik::StoryPlace const& place =
+        scenario.mission.story.places.at("desk_place");
+    EXPECT_EQ(place.of, "desk");
+    EXPECT_DOUBLE_EQ(place.point.x, 0.0);
+    EXPECT_DOUBLE_EQ(place.point.y, 0.0);
+    auto opened =
+        robotik::require(robotik::StandaloneSimulation::open(scenario));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    runFor(simulation, 20.0);
+    EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+    robotik::Vector3 const visitor =
+        simulation.cell().requirePose("visitor").position;
+    EXPECT_NEAR(visitor.x, 1.5 + 0.5, 0.15)
+        << "the visitor stops 0.5 m before the desk at (1.5, 0)";
+}
+
+// -----------------------------------------------------------------------------
 TEST(Story, AnActorWalksToAPlaceTurnsAndSpeaks)
 {
     robotik::Scenario const scenario = scenarioWith(R"(
