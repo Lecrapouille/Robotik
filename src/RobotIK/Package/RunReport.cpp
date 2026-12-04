@@ -16,6 +16,7 @@
 #include <iomanip>
 #include <iterator>
 #include <ostream>
+#include <set>
 #include <sstream>
 
 namespace robotik
@@ -159,7 +160,18 @@ static void writeCoverage(RunReport const& p_report, std::ostream& p_out)
         std::size_t failed = 0U;
     };
     std::vector<std::pair<std::string, std::vector<Played>>> inputs;
-    std::vector<std::pair<std::string, std::size_t>> ignored;
+    // An assertion is its place in the list of its scenario: two
+    // assertions may have the same text.
+    struct Ignored
+    {
+        std::string scenario;
+        std::size_t index = 0U;
+        std::string text;
+        std::size_t runs = 0U;
+        std::size_t not_applicable = 0U;
+    };
+    std::vector<Ignored> ignored;
+    std::set<std::string> scenarios;
     for (RunRecord const& run : p_report.runs)
     {
         for (auto const& [name, value] : run.inputs)
@@ -183,24 +195,25 @@ static void writeCoverage(RunReport const& p_report, std::ostream& p_out)
             ++played->runs;
             played->failed += run.passed ? 0U : 1U;
         }
-        for (Check const& check : run.checks)
+        scenarios.insert(run.scenario);
+        for (std::size_t i = 0; i < run.checks.size(); ++i)
         {
-            if (check.verdict != Check::Verdict::NotApplicable)
-            {
-                continue;
-            }
-            auto found =
-                std::ranges::find(ignored,
-                                  check.text,
-                                  &std::pair<std::string, std::size_t>::first);
+            auto found = std::ranges::find_if(ignored,
+                                              [&](Ignored const& p_ignored)
+                                              {
+                                                  return p_ignored.scenario ==
+                                                             run.scenario &&
+                                                         p_ignored.index == i;
+                                              });
             if (found == ignored.end())
             {
-                ignored.emplace_back(check.text, 1U);
+                ignored.push_back({ run.scenario, i, run.checks[i].text });
+                found = std::prev(ignored.end());
             }
-            else
-            {
-                ++found->second;
-            }
+            ++found->runs;
+            found->not_applicable +=
+                run.checks[i].verdict == Check::Verdict::NotApplicable ? 1U
+                                                                       : 0U;
         }
     }
     bool title = false;
@@ -223,10 +236,16 @@ static void writeCoverage(RunReport const& p_report, std::ostream& p_out)
         }
         p_out << '\n';
     }
-    for (auto const& [text, count] : ignored)
+    for (Ignored const& assertion : ignored)
     {
-        p_out << "not applicable in " << count << '/' << p_report.runs.size()
-              << " runs: " << text << '\n';
+        if (assertion.not_applicable == 0U)
+        {
+            continue;
+        }
+        p_out << "not applicable in " << assertion.not_applicable << '/'
+              << assertion.runs << " runs"
+              << (scenarios.size() > 1U ? " of " + assertion.scenario : "")
+              << ": " << assertion.text << '\n';
     }
 }
 

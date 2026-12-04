@@ -184,6 +184,10 @@ struct StoryAction
     std::string name;
     /// @c say: the sentence.
     std::string text;
+    /// @c say: the sentences to draw from (@c text: @c { one_of: [...] }),
+    /// one at each run of the action, by the random stream of the event;
+    /// empty: @ref text.
+    std::vector<std::string> texts;
     /// @c say: whom it speaks to (for the report; it turns to them).
     std::string to;
     /// @c say: what the sentence tells, a value per slot (@c tells:).

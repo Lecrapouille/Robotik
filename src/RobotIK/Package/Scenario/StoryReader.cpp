@@ -214,6 +214,38 @@ readTells(ConfigNode const& p_node, std::string const& p_where)
 }
 
 // -----------------------------------------------------------------------------
+/// @c text: of a @c say: one text, or @c { one_of: [texts] } drawn at each
+/// run of the action.
+static Result<void> readText(ConfigNode const& p_node,
+                             std::string const& p_where,
+                             StoryAction& p_action)
+{
+    if (p_node.isScalar())
+    {
+        p_action.text = p_node.scalar();
+        return success();
+    }
+    if (p_node.isNull())
+    {
+        return success();
+    }
+    ROBOTIK_TRY(p_node.checkKeys({ "one_of" }, p_where + ", text"));
+    for (ConfigNode const& item : p_node.at("one_of").items())
+    {
+        if (!item.isScalar() || item.scalar().empty())
+        {
+            return fail(p_where, "text: one_of takes a list of texts");
+        }
+        p_action.texts.push_back(item.scalar());
+    }
+    if (p_action.texts.empty())
+    {
+        return fail(p_where, "text: one_of takes a list of texts");
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 /// @c asks: of a @c say, a slot or a list of slots; null: nothing asked.
 static Result<std::vector<std::string>> readAsks(ConfigNode const& p_node,
                                                  std::string const& p_where)
@@ -232,7 +264,49 @@ struct Library
     std::map<std::string, ConfigNode const*, std::less<>> behaviors;
     /// Behaviors being expanded, the outermost first: a loop is an error.
     std::vector<std::string> calls;
+    /// What each actor knows (@c story.actors.<id>.knows), by actor id.
+    std::map<std::string, ConfigNode, std::less<>> knows;
+    /// The actor of the event being read; empty for an event of the world.
+    std::string actor;
 };
+
+// -----------------------------------------------------------------------------
+/// The value of @c ${knows.x} for the actor of the event being read;
+/// nothing for another name (an argument, a name of for_each).
+static Result<std::optional<ConfigNode>> knowsOf(Library const& p_library,
+                                                 std::string_view p_name)
+{
+    static constexpr std::string_view PREFIX = "knows.";
+    if (!p_name.starts_with(PREFIX))
+    {
+        return std::optional<ConfigNode>();
+    }
+    std::string const key(p_name.substr(PREFIX.size()));
+    if (p_library.actor.empty())
+    {
+        return failure("'${" + std::string(p_name) +
+                       "}' is in an event without actor");
+    }
+    auto const actor = p_library.knows.find(p_library.actor);
+    if (actor == p_library.knows.end())
+    {
+        return failure("'${" + std::string(p_name) + "}': the actor '" +
+                       p_library.actor + "' knows nothing (story.actors." +
+                       p_library.actor + ".knows)");
+    }
+    if (!actor->second.has(key))
+    {
+        std::string known;
+        for (auto const& [name, value] : actor->second.entries())
+        {
+            known += (known.empty() ? "" : ", ") + name;
+        }
+        return failure("'${" + std::string(p_name) + "}': the actor '" +
+                       p_library.actor + "' does not know '" + key +
+                       "' (it knows: " + known + ")");
+    }
+    return std::optional<ConfigNode>(actor->second.at(key));
+}
 
 static Result<std::vector<StoryAction>> actionsOf(std::string const& p_where,
                                                   ConfigNode const& p_node,
@@ -420,7 +494,7 @@ static Result<StoryAction> actionOf(std::string const& p_where,
             ROBOTIK_TRY(value.checkKeys(
                 { "id", "text", "to", "duration", "tells", "asks" }, where));
             action.name = value.text("id");
-            action.text = value.text("text");
+            ROBOTIK_TRY(readText(value.at("text"), where, action));
             action.to = value.text("to");
             ROBOTIK_TRY_ASSIGN(action.tells,
                                readTells(value.at("tells"), where));
@@ -432,7 +506,7 @@ static Result<StoryAction> actionOf(std::string const& p_where,
         {
             action.text = value.scalar();
         }
-        if (action.text.empty())
+        if (action.text.empty() && action.texts.empty())
         {
             return fail(where, "say needs a text");
         }
@@ -602,12 +676,18 @@ static Result<StoryAction> actionOf(std::string const& p_where,
 static Result<ConfigNode>
 substituted(std::string const& p_where,
             ConfigNode const& p_node,
-            std::map<std::string, ConfigNode, std::less<>> const& p_args)
+            std::map<std::string, ConfigNode, std::less<>> const& p_args,
+            Library const& p_library)
 {
     Result<ConfigNode> copy = substitute(
         p_node,
-        [&p_args](std::string_view p_name) -> Result<std::optional<ConfigNode>>
+        [&p_args, &p_library](
+            std::string_view p_name) -> Result<std::optional<ConfigNode>>
         {
+            if (p_name.starts_with("knows."))
+            {
+                return knowsOf(p_library, p_name);
+            }
             auto const found = p_args.find(p_name);
             if (found == p_args.end())
             {
@@ -717,8 +797,9 @@ static Result<void> callOf(std::string const& p_where,
         }
     }
     ConfigNode actions;
-    ROBOTIK_TRY_ASSIGN(actions,
-                       substituted(where, definition.at("actions"), values));
+    ROBOTIK_TRY_ASSIGN(
+        actions,
+        substituted(where, definition.at("actions"), values, p_library));
     p_library.calls.push_back(name);
     std::vector<StoryAction> inner;
     ROBOTIK_TRY_ASSIGN(inner, actionsOf(where, actions, p_event, p_library));
@@ -939,18 +1020,59 @@ Result<StorySpec> readStory(ConfigNode const& p_node,
         return story;
     }
     ROBOTIK_TRY(p_node.checkKeys(
-        { "imports", "places", "variables", "behaviors", "events" }, "story"));
+        { "imports", "places", "variables", "behaviors", "actors", "events" },
+        "story"));
     ROBOTIK_TRY(readShared("story", p_node, story, library));
+    for (auto const& [id, actor] : p_node.at("actors").entries())
+    {
+        std::string const where = "story, actor '" + id + "'";
+        ROBOTIK_TRY(actor.checkKeys({ "knows" }, where));
+        if (!actor.at("knows").isMap())
+        {
+            return fail(where, "knows is a map of names to values");
+        }
+        library.knows.emplace(id, actor.at("knows"));
+    }
     ConfigNode const& events = p_node.at("events");
     if (!events.isNull() && !events.isSequence())
     {
         return failure("story.events must be a list");
     }
+    std::size_t index = 0U;
     for (std::size_t i = 0; i < events.items().size(); ++i)
     {
-        StoryEvent event;
-        ROBOTIK_TRY_ASSIGN(event, eventOf(events.items()[i], i, library));
-        story.events.push_back(std::move(event));
+        // An event with for_each stands for one event per value.
+        Result<std::vector<ConfigNode>> copies =
+            expandForEach(events.items()[i]);
+        if (!copies)
+        {
+            return fail("story, event " + std::to_string(i + 1U),
+                        copies.error());
+        }
+        for (ConfigNode const& copy : copies.value())
+        {
+            library.actor = copy.text("actor");
+            Result<ConfigNode> known =
+                substitute(copy,
+                           [&library](std::string_view p_name)
+                           { return knowsOf(library, p_name); });
+            if (!known)
+            {
+                return fail("story, event '" + copy.text("id") + "'",
+                            known.error());
+            }
+            StoryEvent event;
+            ROBOTIK_TRY_ASSIGN(event, eventOf(known.value(), index, library));
+            if (std::ranges::any_of(story.events,
+                                    [&event](StoryEvent const& p_other)
+                                    { return p_other.id == event.id; }))
+            {
+                return failure("story: two events have the id '" + event.id +
+                               "' (with for_each, put ${name} in the id)");
+            }
+            story.events.push_back(std::move(event));
+            ++index;
+        }
     }
     return story;
 }

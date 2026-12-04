@@ -42,6 +42,7 @@ scenario:
 | `places` | Named points of the floor, `name: [x, y]` or `[x, y, z]` (m, world frame), or `name: { of: entity, at: [x, y] }`: a point that follows an entity, in its frame (x forward, y left), turned by its heading only, such as a spot in front of a robot that moves. Without `at`, the place is where the entity stands, such as a desk whose pose [another simulator](external-simulator.md) gives. A target may name them | none |
 | `variables` | Story variables and their value at the start, `name: number`. Actions `set` and `add` change them; conditions read them with `(story_var name)` | none |
 | `behaviors` | Lists of actions written once, with parameters; an event plays one with `call` ([Behaviors](#-behaviors-written-once)) | none |
+| `actors` | What each actor knows, `id: { knows: { name: value } }`, read as `${knows.name}` in its events ([Actors that know](#-actors-that-know)) | none |
 | `imports` | `x.story.yaml` files of the package, read first: their places, variables and behaviors | none |
 | `events` | The list of events. Their order in the file changes nothing, except which event takes an actor when two start in the same step ([One step, one instant](#-one-step-one-instant)) | none |
 
@@ -52,6 +53,7 @@ An event is a list of actions that one actor plays when a condition becomes true
 | Key | Value | Default |
 |-----|-------|---------|
 | `id` | Unique name, without space, `(` or `.`. Conditions name it: `(event_done arrive)` | required |
+| `for_each` | One event per value: `{ slot: [name, host] }` makes two events, `${slot}` replaced in each, the `id` too ([One event per value](#-one-event-per-value)) | none |
 | `actor` | The actor that plays it. Without an actor, the event may only use `wait`, `wait_until`, `set`, `add`, `start`, `stop`, `choose` | none |
 | `start` | The condition that starts it ([conditions](scenario-file.md#-conditions)) | none: it starts at once |
 | `after` | An event or a list of events that must be done (once at least) before it starts | none |
@@ -136,9 +138,11 @@ For `walk_to`, `run_to` and `follow_path`, a `timeout` passed fails the event. F
 
 | Keyword | Short form | Long form keys | Ends when |
 |---------|------------|----------------|-----------|
-| `say` | the text | `id`, `text`, `to`, `duration`, `tells`, `asks` | `duration` passed. Without it: one second for 2.5 words, one second at least |
+| `say` | the text | `id`, `text` (a text, or `{ one_of: [texts] }`), `to`, `duration`, `tells`, `asks` | `duration` passed. Without it: one second for 2.5 words, one second at least |
 | `play` | a clip role | `clip`, `duration` (default 2 s), `loop` | `duration` passed |
 | `expression` | a name | `name`, `weight` in [0, 1] (default 1), `duration` | At once. The face keeps the expression for `duration`, or until the next one when there is no `duration` |
+
+With `text: { one_of: [...] }`, the event draws one sentence each time the action plays, from its own random stream: the same seed gives the same sentence ([Seeds](#-seeds)).
 
 `say` records an **utterance**: who said it, its `id`, the text, whom it was said to, and when. Without an `id`, the id is `<event>_<number of the action>`. While it speaks, the actor plays its `talk` clip and turns to `to`. A view writes the text above the head. `(said woman hello)` is true from the start of the sentence. A robot with a `microphone` hears it when the sentence ends; a robot with a `speaker` adds its own sentences to the same list, so `(said robot hello)` can start an event ([Perceiving people](../concepts/09-perceiving-people.md#-hear-a-perfect-transcript-first)).
 
@@ -268,6 +272,52 @@ story:
 - `${name}` is replaced by the argument. When the value is only `${name}`, it takes the whole argument: a point `[3, 1]`, a list. Inside a text (`"Hello ${who}"`), the argument must be a text or a number. In a flow map `{ ... }`, put quotes around it (`"${id}"`): the braces are YAML signs there.
 - A behavior may call another behavior, but not itself.
 - The call is replaced by the actions when the file is read: the run, the log and the queries see the actions only. A message names both: `action 1 (call ask_at_counter), action 3 (say)`. A behavior is read only when an event calls it.
+
+### 🧑 Actors that know
+
+A visitor written once can play several people. `actors:` gives each actor what it knows; its events and the behaviors they call read it as `${knows.name}`:
+
+```yaml
+story:
+  imports: [ scenarios/hall.story.yaml, scenarios/visitor.story.yaml ]
+  actors:
+    woman:
+      knows:
+        name: Alice Dupont
+        host: "Ms ${input.host}"            # an input of the scenario
+        say_host: [ "I come to see Ms ${input.host}.", "Ms ${input.host}, please." ]
+```
+
+```yaml
+# scenarios/visitor.story.yaml
+story:
+  behaviors:
+    answer:
+      parameters: [ slot ]
+      actions:
+        - say: { id: "tell_${slot}", to: robot, text: { one_of: "${knows.say_${slot}}" },
+                 tells: { "${slot}": "${knows.${slot}}" } }
+```
+
+- A value of `knows` is a text, or any value that a whole `${knows.x}` takes (a list of sentences).
+- `${knows.x}` reads what the actor of the event knows. In an event without actor, or for a name the actor does not know, it is a load error that lists what the actor knows.
+- A name inside a name is replaced first: `${knows.say_${slot}}` becomes `${knows.say_host}`, then its value. A key of a map is replaced too (`"${slot}": ...`).
+- The values are replaced when the file is read; story variables stay numbers.
+
+### 🔁 One event per value
+
+An event with `for_each` stands for one event per value, written once:
+
+```yaml
+- id: "answer_${slot}"               # answer_name, answer_host, answer_time
+  for_each: { slot: [name, host, time] }
+  actor: woman
+  start: (asked robot ${slot})
+  actions:
+    - call: { behavior: answer, args: { slot: "${slot}" } }
+```
+
+The events are made when the file is read: the run, the log and the queries see `answer_name`, `answer_host` and `answer_time`. With several names, there is one event per combination of their values. Two events with the same id are a load error: put `${name}` in the id. An [assertion](scenario-file.md#-one-assertion-for-several-values) takes `for_each` too.
 
 ### 📥 Imports
 

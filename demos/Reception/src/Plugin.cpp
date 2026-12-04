@@ -208,12 +208,9 @@ public:
 
     // -----------------------------------------------------------------------------
     ReceptionPlugin()
-        : ScenarioPlugin(
-              { { "welcome", robotik::logic<ReceptionLogic>() },
-                { "check_in_refused", robotik::logic<ReceptionLogic>() },
-                { "escort", robotik::logic<ReceptionLogic>() },
-                { "escort_pause", robotik::logic<ReceptionLogic>() },
-                { "escort_lost", robotik::logic<ReceptionLogic>() } })
+        : ScenarioPlugin({ { "welcome", robotik::logic<ReceptionLogic>() },
+                           { "check_in", robotik::logic<ReceptionLogic>() },
+                           { "escort", robotik::logic<ReceptionLogic>() } })
     {
     }
 };

@@ -216,71 +216,6 @@ Result<AssertionSpec> readAssertion(ConfigNode const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-/// The entries of @p_entry for each combination of the values of its
-/// @c for_each, @c ${name} replaced; the entry itself when it has none.
-static Result<std::vector<ConfigNode>> expanded(ConfigNode const& p_entry)
-{
-    if (!p_entry.isMap() || !p_entry.has("for_each"))
-    {
-        return std::vector<ConfigNode>{ p_entry };
-    }
-    ConfigNode const& names = p_entry.at("for_each");
-    if (!names.isMap() || names.entries().empty())
-    {
-        return failure("for_each takes a map: { name: [values] }");
-    }
-    ConfigNode body;
-    for (auto const& [key, value] : p_entry.entries())
-    {
-        if (key != "for_each")
-        {
-            body.put(key, value);
-        }
-    }
-    // One map of values per combination, the last name changing first.
-    std::vector<std::map<std::string, ConfigNode, std::less<>>> combinations(
-        1U);
-    for (auto const& [name, values] : names.entries())
-    {
-        if (!values.isSequence() || values.items().empty())
-        {
-            return failure("for_each." + name + " takes a list of values");
-        }
-        std::vector<std::map<std::string, ConfigNode, std::less<>>> next;
-        for (auto const& combination : combinations)
-        {
-            for (ConfigNode const& value : values.items())
-            {
-                auto more = combination;
-                more.emplace(name, value);
-                next.push_back(std::move(more));
-            }
-        }
-        combinations = std::move(next);
-    }
-    std::vector<ConfigNode> entries;
-    for (auto const& combination : combinations)
-    {
-        ConfigNode entry;
-        ROBOTIK_TRY_ASSIGN(
-            entry,
-            substitute(body,
-                       [&combination](std::string_view p_name)
-                           -> Result<std::optional<ConfigNode>>
-                       {
-                           auto const found = combination.find(p_name);
-                           if (found == combination.end())
-                           {
-                               return std::optional<ConfigNode>();
-                           }
-                           return std::optional<ConfigNode>(found->second);
-                       }));
-        entries.push_back(std::move(entry));
-    }
-    return entries;
-}
-
-// -----------------------------------------------------------------------------
 Result<std::vector<AssertionSpec>> readAssertions(ConfigNode const& p_node)
 {
     std::vector<AssertionSpec> specs;
@@ -289,7 +224,7 @@ Result<std::vector<AssertionSpec>> readAssertions(ConfigNode const& p_node)
     {
         ++number;
         std::string const where = "assertion " + std::to_string(number) + ": ";
-        Result<std::vector<ConfigNode>> entries = expanded(item);
+        Result<std::vector<ConfigNode>> entries = expandForEach(item);
         if (!entries)
         {
             return failure(where + entries.error());

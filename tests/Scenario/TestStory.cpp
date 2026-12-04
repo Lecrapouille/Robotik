@@ -24,6 +24,7 @@
 
 #include <fstream>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <vector>
 
@@ -1267,6 +1268,114 @@ TEST(Story, ABehaviorIsWrittenOnceAndCalledByEvents)
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 20.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Story, AnActorAnswersWithWhatItKnowsForEachSlot)
+{
+    std::string const body = R"(
+  story:
+    actors:
+      visitor:
+        knows: { name: Alice Dupont, host: Ms Martin, greetings: [Hello, Good morning] }
+    behaviors:
+      answer:
+        parameters: [ slot ]
+        actions:
+          - say: { id: "tell_${slot}", to: robot, text: "It is ${knows.${slot}}.",
+                   tells: { "${slot}": "${knows.${slot}}" } }
+    events:
+      - id: hello
+        actor: visitor
+        actions:
+          - say: { id: hello, text: { one_of: "${knows.greetings}" } }
+      - id: "answer_${slot}"
+        for_each: { slot: [name, host] }
+        actor: visitor
+        after: hello
+        actions:
+          - call: { behavior: answer, args: { slot: "${slot}" } }
+  assertions:
+    - { condition: (told visitor name), eventually: true }
+    - { condition: (told visitor host), eventually: true }
+    - { condition: (not (told visitor time)), phase: always }
+    - { condition: (event_done answer_host), eventually: true }
+)";
+    robotik::Scenario const scenario = scenarioWith(body).take();
+    std::vector<robotik::StoryEvent> const& events =
+        scenario.mission.story.events;
+    ASSERT_EQ(events.size(), 3U) << "one event per slot";
+    EXPECT_EQ(events[1].id, "answer_name");
+    EXPECT_EQ(events[2].id, "answer_host");
+    robotik::StoryAction const& told = events[2].actions[0];
+    EXPECT_EQ(told.text, "It is Ms Martin.");
+    EXPECT_EQ(told.tells.at("host"), "Ms Martin");
+    EXPECT_EQ(events[0].actions[0].texts.size(), 2U)
+        << "a whole value keeps its shape: a list";
+
+    // The sentence is drawn by the seed: same seed, same sentence.
+    std::set<std::string> said;
+    for (std::uint64_t seed = 1U; seed <= 12U; ++seed)
+    {
+        auto opened =
+            robotik::require(robotik::StandaloneSimulation::open(scenario));
+        robotik::Simulation& simulation = opened.simulation();
+        simulation.reset(robotik::Seed{ seed });
+        runFor(simulation, 12.0);
+        EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+        std::string const first =
+            simulation.mission().story()->utterances().front().text;
+        said.insert(first);
+        simulation.reset(robotik::Seed{ seed });
+        runFor(simulation, 1.0);
+        EXPECT_EQ(simulation.mission().story()->utterances().front().text,
+                  first);
+    }
+    EXPECT_EQ(said, (std::set<std::string>{ "Hello", "Good morning" }));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Story, WhatAnActorDoesNotKnowIsALoadError)
+{
+    auto error = [](std::string const& p_body)
+    {
+        robotik::Result<robotik::Scenario> const read = scenarioWith(p_body);
+        return read ? std::string() : read.error();
+    };
+    std::string const knows = R"(
+  story:
+    actors: { visitor: { knows: { name: Alice } } }
+    events:
+)";
+    EXPECT_NE(error(knows + R"(
+      - { id: a, actor: visitor, actions: [ { say: "${knows.age}" } ] }
+)")
+                  .find("the actor 'visitor' does not know 'age' (it knows: "
+                        "name)"),
+              std::string::npos);
+    EXPECT_NE(error(knows + R"(
+      - { id: a, actor: child, actions: [ { say: "${knows.name}" } ] }
+)")
+                  .find("the actor 'child' knows nothing"),
+              std::string::npos);
+    EXPECT_NE(error(knows + R"y(
+      - { id: a, actions: [ { wait_until: "(said ${knows.name} hi)" } ] }
+)y")
+                  .find("is in an event without actor"),
+              std::string::npos);
+    EXPECT_NE(error(knows + R"(
+      - { id: a, for_each: { n: [1, 2] }, actor: visitor, actions: [ { wait: "${n}" } ] }
+)")
+                  .find("two events have the id 'a' (with for_each, put "
+                        "${name} in the id)"),
+              std::string::npos);
+    EXPECT_NE(error(R"(
+  story:
+    events:
+      - { id: a, actor: visitor, actions: [ { say: { text: { one_of: [] } } } ] }
+)")
+                  .find("text: one_of takes a list of texts"),
+              std::string::npos);
 }
 
 // -----------------------------------------------------------------------------

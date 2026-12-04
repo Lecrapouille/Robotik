@@ -1,0 +1,108 @@
+# A visitor checks in at the desk. The inputs choose what she says first,
+# whom she comes to see, whether she answers the questions of the robot, and
+# whether the robot gets the meaning of the words or the words only. One
+# file for 20 runs; experiments/reception.experiment.yaml plays them
+# pairwise. Alone, the file plays the first value of each input.
+scenario:
+  id: check_in
+  description: A visitor checks in; what she says and knows changes from run to run.
+  world: worlds/hall.world.yaml
+  controller:
+    behavior_tree: scenarios/reception.bt.yaml
+  seed: 1
+  perception: { blind: truth }
+  inputs:
+    says_first: { one_of: [all, name, nothing] }
+    host:       { one_of: [Martin, Durand] }     # the agenda knows Ms Martin only
+    answers:    { one_of: [true, false] }        # she answers the questions
+    hearing:    { one_of: [meaning, text] }      # what the microphone gives
+  constraints:
+    # She says everything at once: the answers do not change the run.
+    - (implies (input says_first all) (input answers true))
+  hearing: { fidelity: "${input.hearing}" }
+  timeout: 60
+  stop_when: (or (event_done to_meeting) (event_done leave))
+
+  story:
+    imports: [ scenarios/hall.story.yaml, scenarios/visitor.story.yaml ]
+    actors:
+      woman:
+        knows:
+          name: Alice Dupont
+          host: "Ms ${input.host}"
+          time: "10:00"
+          say_name: [ "I am Alice Dupont.", "My name is Alice Dupont." ]
+          say_host: [ "I come to see Ms ${input.host}.", "Ms ${input.host}, please." ]
+          say_time: [ "At ten.", "My meeting is at ten o'clock." ]
+    events:
+      - id: arrive
+        actor: woman
+        start: (> time 1)
+        actions:
+          - call: "introduce_${input.says_first}"
+
+      # One event per slot: she answers when the robot asks for it.
+      - id: "answer_${slot}"
+        for_each: { slot: [name, host, time] }
+        actor: woman
+        start: (and (input answers true) (asked robot ${slot}))
+        actions:
+          - call: { behavior: answer, args: { slot: "${slot}" } }
+
+      # No actor: it waits for the end of the check-in, and leaves her free
+      # to answer.
+      - id: answered
+        after: arrive
+        actions:
+          - wait_until:
+              condition: (or (said robot registered) (said robot no_appointment) (said robot request_not_understood))
+              timeout: 40
+
+      - id: to_meeting
+        actor: woman
+        start: (and (event_done answered) (said robot registered))
+        actions: [ { walk_to: meeting_room }, { hide: true } ]
+
+      - id: leave
+        actor: woman
+        start: (and (event_done answered) (not (said robot registered)))
+        actions: [ { walk_to: door }, { hide: true } ]
+
+  parameters:
+    reception:
+      appointments:
+        - { id: alice_martin_10, visitor: Alice Dupont, host: Ms Martin, time: "10:00", room: meeting room A }
+    sentences:
+      hello: "Hello, welcome!"
+      toilets: "The toilets are behind you, on the left."
+
+  assertions:
+    - name: the robot greets before she speaks
+      sequence: [ (said robot hello), (said woman hello) ]
+    - { condition: (not (event_failed answered)), phase: always }
+    - { condition: (> (distance woman robot) 1.2), phase: always }
+    - { condition: (<= reception.registered 1), phase: always }
+    # She answers each question in time, when she answers.
+    - for_each: { slot: [name, host, time] }
+      response: { trigger: "(asked robot ${slot})", then: "(told woman ${slot})", within: 5 }
+      when: (input answers true)
+    # The robot asks only for what it misses.
+    - for_each: { slot: [name, host, time] }
+      condition: (not (asked robot ${slot}))
+      phase: always
+      when: (and (input hearing meaning) (input says_first all))
+    - condition: (not (asked robot name))
+      phase: always
+      when: (and (input hearing meaning) (input says_first name))
+    # The verdict of the check-in, by case.
+    - condition: (= reception.registered 1)
+      when: (and (input hearing meaning) (input host Martin) (input answers true))
+    - condition: (said robot no_appointment)
+      eventually: true
+      when: (and (input hearing meaning) (input host Durand) (input answers true))
+    - condition: (said robot request_not_understood)
+      eventually: true
+      when: (or (input hearing text) (input answers false))
+    - condition: (= reception.registered 0)
+      phase: always
+      when: (or (input hearing text) (input host Durand) (input answers false))
