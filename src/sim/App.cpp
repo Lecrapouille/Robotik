@@ -473,6 +473,7 @@ void App::stepExternal()
 #ifdef ROBOTIK_HAS_EXTERNAL_LINK
     for (std::string const& line : external_server->receive())
     {
+        client_left = false;
         std::string const answer = external_session->handle(line);
         if (!external_session->running())
         {
@@ -482,11 +483,26 @@ void App::stepExternal()
     }
     if (!external_session->running() || external_server->takeDisconnected())
     {
+        // A quit is followed by the end of the connection: say it once.
+        bool const said = client_left;
+        client_left = true;
+        if (exit_with_client)
+        {
+            close_requested = true;
+        }
+        else if (!said)
+        {
+            std::cerr << "robotik-sim: the other simulator ended the session; "
+                         "close the window to exit, or wait for the next "
+                         "client"
+                      << std::endl;
+        }
         // The next client starts with a reset, on a new session.
         openExternalSession();
     }
     // A reset of the other simulator starts a new run, reported in turn.
     m_reported = m_reported && simulation->finished();
+    end_notice_dismissed = end_notice_dismissed && simulation->finished();
     if (simulation->finished() && !m_reported)
     {
         m_reported = true;

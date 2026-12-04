@@ -490,6 +490,16 @@ struct App
     /// --external: the TCP port on which another simulator plays the
     /// scenario (0: one the system chooses); none: the simulator plays it.
     std::optional<unsigned short> external_port;
+    /// --exit-with-client: close the window when the other simulator ends
+    /// its session; otherwise the window stays, with the verdict.
+    bool exit_with_client = false;
+    /// The other simulator ended its session (quit, or left); a new client
+    /// clears it.
+    bool client_left = false;
+    /// The end-of-run window was dismissed; a new run shows it again.
+    bool end_notice_dismissed = false;
+    /// Close the window at the next frame.
+    bool close_requested = false;
 #ifdef ROBOTIK_HAS_EXTERNAL_LINK
     /// The socket of the other simulator, open for the whole program.
     std::unique_ptr<robotik::ExternalServer> external_server;

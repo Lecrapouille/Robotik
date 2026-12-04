@@ -13,7 +13,7 @@ robotik-sim my_package/scenarios/greeter.scenario.yaml --external 7600   # to wa
 
 The host listens on the port (`0`: one the system chooses, printed on the error stream: `listening on port 41234`) and plays the messages of one client at a time. `robotik-run` ends when the client sends `quit` or leaves; it then prints the report and exits with 0 when every assertion passed, 2 otherwise. The scenario is in a package (a folder with a `plugin.yaml`); a package of scenarios only needs no library ([plugin.yaml](plugin.md)).
 
-`robotik-sim` shows the run as the other simulator plays it: the robot where it is, the actors, their sentences, the assertions, the timeline. The messages set the pace; the toolbar shows "External simulator". A new client starts with a `reset`.
+`robotik-sim` shows the run as the other simulator plays it: the robot where it is, the actors, their sentences, the assertions, the timeline. The messages set the pace; the toolbar shows "External simulator". When the run ends, a window gives the verdict (passed or failed, why the run ended, the assertions passed) and whether the other simulator ended its session; robotik-sim stays open to look at the run until you close it, and a new client starts with a `reset`. With `--exit-with-client`, robotik-sim instead exits when the other simulator ends its session (`quit`, or it leaves), as `robotik-run`: with 0 when every assertion passed, 2 otherwise.
 
 `make check-external` plays a scenario of the tests this way and checks the answers.
 
