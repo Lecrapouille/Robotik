@@ -9,10 +9,15 @@ story:
     meeting_room: [2.0, 6.0]
 
   behaviors:
+    # Comes to the desk and faces the robot.
+    come_to_counter:
+      actions:
+        - walk_to: counter
+        - turn_to: robot
+
     # Comes to the desk, faces the robot and says why it is here.
     ask_at_counter:
       parameters: [ id, text ]       # (said visitor id)
       actions:
-        - walk_to: counter
-        - turn_to: robot
+        - call: come_to_counter
         - say: { id: "${id}", text: "${text}", to: robot }

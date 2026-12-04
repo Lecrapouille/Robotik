@@ -92,6 +92,7 @@ RunRecord captureRun(Simulation const& p_simulation,
     record.perception = robotik::perceptionSummary(p_simulation.mission());
     record.localization =
         toString(p_simulation.scenario().mission.localization);
+    record.hearing = toString(p_simulation.scenario().mission.hearing);
     PhysicsSpec const& physics = p_simulation.scenario().cell.physics;
     record.physics = toString(physics.fidelity);
     for (auto const& [id, level] : physics.overrides)
@@ -322,8 +323,8 @@ void writeJson(RunReport const& p_report, std::ostream& p_out)
               << ",\n"
               << "      \"perception\": " << quoted(run.perception) << ",\n"
               << "      \"physics\": " << quoted(run.physics) << ",\n"
-              << "      \"localization\": " << quoted(run.localization)
-              << ",\n";
+              << "      \"localization\": " << quoted(run.localization) << ",\n"
+              << "      \"hearing\": " << quoted(run.hearing) << ",\n";
         if (!run.error.empty())
         {
             p_out << "      \"error\": " << quoted(run.error) << ",\n";

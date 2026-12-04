@@ -534,11 +534,14 @@ void Mission::speak()
                 }
                 if (m_story)
                 {
-                    m_story->addUtterance(Utterance{ sentence.time,
-                                                     runtime->robot().getId(),
-                                                     std::move(sentence.id),
-                                                     std::move(sentence.text),
-                                                     std::move(sentence.to) });
+                    m_story->addUtterance(
+                        Utterance{ sentence.time,
+                                   runtime->robot().getId(),
+                                   std::move(sentence.id),
+                                   std::move(sentence.text),
+                                   std::move(sentence.to),
+                                   std::move(sentence.tells),
+                                   std::move(sentence.asks) });
                 }
             }
         }
@@ -553,7 +556,8 @@ void Mission::hear()
         return;
     }
     // A perfect transcript of the sentences said within range (a mock of
-    // speech recognition, see Microphone.hpp). A recognizer gives the words
+    // speech recognition, see Microphone.hpp), with their meaning when the
+    // scenario asks for it (hearing: meaning). A recognizer gives the words
     // of a person when the sentence ends: the sentences wait, in order,
     // while their actor still speaks.
     std::vector<Utterance> const& said = m_story->utterances();
@@ -596,11 +600,16 @@ void Mission::hear()
                 if (ear != nullptr && sensors.isAvailable(i) &&
                     distance <= ear->getConfig().range.value())
                 {
-                    ear->hear({ sentence.time,
-                                speaker,
-                                sentence.id,
-                                sentence.text,
-                                sentence.to });
+                    Microphone::Heard heard{
+                        sentence.time, speaker, sentence.id, sentence.text,
+                        sentence.to,   {},      {}
+                    };
+                    if (m_spec.hearing == HearingFidelity::Meaning)
+                    {
+                        heard.tells = sentence.tells;
+                        heard.asks = sentence.asks;
+                    }
+                    ear->hear(std::move(heard));
                 }
             }
         }
@@ -1262,12 +1271,15 @@ std::string perceptionSummary(Mission const& p_mission)
             text += ", " + entity.id + ": " + toString(perceptionOf(p_mission, entity.id));
         }
     }
-    // A microphone hears the words of the story: a mock of the recognizer.
+    // A microphone hears the words of the story: a mock of the recognizer,
+    // and of the understanding with the hearing "meaning".
     for (RobotRuntime const* runtime : cell.runtimes())
     {
         if (runtime->getSensors().findFirst<Microphone>() != nullptr)
         {
-            text += ", microphones: perfect transcript";
+            text += spec.hearing == HearingFidelity::Meaning
+                        ? ", microphones: perfect transcript and meaning"
+                        : ", microphones: perfect transcript";
             break;
         }
     }

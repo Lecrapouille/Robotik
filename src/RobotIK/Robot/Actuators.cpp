@@ -211,9 +211,16 @@ void Speaker::say(std::string p_id,
                   std::string p_to,
                   Seconds p_now)
 {
+    say(Sentence{
+        p_now, std::move(p_id), std::move(p_text), std::move(p_to), {}, {} });
+}
+
+// -----------------------------------------------------------------------------
+void Speaker::say(Sentence p_sentence)
+{
     std::size_t words = 0;
     bool in_word = false;
-    for (char const c : p_text)
+    for (char const c : p_sentence.text)
     {
         bool const space = c == ' ' || c == '\t' || c == '\n';
         words += (!space && !in_word) ? 1U : 0U;
@@ -221,9 +228,8 @@ void Speaker::say(std::string p_id,
     }
     double const length =
         std::max(1.0, static_cast<double>(words) / WORDS_PER_SECOND);
-    m_until = p_now + Seconds(length);
-    m_pending.push_back(
-        { p_now, std::move(p_id), std::move(p_text), std::move(p_to) });
+    m_until = p_sentence.time + Seconds(length);
+    m_pending.push_back(std::move(p_sentence));
 }
 
 } // namespace robotik

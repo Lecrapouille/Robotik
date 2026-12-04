@@ -6,6 +6,7 @@ scenario:
   controller: { behavior_tree: scenarios/escort.bt.yaml }
   seed: 1
   perception: { blind: truth }
+  hearing: { fidelity: meaning }        # the robot gets what the words tell
   timeout: 100
   stop_when: (said robot back_at_desk)
 
@@ -17,9 +18,12 @@ scenario:
         actor: woman
         start: (> time 1)
         actions:
-          - call:
-              behavior: ask_at_counter
-              args: { id: hello, text: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at ten." }
+          - call: come_to_counter
+          # The words, and what they tell: the robot hears both
+          # (hearing: meaning); the assertions read the slots.
+          - say: { id: hello, to: robot,
+                   text: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at ten.",
+                   tells: { name: Alice Dupont, host: Ms Martin, time: "10:00" } }
       - id: follow
         actor: woman
         after: arrive
@@ -53,11 +57,6 @@ scenario:
     reception:
       appointments:
         - { id: alice_martin_10, visitor: Alice Dupont, host: Ms Martin, time: "10:00", room: meeting room A }
-      requests:
-        - text: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at ten."
-          visitor: Alice Dupont
-          host: Ms Martin
-          time: "10:00"
     sentences:
       hello: "Hello, welcome!"
       follow_me: "Please follow me."

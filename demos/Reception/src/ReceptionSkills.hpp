@@ -19,6 +19,7 @@
 #include "RobotIK/Autonomy/RobotContext.hpp"
 #include "RobotIK/Autonomy/SkillScheduler.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
+#include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 
 #include "Escort.hpp"
@@ -126,10 +127,19 @@ private:
 };
 
 // ****************************************************************************
-/// Records an arrival from a scripted microphone request and speaks the result.
-/// The declared visitor comes from the transcript, independently of the track
-/// name in Attention. A unique agenda match is required before confirmation.
-/// The voice resource must be reserved by the scheduler.
+/// Registers the arrival of the person attended to, as a dialogue.
+///
+/// The skill reads what the person told in the sentences the microphone
+/// heard: the slots @c name, @c host and @c time (a scenario with
+/// @c hearing: meaning gives them with the words; with @c text the robot
+/// gets none, and a parser or an LLM must find them, see ROADMAP-HRI.md).
+/// While a slot is missing, the robot asks for it (@c ask_name, with
+/// @c asks: name) and waits for the answer. With the three slots, it checks
+/// the agenda and says the result (@c registered, @c no_appointment...). A
+/// question without an answer after @ref ANSWER_WAIT ends with
+/// @c request_not_understood. The declared visitor comes from the words,
+/// independently of the track name in Attention. The voice resource must be
+/// reserved by the scheduler.
 ///
 /// @code
 /// skills.add<reception::CheckInSkill>(check_in, attention, visitors);
@@ -138,6 +148,9 @@ private:
 class CheckInSkill final: public robotik::Skill
 {
 public:
+
+    /// How long the robot waits for the answer to a question.
+    static constexpr robotik::Seconds ANSWER_WAIT{ 10.0 };
 
     CheckInSkill(Attention const& p_attention,
                  VisitorRegister& p_visitors,
@@ -150,10 +163,20 @@ public:
 
 private:
 
+    /// Checks the agenda with the three slots and says the result.
+    void answer(robotik::RobotContext& p_context,
+                robotik::Speaker& p_voice,
+                VisitorRegister::Request const& p_request);
+
     Attention const& m_attention;
     VisitorRegister& m_visitors;
     Visit* m_visit;
-    bool m_started = false;
+    /// The slot asked last, or empty.
+    std::string m_asked;
+    /// When it was asked.
+    robotik::Seconds m_asked_at{ 0.0 };
+    /// The result is said: the skill ends with its words.
+    bool m_done = false;
 };
 
 // ****************************************************************************

@@ -136,8 +136,9 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Run report**: what a run leaves: outcome, verdicts, metrics, seed, and how real it was (physics and perception fidelity).
 - **Scenario**: a world plus what happens in it (controller, faults) and how it is judged (timeout, assertions).
 - **Seed**: the number that fixes all random draws. Same seed, same run.
+- **Slot**: one piece of the meaning of a sentence, named by the scenario (`name`, `host`, `time`). A sentence tells a value for a slot or asks for it: `(told woman name)`, `(asked robot time)` ([what a sentence means](story-file.md#-what-a-sentence-means)).
 - **Story**: what the actors of the world do during a scenario: places, variables and events, in the `story:` section of the scenario file ([the story](story-file.md)).
-- **Utterance**: a sentence an actor said, with its id, its text, whom it was said to and when: `(said woman hello)`.
+- **Utterance**: a sentence an actor or a robot said, with its id, its text, whom it was said to, when, and the slots it tells and asks: `(said woman hello)`.
 - **World**: the file that lists what exists at the start: robots, tools, objects and their poses.
 
 ## 🎲 Learning

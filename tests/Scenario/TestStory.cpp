@@ -943,6 +943,148 @@ world:
     EXPECT_TRUE(ear->hasHeard("visitor", "thanks"));
 }
 
+/// Asks the name of whoever says "hi", and keeps what the microphone gave.
+class AskLogic final: public robotik::ScenarioLogic
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    void act(robotik::RobotContext& p_context,
+             robotik::Seconds /*p_dt*/) override
+    {
+        auto const* ear =
+            p_context.robot.getSensors().findFirst<robotik::Microphone>();
+        auto* voice =
+            p_context.robot.getActuators().findFirst<robotik::Speaker>();
+        if (!asked && ear->hasHeard("visitor", "hi"))
+        {
+            robotik::Speaker::Sentence question;
+            question.time = p_context.time;
+            question.id = "ask_name";
+            question.text = "Your name, please?";
+            question.to = "visitor";
+            question.asks = { "name" };
+            voice->say(std::move(question));
+            asked = true;
+        }
+        for (auto const& heard : ear->getHeard())
+        {
+            if (heard.id == "name" && heard.tells.contains("name"))
+            {
+                name = heard.tells.at("name");
+            }
+        }
+    }
+
+    bool asked = false;
+    std::string name;
+};
+
+// -----------------------------------------------------------------------------
+TEST(Story, ASentenceTellsAndAsksSlots)
+{
+    for (char const* const hearing : { "meaning", "text" })
+    {
+        SCOPED_TRACE(hearing);
+        robotik::ScenarioSource source;
+        source.scenario = robotik::ConfigNode::parse(std::string(R"(
+scenario:
+  id: story
+  timeout: 10
+  perception: { fidelity: truth }
+  hearing: { fidelity: )") + hearing + R"( }
+  story:
+    events:
+      - id: greet
+        actor: visitor
+        actions: [ { say: { id: hi, text: Hi, to: robot } } ]
+      - id: answer
+        actor: visitor
+        start: (asked robot name)
+        actions:
+          - say: { id: name, text: "Alice Dupont.", to: robot,
+                   tells: { name: Alice Dupont } }
+  assertions:
+    - { condition: (asked robot name), eventually: true }
+    - { condition: (told visitor name), eventually: true }
+    - { condition: (not (told visitor host)), phase: always }
+    - { condition: (not (asked visitor name)), phase: always }
+)")
+                              .take();
+        source.world = robotik::ConfigNode::parse(R"(
+world:
+  id: hall
+  entities:
+    - id: robot
+      type: robot
+      model: robotik.robots.robot_6axis
+      sensors: { ear: { type: microphone, range: 4.0 } }
+      actuators: { voice: { type: speaker } }
+    - id: visitor
+      type: actor
+      pose: { position: [2.0, 0.0, 0.0] }
+      actor: { height: 1.8 }
+)")
+                           .take();
+        source.package = ".";
+        robotik::Scenario const scenario =
+            robotik::require(robotik::readScenario(source, testAssets()));
+        AskLogic logic;
+        auto opened = robotik::require(
+            robotik::StandaloneSimulation::open(scenario, &logic));
+        robotik::Simulation& simulation = opened.simulation();
+        simulation.reset(robotik::Seed{ 1U });
+        runFor(simulation, 10.0);
+        EXPECT_TRUE(simulation.passed()) << logOf(simulation);
+        EXPECT_TRUE(logic.asked);
+        // The oracle knows what was told; the robot gets it only with the
+        // hearing "meaning" (a mock of understanding).
+        EXPECT_EQ(logic.name,
+                  std::string(hearing) == "meaning" ? "Alice Dupont" : "");
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(Story, AWrongHearingOrTellsIsALoadError)
+{
+    robotik::ScenarioSource source;
+    source.scenario = robotik::ConfigNode::parse(R"(
+scenario:
+  id: story
+  hearing: { fidelity: understood }
+)")
+                          .take();
+    source.world = robotik::ConfigNode::parse(R"(
+world:
+  id: hall
+  entities:
+    - { id: robot, type: robot, model: robotik.robots.robot_6axis }
+    - { id: visitor, type: actor, actor: { height: 1.8 } }
+)")
+                       .take();
+    source.package = ".";
+    auto read = robotik::readScenario(source, testAssets());
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().find("hearing.fidelity must be text or meaning"),
+              std::string::npos)
+        << read.error();
+    source.scenario = robotik::ConfigNode::parse(R"(
+scenario:
+  id: story
+  story:
+    events:
+      - id: greet
+        actor: visitor
+        actions: [ { say: { text: Hi, tells: { name: [Alice] } } } ]
+)")
+                          .take();
+    read = robotik::readScenario(source, testAssets());
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().find("tells: the value of 'name' must be a text"),
+              std::string::npos)
+        << read.error();
+}
+
 // -----------------------------------------------------------------------------
 TEST(Story, AFollowerWalksBesideItsTarget)
 {

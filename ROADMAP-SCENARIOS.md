@@ -194,19 +194,25 @@ on the order of the events in the file. Two faults today, seen in
 
 ## 💬 6. Utterances with a meaning (Reception first)
 
-- [ ] `Utterance` (`include/RobotIK/Mission/Story/Story.hpp`) gets
+- [x] `Utterance` (`include/RobotIK/Mission/Story/Story.hpp`) gets
       `tells` (a map slot → value) and `asks` (a list of slots). `say:` reads
-      `tells:` and `asks:`; the robot's `Say` skill gives them too.
-- [ ] Queries `(told who slot)` and `(asked who slot)`, beside
+      `tells:` and `asks:`; the robot gives them with
+      `Speaker::say(Sentence)`.
+- [x] Queries `(told who slot)` and `(asked who slot)`, beside
       `(said who id)` (`StoryQueries.cpp`).
-- [ ] `hearing: { fidelity: meaning | text }` in the scenario: with
-      `meaning`, the microphone gives the robot the slots with the words (a
-      mock of understanding, like `perception.fidelity: truth`); with
-      `text`, the words only. Written in the run report.
-- [ ] Reception: the check-in reads the slots; the `reception.requests`
-      table (text to slots) goes; the robot asks for what is missing
-      (`asks:`). Function calling with an LLM comes later on `text`
-      (ROADMAP-HRI.md).
+- [x] `hearing: { fidelity: meaning | text }` in the scenario (default
+      `text`): with `meaning`, the microphone gives the robot the slots with
+      the words (`HearingFidelity`, a mock of understanding, like
+      `perception.fidelity: truth`); with `text`, the words only. Written
+      in the run report.
+- [x] Reception: the check-in reads the slots; the `reception.requests`
+      table (text to slots) is gone; the robot asks for what is missing
+      (`asks:`, `check_in_refused`). Function calling with an LLM comes
+      later on `text` (ROADMAP-HRI.md).
+- [x] Tests: `Story.ASentenceTellsAndAsksSlots`,
+      `Story.AWrongHearingOrTellsIsALoadError`, `TestVisitorRegister.cpp`;
+      doc/reference/story-file.md "What a sentence means",
+      scenario-file.md "Hearing".
 
 ## 🧑 7. Actors that react
 

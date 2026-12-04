@@ -13,7 +13,9 @@
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <map>
 
 namespace reception
 {
@@ -179,7 +181,9 @@ CheckInSkill::CheckInSkill(Attention const& p_attention,
 // -----------------------------------------------------------------------------
 void CheckInSkill::reset()
 {
-    m_started = false;
+    m_asked.clear();
+    m_asked_at = robotik::Seconds(0.0);
+    m_done = false;
 }
 
 // -----------------------------------------------------------------------------
@@ -191,85 +195,132 @@ robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
     {
         return fail("no_speaker", "the robot has no speaker");
     }
-    if (!m_started)
+    if (voice->isSpeaking(p_context.time))
     {
-        auto const* ear =
-            p_context.robot.getSensors().findFirst<robotik::Microphone>();
-        robotik::Microphone::Heard const* request = nullptr;
-        if (ear != nullptr)
+        return robotik::Status::RUNNING;
+    }
+    if (m_done)
+    {
+        return robotik::Status::SUCCESS;
+    }
+    // What the person told the robot, in every sentence heard: a later
+    // sentence corrects an earlier one.
+    std::map<std::string, std::string, std::less<>> told;
+    if (auto const* ear =
+            p_context.robot.getSensors().findFirst<robotik::Microphone>())
+    {
+        for (auto const& heard : ear->getHeard())
         {
-            for (auto const& heard : ear->getHeard())
+            if (heard.speaker == m_attention.person &&
+                heard.to == p_context.robot.getId())
             {
-                if (heard.speaker == m_attention.person &&
-                    heard.id == "hello" && heard.to == p_context.robot.getId())
+                for (auto const& [slot, value] : heard.tells)
                 {
-                    request = &heard;
+                    told[slot] = value;
                 }
             }
         }
-        if (request == nullptr)
+    }
+    static constexpr std::array<char const*, 3> SLOTS = { "name",
+                                                          "host",
+                                                          "time" };
+    static constexpr std::array<char const*, 3> QUESTIONS = {
+        "May I have your name, please?",
+        "Whom do you come to see?",
+        "At what time is your meeting?"
+    };
+    for (std::size_t i = 0; i < SLOTS.size(); ++i)
+    {
+        if (told.contains(SLOTS[i]))
         {
-            return fail("no_request",
-                        "no check-in request heard from the attended person");
+            continue;
         }
-        VisitorRegister::Reply const reply =
-            m_visitors.checkIn(request->text, p_context.time);
-        if (m_visit != nullptr)
+        if (m_asked != SLOTS[i])
         {
-            *m_visit = {};
-            if (reply.outcome == VisitorRegister::Outcome::Registered ||
-                reply.outcome == VisitorRegister::Outcome::AlreadyRegistered)
-            {
-                *m_visit = { m_attention.person, reply.appointment.room };
-            }
+            m_asked = SLOTS[i];
+            m_asked_at = p_context.time;
+            robotik::Speaker::Sentence question;
+            question.time = p_context.time;
+            question.id = std::string("ask_") + SLOTS[i];
+            question.text = QUESTIONS[i];
+            question.to = m_attention.person;
+            question.asks = { SLOTS[i] };
+            voice->say(std::move(question));
+            return robotik::Status::RUNNING;
         }
-        p_context.world_model.remember(
-            "registered_" + m_attention.person,
-            reply.outcome == VisitorRegister::Outcome::Registered ||
-                    reply.outcome == VisitorRegister::Outcome::AlreadyRegistered
-                ? 1.0
-                : 0.0);
-        std::string id;
-        std::string text;
-        switch (reply.outcome)
+        if (p_context.time - m_asked_at < ANSWER_WAIT)
         {
-            case VisitorRegister::Outcome::Registered:
-                id = "registered";
-                text = "Thank you, " + reply.appointment.visitor +
-                       ". Your arrival for " + reply.appointment.host + " at " +
-                       reply.appointment.time + " is registered. " +
-                       (m_visit != nullptr ? "I will guide you to "
-                                           : "Please go to ") +
-                       reply.appointment.room + ".";
-                break;
-            case VisitorRegister::Outcome::AlreadyRegistered:
-                id = "already_registered";
-                text =
-                    "Your arrival is already registered. Your meeting is in " +
-                    reply.appointment.room + ".";
-                break;
-            case VisitorRegister::Outcome::NotFound:
-                id = "no_appointment";
-                text = "I cannot find this appointment. Please ask the "
-                       "reception staff.";
-                break;
-            case VisitorRegister::Outcome::Ambiguous:
-                id = "ambiguous_appointment";
-                text = "Several appointments match. Please ask the reception "
-                       "staff to confirm yours.";
-                break;
-            case VisitorRegister::Outcome::Unrecognized:
-                id = "request_not_understood";
-                text = "I could not understand your appointment details. "
-                       "Please ask the reception staff.";
-                break;
+            return robotik::Status::RUNNING;
         }
-        voice->say(id, text, m_attention.person, p_context.time);
-        m_started = true;
+        p_context.world_model.remember("registered_" + m_attention.person, 0.0);
+        voice->say("request_not_understood",
+                   "I could not understand your appointment details. Please "
+                   "ask the reception staff.",
+                   m_attention.person,
+                   p_context.time);
+        m_done = true;
         return robotik::Status::RUNNING;
     }
-    return voice->isSpeaking(p_context.time) ? robotik::Status::RUNNING
-                                             : robotik::Status::SUCCESS;
+    answer(p_context, *voice, { told["name"], told["host"], told["time"] });
+    m_done = true;
+    return robotik::Status::RUNNING;
+}
+
+// -----------------------------------------------------------------------------
+void CheckInSkill::answer(robotik::RobotContext& p_context,
+                          robotik::Speaker& p_voice,
+                          VisitorRegister::Request const& p_request)
+{
+    VisitorRegister::Reply const reply =
+        m_visitors.checkIn(p_request, p_context.time);
+    bool const known =
+        reply.outcome == VisitorRegister::Outcome::Registered ||
+        reply.outcome == VisitorRegister::Outcome::AlreadyRegistered;
+    if (m_visit != nullptr)
+    {
+        *m_visit = {};
+        if (known)
+        {
+            *m_visit = { m_attention.person, reply.appointment.room };
+        }
+    }
+    p_context.world_model.remember("registered_" + m_attention.person,
+                                   known ? 1.0 : 0.0);
+    robotik::Speaker::Sentence sentence;
+    sentence.time = p_context.time;
+    sentence.to = m_attention.person;
+    switch (reply.outcome)
+    {
+        case VisitorRegister::Outcome::Registered:
+            sentence.id = "registered";
+            sentence.text = "Thank you, " + reply.appointment.visitor +
+                            ". Your arrival for " + reply.appointment.host +
+                            " at " + reply.appointment.time +
+                            " is registered. " +
+                            (m_visit != nullptr ? "I will guide you to "
+                                                : "Please go to ") +
+                            reply.appointment.room + ".";
+            sentence.tells = { { "room", reply.appointment.room } };
+            break;
+        case VisitorRegister::Outcome::AlreadyRegistered:
+            sentence.id = "already_registered";
+            sentence.text =
+                "Your arrival is already registered. Your meeting is in " +
+                reply.appointment.room + ".";
+            sentence.tells = { { "room", reply.appointment.room } };
+            break;
+        case VisitorRegister::Outcome::NotFound:
+            sentence.id = "no_appointment";
+            sentence.text = "I cannot find this appointment. Please ask the "
+                            "reception staff.";
+            break;
+        case VisitorRegister::Outcome::Ambiguous:
+            sentence.id = "ambiguous_appointment";
+            sentence.text = "Several appointments match. Please ask the "
+                            "reception staff to confirm yours.";
+            break;
+    }
+    p_voice.say(std::move(sentence));
 }
 
 // -----------------------------------------------------------------------------

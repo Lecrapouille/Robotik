@@ -22,13 +22,16 @@ The scenario parameters contain the local agenda under `reception.appointments`.
 Each appointment has an `id`, a `visitor`, a `host`, a `time` and a `room`.
 The time is a label such as `"10:00"`; it does not use the simulation clock.
 
-`reception.requests` maps an exact microphone transcript to a declared visitor, host and time.
-This scripted interpretation keeps the tests repeatable. A future dialogue interpreter can supply the same information.
+The visitor's sentences tell their meaning beside their words: the slots `name`, `host` and `time` (`tells:` of a `say`).
+The scenarios use `hearing: { fidelity: meaning }`, so the microphone gives these slots to the robot: a mock of the understanding, written in the report.
+A language model that finds the slots in the words can replace this mock later; the check-in does not change.
 The declared name does not depend on the name of the visual track.
 
-`CheckIn` records an arrival only when all three fields match one appointment.
+`CheckIn` reads the slots of every sentence of the person it attends to.
+While a slot is missing, it asks for it (`ask_name`, `ask_host`, `ask_time`, with `asks:`) and waits 10 s for the answer; no answer ends with `request_not_understood`.
+It records an arrival only when all three fields match one appointment.
 It confirms the host, time and room from that appointment.
-An unknown request, a missing appointment or several matching appointments produce a refusal without an arrival.
+A missing appointment or several matching appointments produce a refusal without an arrival.
 A repeated request for the same appointment keeps the first arrival.
 The register stores the arrival time from the mission clock and clears arrivals when the simulation resets.
 
@@ -37,7 +40,7 @@ The story cannot change the register. A visitor who asks for directions does not
 The robot does not notify the host or create a new appointment yet.
 
 The `welcome` scenario checks one arrival and the order of the queue.
-The refusal scenario checks that an empty agenda produces no arrival or confirmation:
+The refusal scenario checks the questions and an empty agenda: the visitor forgets the time, the robot asks for it, then finds no appointment and records no arrival:
 
 ```bash
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/check_in_refused.scenario.yaml --trace

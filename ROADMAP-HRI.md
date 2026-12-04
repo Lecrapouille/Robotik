@@ -143,10 +143,13 @@ client) goes in the core only when a second plugin needs it.
 - [x] The robot greets who comes and answers what it hears (speaker,
       microphone, a tree of reactive behaviors:
       `demos/Reception/scenarios/reception.bt.yaml`)
-- [x] The robot checks a local agenda and records an arrival from a scripted
-      transcript; a missing or ambiguous appointment produces no arrival
-- [ ] The robot asks for missing appointment details in a dialogue, then
-      registers the visitor (function calling)
+- [x] The robot checks a local agenda and records an arrival from what the
+      visitor told; a missing or ambiguous appointment produces no arrival
+- [x] The robot asks for missing appointment details in a dialogue, then
+      registers the visitor: the slots of the sentences (`tells`, `asks`,
+      `hearing: meaning`, ROADMAP-SCENARIOS.md)
+- [ ] The same dialogue from the words only (`hearing: text`): an LLM with
+      function calling finds the slots
 - [x] The robot accompanies the visitor to the meeting room on a kinematic
       platform mock; scenarios cover a pause, lost tracking and the return
 - [ ] The same accompaniment with the humanoid walking policy

@@ -136,11 +136,30 @@ For `walk_to`, `run_to` and `follow_path`, a `timeout` passed fails the event. F
 
 | Keyword | Short form | Long form keys | Ends when |
 |---------|------------|----------------|-----------|
-| `say` | the text | `id`, `text`, `to`, `duration` | `duration` passed. Without it: one second for 2.5 words, one second at least |
+| `say` | the text | `id`, `text`, `to`, `duration`, `tells`, `asks` | `duration` passed. Without it: one second for 2.5 words, one second at least |
 | `play` | a clip role | `clip`, `duration` (default 2 s), `loop` | `duration` passed |
 | `expression` | a name | `name`, `weight` in [0, 1] (default 1), `duration` | At once. The face keeps the expression for `duration`, or until the next one when there is no `duration` |
 
 `say` records an **utterance**: who said it, its `id`, the text, whom it was said to, and when. Without an `id`, the id is `<event>_<number of the action>`. While it speaks, the actor plays its `talk` clip and turns to `to`. A view writes the text above the head. `(said woman hello)` is true from the start of the sentence. A robot with a `microphone` hears it when the sentence ends; a robot with a `speaker` adds its own sentences to the same list, so `(said robot hello)` can start an event ([Perceiving people](../concepts/09-perceiving-people.md#-hear-a-perfect-transcript-first)).
+
+### 🗣 What a sentence means
+
+The words of a sentence change from one run to the next ("I am Alice", "My name is Alice Dupont"); what they mean does not. A `say` can write its meaning beside its words. `tells` gives a value per **slot**, and `asks` gives the slots it asks for:
+
+```yaml
+- say: { id: hello, to: robot,
+         text: "Hello, I am Alice Dupont. I come to see Ms Martin.",
+         tells: { name: Alice Dupont, host: Ms Martin } }
+- id: tell_time              # an event that answers the question of the robot
+  actor: woman
+  start: (asked robot time)
+  actions:
+    - say: { text: "At ten.", to: robot, tells: { time: "10:00" } }
+```
+
+A slot is a word of the scenario (`name`, `host`, `time`): the core does not know any. `(told woman time)` and `(asked robot time)` read the meaning, whatever the words. The robot gives the meaning of its own sentences in C++ (`Speaker::Sentence::tells` and `asks`).
+
+The scenario chooses what the microphone of the robot gives ([hearing](scenario-file.md#-hearing)): the words only, or the words and their meaning.
 
 A **clip role** names a clip of the model: `play: wave` plays the clip that the `clips:` map of the actor gives for `wave`, or the clip named `wave` when the map has no entry. The story itself chooses the roles `idle`, `walk`, `run` and `talk`. A clip that the model does not have is written once in the terminal, and the actor plays nothing.
 
@@ -275,6 +294,8 @@ Conditions of the story, `stop_when` and the assertions may ask these queries. T
 | `(event_count e)` | How many times `e` played all its actions |
 | `(story_var name)` | The value of a story variable |
 | `(said who id)` | 1 when the entity `who` said the sentence `id` |
+| `(told who slot)` | 1 when the entity `who` said a sentence that tells `slot` ([What a sentence means](#-what-a-sentence-means)) |
+| `(asked who slot)` | 1 when the entity `who` said a sentence that asks for `slot` |
 | `(speaking a)` | 1 while the actor `a` speaks |
 | `(shown a)` | 1 while the actor `a` is in the world |
 | `(actor_speed a)` | The speed of the actor `a` now (m/s) |

@@ -1,4 +1,5 @@
-# A known request must not record an arrival when the agenda has no match.
+# The visitor forgets the time of her meeting: the robot asks for it, then
+# finds no match in the agenda and records no arrival.
 scenario:
   id: check_in_refused
   description: The robot cannot find the declared appointment and refuses check-in.
@@ -7,6 +8,7 @@ scenario:
     behavior_tree: scenarios/reception.bt.yaml
   seed: 1
   perception: { blind: truth }
+  hearing: { fidelity: meaning }        # the robot gets what the words tell
   timeout: 60
   stop_when: (event_done refused)
 
@@ -17,9 +19,18 @@ scenario:
         actor: woman
         start: (> time 1)
         actions:
-          - call:
-              behavior: ask_at_counter
-              args: { id: hello, text: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at ten." }
+          - call: come_to_counter
+          # The words, and what they tell: the robot hears both
+          # (hearing: meaning); the assertions read the slots.
+          # She forgets the time: the robot asks for it.
+          - say: { id: hello, to: robot,
+                   text: "Hello, I am Alice Dupont. I come to see Ms Martin.",
+                   tells: { name: Alice Dupont, host: Ms Martin } }
+      - id: tell_time
+        actor: woman
+        start: (asked robot time)
+        actions:
+          - say: { id: time, to: robot, text: "At ten.", tells: { time: "10:00" } }
       - id: refused
         actor: woman
         after: arrive
@@ -31,11 +42,6 @@ scenario:
   parameters:
     reception:
       appointments: []
-      requests:
-        - text: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at ten."
-          visitor: Alice Dupont
-          host: Ms Martin
-          time: "10:00"
     sentences:
       hello: "Hello, welcome!"
       toilets: "The toilets are behind you, on the left."
@@ -44,5 +50,8 @@ scenario:
     - { condition: (= reception.registered 0), phase: always }
     - { condition: (not (said robot registered)), phase: always }
     - { condition: (said robot no_appointment), eventually: true }
+    - name: the robot asks only what it misses
+      sequence: [ (said woman hello), (asked robot time), (told woman time), (said robot no_appointment) ]
+    - { condition: (not (asked robot name)), phase: always }
     - { condition: (event_done refused) }
     - { condition: (not (event_failed refused)), phase: always }
