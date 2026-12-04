@@ -445,7 +445,7 @@ void App::connectExternal()
                 "simulator; give it physics: { backend: external }";
         return;
     }
-#ifdef ROBOTIK_HAS_EXTERNAL_LINK
+#ifdef ROBOTIK_HAS_HOST
     if (!external_server)
     {
         auto server = std::make_unique<robotik::ExternalServer>();
@@ -470,7 +470,7 @@ void App::connectExternal()
 // -----------------------------------------------------------------------------
 void App::stepExternal()
 {
-#ifdef ROBOTIK_HAS_EXTERNAL_LINK
+#ifdef ROBOTIK_HAS_HOST
     for (std::string const& line : external_server->receive())
     {
         client_left = false;

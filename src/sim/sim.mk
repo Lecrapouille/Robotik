@@ -42,7 +42,7 @@ ifeq ($(TARGET_OS),Emscripten)
             -sSTACK_SIZE=1048576
     endif
 else
-    robotik-sim.DEPENDS += robotik-link
+    robotik-sim.DEPENDS += robotik-host
     robotik-sim.PKG_CONFIG := glfw3
     robotik-sim.LIBS := -ldl
 endif

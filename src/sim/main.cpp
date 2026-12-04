@@ -10,9 +10,14 @@
 #include "Ui.hpp"
 #include "Window.hpp"
 
+#ifdef ROBOTIK_HAS_HOST
+#    include "Headless.hpp"
+#endif
+
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <vector>
 
 // -----------------------------------------------------------------------------
 /// The view named on the command line; the 3D scene for an unknown name.
@@ -32,6 +37,30 @@ static PanelKind viewNamed(std::string const& p_name)
 // -----------------------------------------------------------------------------
 int main(int argc, char** argv)
 {
+#ifdef ROBOTIK_HAS_HOST
+    // robotik-sim --headless <file> [options of robotik-run]: the same run
+    // as robotik-run, without a window (CI, a machine without a screen).
+    std::vector<char*> headless{ argv[0] };
+    bool without_window = false;
+    for (int i = 1; i < argc; ++i)
+    {
+        if (std::string(argv[i]) == "--headless")
+        {
+            without_window = true;
+        }
+        else
+        {
+            headless.push_back(argv[i]);
+        }
+    }
+    if (without_window)
+    {
+        return robotik::host::runHeadless(static_cast<int>(headless.size()),
+                                          headless.data(),
+                                          "robotik-sim --headless");
+    }
+#endif
+
     Window window;
     if (!window.open())
     {

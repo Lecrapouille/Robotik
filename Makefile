@@ -51,7 +51,7 @@ $(foreach p,$(PLUGINS),$(if $(call plugin-dir,$p),,$(error plugin $p is not in P
 # A plugin is its <Name>.mk, and its app/app.mk when it has a program of its
 # own.
 SUBMAKEFILES := external/external.mk src/RobotIK/robotik.mk src/sim/sim.mk \
-    src/link/link.mk src/run/run.mk demos/plugin.mk \
+    src/host/host.mk src/run/run.mk demos/plugin.mk \
     $(foreach p,$(PLUGINS),$(call plugin-dir,$p)$p.mk $(wildcard $(call plugin-dir,$p)app/app.mk)) \
     tests/tests.mk
 

@@ -174,6 +174,8 @@ The same scenario, in a terminal:
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HelloWorld/scenarios/wave.scenario.yaml
 ```
 
+`robotik-sim --headless` does the same run, with the same options and the same exit code: use it when only the simulator is installed.
+
 Output:
 
 ```text

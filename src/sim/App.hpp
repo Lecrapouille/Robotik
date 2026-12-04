@@ -23,7 +23,7 @@
 #include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/World.hpp"
 
-#ifdef ROBOTIK_HAS_EXTERNAL_LINK
+#ifdef ROBOTIK_HAS_HOST
 #include "ExternalServer.hpp"
 #endif
 
@@ -500,7 +500,7 @@ struct App
     bool end_notice_dismissed = false;
     /// Close the window at the next frame.
     bool close_requested = false;
-#ifdef ROBOTIK_HAS_EXTERNAL_LINK
+#ifdef ROBOTIK_HAS_HOST
     /// The socket of the other simulator, open for the whole program.
     std::unique_ptr<robotik::ExternalServer> external_server;
 #endif
