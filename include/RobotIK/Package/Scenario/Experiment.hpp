@@ -27,6 +27,9 @@
 ///     - id: late_visitor
 ///       scenario: scenarios/check_in.scenario.yaml
 ///       inputs: { arrival: 1200 }      # values of the scenario inputs
+///     - id: check_in                 # one case per combination of inputs
+///       scenario: scenarios/check_in.scenario.yaml
+///       generate: { strategy: pairwise, samples: 3 }
 ///   regressions: experiments/painter.regressions.yaml   # played first
 ///   evaluation:
 ///     assertions:                      # added to the scenario's own
@@ -85,6 +88,10 @@ struct ExperimentCase
     /// Values of inputs of the scenario, by name, as text; the others keep
     /// their default.
     std::map<std::string, std::string, std::less<>> inputs;
+    /// The id of the case that generated this one (@c generate:), e.g.
+    /// @c check_in for @c check_in[arrival=600]; empty for a case written
+    /// in the file.
+    std::string family;
 };
 
 // ****************************************************************************
@@ -129,6 +136,21 @@ struct ExperimentRun
 // ****************************************************************************
 struct Experiment
 {
+    /// What @c generate: made of one case, for the report.
+    struct Generation
+    {
+        /// Id of the case written in the file.
+        std::string case_id;
+        /// @c all, @c pairwise or @c random.
+        std::string strategy;
+        /// Combinations of the values (or draws, for @c random).
+        std::size_t combinations = 0U;
+        /// Of them, how many the constraints of the scenario refused.
+        std::size_t refused = 0U;
+        /// Cases made.
+        std::size_t cases = 0U;
+    };
+
     /// Experiment id.
     std::string id;
     /// Free text for the user.
@@ -149,6 +171,8 @@ struct Experiment
     std::filesystem::path regressions;
     /// The runs of this file, played before the others.
     std::vector<ExperimentRun> regression_runs;
+    /// One per case with @c generate:, in file order.
+    std::vector<Generation> generations;
 };
 
 // ----------------------------------------------------------------------------

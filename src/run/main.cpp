@@ -456,6 +456,15 @@ int main(int argc, char** argv)
             }
             robotik::Experiment const experiment = loaded.take();
             report.experiment = experiment.id;
+            for (robotik::Experiment::Generation const& made :
+                 experiment.generations)
+            {
+                std::cout << made.case_id << ": " << made.combinations
+                          << (made.strategy == "random" ? " draws, "
+                                                        : " combinations, ")
+                          << made.refused << " refused by the constraints, "
+                          << made.cases << " cases (" << made.strategy << ")\n";
+            }
             std::vector<robotik::ExperimentRun> runs;
             if (!options->only_failed.empty())
             {

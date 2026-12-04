@@ -689,27 +689,32 @@ static Result<InputValue> inputValue(ScenarioInput const& p_input,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the inputs and the constraints, chooses the value of each input
-/// (given in @p_given, else its default) and checks the constraints.
-static Result<void>
-readInputs(Scenario& p_scenario,
-           ConfigNode const& p_node,
-           std::map<std::string, std::string, std::less<>> const& p_given)
+Result<std::vector<ScenarioInput>>
+readInputDeclarations(ConfigNode const& p_scenario)
 {
-    for (auto const& [name, node] : p_node.at("inputs").entries())
+    std::vector<ScenarioInput> inputs;
+    for (auto const& [name, node] : p_scenario.at("inputs").entries())
     {
         ScenarioInput input;
         ROBOTIK_TRY_ASSIGN(input, readInput(name, node));
-        p_scenario.inputs.push_back(std::move(input));
+        inputs.push_back(std::move(input));
     }
+    return inputs;
+}
+
+// -----------------------------------------------------------------------------
+Result<InputValues>
+chooseInputs(std::vector<ScenarioInput> const& p_inputs,
+             std::map<std::string, std::string, std::less<>> const& p_given)
+{
     for (auto const& [name, text] : p_given)
     {
-        if (std::ranges::none_of(p_scenario.inputs,
+        if (std::ranges::none_of(p_inputs,
                                  [&](ScenarioInput const& p_input)
                                  { return p_input.name == name; }))
         {
             std::string known;
-            for (ScenarioInput const& input : p_scenario.inputs)
+            for (ScenarioInput const& input : p_inputs)
             {
                 known += (known.empty() ? "" : ", ") + input.name;
             }
@@ -717,40 +722,78 @@ readInputs(Scenario& p_scenario,
                            (known.empty() ? std::string("none") : known) + ")");
         }
     }
-    for (ScenarioInput const& input : p_scenario.inputs)
+    InputValues values;
+    for (ScenarioInput const& input : p_inputs)
     {
         auto const given = p_given.find(input.name);
         std::string const& text =
             given != p_given.end() ? given->second : input.fallback;
         InputValue value;
         ROBOTIK_TRY_ASSIGN(value, inputValue(input, text));
-        p_scenario.mission.inputs.emplace(input.name, std::move(value));
+        values.emplace(input.name, std::move(value));
     }
+    return values;
+}
+
+// -----------------------------------------------------------------------------
+Result<std::size_t>
+brokenConstraint(std::vector<std::string> const& p_constraints,
+                 InputValues const& p_values)
+{
     ConditionVocabulary vocabulary;
-    vocabulary.queries.push_back(inputQuery(p_scenario.mission.inputs));
-    for (ConfigNode const& item : p_node.at("constraints").items())
+    vocabulary.queries.push_back(inputQuery(p_values));
+    for (std::size_t i = 0U; i < p_constraints.size(); ++i)
     {
-        std::string const text =
-            item.isScalar() ? item.scalar() : std::string();
         Condition condition;
-        ROBOTIK_TRY_ASSIGN(condition,
-                           prefixed("constraint '" + text + "'",
-                                    compileCondition(text, vocabulary)));
+        ROBOTIK_TRY_ASSIGN(
+            condition,
+            prefixed("constraint '" + p_constraints[i] + "'",
+                     compileCondition(p_constraints[i], vocabulary)));
         Evaluation const verdict = evaluate(condition, Metrics{});
         if (!verdict.known || !verdict.holds)
         {
-            std::string values;
-            for (auto const& [name, value] : p_scenario.mission.inputs)
-            {
-                values +=
-                    (values.empty() ? "" : ", ") + name + "=" + value.text;
-            }
-            return failure("the inputs (" + values +
-                           ") break the constraint '" + text + "'");
+            return i;
         }
-        p_scenario.constraints.push_back(text);
     }
-    return success();
+    return p_constraints.size();
+}
+
+// -----------------------------------------------------------------------------
+Result<void> checkConstraints(std::vector<std::string> const& p_constraints,
+                              InputValues const& p_values)
+{
+    std::size_t broken = 0U;
+    ROBOTIK_TRY_ASSIGN(broken, brokenConstraint(p_constraints, p_values));
+    if (broken == p_constraints.size())
+    {
+        return success();
+    }
+    std::string values;
+    for (auto const& [name, value] : p_values)
+    {
+        values += (values.empty() ? "" : ", ") + name + "=" + value.text;
+    }
+    return failure("the inputs (" + values + ") break the constraint '" +
+                   p_constraints[broken] + "'");
+}
+
+// -----------------------------------------------------------------------------
+/// Reads the inputs and the constraints, chooses the value of each input
+/// (given in @p_given, else its default) and checks the constraints.
+static Result<void>
+readInputs(Scenario& p_scenario,
+           ConfigNode const& p_node,
+           std::map<std::string, std::string, std::less<>> const& p_given)
+{
+    ROBOTIK_TRY_ASSIGN(p_scenario.inputs, readInputDeclarations(p_node));
+    ROBOTIK_TRY_ASSIGN(p_scenario.mission.inputs,
+                       chooseInputs(p_scenario.inputs, p_given));
+    for (ConfigNode const& item : p_node.at("constraints").items())
+    {
+        p_scenario.constraints.push_back(item.isScalar() ? item.scalar()
+                                                         : std::string());
+    }
+    return checkConstraints(p_scenario.constraints, p_scenario.mission.inputs);
 }
 
 // -----------------------------------------------------------------------------
