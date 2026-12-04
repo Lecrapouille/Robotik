@@ -305,6 +305,17 @@ struct EntityDesc
 // ****************************************************************************
 struct PhysicsSpec
 {
+    // ------------------------------------------------------------------------
+    /// What simulates the world (@c backend:).
+    // ------------------------------------------------------------------------
+    enum class Backend : std::uint8_t
+    {
+        Mujoco,   ///< MuJoCo, in the process.
+        External, ///< Another simulator: see @ref ExternalWorld.
+    };
+
+    /// What simulates the world.
+    Backend backend = Backend::Mujoco;
     /// Level of everything not in @ref overrides.
     PhysicsFidelity fidelity = PhysicsFidelity::Abstract;
     /// Level per world entity or actuator id.

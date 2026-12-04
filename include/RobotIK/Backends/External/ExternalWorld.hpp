@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+/// @file ExternalWorld.hpp
+/// The world of another simulator (Gazebo, a game engine): it owns the
+/// physics and the time, and RobotIK plays the scenario on what it sends.
+///
+/// The host writes what the other simulator sends: its time, the base and
+/// the joints of each robot, the poses of the props and where the actors
+/// start. The robots read it through @ref ExternalWorld::member, the cell
+/// through @ref PhysicsWorld. Nothing is simulated here: no ray, no contact,
+/// no weld.
+///
+/// @par Contract
+/// - Promises: a robot measures, at each step, the last base and joints
+///   received; a joint never received keeps its position; the clock is the
+///   last time received.
+/// - Expects: one writer, the host, between two steps of the cell.
+#pragma once
+
+#include "RobotIK/Hal/PhysicsWorld.hpp"
+#include "RobotIK/Hal/RobotBackend.hpp"
+
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+
+namespace robotik
+{
+
+// ****************************************************************************
+/// What another simulator sends, read by the robots and the cell.
+// ****************************************************************************
+class ExternalWorld final: public PhysicsWorld
+{
+public:
+
+    // -------------------------------------------------------------------------
+    /// The backend of one robot of the world: it measures the base and the
+    /// joints received for that robot, and is the @ref PhysicsWorld of the
+    /// world for its sensors.
+    /// @param p_world World shared by every robot.
+    /// @param p_robot Id of the robot in the world file.
+    /// @return The backend to connect.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static std::unique_ptr<RobotBackend>
+    member(std::shared_ptr<ExternalWorld> p_world, std::string p_robot);
+
+    // -------------------------------------------------------------------------
+    /// Forgets everything received: back to the world file.
+    // -------------------------------------------------------------------------
+    void clear();
+
+    // -------------------------------------------------------------------------
+    /// Sets the time of the other simulator.
+    /// @param p_time Its time now; it never goes back.
+    // -------------------------------------------------------------------------
+    void setTime(Seconds p_time)
+    {
+        m_time = p_time;
+    }
+
+    /// @return The last time received.
+    [[nodiscard]] Seconds getTime() const
+    {
+        return m_time;
+    }
+
+    // -------------------------------------------------------------------------
+    /// Sets where the base of a robot is.
+    /// @param p_robot Id of the robot.
+    /// @param p_pose Its base frame in the world frame.
+    // -------------------------------------------------------------------------
+    void setBase(std::string const& p_robot, Pose const& p_pose)
+    {
+        m_bases[p_robot] = p_pose;
+    }
+
+    // -------------------------------------------------------------------------
+    /// Sets the position of a joint of a robot.
+    /// @param p_robot Id of the robot.
+    /// @param p_joint Joint name in the URDF.
+    /// @param p_position Angle (rad) or length (m).
+    // -------------------------------------------------------------------------
+    void setJoint(std::string const& p_robot,
+                  std::string const& p_joint,
+                  double p_position)
+    {
+        m_joints[p_robot][p_joint] = p_position;
+    }
+
+    // -------------------------------------------------------------------------
+    /// Sets where an entity that is no robot is: a prop, a body, or where an
+    /// actor starts.
+    /// @param p_id Id of the entity.
+    /// @param p_pose Its pose in the world frame.
+    // -------------------------------------------------------------------------
+    void setPose(std::string const& p_id, Pose const& p_pose)
+    {
+        m_poses[p_id] = p_pose;
+    }
+
+    // -------------------------------------------------------------------------
+    /// @param p_id Id of an entity that is no robot.
+    /// @return Its last pose received, or nothing.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<Pose> findPose(std::string_view p_id) const;
+
+    // -------------------------------------------------------------------------
+    /// @param p_robot Id of a robot.
+    /// @return Its last base received, or nothing.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<Pose> findBase(std::string_view p_robot) const;
+
+    // -------------------------------------------------------------------------
+    /// @param p_robot Id of a robot.
+    /// @return The joint positions received for it, by joint name.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::map<std::string, double, std::less<>> const&
+    getJoints(std::string_view p_robot) const;
+
+    // --- PhysicsWorld: what the other simulator does not send ----------------
+
+    /// @return Nothing: the other simulator casts the rays.
+    [[nodiscard]] std::optional<Length> raycast(Vector3 const& p_origin,
+                                                Vector3 const& p_direction,
+                                                Length p_max) const override;
+    /// @return Nothing: the other simulator measures the wrenches.
+    [[nodiscard]] std::optional<Wrench>
+    wrench(std::string const& p_link) const override;
+    /// @return The last pose received for @p p_body.
+    [[nodiscard]] std::optional<Pose>
+    bodyPose(std::string const& p_body) const override;
+    /// @return None: the other simulator has the contacts.
+    [[nodiscard]] std::vector<Contact> contactList() const override;
+    /// @return Zero.
+    [[nodiscard]] int contacts() const override;
+    /// @return False: the other simulator holds the objects.
+    bool weld(std::string const& p_name, bool p_on) override;
+    /// @return False: the other simulator moves the objects.
+    bool placeBody(std::string const& p_body, Pose const& p_pose) override;
+
+private:
+
+    /// Last time received.
+    Seconds m_time{ 0.0 };
+    /// Base of each robot, by robot id.
+    std::map<std::string, Pose, std::less<>> m_bases;
+    /// Joint positions of each robot, by robot id then joint name.
+    std::map<std::string, std::map<std::string, double, std::less<>>, std::less<>>
+        m_joints;
+    /// Poses of the other entities, by id.
+    std::map<std::string, Pose, std::less<>> m_poses;
+};
+
+} // namespace robotik
