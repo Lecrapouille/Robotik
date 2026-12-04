@@ -95,8 +95,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Sets where an entity that is no robot is: a prop, a body, or where an
-    /// actor starts.
+    /// Sets where an entity that is no robot is. A body follows it at each
+    /// step; a prop and an actor start there at the next reset of the cell,
+    /// instead of where the world file puts them.
     /// @param p_id Id of the entity.
     /// @param p_pose Its pose in the world frame.
     // -------------------------------------------------------------------------

@@ -1019,13 +1019,25 @@ void RoboticCell::reset(Seed p_seed)
     m_clock->reset();
     syncClock();
 
-    // Props and actors: where the world file puts them, shifted per seed.
+    // Props and actors: where another simulator puts them, else where the
+    // world file does, shifted per seed.
     Random random(p_seed.derive("world"));
+    auto const placedOutside = [this](Record& p_record)
+    {
+        std::optional<Pose> const sent =
+            m_external ? m_external->findPose(p_record.spec->id) : std::nullopt;
+        if (sent)
+        {
+            p_record.entity.position(toFloat(sent->position))
+                .rotation(toFloat(sent->rotation));
+        }
+        return sent.has_value();
+    };
     for (Record& record : m_records)
     {
         record.peak_contacts = 0;
         EntityDesc const& spec = *record.spec;
-        if (spec.type != EntityDesc::Type::Prop)
+        if (spec.type != EntityDesc::Type::Prop || placedOutside(record))
         {
             continue;
         }
@@ -1046,7 +1058,7 @@ void RoboticCell::reset(Seed p_seed)
     for (Record& record : m_records)
     {
         EntityDesc const& spec = *record.spec;
-        if (spec.type != EntityDesc::Type::Actor)
+        if (spec.type != EntityDesc::Type::Actor || placedOutside(record))
         {
             continue;
         }
