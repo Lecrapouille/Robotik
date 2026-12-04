@@ -235,8 +235,8 @@ static Result<void> readPhysics(Scenario& p_scenario, ConfigNode const& p_node)
     {
         return success();
     }
-    ROBOTIK_TRY(p_node.checkKeys({ "backend", "fidelity", "overrides" },
-                                 "physics"));
+    ROBOTIK_TRY(p_node.checkKeys(
+        { "backend", "metrics", "queries", "fidelity", "overrides" }, "physics"));
     std::string const backend = p_node.text("backend", "mujoco");
     if (backend == "mujoco")
     {
@@ -250,6 +250,32 @@ static Result<void> readPhysics(Scenario& p_scenario, ConfigNode const& p_node)
     {
         return failure("physics.backend must be mujoco or external, not '" +
                        backend + "'");
+    }
+    for (char const* key : { "metrics", "queries" })
+    {
+        if (!p_node.has(key))
+        {
+            continue;
+        }
+        if (p_scenario.cell.physics.backend != PhysicsSpec::Backend::External)
+        {
+            return failure(std::string("physics.") + key +
+                           ": only another simulator sends them (backend: "
+                           "external)");
+        }
+        std::vector<std::string>& names =
+            std::string_view(key) == "metrics"
+                ? p_scenario.cell.physics.external_metrics
+                : p_scenario.cell.physics.external_queries;
+        for (ConfigNode const& name : p_node.at(key).items())
+        {
+            if (!name.isScalar() || name.scalar().empty())
+            {
+                return failure(std::string("physics.") + key +
+                               " is a list of names");
+            }
+            names.push_back(name.scalar());
+        }
     }
     ROBOTIK_TRY_ASSIGN(
         p_scenario.cell.physics.fidelity,

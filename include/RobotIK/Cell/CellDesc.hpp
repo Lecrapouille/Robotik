@@ -316,6 +316,13 @@ struct PhysicsSpec
 
     /// What simulates the world.
     Backend backend = Backend::Mujoco;
+    /// Metrics that the other simulator sends (@c metrics:), for an
+    /// external backend: the conditions may read them, 0 until sent.
+    std::vector<std::string> external_metrics;
+    /// Queries that the other simulator answers (@c queries:), for an
+    /// external backend, such as @c skill_succeeded when it runs the skills:
+    /// they replace the queries of RobotIK of the same name, 0 until sent.
+    std::vector<std::string> external_queries;
     /// Level of everything not in @ref overrides.
     PhysicsFidelity fidelity = PhysicsFidelity::Abstract;
     /// Level per world entity or actuator id.

@@ -71,9 +71,13 @@ With `backend: external`, another simulator (Gazebo, a game engine) owns the phy
 scenario:
   physics:
     backend: external
+    metrics: [ visitor_registered ]               # measured by the other simulator
+    queries: [ skill_succeeded, skill_started ]   # answered by the other simulator
 ```
 
 A joint that the other simulator does not send keeps its position; the speed of a joint is its change over a step. The robot clock is the time of the other simulator.
+
+When the other simulator runs the robot software, it knows what RobotIK cannot measure. `metrics` names the numbers it sends, which the conditions read by their names; `queries` names the queries it answers, such as `(skill_succeeded CheckIn)` when the skills run there: they replace the queries of RobotIK of the same name. Each is 0 until the other simulator sends it. A typo in the arguments of such a query is not found at load: the query stays at 0.
 
 ## 🔬 Physics fidelity
 

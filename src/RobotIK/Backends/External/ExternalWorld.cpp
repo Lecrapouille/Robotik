@@ -157,6 +157,14 @@ void ExternalWorld::clear()
     m_bases.clear();
     m_joints.clear();
     m_poses.clear();
+    m_values.clear();
+}
+
+// -----------------------------------------------------------------------------
+double ExternalWorld::getValue(std::string_view p_name) const
+{
+    auto const found = m_values.find(p_name);
+    return found == m_values.end() ? 0.0 : found->second;
 }
 
 // -----------------------------------------------------------------------------

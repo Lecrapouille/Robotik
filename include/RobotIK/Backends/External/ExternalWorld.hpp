@@ -107,6 +107,23 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    /// Sets a value that the conditions read: a metric (@c visitor_registered)
+    /// or the answer of a query, by its term (@c "(skill_succeeded CheckIn)").
+    /// @param p_name Name of the metric, or the term of the query.
+    /// @param p_value Its value now.
+    // -------------------------------------------------------------------------
+    void setValue(std::string const& p_name, double p_value)
+    {
+        m_values[p_name] = p_value;
+    }
+
+    // -------------------------------------------------------------------------
+    /// @param p_name Name of a metric, or term of a query.
+    /// @return Its last value received, 0 when none was.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] double getValue(std::string_view p_name) const;
+
+    // -------------------------------------------------------------------------
     /// @param p_id Id of an entity that is no robot.
     /// @return Its last pose received, or nothing.
     // -------------------------------------------------------------------------
@@ -157,6 +174,8 @@ private:
         m_joints;
     /// Poses of the other entities, by id.
     std::map<std::string, Pose, std::less<>> m_poses;
+    /// Metrics and query answers, by name or term.
+    std::map<std::string, double, std::less<>> m_values;
 };
 
 } // namespace robotik
