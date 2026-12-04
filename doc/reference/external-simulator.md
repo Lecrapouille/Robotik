@@ -61,6 +61,14 @@ A wrong message gets `{"error": "..."}` and changes nothing: a step refused does
 
 ## 🚧 Limits
 
+A C++ transport can report a lost connection with `ExternalWorld::setHealth(robot, {false, reason})`.
+The runtime then fails that robot's actuator resources through `RobotBackend::getHealth()`.
+An external world starts healthy; `clear()` also clears the reported failures.
+The TCP message format above does not expose this C++ health API.
+
+The MicroDuck plugin has a [Pollen transport](../../demos/MicroDuck/README.md#-control-the-official-pollen-simulator) that uses this backend.
+It connects directly to Pollen rather than through `--external`.
+
 - The other simulator chooses the steps: the scenario is as fine as the messages are frequent (20 per second is enough for people who walk).
 - Nothing is simulated in RobotIK: a range sensor sees nothing, a force sensor measures nothing, a gripper welds nothing.
 - A prop moves only at a `reset`: during the run, the other simulator moves the bodies.

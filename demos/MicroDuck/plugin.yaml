@@ -21,6 +21,7 @@ dependencies:
   thirdparties:
     - { repo: pollen-robotics/microduck_rl@develop, license: Apache-2.0, description: "Microduck body and scenes (meshes CC BY-NC-SA 4.0)" }
     - { name: onnxruntime, url: "https://onnxruntime.ai", license: MIT, description: Inference of the walking policy }
+    - { repo: pollen-robotics/microduck, license: Apache-2.0, description: "Official robotd controller used by the optional Pollen simulator scenarios" }
 
 # The plugin steps the simulation at the physics rate of the policy (5 ms).
 # The view (Y-up) looks across the room (2.4 m by 2.4 m).
@@ -36,3 +37,5 @@ scenarios:
     - { id: drive, name: Drive (panel), file: drive.scenario.yaml, menu: Pretrained policy }
     - { id: tour, name: Push the box and tour the room, file: tour.scenario.yaml, menu: Pretrained policy }
     - { id: walk_forward, name: Walk forward, file: walk_forward.scenario.yaml, menu: Pretrained policy }
+    - { id: pollen_drive, name: Drive the Pollen simulator (panel), file: pollen_drive.scenario.yaml, menu: Pollen simulator }
+    - { id: pollen_walk_forward, name: Walk forward in the Pollen simulator, file: pollen_walk_forward.scenario.yaml, menu: Pollen simulator }

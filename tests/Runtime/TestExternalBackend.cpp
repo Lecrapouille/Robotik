@@ -14,6 +14,7 @@
 #include "RobotIK/Mission/StandaloneMission.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
 #include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Robot/Actuators.hpp"
 
 // -----------------------------------------------------------------------------
 /// An arm on the external backend, and a prop.
@@ -22,7 +23,8 @@ static robotik::CellDesc externalCell()
     robotik::EntityDesc arm;
     arm.id = "arm";
     arm.type = robotik::EntityDesc::Type::Robot;
-    arm.model = repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf");
+    arm.model =
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf");
     robotik::EntityDesc box;
     box.id = "box";
     box.type = robotik::EntityDesc::Type::Prop;
@@ -94,14 +96,38 @@ TEST(ExternalBackend, NothingIsSimulatedHere)
 }
 
 // -----------------------------------------------------------------------------
+TEST(ExternalBackend, ALostTransportFailsItsActuatorsAndClearRestoresHealth)
+{
+    auto opened = robotik::StandaloneMission::open(externalCell());
+    ASSERT_TRUE(opened) << opened.error();
+    auto& cell = opened.value().cell();
+    auto& runtime = cell.requireRuntime("arm");
+    runtime.addActuator<robotik::JointGroup>("body");
+    auto& world = *cell.external();
+    EXPECT_TRUE(world.getHealth("arm").ok);
+
+    world.setHealth("arm", { false, "test transport disconnected" });
+    runtime.step(robotik::Seconds(0.02));
+    EXPECT_FALSE(runtime.getHealth().ok);
+    EXPECT_EQ(runtime.getHealth().why, "test transport disconnected");
+    EXPECT_FALSE(runtime.getResources().isAvailable("body"));
+    EXPECT_TRUE(world.getHealth("another_robot").ok);
+
+    world.clear();
+    runtime.step(robotik::Seconds(0.02));
+    EXPECT_TRUE(runtime.getHealth().ok);
+    EXPECT_TRUE(runtime.getResources().isAvailable("body"));
+}
+
+// -----------------------------------------------------------------------------
 /// A scenario of one robot, with @p p_physics as its physics block.
 static robotik::Result<robotik::Scenario>
 readScenario(std::string const& p_physics)
 {
     robotik::ScenarioSource source;
-    source.scenario =
-        robotik::ConfigNode::parse("scenario:\n  id: s\n  physics: " + p_physics)
-            .take();
+    source.scenario = robotik::ConfigNode::parse(
+                          "scenario:\n  id: s\n  physics: " + p_physics)
+                          .take();
     source.world = robotik::ConfigNode::parse(R"(
 world:
   id: w
@@ -126,7 +152,8 @@ TEST(ExternalBackend, TheScenarioChoosesTheBackend)
     ASSERT_TRUE(mujoco) << mujoco.error();
     EXPECT_EQ(mujoco.value().cell.physics.backend,
               robotik::PhysicsSpec::Backend::Mujoco);
-    robotik::Result<robotik::Scenario> const wrong = read("{ backend: gazebo }");
+    robotik::Result<robotik::Scenario> const wrong =
+        read("{ backend: gazebo }");
     ASSERT_FALSE(wrong);
     EXPECT_NE(wrong.error().find("mujoco or external, not 'gazebo'"),
               std::string::npos)

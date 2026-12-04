@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "DuckDriver.hpp"
+
 #include "RobotIK/Common/Math.hpp"
 
 #include <array>
@@ -65,6 +67,8 @@ struct DuckInput
     robotik::Vector3 angular_velocity = robotik::Vector3::ZERO;
     /// Command: forward (m/s), lateral (m/s), yaw rate (rad/s).
     robotik::PlanarVelocity command{};
+    /// Head offsets from the home posture.
+    DuckHead head{};
     /// Joint positions and velocities, policy order.
     std::span<double const> positions;
     std::span<double const> velocities;

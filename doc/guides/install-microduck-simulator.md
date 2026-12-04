@@ -7,8 +7,9 @@ Pollen's `robotd` runs the policies and accepts the same commands as the real ro
 The Python process `duck-body` provides the simulated body.
 See [Pollen's simulation guide](https://github.com/pollen-robotics/microduck/blob/main/docs/robot/simulation.md) for the upstream commands.
 
-The [RobotIK MicroDuck demo](../../demos/MicroDuck/README.md) runs its own controller inside RobotIK.
-It does not start these services. You can install the Pollen simulator without building that demo.
+The original scenarios of the [RobotIK MicroDuck demo](../../demos/MicroDuck/README.md) run their controller inside RobotIK.
+The `pollen_drive` and `pollen_walk_forward` scenarios use these external services.
+You can install the Pollen simulator before building the demo.
 
 ## 📦 Requirements
 
@@ -195,7 +196,7 @@ For a run without a window, start it with:
 DUCK_SIM_VIEWER=0 .cache/microduck-env/duck-sim up
 ```
 
-The window and the standing policy were checked. A run without a window was not checked during this installation.
+The window, the standing policy, and a run without a window were checked.
 
 ## 🐞 Installation errors
 
@@ -215,14 +216,13 @@ If the world cannot keep real time, stop it and try `DUCK_SIM_VIEWER=0`.
 An execution sandbox may refuse TCP or Unix sockets with `Operation not permitted`.
 Run the launcher from a local terminal with access to the graphical session and local sockets.
 
-## 🔗 Connect it to RobotIK later
+## 🔗 Control it from RobotIK
 
 The body listens on TCP port 7801 by default.
 The controller accepts JSON-RPC requests on `.cache/microduck-env/state/duck-a.sock`.
 The launcher directs `robotctl` to that socket through its `ctl` command.
 Camera streaming and remote account access are outside this installation.
 
-[`ExternalWorld`](../../include/RobotIK/Backends/External/ExternalWorld.hpp) currently receives the base and joint states of another simulator.
-Its backend does not transmit joint commands.
-The [RobotIK external simulator protocol](../reference/external-simulator.md) and Pollen's protocols are different.
-A bridge that reads Pollen's state and sends RobotIK's commands remains to be written and tested.
+The MicroDuck plugin provides `pollen_drive` for panel control and `pollen_walk_forward` for a finite run with assertions.
+Follow [Control the official Pollen simulator](../../demos/MicroDuck/README.md#-control-the-official-pollen-simulator) to build and run them.
+The adapter sends commands through `robotd` and feeds the body measurements to RobotIK's `external` backend.

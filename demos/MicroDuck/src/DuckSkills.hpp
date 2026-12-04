@@ -68,6 +68,7 @@ public:
     WalkSkill(DuckBody p_body,
               DuckPolicy& p_policy,
               robotik::PlanarVelocity const& p_command,
+              DuckHead const& p_head,
               robotik::Seconds p_duration,
               robotik::Seconds p_period);
 
@@ -82,6 +83,8 @@ private:
     DuckPolicy& m_policy;
     /// Forward (m/s), lateral (m/s), yaw rate (rad/s), owned by the scenario logic.
     robotik::PlanarVelocity const& m_command;
+    /// Head offsets, owned by the scenario logic.
+    DuckHead const& m_head;
     robotik::Seconds m_duration;
     /// Time between two policy runs.
     robotik::Seconds m_period;

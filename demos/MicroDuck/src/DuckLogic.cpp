@@ -12,6 +12,7 @@
 #include "RobotIK/Common/Config.hpp"
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/Simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -23,6 +24,9 @@
 #define TRUNK "trunk_base"
 /// Skill priority, as the other plugins.
 #define SKILL_PRIORITY 100
+/// Largest host time simulated in one update (s): a slow frame does not pile
+/// up a lag the simulation never catches up.
+#define MAX_LAG_S 0.05
 // ----------------------------------------------------------------------------
 void DuckLogic::setup(robotik::Mission& p_mission,
                       robotik::SceneView* /*p_view*/)
@@ -67,6 +71,8 @@ void DuckLogic::setup(robotik::Mission& p_mission,
     }
 
     robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
+    readHead(parameters);
+    m_head_yaw = joints.require("head_yaw");
     m_command = { robotik::require(
                       parameters.quantity("vx", robotik::LinearVelocity(0.25))),
                   robotik::require(
@@ -102,18 +108,29 @@ void DuckLogic::setup(robotik::Mission& p_mission,
     describe.name = "Stand";
     skills.add<StandSkill>(describe, body, posture, stand);
     describe.name = "Walk";
-    skills.add<WalkSkill>(describe, body, *m_policy, m_command, walk, period);
+    skills.add<WalkSkill>(
+        describe, body, *m_policy, m_command, m_head, walk, period);
+    addActivities(
+        skills,
+        describe,
+        [this, body, period](robotik::PlanarVelocity const& p_command)
+        {
+            return std::make_unique<WalkSkill>(
+                body, *m_policy, p_command, m_head, robotik::Seconds{}, period);
+        });
     describe.name = "Forward";
     skills.add<WalkSkill>(
-        describe, body, *m_policy, m_forward, forward, period);
+        describe, body, *m_policy, m_forward, m_head, forward, period);
     describe.name = "TurnLeft";
-    skills.add<WalkSkill>(describe, body, *m_policy, m_turn, turn, period);
+    skills.add<WalkSkill>(
+        describe, body, *m_policy, m_turn, m_head, turn, period);
 }
 
 // ----------------------------------------------------------------------------
 void DuckLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 {
     m_policy->reset();
+    m_lag = 0.0;
     robotik::Pose const base = p_mission.cell().requirePose(m_base);
     m_height = base.position.z;
     m_height_min = base.position.z;
@@ -122,6 +139,7 @@ void DuckLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
     m_last_y = base.position.y;
     m_start_x = base.position.x;
     m_start_y = base.position.y;
+    restartSpeeds(p_mission.cell().time(), base);
 }
 
 // ----------------------------------------------------------------------------
@@ -136,6 +154,9 @@ void DuckLogic::observe(robotik::Mission const& p_mission,
     m_distance += std::hypot(x - m_last_x, y - m_last_y);
     m_last_x = x;
     m_last_y = y;
+    sampleSpeeds(p_mission.cell().time(), base);
+    m_head_yaw_now =
+        p_mission.cell().robot().getJoints().getPosition(m_head_yaw);
 }
 
 // ----------------------------------------------------------------------------
@@ -144,6 +165,21 @@ void DuckLogic::measure(robotik::Mission const& /*p_mission*/,
 {
     p_metrics.set("duck.height_min", m_height_min);
     p_metrics.set("duck.distance", m_distance);
+    p_metrics.set("duck.head_yaw", m_head_yaw_now);
     p_metrics.set("duck.displacement",
                   std::hypot(m_last_x - m_start_x, m_last_y - m_start_y));
+}
+
+// ----------------------------------------------------------------------------
+void DuckLogic::advance(robotik::Simulation& p_simulation,
+                        robotik::Seconds p_dt)
+{
+    m_lag = std::min(m_lag + p_dt.value(), MAX_LAG_S);
+    // The physics goes on after the end of the run, so the simulator shows a
+    // fall. The verdict is already frozen; the headless host stops at the end.
+    while (m_lag + 1e-9 >= m_step.value())
+    {
+        p_simulation.step(m_step);
+        m_lag -= m_step.value();
+    }
 }

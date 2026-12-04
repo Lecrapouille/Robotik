@@ -51,6 +51,12 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    [[nodiscard]] Health getHealth() const override
+    {
+        return m_world->getHealth(m_robot);
+    }
+
+    // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Length> raycast(Vector3 const& p_origin,
                                                 Vector3 const& p_direction,
                                                 Length p_max) const override
@@ -116,9 +122,9 @@ private:
             double const position = found == received.end()
                                         ? p_robot.getPosition(id)
                                         : found->second;
-            double const speed = p_dt.value() > 0.0
-                                     ? (position - m_previous[id]) / p_dt.value()
-                                     : 0.0;
+            double const speed =
+                p_dt.value() > 0.0 ? (position - m_previous[id]) / p_dt.value()
+                                   : 0.0;
             m_previous[id] = position;
             if (p_robot.isPrismatic(id))
             {
@@ -158,6 +164,14 @@ void ExternalWorld::clear()
     m_joints.clear();
     m_poses.clear();
     m_values.clear();
+    m_health.clear();
+}
+
+// -----------------------------------------------------------------------------
+RobotBackend::Health ExternalWorld::getHealth(std::string_view p_robot) const
+{
+    auto const found = m_health.find(p_robot);
+    return found == m_health.end() ? RobotBackend::Health{} : found->second;
 }
 
 // -----------------------------------------------------------------------------

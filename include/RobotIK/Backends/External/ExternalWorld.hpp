@@ -18,7 +18,7 @@
 /// @par Contract
 /// - Promises: a robot measures, at each step, the last base and joints
 ///   received; a joint never received keeps its position; the clock is the
-///   last time received.
+///   last time received. A transport can report a lost link with setHealth.
 /// - Expects: one writer, the host, between two steps of the cell.
 #pragma once
 
@@ -29,12 +29,18 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace robotik
 {
 
 // ****************************************************************************
 /// What another simulator sends, read by the robots and the cell.
+/// @code
+/// world.setHealth("arm", { false, "test transport disconnected" });
+/// // The next backend step fails the actuator resources of arm.
+/// world.clear(); // A new connection starts healthy.
+/// @endcode
 // ****************************************************************************
 class ExternalWorld final: public PhysicsWorld
 {
@@ -55,6 +61,21 @@ public:
     /// Forgets everything received: back to the world file.
     // -------------------------------------------------------------------------
     void clear();
+
+    // -------------------------------------------------------------------------
+    /// Reports whether a robot's transport still delivers commands and fresh
+    /// measurements. The runtime fails its actuator resources on a lost link.
+    /// @param p_robot Id of the robot.
+    /// @param p_health Connection state and the reason for a failure.
+    // -------------------------------------------------------------------------
+    void setHealth(std::string const& p_robot, RobotBackend::Health p_health)
+    {
+        m_health[p_robot] = std::move(p_health);
+    }
+
+    /// @return Last reported health, or healthy until a transport reports it.
+    [[nodiscard]] RobotBackend::Health
+    getHealth(std::string_view p_robot) const;
 
     // -------------------------------------------------------------------------
     /// Sets the time of the other simulator.
@@ -170,12 +191,16 @@ private:
     /// Base of each robot, by robot id.
     std::map<std::string, Pose, std::less<>> m_bases;
     /// Joint positions of each robot, by robot id then joint name.
-    std::map<std::string, std::map<std::string, double, std::less<>>, std::less<>>
+    std::map<std::string,
+             std::map<std::string, double, std::less<>>,
+             std::less<>>
         m_joints;
     /// Poses of the other entities, by id.
     std::map<std::string, Pose, std::less<>> m_poses;
     /// Metrics and query answers, by name or term.
     std::map<std::string, double, std::less<>> m_values;
+    /// Connection state of each robot, reported by its transport.
+    std::map<std::string, RobotBackend::Health, std::less<>> m_health;
 };
 
 } // namespace robotik
