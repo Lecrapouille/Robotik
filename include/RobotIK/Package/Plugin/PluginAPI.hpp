@@ -44,6 +44,7 @@
 #include <functional>
 #include <initializer_list>
 #include <list>
+#include <span>
 #include <memory>
 #include <new>
 #include <stdexcept>
@@ -223,6 +224,68 @@ public:
         }
         std::string label(p_label);
         return m_canvas->radio(m_canvas, label.c_str(), p_active ? 1 : 0) != 0;
+    }
+
+    // -------------------------------------------------------------------------
+    /// Tells whether a key is held while this panel has the keyboard focus.
+    /// A panel that drives a robot with the keys reads them every frame; the
+    /// keys never reach it while the user types or looks at another panel.
+    /// @param p_key Upper-case letter or digit ('W'), or a ROBOTIK_KEY_*.
+    /// @return True while held; false on a host without keys (headless).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isKeyDown(std::int32_t p_key) const
+    {
+        if (m_canvas == nullptr ||
+            m_canvas->size < offsetof(RobotIKCanvas, key_down) +
+                                 sizeof(m_canvas->key_down) ||
+            m_canvas->key_down == nullptr)
+        {
+            return false;
+        }
+        return m_canvas->key_down(m_canvas, p_key) != 0;
+    }
+
+    // -------------------------------------------------------------------------
+    /// Draws values as a line, oldest first (a curve over time).
+    /// @param p_label Text next to the curve (its current value, say).
+    /// @param p_values Values to draw.
+    /// @param p_min Value at the bottom of the curve.
+    /// @param p_max Value at the top of the curve.
+    // -------------------------------------------------------------------------
+    void plotLines(std::string_view p_label,
+                   std::span<float const> p_values,
+                   float p_min,
+                   float p_max) const
+    {
+        if (m_canvas == nullptr ||
+            m_canvas->size < offsetof(RobotIKCanvas, plot_lines) +
+                                 sizeof(m_canvas->plot_lines) ||
+            m_canvas->plot_lines == nullptr)
+        {
+            return;
+        }
+        std::string label(p_label);
+        m_canvas->plot_lines(m_canvas,
+                             label.c_str(),
+                             p_values.data(),
+                             static_cast<std::int32_t>(p_values.size()),
+                             p_min,
+                             p_max);
+    }
+
+    // -------------------------------------------------------------------------
+    /// Puts the next widget on the same line as the last one: buttons in a
+    /// row or a grid. No effect on a host without it.
+    // -------------------------------------------------------------------------
+    void sameLine() const
+    {
+        if (m_canvas != nullptr &&
+            m_canvas->size >= offsetof(RobotIKCanvas, same_line) +
+                                  sizeof(m_canvas->same_line) &&
+            m_canvas->same_line != nullptr)
+        {
+            m_canvas->same_line(m_canvas);
+        }
     }
 
     /// Draws a horizontal line.

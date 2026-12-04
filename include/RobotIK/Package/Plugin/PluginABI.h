@@ -102,6 +102,18 @@ extern "C"
             6, ///< An assertion changed; @c name and @c flag.
     } RobotIKEventKind;
 
+    /// Key codes of @c RobotIKCanvas::key_down and of key events: the
+    /// letters and digits are their upper-case ASCII code ('W', '1'); the
+    /// other keys below.
+    enum
+    {
+        ROBOTIK_KEY_UP = 256,    ///< Up arrow.
+        ROBOTIK_KEY_DOWN = 257,  ///< Down arrow.
+        ROBOTIK_KEY_LEFT = 258,  ///< Left arrow.
+        ROBOTIK_KEY_RIGHT = 259, ///< Right arrow.
+        ROBOTIK_KEY_SPACE = 32,  ///< Space bar.
+    };
+
     /// Who the plugin is, filled by @ref robotik_plugin_query.
     typedef struct RobotIKPluginInfo
     {
@@ -158,6 +170,21 @@ extern "C"
         int (*radio)(RobotIKCanvas const* canvas,
                      char const* label,
                      int active);
+        /* Appended: check size before use. Returns 1 while the key is held
+           and the panel has the keyboard focus (no text field editing):
+           keys never reach a panel the user is not looking at. */
+        int (*key_down)(RobotIKCanvas const* canvas, int32_t key);
+        /* Appended: check size before use. Draws @c count values as a line,
+           oldest first, between @c min_value and @c max_value. */
+        void (*plot_lines)(RobotIKCanvas const* canvas,
+                           char const* label,
+                           float const* values,
+                           int32_t count,
+                           float min_value,
+                           float max_value);
+        /* Appended: check size before use. Puts the next widget on the
+           same line as the last one (buttons in a row, a grid). */
+        void (*same_line)(RobotIKCanvas const* canvas);
     } RobotIKCanvas;
 
     /// Life cycle functions of a plugin, filled by @ref robotik_plugin_query.
