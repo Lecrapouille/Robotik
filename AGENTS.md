@@ -76,7 +76,7 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Trajectory, PackagePath, FileRole), Plugin/ (PluginABI.h,
             PluginAPI.hpp, catalog, session)
 src/sim/  robotik-sim (ImGui host)  src/run/  robotik-run (CLI host)
-src/story/  robotik-story (plays the story of a scenario for another simulator, JSON lines)
+src/link/  robotik-link (TCP socket of another simulator, for the hosts: --external)
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)

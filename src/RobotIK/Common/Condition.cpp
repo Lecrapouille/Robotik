@@ -127,19 +127,6 @@ public:
             ROBOTIK_TRY(bind(index, *query, p_node));
             return index;
         }
-        if (m_vocabulary.other_query)
-        {
-            ConditionQuery const other{
-                head.text,
-                0U,
-                SIZE_MAX,
-                [other = m_vocabulary.other_query, name = head.text](
-                    std::vector<std::string> const& p_args)
-                { return other(name, p_args); }
-            };
-            ROBOTIK_TRY(bind(index, other, p_node));
-            return index;
-        }
         std::vector<std::string_view> known;
         for (auto const& [word, op] : OPERATORS)
         {
