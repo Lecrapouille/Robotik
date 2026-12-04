@@ -2,7 +2,17 @@
 
 A scenario whose physics is `backend: external` is played with another simulator (Gazebo, a game engine): that simulator owns the physics and the time, RobotIK runs the scenario on what it sends. The robot, the props and the story are those of the world file and of the scenario; the story moves the actors, the assertions are judged, the beliefs are fed, as with MuJoCo ([Another simulator](scenario-file.md#-another-simulator)).
 
-The two programs send one JSON object per line: the other simulator sends a message, RobotIK answers it.
+The two programs talk over a TCP port, one JSON object per line: the other simulator sends a message, RobotIK answers it.
+
+## 🔌 Hosts
+
+```bash
+robotik-run my_package/scenarios/greeter.scenario.yaml --external 7600
+```
+
+The host listens on the port (`0`: one the system chooses, printed on the error stream: `listening on port 41234`) and plays the messages of one client at a time. `robotik-run` ends when the client sends `quit` or leaves; it then prints the report and exits with 0 when every assertion passed, 2 otherwise. The scenario is in a package (a folder with a `plugin.yaml`); a package of scenarios only needs no library ([plugin.yaml](plugin.md)).
+
+`make check-external` plays a scenario of the tests this way and checks the answers.
 
 ## 📨 Messages to RobotIK
 
