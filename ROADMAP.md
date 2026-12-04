@@ -186,6 +186,11 @@ while holding a part does not open the cup.
 - [ ] 7. Other method when a capability is lost: another tool
       (`swap_tool`), another camera, or a new plan.
 
+## 🎲 Scenario families (design of 2026-12-04)
+
+Inputs, generated runs, assertions that depend on the inputs, replay of
+the failures: [ROADMAP-SCENARIOS.md](ROADMAP-SCENARIOS.md).
+
 ## 🧭 Architecture note of 2026-10-11 (version 1.0 for researchers)
 
 Source: the note `2026-10-11-Architecture logicielle Robotik.md` (deleted
