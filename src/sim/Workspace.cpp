@@ -1269,6 +1269,15 @@ static void runBar(App& p_app)
         badge("Plugin clock", BLUE);
         ImGui::SetItemTooltip("The plugin advances simulated time.");
     }
+    if (p_app.external_session)
+    {
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        badge("External simulator", BLUE);
+        ImGui::SetItemTooltip("Another simulator owns the physics and the "
+                              "time; it plays the scenario through the TCP "
+                              "port of --external.");
+    }
 
     if (emergencyAvailable(p_app))
     {
