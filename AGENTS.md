@@ -78,8 +78,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Scenario/ (World, Scenario, Experiment, FactoryFile, Assertions,
             Trajectory, PackagePath, FileRole), Plugin/ (PluginABI.h,
             PluginAPI.hpp, catalog, session)
-src/sim/  robotik-sim (ImGui host)  src/run/  robotik-run (CLI host)
-src/link/  robotik-link (TCP socket of another simulator, for the hosts: --external)
+src/sim/  robotik-sim (ImGui host; --headless = robotik-run)  src/run/  robotik-run (CLI host)
+src/host/  robotik-host, shared by the hosts: headless run, TCP socket of another simulator (--external)
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
@@ -110,6 +110,7 @@ make check-valgrind          # = make memcheck: tests under valgrind (values rea
 ./build/linux-gcc-debug/bin/RobotIK-tests --gtest_filter='Plugin*'
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/<Name>/scenarios/<s>.scenario.yaml [--seed N] [--trace] [--report r.json] [--real-time [factor]]
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/FactoryLine/factories/line.factory.yaml   # a factory: no --seed, no --report
+./build/linux-gcc-debug/bin/robotik-sim --headless <same arguments as robotik-run>   # same run, same exit code
 ```
 
 Headless exit code: 0 pass, 2 a run failed, 1 load error. `make` copies

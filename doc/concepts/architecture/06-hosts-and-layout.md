@@ -21,9 +21,9 @@ The border between host and plugin is a **C ABI** (`include/RobotIK/Package/Plug
 ```text
 include/RobotIK/          public headers (one umbrella: RobotIK.hpp)
 src/RobotIK/              implementation and private headers, same folders (one library, robotik-core)
-src/sim/                  robotik-sim (ImGui window, panels)
-src/run/                  robotik-run (CLI, reports)
-src/link/                 robotik-link (TCP socket of another simulator, for --external)
+src/sim/                  robotik-sim (ImGui window, panels; --headless runs as robotik-run)
+src/run/                  robotik-run (a main of one line: the headless run of src/host/)
+src/host/                 robotik-host, shared by the hosts: the headless run (CLI, reports) and the TCP socket of another simulator (--external)
 demos/<Name>/             one plugin each; demos/plugin.mk is the shared build recipe
 data/packs/<id>/          shared asset packs (robots, tools)
 tests/                    unit tests (GoogleTest)

@@ -124,7 +124,7 @@ canvas (`text`, `textColored`, `button`, `checkbox`,
 
 The demo plugins exist to prove that RobotIK fits **any** robot project
 (arm, humanoid, fly, mobile robot, hexapod...). So the core (`src/RobotIK/`,
-`include/`) and the hosts (`src/sim/`, `src/run/`) must not know a demo:
+`include/`) and the hosts (`src/sim/`, `src/run/`, `src/host/`) must not know a demo:
 
 - no demo name, object id, joint name, tool kind or task in core code
   (`red_cube`, `drill_spindle_joint`, "painting"...);
