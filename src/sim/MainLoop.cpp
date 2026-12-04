@@ -43,6 +43,10 @@ void runMainLoop(Window& p_window, App& p_app)
         // --- Input and frame timing ---
         p_window.beginInputFrame();
         glfwPollEvents();
+        if (p_app.close_requested)
+        {
+            glfwSetWindowShouldClose(p_window.handle, GLFW_TRUE);
+        }
         if (!ImGui::GetIO().WantTextInput &&
             ImGui::IsKeyPressed(ImGuiKey_H, false))
         {
