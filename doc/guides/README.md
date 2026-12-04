@@ -17,5 +17,6 @@ Skills and trees:
 
 Learning and demos:
 
+- [Install the Pollen MicroDuck simulator](install-microduck-simulator.md): run the official services and policies against MuJoCo before connecting them to RobotIK.
 - [Build reinforcement learning environments](reinforcement-learning.md): environments, spaces, the end of an episode, many environments at a time. RobotIK gives the environments; the learning algorithm is yours.
 - [Write a good demo](write-a-good-demo.md): one question, one plugin, and assertions that answer it.
