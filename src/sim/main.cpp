@@ -128,6 +128,12 @@ int main(int argc, char** argv)
     if (!app.scenario_path.empty())
     {
         app.load();
+        // Another simulator waits for the port: tell it why there is none.
+        if (app.external_port && !app.error.empty())
+        {
+            std::cerr << "robotik-sim: " << app.error << '\n';
+            return 1;
+        }
         // --select: what the Inspector shows first (load clears it).
         if (std::size_t const colon = select.find(':');
             colon != std::string::npos)
