@@ -151,6 +151,17 @@ public:
         m_clock = &p_clock;
     }
 
+    // -------------------------------------------------------------------------
+    /// Gives the hour at the start of each run of the simulated clock (the
+    /// @c clock: section of a scenario). A clock given by @ref useClock
+    /// keeps its own hour (a @ref SteadyClock reads the computer).
+    /// @param p_time Time since midnight, e.g. @c parseTimeOfDay("09:40").
+    // -------------------------------------------------------------------------
+    void setStartOfDay(Seconds p_time)
+    {
+        m_simulated_clock.setStartOfDay(p_time);
+    }
+
     // --- The robots ----------------------------------------------------------
 
     // -------------------------------------------------------------------------
@@ -443,6 +454,13 @@ public:
         return m_clock->now();
     }
 
+    /// @return The hour now, as the time since midnight (see
+    ///   @ref setStartOfDay): what a reception robot compares with the
+    ///   time of a meeting.
+    [[nodiscard]] Seconds getTimeOfDay() const
+    {
+        return m_clock->getTimeOfDay();
+    }
 
     /// @return What the cell was built from: robots, objects, physics.
     [[nodiscard]] CellDesc const& getDesc() const

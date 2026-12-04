@@ -6,7 +6,7 @@ experiment:
   seeds: [1]
 
   cases:
-    # Every pair of values at least once: fewer runs than the 20
+    # Every pair of values at least once: fewer runs than the 120
     # combinations, and the same pairs each time.
     - id: check_in
       scenario: scenarios/check_in.scenario.yaml
@@ -17,7 +17,14 @@ experiment:
     # that make it apply, and plays every value of says_first.
     - id: no_appointment
       scenario: scenarios/check_in.scenario.yaml
-      inputs: { host: Durand, hearing: meaning, answers: "true" }
+      inputs: { host: Durand, hearing: meaning, answers: "true", arrival: 0 }
+      generate: { strategy: all }
+
+    # When she comes changes the verdict only when the robot understands
+    # her and the agenda has the meeting: every arrival there.
+    - id: on_time
+      scenario: scenarios/check_in.scenario.yaml
+      inputs: { says_first: all, host: Martin, hearing: meaning, answers: "true" }
       generate: { strategy: all }
 
     # Every value of the input trouble: none, pause, lost.

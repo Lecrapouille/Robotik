@@ -272,7 +272,7 @@ void CheckInSkill::answer(robotik::RobotContext& p_context,
                           VisitorRegister::Request const& p_request)
 {
     VisitorRegister::Reply const reply =
-        m_visitors.checkIn(p_request, p_context.time);
+        m_visitors.checkIn(p_request, p_context.time, p_context.time_of_day);
     bool const known =
         reply.outcome == VisitorRegister::Outcome::Registered ||
         reply.outcome == VisitorRegister::Outcome::AlreadyRegistered;
@@ -300,7 +300,19 @@ void CheckInSkill::answer(robotik::RobotContext& p_context,
                             (m_visit != nullptr ? "I will guide you to "
                                                 : "Please go to ") +
                             reply.appointment.room + ".";
+            if (reply.before > EARLY)
+            {
+                sentence.text += " You are early: " + reply.appointment.host +
+                                 " expects you at " + reply.appointment.time +
+                                 ".";
+            }
             sentence.tells = { { "room", reply.appointment.room } };
+            break;
+        case VisitorRegister::Outcome::TooLate:
+            sentence.id = "too_late";
+            sentence.text = "Your meeting with " + reply.appointment.host +
+                            " was at " + reply.appointment.time +
+                            ". Please ask the reception staff.";
             break;
         case VisitorRegister::Outcome::AlreadyRegistered:
             sentence.id = "already_registered";

@@ -135,7 +135,8 @@ private:
 /// gets none, and a parser or an LLM must find them, see ROADMAP-HRI.md).
 /// While a slot is missing, the robot asks for it (@c ask_name, with
 /// @c asks: name) and waits for the answer. With the three slots, it checks
-/// the agenda and says the result (@c registered, @c no_appointment...). A
+/// the agenda and the hour (@c RobotContext::time_of_day), and says the
+/// result (@c registered, @c no_appointment, @c too_late...). A
 /// question without an answer after @ref ANSWER_WAIT ends with
 /// @c request_not_understood. The declared visitor comes from the words,
 /// independently of the track name in Attention. The voice resource must be
@@ -151,6 +152,9 @@ public:
 
     /// How long the robot waits for the answer to a question.
     static constexpr robotik::Seconds ANSWER_WAIT{ 10.0 };
+    /// A visitor sooner than this before the meeting hears that the host
+    /// expects them later.
+    static constexpr robotik::Seconds EARLY{ 300.0 };
 
     CheckInSkill(Attention const& p_attention,
                  VisitorRegister& p_visitors,

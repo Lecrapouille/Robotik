@@ -7,6 +7,7 @@
 
 #include "RobotIK/Package/Scenario/Scenario.hpp"
 
+#include "RobotIK/Hal/Clock.hpp"
 #include "RobotIK/Package/Scenario/FileRole.hpp"
 #include "RobotIK/Package/Scenario/PackagePath.hpp"
 
@@ -434,6 +435,7 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
                                  "perception",
                                  "localization",
                                  "hearing",
+                                 "clock",
                                  "physics",
                                  "timeout",
                                  "stop_when",
@@ -489,6 +491,23 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     {
         return failure("localization must be truth or plugin, not '" +
                        localization + "'");
+    }
+    ConfigNode const& clock = node.at("clock");
+    ROBOTIK_TRY(clock.checkKeys({ "time_of_day", "offset" }, "clock"));
+    if (clock.has("time_of_day"))
+    {
+        Result<Seconds> const hour = parseTimeOfDay(clock.text("time_of_day"));
+        if (!hour)
+        {
+            return failure("clock.time_of_day: " + hour.error());
+        }
+        Seconds offset{ 0.0 };
+        ROBOTIK_TRY_ASSIGN(offset, clock.quantity("offset", Seconds(0.0)));
+        scenario.mission.start_of_day = hour.value() + offset;
+    }
+    else if (clock.has("offset"))
+    {
+        return failure("clock.offset moves a time_of_day: give one");
     }
     ConfigNode const& hearing = node.at("hearing");
     ROBOTIK_TRY(hearing.checkKeys({ "fidelity" }, "hearing"));

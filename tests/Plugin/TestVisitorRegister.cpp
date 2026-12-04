@@ -25,6 +25,9 @@ appointments:
 )"));
 }
 
+/// The hour of the meeting.
+static robotik::Seconds const TEN{ 36000.0 };
+
 /// What Alice tells the robot.
 static VisitorRegister::Request const ALICE{ "Alice Dupont",
                                              "Ms Martin",
@@ -35,18 +38,18 @@ TEST(ReceptionRegister, RecordsTheMatchedAppointmentOnce)
 {
     VisitorRegister visitors;
     robotik::require(visitors.configure(agenda()));
-    auto const reply = visitors.checkIn(ALICE, 2.0_s);
+    auto const reply = visitors.checkIn(ALICE, 2.0_s, TEN);
     EXPECT_EQ(reply.outcome, VisitorRegister::Outcome::Registered);
     EXPECT_EQ(reply.appointment.id, "a");
     EXPECT_EQ(reply.appointment.visitor, "Alice Dupont");
     EXPECT_EQ(reply.appointment.room, "A");
     EXPECT_EQ(visitors.countArrivals(), 1U);
-    EXPECT_EQ(visitors.checkIn(ALICE, 3.0_s).outcome,
+    EXPECT_EQ(visitors.checkIn(ALICE, 3.0_s, TEN).outcome,
               VisitorRegister::Outcome::AlreadyRegistered);
     EXPECT_EQ(visitors.countArrivals(), 1U);
     visitors.reset();
     EXPECT_EQ(visitors.countArrivals(), 0U);
-    EXPECT_EQ(visitors.checkIn(ALICE, 4.0_s).outcome,
+    EXPECT_EQ(visitors.checkIn(ALICE, 4.0_s, TEN).outcome,
               VisitorRegister::Outcome::Registered);
 }
 
@@ -58,7 +61,7 @@ TEST(ReceptionRegister, AcceptsAnEmptyAgenda)
                robotik::require(robotik::ConfigNode::parse("[]")));
     VisitorRegister visitors;
     robotik::require(visitors.configure(config));
-    EXPECT_EQ(visitors.checkIn(ALICE, 2.0_s).outcome,
+    EXPECT_EQ(visitors.checkIn(ALICE, 2.0_s, TEN).outcome,
               VisitorRegister::Outcome::NotFound);
     EXPECT_EQ(visitors.countArrivals(), 0U);
 }
@@ -75,10 +78,35 @@ TEST(ReceptionRegister, RequiresTheNameHostAndTimeToMatch)
     {
         SCOPED_TRACE(request.visitor + ", " + request.host + ", " +
                      request.time);
-        EXPECT_EQ(visitors.checkIn(request, 2.0_s).outcome,
+        EXPECT_EQ(visitors.checkIn(request, 2.0_s, TEN).outcome,
                   VisitorRegister::Outcome::NotFound);
         EXPECT_EQ(visitors.countArrivals(), 0U);
     }
+}
+
+// -----------------------------------------------------------------------------
+TEST(ReceptionRegister, ComparesTheHourWithTheMeeting)
+{
+    VisitorRegister visitors;
+    robotik::require(visitors.configure(agenda()));
+    auto const late =
+        visitors.checkIn(ALICE, 2.0_s, TEN + robotik::Seconds(901.0));
+    EXPECT_EQ(late.outcome, VisitorRegister::Outcome::TooLate);
+    EXPECT_EQ(late.appointment.host, "Ms Martin");
+    EXPECT_EQ(visitors.countArrivals(), 0U);
+    auto const early =
+        visitors.checkIn(ALICE, 3.0_s, TEN - robotik::Seconds(1200.0));
+    EXPECT_EQ(early.outcome, VisitorRegister::Outcome::Registered);
+    EXPECT_DOUBLE_EQ(early.before.value(), 1200.0);
+    auto config = agenda();
+    config.put("late_after", robotik::ConfigNode("1000"));
+    robotik::require(visitors.configure(config));
+    EXPECT_EQ(
+        visitors.checkIn(ALICE, 2.0_s, TEN + robotik::Seconds(901.0)).outcome,
+        VisitorRegister::Outcome::Registered);
+    robotik::require(
+        config.set("appointments.0.time", robotik::ConfigNode("ten")));
+    EXPECT_FALSE(visitors.configure(config)) << "the time must be an hour";
 }
 
 // -----------------------------------------------------------------------------
@@ -93,7 +121,7 @@ TEST(ReceptionRegister, RefusesAmbiguousAppointments)
     config.put("appointments", appointments);
     VisitorRegister visitors;
     robotik::require(visitors.configure(config));
-    EXPECT_EQ(visitors.checkIn(ALICE, 2.0_s).outcome,
+    EXPECT_EQ(visitors.checkIn(ALICE, 2.0_s, TEN).outcome,
               VisitorRegister::Outcome::Ambiguous);
     EXPECT_EQ(visitors.countArrivals(), 0U);
 }
@@ -114,7 +142,7 @@ TEST(ReceptionRegister, RejectsMalformedConfigurationWithoutReplacingTheAgenda)
         EXPECT_FALSE(visitors.configure(
             robotik::require(robotik::ConfigNode::parse(text))));
     }
-    EXPECT_EQ(visitors.checkIn(ALICE, 2.0_s).outcome,
+    EXPECT_EQ(visitors.checkIn(ALICE, 2.0_s, TEN).outcome,
               VisitorRegister::Outcome::Registered);
 }
 

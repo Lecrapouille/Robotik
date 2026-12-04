@@ -24,7 +24,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Actuator**: a device that acts: a motor, a group of joints, a suction gripper. Each one is also a *resource* of the same name.
 - **Backend**: what really moves the joints. In simulation it is MuJoCo; on a real robot it would be a driver. The code above does not change. A backend sees the robot only through a `RobotIo`.
 - **Capture stamp**: the time a sensor measured, kept by its reading even when the reading arrives later (latency). A belief takes the stamp of the reading it comes from.
-- **Clock**: the one time of a mission (`Hal/Clock.hpp`). In a simulation it is the time of the physics (`SimulatedClock`), so a run does not depend on the speed of the computer; on a real robot it is the wall time (`SteadyClock`).
+- **Clock**: the one time of a mission (`Hal/Clock.hpp`). In a simulation it is the time of the physics (`SimulatedClock`), so a run does not depend on the speed of the computer; on a real robot it is the wall time (`SteadyClock`). It also gives the hour of the day (`time_of_day`): the hour of the scenario (`clock:`) in a simulation, the hour of the computer on a robot.
 - **Configuration**: the values of all the joints of a robot together: it says the shape of the robot. A *waypoint* saves one.
 - **Device**: a sensor or an actuator.
 - **Flange**: the plate at the end of an arm, where a tool is screwed.

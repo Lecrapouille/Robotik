@@ -33,7 +33,9 @@ Write four things apart, each once, and let RobotIK build the product:
 
 ## 🎯 The target
 
-What the Reception package writes when the phases below are done. The
+What the Reception package writes when the phases below are done (now
+`demos/Reception/scenarios/check_in.scenario.yaml`, which differs in its
+details). The
 values of the inputs replace `${input.x}` before the file is read, as an
 override does today: a generated run is one concrete scenario, and the run
 report keeps its values.
@@ -48,7 +50,7 @@ scenario:
     host_here:  { one_of: [true, false] }
   constraints:
     - (implies (input says_first nothing) (>= (input arrival) 0))
-  clock: { time_of_day: "09:40" }
+  clock: { time_of_day: "10:00", offset: "${input.arrival}" }
   hearing: { fidelity: meaning }             # the robot gets the slots
   story:
     imports: [ scenarios/visitor.story.yaml ]
@@ -57,7 +59,7 @@ scenario:
     events:
       - id: arrive
         actor: woman
-        start: (> time (+ 1200 (input arrival)))
+        start: (> time 1)                    # the clock starts at her hour
         actions:
           - call: { behavior: introduce, args: { level: "${input.says_first}" } }
       - id: "answer_${slot}"                 # 3 events after the load
@@ -247,12 +249,22 @@ on the order of the events in the file. Two faults today, seen in
 
 ## 🕰 8. Time of day
 
-- [ ] `clock: { time_of_day: "09:40" }` in the scenario: the hour at the
-      start of the run. `(time_of_day)` gives the seconds since midnight. A
-      `SteadyClock` on hardware gives the hour of the computer.
-- [ ] Contexts (`RobotContext`, `CellContext`) give the hour of the clock:
-      the agenda of Reception compares it with the meeting (early, late).
-      Never `std::chrono` in a skill.
+- [x] `clock: { time_of_day: "09:40", offset: s }` in the scenario: the
+      hour at the start of the run (`offset` takes an input). The metric
+      `time_of_day` gives the seconds since midnight, as `time` (a metric,
+      not a query: conditions write `(> time_of_day 36900)`).
+      `Clock::getTimeOfDay`: a `SteadyClock` on hardware gives the hour of
+      the computer; `parseTimeOfDay`, `formatTimeOfDay` (`Hal/Clock.hpp`).
+- [x] Contexts (`RobotContext`, `CellContext`) give the hour of the clock
+      (`time_of_day`): the agenda of Reception compares it with the meeting
+      (early, `too_late` after `late_after`). Never `std::chrono` in a skill.
+- [x] Reception: the input `arrival` of `check_in`, the case `on_time` of
+      the experiment (30 runs); `welcome` and `escort` start at 09:55.
+- [x] Tests: `Clock.GivesTheHourOfTheDay`,
+      `ReceptionRegister.ComparesTheHourWithTheMeeting`;
+      doc/reference/scenario-file.md "Time of day".
+- [ ] Conditions without arithmetic: `(> time_of_day (+ 36000 900))` is
+      not possible; write the sum.
 
 ## 🔬 9. Later
 

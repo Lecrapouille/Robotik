@@ -81,6 +81,11 @@ struct CellContext
     Robot* devices = nullptr;
     /// Id of the cell (the @c id: of the world file).
     std::string_view id{};
+    /// The hour at the start of the tick, as the time since midnight
+    /// (@c Clock::getTimeOfDay): compare it with an hour of a file
+    /// (@c parseTimeOfDay("10:00")), never with @c std::chrono. Last, so
+    /// that a context written in order keeps its fields.
+    Seconds time_of_day{};
 };
 
 // ----------------------------------------------------------------------------

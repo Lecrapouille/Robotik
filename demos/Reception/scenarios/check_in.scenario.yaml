@@ -1,8 +1,8 @@
-# A visitor checks in at the desk. The inputs choose what she says first,
-# whom she comes to see, whether she answers the questions of the robot, and
-# whether the robot gets the meaning of the words or the words only. One
-# file for 20 runs; experiments/reception.experiment.yaml plays them
-# pairwise. Alone, the file plays the first value of each input.
+# A visitor checks in at the desk. The inputs choose when she comes, what
+# she says first, whom she comes to see, whether she answers the questions
+# of the robot, and whether the robot gets the meaning of the words or the
+# words only. One file for 120 runs; experiments/reception.experiment.yaml
+# chooses some. Alone, the file plays the first value of each input.
 scenario:
   id: check_in
   description: A visitor checks in; what she says and knows changes from run to run.
@@ -12,6 +12,7 @@ scenario:
   seed: 1
   perception: { blind: truth }
   inputs:
+    arrival:    { range: [-1200, 1800], step: 600 }   # s from the meeting (10:00)
     says_first: { one_of: [all, name, nothing] }
     host:       { one_of: [Martin, Durand] }     # the agenda knows Ms Martin only
     answers:    { one_of: [true, false] }        # she answers the questions
@@ -20,6 +21,8 @@ scenario:
     # She says everything at once: the answers do not change the run.
     - (implies (input says_first all) (input answers true))
   hearing: { fidelity: "${input.hearing}" }
+  # The run starts at the hour she comes: 10:00 plus the input arrival.
+  clock: { time_of_day: "10:00", offset: "${input.arrival}" }
   timeout: 60
   stop_when: (or (event_done to_meeting) (event_done leave))
 
@@ -55,7 +58,7 @@ scenario:
         after: arrive
         actions:
           - wait_until:
-              condition: (or (said robot registered) (said robot no_appointment) (said robot request_not_understood))
+              condition: (or (said robot registered) (said robot no_appointment) (said robot too_late) (said robot request_not_understood))
               timeout: 40
 
       - id: to_meeting
@@ -94,9 +97,13 @@ scenario:
     - condition: (not (asked robot name))
       phase: always
       when: (and (input hearing meaning) (input says_first name))
-    # The verdict of the check-in, by case.
+    # The verdict of the check-in, by case. Later than 15 min (900 s), the
+    # robot does not register her.
     - condition: (= reception.registered 1)
-      when: (and (input hearing meaning) (input host Martin) (input answers true))
+      when: (and (input hearing meaning) (input host Martin) (input answers true) (<= (input arrival) 900))
+    - condition: (said robot too_late)
+      eventually: true
+      when: (and (input hearing meaning) (input host Martin) (input answers true) (> (input arrival) 900))
     - condition: (said robot no_appointment)
       eventually: true
       when: (and (input hearing meaning) (input host Durand) (input answers true))
@@ -105,4 +112,4 @@ scenario:
       when: (or (input hearing text) (input answers false))
     - condition: (= reception.registered 0)
       phase: always
-      when: (or (input hearing text) (input host Durand) (input answers false))
+      when: (or (input hearing text) (input host Durand) (input answers false) (> (input arrival) 900))
