@@ -93,7 +93,7 @@ public:
         m_offsets.clear();
         m_height = 0.0;
         m_travel = 0.0;
-        m_tare = robotik::Vector3::ZERO;
+        m_tare = robotik::Vector3N::ZERO;
         m_elapsed = robotik::Seconds{};
     }
 
@@ -127,7 +127,7 @@ private:
     /// Height of the tool over the path (m), negative when it presses.
     double m_height = 0.0;
     /// Force read before the contact (the weight of the tool), subtracted.
-    robotik::Vector3 m_tare = robotik::Vector3::ZERO;
+    robotik::Vector3N m_tare = robotik::Vector3N::ZERO;
     /// Length of the path done (m).
     double m_travel = 0.0;
     robotik::Seconds m_elapsed{};

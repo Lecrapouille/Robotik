@@ -72,12 +72,57 @@ struct PlanarVelocity
     AngularVelocity yaw{};    ///< Turn rate about base Z.
 };
 
-/// Position (m) or direction, in double precision.
+/// Position (m) or direction, in double precision: the type of
+/// @c Pose::position. A quantity that is not a length has its own type
+/// below (@ref Vector3mps, @ref Vector3N...).
 using Vector3 = compages::Vector3g;
 /// A move along X, Y, Z with its unit: `Vector3m(0.0_m, 0.0_m, 0.01_m)`.
 using Vector3m = compages::Vector3m;
 /// Three turns about X, Y, Z with their unit (rad).
 using Vector3rad = compages::Vector<Radians, 3u>;
+/// A velocity along X, Y, Z (m/s).
+using Vector3mps = compages::Vector<LinearVelocity, 3u>;
+/// A turn rate about X, Y, Z (rad/s).
+using Vector3radps = compages::Vector<AngularVelocity, 3u>;
+/// An acceleration along X, Y, Z (m/s²).
+using Vector3mps2 = compages::Vector<LinearAcceleration, 3u>;
+/// A force along X, Y, Z (N).
+using Vector3N = compages::Vector<Force, 3u>;
+/// A torque about X, Y, Z (N.m).
+using Vector3Nm = compages::Vector<Torque, 3u>;
+/// Moments of inertia about X, Y, Z (kg.m²).
+using Vector3kgm2 = compages::Vector<MomentOfInertia, 3u>;
+
+// ----------------------------------------------------------------------------
+/// The numbers of a vector with a unit, in SI, for a computation inside an
+/// implementation (a filter, a physics engine). Call it once at the top,
+/// then give the result back with @ref withUnit.
+/// @code
+/// robotik::Vector3 const v = robotik::plain(track.velocity); // m/s
+/// @endcode
+/// @param p_vector A vector of quantities (m, m/s, N...).
+/// @return The same values without their unit.
+// ----------------------------------------------------------------------------
+template <typename Q>
+[[nodiscard]] inline Vector3 plain(compages::Vector<Q, 3u> const& p_vector)
+{
+    return Vector3(p_vector.x.value(), p_vector.y.value(), p_vector.z.value());
+}
+
+// ----------------------------------------------------------------------------
+/// Gives SI numbers their unit back: the reverse of @ref plain.
+/// @code
+/// track.velocity = robotik::withUnit<robotik::LinearVelocity>(v);
+/// @endcode
+/// @tparam Q Unit of each value (@c Length, @c LinearVelocity, @c Force...).
+/// @param p_values Values in SI.
+/// @return The vector of quantities.
+// ----------------------------------------------------------------------------
+template <typename Q>
+[[nodiscard]] inline compages::Vector<Q, 3u> withUnit(Vector3 const& p_values)
+{
+    return compages::Vector<Q, 3u>(Q(p_values.x), Q(p_values.y), Q(p_values.z));
+}
 /// Rotation as a unit quaternion (w, x, y, z).
 using Quaternion = compages::Quatd;
 /// Where a frame is and how it is turned, in its parent frame (position in m).

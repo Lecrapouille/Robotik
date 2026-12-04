@@ -231,7 +231,8 @@ Status TraceSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 
     // Force of the contact along the tool, pushing it back (N): the tool
     // points down, the tray pushes it up.
-    double const felt = (sensor->getReading().wrench.force - m_tare).z;
+    double const felt =
+        (sensor->getReading().wrench.force - m_tare).z.value();
 
     // Where the tool goes now: over the path, or on it and pressing.
     double const dt = p_dt.value();

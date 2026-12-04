@@ -474,9 +474,9 @@ static void addFreeBox(mjSpec* p_host, FreeBox const& p_box)
     body->ipos[0] = body->ipos[1] = body->ipos[2] = 0.0;
     body->iquat[0] = 1.0;
     body->iquat[1] = body->iquat[2] = body->iquat[3] = 0.0;
-    body->inertia[0] = p_box.inertia.x;
-    body->inertia[1] = p_box.inertia.y;
-    body->inertia[2] = p_box.inertia.z;
+    body->inertia[0] = p_box.inertia.x.value();
+    body->inertia[1] = p_box.inertia.y.value();
+    body->inertia[2] = p_box.inertia.z.value();
     body->explicitinertial = 1;
     if (!p_box.fixed)
     {
@@ -1224,8 +1224,9 @@ void MujocoBackend::step(RobotIo& p_robot, Seconds p_dt)
         BaseState base;
         base.pose.position = Vector3(q[0], q[1], q[2]);
         base.pose.rotation = Quaternion(q[3], q[4], q[5], q[6]).normalized();
-        base.twist.linear = Vector3(v[0], v[1], v[2]);
-        base.twist.angular = base.pose.rotation * Vector3(v[3], v[4], v[5]);
+        base.twist.linear = withUnit<LinearVelocity>(Vector3(v[0], v[1], v[2]));
+        base.twist.angular = withUnit<AngularVelocity>(
+            base.pose.rotation * Vector3(v[3], v[4], v[5]));
         member.robot->measureBase(base);
     }
     m_impl->stale_wrenches = true;
@@ -1354,8 +1355,8 @@ std::optional<Wrench> MujocoBackend::wrench(std::string const& p_link) const
                          data->subtree_com + 3 * model->body_rootid[body],
                          data->xmat + 9 * body);
     Wrench result;
-    result.torque = Vector3(spatial[0], spatial[1], spatial[2]);
-    result.force = Vector3(spatial[3], spatial[4], spatial[5]);
+    result.torque = withUnit<Torque>(Vector3(spatial[0], spatial[1], spatial[2]));
+    result.force = withUnit<Force>(Vector3(spatial[3], spatial[4], spatial[5]));
     return result;
 }
 

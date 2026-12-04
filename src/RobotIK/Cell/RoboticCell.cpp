@@ -648,7 +648,8 @@ void RoboticCell::connectBackend()
                 FreeBox{ spec.id,
                          spec.shape->size,
                          spec.mass.value(),
-                         boxInertia(spec.mass, spec.shape->size),
+                         withUnit<MomentOfInertia>(
+                             boxInertia(spec.mass, spec.shape->size)),
                          record.nominal,
                          spec.friction < 0.0 ? 1.0 : spec.friction });
         }
@@ -686,7 +687,8 @@ void RoboticCell::addRigidProps(MujocoBackend& p_physics)
             p_physics.addBox(FreeBox{ spec.id,
                                       size,
                                       spec.mass.value(),
-                                      boxInertia(spec.mass, size),
+                                      withUnit<MomentOfInertia>(
+                                          boxInertia(spec.mass, size)),
                                       record.nominal,
                                       friction });
             graspable.push_back({ spec.id, 0.5 * size.z });
@@ -709,7 +711,7 @@ void RoboticCell::addRigidProps(MujocoBackend& p_physics)
             FreeBox part{ p_name,
                           p_size,
                           1.0,
-                          Vector3::ZERO,
+                          Vector3kgm2::ZERO,
                           at * Pose{ p_offset, Quaternion{} },
                           friction };
             part.fixed = true;

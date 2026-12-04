@@ -60,9 +60,10 @@ bool ForceTorqueSensor::sample(RobotRuntime const& p_robot, Seconds p_now)
     reading.frame = m_config.link;
     reading.sequence = countSamples() + 1U;
     reading.valid = true;
-    reading.wrench.force = applyNoise(m_config.force, wrench->force, m_random);
-    reading.wrench.torque =
-        applyNoise(m_config.torque, wrench->torque, m_random);
+    reading.wrench.force = withUnit<Force>(
+        applyNoise(m_config.force, plain(wrench->force), m_random));
+    reading.wrench.torque = withUnit<Torque>(
+        applyNoise(m_config.torque, plain(wrench->torque), m_random));
     m_readings.push(p_now, std::move(reading));
     if (!m_resolved)
     {
