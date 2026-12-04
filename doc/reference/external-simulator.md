@@ -7,10 +7,13 @@ The two programs talk over a TCP port, one JSON object per line: the other simul
 ## 🔌 Hosts
 
 ```bash
-robotik-run my_package/scenarios/greeter.scenario.yaml --external 7600
+robotik-run my_package/scenarios/greeter.scenario.yaml --external 7600   # without a window
+robotik-sim my_package/scenarios/greeter.scenario.yaml --external 7600   # to watch it
 ```
 
 The host listens on the port (`0`: one the system chooses, printed on the error stream: `listening on port 41234`) and plays the messages of one client at a time. `robotik-run` ends when the client sends `quit` or leaves; it then prints the report and exits with 0 when every assertion passed, 2 otherwise. The scenario is in a package (a folder with a `plugin.yaml`); a package of scenarios only needs no library ([plugin.yaml](plugin.md)).
+
+`robotik-sim` shows the run as the other simulator plays it: the robot where it is, the actors, their sentences, the assertions, the timeline. The messages set the pace; the toolbar shows "External simulator". A new client starts with a `reset`.
 
 `make check-external` plays a scenario of the tests this way and checks the answers.
 

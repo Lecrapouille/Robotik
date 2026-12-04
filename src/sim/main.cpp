@@ -44,8 +44,9 @@ int main(int argc, char** argv)
     // robotik-sim [scenario] [--screenshot file.png] [--screenshot-ui
     // file.png] [--at seconds] [--workspace plugin|robot|mission|autonomy]
     // [--select skill:<name>|resource:<name>|robot:<id>|object:<name>]
-    // [--maximize <view>] [--view <view>], view: scene|camera|timeline|
-    // plots|tree|planner|graph|events (--view opens and focuses the editor)
+    // [--maximize <view>] [--view <view>] [--external port], view: scene|
+    // camera|timeline|plots|tree|planner|graph|events (--view opens and
+    // focuses the editor; --external: another simulator plays the scenario)
     std::string select;
     std::optional<Workspace> preset;
     std::optional<PanelKind> view;
@@ -90,6 +91,16 @@ int main(int argc, char** argv)
         else if (argument == "--at" && i + 1 < argc)
         {
             app.screenshot_at = std::stod(argv[++i]);
+        }
+        else if (argument == "--external" && i + 1 < argc)
+        {
+            unsigned long const port = std::stoul(argv[++i]);
+            if (port > 65535UL)
+            {
+                std::cerr << "--external: no TCP port " << port << '\n';
+                return 1;
+            }
+            app.external_port = static_cast<unsigned short>(port);
         }
         else
         {

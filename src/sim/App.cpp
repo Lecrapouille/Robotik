@@ -177,6 +177,7 @@ App::~App()
     // disconnect from the signals of a simulation already freed.
     plugins.stop();
     plugins.detach();
+    external_session.reset();
     simulation.reset();
     logic.reset();
     plugins.release();
@@ -221,6 +222,7 @@ void App::load(bool p_keep_tool)
     }
     plugins.stop();
     plugins.detach();
+    external_session.reset();
     simulation.reset();
     logic.reset();
     plugins.release();
@@ -328,6 +330,7 @@ void App::load(bool p_keep_tool)
     ui.place_plugin_panels = true;
     ui.focus_plugin_panel = true;
     history.record(shownRobot(*this), simulation->time());
+    connectExternal();
 
     // Compages uses Y pointing up. After converting the robot model, the robot
     // stands on the XZ plane. View the table from above and in front. A package
@@ -426,8 +429,89 @@ void App::advance(robotik::Seconds p_elapsed)
 }
 
 // -----------------------------------------------------------------------------
+void App::connectExternal()
+{
+    if (!external_port)
+    {
+        return;
+    }
+    if (simulation->cell().external() == nullptr)
+    {
+        error = "--external: the scenario is not played by another "
+                "simulator; give it physics: { backend: external }";
+        return;
+    }
+#ifdef ROBOTIK_HAS_EXTERNAL_LINK
+    if (!external_server)
+    {
+        auto server = std::make_unique<robotik::ExternalServer>();
+        if (robotik::Result<void> listened = server->listen(*external_port);
+            !listened)
+        {
+            error = "--external: " + listened.error();
+            return;
+        }
+        std::cerr << "robotik-sim: listening on port " << server->port()
+                  << std::endl;
+        external_server = std::move(server);
+    }
+    openExternalSession();
+    // The other simulator sets the pace: the view follows its messages.
+    playing = true;
+#else
+    error = "--external: this build has no network";
+#endif
+}
+
+// -----------------------------------------------------------------------------
+void App::stepExternal()
+{
+#ifdef ROBOTIK_HAS_EXTERNAL_LINK
+    for (std::string const& line : external_server->receive())
+    {
+        std::string const answer = external_session->handle(line);
+        if (!external_session->running())
+        {
+            break;
+        }
+        external_server->send(answer);
+    }
+    if (!external_session->running() || external_server->takeDisconnected())
+    {
+        // The next client starts with a reset, on a new session.
+        openExternalSession();
+    }
+    // A reset of the other simulator starts a new run, reported in turn.
+    m_reported = m_reported && simulation->finished();
+    if (simulation->finished() && !m_reported)
+    {
+        m_reported = true;
+        report(*simulation);
+    }
+#endif
+}
+
+// -----------------------------------------------------------------------------
+void App::openExternalSession()
+{
+    external_session = std::make_unique<robotik::ExternalSession>(
+        *simulation,
+        [this](robotik::Seconds p_dt)
+        {
+            simulation->step(p_dt);
+            plugins.afterStep(p_dt);
+            history.record(shownRobot(*this), simulation->time());
+        });
+}
+
+// -----------------------------------------------------------------------------
 void App::step(robotik::Seconds p_elapsed)
 {
+    if (external_session)
+    {
+        stepExternal();
+        return;
+    }
     if (owns_clock)
     {
         if (step_once)
