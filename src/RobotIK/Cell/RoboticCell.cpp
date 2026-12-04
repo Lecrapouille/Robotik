@@ -543,10 +543,13 @@ void RoboticCell::buildRecord(Record& p_record, SceneView* p_view)
         return;
     }
     // MuJoCo names of a model body start with its id: two copies of a
-    // model can share the world.
+    // model can share the world. Another simulator names the whole model by
+    // the id of its entity.
     UrdfLinks const links = readLinks(spec.model);
     std::string const prefix = spec.id + "/";
-    p_record.body = prefix + links.root;
+    p_record.body = m_desc.physics.backend == PhysicsSpec::Backend::External
+                        ? spec.id
+                        : prefix + links.root;
     for (std::string const& link : links.names)
     {
         p_record.links.insert(prefix + link);

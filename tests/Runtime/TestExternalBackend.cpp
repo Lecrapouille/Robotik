@@ -169,6 +169,35 @@ TEST(ExternalBackend, PropsActorsAndRobotsStartWhereTheOtherSimulatorPutsThem)
 }
 
 // -----------------------------------------------------------------------------
+TEST(ExternalBackend, AModelBodyIsWhereTheOtherSimulatorPutsIt)
+{
+    robotik::CellDesc description = externalCell();
+    robotik::EntityDesc easel;
+    easel.id = "easel";
+    easel.type = robotik::EntityDesc::Type::Body;
+    easel.model = repoFile("demos/Painter/data/chevalet.urdf");
+    easel.physics = robotik::EntityDesc::Physics::Fixed;
+    easel.pose.position = { 0.65, 0.0, 0.0 };
+    description.entities.push_back(easel);
+    auto opened = robotik::StandaloneMission::open(std::move(description));
+    ASSERT_TRUE(opened) << opened.error();
+    robotik::Mission& mission = opened.value().mission();
+    robotik::RoboticCell& cell = mission.cell();
+    robotik::ExternalWorld& world = *cell.external();
+
+    world.setPose("easel", robotik::Pose{ { -3.0, 2.0, 0.0 }, {} });
+    mission.reset(robotik::Seed{ 1U });
+    EXPECT_NEAR(cell.requirePose("easel").position.x, -3.0, 1e-6);
+    EXPECT_NEAR(cell.requirePose("easel").position.y, 2.0, 1e-6);
+
+    world.setTime(robotik::Seconds(0.05));
+    world.setPose("easel", robotik::Pose{ { 1.0, -1.0, 0.0 }, {} });
+    mission.step(robotik::Seconds(0.05));
+    EXPECT_NEAR(cell.requirePose("easel").position.x, 1.0, 1e-6)
+        << "a body moves where the other simulator moves it";
+}
+
+// -----------------------------------------------------------------------------
 TEST(ExternalBackend, TheConditionsReadWhatTheOtherSimulatorMeasures)
 {
     robotik::Scenario const scenario = robotik::require(readScenario(R"({
