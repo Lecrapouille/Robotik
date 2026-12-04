@@ -7,11 +7,14 @@
 
 /// @file main.cpp
 /// Runs a scenario, every case of an experiment, or a factory (several
-/// cells joined by buffers), without a window.
+/// cells joined by buffers), without a window. With --external, another
+/// simulator plays the scenario through a TCP port
+/// (doc/reference/external-simulator.md).
 ///
 /// Exit code: 0 when every run passed its assertions, 2 when one failed, 1
 /// when a file or a plugin could not be loaded.
 
+#include "RobotIK/Package/ExternalSession.hpp"
 #include "RobotIK/Package/Factory.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/Scenario/FileRole.hpp"
@@ -24,6 +27,8 @@
 
 #include "Compages/Core/Units.hpp"
 
+#include "ExternalServer.hpp"
+
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -32,6 +37,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <vector>
 
 #define HEADLESS_DT_S 0.01
 /// Safety net for scenarios without a timeout of their own.
@@ -47,6 +53,9 @@ struct Options
     /// How fast the runs go: as fast as possible by default; --real-time
     /// follows the wall clock (hardware in the loop, a demo to watch).
     robotik::Pacer pace;
+    /// --external: the TCP port on which another simulator plays the
+    /// scenario (0: one the system chooses).
+    std::optional<unsigned short> external;
 };
 
 // -----------------------------------------------------------------------------
@@ -56,7 +65,8 @@ static void usage()
     std::cerr << "usage: robotik-run <x.scenario.yaml | x.rl.yaml | "
                  "x.experiment.yaml | x.factory.yaml> [--seed N]\n"
                  "                        [--report report.json] [--trace]\n"
-                 "                        [--real-time [factor]]\n";
+                 "                        [--real-time [factor]]\n"
+                 "                        [--external port]\n";
 }
 
 // -----------------------------------------------------------------------------
@@ -74,6 +84,15 @@ static std::optional<Options> parse(int argc, char** argv)
         else if (argument == "--report" && i + 1 < argc)
         {
             options.report = argv[++i];
+        }
+        else if (argument == "--external" && i + 1 < argc)
+        {
+            unsigned long const port = std::stoul(argv[++i]);
+            if (port > 65535UL)
+            {
+                return std::nullopt;
+            }
+            options.external = static_cast<unsigned short>(port);
         }
         else if (argument == "--trace")
         {
@@ -175,9 +194,47 @@ static void printTrace(robotik::Simulation const& p_simulation)
 }
 
 // ----------------------------------------------------------------------------
+/// Plays the messages of another simulator until it quits or leaves.
+/// @return False when the port cannot be opened.
+// ----------------------------------------------------------------------------
+static bool playExternal(robotik::StandaloneSimulation& p_opened,
+                         unsigned short p_port)
+{
+    robotik::ExternalServer server;
+    if (robotik::Result<void> listened = server.listen(p_port); !listened)
+    {
+        std::cerr << "robotik-run: " << listened.error() << '\n';
+        return false;
+    }
+    robotik::ExternalSession session(
+        p_opened.simulation(),
+        [&p_opened](robotik::Seconds p_dt) { p_opened.step(p_dt); });
+    std::cerr << "robotik-run: listening on port " << server.port()
+              << std::endl;
+    while (session.running() && !server.takeDisconnected())
+    {
+        std::vector<std::string> const lines = server.receive();
+        if (lines.empty())
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        for (std::string const& line : lines)
+        {
+            std::string const answer = session.handle(line);
+            if (!session.running())
+            {
+                break;
+            }
+            server.send(answer);
+        }
+    }
+    return true;
+}
+
+// ----------------------------------------------------------------------------
 /// One run of an opened simulation (its plugin, its world, its scenario): it
-/// goes until the scenario says it ends. @p_opened failed: the record says
-/// why.
+/// goes until the scenario says it ends, or, with @p p_external, until the
+/// other simulator quits. @p_opened failed: the record says why.
 // ----------------------------------------------------------------------------
 static robotik::RunRecord
 run(robotik::Result<robotik::StandaloneSimulation> p_opened,
@@ -186,7 +243,8 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
     std::optional<std::uint64_t> p_seed,
     std::vector<std::string> const& p_metrics,
     bool p_trace,
-    robotik::Pacer const& p_pace)
+    robotik::Pacer const& p_pace,
+    std::optional<unsigned short> p_external = std::nullopt)
 {
     if (!p_opened)
     {
@@ -202,6 +260,23 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
     if (p_seed)
     {
         simulation.reset(robotik::Seed{ *p_seed });
+    }
+    if (p_external)
+    {
+        if (!playExternal(opened, *p_external))
+        {
+            robotik::RunRecord failed;
+            failed.case_id = p_case;
+            failed.scenario = p_scenario;
+            failed.error = "the TCP port of the other simulator did not open";
+            return failed;
+        }
+        simulation.conclude();
+        if (p_trace)
+        {
+            printTrace(simulation);
+        }
+        return robotik::captureRun(simulation, p_case, p_metrics);
     }
 
     // Simulated time is summed across resets: a plugin that owns the clock
@@ -314,7 +389,15 @@ int main(int argc, char** argv)
 
     try
     {
-        if (robotik::fileRole(options->file) == robotik::FileRole::Factory)
+        bool const factory =
+            robotik::fileRole(options->file) == robotik::FileRole::Factory;
+        if (options->external && (factory || robotik::isExperiment(options->file)))
+        {
+            std::cerr << "robotik-run: --external plays one scenario, not an "
+                         "experiment nor a factory\n";
+            return 1;
+        }
+        if (factory)
         {
             return runFactory(*options);
         }
@@ -392,7 +475,8 @@ int main(int argc, char** argv)
                                       options->seed,
                                       { "time" },
                                       true,
-                                      options->pace));
+                                      options->pace,
+                                      options->external));
             for (robotik::Check const& check : report.runs.back().checks)
             {
                 std::cout << '[' << robotik::toString(check.verdict) << "] "

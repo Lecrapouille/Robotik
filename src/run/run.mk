@@ -10,5 +10,5 @@ TARGETS += robotik-run
 robotik-run.DESCRIPTION := Headless robot runtime (Pinocchio + MuJoCo + Compages)
 robotik-run.SOURCES := main.cpp
 robotik-run.INCLUDES := .
-robotik-run.DEPENDS := robotik-core
+robotik-run.DEPENDS := robotik-core robotik-link
 robotik-run.LIBS := -ldl
