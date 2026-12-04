@@ -598,6 +598,16 @@ Pose RoboticCell::resolveNominal(EntityDesc const& p_spec) const
 void RoboticCell::connectBackend()
 {
     CellDesc const& world = m_desc;
+    if (world.physics.backend == PhysicsSpec::Backend::External)
+    {
+        m_external = std::make_shared<ExternalWorld>();
+        for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+        {
+            robot->connect(
+                ExternalWorld::member(m_external, robot->robot().getId()));
+        }
+        return;
+    }
     MujocoOptions options = m_physics_options;
     // Rigid props rest on the ground: they need a floor.
     bool const rigid = std::ranges::any_of(
