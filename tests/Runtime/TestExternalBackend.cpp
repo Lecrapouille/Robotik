@@ -125,3 +125,38 @@ world:
               std::string::npos)
         << wrong.error();
 }
+
+// -----------------------------------------------------------------------------
+TEST(ExternalBackend, PropsActorsAndRobotsStartWhereTheOtherSimulatorPutsThem)
+{
+    robotik::CellDesc description = externalCell();
+    robotik::EntityDesc visitor;
+    visitor.id = "visitor";
+    visitor.type = robotik::EntityDesc::Type::Actor;
+    visitor.pose.position = { 3.0, 0.0, 0.0 };
+    description.entities.push_back(visitor);
+    auto opened = robotik::StandaloneMission::open(std::move(description));
+    ASSERT_TRUE(opened) << opened.error();
+    robotik::Mission& mission = opened.value().mission();
+    robotik::RoboticCell& cell = mission.cell();
+    robotik::ExternalWorld& world = *cell.external();
+
+    robotik::Quaternion const facing_y = robotik::Quaternion::fromAngleAxis(
+        robotik::Radians(1.5707963), robotik::Vector3(0.0, 0.0, 1.0));
+    world.setPose("box", robotik::Pose{ { -1.0, 4.0, 0.0 }, {} });
+    world.setPose("visitor", robotik::Pose{ { 0.5, 5.0, 0.0 }, facing_y });
+    world.setBase("arm", robotik::Pose{ { 7.0, 8.0, 0.0 }, {} });
+    mission.reset(robotik::Seed{ 1U });
+
+    EXPECT_NEAR(cell.requirePose("box").position.x, -1.0, 1e-6);
+    EXPECT_NEAR(cell.requirePose("box").position.y, 4.0, 1e-6);
+    robotik::Pose const visitor_pose = cell.requirePose("visitor");
+    EXPECT_NEAR(visitor_pose.position.y, 5.0, 1e-6);
+    EXPECT_NEAR(robotik::yaw(visitor_pose.rotation).value(), 1.5707963, 1e-5);
+    EXPECT_NEAR(cell.robot().getBase().pose.position.x, 7.0, 1e-9);
+
+    world.clear();
+    mission.reset(robotik::Seed{ 1U });
+    EXPECT_NEAR(cell.requirePose("visitor").position.x, 3.0, 1e-6)
+        << "without a pose sent, the world file places the actor";
+}

@@ -130,8 +130,9 @@ public:
 
     // -------------------------------------------------------------------------
     /// Starts a new episode: robots at home, sensors seeded, props and
-    /// actors placed (shifted by the seed when the description asks), the
-    /// clock at zero.
+    /// actors placed (where another simulator puts them, see @ref external,
+    /// else shifted by the seed when the description asks), the clock at
+    /// zero.
     /// @param p_seed Derives the layout ("world") and the sensor noise (one
     ///   stream per sensor name).
     // -------------------------------------------------------------------------
