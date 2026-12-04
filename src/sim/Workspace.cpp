@@ -99,7 +99,7 @@ static std::array<PanelInfo, PANEL_COUNT> const PANELS{ {
     { "Events", eventsPanel },
     { "Resources", resourcesPanel },
     { "Planner", plannerPanel },
-    { "World model", worldModelPanel },
+    { "World model", beliefsPanel },
     { "Perception", perceptionPanel },
 } };
 
@@ -145,7 +145,7 @@ PanelVisibility defaultPanels(Workspace p_workspace)
         case Workspace::Autonomy:
             open({ PanelKind::Scene,
                    PanelKind::Cameras,
-                   PanelKind::WorldModel,
+                   PanelKind::Beliefs,
                    PanelKind::Perception });
             break;
     }
@@ -665,7 +665,7 @@ static void layout(Workspace p_workspace,
                      bottom,
                      center,
                      { PanelKind::Cameras,
-                       PanelKind::WorldModel,
+                       PanelKind::Beliefs,
                        PanelKind::Perception });
             front(p_front, "Cameras");
             front(p_front, "World model");

@@ -25,7 +25,7 @@ When a demo is stable, it runs both ways — `robotik-sim x.scenario.yaml` and `
 ## 💡 Ideas for new demos
 
 - **A real SO-101 arm**: the same scenario, only the backend changes.
-- **RGB-D perception**: camera → depth → Open3D / OpenCV → WorldModel → pick.
+- **RGB-D perception**: camera → depth → Open3D / OpenCV → Beliefs → pick.
 - **Planning**: goal → PDDL / GOAP → behavior tree → skills.
-- **Reasoning**: WorldModel → Prolog facts and rules → decision.
+- **Reasoning**: Beliefs → Prolog facts and rules → decision.
 - **Strategy comparison**: the same scenario solved by a BT, a planner and a policy, compared on time, collisions, failures and robustness to faults.

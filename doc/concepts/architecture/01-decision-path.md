@@ -19,7 +19,7 @@ Sensors                  camera, IMU, lidar, force/torque
    ↓
 Perception               detectors
    ↓
-WorldModel               the beliefs, read by the skills at the next tick
+Beliefs               the beliefs, read by the skills at the next tick
 ```
 
 > **Decisions produce commands; the robot moves; sensors observe; perception updates beliefs; assertions judge on the ground truth.**

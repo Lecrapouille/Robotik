@@ -32,7 +32,7 @@ The code uses these conventions:
 | Control a gripper or motor | actuators | [Actuators](actuators.md) |
 | Write, run, cancel, or inspect skills | `Skill`, `RobotContext`, `SkillScheduler` | [Skills](skills.md) |
 | Reserve robot resources or inject faults | `ResourceManager`, `FaultInjector` | [Resources and faults](resources.md) |
-| Process images or update beliefs | `Detector`, `PerceptionPipeline`, `WorldModel` | [Perception and beliefs](perception.md) |
+| Process images or update beliefs | `CameraDetector`, `PerceptionPipeline`, `Beliefs` | [Perception and beliefs](perception.md) |
 | Publish metrics for assertions | `Metrics` | [Metrics](metrics.md) |
 | Find a 3D model | `AssetResolver` | [Assets](assets.md) |
 | Create an RL environment | `Environment`, `SimulationEnvironment` | [Learning](learning.md) |

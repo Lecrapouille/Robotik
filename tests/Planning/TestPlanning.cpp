@@ -10,7 +10,7 @@
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
 #include "RobotIK/Robot/Resources.hpp"
-#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 
 #include <filesystem>

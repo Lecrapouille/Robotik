@@ -100,7 +100,7 @@ static void markSelection(App& p_app)
                       p_entity.worldMatrix(),
                       compages::Vector3f(0.92F, 0.93F, 0.95F));
         });
-    robotik::WorldObject const* belief = mission.worldModel().find(chosen.name);
+    robotik::WorldObject const* belief = mission.getBeliefs().find(chosen.name);
     if (belief == nullptr)
     {
         return;

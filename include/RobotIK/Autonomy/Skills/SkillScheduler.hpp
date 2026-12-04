@@ -33,6 +33,7 @@
 
 #include "RobotIK/Robot/Resources.hpp"
 #include "RobotIK/Common/Signal.hpp"
+#include "RobotIK/Autonomy/Skills/CellSkill.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 
 #include <concepts>

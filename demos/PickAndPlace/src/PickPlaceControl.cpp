@@ -108,7 +108,7 @@ static robotik::VacuumGripper* findGripper(robotik::RoboticCell& p_cell)
 static robotik::Vector3 believed(robotik::Mission const& p_mission,
                                  char const* p_name)
 {
-    robotik::WorldObject const* object = p_mission.worldModel().find(p_name);
+    robotik::WorldObject const* object = p_mission.getBeliefs().find(p_name);
     if (object == nullptr)
     {
         throw std::runtime_error(std::string("The world has no prop '") +

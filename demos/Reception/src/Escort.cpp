@@ -7,8 +7,8 @@
 
 #include "Escort.hpp"
 
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
 #include <algorithm>
@@ -149,7 +149,7 @@ robotik::Status EscortSkill::tick(robotik::RobotContext& p_context,
     robotik::Vector3 visitor;
     if (!m_return)
     {
-        auto const* person = p_context.world_model.findPerson(m_person);
+        auto const* person = p_context.beliefs.findPerson(m_person);
         bool const fresh =
             person != nullptr && p_context.time >= person->seen &&
             p_context.time - person->seen <= m_settings.fresh_for;

@@ -222,7 +222,7 @@ A scenario given by its path brings its package with it: `robotik-run demos/Pain
 
 - **The plugin does not own the world.** The `Simulation` builds the entities from the world file and destroys them. Find them by id (`cell.entity("canvas")`, `cell.requirePose("canvas")`); never keep a pointer to a world object after `shutdown`.
 - **A reset rebuilds the state** without unloading the plugin: put all episode state back in `ScenarioLogic::reset`.
-- **Skills see beliefs, not truth.** In a skill, use `RobotContext` (`robot`, `world_model`). Ground truth (`RoboticCell::requirePose`) is for metrics and assertions.
+- **Skills see beliefs, not truth.** In a skill, use `RobotContext` (`robot`, `beliefs`). Ground truth (`RoboticCell::requirePose`) is for metrics and assertions.
 - **Publish metrics, do not judge.** The scenario file holds the verdict.
 - **Units are SI**: metres, radians, seconds. Use the typed handles (`Revolute`, `Prismatic`, `Seconds`, `Radians`) when you can.
 - **Headless first.** `view` is null and there is no camera image in headless: your scenario logic must still work (see `perception.blind`).

@@ -5,21 +5,27 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file CellContext.hpp
-/// Gives what decides for the whole cell (the planner, the conditions of a
-/// tree, a skill that drives no robot) the beliefs, the time, the robots
-/// and the devices fixed to the cell, with no robot chosen for it.
+/// @file Context.hpp
+/// Gives what decides the beliefs, the time, the robots and the devices of
+/// the cell, for one tick. There is no ground truth and no simulator in it,
+/// so the same decision code runs on a real robot.
 ///
-/// A cell is the place where robots work together and share their
-/// beliefs: a robotic cell of a factory. Its robots are in @ref
-/// CellContext::team; a skill of one robot gets a @ref RobotContext, which
-/// is a cell context plus the robot it drives.
+/// Two views, one in the other:
+/// - @ref robotik::CellContext, for what decides for the whole cell (the
+///   planner, the conditions of a tree, a skill that drives no robot): no
+///   robot is chosen for it.
+/// - @ref robotik::RobotContext, for a skill of one robot: the cell context
+///   plus the robot it drives. It is the only door of a skill to the world.
+///
+/// A cell is the place where robots work together and share their beliefs:
+/// a robotic cell of a factory.
 ///
 /// @par Contract
-/// - Promises: the beliefs, the time, the robots (read only), the devices
-///   of the cell; no ground truth.
+/// - Promises: the beliefs, the time, the robots (read only, except the
+///   robot of a @ref robotik::RobotContext), the devices of the cell; no
+///   ground truth.
 /// - Expects: a reader keeps nothing of it after the tick.
-/// - Errors: @ref onlyRobot and @ref requireTeammate throw
+/// - Errors: @ref robotik::onlyRobot and @ref robotik::requireTeammate throw
 ///   @c std::logic_error: a mistake in the code.
 #pragma once
 
@@ -32,7 +38,7 @@ namespace robotik
 {
 
 class Robot;
-class WorldModel;
+class Beliefs;
 
 // ****************************************************************************
 /// Per-tick view of a cell, without a robot: what the planner, the observers
@@ -65,7 +71,7 @@ class WorldModel;
 struct CellContext
 {
     /// Beliefs about the objects of the cell, one store for every robot.
-    WorldModel& world_model;
+    Beliefs& beliefs;
     /// Clock of the cell at the start of the tick.
     Seconds time{};
     /// Duration of the tick.
@@ -116,5 +122,55 @@ struct CellContext
 ///   one with @ref requireTeammate.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Robot const& onlyRobot(CellContext const& p_context);
+
+
+// ****************************************************************************
+/// Per-tick view handed to skills: the robot API and the beliefs.
+///
+/// A skill that could read the simulator would work in simulation and fail
+/// on the real robot, where nobody knows the true pose of the cube. So the
+/// scheduler gives a skill this view and nothing else: what the robot
+/// measures and what it believes. A skill cannot tell MuJoCo from hardware.
+///
+/// It is the @ref CellContext of the cell (beliefs, time, the other
+/// robots, the devices of the cell) plus @ref robot, the robot the skill
+/// drives (@c SkillSpec::robot). It is a plain struct of references, built
+/// again at each tick: it is valid during the tick only, and a skill keeps
+/// none of it.
+///
+/// @code
+/// Status Reach::tick(RobotContext& p_context, Seconds)
+/// {
+///     WorldObject const* box = p_context.beliefs.find("box");
+///     if (box == nullptr)
+///         return Status::FAILURE;
+///     auto const q = p_context.robot.inverseKinematics("tool", target(*box));
+///     // ... command p_context.robot.getJoints() toward q
+///     return Status::RUNNING;
+/// }
+/// @endcode
+// ****************************************************************************
+struct RobotContext: CellContext
+{
+    /// Joints, sensors, actuators, resources and kinematics of the robot
+    /// the skill drives.
+    Robot& robot;
+};
+
+// ----------------------------------------------------------------------------
+/// Puts a belief in the base frame of the robot of the context, where its
+/// kinematics work (@c Robot::inverseKinematics). A robot alone keeps its
+/// beliefs in its base frame: the point is given back. With several robots
+/// the beliefs are in the world frame (@c Mission::beliefFrame): the point
+/// is moved by the estimated base, never the true one.
+/// @code
+/// robotik::Vector3 const at = robotik::toBase(p_context, cube->position);
+/// @endcode
+/// @param p_context Context of the tick.
+/// @param p_belief A position read in @c RobotContext::beliefs.
+/// @return The same point in the base frame of @c RobotContext::robot.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Vector3 toBase(RobotContext const& p_context,
+                             Vector3 const& p_belief);
 
 } // namespace robotik

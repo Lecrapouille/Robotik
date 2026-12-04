@@ -6,11 +6,13 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Planning/Backchaining.hpp"
 #include "RobotIK/Autonomy/Planning/PlanGraph.hpp"
+#include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
 
-#include "RobotIK/Autonomy/CellContext.hpp"
-#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
@@ -115,6 +117,23 @@ char const* toString(StepStatus p_status)
             return "failed";
     }
     return "?";
+}
+
+// ----------------------------------------------------------------------------
+PlanExecutor::PlanExecutor(PlannerSpec p_spec,
+                           std::vector<PlanningEntity> const& p_entities,
+                           PlanningDomain const& p_domain,
+                           std::string const& p_name,
+                           bt::NodeFactory& p_factory,
+                           SkillScheduler& p_skills)
+    : PlanExecutor(std::move(p_spec),
+                   p_entities,
+                   p_domain,
+                   p_name,
+                   p_factory,
+                   p_skills,
+                   makeKairosPlanner())
+{
 }
 
 // ----------------------------------------------------------------------------
@@ -995,7 +1014,7 @@ bool PlanExecutor::seenSince(Atom const& p_atom,
     // observed again since the step started.
     for (std::string const& id : ids(p_atom.args))
     {
-        WorldObject const* belief = p_context.world_model.find(id);
+        WorldObject const* belief = p_context.beliefs.find(id);
         if (belief != nullptr && belief->seen < p_since)
         {
             return false;
@@ -1014,7 +1033,7 @@ Truth PlanExecutor::evaluate(Atom const& p_atom,
         // A belief too old says nothing any more.
         for (std::string const& id : args)
         {
-            WorldObject const* belief = p_context.world_model.find(id);
+            WorldObject const* belief = p_context.beliefs.find(id);
             if (belief != nullptr && observed(*belief) &&
                 p_context.time - belief->seen > m_max_age)
             {

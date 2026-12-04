@@ -44,7 +44,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
              (seen by the core and its tests only: robotik-core exports include/ alone)
   Common/   Math (units, Pose, from Compages), Result (+ROBOTIK_TRY), Signal,
             Config (editable YAML tree), Random (Seed), Version,
-            Condition (compiled PDDL-like conditions), Metrics
+            Condition (compiled PDDL-like conditions), Metrics,
+            Status, TreeTypes (tree types without BlackThorn)
   Hal/      what a backend implements and sees: RobotBackend, RobotIo (joint
             commands in, measures out), PhysicsWorld (simulation only),
             JointTypes, Measurements, ToolMount, Clock, Pacer
@@ -59,10 +60,12 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             objects, devices `getDevices()`, physics, truth, world queries,
             clock), StandaloneCell (StandaloneCell::open: no
             job), Grasp/ (how a gripper holds, per fidelity)
-  Autonomy/ what decides: Skills/ (Skill, CellSkill), SkillScheduler,
-            CellContext, RobotContext, Status,
-            TreeTypes, Perception/ (WorldModel), Planning/ (Pddl, PlannerSpec,
-            PlanningDomain, PlanExecutor, PlanGraph, Kairos/), Agents/
+  Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
+            Skills/ (Skill, CellSkill, SkillScheduler, SkillNodes),
+            Perception/ (CameraDetector, PersonTracker), Planning/ (Pddl,
+            PlannerSpec, PlanningDomain, PlanExecutor, PlanTypes; private in
+            src/: PlanningEngine, PlanGraph, Backchaining, Kairos/), Agents/
+            (Agent, AgentAction, AgentObservation)
   Mission/  a job in C++: MissionSpec (data: controller, faults, perception,
             story, parameters), Mission (step loop, controllers, scheduler,
             beliefs, perception fidelity; owns its RoboticCell: `cell()`),
@@ -126,7 +129,7 @@ sources. At run time the hosts find the built packages with
   prove RobotIK fits any robot project. Known leaks and the rule:
   `robotik-plugin` skill, "Core stays agnostic". Report a new leak.
 
-- Skills see only `RobotContext` (robot API + `WorldModel` beliefs). Never
+- Skills see only `RobotContext` (robot API + `Beliefs` beliefs). Never
   give them ground truth (`RoboticCell::requirePose/requireQuery`); that is for metrics,
   assertions, RL reward. `RobotRuntime` (own header) owns the `Robot` of
   the skills (composition, `friend`, not a base class) and alone holds the

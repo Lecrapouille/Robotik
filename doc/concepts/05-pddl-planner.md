@@ -32,7 +32,7 @@ The words of this page:
 | **Skill** | C++ code that moves the robot or reads sensors for one step, through `RobotContext` ([05](04-skills-and-behavior-trees.md)). Examples: `Detect`, `Approach`, `Grasp`. |
 | **ScenarioLogic** | The plugin C++ class for a scenario (`PickPlaceLogic`, `PainterLogic`, …): it registers skills, publishes metrics, and ends the run. With a planner, it also registers **observers** and **bindings** on `PlanningDomain` ([04](../tutorials/04-your-first-plugin.md)). |
 | **Ground truth** | The real state of the simulated world (poses, contacts, what is inside what): what `RoboticCell::requirePose` and `RoboticCell::requireQuery` report. Assertions, metrics, and RL read it; the planner and skills do not. |
-| **Belief** | What the robot thinks is true: the `WorldModel`, updated by perception. Observers turn belief into PDDL predicates for the planner. |
+| **Belief** | What the robot thinks is true: the `Beliefs`, updated by perception. Observers turn belief into PDDL predicates for the planner. |
 
 ## 🗂 What goes where
 
@@ -126,7 +126,7 @@ Write one literal per line, or a flow list: `[ (in red_cube box), hand_empty ]`.
 ```cpp
 // --- State, from the beliefs only --------------------------------------
 p_domain.observe("seen", [](RobotContext const& p_context, Args p_args) {
-    robotik::WorldObject const* object = p_context.world_model.find(p_args[0]);
+    robotik::WorldObject const* object = p_context.beliefs.find(p_args[0]);
     return robotik::truth(object != nullptr && observed(*object));
 });
 

@@ -41,10 +41,10 @@ public:
 
     // -----------------------------------------------------------------------------
     std::string load(std::string const& p_domain,
-                     std::string const& p_file) override
+                     std::filesystem::path const& p_file) override
     {
         m_domain.reset();
-        auto parsed = kairos::parse_domain(p_domain, p_file);
+        auto parsed = kairos::parse_domain(p_domain, p_file.string());
         if (!parsed)
         {
             std::string const text = describe(parsed.diagnostics(), p_domain);

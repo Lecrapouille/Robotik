@@ -98,7 +98,7 @@ public:
 
         reception::registerNodes(
             p_mission.factory(), { "greeted", "answered" }, p_mission.cell().robot(),
-            p_mission.worldModel(),
+            p_mission.getBeliefs(),
             [&p_mission] { return p_mission.cell().time(); }, m_attention);
     }
 
@@ -139,7 +139,7 @@ public:
         // estimated name, such as person_3, can differ from the actor name.
         double gaze = 0.0;
         robotik::WorldPerson const* belief =
-            p_mission.worldModel().findPerson(m_attention.person);
+            p_mission.getBeliefs().findPerson(m_attention.person);
         if (belief != nullptr)
         {
             robotik::Vector3 const believed = robotik::beliefFrame(p_mission) * belief->position;

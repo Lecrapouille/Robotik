@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 #include "Escort.hpp"
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Robot/StandaloneRobot.hpp"
 #include "main.hpp"
 
@@ -30,7 +30,7 @@ protected:
               .backend = {} }));
     reception::PlanarBase& base =
         platform.runtime().addActuator<reception::PlanarBase>("navigation");
-    robotik::WorldModel beliefs;
+    robotik::Beliefs beliefs;
     reception::Visit visit{ "track_7", "A" };
     reception::EscortSkill::Settings settings;
     robotik::RobotContext context{ { beliefs, 0.0_s, 0.1_s },

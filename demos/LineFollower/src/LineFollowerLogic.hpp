@@ -13,7 +13,7 @@
 #include "Track.hpp"
 
 #include "RobotIK/Mission/ScenarioLogic.hpp"
-#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 
 #include <cstdint>
 #include <memory>

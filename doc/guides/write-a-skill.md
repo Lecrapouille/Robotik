@@ -8,7 +8,7 @@ You need to know how a skill works and how a tree runs it ([A skill and a behavi
 
 ## 📖 The words
 
-- A belief is what the robot thinks it knows about an object: its position, its size, the time when it saw it. The beliefs are in `world_model`, in the `RobotContext` that a skill receives. A skill never reads the true position: a real robot does not know it.
+- A belief is what the robot thinks it knows about an object: its position, its size, the time when it saw it. The beliefs are in `beliefs`, in the `RobotContext` that a skill receives. A skill never reads the true position: a real robot does not know it.
 - `observed(object)` is true when the robot saw the object at least once. Before that, the belief is only a guess (a prior).
 - `MoveTCPSkill` moves the work frame of the robot (`tcp` with a tool, `tool0` without) to a pose in the frame of the robot base.
 
@@ -38,7 +38,7 @@ public:
         {
             // The belief, not the truth: where the robot thinks the object is.
             robotik::WorldObject const* object =
-                p_context.world_model.find(m_object);
+                p_context.beliefs.find(m_object);
             if (object == nullptr || !observed(*object))
             {
                 return fail("not_seen", m_object + " not seen");
@@ -81,7 +81,7 @@ A tick that fails returns `fail(code, words)`. The code is a short name chosen b
 
 The scheduler clears the failure when a new run starts. A run that loses a resource has no failure code: `reason` and the resource say it (`FAILED (resource lost: arm)`).
 
-The includes are `RobotIK/Autonomy/Skills/MotionSkills.hpp`, `RobotIK/Autonomy/Perception/WorldModel.hpp` and `RobotIK/Autonomy/RobotContext.hpp`.
+The includes are `RobotIK/Autonomy/Skills/MotionSkills.hpp`, `RobotIK/Autonomy/Beliefs.hpp` and `RobotIK/Autonomy/Context.hpp`.
 
 ## 📝 2. Register it with its resource
 

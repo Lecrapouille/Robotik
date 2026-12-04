@@ -24,7 +24,7 @@
 #include "RobotIK/Package/Plugin/PluginHost.hpp"
 #include "RobotIK/Robot/Assets/AssetResolver.hpp"
 
-#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Common/Signal.hpp"
 
 #include <cstdint>

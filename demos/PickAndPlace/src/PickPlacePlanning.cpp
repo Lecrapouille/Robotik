@@ -9,9 +9,9 @@
 
 #include "PickPlaceSkills.hpp"
 
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 
 #include <cmath>
 
@@ -31,7 +31,7 @@ void registerPlanning(robotik::PlanningDomain& p_domain)
                      [](CellContext const& p_context, Args p_args)
                      {
                          robotik::WorldObject const* object =
-                             p_context.world_model.find(p_args[0]);
+                             p_context.beliefs.find(p_args[0]);
                          return robotik::truth(object != nullptr &&
                                                observed(*object));
                      });
@@ -62,9 +62,9 @@ void registerPlanning(robotik::PlanningDomain& p_domain)
         [](CellContext const& p_context, Args p_args)
         {
             robotik::WorldObject const* object =
-                p_context.world_model.find(p_args[0]);
+                p_context.beliefs.find(p_args[0]);
             robotik::WorldObject const* bin =
-                p_context.world_model.find(p_args[1]);
+                p_context.beliefs.find(p_args[1]);
             if (object == nullptr || bin == nullptr)
             {
                 return Truth::Unknown;

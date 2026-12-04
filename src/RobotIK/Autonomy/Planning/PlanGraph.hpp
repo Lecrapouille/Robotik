@@ -34,7 +34,7 @@
 ///   plan.
 #pragma once
 
-#include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/PlanTypes.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 
 #include <cstddef>
@@ -67,42 +67,6 @@ struct StepFootprint
     double start_coordinate = 0.0;
     /// End coordinate in the same scale as start_coordinate.
     double end_coordinate = 0.0;
-};
-
-// ****************************************************************************
-/// The start or the end of a step.
-///
-/// @code
-/// robotik::PlanEvent const end_of_first{ 0u, true };
-/// @endcode
-// ****************************************************************************
-struct PlanEvent
-{
-    /// Index of the step in the plan.
-    std::size_t step = 0U;
-    /// True for the end of the step, false for its start.
-    bool end = false;
-
-    /// Same step, same end.
-    bool operator==(PlanEvent const&) const = default;
-};
-
-// ****************************************************************************
-/// Events a step waits for: before it starts, before it ends (its own start
-/// is implied).
-///
-/// @code
-/// for (robotik::PlanEvent const& e : order[2].start_after)
-///     std::cout << "step 2 starts after " << (e.end ? "end" : "start")
-///               << " of step " << e.step << '\n';
-/// @endcode
-// ****************************************************************************
-struct StepOrder
-{
-    /// Events that must happen before the step starts.
-    std::vector<PlanEvent> start_after;
-    /// Events that must happen before the step ends.
-    std::vector<PlanEvent> end_after;
 };
 
 // ----------------------------------------------------------------------------

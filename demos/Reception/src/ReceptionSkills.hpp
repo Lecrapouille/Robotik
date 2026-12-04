@@ -15,9 +15,9 @@
 /// in a plugin service. That service and Attention must outlive the skills.
 #pragma once
 
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
-#include "RobotIK/Autonomy/SkillScheduler.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Joints.hpp"
@@ -25,7 +25,7 @@
 #include "Escort.hpp"
 #include "VisitorRegister.hpp"
 
-#include "RobotIK/Autonomy/TreeTypes.hpp"
+#include "RobotIK/Common/TreeTypes.hpp"
 
 #include <functional>
 #include <map>
@@ -212,7 +212,7 @@ struct AttentionScore
 void registerNodes(bt::NodeFactory& p_factory,
                    std::vector<std::string> const& p_facts,
                    robotik::Robot const& p_robot,
-                   robotik::WorldModel& p_beliefs,
+                   robotik::Beliefs& p_beliefs,
                    std::function<robotik::Seconds()> p_time,
                    Attention& p_attention,
                    AttentionScore p_score = {});

@@ -25,7 +25,7 @@
 ///   are rendered, so a miss is possible (see the doc).
 #pragma once
 
-#include "RobotIK/Autonomy/Perception/Detector.hpp"
+#include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
 
 #include <array>
 #include <filesystem>
@@ -53,7 +53,7 @@ struct ResizeTables;
 /// boxes above @ref Settings::threshold. Remove boxes that overlap a
 /// higher-scoring box too much. This removal is called non-maximum suppression.
 // ****************************************************************************
-class YoloxPersons final: public robotik::Detector
+class YoloxPersons final: public robotik::CameraDetector
 {
 public:
 
@@ -94,7 +94,7 @@ private:
 /// score of at least @ref Settings::match means the same person. Otherwise
 /// create a new identity, named after the track where the face first appeared.
 // ****************************************************************************
-class FaceIdentity final: public robotik::Detector
+class FaceIdentity final: public robotik::CameraDetector
 {
 public:
 

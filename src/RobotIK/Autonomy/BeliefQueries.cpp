@@ -5,9 +5,9 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Autonomy/Perception/BeliefQueries.hpp"
+#include "RobotIK/Autonomy/BeliefQueries.hpp"
 
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
@@ -36,7 +36,7 @@ static WorldPerson const* fresh(CellContext const& p_context,
                                 std::string const& p_name,
                                 Seconds p_max_age)
 {
-    WorldPerson const* person = p_context.world_model.findPerson(p_name);
+    WorldPerson const* person = p_context.beliefs.findPerson(p_name);
     if (person == nullptr || p_context.time - person->seen > p_max_age)
     {
         return nullptr;
@@ -148,7 +148,7 @@ ConditionVocabulary beliefVocabulary(CellContext const& p_context,
           1U,
           1U,
           [context](Arguments const& p_args) -> std::optional<double>
-          { return context->world_model.recall(p_args[0]).value_or(0.0); } });
+          { return context->beliefs.recall(p_args[0]).value_or(0.0); } });
     return vocabulary;
 }
 

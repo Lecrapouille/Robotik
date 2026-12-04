@@ -38,7 +38,7 @@ A skill sees only the `RobotContext`:
 struct RobotContext
 {
     Robot& robot;              // joints, sensors, actuators, resources, kinematics
-    WorldModel& world_model;   // what the robot believes about the objects
+    Beliefs& beliefs;   // what the robot believes about the objects
     Seconds time{};            // robot clock at the start of the tick
     Seconds dt{};              // duration of the tick
     std::span<Robot* const> team{}; // every robot of the world; empty for a robot alone
@@ -272,7 +272,7 @@ A robot among people must change what it does when the world changes. A visitor 
 | A task | A skill |
 | Two characters that want the same thing | Two skills that want the same [resource](#-resources): the scheduler chooses by priority |
 | The schedule played when one fails | A `Selector`, and `<skill>.failure` on the blackboard |
-| The memory of the character | The beliefs (`WorldModel`) and the facts the robot wrote (`WorldModel::remember`) |
+| The memory of the character | The beliefs (`Beliefs`) and the facts the robot wrote (`Beliefs::remember`) |
 
 A `Condition` named by a text in parentheses reads the beliefs of the robot, never the truth of the simulation. The text uses the [notation of the conditions](../reference/scenario-file.md#-conditions), with these queries on the beliefs:
 
@@ -316,7 +316,7 @@ The split *tree / scheduler / skill* leaves room for higher layers. None of them
 ![From an intent to the motors: goal, planner, behavior tree, skills and scheduler, robot API.](../images/decision-layers.svg)
 
 - **GOAP / PDDL** would build the sequence of skills from a goal and from the skill preconditions.
-- **Prolog** could answer questions like `reachable(arm, red_cube)` to check preconditions or enrich the WorldModel.
+- **Prolog** could answer questions like `reachable(arm, red_cube)` to check preconditions or enrich the Beliefs.
 - **An LLM** would stay at the level of intent: it never drives the motors.
 
 Why keep the tree when a planner exists? A plan is ideal; the world is not. `MoveTo(box)` can fail because something blocks the path, the grasp slipped, or a sensor failed. The tree reacts: retry, fall back, re-plan, abort.

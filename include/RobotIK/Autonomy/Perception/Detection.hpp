@@ -10,7 +10,7 @@
 /// knowledge of the world.
 ///
 /// A detection lives in image space and, at best, in the camera frame. Turning
-/// it into robot or world coordinates is the job of @ref robotik::WorldModel or
+/// it into robot or world coordinates is the job of @ref robotik::Beliefs or
 /// of
 /// @ref robotik::localize, which use the camera pose stored next to the
 ///     detections.
@@ -32,7 +32,7 @@ namespace robotik
 {
 
 /// The label of a detection that is a person: a person detector writes
-/// it, @ref PersonTracker gives it a track id, and @ref WorldModel::update
+/// it, @ref PersonTracker gives it a track id, and @ref Beliefs::update
 /// makes it the belief @c person_<id>.
 inline constexpr char const* PERSON_LABEL = "person";
 
@@ -58,7 +58,7 @@ struct Detection
     /// Id of the detected instance or reference marker when known; otherwise
     /// -1.
     int id = -1;
-    /// Detector confidence in [0, 1].
+    /// CameraDetector confidence in [0, 1].
     float confidence = 0.0F;
     /// Bounding box in pixels, inclusive, top-left origin: x0, y0, x1, y1.
     std::array<int, 4> box{ 0, 0, 0, 0 };
@@ -80,7 +80,7 @@ struct Detection
 /// detector.detect(camera.getFrame(), frame);
 /// if (robotik::Detection const* cube = frame.find("red_cube"))
 ///     std::cout << "cube at pixel " << cube->center[0] << '\n';
-/// world_model.update(frame);
+/// beliefs.update(frame);
 /// @endcode
 // ****************************************************************************
 struct Detections

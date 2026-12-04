@@ -13,7 +13,7 @@
 /// `Condition: { name: "(approaching ${person})" }`.
 ///
 /// @par Contract
-/// - Promises: every query reads the @ref WorldModel of one
+/// - Promises: every query reads the @ref Beliefs of one
 ///   @ref CellContext, never the truth of a simulation. A query on a name
 ///   the robot does not know answers 0 (or nothing for a measure), it does
 ///   not refuse: a person may come later.
@@ -23,7 +23,7 @@
 ///   what it decided with @c (memory k).
 #pragma once
 
-#include "RobotIK/Autonomy/CellContext.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Common/Condition.hpp"
 
 namespace robotik
@@ -52,7 +52,7 @@ struct BeliefThresholds
 /// | `(approach_speed p)` | speed of @c p toward the robot (m/s, negative when it goes away) |
 /// | `(approaching p)` | 1 when @c p is seen, near and comes toward the robot |
 /// | `(heard p id)` | 1 when a microphone of the robot heard the sentence @c id of @c p |
-/// | `(memory k)` | the fact @c k the robot wrote (@ref WorldModel::remember), 0 when never written |
+/// | `(memory k)` | the fact @c k the robot wrote (@ref Beliefs::remember), 0 when never written |
 ///
 /// The distances are from the only robot of the cell (a query on a person
 /// throws @c std::logic_error when the cell has several robots). It is at

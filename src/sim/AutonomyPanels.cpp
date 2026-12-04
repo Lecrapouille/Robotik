@@ -33,9 +33,9 @@ static void oracleLine(robotik::Simulation const& p_simulation)
 }
 
 // -----------------------------------------------------------------------------
-void worldModelPanel(App& p_app)
+void beliefsPanel(App& p_app)
 {
-    if (!beginPanel(p_app, PanelKind::WorldModel, "World model"))
+    if (!beginPanel(p_app, PanelKind::Beliefs, "World model"))
     {
         ImGui::End();
         return;
@@ -56,7 +56,7 @@ void worldModelPanel(App& p_app)
         "distance "
         "between both; 'prior' means the robot has not seen the object yet.");
 
-    robotik::WorldModel const& beliefs = simulation.mission().worldModel();
+    robotik::Beliefs const& beliefs = simulation.mission().getBeliefs();
     std::unordered_set<std::string> shown;
     ImGuiTableFlags const flags =
         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
@@ -228,7 +228,7 @@ void perceptionPanel(App& p_app)
         ImGui::SameLine();
         badge("CAMERA FAULT", RED);
         ImGui::TextDisabled(
-            "The mission may go on with what the world model already knows.");
+            "The mission may go on with what the beliefs already knows.");
     }
     robotik::Detections const& detections =
         simulation.mission().perception().detections();

@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file WorldModel.hpp
+/// @file Beliefs.hpp
 /// Stores what the robot believes about nearby objects and people: their
 /// positions, sizes and the reliability of the observations.
 ///
@@ -52,7 +52,7 @@ enum class BeliefSource : std::uint8_t
 /// several robots share the beliefs: Simulation::beliefFrame).
 ///
 /// @code
-/// robotik::WorldObject const* cube = p_context.world_model.find("red_cube");
+/// robotik::WorldObject const* cube = p_context.beliefs.find("red_cube");
 /// if (cube != nullptr && observed(*cube))
 ///     aimAt(cube->position.x, cube->position.y, top(*cube));
 /// @endcode
@@ -102,7 +102,7 @@ struct WorldObject
 /// state, the name is the actor id.
 ///
 /// @code
-/// for (robotik::WorldPerson const& person : p_context.world_model.persons())
+/// for (robotik::WorldPerson const& person : p_context.beliefs.persons())
 ///     if (robotik::approachSpeed(person, robotik::Vector3::ZERO) > 0.25)
 ///         greet(person.name);
 /// @endcode
@@ -159,14 +159,14 @@ struct WorldPerson
 /// An object never seen keeps its prior; @ref observed tells it apart.
 ///
 /// @code
-/// robotik::WorldModel beliefs;
+/// robotik::Beliefs beliefs;
 /// beliefs.add("red_cube", robotik::Vector3(0.4, 0.0, 0.02),
 ///             robotik::Vector3(0.04, 0.04, 0.04));      // prior
 /// beliefs.gate(0.10);                         // ignore jumps > 10 cm
 /// beliefs.update(pipeline.process(frame));     // perception
 /// @endcode
 // ****************************************************************************
-class WorldModel
+class Beliefs
 {
 public:
 

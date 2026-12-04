@@ -55,7 +55,7 @@ void readyPosture(robotik::RobotRuntime& p_robot,
 
 // ****************************************************************************
 /// Cup tip, believed cube and box, their offset, cup state, progress.
-/// The positions are the robot's beliefs (world model, base frame). Only the
+/// The positions are the robot's beliefs (beliefs, base frame). Only the
 /// @c delivered flag reads the ground truth: it is marked privileged.
 // ****************************************************************************
 class PickPlaceObservation final: public robotik::ObservationBuilder

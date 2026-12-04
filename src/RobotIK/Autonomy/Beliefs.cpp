@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Autonomy/Perception/WorldModel.hpp"
+#include "RobotIK/Autonomy/Beliefs.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -37,7 +37,7 @@ Length floorDistance(WorldPerson const& p_person, Vector3 const& p_point)
 }
 
 // -----------------------------------------------------------------------------
-WorldPerson& WorldModel::observePerson(std::string_view p_name,
+WorldPerson& Beliefs::observePerson(std::string_view p_name,
                                        Vector3 const& p_point,
                                        float p_confidence,
                                        Seconds p_stamp,
@@ -71,14 +71,14 @@ WorldPerson& WorldModel::observePerson(std::string_view p_name,
 }
 
 // -----------------------------------------------------------------------------
-WorldPerson const* WorldModel::findPerson(std::string_view p_name) const
+WorldPerson const* Beliefs::findPerson(std::string_view p_name) const
 {
     auto found = std::ranges::find(m_persons, p_name, &WorldPerson::name);
     return found == m_persons.end() ? nullptr : &*found;
 }
 
 // -----------------------------------------------------------------------------
-void WorldModel::forgetPerson(std::string_view p_name)
+void Beliefs::forgetPerson(std::string_view p_name)
 {
     std::erase_if(m_persons,
                   [p_name](WorldPerson const& p_person)
@@ -87,7 +87,7 @@ void WorldModel::forgetPerson(std::string_view p_name)
 
 // -----------------------------------------------------------------------------
 WorldObject&
-WorldModel::add(std::string p_name, Vector3 p_position, Vector3 p_size)
+Beliefs::add(std::string p_name, Vector3 p_position, Vector3 p_size)
 {
     WorldObject* object = find(p_name);
     if (object == nullptr)
@@ -105,7 +105,7 @@ WorldModel::add(std::string p_name, Vector3 p_position, Vector3 p_size)
 }
 
 // -----------------------------------------------------------------------------
-WorldObject* WorldModel::find(std::string_view p_name)
+WorldObject* Beliefs::find(std::string_view p_name)
 {
     for (WorldObject& object : m_objects)
     {
@@ -118,13 +118,13 @@ WorldObject* WorldModel::find(std::string_view p_name)
 }
 
 // -----------------------------------------------------------------------------
-WorldObject const* WorldModel::find(std::string_view p_name) const
+WorldObject const* Beliefs::find(std::string_view p_name) const
 {
-    return const_cast<WorldModel*>(this)->find(p_name);
+    return const_cast<Beliefs*>(this)->find(p_name);
 }
 
 // -----------------------------------------------------------------------------
-bool WorldModel::observe(std::string_view p_name,
+bool Beliefs::observe(std::string_view p_name,
                          Vector3 const& p_point,
                          float p_confidence,
                          Seconds p_stamp)
@@ -152,7 +152,7 @@ bool WorldModel::observe(std::string_view p_name,
 }
 
 // -----------------------------------------------------------------------------
-void WorldModel::place(std::string_view p_name,
+void Beliefs::place(std::string_view p_name,
                        Vector3 const& p_position,
                        Seconds p_stamp,
                        BeliefSource p_source)
@@ -168,7 +168,7 @@ void WorldModel::place(std::string_view p_name,
 }
 
 // -----------------------------------------------------------------------------
-void WorldModel::update(Detections const& p_detections)
+void Beliefs::update(Detections const& p_detections)
 {
     Pose const& camera = p_detections.camera;
     for (Detection const& detection : p_detections.items)

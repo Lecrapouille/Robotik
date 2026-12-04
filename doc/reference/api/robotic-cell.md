@@ -35,7 +35,7 @@ For every method and its contract, run `make doc`, then open `doc/doxygen/html/i
 |--------|---------|
 | `cell()` | `RoboticCell&`: the robots, the objects, the physics and the truth |
 | `skills()` | `SkillScheduler&` |
-| `worldModel()` | `WorldModel&`: beliefs shared by the robots |
+| `getBeliefs()` | `Beliefs&`: beliefs shared by the robots |
 | `perception()` | `PerceptionPipeline&`: add detectors here |
 | `faults()` | `FaultInjector&` |
 | `requireContext(id)`, `requireContext()` | `RobotContext&` (the cell context plus the robot): the context passed to the skills of robot `id`; without id, the robot of a cell that has one (several robots: throws); an unknown id throws |
@@ -50,7 +50,7 @@ Some questions about a mission are free functions in the same header, because th
 
 | Function | Returns |
 |----------|---------|
-| `beliefFrame(mission)` | The frame of the beliefs in the world: the estimated base for one robot, the world frame for several robots. A skill uses `toBase(context, point)` (`RobotIK/Autonomy/RobotContext.hpp`) |
+| `beliefFrame(mission)` | The frame of the beliefs in the world: the estimated base for one robot, the world frame for several robots. A skill uses `toBase(context, point)` (`RobotIK/Autonomy/Context.hpp`) |
 | `perceptionOf(mission, "id")`, `perceptionSummary(mission)` | Perception fidelity for one object (`truth`, `noisy_truth`, `sensed`), or a summary for the run report |
 | `hasOracle(mission)` | True when the simulator feeds the beliefs of one object or more |
 
@@ -229,7 +229,7 @@ sequenceDiagram
     participant M as Mission
     participant Sched as SkillScheduler
     participant Cell as RoboticCell
-    participant WM as WorldModel
+    participant WM as Beliefs
     participant Story
     participant Exec as PlanExecutor
     participant Logic as ScenarioLogic

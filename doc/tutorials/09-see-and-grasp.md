@@ -85,11 +85,11 @@ for (robotik::EntityDesc const* prop : props)
 }
 ```
 
-`ColorDetector` (`demos/PickAndPlace/src/ColorDetector.hpp`) looks for the largest region of each colour in the image. Its result is a detection: a label (`red_cube`) and a place in the image. At each step, the cell turns the detections into beliefs in the `WorldModel`: a position, a size, the time when the object was seen.
+`ColorDetector` (`demos/PickAndPlace/src/ColorDetector.hpp`) looks for the largest region of each colour in the image. Its result is a detection: a label (`red_cube`) and a place in the image. At each step, the cell turns the detections into beliefs in the `Beliefs`: a position, a size, the time when the object was seen.
 
-![Camera, CameraFrame, PerceptionPipeline with its detectors, Detections, WorldModel.](../concepts/images/perception-pipeline.svg)
+![Camera, CameraFrame, PerceptionPipeline with its detectors, Detections, Beliefs.](../concepts/images/perception-pipeline.svg)
 
-The detector is code of the plugin. A learned detector would implement the same interface (`robotik::Detector`), and the skills would not change.
+The detector is code of the plugin. A learned detector would implement the same interface (`robotik::CameraDetector`), and the skills would not change.
 
 ## 🦾 4. The skills use the beliefs
 
@@ -165,7 +165,7 @@ Start the simulator on the scenario, in the **Autonomy** workspace:
 
 Press **Play**. Here the camera makes images, so the beliefs come from the detector (`sensed`). At 2.5 s:
 
-![The Autonomy workspace: the 3D scene, the image of the wrist camera with the detection of red_cube, the world model with the truth, the belief and the error of each object, and the list of detections.](images/simulator-autonomy.png)
+![The Autonomy workspace: the 3D scene, the image of the wrist camera with the detection of red_cube, the beliefs with the truth, the belief and the error of each object, and the list of detections.](images/simulator-autonomy.png)
 
 - **Cameras** shows the image of `wrist_camera`, with a frame around each detection.
 - **World model** puts the truth, the belief and the error of each object side by side. The cube is 3.9 mm wrong: the camera saw it 0.03 s ago. The box is 142.6 mm wrong: the camera saw it only once, at 0.57 s, from far. An old belief can be very wrong.

@@ -99,7 +99,7 @@ Create `demos/MyRobot/src/Plugin.cpp`. The first class is the scenario logic. It
 ```cpp
 #include "RobotIK/Package/Plugin/PluginAPI.hpp"
 #include "RobotIK/Robot/Joints.hpp"
-#include "RobotIK/Autonomy/RobotContext.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/ScenarioLogic.hpp"
 

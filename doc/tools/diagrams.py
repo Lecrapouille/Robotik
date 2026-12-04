@@ -284,13 +284,13 @@ s.save(f"{C}/robot-backends.svg")
 
 # Concept 06: perception pipeline
 s = Svg(900, 330, "The perception pipeline",
-        "The camera gives a CameraFrame. The PerceptionPipeline runs its detectors (color, AprilTag, depth) and gives detections. The detections update the WorldModel: the beliefs.",
+        "The camera gives a CameraFrame. The PerceptionPipeline runs its detectors (color, AprilTag, depth) and gives detections. The detections update the Beliefs: the beliefs.",
         "From an image to a belief")
 s.box(32, 70, 140, 60, "Camera", [], "box", center=True)
 s.box(206, 70, 160, 60, "CameraFrame", [], "box", center=True)
 s.box(400, 70, 200, 60, "PerceptionPipeline", [], "box", center=True)
 s.box(634, 70, 120, 60, "Detections", [], "box", center=True)
-s.box(728, 160, 140, 60, "WorldModel", [], "box", center=True)
+s.box(728, 160, 140, 60, "Beliefs", [], "box", center=True)
 s.arrow([(172, 100), (201, 100)]); s.arrow([(366, 100), (395, 100)]); s.arrow([(600, 100), (629, 100)])
 s.arrow([(754, 100), (798, 100), (798, 155)])
 for i, (d, k) in enumerate([("ColorDetector (plugin)", "yours"), ("AprilTagDetector (plugin)", "yours"), ("DepthEstimator", "box")]):
