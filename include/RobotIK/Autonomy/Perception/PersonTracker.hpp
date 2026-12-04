@@ -93,7 +93,8 @@ public:
     };
 
     // ************************************************************************
-    /// One person followed in time, in the frame of the beliefs.
+    /// One person followed in time, in the frame of the beliefs: what a
+    /// reader of the tracker needs. The state of the filter is private.
     // ************************************************************************
     struct Track
     {
@@ -101,17 +102,10 @@ public:
         int id = 0;
         /// Filtered position on the floor (m); z is the last measured one.
         Vector3 position = Vector3::ZERO;
-        /// Filtered velocity on the floor (m/s).
-        Vector3 velocity = Vector3::ZERO;
-        /// Covariances of (position, velocity) along x and along y.
-        std::array<double, 3> cov_x{ 1.0, 0.0, 1.0 };
-        std::array<double, 3> cov_y{ 1.0, 0.0, 1.0 };
+        /// Filtered velocity on the floor.
+        Vector3mps velocity = Vector3mps::ZERO;
         /// Time of the state.
         Seconds stamp{ 0.0 };
-        /// Time of the last match.
-        Seconds seen{ 0.0 };
-        /// Number of matches.
-        std::uint32_t hits = 0;
     };
 
     PersonTracker() = default;
@@ -146,6 +140,23 @@ public:
 
 private:
 
+    /// What the tracker keeps of a track besides its @ref Track: the
+    /// constant velocity Kalman filter and the counts that confirm it or
+    /// drop it. Same index as in @ref m_tracks.
+    struct Filter
+    {
+        /// Position (m) and velocity (m/s) along x and y, in SI.
+        Vector3 position = Vector3::ZERO;
+        Vector3 velocity = Vector3::ZERO;
+        /// Covariances of (position, velocity) along x and along y.
+        std::array<double, 3> cov_x{ 1.0, 0.0, 1.0 };
+        std::array<double, 3> cov_y{ 1.0, 0.0, 1.0 };
+        /// Time of the last match.
+        Seconds seen{ 0.0 };
+        /// Number of matches.
+        std::uint32_t hits = 0;
+    };
+
     /// A detection of a person with its point in the frame of the beliefs.
     struct Seen
     {
@@ -165,13 +176,17 @@ private:
                std::vector<bool>& p_used,
                bool p_confirmed_only,
                Detections& p_detections);
-    /// Corrects a track with a measured point.
-    void correct(Track& p_track, Vector3 const& p_point, Seconds p_stamp);
+    /// Corrects track @p p_index with a measured point.
+    void correct(std::size_t p_index, Vector3 const& p_point, Seconds p_stamp);
+    /// Writes the state of the filter of track @p p_index in its @ref Track.
+    void publish(std::size_t p_index);
 
     /// What the tracker assumes.
     Settings m_settings;
     /// The tracks.
     std::vector<Track> m_tracks;
+    /// The filter of each track, same index.
+    std::vector<Filter> m_filters;
     /// Next id given to a confirmed track.
     int m_next_id = 1;
 };

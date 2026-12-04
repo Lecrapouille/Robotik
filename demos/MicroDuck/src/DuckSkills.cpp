@@ -117,7 +117,7 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
             std::clamp(m_command.lateral, -limit.lateral, limit.lateral);
         command.yaw = std::clamp(m_command.yaw, -limit.yaw, limit.yaw);
         DuckInput const input{ imu->getReading().orientation,
-                               imu->getReading().angular_velocity,
+                               robotik::plain(imu->getReading().angular_velocity),
                                command,
                                m_positions,
                                m_velocities };

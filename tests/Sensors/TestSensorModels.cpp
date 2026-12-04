@@ -91,7 +91,7 @@ TEST(Imu, ReadingHasAHeaderALatencyAndGoesInvalidOnFailure)
     EXPECT_EQ(imu.getReading().sequence, 1U);
     EXPECT_DOUBLE_EQ(imu.getReading().stamp.value(), 0.01);
     // At rest the accelerometer reads the reaction to gravity, upward.
-    EXPECT_NEAR(imu.getReading().acceleration.z, 9.80665, 1e-6);
+    EXPECT_NEAR(imu.getReading().acceleration.z.value(), 9.80665, 1e-6);
 
     robot.getResources().fail("imu");
     robot.step(robotik::Seconds(0.01));

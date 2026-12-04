@@ -113,8 +113,8 @@ struct WorldPerson
     std::string name;
     /// Estimated position of the feet on the floor, or of the body (m).
     Vector3 position = Vector3::ZERO;
-    /// Estimated velocity (m/s), smoothed; zero after one observation.
-    Vector3 velocity = Vector3::ZERO;
+    /// Estimated velocity, smoothed; zero after one observation.
+    Vector3mps velocity = Vector3mps::ZERO;
     /// Confidence of the last observation.
     float confidence = 0.0F;
     /// Time of the last observation.

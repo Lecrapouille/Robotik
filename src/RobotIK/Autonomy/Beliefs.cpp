@@ -57,9 +57,10 @@ WorldPerson& Beliefs::observePerson(std::string_view p_name,
         if (person->observations > 0U && dt > 1e-9)
         {
             Vector3 const step = (p_point - person->position) * (1.0 / dt);
-            person->velocity = person->observations == 1U
-                                   ? step
-                                   : (person->velocity + step) * 0.5;
+            Vector3 const smoothed = person->observations == 1U
+                                         ? step
+                                         : (plain(person->velocity) + step) * 0.5;
+            person->velocity = withUnit<LinearVelocity>(smoothed);
         }
     }
     person->position = p_point;

@@ -129,7 +129,7 @@ struct FreeBox
     /// Mass (kg).
     double mass = 1.0;
     /// Diagonal inertia (kg·m²) at the centre, in the box frame.
-    Vector3 inertia = Vector3::ZERO;
+    Vector3kgm2 inertia = Vector3kgm2::ZERO;
     /// Start pose in the world frame.
     Pose pose{ Vector3::ZERO, Quaternion{} };
     /// Sliding friction.

@@ -102,10 +102,10 @@ bool Imu::sample(RobotRuntime const& p_robot, Seconds p_now)
     reading.frame = getName();
     reading.sequence = countSamples() + 1U;
     reading.valid = true;
-    reading.acceleration =
-        applyNoise(m_config.accelerometer, specific_force, m_random);
-    reading.angular_velocity =
-        applyNoise(m_config.gyroscope, angular_velocity, m_random);
+    reading.acceleration = withUnit<LinearAcceleration>(
+        applyNoise(m_config.accelerometer, specific_force, m_random));
+    reading.angular_velocity = withUnit<AngularVelocity>(
+        applyNoise(m_config.gyroscope, angular_velocity, m_random));
     reading.orientation = pose.rotation;
     m_readings.push(p_now, std::move(reading));
 

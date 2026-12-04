@@ -126,7 +126,7 @@ public:
         auto const& velocity =
             p_mission.cell().runtime().getTrueBase().twist.linear;
         p_metrics.set("reception.base_speed",
-                      std::hypot(velocity.x, velocity.y));
+                      std::hypot(velocity.x.value(), velocity.y.value()));
         p_metrics.set("reception.navigation_mock",
                       m_guide != nullptr ? 1.0 : 0.0);
         p_metrics.set("reception.guide_waiting",

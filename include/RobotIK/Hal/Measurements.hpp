@@ -62,15 +62,15 @@ struct Measurement
 ///
 /// @code
 /// robotik::Twist const& v = robot.getBase().twist;
-/// double const speed = robotik::norm(v.linear);
+/// robotik::LinearVelocity const speed = robotik::norm(v.linear);
 /// @endcode
 // ****************************************************************************
 struct Twist
 {
-    /// Linear velocity (SI: m/s).
-    Vector3 linear = Vector3::ZERO;
-    /// Angular velocity (SI: rad/s).
-    Vector3 angular = Vector3::ZERO;
+    /// Linear velocity.
+    Vector3mps linear = Vector3mps::ZERO;
+    /// Angular velocity.
+    Vector3radps angular = Vector3radps::ZERO;
 };
 
 // ****************************************************************************
@@ -78,15 +78,15 @@ struct Twist
 ///
 /// @code
 /// robotik::Wrench const& w = ft.getReading().wrench;
-/// bool const contact = robotik::norm(w.force) > 2.0;
+/// bool const contact = robotik::norm(w.force) > robotik::Force(2.0);
 /// @endcode
 // ****************************************************************************
 struct Wrench
 {
-    /// Force (SI: N).
-    Vector3 force = Vector3::ZERO;
-    /// Torque about the frame origin (SI: N.m).
-    Vector3 torque = Vector3::ZERO;
+    /// Force.
+    Vector3N force = Vector3N::ZERO;
+    /// Torque about the frame origin.
+    Vector3Nm torque = Vector3Nm::ZERO;
 };
 
 // ****************************************************************************
@@ -111,16 +111,16 @@ struct BaseState
 ///
 /// @code
 /// robotik::ImuReading const& r = imu.getReading();
-/// double const spin = r.angular_velocity.z; // rad/s about the sensor Z
+/// robotik::AngularVelocity const spin = r.angular_velocity.z; // sensor Z
 /// @endcode
 // ****************************************************************************
 struct ImuReading: Measurement
 {
     /// Specific force: acceleration minus gravity, so +9.81 along the up
     /// axis at rest (SI: m/s^2), in the sensor frame.
-    Vector3 acceleration = Vector3::ZERO;
-    /// Angular velocity (SI: rad/s), in the sensor frame.
-    Vector3 angular_velocity = Vector3::ZERO;
+    Vector3mps2 acceleration = Vector3mps2::ZERO;
+    /// Angular velocity, in the sensor frame.
+    Vector3radps angular_velocity = Vector3radps::ZERO;
     /// Sensor frame in the world frame (fused attitude).
     Quaternion orientation;
 };

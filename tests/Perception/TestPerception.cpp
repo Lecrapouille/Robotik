@@ -234,7 +234,7 @@ TEST(Beliefs, APersonHasASmoothedVelocity)
     robotik::WorldPerson const* person = beliefs.findPerson("visitor");
     ASSERT_NE(person, nullptr);
     EXPECT_EQ(person->observations, 11U);
-    EXPECT_NEAR(person->velocity.x, -1.0, 1e-9);
+    EXPECT_NEAR(person->velocity.x.value(), -1.0, 1e-9);
     EXPECT_NEAR(robotik::approachSpeed(*person, robotik::Vector3::ZERO).value(),
                 1.0,
                 1e-9);
@@ -299,7 +299,7 @@ TEST(PersonTracker, KeepsTheIdOfAPersonHiddenForAFewFrames)
         beliefs.update(frame);
     }
     ASSERT_EQ(tracker.getTracks().size(), 1U);
-    EXPECT_NEAR(tracker.getTracks()[0].velocity.x, 1.0, 0.1);
+    EXPECT_NEAR(tracker.getTracks()[0].velocity.x.value(), 1.0, 0.1);
     ASSERT_EQ(beliefs.persons().size(), 1U);
     EXPECT_EQ(beliefs.persons()[0].name, "person_1");
 }

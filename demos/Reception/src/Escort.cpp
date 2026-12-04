@@ -69,8 +69,10 @@ void PlanarBackend::reset(robotik::RobotIo& p_robot)
 void PlanarBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
 {
     auto base = p_robot.getTrueBase();
-    base.twist.linear = { m_base.getX().value(), m_base.getY().value(), 0.0 };
-    base.pose.position += base.twist.linear * p_dt.value();
+    robotik::Vector3 const velocity(
+        m_base.getX().value(), m_base.getY().value(), 0.0);
+    base.twist.linear = robotik::withUnit<robotik::LinearVelocity>(velocity);
+    base.pose.position += velocity * p_dt.value();
     p_robot.measureBase(base);
     for (robotik::JointId id = 0; id < p_robot.countJoints(); ++id)
     {

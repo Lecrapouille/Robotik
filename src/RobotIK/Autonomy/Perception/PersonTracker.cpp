@@ -68,6 +68,7 @@ void PersonTracker::detect(CameraFrame const& /*p_frame*/,
 void PersonTracker::reset()
 {
     m_tracks.clear();
+    m_filters.clear();
     m_next_id = 1;
 }
 
@@ -126,37 +127,50 @@ void PersonTracker::predict(Seconds p_stamp)
 {
     double const q =
         m_settings.acceleration_noise * m_settings.acceleration_noise;
-    for (Track& track : m_tracks)
+    for (std::size_t t = 0; t < m_tracks.size(); ++t)
     {
-        double const dt = (p_stamp - track.stamp).value();
+        double const dt = (p_stamp - m_tracks[t].stamp).value();
         if (dt <= 0.0)
         {
             continue;
         }
-        predictAxis(track.position.x, track.velocity.x, track.cov_x, dt, q);
-        predictAxis(track.position.y, track.velocity.y, track.cov_y, dt, q);
-        track.stamp = p_stamp;
+        Filter& filter = m_filters[t];
+        predictAxis(filter.position.x, filter.velocity.x, filter.cov_x, dt, q);
+        predictAxis(filter.position.y, filter.velocity.y, filter.cov_y, dt, q);
+        m_tracks[t].stamp = p_stamp;
+        publish(t);
     }
 }
 
 // -----------------------------------------------------------------------------
-void PersonTracker::correct(Track& p_track,
+void PersonTracker::publish(std::size_t p_index)
+{
+    m_tracks[p_index].position = m_filters[p_index].position;
+    m_tracks[p_index].velocity =
+        withUnit<LinearVelocity>(m_filters[p_index].velocity);
+}
+
+// -----------------------------------------------------------------------------
+void PersonTracker::correct(std::size_t p_index,
                             Vector3 const& p_point,
                             Seconds p_stamp)
 {
     double const r =
         m_settings.measure_noise.value() * m_settings.measure_noise.value();
+    Filter& filter = m_filters[p_index];
     correctAxis(
-        p_track.position.x, p_track.velocity.x, p_track.cov_x, p_point.x, r);
+        filter.position.x, filter.velocity.x, filter.cov_x, p_point.x, r);
     correctAxis(
-        p_track.position.y, p_track.velocity.y, p_track.cov_y, p_point.y, r);
-    p_track.position.z = p_point.z;
-    p_track.seen = p_stamp;
-    ++p_track.hits;
-    if (p_track.id == 0 && p_track.hits >= m_settings.confirm_after)
+        filter.position.y, filter.velocity.y, filter.cov_y, p_point.y, r);
+    filter.position.z = p_point.z;
+    filter.seen = p_stamp;
+    ++filter.hits;
+    Track& track = m_tracks[p_index];
+    if (track.id == 0 && filter.hits >= m_settings.confirm_after)
     {
-        p_track.id = m_next_id++;
+        track.id = m_next_id++;
     }
+    publish(p_index);
 }
 
 // -----------------------------------------------------------------------------
@@ -199,8 +213,8 @@ void PersonTracker::match(std::vector<Seen> const& p_seen,
         }
         p_used[s] = true;
         p_taken[t] = true;
-        Track& track = m_tracks[t];
-        correct(track, p_seen[s].point, p_detections.stamp);
+        correct(t, p_seen[s].point, p_detections.stamp);
+        Track const& track = m_tracks[t];
         if (track.id != 0)
         {
             Detection& detection = p_detections.items[p_seen[s].index];
@@ -252,27 +266,38 @@ void PersonTracker::track(Detections& p_detections)
         {
             continue;
         }
-        Track& track = m_tracks.emplace_back();
         double const r =
             m_settings.measure_noise.value() * m_settings.measure_noise.value();
-        track.position = sure[s].point;
-        track.cov_x = { r, 0.0, NEW_SPEED_VARIANCE };
-        track.cov_y = { r, 0.0, NEW_SPEED_VARIANCE };
+        Filter& filter = m_filters.emplace_back();
+        filter.position = sure[s].point;
+        filter.cov_x = { r, 0.0, NEW_SPEED_VARIANCE };
+        filter.cov_y = { r, 0.0, NEW_SPEED_VARIANCE };
+        filter.seen = p_detections.stamp;
+        filter.hits = 1U;
+        Track& track = m_tracks.emplace_back();
         track.stamp = p_detections.stamp;
-        track.seen = p_detections.stamp;
-        track.hits = 1U;
-        if (track.hits >= m_settings.confirm_after)
+        if (filter.hits >= m_settings.confirm_after)
         {
             track.id = m_next_id++;
             p_detections.items[sure[s].index].id = track.id;
         }
+        publish(m_tracks.size() - 1U);
     }
 
     // A track not matched for too long is a person gone.
-    std::erase_if(
-        m_tracks,
-        [this, &p_detections](Track const& p_track)
-        { return p_detections.stamp - p_track.seen > m_settings.lost_after; });
+    std::size_t kept = 0U;
+    for (std::size_t t = 0; t < m_tracks.size(); ++t)
+    {
+        if (p_detections.stamp - m_filters[t].seen > m_settings.lost_after)
+        {
+            continue;
+        }
+        m_tracks[kept] = m_tracks[t];
+        m_filters[kept] = m_filters[t];
+        ++kept;
+    }
+    m_tracks.resize(kept);
+    m_filters.resize(kept);
 }
 
 } // namespace robotik
