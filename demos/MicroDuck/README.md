@@ -11,6 +11,10 @@ committed, `plugin.yaml` credits them.
 
 ## 🔨 Build and run
 
+To run Pollen's own services with the same commands as the real robot,
+follow [Install the Pollen MicroDuck simulator](../../doc/guides/install-microduck-simulator.md).
+The commands below run the RobotIK demo.
+
 ```bash
 make robotik_microduck  # fetches its repositories and ONNX Runtime, prepares its data once
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/MicroDuck/scenarios/tour.scenario.yaml --trace
