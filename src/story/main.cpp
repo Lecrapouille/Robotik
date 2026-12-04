@@ -97,19 +97,25 @@ public:
     }
 
     // ------------------------------------------------------------------------
-    /// Sets where an entity of the other program is.
+    /// Sets where an entity of the other program is, or where an actor starts.
     /// @param p_id Id of the entity.
     /// @param p_pose Its pose in the world frame.
-    /// @return A failure for an actor: the story moves it.
     // ------------------------------------------------------------------------
-    robotik::Result<void> setPose(std::string const& p_id, robotik::Pose const& p_pose)
+    void setPose(std::string const& p_id, robotik::Pose const& p_pose)
     {
-        if (m_actors.contains(p_id))
+        if (auto const actor = m_actors.find(p_id); actor != m_actors.end())
         {
-            return robotik::failure("'" + p_id + "' is an actor: the story moves it");
+            actor->second.heading = yaw(p_pose.rotation).value();
         }
         m_poses[p_id] = p_pose;
-        return robotik::success();
+    }
+
+    // ------------------------------------------------------------------------
+    /// @return True for an actor: the story moves it after the reset.
+    // ------------------------------------------------------------------------
+    [[nodiscard]] bool isActor(std::string const& p_id) const
+    {
+        return m_actors.contains(p_id);
     }
 
     // ------------------------------------------------------------------------
@@ -434,7 +440,7 @@ private:
     robotik::Result<void> reset(robotik::ConfigNode const& p_message)
     {
         m_world.reset(m_scenario.cell);
-        ROBOTIK_TRY(read(p_message));
+        ROBOTIK_TRY(read(p_message, true));
         robotik::ConditionVocabulary vocabulary;
         vocabulary.metrics.push_back("time");
         for (auto const& [name, value] : m_world.getValues())
@@ -601,7 +607,7 @@ private:
         {
             return robotik::failure("the time went back");
         }
-        ROBOTIK_TRY(read(p_message));
+        ROBOTIK_TRY(read(p_message, false));
         for (robotik::ConfigNode const& sentence : p_message.at("said").items())
         {
             m_story->addUtterance(robotik::Utterance{ m_world.getTime(),
@@ -617,16 +623,21 @@ private:
 
     // ------------------------------------------------------------------------
     /// Reads the time, the poses and the values of a message.
-    /// @return A failure for a value of a wrong type or the pose of an actor.
+    /// @param p_start True for a @c reset: the poses of the actors are where
+    ///   they start.
+    /// @return A failure for a value of a wrong type, or the pose of an actor
+    ///   after the reset.
     // ------------------------------------------------------------------------
-    robotik::Result<void> read(robotik::ConfigNode const& p_message)
+    robotik::Result<void> read(robotik::ConfigNode const& p_message, bool p_start)
     {
+        // Everything is checked before anything changes: a refused message
+        // changes nothing.
         robotik::Result<double> const time = p_message.number("time", m_world.getTime().value());
         if (!time)
         {
             return robotik::failure(time.error());
         }
-        m_world.setTime(robotik::Seconds(time.value()));
+        std::vector<std::pair<std::string, robotik::Pose>> poses;
         for (auto const& [id, pose] : p_message.at("poses").entries())
         {
             robotik::Result<robotik::Pose> const read = pose.asPose();
@@ -634,8 +645,13 @@ private:
             {
                 return robotik::failure("pose of '" + id + "': " + read.error());
             }
-            ROBOTIK_TRY(m_world.setPose(id, read.value()));
+            if (!p_start && m_world.isActor(id))
+            {
+                return robotik::failure("'" + id + "' is an actor: the story moves it");
+            }
+            poses.emplace_back(id, read.value());
         }
+        std::vector<std::pair<std::string, double>> values;
         for (auto const& [name, value] : p_message.at("values").entries())
         {
             std::optional<double> const read = value.asNumber();
@@ -643,7 +659,16 @@ private:
             {
                 return robotik::failure("value '" + name + "' is no number");
             }
-            m_world.setValue(name, *read);
+            values.emplace_back(name, *read);
+        }
+        m_world.setTime(robotik::Seconds(time.value()));
+        for (auto const& [id, pose] : poses)
+        {
+            m_world.setPose(id, pose);
+        }
+        for (auto const& [name, value] : values)
+        {
+            m_world.setValue(name, value);
         }
         return robotik::success();
     }
