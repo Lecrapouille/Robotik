@@ -207,6 +207,53 @@ struct Scenario
 };
 
 // ----------------------------------------------------------------------------
+/// Reads the inputs a scenario declares, without reading the rest.
+///
+/// An experiment that generates its runs needs the inputs of a scenario
+/// and their limits before it builds any run.
+/// @param p_scenario The @c scenario: section of a scenario file.
+/// @return The inputs, in file order; fails on a declaration that does not
+///   fit, naming it.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<std::vector<ScenarioInput>>
+readInputDeclarations(ConfigNode const& p_scenario);
+
+// ----------------------------------------------------------------------------
+/// The value of every input for a run: the given one, else the default.
+/// @param p_inputs The declared inputs.
+/// @param p_given Values chosen by the run, as text, by name.
+/// @return The values; fails on an unknown name or a value outside its
+///   input.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<InputValues>
+chooseInputs(std::vector<ScenarioInput> const& p_inputs,
+             std::map<std::string, std::string, std::less<>> const& p_given);
+
+// ----------------------------------------------------------------------------
+/// Finds the first constraint of a scenario that the values of a run break.
+/// @param p_constraints Conditions on the inputs only.
+/// @param p_values The values of the run.
+/// @return The index of the first constraint broken, or the number of
+///   constraints when every one holds; fails on a constraint that does not
+///   compile.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<std::size_t>
+brokenConstraint(std::vector<std::string> const& p_constraints,
+                 InputValues const& p_values);
+
+// ----------------------------------------------------------------------------
+/// Checks the constraints of a scenario on the values of a run.
+/// @param p_constraints Conditions on the inputs only, e.g.
+///   @c (implies (input a x) (> (input b) 0)).
+/// @param p_values The values of the run.
+/// @return Fails on a constraint that does not compile, or that the values
+///   break: the message gives the values.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<void>
+checkConstraints(std::vector<std::string> const& p_constraints,
+                 InputValues const& p_values);
+
+// ----------------------------------------------------------------------------
 /// Reads the scenario file and the world file it names.
 /// @param p_scenario A @c x.scenario.yaml file.
 /// @return Both trees, not interpreted yet; fails when a file is missing or

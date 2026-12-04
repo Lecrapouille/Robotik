@@ -177,21 +177,20 @@ on the order of the events in the file. Two faults today, seen in
 
 ## 🧮 5. Generate the runs
 
-- [ ] `generate:` on an experiment case: `strategy: all | pairwise |
-      random`, `count` (random), `edges: true` (add the bounds of each
-      `range`), `seeds`. `uniform` and `normal` inputs need `samples: n`
-      for `all` and `pairwise`. The constraints remove the cases they
-      refuse, and the report counts them.
-- [ ] Pairwise: a greedy algorithm (every pair of values of two inputs is
-      in one run at least), with a fixed result for the same inputs and
-      seed. Test: every pair is covered; same output twice.
-- [ ] Case id made from the values (`check_in[arrival=600,host_here=false,says_first=name]`,
-      names sorted): adding an input does not rename the old runs.
-- [ ] The text report ends with the coverage: per input, which values were
-      played, and how many runs were not applicable per assertion.
-- [ ] doc/reference/experiment-file.md, section "Generated cases"; a short
-      concept in doc/concepts/02-worlds-scenarios-experiments.md (why the
-      product is implicit, the four parts).
+- [x] `generate:` on a case: `strategy: all | pairwise | random`,
+      `samples`, `edges`, `count`, `seed`; the inputs of the case stay
+      fixed; the constraints remove what they refuse (counted). The seeds
+      of the runs stay those of the experiment.
+- [x] Pairwise: greedy choice among the valid combinations (20000 at
+      most), the same each time; a single value counts too.
+- [x] Case id from the values (`family[a=1,b=x]`); a failed generated run
+      is kept by its family and all its values.
+- [x] Text report: coverage per input value (runs, failed) and the
+      assertions not applicable.
+- [x] Tests in `TestExperiment.cpp`; doc/reference/experiment-file.md
+      "Generated cases"; doc/concepts/02 "Many runs from one scenario".
+- [ ] Pairwise without listing the product first, for more than 20000
+      combinations (IPOG).
 
 ## 💬 6. Utterances with a meaning (Reception first)
 

@@ -54,6 +54,7 @@ hello_experiment: 6/6 runs passed
 | `cases[].controller` | Replaces the strategy of the scenario |
 | `cases[].setup` | Faults added to those of the scenario |
 | `cases[].inputs` | Values of [inputs](scenario-file.md#-inputs) of the scenario, `{ name: value }`; the others keep their default |
+| `cases[].generate` | Makes one case per combination of the values of the inputs ([Generated cases](#-generated-cases)) |
 | `regressions` | A `x.regressions.yaml` file: runs that failed once, played first ([Play the failures again](#-play-the-failures-again)) |
 | `evaluation.assertions` | Added to the assertions of each scenario |
 | `evaluation.metrics` | Values read at the end of each run (same syntax as conditions) |
@@ -71,6 +72,43 @@ hello_experiment: 6/6 runs passed
 A case is a **variant**, not a change of the previous case: each run reads its files again and rebuilds its world. Several seeds of one case start from the same world, reset.
 
 The JSON report has, for each run: case, scenario, seed, outcome, time, perception mode, metrics, and every assertion with its verdict, value, bound and time.
+
+## 🧮 Generated cases
+
+A scenario with [inputs](scenario-file.md#-inputs) has many variants. `generate:` makes the cases from the inputs, instead of one case written per variant:
+
+```yaml
+cases:
+  - id: wave_family
+    scenario: scenarios/wave.scenario.yaml
+    inputs: { mode: fast }                     # fixed: not generated
+    generate: { strategy: pairwise, samples: 2 }
+```
+
+| Key of `generate` | Values | Default |
+|-------------------|--------|---------|
+| `strategy` | `all`: every combination. `pairwise`: every pair of values of two inputs in one run at least. `random`: `count` drawn runs | `all` |
+| `samples` | How many values `all` and `pairwise` take of an input that takes any number (`uniform`, `normal`, `range` without `step`). A `range` without `step` gives evenly spaced values, the bounds included; `uniform` and `normal` draw them | required for these inputs |
+| `edges` | `true` adds the bounds of a `uniform` input, and the mean ± 2 sigma of a `normal` input | `false` |
+| `count` | How many runs `random` draws | required for `random` |
+| `seed` | Seed of the draws (not of the runs) | `0` |
+
+The inputs that the case gives in `inputs:` keep their value. The other inputs vary: a `one_of` takes its values, a `range` with a `step` takes every step. The [constraints](scenario-file.md#-inputs) of the scenario remove the combinations they refuse. `all` and `pairwise` look at 20000 combinations at most.
+
+Each generated case is named by its values, names sorted: `wave_family[limit=6,mode=slow,noise=0.585184]`. The same file gives the same cases. `robotik-run` says what it made, and the text report ends with the coverage, which shows where the failures gather:
+
+```text
+wave_family: 16 combinations, 2 refused by the constraints, 8 cases (pairwise)
+...
+coverage: value (runs, failed)
+  limit:  5 (3, 3)  6 (2, 2)  7 (2, 0)  8 (2, 0)
+  mode:  fast (6, 4)  slow (3, 1)
+not applicable in 6/11 runs: (> time 1)
+```
+
+The pairwise choice is greedy: it takes, one after the other, the valid combination that covers the most pairs not covered yet. It does not always find the smallest set, but it gives the same set each time. A fault that needs three values together can stay unseen: use `all` on these inputs.
+
+A failed generated run is kept in the regressions under the id of its family (`wave_family`) with all its values, so it is played again even when the generation changes.
 
 ## 🔁 Play the failures again
 

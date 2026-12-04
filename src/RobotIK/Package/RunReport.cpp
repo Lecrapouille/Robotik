@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <iterator>
 #include <ostream>
 #include <sstream>
 
@@ -145,6 +146,90 @@ bool passed(RunReport const& p_report)
 }
 
 // -----------------------------------------------------------------------------
+/// Writes which values of each input the runs played, with the failed runs
+/// of each value, and the assertions that did not apply: where the failures
+/// gather, and what the runs did not test.
+static void writeCoverage(RunReport const& p_report, std::ostream& p_out)
+{
+    struct Played
+    {
+        std::string value;
+        std::size_t runs = 0U;
+        std::size_t failed = 0U;
+    };
+    std::vector<std::pair<std::string, std::vector<Played>>> inputs;
+    std::vector<std::pair<std::string, std::size_t>> ignored;
+    for (RunRecord const& run : p_report.runs)
+    {
+        for (auto const& [name, value] : run.inputs)
+        {
+            auto input = std::ranges::find(
+                inputs,
+                name,
+                &std::pair<std::string, std::vector<Played>>::first);
+            if (input == inputs.end())
+            {
+                inputs.emplace_back(name, std::vector<Played>{});
+                input = std::prev(inputs.end());
+            }
+            auto played =
+                std::ranges::find(input->second, value, &Played::value);
+            if (played == input->second.end())
+            {
+                input->second.push_back(Played{ value });
+                played = std::prev(input->second.end());
+            }
+            ++played->runs;
+            played->failed += run.passed ? 0U : 1U;
+        }
+        for (Check const& check : run.checks)
+        {
+            if (check.verdict != Check::Verdict::NotApplicable)
+            {
+                continue;
+            }
+            auto found =
+                std::ranges::find(ignored,
+                                  check.text,
+                                  &std::pair<std::string, std::size_t>::first);
+            if (found == ignored.end())
+            {
+                ignored.emplace_back(check.text, 1U);
+            }
+            else
+            {
+                ++found->second;
+            }
+        }
+    }
+    bool title = false;
+    for (auto const& [name, played] : inputs)
+    {
+        if (played.size() < 2U)
+        {
+            continue; // the same value in every run: nothing to compare
+        }
+        if (!title)
+        {
+            p_out << "coverage: value (runs, failed)\n";
+            title = true;
+        }
+        p_out << "  " << name << ':';
+        for (Played const& value : played)
+        {
+            p_out << "  " << value.value << " (" << value.runs << ", "
+                  << value.failed << ')';
+        }
+        p_out << '\n';
+    }
+    for (auto const& [text, count] : ignored)
+    {
+        p_out << "not applicable in " << count << '/' << p_report.runs.size()
+              << " runs: " << text << '\n';
+    }
+}
+
+// -----------------------------------------------------------------------------
 void writeText(RunReport const& p_report, std::ostream& p_out)
 {
     std::size_t passed_runs = 0;
@@ -206,6 +291,7 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
             }
         }
     }
+    writeCoverage(p_report, p_out);
     p_out << p_report.experiment << ": " << passed_runs << '/'
           << p_report.runs.size() << " runs passed\n";
 }

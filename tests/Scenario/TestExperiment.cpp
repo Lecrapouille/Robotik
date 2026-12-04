@@ -12,7 +12,9 @@
 #include "RobotIK/Package/Scenario/PackagePath.hpp"
 #include "RobotIK/Package/Scenario/Trajectory.hpp"
 
+#include <algorithm>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 
 // -----------------------------------------------------------------------------
@@ -231,6 +233,190 @@ TEST(Experiment, KeepsEachFailureOnce)
 
     experiment.regressions.clear();
     EXPECT_FALSE(robotik::keepFailures(experiment, report));
+}
+
+// -----------------------------------------------------------------------------
+/// An experiment of one case that generates its runs from a scenario with
+/// four inputs and a constraint.
+static robotik::Result<robotik::Experiment>
+generatedExperiment(std::string const& p_case)
+{
+    std::filesystem::path const package =
+        write("robotik_unused.yaml", "").parent_path().parent_path();
+    std::filesystem::create_directories(package / "scenarios");
+    std::ofstream(package / "scenarios" / "desk.scenario.yaml")
+        << "scenario:\n  id: desk\n  world: worlds/w.world.yaml\n"
+           "  inputs:\n"
+           "    says: { one_of: [nothing, name, all] }\n"
+           "    arrival: { range: [0, 1200], step: 600 }\n"
+           "    here: { one_of: [true, false] }\n"
+           "    speed: { uniform: [0.8, 1.2] }\n"
+           "  constraints:\n"
+           "    - (implies (input says nothing) (>= (input arrival) 600))\n";
+    return robotik::loadExperiment(
+        write("robotik_generated.experiment.yaml",
+              "experiment:\n  id: generated\n  cases:\n"
+              "    - { id: desk, scenario: scenarios/desk.scenario.yaml, " +
+                  p_case + " }\n"));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Experiment, GeneratesEveryCombinationTheConstraintsAllow)
+{
+    robotik::Experiment const experiment =
+        generatedExperiment("inputs: { speed: 1 }, generate: { strategy: all }")
+            .take();
+    // 3 x 3 x 2 = 18 combinations; says=nothing with arrival=0 is refused.
+    ASSERT_EQ(experiment.generations.size(), 1U);
+    robotik::Experiment::Generation const& made = experiment.generations[0];
+    EXPECT_EQ(made.combinations, 18U);
+    EXPECT_EQ(made.refused, 2U);
+    EXPECT_EQ(made.cases, 16U);
+    ASSERT_EQ(experiment.cases.size(), 16U);
+    robotik::ExperimentCase const& first = experiment.cases[0];
+    EXPECT_EQ(first.id, "desk[arrival=600,here=true,says=nothing]")
+        << "file order, the last input changing first; arrival=0 is refused";
+    EXPECT_EQ(first.family, "desk");
+    EXPECT_EQ(first.inputs.at("speed"), "1") << "the value of the case stays";
+    for (robotik::ExperimentCase const& item : experiment.cases)
+    {
+        EXPECT_FALSE(item.inputs.at("says") == "nothing" &&
+                     item.inputs.at("arrival") == "0")
+            << item.id;
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(Experiment, PairwiseCoversEveryPairOfValues)
+{
+    robotik::Experiment const all =
+        generatedExperiment("inputs: { speed: 1 }, generate: { strategy: all }")
+            .take();
+    robotik::Experiment const pairs =
+        generatedExperiment(
+            "inputs: { speed: 1 }, generate: { strategy: pairwise }")
+            .take();
+    EXPECT_LT(pairs.cases.size(), all.cases.size());
+    // Every pair of values of two inputs that a valid run has is in a
+    // chosen run.
+    std::vector<std::string> const names = { "says", "arrival", "here" };
+    for (robotik::ExperimentCase const& item : all.cases)
+    {
+        for (std::string const& a : names)
+        {
+            for (std::string const& b : names)
+            {
+                bool const found = std::ranges::any_of(
+                    pairs.cases,
+                    [&](robotik::ExperimentCase const& p_chosen)
+                    {
+                        return p_chosen.inputs.at(a) == item.inputs.at(a) &&
+                               p_chosen.inputs.at(b) == item.inputs.at(b);
+                    });
+                EXPECT_TRUE(found) << a << "=" << item.inputs.at(a) << ", " << b
+                                   << "=" << item.inputs.at(b);
+            }
+        }
+    }
+    // The same file gives the same runs.
+    robotik::Experiment const again =
+        generatedExperiment(
+            "inputs: { speed: 1 }, generate: { strategy: pairwise }")
+            .take();
+    ASSERT_EQ(again.cases.size(), pairs.cases.size());
+    for (std::size_t i = 0U; i < pairs.cases.size(); ++i)
+    {
+        EXPECT_EQ(again.cases[i].id, pairs.cases[i].id);
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(Experiment, RandomDrawsItsRunsFromItsSeed)
+{
+    robotik::Experiment const drawn =
+        generatedExperiment("generate: { strategy: random, count: 5, seed: 3 }")
+            .take();
+    ASSERT_EQ(drawn.cases.size(), 5U);
+    for (robotik::ExperimentCase const& item : drawn.cases)
+    {
+        double const speed = std::stod(item.inputs.at("speed"));
+        EXPECT_GE(speed, 0.8);
+        EXPECT_LE(speed, 1.2);
+    }
+    robotik::Experiment const same =
+        generatedExperiment("generate: { strategy: random, count: 5, seed: 3 }")
+            .take();
+    EXPECT_EQ(same.cases[0].id, drawn.cases[0].id);
+    robotik::Experiment const other =
+        generatedExperiment("generate: { strategy: random, count: 5, seed: 4 }")
+            .take();
+    EXPECT_NE(other.cases[0].id, drawn.cases[0].id);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Experiment, AGenerationThatCannotBeMadeIsALoadError)
+{
+    auto error = [](std::string const& p_case)
+    {
+        robotik::Result<robotik::Experiment> const loaded =
+            generatedExperiment(p_case);
+        return loaded ? std::string() : loaded.error();
+    };
+    EXPECT_NE(
+        error("generate: { strategy: all }").find("give generate.samples"),
+        std::string::npos)
+        << "speed takes any number";
+    EXPECT_EQ(error("generate: { strategy: all, samples: 2 }"), "");
+    EXPECT_NE(
+        error("generate: { strategy: every }").find("all, pairwise or random"),
+        std::string::npos);
+    EXPECT_NE(error("generate: { strategy: random }").find("needs a count"),
+              std::string::npos);
+    EXPECT_NE(error("inputs: { says: all, arrival: 0, here: true, speed: 1 }, "
+                    "generate: { strategy: all }")
+                  .find("no input left to vary"),
+              std::string::npos);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Experiment, AGeneratedRunIsKeptByItsFamily)
+{
+    robotik::Experiment experiment =
+        generatedExperiment(
+            "inputs: { speed: 1 }, generate: { strategy: pairwise }")
+            .take();
+    std::filesystem::path const regressions =
+        experiment.file.parent_path() / "robotik_generated.regressions.yaml";
+    experiment.regressions = regressions;
+    std::filesystem::remove(regressions);
+    robotik::RunReport report;
+    report.experiment = "generated";
+    robotik::RunRecord failed;
+    failed.case_id = experiment.cases[1].id;
+    failed.seed = 3U;
+    for (auto const& [name, value] : experiment.cases[1].inputs)
+    {
+        failed.inputs.emplace_back(name, value);
+    }
+    report.runs = { failed };
+    ASSERT_EQ(robotik::keepFailures(experiment, report).take(), 1U);
+    std::ifstream file(regressions);
+    std::string const text((std::istreambuf_iterator<char>(file)),
+                           std::istreambuf_iterator<char>());
+    EXPECT_NE(text.find("case: \"desk\""), std::string::npos) << text;
+
+    // Played again with the values of the run, whatever the generation
+    // gives now.
+    robotik::ExperimentRun run{ "desk",
+                                { { "says", "all" },
+                                  { "arrival", "1200" },
+                                  { "here", "false" },
+                                  { "speed", "0.9" } },
+                                3U };
+    robotik::ExperimentCase const replay =
+        robotik::caseOf(experiment, run).take();
+    EXPECT_EQ(replay.id, "desk[arrival=1200,here=false,says=all,speed=0.9]");
+    EXPECT_EQ(replay.inputs.at("speed"), "0.9");
 }
 
 // -----------------------------------------------------------------------------

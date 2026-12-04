@@ -76,6 +76,25 @@ Rules:
 - `plugin.yaml` and `pack.yaml` keep their fixed names.
 - It is a convention: the loaders read the content and do not refuse a file for its name. An older `wave.yml` still loads.
 
+## 🎲 Many runs from one scenario
+
+A robot among people meets many situations. The visitor gives a name or not, comes early or late, and the host is here or not. Three such choices give 4 × 7 × 2 = 56 situations. Ten choices give thousands. One file per situation does not scale, and nobody keeps thousands of files right.
+
+RobotIK writes each part once and lets the computer build the combinations, as Esterel builds the product of small parallel programs:
+
+| Part | Written once, in | Says |
+|------|------------------|------|
+| Inputs | the scenario (`inputs:`, `constraints:`) | what changes from one run to the next, and its limits |
+| Environment | the story | how the people react, whatever the values |
+| Oracle | the assertions (`when:`, `response:`) | what must hold, as a function of the values |
+| Choice of runs | the experiment (`generate:`) | which combinations to play |
+
+The experiment does not need every combination. Most faults come from one value or from two values together. `pairwise` plays a small set of runs where every pair of values of two inputs appears at least once: for the 56 situations above, 28 runs (4 × 7: each pair of the two largest inputs once). The gain grows with the number of inputs: ten inputs of three values give 59049 combinations, and 15 runs can cover every pair. RobotIK looks at 20000 combinations at most for now: past that, fix some inputs or draw `random` runs. A failed run keeps its values and its seed, so it can be played again alone, and a regressions file keeps it in the tests ([Play the failures again](../reference/experiment-file.md#-play-the-failures-again)).
+
+What it costs: an assertion must say when it applies (`when:`), or it fails in runs that it does not speak of. And a pair of values that only fails with a third value can stay unseen: add `strategy: all` on the inputs that matter, or `random` runs.
+
+The keys: [inputs](../reference/scenario-file.md#-inputs), [assertions that depend on the run](../reference/scenario-file.md#-assertions-that-depend-on-the-run), [generated cases](../reference/experiment-file.md#-generated-cases).
+
 ## 🔍 Truth, description and belief
 
 Three things must not be mixed:

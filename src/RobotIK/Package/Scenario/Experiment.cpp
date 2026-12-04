@@ -11,7 +11,10 @@
 #include "RobotIK/Package/Scenario/PackagePath.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
+#include <set>
+#include <sstream>
 
 namespace robotik
 {
@@ -82,9 +85,378 @@ readInputValues(ConfigNode const& p_node, std::string const& p_where)
 /// True when @p_experiment has a case @p_id.
 static bool hasCase(Experiment const& p_experiment, std::string_view p_id)
 {
-    return std::ranges::any_of(p_experiment.cases,
-                               [&](ExperimentCase const& p_case)
-                               { return p_case.id == p_id; });
+    return std::ranges::any_of(
+        p_experiment.cases,
+        [&](ExperimentCase const& p_case)
+        { return p_case.id == p_id || p_case.family == p_id; });
+}
+
+// -----------------------------------------------------------------------------
+/// The family of a generated case id (@c check_in for
+/// @c check_in[arrival=600]); the id itself for another case. A run kept
+/// by its family and all its inputs is played again even when the
+/// generation of the experiment changed.
+static std::string familyOf(std::string const& p_id)
+{
+    return p_id.substr(0U, p_id.find('['));
+}
+
+// -----------------------------------------------------------------------------
+/// The id of a generated case: its family and the values given to it,
+/// names sorted.
+static std::string
+generatedId(std::string const& p_family,
+            std::map<std::string, std::string, std::less<>> const& p_values)
+{
+    std::string id = p_family + "[";
+    bool first = true;
+    for (auto const& [name, value] : p_values)
+    {
+        id += (first ? "" : ",") + name + "=" + value;
+        first = false;
+    }
+    return id + "]";
+}
+
+// -----------------------------------------------------------------------------
+/// A number as a file writes it: @c 0.1, @c 1200.
+static std::string formatNumber(double p_value)
+{
+    std::ostringstream text;
+    text << p_value;
+    return text.str();
+}
+
+/// Most combinations @c all and @c pairwise look at.
+static constexpr std::size_t MOST_COMBINATIONS = 20000U;
+
+/// One value per generated input, in the order of the inputs.
+using Row = std::vector<std::string>;
+
+// -----------------------------------------------------------------------------
+/// The values @c all and @c pairwise give to an input.
+static Result<std::vector<std::string>> valuesOf(ScenarioInput const& p_input,
+                                                 std::size_t p_samples,
+                                                 bool p_edges,
+                                                 Seed p_seed)
+{
+    std::vector<std::string> values;
+    auto add = [&values](std::string p_value)
+    {
+        if (std::ranges::find(values, p_value) == values.end())
+        {
+            values.push_back(std::move(p_value));
+        }
+    };
+    using Kind = ScenarioInput::Kind;
+    if (p_input.kind == Kind::OneOf)
+    {
+        for (std::string const& choice : p_input.choices)
+        {
+            add(choice);
+        }
+        return values;
+    }
+    if (p_input.kind == Kind::Range && p_input.step > 0.0)
+    {
+        for (std::size_t k = 0U;; ++k)
+        {
+            double const value =
+                p_input.min + static_cast<double>(k) * p_input.step;
+            if (value > p_input.max + 1e-9 * p_input.step)
+            {
+                break;
+            }
+            add(formatNumber(value));
+        }
+        return values;
+    }
+    if (p_samples == 0U)
+    {
+        return failure("input '" + p_input.name +
+                       "' takes any number: give generate.samples");
+    }
+    Random random(p_seed.derive(p_input.name));
+    for (std::size_t k = 0U; k < p_samples; ++k)
+    {
+        if (p_input.kind == Kind::Range)
+        {
+            // Evenly spaced, the bounds included.
+            double const part = p_samples == 1U
+                                    ? 0.5
+                                    : static_cast<double>(k) /
+                                          static_cast<double>(p_samples - 1U);
+            add(formatNumber(p_input.min + part * (p_input.max - p_input.min)));
+        }
+        else if (p_input.kind == Kind::Uniform)
+        {
+            add(formatNumber(random.uniform(p_input.min, p_input.max)));
+        }
+        else
+        {
+            add(formatNumber(random.normal(p_input.mean, p_input.sigma)));
+        }
+    }
+    if (p_edges && p_input.kind == Kind::Uniform)
+    {
+        add(formatNumber(p_input.min));
+        add(formatNumber(p_input.max));
+    }
+    if (p_edges && p_input.kind == Kind::Normal)
+    {
+        add(formatNumber(p_input.mean - 2.0 * p_input.sigma));
+        add(formatNumber(p_input.mean + 2.0 * p_input.sigma));
+    }
+    return values;
+}
+
+// -----------------------------------------------------------------------------
+/// One value drawn for an input, for @c random.
+static std::string drawOf(ScenarioInput const& p_input, Random& p_random)
+{
+    using Kind = ScenarioInput::Kind;
+    if (p_input.kind == Kind::OneOf)
+    {
+        return p_input.choices[static_cast<std::size_t>(
+            p_random.next() % p_input.choices.size())];
+    }
+    if (p_input.kind == Kind::Range && p_input.step > 0.0)
+    {
+        auto const steps = static_cast<std::uint64_t>(
+            std::floor((p_input.max - p_input.min) / p_input.step + 1e-9));
+        return formatNumber(
+            p_input.min +
+            static_cast<double>(p_random.next() % (steps + 1U)) * p_input.step);
+    }
+    if (p_input.kind == Kind::Normal)
+    {
+        return formatNumber(p_random.normal(p_input.mean, p_input.sigma));
+    }
+    return formatNumber(p_random.uniform(p_input.min, p_input.max));
+}
+
+// -----------------------------------------------------------------------------
+/// The pairwise choice: rows of @p_rows, taken one at a time, each the row
+/// that covers the most pairs of values not covered yet (the first one on
+/// a tie), until every pair that a row has is covered. A single value
+/// counts as an item too, so that one input alone gets each value once.
+static std::vector<Row> pairwise(std::vector<Row> const& p_rows)
+{
+    using Item = std::pair<std::pair<std::size_t, std::string>,
+                           std::pair<std::size_t, std::string>>;
+    auto itemsOf = [](Row const& p_row)
+    {
+        std::vector<Item> items;
+        for (std::size_t i = 0U; i < p_row.size(); ++i)
+        {
+            items.push_back({ { i, p_row[i] }, { i, p_row[i] } });
+            for (std::size_t j = i + 1U; j < p_row.size(); ++j)
+            {
+                items.push_back({ { i, p_row[i] }, { j, p_row[j] } });
+            }
+        }
+        return items;
+    };
+    std::set<Item> covered;
+    std::vector<Row> chosen;
+    std::vector<bool> taken(p_rows.size(), false);
+    for (;;)
+    {
+        std::size_t best = p_rows.size();
+        std::size_t best_gain = 0U;
+        for (std::size_t r = 0U; r < p_rows.size(); ++r)
+        {
+            if (taken[r])
+            {
+                continue;
+            }
+            std::size_t gain = 0U;
+            for (Item const& item : itemsOf(p_rows[r]))
+            {
+                gain += covered.contains(item) ? 0U : 1U;
+            }
+            if (gain > best_gain)
+            {
+                best = r;
+                best_gain = gain;
+            }
+        }
+        if (best == p_rows.size())
+        {
+            return chosen;
+        }
+        taken[best] = true;
+        for (Item const& item : itemsOf(p_rows[best]))
+        {
+            covered.insert(item);
+        }
+        chosen.push_back(p_rows[best]);
+    }
+}
+
+// -----------------------------------------------------------------------------
+/// The cases that @c generate: makes of @p_base: one per chosen
+/// combination of the values of the inputs that the case does not fix.
+static Result<std::vector<ExperimentCase>>
+generateCases(ExperimentCase const& p_base,
+              ConfigNode const& p_node,
+              Experiment::Generation& p_summary)
+{
+    ROBOTIK_TRY(p_node.checkKeys(
+        { "strategy", "samples", "count", "edges", "seed" }, "generate"));
+    std::string const strategy =
+        p_node.text("strategy").empty() ? "all" : p_node.text("strategy");
+    if (strategy != "all" && strategy != "pairwise" && strategy != "random")
+    {
+        return failure("generate.strategy must be all, pairwise or random");
+    }
+    std::uint32_t samples = 0U;
+    ROBOTIK_TRY_ASSIGN(samples, p_node.count("samples", 0U));
+    std::uint32_t count = 0U;
+    ROBOTIK_TRY_ASSIGN(count, p_node.count("count", 0U));
+    bool edges = false;
+    ROBOTIK_TRY_ASSIGN(edges, p_node.flag("edges", false));
+    std::uint32_t seed = 0U;
+    ROBOTIK_TRY_ASSIGN(seed, p_node.count("seed", 0U));
+    if (strategy == "random" && count == 0U)
+    {
+        return failure("generate: strategy random needs a count");
+    }
+
+    ConfigNode document;
+    ROBOTIK_TRY_ASSIGN(document, ConfigNode::load(p_base.scenario));
+    ConfigNode const& section = document.at("scenario");
+    std::vector<ScenarioInput> declared;
+    ROBOTIK_TRY_ASSIGN(declared, readInputDeclarations(section));
+    std::vector<std::string> constraints;
+    for (ConfigNode const& item : section.at("constraints").items())
+    {
+        constraints.push_back(item.isScalar() ? item.scalar() : std::string());
+    }
+    std::vector<ScenarioInput> free;
+    for (ScenarioInput const& input : declared)
+    {
+        if (!p_base.inputs.contains(input.name))
+        {
+            free.push_back(input);
+        }
+    }
+    if (free.empty())
+    {
+        return failure("generate: the scenario has no input left to vary");
+    }
+
+    // The values of a row with those of the case, checked by the scenario.
+    auto valuesOfRow = [&](Row const& p_row)
+    {
+        std::map<std::string, std::string, std::less<>> values = p_base.inputs;
+        for (std::size_t i = 0U; i < free.size(); ++i)
+        {
+            values[free[i].name] = p_row[i];
+        }
+        return values;
+    };
+    auto accepted = [&](Row const& p_row) -> Result<bool>
+    {
+        InputValues chosen;
+        ROBOTIK_TRY_ASSIGN(chosen, chooseInputs(declared, valuesOfRow(p_row)));
+        std::size_t broken = 0U;
+        ROBOTIK_TRY_ASSIGN(broken, brokenConstraint(constraints, chosen));
+        return broken == constraints.size();
+    };
+
+    std::vector<Row> rows;
+    Seed const draws = Seed{ seed }.derive("generate").derive(p_base.id);
+    if (strategy == "random")
+    {
+        Random random(draws);
+        std::size_t tries = 0U;
+        while (rows.size() < count && tries < 100U * count)
+        {
+            ++tries;
+            Row row;
+            for (ScenarioInput const& input : free)
+            {
+                row.push_back(drawOf(input, random));
+            }
+            bool ok = false;
+            ROBOTIK_TRY_ASSIGN(ok, accepted(row));
+            p_summary.refused += ok ? 0U : 1U;
+            if (ok && std::ranges::find(rows, row) == rows.end())
+            {
+                rows.push_back(std::move(row));
+            }
+        }
+        p_summary.combinations = tries;
+    }
+    else
+    {
+        std::vector<std::vector<std::string>> axes;
+        std::size_t product = 1U;
+        for (ScenarioInput const& input : free)
+        {
+            std::vector<std::string> values;
+            ROBOTIK_TRY_ASSIGN(values, valuesOf(input, samples, edges, draws));
+            product *= values.size();
+            if (product > MOST_COMBINATIONS)
+            {
+                return failure("generate: more than " +
+                               std::to_string(MOST_COMBINATIONS) +
+                               " combinations; give fewer values, a step, or "
+                               "strategy random");
+            }
+            axes.push_back(std::move(values));
+        }
+        p_summary.combinations = product;
+        // Every combination, the last input changing first.
+        std::vector<std::size_t> at(axes.size(), 0U);
+        for (std::size_t n = 0U; n < product; ++n)
+        {
+            Row row;
+            for (std::size_t i = 0U; i < axes.size(); ++i)
+            {
+                row.push_back(axes[i][at[i]]);
+            }
+            for (std::size_t i = axes.size(); i-- > 0U;)
+            {
+                if (++at[i] < axes[i].size())
+                {
+                    break;
+                }
+                at[i] = 0U;
+            }
+            bool ok = false;
+            ROBOTIK_TRY_ASSIGN(ok, accepted(row));
+            p_summary.refused += ok ? 0U : 1U;
+            if (ok)
+            {
+                rows.push_back(std::move(row));
+            }
+        }
+        if (strategy == "pairwise")
+        {
+            rows = pairwise(rows);
+        }
+    }
+
+    std::vector<ExperimentCase> cases;
+    for (Row const& row : rows)
+    {
+        ExperimentCase item = p_base;
+        item.family = p_base.id;
+        std::map<std::string, std::string, std::less<>> varied;
+        for (std::size_t i = 0U; i < free.size(); ++i)
+        {
+            varied[free[i].name] = row[i];
+        }
+        item.id = generatedId(p_base.id, varied);
+        item.inputs = valuesOfRow(row);
+        cases.push_back(std::move(item));
+    }
+    p_summary.case_id = p_base.id;
+    p_summary.strategy = strategy;
+    p_summary.cases = cases.size();
+    return cases;
 }
 
 // -----------------------------------------------------------------------------
@@ -131,9 +503,14 @@ static Result<ExperimentCase> readCase(Experiment const& p_experiment,
                                        ConfigNode const& p_item)
 {
     ExperimentCase run;
-    ROBOTIK_TRY(p_item.checkKeys(
-        { "id", "scenario", "controller", "overrides", "setup", "inputs" },
-        "case '" + p_item.text("id") + "'"));
+    ROBOTIK_TRY(p_item.checkKeys({ "id",
+                                   "scenario",
+                                   "controller",
+                                   "overrides",
+                                   "setup",
+                                   "inputs",
+                                   "generate" },
+                                 "case '" + p_item.text("id") + "'"));
     ROBOTIK_TRY(
         p_item.at("controller").checkKeys({ "behavior_tree" }, "controller"));
     run.id = p_item.text("id");
@@ -213,7 +590,23 @@ static Result<void> readExperiment(Experiment& p_experiment,
     {
         ExperimentCase run;
         ROBOTIK_TRY_ASSIGN(run, readCase(experiment, root, item));
-        experiment.cases.push_back(std::move(run));
+        if (!item.has("generate"))
+        {
+            experiment.cases.push_back(std::move(run));
+            continue;
+        }
+        Experiment::Generation summary;
+        Result<std::vector<ExperimentCase>> made =
+            generateCases(run, item.at("generate"), summary);
+        if (!made)
+        {
+            return failure("case '" + run.id + "': " + made.error());
+        }
+        for (ExperimentCase& generated : made.value())
+        {
+            experiment.cases.push_back(std::move(generated));
+        }
+        experiment.generations.push_back(std::move(summary));
     }
     if (experiment.cases.empty())
     {
@@ -361,6 +754,18 @@ Result<ExperimentCase> caseOf(Experiment const& p_experiment,
             return result;
         }
     }
+    // A run kept by the family of a generated case: any case of the family,
+    // with the values of the run.
+    for (ExperimentCase const& item : p_experiment.cases)
+    {
+        if (!item.family.empty() && item.family == p_run.case_id)
+        {
+            ExperimentCase result = item;
+            result.inputs = p_run.inputs;
+            result.id = generatedId(item.family, p_run.inputs);
+            return result;
+        }
+    }
     return failure(p_experiment.file.string() + ": no case '" + p_run.case_id +
                    "'");
 }
@@ -387,7 +792,7 @@ readFailedRuns(Experiment const& p_experiment,
             continue;
         }
         ConfigNode entry;
-        entry.put("case", ConfigNode(run.text("case")));
+        entry.put("case", ConfigNode(familyOf(run.text("case"))));
         entry.put("seed", run.at("seed"));
         entry.put("inputs", run.at("inputs"));
         failed.push(std::move(entry));
@@ -437,7 +842,7 @@ Result<std::size_t> keepFailures(Experiment const& p_experiment,
         {
             continue;
         }
-        ExperimentRun run{ record.case_id,
+        ExperimentRun run{ familyOf(record.case_id),
                            { record.inputs.begin(), record.inputs.end() },
                            record.seed };
         if (std::ranges::none_of(runs,
