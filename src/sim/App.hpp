@@ -13,6 +13,7 @@
 
 #include "RobotIK/Hal/Pacer.hpp"
 #include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Package/ExternalSession.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/Scenario/Experiment.hpp"
 #include "RobotIK/Package/Simulation.hpp"
@@ -21,6 +22,10 @@
 
 #include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/World.hpp"
+
+#ifdef ROBOTIK_HAS_EXTERNAL_LINK
+#include "ExternalServer.hpp"
+#endif
 
 #include <array>
 #include <cstdint>
@@ -482,6 +487,23 @@ struct App
     std::string error;
     /// The loaded package advances time inside its own update.
     bool owns_clock = false;
+    /// --external: the TCP port on which another simulator plays the
+    /// scenario (0: one the system chooses); none: the simulator plays it.
+    std::optional<unsigned short> external_port;
+    /// --exit-with-client: close the window when the other simulator ends
+    /// its session; otherwise the window stays, with the verdict.
+    bool exit_with_client = false;
+    /// The other simulator ended its session (quit, or left); a new client
+    /// clears it.
+    bool client_left = false;
+    /// The end-of-run window was dismissed; a new run shows it again.
+    bool end_notice_dismissed = false;
+    /// Close the window at the next frame.
+    bool close_requested = false;
+#ifdef ROBOTIK_HAS_EXTERNAL_LINK
+    /// The socket of the other simulator, open for the whole program.
+    std::unique_ptr<robotik::ExternalServer> external_server;
+#endif
 
     robotik::PluginSession plugins;
 
@@ -490,6 +512,9 @@ struct App
     std::unique_ptr<SimulatorView> scene_view;
     std::unique_ptr<robotik::ScenarioLogic> logic;
     std::unique_ptr<robotik::Simulation> simulation;
+    /// Plays the messages of the other simulator on @ref simulation; null
+    /// without --external. Declared after it: it goes first.
+    std::unique_ptr<robotik::ExternalSession> external_session;
     TeachWatch teach;
     UiState ui;
     JointHistory history;
@@ -538,6 +563,14 @@ struct App
 private:
 
     void step(robotik::Seconds p_elapsed);
+    /// With --external: opens the port and the session of the loaded
+    /// scenario, or says why it cannot.
+    void connectExternal();
+    /// Plays the messages the other simulator sent since the last frame.
+    void stepExternal();
+    /// A new session on the loaded simulation: its steps move the plugin
+    /// and the joint history too.
+    void openExternalSession();
 
     robotik::Seconds m_lag{ 0.0 };
     bool m_reported = false;

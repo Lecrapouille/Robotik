@@ -753,7 +753,8 @@ order (21.3 with task 19, 21.4 after task 19).
 ## 🔭 Later
 
 - Python, in [PyRobotIK](https://github.com/Lecrapouille/PyRobotIK) (decision of 2026-12-02; package pyrobotik): a client of the
-  story player (JSON lines, doc/reference/story-player.md is the contract)
+  scenario played with another simulator (JSON lines over TCP,
+  doc/reference/external-simulator.md is the contract)
   and a wrapper of RobotIK (bindings, RL pool:
   doc/guides/reinforcement-learning.md). This repository keeps the C++.
 - LLM integration: skills described with their parameters and results, one

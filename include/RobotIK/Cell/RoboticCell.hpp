@@ -29,6 +29,7 @@
 ///   throws @c std::invalid_argument (methods that start with @c require).
 #pragma once
 
+#include "RobotIK/Backends/External/ExternalWorld.hpp"
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Cell/CellDesc.hpp"
 #include "RobotIK/Common/Condition.hpp"
@@ -129,8 +130,9 @@ public:
 
     // -------------------------------------------------------------------------
     /// Starts a new episode: robots at home, sensors seeded, props and
-    /// actors placed (shifted by the seed when the description asks), the
-    /// clock at zero.
+    /// actors placed (where another simulator puts them, see @ref external,
+    /// else shifted by the seed when the description asks), the clock at
+    /// zero.
     /// @param p_seed Derives the layout ("world") and the sensor noise (one
     ///   stream per sensor name).
     // -------------------------------------------------------------------------
@@ -395,6 +397,23 @@ public:
         return m_physics_options;
     }
 
+    // -------------------------------------------------------------------------
+    /// The world of another simulator, for a scenario with
+    /// @c physics: { backend: external }: the host writes there what that
+    /// simulator sends, before each step and before a reset.
+    /// @return The world, or null with another backend.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] ExternalWorld* external()
+    {
+        return m_external.get();
+    }
+
+    /// @copydoc external()
+    [[nodiscard]] ExternalWorld const* external() const
+    {
+        return m_external.get();
+    }
+
     /// @return Entity of the Z-up frame of the world, at its origin: the
     ///   parent of the props.
     [[nodiscard]] compages::world::Entity worldFrame() const
@@ -515,6 +534,8 @@ private:
     CellDesc m_desc;
     /// Options of the physics built by connectBackend (see physicsOptions).
     MujocoOptions m_physics_options;
+    /// The world of another simulator; null with another backend.
+    std::shared_ptr<ExternalWorld> m_external;
     /// Rendering hooks, or null.
     SceneView* m_view = nullptr;
     /// One for all the robots of the world.

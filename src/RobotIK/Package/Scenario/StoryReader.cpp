@@ -856,15 +856,19 @@ static Result<void> readShared(std::string const& p_where,
         StoryPlace place;
         if (value.isMap())
         {
-            // A place that follows an entity: { of: robot, at: [1.2, 0.0] }.
+            // A place that follows an entity: { of: robot, at: [1.2, 0.0] };
+            // without 'at', the place is the entity itself.
             ROBOTIK_TRY(value.checkKeys({ "of", "at" }, where));
             place.of = value.text("of");
             if (place.of.empty())
             {
                 return fail(where, "'of' names the entity the place follows");
             }
-            ROBOTIK_TRY_ASSIGN(place.point,
-                               pointOf(where + ", at", value.at("at")));
+            if (value.has("at"))
+            {
+                ROBOTIK_TRY_ASSIGN(place.point,
+                                   pointOf(where + ", at", value.at("at")));
+            }
         }
         else
         {

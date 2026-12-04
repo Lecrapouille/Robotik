@@ -1269,6 +1269,15 @@ static void runBar(App& p_app)
         badge("Plugin clock", BLUE);
         ImGui::SetItemTooltip("The plugin advances simulated time.");
     }
+    if (p_app.external_session)
+    {
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        badge("External simulator", BLUE);
+        ImGui::SetItemTooltip("Another simulator owns the physics and the "
+                              "time; it plays the scenario through the TCP "
+                              "port of --external.");
+    }
 
     if (emergencyAvailable(p_app))
     {
@@ -1424,6 +1433,59 @@ static void frontTabs(UiState& p_ui)
 }
 
 // -----------------------------------------------------------------------------
+/// With --external: the verdict of a finished run, over the editors, until it
+/// is dismissed; the window stays open for the run to be looked at.
+static void endNotice(App& p_app)
+{
+    if (!p_app.external_session || !p_app.simulation ||
+        !p_app.simulation->finished() || p_app.end_notice_dismissed)
+    {
+        return;
+    }
+    robotik::Simulation const& simulation = *p_app.simulation;
+    std::size_t passed = 0;
+    for (robotik::Check const& check : simulation.checks())
+    {
+        passed += check.verdict == robotik::Check::Verdict::Passed ? 1U : 0U;
+    }
+    ImGuiViewport const* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetCenter(),
+                            ImGuiCond_Appearing,
+                            ImVec2(0.5F, 0.5F));
+    ImGuiWindowFlags const flags =
+        ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize;
+    if (ImGui::Begin("Simulation finished", nullptr, flags))
+    {
+        bool const ok = simulation.passed();
+        ImGui::TextColored(ok ? GREEN : RED,
+                           "%s",
+                           ok ? "PASSED: every assertion passed"
+                              : "FAILED: an assertion did not pass");
+        ImGui::Text("%s at %.1f s, assertions %zu/%zu",
+                    robotik::toString(simulation.outcome()),
+                    simulation.time().value(),
+                    passed,
+                    simulation.checks().size());
+        ImGui::TextDisabled("%s",
+                            p_app.client_left
+                                ? "The other simulator ended the session."
+                                : "The other simulator is still connected.");
+        ImGui::Spacing();
+        if (ImGui::Button("Close robotik-sim"))
+        {
+            p_app.close_requested = true;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Keep watching"))
+        {
+            p_app.end_notice_dismissed = true;
+        }
+    }
+    ImGui::End();
+}
+
+// -----------------------------------------------------------------------------
 void drawPanels(App& p_app)
 {
     // A scenario may replace the plugin that owned the expanded editor.
@@ -1553,4 +1615,5 @@ void drawPanels(App& p_app)
         p_app.ui.focused_window = "3D scene";
     openDialog(p_app);
     shortcutsWindow(p_app);
+    endNotice(p_app);
 }
