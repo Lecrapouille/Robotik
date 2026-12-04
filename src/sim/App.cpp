@@ -258,11 +258,21 @@ void App::load(bool p_keep_tool)
             error = "this graphics demo has no viewer";
             return;
         }
+        // Prepared first: a package opened by its path brings its own asset
+        // pack, which the world may use.
+        robotik::PluginPrepare const prepared = plugins.prepare(scenario_path);
+        if (prepared != robotik::PluginPrepare::Ready)
+        {
+            error = plugins.error().empty() ? "scenario is not a demo package"
+                                            : plugins.error();
+            return;
+        }
         robotik::Result<robotik::Scenario> loaded =
             robotik::loadScenario(scenario_path, plugins.assets());
         if (!loaded)
         {
             error = loaded.error();
+            plugins.release();
             return;
         }
         robotik::Scenario scenario = loaded.take();
@@ -279,15 +289,9 @@ void App::load(bool p_keep_tool)
                 !mounted)
             {
                 error = mounted.error();
+                plugins.release();
                 return;
             }
-        }
-        robotik::PluginPrepare const prepared = plugins.prepare(scenario_path);
-        if (prepared != robotik::PluginPrepare::Ready)
-        {
-            error = plugins.error().empty() ? "scenario is not a demo package"
-                                            : plugins.error();
-            return;
         }
         owns_clock = plugins.ownsClock();
         scenario_title = plugins.scenarioName();
