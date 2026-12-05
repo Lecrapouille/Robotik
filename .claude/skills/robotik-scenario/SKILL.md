@@ -257,7 +257,7 @@ C++: `Mission::requireTrajectory(name[, robot])` → `Trajectory` (variant of
 `JointTrajectory` / `CartesianTrajectory`, poses moved to the robot base);
 `toPoses`, `toJoint`, `toCartesian`; replay with `TrajectoryPlayer`;
 `saveTrajectory` writes one (Teach Pendant panel: Save).
-Doc: doc/concepts/08-waypoints-and-trajectories.md.
+Doc: doc/concepts/07-waypoints-and-trajectories.md.
 
 ## Experiment
 

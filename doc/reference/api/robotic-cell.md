@@ -68,7 +68,7 @@ With a plugin, use `StandaloneSimulation::step` so that the plugin also receives
 | `status()` | The controller’s `robotik::Status` (`IDLE` before the first tick) |
 | `seed()` | The seed for the current episode |
 | `reset(Seed)`, `reset()` | Starts a new episode; uses `MissionSpec::seed` when no seed is supplied |
-| `step(Seconds dt)` | Advances the mission by one step (see [One simulation step](../../concepts/architecture/01-decision-path.md#-one-simulation-step)) |
+| `step(Seconds dt)` | Advances the mission by one step (see [One simulation step](../../architecture/03-one-step.md#-the-order-inside-one-step)) |
 | `stopController()` | Stops ticking the tree or planner until reset; the scheduler, physics and scenario logic continue |
 
 Both `run` overloads accept a step duration as the last argument, with a default of `0.01_s`.
@@ -98,7 +98,7 @@ A clock that does not advance skips the controller and scheduler tick; `stalledS
 | `requireQuery("skill_succeeded", { "Pick" })` | `std::optional<double>`: a mission or cell query, by name and arguments, without parsing a condition string |
 | `metrics()` | `time`, `controller.success`, the planner counters and the plugin metrics |
 | `vocabulary()` | The metrics and the queries a condition may use: compile a condition once with `robotik::compileCondition("(inside a b)", mission.vocabulary())`, then evaluate it with `robotik::evaluate(condition, mission.metrics())` |
-| `requireTrajectory("name")`, `requireTrajectory("name", robot)` | A trajectory of the scenario; the poses of a cartesian one are moved into the base frame of the robot ([Waypoints and trajectories](../../concepts/08-waypoints-and-trajectories.md)) |
+| `requireTrajectory("name")`, `requireTrajectory("name", robot)` | A trajectory of the scenario; the poses of a cartesian one are moved into the base frame of the robot ([Waypoints and trajectories](../../concepts/07-waypoints-and-trajectories.md)) |
 
 ## 🏭 `RoboticCell`: what exists
 
@@ -125,7 +125,7 @@ From a const cell, both interfaces are read only.
 
 Use ground truth for metrics, assertions and RL rewards.
 Skills and planner observers read beliefs through `RobotContext`; they cannot access the cell.
-See [Truth and belief](../../concepts/architecture/05-truth-and-belief.md).
+See [Truth and belief](../../architecture/10-truth-and-belief.md).
 
 The pose methods below return poses in the world frame, with the z-axis pointing up.
 `requirePose` reads the current truth,

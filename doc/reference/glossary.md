@@ -31,11 +31,11 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Frame**: a point and three axes, to say where something is and how it is turned. RobotIK uses Z up, metres and radians.
 - **HAL (hardware abstraction layer)**: the interfaces between the robot code and what moves it (`Hal/`): `RobotBackend`, `RobotIo`, `PhysicsWorld`, `Clock`. A driver of real motors implements them; the skills do not change.
 - **IK (inverse kinematics)**: finding the joint angles that put the tool at a given pose.
-- **Jog**: move the robot by one small step each time a button is pushed: one joint (joint jog) or the tool along a line or about an axis (tool jog, which needs IK). See [The teach pendant](../concepts/07-teach-pendant.md).
+- **Jog**: move the robot by one small step each time a button is pushed: one joint (joint jog) or the tool along a line or about an axis (tool jog, which needs IK). See [The teach pendant](../concepts/06-teach-pendant.md).
 - **Joint**: an axis between two links. *Revolute* turns (radians); *prismatic* slides (metres).
 - **Kinematics**: the geometry of the robot: where each link is for given joint angles. RobotIK uses Pinocchio for it.
 - **Latency**: the delay between the moment a sensor measures and the moment the reading is available.
-- **Lease**: the right to use a set of resources, given all at once or not at all. It gives them back when it is released. See [Resources and arbitration](../concepts/architecture/04-resources.md).
+- **Lease**: the right to use a set of resources, given all at once or not at all. It gives them back when it is released. See [Resources and arbitration](../architecture/08-resources.md).
 - **Link**: a rigid part of the robot (an arm segment, the wrist).
 - **MuJoCo**: the physics engine: gravity, contacts, motor forces.
 - **Noise model**: how a sensor spoils the true value: bias, random noise, rounding, limits.
@@ -49,10 +49,10 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **SI units**: metres, seconds, radians, newtons. The types carry them (`Seconds`, `Radians`...), so a length cannot be given for an angle.
 - **Smooth move (quintic, rest-to-rest)**: a move of a joint that starts and ends at zero speed, with no jerk; its curve is a polynomial of degree 5. The trajectory player moves the joints this way between two waypoints.
 - **TCP (tool centre point)**: the working point of the tool (the tip of the brush, the centre of the suction cup).
-- **Teach pendant**: the hand-held box an operator uses to jog a robot, save waypoints and replay them. RobotIK has one in the simulator and in C++ (`TeachPendant`). See [The teach pendant](../concepts/07-teach-pendant.md).
-- **Trajectory**: an ordered list of waypoints of one kind (`JointTrajectory` or `CartesianTrajectory`). A `TrajectoryPlayer` replays it; a `x.trajectory.yaml` file keeps it. See [Waypoints and trajectories](../concepts/08-waypoints-and-trajectories.md).
+- **Teach pendant**: the hand-held box an operator uses to jog a robot, save waypoints and replay them. RobotIK has one in the simulator and in C++ (`TeachPendant`). See [The teach pendant](../concepts/06-teach-pendant.md).
+- **Trajectory**: an ordered list of waypoints of one kind (`JointTrajectory` or `CartesianTrajectory`). A `TrajectoryPlayer` replays it; a `x.trajectory.yaml` file keeps it. See [Waypoints and trajectories](../concepts/07-waypoints-and-trajectories.md).
 - **URDF**: an XML file that describes a robot: its links, joints and shapes.
-- **Waypoint**: one target to reach, with a name and, if you want, the time to reach it: the value of joints (a joint waypoint) or the pose of a link (a cartesian waypoint). See [Waypoints and trajectories](../concepts/08-waypoints-and-trajectories.md).
+- **Waypoint**: one target to reach, with a name and, if you want, the time to reach it: the value of joints (a joint waypoint) or the pose of a link (a cartesian waypoint). See [Waypoints and trajectories](../concepts/07-waypoints-and-trajectories.md).
 
 ## 📦 Assets and packages
 
@@ -70,9 +70,9 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 
 - **Agent**: something that maps an observation to an action: a learned policy, a fly brain, a scripted player.
 - **Behavior tree**: a tree of small actions and conditions, ticked again and again, that decides what the robot does next. RobotIK uses BlackThorn.
-- **Approach speed**: the speed of a person toward the robot: positive when the person comes nearer, negative when it goes away. See [Perceiving people](../concepts/09-perceiving-people.md#-who-comes-the-speed-toward-the-robot).
+- **Approach speed**: the speed of a person toward the robot: positive when the person comes nearer, negative when it goes away. See [Perceiving people](../concepts/08-perceiving-people.md#-who-comes-the-speed-toward-the-robot).
 - **Belief**: what the robot thinks is true about an object (its pose, if it is held) or a person (its position, its speed). Beliefs live in the `Beliefs`. They can be wrong or old.
-- **Embedding**: a list of numbers a network gives for a face; two faces of the same person give near lists. See [Perceiving people](../concepts/09-perceiving-people.md#-who-it-is-the-face).
+- **Embedding**: a list of numbers a network gives for a face; two faces of the same person give near lists. See [Perceiving people](../concepts/08-perceiving-people.md#-who-it-is-the-face).
 - **Hysteresis**: a margin that stops a decision from changing back and forth near a threshold (the robot looks at another person only when that person is clearly more important).
 - **Belief error**: the gap between a belief and the truth, measured by the conditions `believed`, `belief_error` and `base_error`. See [Check what the robot believes](scenario-file.md#-check-what-the-robot-believes).
 - **Controller**: what decides in a mission: a behavior tree, a PDDL planner, or the scenario logic.
@@ -89,7 +89,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Perception fidelity**: where beliefs come from. `truth`: the simulator writes the true pose (a mock, as when a car simulator gives the lane marks instead of an image). `noisy_truth`: the true pose with noise, delay and misses. `sensed`: real detectors on the images. The run report says which one was used.
 - **Preemption**: a request of higher priority takes the resources of a running skill. The scheduler preempts all the holders of a request or none. A preempted skill that may wait starts again later.
 - **Robotic cell (cell)**: the place where robots work, as in a factory: robots, objects, one physics, and the true state of this world. The `RoboticCell` class holds it; it decides nothing.
-- **Cell context** (`CellContext`): what decides for the whole cell reads: the beliefs, the time, the robots (read only) and the devices of the cell, with no robot chosen. The planner, its observers, the conditions of a tree and the skills of the cell read it. See [Cells and factories](../concepts/10-cells-and-factories.md).
+- **Cell context** (`CellContext`): what decides for the whole cell reads: the beliefs, the time, the robots (read only) and the devices of the cell, with no robot chosen. The planner, its observers, the conditions of a tree and the skills of the cell read it. See [Cells and factories](../concepts/09-cells-and-factories.md).
 - **Cell skill** (`CellSkill`): a skill that drives no robot, but devices of the cell or of a plugin (a belt). It gets the cell context.
 - **Devices of the cell**: the sensors and actuators fixed to the cell, not to a robot (a camera above the table): world file `cell:`, resources `cell.<device>` ([world file](world-file.md#-devices-of-the-cell)).
 - **Run (of a skill)**: one execution of a skill, from its request to its end. Its ticket is a `RunId`.
@@ -98,7 +98,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Scheduler**: decides which requested skills can run now (resources, priorities) and runs them.
 - **Skill**: one behaviour of the robot (move to a pose, grasp, dip a brush). A skill reads only its `RobotContext`: the cell context plus the robot it drives.
 - **Stopping**: the state of a cancelled or preempted run that keeps its resources until the skill says the robot is safe.
-- **Track**: one person followed from image to image by the tracker, with a position, a speed and an id; its belief is `person_<id>`. See [Perceiving people](../concepts/09-perceiving-people.md#-the-same-person-from-image-to-image-the-tracker).
+- **Track**: one person followed from image to image by the tracker, with a position, a speed and an id; its belief is `person_<id>`. See [Perceiving people](../concepts/08-perceiving-people.md#-the-same-person-from-image-to-image-the-tracker).
 - **Writer**: who sends the commands now: the skill that the scheduler ticks, or a command outside the skills. An actuator refuses a command from a writer that does not hold its resource.
 
 ## 🧠 Planning
@@ -126,7 +126,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Event (of a story)**: a list of actions that one actor plays when a condition becomes true ([events](story-file.md#-events)). Not a host event of a plugin.
 - **Experiment**: several cases, each run with several seeds, compared.
 - **Buffer**: what holds the parts between two cells of a factory (a belt, a shelf), with a capacity and a transit time ([factory file](factory-file.md)).
-- **Cycle time**: the time between two parts at the end of a line that runs at full speed. Its slowest machine, its bottleneck, sets it. See [Cells and factories](../concepts/10-cells-and-factories.md#-the-cycle-time-a-flowshop-in-max-plus-algebra).
+- **Cycle time**: the time between two parts at the end of a line that runs at full speed. Its slowest machine, its bottleneck, sets it. See [Cells and factories](../concepts/09-cells-and-factories.md#-the-cycle-time-a-flowshop-in-max-plus-algebra).
 - **Factory**: several cells, each a scenario with its own physics, joined by buffers and run on one clock (`x.factory.yaml`, run by `robotik-run`).
 - **Flowshop**: a factory where every part visits the same machines in the same order. Its cycle time comes from max-plus algebra; TimedPetriNetEditor opens its table (`.flowshop`).
 - **Input**: what changes from one run of a scenario to the next (`arrival`, `host_here`), declared with its limits in `inputs:`. The run chooses its value; the files read it as `${input.x}`, the conditions as `(input x)` ([Inputs](scenario-file.md#-inputs)).

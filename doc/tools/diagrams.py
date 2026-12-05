@@ -24,6 +24,7 @@ from svgkit import Svg  # noqa: E402
 R = str(pathlib.Path(__file__).resolve().parents[2])
 G = f"{R}/doc/guides/images"
 C = f"{R}/doc/concepts/images"
+A = f"{R}/doc/architecture/images"
 F = f"{R}/doc/reference/images"
 T = f"{R}/doc/tutorials/images"
 K = f"{R}/doc/case-studies/images"
@@ -233,7 +234,7 @@ for t, l, k in libs:
     s.box(x, 340, 194, 64, t, [l], k, center=True)
     x += 214
 s.legend(["lib", "future"])
-s.save(f"{C}/robotik-backends.svg")
+s.save(f"{A}/robotik-backends.svg")
 
 # Concept 06: the layers (a diamond: Cell and Autonomy side by side)
 s = Svg(900, 700, "The layers of RobotIK",
@@ -267,7 +268,7 @@ for i, (title, sub, line) in enumerate(lower):
     if i < len(lower) - 1:
         s.arrow([(450, y + 70), (450, y + 86)])
     y += 86
-s.save(f"{C}/layers.svg")
+s.save(f"{A}/layers.svg")
 
 # Concept 06: backends of a session
 s = Svg(900, 340, "The backend of a robot session",
@@ -280,7 +281,7 @@ s.arrow([(450, 195), (450, 215), (230, 215), (230, 235)])
 s.arrow([(450, 215), (670, 215), (670, 235)])
 s.box(110, 240, 240, 70, "MujocoBackend", ["qpos / qvel"], "box", center=True)
 s.box(550, 240, 240, 70, "HardwareBackend", ["servo / bus · planned"], "future", center=True)
-s.save(f"{C}/robot-backends.svg")
+s.save(f"{A}/robot-backends.svg")
 
 # Concept 06: perception pipeline
 s = Svg(900, 330, "The perception pipeline",
@@ -322,7 +323,7 @@ s.box(32, 80, 220, 60, "RobotIK", [], "box", center=True)
 s.box(340, 80, 220, 60, "SceneView", ["null when headless"], "box", center=True)
 s.box(648, 80, 220, 60, "Compages", ["3D rendering"], "lib", center=True)
 s.arrow([(252, 110), (335, 110)]); s.arrow([(560, 110), (643, 110)])
-s.save(f"{C}/rendering.svg")
+s.save(f"{A}/rendering.svg")
 
 # Concept 06: hosts and plugins
 s = Svg(900, 355, "Hosts and plugins",
@@ -341,7 +342,7 @@ s.text(465, 256, "bindLogic", "small")
 s.box(270, 275, 360, 56, "Simulation + ScenarioLogic", [], "box", center=True)
 s.text(650, 308, "librobotik-core", "note")
 s.legend(["yours"])
-s.save(f"{C}/hosts-and-plugins.svg")
+s.save(f"{A}/hosts-and-plugins.svg")
 
 
 # ---- group 3 ----
@@ -418,7 +419,7 @@ s.box(32, 500, 836, 50, None, [], "box"); s.text(52, 531, "end of run?"); s.text
 s.box(32, 566, 836, 50, None, [], "box"); s.text(52, 597, "AssertionEngine::update"); s.text(300, 597, "verdicts, on the ground truth", "small")
 s.arrow([(450, 484), (450, 497)]); s.arrow([(450, 550), (450, 563)])
 s.legend(["yours"])
-s.save(f"{C}/simulation-step.svg")
+s.save(f"{A}/simulation-step.svg")
 
 # Reference: one seed, many streams
 s = Svg(900, 300, "One seed feeds every random draw",

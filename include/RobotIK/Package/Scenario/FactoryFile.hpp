@@ -28,7 +28,7 @@
 ///     - (== factory.produced 4)
 /// @endcode
 ///
-/// The same line is a flowshop (doc/concepts/10-cells-and-factories.md): each cell
+/// The same line is a flowshop (doc/concepts/09-cells-and-factories.md): each cell
 /// and each buffer is a machine, the parts are the pallets. @ref
 /// cycleTime gives its nominal cycle time (max-plus algebra), and @ref
 /// writeFlowshop the table that TimedPetriNetEditor reads to draw its

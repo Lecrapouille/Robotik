@@ -19,7 +19,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-three-programs.md |
 | Find a class or method | — | doc/reference/api/README.md |
 | A word you do not know | — | doc/reference/glossary.md |
-| Change the core | — | doc/concepts/architecture/README.md |
+| Change the core | — | doc/architecture/README.md |
 
 ## Layout
 
@@ -95,7 +95,7 @@ walking robot pushing a box in a room, ONNX policy), Reception (people
 played by a story in the hall of a reception robot; the robot looks at,
 greets and answers them: reactive tree, people tracker, YOLOX/YuNet/SFace
 on ONNX, speaker and microphone; see ROADMAP-HRI.md), FactoryLine (two
-stations joined by a belt: a factory file, doc/concepts/10-cells-and-factories.md).
+stations joined by a belt: a factory file, doc/concepts/09-cells-and-factories.md).
 
 ## Commands
 
@@ -268,7 +268,7 @@ sources. At run time the hosts find the built packages with
   `Simulation::ended`), not polling.
 - Hot loops use handles found once (`JointId`, `LinkRef`, `ResourceId`),
   never a name. Measure before changing a storage
-  (doc/concepts/architecture/02-robot.md, "Fast data").
+  (doc/architecture/13-fast-data.md, "Fast data").
 - Only `Autonomy/Skills/SkillNodes.hpp` includes BlackThorn; other public
   headers name tree types with `TreeTypes.hpp` and answer `robotik::Status`
   (checked by the compiler in `tests/Common/TestHiddenBlackThorn.cpp`).

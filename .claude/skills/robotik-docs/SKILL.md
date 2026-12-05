@@ -34,10 +34,11 @@ drops the emoji from the anchor and keeps the space as a dash
 
 | Folder | Kind | A page… |
 |--------|------|---------|
-| doc/README.md | map | the five folders, reading order, quick paths |
+| doc/README.md | map | the six folders, reading order, quick paths |
 | doc/tutorials/ | tutorial | teaches by doing, in order (`NN-name.md`), ends with `Next:` |
 | doc/guides/ | guide | one task now: goal → steps → code → result |
 | doc/concepts/ | concept | why: the problem, the idea, the choice and what it costs; numbered in reading order (`NN-name.md`) |
+| doc/architecture/ | concept (inside) | how the core is built, from the big picture to the source layout; one question per page, numbered (`NN-name.md`), an everyday comparison first |
 | doc/reference/ | reference | tables of facts, no story: files, plugin, planner, API, glossary. The API pages give the classes, how they fit (Mermaid) and the methods used most; every method is in Doxygen (`make doc`) |
 | doc/case-studies/ | case study | one demo plugin from end to end |
 
@@ -135,7 +136,7 @@ Write the comments for a reader who is not a robotics engineer:
   doc/reference/glossary.md, or the comment links a page that explains it.
   A new word adds its glossary line in the same change. A tool or idea that
   needs more than three sentences gets its own concept page (example:
-  doc/concepts/07-teach-pendant.md).
+  doc/concepts/06-teach-pendant.md).
 - Prefer the everyday word: "the value of every joint" or "the position of
   the arm", not "configuration"; "smooth move that starts and ends at zero
   speed", not "rest-to-rest quintic". Keep the technical word once, in

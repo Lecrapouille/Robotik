@@ -8,7 +8,7 @@
 /// @file TeachPendant.hpp
 /// Lets an operator move a robot in small steps and save positions for later
 /// use. A physical control box for this job is called a teach pendant.
-/// TrajectoryPlayer can replay the saved positions. See doc/concepts/07-teach-
+/// TrajectoryPlayer can replay the saved positions. See doc/concepts/06-teach-
 /// pendant.md for the terms used here.
 ///
 /// The pendant gives the motors the joint positions to reach (the
