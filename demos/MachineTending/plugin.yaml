@@ -23,6 +23,7 @@ scenarios:
   entries:
     - { id: one_part, name: One part at a time (S1), file: one_part.scenario.yaml, menu: GRAFCET }
     - { id: two_parts, name: Reload M1 first (S2), file: two_parts.scenario.yaml, menu: GRAFCET }
+    - { id: wrong_order, name: "A GRAFCET that blocks", file: wrong_order.scenario.yaml, menu: GRAFCET }
     - { id: johnson, name: "Three parts on two machines (flow shop)", file: johnson.scenario.yaml, menu: GRAFCET }
 
 experiments:

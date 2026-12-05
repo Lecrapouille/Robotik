@@ -101,6 +101,45 @@ An action of a step names a skill. The skill is requested when the action starts
 
 An unknown skill in `done`, `failed` or `running`, or an action that is not a skill, is a load error. The metric `grafcet.firings` counts the transitions fired.
 
+### 🔒 Check that the GRAFCET cannot block
+
+`robotik-run x.scenario.yaml --check` loads the scenario, runs nothing, and looks for a situation where the GRAFCET blocks: the robot waits for a machine, and the machine waits for the robot. The button **Check liveness** of the Flowshop panel of `robotik-sim` does the same.
+
+```text
+$ robotik-run .../MachineTending/scenarios/wrong_order.scenario.yaml --check
+check: 7 situations
+  BLOCKED after:
+    start
+    Goto(stock) starts
+    Goto(stock) succeeds, Robot T0 (done(Goto(stock)))
+    Load starts
+    Load succeeds, Robot T1 (done(Load)), M1 T0 (done(Load))
+    Machine(m1) starts
+    Machine(m1) succeeds, M1 T1 (done(Machine(m1)))
+  Robot waits in X2 (Wait M2) for M2:X2
+  M1 waits in X2 (Finished) for done(Transfer)
+  M2 waits in X0 (Empty) for done(Transfer)
+  never fires: Robot T2 (M2:X2)
+  ...
+check: the GRAFCET can block
+```
+
+The check explores every situation the GRAFCET can reach (its reachability graph) with the rules of the GRAFCET: the transitions that can fire fire together. Between two situations, one thing happens: a requested skill gets its resources and starts, a running skill succeeds, or an input changes. A situation is a blocking when no skill runs, a step still waits, and no value of the inputs lets it go. The exit code is 2 when the GRAFCET can block, 0 when it cannot or when the scenario has no GRAFCET, and 1 when the scenario does not load.
+
+| The check… | Because |
+|------------|---------|
+| never finds two skills that block each other on resources | the scheduler gives a skill all its resources at once, or none |
+| finds the blockings of the parts: a machine full, the robot waiting for it | the steps of the GRAFCET of a machine say whether it is empty, works or holds a part |
+| assumes that every skill succeeds | a blocking after a failed skill is not found; `failed(S)` is never true |
+| gives any value to operator inputs, observers, and receptivities with a time or an edge (`3s/X2`) | it cannot know them before the run; they are listed as `inputs taken as free` |
+| lists the transitions that never fire | a branch for a failed skill, or a mistake |
+
+The capacity of a machine (how many parts it holds) is the GRAFCET of the machine: a machine with two places has two branches, or two graphs.
+
+### ⏱ Cycle time
+
+`robotik-run x.scenario.yaml --flowshop graph.json` runs the scenario, then measures how fast the cell repeats its work (the chronometer): the cycle time, the critical circuit (the loop of operations that sets it) and the resource that limits it. It writes the event graph for [TimedPetriNetEditor](https://github.com/Lecrapouille/TimedPetriNetEditor). A skill that loads or unloads a machine must reserve the resource of the machine: that is how the chronometer sees the parts go from one to the other. The Flowshop panel of `robotik-sim` shows the same measure (`include/RobotIK/Package/EventGraph.hpp`).
+
 ## 🎛 Inputs
 
 One scenario often has variants: the visitor arrives early or late, the host is here or not, the cube is 10 cm to the left. An **input** names what changes from one run to the next, with its limits. The run chooses its value; without a choice, the input takes its default.

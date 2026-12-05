@@ -16,6 +16,7 @@
 #include "Ui.hpp"
 
 #include "RobotIK/Package/EventGraph.hpp"
+#include "RobotIK/Package/Liveness.hpp"
 #include "RobotIK/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Robot/Components/Objects.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
@@ -63,6 +64,11 @@ struct FlowshopState
     std::optional<tpne::Net> net;
     std::vector<tpne::Arc const*> critical_arcs;
     tpne::NetViewer viewer;
+    //! The last check of the GRAFCET, or why it could not run; the tab to
+    //! show once after a check.
+    std::optional<robotik::LivenessReport> liveness;
+    std::string liveness_error;
+    bool show_liveness = false;
     //! An error or the file written by Export.
     std::string message;
     bool message_error = false;
@@ -208,6 +214,26 @@ static void toolbar(App& p_app, FlowshopState& p_state)
             "Runs a copy of this scenario as fast as possible, until its "
             "end or its timeout, then measures it (robotik-run --flowshop). "
             "The run shown does not change.");
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Check liveness"))
+    {
+        robotik::Result<robotik::LivenessReport> checked =
+            robotik::checkLiveness(p_app.simulation->mission());
+        p_state.liveness_error = checked ? std::string() : checked.error();
+        p_state.liveness.reset();
+        if (checked)
+        {
+            p_state.liveness = checked.take();
+        }
+        p_state.show_liveness = true;
+    }
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip(
+            "Looks, without a run, for a situation where the GRAFCET blocks: "
+            "a robot that waits for a machine that waits for the robot "
+            "(robotik-run --check).");
     }
     if (p_state.estimated)
     {
@@ -519,6 +545,81 @@ static void operations(FlowshopState const& p_state)
 }
 
 // -----------------------------------------------------------------------------
+//! The result of Check liveness: the blockings, how to reach them, the
+//! transitions that never fire.
+static void liveness(FlowshopState const& p_state)
+{
+    if (!p_state.liveness_error.empty())
+    {
+        ImGui::TextUnformatted(p_state.liveness_error.c_str());
+        return;
+    }
+    if (!p_state.liveness)
+    {
+        emptyState("Check liveness: looks for a situation where the GRAFCET "
+                   "blocks, without a run.");
+        return;
+    }
+    robotik::LivenessReport const& report = *p_state.liveness;
+    if (report.blockings.empty())
+    {
+        ImGui::TextColored(GREEN, "No blocking%s.",
+                           report.complete ? "" : " among the situations explored");
+    }
+    else
+    {
+        ImGui::TextColored(RED, "The GRAFCET can block.");
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("%zu situations%s", report.situations,
+                        report.complete ? "" : ", stopped at the limit");
+    ImGui::SameLine();
+    helpMarker("Every situation the GRAFCET can reach, with its rules (the "
+               "transitions that can fire fire together). Between two, one "
+               "skill gets its resources and starts, or succeeds, or an input "
+               "changes. A blocking: no skill runs, a step waits, and no value "
+               "of the inputs lets it go. The check assumes that every skill "
+               "succeeds.");
+    if (!report.free_inputs.empty())
+    {
+        std::string inputs;
+        for (std::string const& input : report.free_inputs)
+        {
+            inputs += ' ' + input;
+        }
+        ImGui::TextDisabled("Taken as free (any value):%s", inputs.c_str());
+    }
+    for (std::size_t i = 0U; i < report.blockings.size(); ++i)
+    {
+        robotik::LivenessReport::Blocking const& blocking = report.blockings[i];
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::SeparatorText(i == 0U ? "Shortest blocking" : "Another blocking");
+        for (std::string const& wait : blocking.waits)
+        {
+            ImGui::TextColored(RED, "%s", wait.c_str());
+        }
+        if (ImGui::TreeNode("How", "How it gets there (%zu events)",
+                            blocking.trace.size()))
+        {
+            for (std::size_t k = 0U; k < blocking.trace.size(); ++k)
+            {
+                ImGui::Text("%zu. %s", k + 1U, blocking.trace[k].c_str());
+            }
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
+    if (!report.never_fired.empty())
+    {
+        ImGui::SeparatorText("Transitions that never fire");
+        for (std::string const& name : report.never_fired)
+        {
+            ImGui::TextDisabled("%s", name.c_str());
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
 void flowshopPanel(App& p_app)
 {
     if (!beginPanel(p_app, PanelKind::Flowshop, "Flowshop"))
@@ -600,6 +701,14 @@ void flowshopView(App& p_app)
         operations(state);
         ImGui::EndTabItem();
     }
+    if (ImGui::BeginTabItem("Liveness",
+                            nullptr,
+                            state.show_liveness ? ImGuiTabItemFlags_SetSelected : 0))
+    {
+        liveness(state);
+        ImGui::EndTabItem();
+    }
+    state.show_liveness = false;
     ImGui::EndTabBar();
 }
 
