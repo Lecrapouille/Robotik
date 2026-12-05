@@ -103,7 +103,7 @@ TEST(SimulatorEditors, PreserveIdentityAndLayout)
             "Package details", "Assets",          "Inspector", "Joints",
             "Joint plots",     "Teach Pendant",   "Cameras",   "Assertions",
             "Timeline",        "Events",          "Resources", "Planner",
-            "World model",     "Perception"
+            "World model",     "Perception",      "Flowshop"
         };
         for (std::size_t i = 0; i < PANEL_COUNT; ++i)
         {

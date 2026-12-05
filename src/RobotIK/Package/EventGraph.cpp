@@ -138,10 +138,8 @@ static std::optional<double> circuitMean(EventGraph const& p_graph,
 }
 
 // -----------------------------------------------------------------------------
-//! The same graph for TimedPetriNetEditor: transition i is operation i,
-//! place j is place j (Howard reads the ids as indexes). Operations are laid
-//! out on a circle so that the editor shows them apart.
-static tpne::Net toNet(EventGraph const& p_graph)
+// Howard reads the ids as indexes: transition i is operation i.
+tpne::Net toPetriNet(EventGraph const& p_graph)
 {
     tpne::Net net(tpne::TypeOfNet::TimedEventGraph);
     std::size_t const n = p_graph.operations.size();
@@ -184,7 +182,7 @@ CycleAnalysis analyseEventGraph(EventGraph const& p_graph)
 {
     CycleAnalysis analysis;
 
-    tpne::Net net = toNet(p_graph);
+    tpne::Net net = toPetriNet(p_graph);
 
     analysis.blocked = tpne::findTokenFreeCircuit(net);
     if (!analysis.blocked.empty() || p_graph.places.empty())
@@ -312,10 +310,24 @@ std::vector<TimedRun> timedRuns(Mission const& p_mission)
 }
 
 // -----------------------------------------------------------------------------
+CellTiming measureCell(Mission const& p_mission)
+{
+    CellTiming timing;
+    timing.runs = timedRuns(p_mission);
+    std::ranges::stable_sort(timing.runs, {}, [](TimedRun const& r)
+                             { return r.start.value(); });
+    // The tokens are read in the middle of the run: the steady state.
+    timing.graph = measureEventGraph(
+        timing.runs, Seconds(p_mission.getCellContext().time.value() / 2.0));
+    timing.analysis = analyseEventGraph(timing.graph);
+    return timing;
+}
+
+// -----------------------------------------------------------------------------
 Result<void> writeEventGraph(EventGraph const& p_graph,
                              std::filesystem::path const& p_file)
 {
-    std::string const error = tpne::saveToFile(toNet(p_graph), p_file.string());
+    std::string const error = tpne::saveToFile(toPetriNet(p_graph), p_file.string());
     if (!error.empty())
     {
         return failure(p_file.string() + ": " + error);

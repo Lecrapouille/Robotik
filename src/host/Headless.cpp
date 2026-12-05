@@ -244,12 +244,10 @@ static void printTrace(robotik::Simulation const& p_simulation)
 static void chronometer(robotik::Simulation const& p_simulation,
                         std::filesystem::path const& p_file)
 {
-    std::vector<robotik::TimedRun> const runs =
-        robotik::timedRuns(p_simulation.mission());
-    // The tokens are read in the middle of the run: the steady state.
-    robotik::EventGraph const graph = robotik::measureEventGraph(
-        runs, robotik::Seconds(p_simulation.time().value() / 2.0));
-    robotik::CycleAnalysis const cycle = robotik::analyseEventGraph(graph);
+    robotik::CellTiming const timing = robotik::measureCell(p_simulation.mission());
+    std::vector<robotik::TimedRun> const& runs = timing.runs;
+    robotik::EventGraph const& graph = timing.graph;
+    robotik::CycleAnalysis const& cycle = timing.analysis;
     std::cout << "flowshop: " << graph.operations.size() << " operations, "
               << graph.places.size() << " places, from " << runs.size()
               << " runs\n";
