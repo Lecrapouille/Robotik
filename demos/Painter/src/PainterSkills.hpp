@@ -5,8 +5,11 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file PainterSkills.hpp
-/// Dip, stroke and rinse. The color is chosen when the skill starts.
+// ****************************************************************************
+//! @file PainterSkills.hpp
+//! Dip, stroke and rinse. The color is chosen when the skill starts.
+// ****************************************************************************
+
 #pragma once
 
 #include "PainterScene.hpp"
@@ -46,8 +49,8 @@ private:
     bool m_ready = false;
 };
 
-/// Follows the stroke of the chosen colour: the scenario trajectory of
-/// that name, already in the robot base frame.
+//! Follows the stroke of the chosen colour: the scenario trajectory of
+//! that name, already in the robot base frame.
 class MarkSkill final: public robotik::Skill
 {
 public:
@@ -55,14 +58,14 @@ public:
     using Strokes =
         std::map<std::string, std::vector<robotik::Pose>, std::less<>>;
 
-    /// How the brush follows a stroke.
+    //! How the brush follows a stroke.
     struct Settings
     {
-        /// Longest Cartesian step (m) between two IK targets. Each target
-        /// is reached in joint space: without small steps the brush draws
-        /// arcs, not lines. Zero: the waypoints only.
+        //! Longest Cartesian step (m) between two IK targets. Each target
+        //! is reached in joint space: without small steps the brush draws
+        //! arcs, not lines. Zero: the waypoints only.
         robotik::Length step{ 0.002 };
-        /// Joint tolerance (rad) to go on to the next target.
+        //! Joint tolerance (rad) to go on to the next target.
         robotik::Radians tolerance{ 2e-2 };
     };
 
@@ -82,8 +85,8 @@ private:
     std::string m_color = "red";
     Settings m_settings;
     std::vector<robotik::Pose> m_path;
-    /// Targets of the path that lay paint: from the second waypoint to the
-    /// one before last.
+    //! Targets of the path that lay paint: from the second waypoint to the
+    //! one before last.
     std::size_t m_paint_begin = 0;
     std::size_t m_paint_end = 0;
     std::size_t m_index = 0;
@@ -111,8 +114,8 @@ private:
     bool m_ready = false;
 };
 
-/// Register the Dip, Mark and Rinse tree actions. Each reads @c color from its
-/// shared tree memory.
+//! Register the Dip, Mark and Rinse tree actions. Each reads @c color from its
+//! shared tree memory.
 void registerNodes(bt::NodeFactory& p_factory,
                    robotik::SkillScheduler& p_scheduler);
 

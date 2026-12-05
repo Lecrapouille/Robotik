@@ -18,26 +18,26 @@
 namespace reception
 {
 
-/// Side of the square input of YOLOX-Nano.
+//! Side of the square input of YOLOX-Nano.
 static constexpr int YOLOX_SIZE = 416;
-/// Grey of the borders of YOLOX.
+//! Grey of the borders of YOLOX.
 static constexpr float YOLOX_PAD = 114.0F;
-/// Side of the square input of YuNet.
+//! Side of the square input of YuNet.
 static constexpr int YUNET_SIZE = 640;
-/// An identity seen on a track less than this ago (s) is not given to
-/// another track: the tracker drops a track after 1 s unseen.
+//! An identity seen on a track less than this ago (s) is not given to
+//! another track: the tracker drops a track after 1 s unseen.
 static constexpr double BUSY_IDENTITY_S = 1.0;
-/// Side of the aligned face of SFace.
+//! Side of the aligned face of SFace.
 static constexpr int SFACE_SIZE = 112;
-/// Where the five points of a face fall in the 112 pixel square of SFace
-/// (the reference of ArcFace): eyes, nose, mouth corners.
+//! Where the five points of a face fall in the 112 pixel square of SFace
+//! (the reference of ArcFace): eyes, nose, mouth corners.
 static constexpr std::array<float, 10> FACE_REFERENCE = {
     38.2946F, 51.6963F, 73.5318F, 51.5014F, 56.0252F,
     71.7366F, 41.5493F, 92.3655F, 70.7299F, 92.2041F
 };
 
 // ****************************************************************************
-/// One ONNX session with its names.
+//! One ONNX session with its names.
 // ****************************************************************************
 struct OnnxModel
 {
@@ -65,7 +65,7 @@ struct OnnxModel
     }
 
     // -----------------------------------------------------------------------------
-    /// Runs the network on a 1 x 3 x side x side tensor.
+    //! Runs the network on a 1 x 3 x side x side tensor.
     std::vector<Ort::Value> run(std::vector<float>& p_input, int p_side)
     {
         std::array<int64_t, 4> const shape{ 1, 3, p_side, p_side };
@@ -82,7 +82,7 @@ struct OnnxModel
     }
 
     // -----------------------------------------------------------------------------
-    /// The index of the output named @p p_name.
+    //! The index of the output named @p p_name.
     std::size_t output(std::string const& p_name) const
     {
         auto const found = std::ranges::find(outputs, p_name);
@@ -101,7 +101,7 @@ struct OnnxModel
 };
 
 // -----------------------------------------------------------------------------
-/// Opens a model; an error names the file.
+//! Opens a model; an error names the file.
 static std::unique_ptr<OnnxModel> open(std::filesystem::path const& p_file)
 {
     try
@@ -115,7 +115,7 @@ static std::unique_ptr<OnnxModel> open(std::filesystem::path const& p_file)
 }
 
 // -----------------------------------------------------------------------------
-/// Bytes per pixel of a colour image, or 0 when it is not RGB or RGBA.
+//! Bytes per pixel of a colour image, or 0 when it is not RGB or RGBA.
 static int channels(robotik::Image const& p_image)
 {
     switch (p_image.getFormat())
@@ -132,7 +132,7 @@ static int channels(robotik::Image const& p_image)
 }
 
 // -----------------------------------------------------------------------------
-/// Bilinear value of channel @p p_c (0 = R) at (x, y), or @p p_pad outside.
+//! Bilinear value of channel @p p_c (0 = R) at (x, y), or @p p_pad outside.
 static float sample(robotik::Image const& p_image, int p_step,
                     float p_x, float p_y, int p_c, float p_pad)
 {
@@ -159,17 +159,17 @@ static float sample(robotik::Image const& p_image, int p_step,
     return top * (1.0F - fy) + bottom * fy;
 }
 
-/// A part of an image, in pixels: the networks see only this part.
+//! A part of an image, in pixels: the networks see only this part.
 struct Region
 {
-    float x = 0.0F; ///< Left.
-    float y = 0.0F; ///< Top.
-    float w = 0.0F; ///< Width.
-    float h = 0.0F; ///< Height.
+    float x = 0.0F; //!< Left.
+    float y = 0.0F; //!< Top.
+    float w = 0.0F; //!< Width.
+    float h = 0.0F; //!< Height.
 };
 
-/// One axis of a bilinear resize: for each output pixel, the two source
-/// pixels and the weight of the second one; -1 outside the region.
+//! One axis of a bilinear resize: for each output pixel, the two source
+//! pixels and the weight of the second one; -1 outside the region.
 struct Axis
 {
     std::vector<int> first;
@@ -178,8 +178,8 @@ struct Axis
 };
 
 // -----------------------------------------------------------------------------
-/// The table of one axis: output pixel i reads the source at
-/// start + (i + 0.5) / scale - 0.5, inside [start, start + length).
+//! The table of one axis: output pixel i reads the source at
+//! start + (i + 0.5) / scale - 0.5, inside [start, start + length).
 static void fillAxis(Axis& p_axis, int p_side, float p_start, float p_length,
                      float p_scale, int p_size)
 {
@@ -204,10 +204,10 @@ static void fillAxis(Axis& p_axis, int p_side, float p_start, float p_length,
 }
 
 // -----------------------------------------------------------------------------
-/// Fills a 3 x side x side tensor with the region of the image scaled by
-/// @p p_scale into the top left corner (letterbox); the rest is @p p_pad.
-/// Channels in BGR order, or RGB when @p p_rgb. The two tables are made
-/// once per call, so each output pixel costs four reads per channel.
+//! Fills a 3 x side x side tensor with the region of the image scaled by
+//! @p p_scale into the top left corner (letterbox); the rest is @p p_pad.
+//! Channels in BGR order, or RGB when @p p_rgb. The two tables are made
+//! once per call, so each output pixel costs four reads per channel.
 static void letterbox(robotik::Image const& p_image, Region const& p_region,
                       int p_side, float p_scale, float p_pad, bool p_rgb,
                       std::vector<float>& p_out, Axis& p_columns, Axis& p_rows)
@@ -263,7 +263,7 @@ static void letterbox(robotik::Image const& p_image, Region const& p_region,
     }
 }
 
-/// The tables of the two axes.
+//! The tables of the two axes.
 struct ResizeTables
 {
     Axis columns;
@@ -271,7 +271,7 @@ struct ResizeTables
 };
 
 // -----------------------------------------------------------------------------
-/// The whole image as a region.
+//! The whole image as a region.
 static Region whole(robotik::Image const& p_image)
 {
     return {
@@ -280,7 +280,7 @@ static Region whole(robotik::Image const& p_image)
 }
 
 // -----------------------------------------------------------------------------
-/// Intersection over union of two boxes x0, y0, x1, y1.
+//! Intersection over union of two boxes x0, y0, x1, y1.
 static float overlap(std::array<float, 4> const& p_a, std::array<float, 4> const& p_b)
 {
     float const w = std::max(0.0F, std::min(p_a[2], p_b[2]) - std::max(p_a[0], p_b[0]));
@@ -292,7 +292,7 @@ static float overlap(std::array<float, 4> const& p_a, std::array<float, 4> const
 }
 
 // -----------------------------------------------------------------------------
-/// Indexes of the boxes kept by non-maximum suppression, best first.
+//! Indexes of the boxes kept by non-maximum suppression, best first.
 static std::vector<std::size_t> suppress(std::vector<std::array<float, 4>> const& p_boxes,
                                          std::vector<float> const& p_scores,
                                          float p_overlap)

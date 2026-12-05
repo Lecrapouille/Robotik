@@ -19,12 +19,12 @@ inline constexpr std::size_t RL_OBSERVATIONS = PICK_PLACE_OBSERVATIONS;
 inline constexpr std::size_t RL_ACTIONS = PICK_PLACE_ACTIONS;
 
 // ****************************************************************************
-/// One rendered pick-and-place episode driven by the scripted policy.
-///
-/// Same observation, action and reward as RobotIK-PickAndPlaceRL (see
-/// PickPlaceControl.hpp). @c step stays empty: @ref act holds the action for
-/// the control period itself, and a policy step from inside a simulation
-/// step would recurse.
+//! One rendered pick-and-place episode driven by the scripted policy.
+//!
+//! Same observation, action and reward as RobotIK-PickAndPlaceRL (see
+//! PickPlaceControl.hpp). @c step stays empty: @ref act holds the action for
+//! the control period itself, and a policy step from inside a simulation
+//! step would recurse.
 // ****************************************************************************
 class RlLogic final: public robotik::ScenarioLogic
 {
@@ -34,9 +34,9 @@ public:
     robotik::Status
     status(robotik::RobotContext const& /*p_context*/) const override;
 
-    /// One policy action, or the pause before the next episode. The plugin
-    /// calls it instead of a step of the host (it steps the cell itself), so
-    /// the scenario logic has no per-step method.
+    //! One policy action, or the pause before the next episode. The plugin
+    //! calls it instead of a step of the host (it steps the cell itself), so
+    //! the scenario logic has no per-step method.
     void playPolicy(robotik::Mission& p_mission, double p_dt);
 
     bool converged = true;

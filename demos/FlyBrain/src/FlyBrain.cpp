@@ -15,8 +15,8 @@
 #include <string_view>
 #include <unordered_map>
 
-/// Sensor roles first, then motor roles. The embedded circuit uses the
-/// index as the neuron index; a connectome overwrites m_role.
+//! Sensor roles first, then motor roles. The embedded circuit uses the
+//! index as the neuron index; a connectome overwrites m_role.
 enum Role : int
 {
     InLeft = 0,
@@ -38,21 +38,21 @@ enum Role : int
 static constexpr double EMA_TAU_S = 0.05;
 
 // -----------------------------------------------------------------------------
-/// Clamps to [0, 1]. Forward speed has no reverse.
+//! Clamps to [0, 1]. Forward speed has no reverse.
 static double clamp01(double p_value)
 {
     return std::clamp(p_value, 0.0, 1.0);
 }
 
 // -----------------------------------------------------------------------------
-/// Clamps to [-1, 1]. Turn and lift are signed.
+//! Clamps to [-1, 1]. Turn and lift are signed.
 static double clamp11(double p_value)
 {
     return std::clamp(p_value, -1.0, 1.0);
 }
 
 // -----------------------------------------------------------------------------
-/// Binding-file name to a @ref Role. Unknown names are refused.
+//! Binding-file name to a @ref Role. Unknown names are refused.
 static int roleOf(std::string const& p_name)
 {
     static std::unordered_map<std::string, int> const roles = {

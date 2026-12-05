@@ -5,22 +5,25 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Agent.hpp
-/// Describes how a controller receives measurements and returns commands. These
-/// values are called an observation (AgentObservation.hpp) and an
-/// action (AgentAction.hpp).
-///
-/// A fly brain, a reinforcement-learning policy, a classical controller or a
-/// scripted player all share this surface. None of them sees MuJoCo, Compages
-/// or the files that built the world.
-///
-/// An agent is the decision of one robot, as numbers in and numbers out (a
-/// learned policy, a simulated brain). It is not a person of a story: the
-/// people that move and talk in a scenario are actors (Mission/Story/).
-///
-/// @par Contract
-/// - Promises: an agent sees only its @ref robotik::AgentObservation.
-/// - Expects: @c update at each step, with the time since the last one.
+// ****************************************************************************
+//! @file Agent.hpp
+//! Describes how a controller receives measurements and returns commands. These
+//! values are called an observation (AgentObservation.hpp) and an
+//! action (AgentAction.hpp).
+//!
+//! A fly brain, a reinforcement-learning policy, a classical controller or a
+//! scripted player all share this surface. None of them sees MuJoCo, Compages
+//! or the files that built the world.
+//!
+//! An agent is the decision of one robot, as numbers in and numbers out (a
+//! learned policy, a simulated brain). It is not a person of a story: the
+//! people that move and talk in a scenario are actors (Mission/Story/).
+//!
+//! @par Contract
+//! - Promises: an agent sees only its @ref robotik::AgentObservation.
+//! - Expects: @c update at each step, with the time since the last one.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Autonomy/Agents/AgentAction.hpp"
@@ -31,23 +34,23 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// Closed-loop decision, one step at a time.
-///
-/// Derive from it and implement @ref update. The caller gives the agent what
-/// it sees and the time since the last call, and applies the returned action.
-///
-/// @code
-/// class Proportional : public robotik::Agent
-/// {
-/// public:
-///     robotik::AgentAction update(robotik::AgentObservation const& p_obs, Seconds)
-///     override
-///     {
-///         float const error = p_obs.values[1] - p_obs.values[0];
-///         return robotik::AgentAction{ { 2.0f * error } };
-///     }
-/// };
-/// @endcode
+//! Closed-loop decision, one step at a time.
+//!
+//! Derive from it and implement @ref update. The caller gives the agent what
+//! it sees and the time since the last call, and applies the returned action.
+//!
+//! @code
+//! class Proportional : public robotik::Agent
+//! {
+//! public:
+//!     robotik::AgentAction update(robotik::AgentObservation const& p_obs, Seconds)
+//!     override
+//!     {
+//!         float const error = p_obs.values[1] - p_obs.values[0];
+//!         return robotik::AgentAction{ { 2.0f * error } };
+//!     }
+//! };
+//! @endcode
 // ****************************************************************************
 class Agent
 {
@@ -56,10 +59,10 @@ public:
     virtual ~Agent() = default;
 
     // ------------------------------------------------------------------------
-    /// Decides the next action.
-    /// @param p_observation What the agent sees now.
-    /// @param p_dt Time since the previous call.
-    /// @return The command to apply until the next call.
+    //! Decides the next action.
+    //! @param p_observation What the agent sees now.
+    //! @param p_dt Time since the previous call.
+    //! @return The command to apply until the next call.
     // ------------------------------------------------------------------------
     virtual AgentAction update(AgentObservation const& p_observation, Seconds p_dt) = 0;
 };

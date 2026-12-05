@@ -16,8 +16,8 @@
 #include <string>
 
 // ----------------------------------------------------------------------------
-/// How long the sensors of a robot take per step. Disabled: run it by hand
-/// with --gtest_also_run_disabled_tests --gtest_filter='SensorBench.*'.
+//! How long the sensors of a robot take per step. Disabled: run it by hand
+//! with --gtest_also_run_disabled_tests --gtest_filter='SensorBench.*'.
 TEST(SensorBench, DISABLED_ManySensorsOnOneRobot)
 {
     // No physics: measure the sensors, not MuJoCo.

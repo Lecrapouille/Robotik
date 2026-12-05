@@ -5,19 +5,22 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Noise.hpp
-/// Models errors and delays in a sensor reading. The settings describe a fixed
-/// error, random error, rounding, limits and delivery delay.
-///
-/// Apply sensor errors in this order: add a fixed offset, add random error,
-/// round to the chosen resolution, then apply output limits. With all errors
-/// zero and no limits, return the actual value. This case draws no random
-/// number, so it leaves other random sequences unchanged.
-///
-/// @par Contract
-/// - Promises: an ideal channel returns the true value and draws no random
-///   number.
-/// - Expects: each sensor owns its generator, seeded from the cell seed.
+// ****************************************************************************
+//! @file Noise.hpp
+//! Models errors and delays in a sensor reading. The settings describe a fixed
+//! error, random error, rounding, limits and delivery delay.
+//!
+//! Apply sensor errors in this order: add a fixed offset, add random error,
+//! round to the chosen resolution, then apply output limits. With all errors
+//! zero and no limits, return the actual value. This case draws no random
+//! number, so it leaves other random sequences unchanged.
+//!
+//! @par Contract
+//! - Promises: an ideal channel returns the true value and draws no random
+//!   number.
+//! - Expects: each sensor owns its generator, seeded from the cell seed.
+// ****************************************************************************
+
 #pragma once
 
 #include <algorithm>
@@ -36,7 +39,7 @@ namespace robotik
 
 namespace noise_detail
 {
-/// Numeric boundary of the seeded noise generator, in the channel base unit.
+//! Numeric boundary of the seeded noise generator, in the channel base unit.
 template <class Quantity>
 [[nodiscard]] double value(Quantity p_value)
 {
@@ -52,36 +55,36 @@ template <class Quantity>
 } // namespace noise_detail
 
 // ****************************************************************************
-/// Degradation of one measured channel, in the unit of the channel.
-///
-/// @code
-/// auto range = robotik::gaussianNoise(Length(0.01)); // 1 cm
-/// range.resolution = Length(0.001);                                 // 1 mm steps
-/// range.min = Length(0.0);
-/// range.max = Length(10.0);
-/// Length const measured = robotik::applyNoise(range, Length(1.0), rng);
-/// @endcode
+//! Degradation of one measured channel, in the unit of the channel.
+//!
+//! @code
+//! auto range = robotik::gaussianNoise(Length(0.01)); // 1 cm
+//! range.resolution = Length(0.001);                                 // 1 mm steps
+//! range.min = Length(0.0);
+//! range.max = Length(10.0);
+//! Length const measured = robotik::applyNoise(range, Length(1.0), rng);
+//! @endcode
 // ****************************************************************************
 template <class Quantity = double>
 struct NoiseModel
 {
-    /// Standard deviation of the white gaussian noise.
+    //! Standard deviation of the white gaussian noise.
     Quantity sigma{ 0.0 };
-    /// Constant offset added to the true value.
+    //! Constant offset added to the true value.
     Quantity bias{ 0.0 };
-    /// Quantization step; zero for a continuous output.
+    //! Quantization step; zero for a continuous output.
     Quantity resolution{ 0.0 };
-    /// Lowest value the sensor can report.
+    //! Lowest value the sensor can report.
     Quantity min{ -std::numeric_limits<double>::infinity() };
-    /// Highest value the sensor can report.
+    //! Highest value the sensor can report.
     Quantity max{ std::numeric_limits<double>::infinity() };
 };
 
 // ----------------------------------------------------------------------------
-/// Create a model with random errors around the actual value. The errors follow
-/// a normal distribution, as often specified by sensor manufacturers.
-/// @param p_sigma Standard deviation, in the unit of the channel.
-/// @return A model without bias, quantization nor saturation.
+//! Create a model with random errors around the actual value. The errors follow
+//! a normal distribution, as often specified by sensor manufacturers.
+//! @param p_sigma Standard deviation, in the unit of the channel.
+//! @return A model without bias, quantization nor saturation.
 // ----------------------------------------------------------------------------
 template <class Quantity>
 [[nodiscard]] inline NoiseModel<Quantity> gaussianNoise(Quantity p_sigma)
@@ -92,8 +95,8 @@ template <class Quantity>
 }
 
 // ----------------------------------------------------------------------------
-/// @return True when the model changes nothing and draws no random number:
-///   turning a noise off does not shift the noise of the other sensors.
+//! @return True when the model changes nothing and draws no random number:
+//!   turning a noise off does not shift the noise of the other sensors.
 // ----------------------------------------------------------------------------
 template <class Quantity>
 [[nodiscard]] inline bool isIdeal(NoiseModel<Quantity> const& p_model)
@@ -106,12 +109,12 @@ template <class Quantity>
 }
 
 // ----------------------------------------------------------------------------
-/// Apply a fixed offset, random error, resolution rounding and output limits to
-/// one value.
-/// @param p_model Degradation of the channel.
-/// @param p_value True value.
-/// @param p_random Generator of the sensor.
-/// @return The measured value.
+//! Apply a fixed offset, random error, resolution rounding and output limits to
+//! one value.
+//! @param p_model Degradation of the channel.
+//! @param p_value True value.
+//! @param p_random Generator of the sensor.
+//! @return The measured value.
 // ----------------------------------------------------------------------------
 template <class Quantity>
 [[nodiscard]] inline Quantity applyNoise(NoiseModel<Quantity> const& p_model,
@@ -134,12 +137,12 @@ template <class Quantity>
 }
 
 // ----------------------------------------------------------------------------
-/// Degrades a vector with the same model on the three axes (drawn x,
-/// then y, then z).
-/// @param p_model Degradation of each axis.
-/// @param p_value True vector.
-/// @param p_random Generator of the sensor.
-/// @return The measured vector.
+//! Degrades a vector with the same model on the three axes (drawn x,
+//! then y, then z).
+//! @param p_model Degradation of each axis.
+//! @param p_value True vector.
+//! @param p_random Generator of the sensor.
+//! @return The measured vector.
 // ----------------------------------------------------------------------------
 template <class Quantity>
 [[nodiscard]] inline Vector3 applyNoise(NoiseModel<Quantity> const& p_model,
@@ -156,21 +159,21 @@ template <class Quantity>
 }
 
 // ****************************************************************************
-/// Holds the samples of a sensor until their delay (latency) has passed,
-/// as a real sensor delivers its data late.
-///
-/// The stamp of a sample stays its capture time: the code that reads it
-/// sees an old measurement, and knows how old it is.
-///
-/// @code
-/// robotik::LatencyBuffer<robotik::ImuReading> buffer;
-/// buffer.setLatency(Seconds(0.02));
-/// buffer.push(now, reading);           // captured now
-/// if (buffer.advance(now + Seconds(0.02)))
-///     use(buffer.getCurrent());        // delivered 20 ms later
-/// @endcode
-///
-/// @tparam Sample Reading type, default constructible.
+//! Holds the samples of a sensor until their delay (latency) has passed,
+//! as a real sensor delivers its data late.
+//!
+//! The stamp of a sample stays its capture time: the code that reads it
+//! sees an old measurement, and knows how old it is.
+//!
+//! @code
+//! robotik::LatencyBuffer<robotik::ImuReading> buffer;
+//! buffer.setLatency(Seconds(0.02));
+//! buffer.push(now, reading);           // captured now
+//! if (buffer.advance(now + Seconds(0.02)))
+//!     use(buffer.getCurrent());        // delivered 20 ms later
+//! @endcode
+//!
+//! @tparam Sample Reading type, default constructible.
 // ****************************************************************************
 template <class Sample>
 class LatencyBuffer
@@ -178,9 +181,9 @@ class LatencyBuffer
 public:
 
     // -------------------------------------------------------------------------
-    /// Queues a sample.
-    /// @param p_now Capture time.
-    /// @param p_sample Captured sample.
+    //! Queues a sample.
+    //! @param p_now Capture time.
+    //! @param p_sample Captured sample.
     // -------------------------------------------------------------------------
     void push(Seconds p_now, Sample p_sample)
     {
@@ -188,10 +191,10 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Moves the samples due at @p_now to @ref getCurrent. A nanosecond of
-    /// slack absorbs the rounding of clocks summed step by step.
-    /// @param p_now Current time.
-    /// @return True when a sample was delivered.
+    //! Moves the samples due at @p_now to @ref getCurrent. A nanosecond of
+    //! slack absorbs the rounding of clocks summed step by step.
+    //! @param p_now Current time.
+    //! @return True when a sample was delivered.
     // -------------------------------------------------------------------------
     bool advance(Seconds p_now)
     {
@@ -207,7 +210,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Drops the pending samples and resets @ref getCurrent (a new run).
+    //! Drops the pending samples and resets @ref getCurrent (a new run).
     // -------------------------------------------------------------------------
     void clear()
     {
@@ -216,8 +219,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The last delivered sample: the reading of the sensor
-    ///   (default before the first one).
+    //! @return The last delivered sample: the reading of the sensor
+    //!   (default before the first one).
     // -------------------------------------------------------------------------
     [[nodiscard]] Sample const& getCurrent() const
     {
@@ -225,7 +228,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @copydoc getCurrent() const
+    //! @copydoc getCurrent() const
     // -------------------------------------------------------------------------
     [[nodiscard]] Sample& getCurrent()
     {
@@ -233,9 +236,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Sets the delay between a capture and its delivery. Set it before the
-    /// first sample: the samples already queued keep their delay.
-    /// @param p_latency Delay; zero delivers at once.
+    //! Sets the delay between a capture and its delivery. Set it before the
+    //! first sample: the samples already queued keep their delay.
+    //! @param p_latency Delay; zero delivers at once.
     // -------------------------------------------------------------------------
     void setLatency(Seconds p_latency)
     {
@@ -243,7 +246,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The delay between a capture and its delivery.
+    //! @return The delay between a capture and its delivery.
     // -------------------------------------------------------------------------
     [[nodiscard]] Seconds getLatency() const
     {
@@ -252,11 +255,11 @@ public:
 
 private:
 
-    /// Delay between a capture and its delivery.
+    //! Delay between a capture and its delivery.
     Seconds m_latency{ 0.0 };
-    /// Samples not yet delivered, with their delivery time.
+    //! Samples not yet delivered, with their delivery time.
     std::deque<std::pair<Seconds, Sample>> m_pending;
-    /// Last delivered sample.
+    //! Last delivered sample.
     Sample m_current{};
 };
 

@@ -116,7 +116,7 @@ void syncTeachAxes(App& p_app, bool p_visible)
 }
 
 // -----------------------------------------------------------------------------
-/// Moves the waypoint markers so they follow the recorded poses.
+//! Moves the waypoint markers so they follow the recorded poses.
 static void syncMarkers(App& p_app)
 {
     if (!p_app.simulation || !p_app.scene || !p_app.world || !p_app.scene_view)
@@ -168,10 +168,10 @@ static void syncMarkers(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Select the mounted tool. Changing it reloads the scenario with the selected
-/// model.
-/// @return True when the simulation was reloaded. The caller must stop using
-/// the previous robot.
+//! Select the mounted tool. Changing it reloads the scenario with the selected
+//! model.
+//! @return True when the simulation was reloaded. The caller must stop using
+//! the previous robot.
 static bool changeTool(App& p_app)
 {
     robotik::CellDesc const& world = p_app.simulation->scenario().cell;
@@ -222,7 +222,7 @@ static bool changeTool(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Actuates the mounted tool: suction, finger close, or spindle.
+//! Actuates the mounted tool: suction, finger close, or spindle.
 static void triggerTool(App& p_app, robotik::Robot& p_robot)
 {
     // Kind of tool: the model key of its asset id (robotik.tools.vacuum).
@@ -337,8 +337,8 @@ static void triggerTool(App& p_app, robotik::Robot& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-/// One jog row: "-" value "+" for a translation or a rotation axis.
-/// Greyed when the joints above the frame cannot move along @p_axis.
+//! One jog row: "-" value "+" for a translation or a rotation axis.
+//! Greyed when the joints above the frame cannot move along @p_axis.
 static void jogRow(App& p_app,
                    char const* p_axis,
                    robotik::Vector3m const& p_shift,
@@ -381,8 +381,8 @@ static void jogRow(App& p_app,
 }
 
 // -----------------------------------------------------------------------------
-/// The frame to move: the work frame of the robot (its tool), or any
-/// other link: a foot of a humanoid, a leg tip of a hexapod...
+//! The frame to move: the work frame of the robot (its tool), or any
+//! other link: a foot of a humanoid, a leg tip of a hexapod...
 static void frameChoice(App& p_app)
 {
     robotik::Robot& robot = shownRobot(p_app);
@@ -419,7 +419,7 @@ static void frameChoice(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Jog buttons that move a frame by one step in the base frame.
+//! Jog buttons that move a frame by one step in the base frame.
 static void cartesianJog(App& p_app)
 {
     robotik::Robot& robot = shownRobot(p_app);
@@ -508,7 +508,7 @@ static void cartesianJog(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Record, edit and play the pendant waypoints.
+//! Record, edit and play the pendant waypoints.
 static void waypoints(App& p_app)
 {
     robotik::Robot& robot = shownRobot(p_app);

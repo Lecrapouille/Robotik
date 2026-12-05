@@ -19,8 +19,8 @@ bool isLicenseVerified(AssetPack const& p_pack)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the map @p_key of a manifest (key to file) into @p_files; each
-/// file must exist inside the pack.
+//! Reads the map @p_key of a manifest (key to file) into @p_files; each
+//! file must exist inside the pack.
 static Result<void>
 files(AssetPack const& p_pack,
       ConfigNode const& p_manifest,
@@ -42,9 +42,9 @@ files(AssetPack const& p_pack,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the list @c robots: of a manifest: each robot file must be in the
-/// pack, and each robot it names (no '.', unique in the pack) goes into
-/// @c robots.
+//! Reads the list @c robots: of a manifest: each robot file must be in the
+//! pack, and each robot it names (no '.', unique in the pack) goes into
+//! @c robots.
 static Result<void> robotFiles(AssetPack& p_pack, ConfigNode const& p_list)
 {
     std::string const where = (p_pack.root / "pack.yaml").string();

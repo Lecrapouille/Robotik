@@ -46,7 +46,7 @@ static_assert(std::is_same_v<
               decltype(std::declval<robotik::RoboticCell const&>().runtimes()),
               std::vector<robotik::RobotRuntime const*> const&>);
 
-/// Writes the order of its calls.
+//! Writes the order of its calls.
 class SidesLogic final: public robotik::ScenarioLogic
 {
 public:

@@ -35,14 +35,14 @@
 
 #define ON_TOLERANCE_M 0.005
 #define JOINT_LIMIT_TOLERANCE 1e-3
-/// Name of the Z-up frame entity the world entities hang from.
+//! Name of the Z-up frame entity the world entities hang from.
 #define WORLD_FRAME_ENTITY "robotik.world"
 
 namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Shape of @p_spec, which must have a @c shape: section.
+//! Shape of @p_spec, which must have a @c shape: section.
 [[nodiscard]] static ecs::Shape shapeOf(EntityDesc const& p_spec)
 {
     ecs::Shape object;
@@ -58,7 +58,7 @@ namespace robotik
 }
 
 // -----------------------------------------------------------------------------
-/// Reads an entity position as a double vector.
+//! Reads an entity position as a double vector.
 static Vector3 positionOf(compages::world::Entity p_entity)
 {
     auto const at = p_entity.position();
@@ -68,7 +68,7 @@ static Vector3 positionOf(compages::world::Entity p_entity)
 }
 
 // -----------------------------------------------------------------------------
-/// Converts a double vector to the float vector the scene stores.
+//! Converts a double vector to the float vector the scene stores.
 static compages::Vector3f toFloat(Vector3 const& p_v)
 {
     return { static_cast<float>(p_v.x),
@@ -77,7 +77,7 @@ static compages::Vector3f toFloat(Vector3 const& p_v)
 }
 
 // -----------------------------------------------------------------------------
-/// Converts a double quaternion to the float quaternion the scene stores.
+//! Converts a double quaternion to the float quaternion the scene stores.
 static compages::Quatf toFloat(Quaternion const& p_q)
 {
     return { static_cast<float>(p_q.w),
@@ -86,7 +86,7 @@ static compages::Quatf toFloat(Quaternion const& p_q)
              static_cast<float>(p_q.z) };
 }
 
-/// Robot parts and their root: the part that is not a child of a joint.
+//! Robot parts and their root: the part that is not a child of a joint.
 struct UrdfLinks
 {
     std::string root;
@@ -94,8 +94,8 @@ struct UrdfLinks
 };
 
 // -----------------------------------------------------------------------------
-/// Read each part name and its centre-of-mass reference from a robot model
-/// file.
+//! Read each part name and its centre-of-mass reference from a robot model
+//! file.
 static UrdfLinks readLinks(std::filesystem::path const& p_urdf)
 {
     pugi::xml_document document;
@@ -123,7 +123,7 @@ static UrdfLinks readLinks(std::filesystem::path const& p_urdf)
 }
 
 // -----------------------------------------------------------------------------
-/// Solid box inertia at the centre (kg.m^2).
+//! Solid box inertia at the centre (kg.m^2).
 static Vector3 boxInertia(Mass p_mass, Vector3 const& p_size)
 {
     double const x2 = p_size.x * p_size.x;
@@ -135,8 +135,8 @@ static Vector3 boxInertia(Mass p_mass, Vector3 const& p_size)
 }
 
 // -----------------------------------------------------------------------------
-/// While the vacuum holds a prop, flag wall penetration (counts as a robot
-/// collision). Sticky until @ref RoboticCell::reset.
+//! While the vacuum holds a prop, flag wall penetration (counts as a robot
+//! collision). Sticky until @ref RoboticCell::reset.
 static void trackPropPenetration(RobotRuntime& p_robot,
                                  HeldObjects const& p_held,
                                  bool& p_flag)
@@ -184,7 +184,7 @@ static void trackPropPenetration(RobotRuntime& p_robot,
 }
 
 // -----------------------------------------------------------------------------
-/// "easel.canvas_mount" -> { "easel", "canvas_mount" }.
+//! "easel.canvas_mount" -> { "easel", "canvas_mount" }.
 static std::pair<std::string_view, std::string_view>
 splitReference(std::string_view p_reference)
 {
@@ -197,7 +197,7 @@ splitReference(std::string_view p_reference)
 }
 
 // -----------------------------------------------------------------------------
-/// Angle in radians between two orientations.
+//! Angle in radians between two orientations.
 static double angleBetween(Quaternion const& p_a, Quaternion const& p_b)
 {
     double const dot =
@@ -206,7 +206,7 @@ static double angleBetween(Quaternion const& p_a, Quaternion const& p_b)
 }
 
 // -----------------------------------------------------------------------------
-/// Half the extents of an entity shape, or zero when it has none.
+//! Half the extents of an entity shape, or zero when it has none.
 static Vector3 halfSize(EntityDesc const& p_spec)
 {
     return p_spec.shape ? Vector3(0.5 * p_spec.shape->size.x,
@@ -223,9 +223,9 @@ RoboticCell::held(VacuumGripper const& p_gripper) const
 }
 
 // -----------------------------------------------------------------------------
-/// The model of the devices fixed to the cell: one link, no joint. Written
-/// once per process in the folder of temporary files, since the runtime
-/// reads a model from a file.
+//! The model of the devices fixed to the cell: one link, no joint. Written
+//! once per process in the folder of temporary files, since the runtime
+//! reads a model from a file.
 static std::filesystem::path const& cellModel()
 {
     static std::filesystem::path const path = []
@@ -1251,8 +1251,8 @@ Pose RoboticCell::requireDescribedPose(std::string_view p_reference) const
     return record.nominal * record.frames->requireFramePose(link);
 }
 // -----------------------------------------------------------------------------
-/// Robot an entity belongs to: its own id for a robot, the robot it
-/// is mounted on for a tool, empty otherwise.
+//! Robot an entity belongs to: its own id for a robot, the robot it
+//! is mounted on for a tool, empty otherwise.
 static std::string_view assemblyOf(EntityDesc const& p_spec)
 {
     if (p_spec.type == EntityDesc::Type::Robot)

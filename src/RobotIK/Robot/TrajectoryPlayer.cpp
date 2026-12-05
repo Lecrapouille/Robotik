@@ -18,11 +18,11 @@
 namespace robotik
 {
 
-/// Highest speed of the smooth movement curve divided by its mean speed.
+//! Highest speed of the smooth movement curve divided by its mean speed.
 static constexpr double QUINTIC_PEAK = 1.875;
 
 // ----------------------------------------------------------------------------
-/// Joint values of a posture by joint id; an error names an unknown joint.
+//! Joint values of a posture by joint id; an error names an unknown joint.
 // ----------------------------------------------------------------------------
 static Result<std::vector<std::pair<JointId, double>>>
 resolve(Robot const& p_robot, JointPosture const& p_posture)
@@ -53,7 +53,7 @@ resolve(Robot const& p_robot, JointPosture const& p_posture)
 }
 
 // ----------------------------------------------------------------------------
-/// Normalized interpolation of two rotations, along the shortest turn.
+//! Normalized interpolation of two rotations, along the shortest turn.
 // ----------------------------------------------------------------------------
 static Quaternion blend(Quaternion const& p_a, Quaternion p_b, double p_s)
 {

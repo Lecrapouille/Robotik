@@ -17,7 +17,7 @@
 #include <cmath>
 
 // -----------------------------------------------------------------------------
-/// Loads the painter scenario used by these tests.
+//! Loads the painter scenario used by these tests.
 static robotik::Scenario painterScenario()
 {
     return robotik::loadScenario(
@@ -26,7 +26,7 @@ static robotik::Scenario painterScenario()
 }
 
 // -----------------------------------------------------------------------------
-/// Distance between two poses.
+//! Distance between two poses.
 static double gap(robotik::Pose const& p_a, robotik::Pose const& p_b)
 {
     return robotik::norm(p_a.position - p_b.position);

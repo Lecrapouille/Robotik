@@ -28,7 +28,7 @@
 #include <thread>
 #include <vector>
 
-/// @brief Command line. The scenario seed is used until --seed replaces it.
+//! @brief Command line. The scenario seed is used until --seed replaces it.
 struct Options
 {
     std::filesystem::path scenario =
@@ -47,8 +47,8 @@ struct Options
 };
 
 // -----------------------------------------------------------------------------
-/// @brief Fills @p_options. False prints the usage: unknown flag, missing
-/// value, --edges without --binding, or a zero count.
+//! @brief Fills @p_options. False prints the usage: unknown flag, missing
+//! value, --edges without --binding, or a zero count.
 bool parse(int p_argc, char** p_argv, Options& p_options)
 {
     for (int i = 1; i < p_argc; ++i)
@@ -134,7 +134,7 @@ bool parse(int p_argc, char** p_argv, Options& p_options)
 }
 
 // -----------------------------------------------------------------------------
-/// @brief One line of flags, written on stderr.
+//! @brief One line of flags, written on stderr.
 void usage(char const* p_program)
 {
     std::cerr
@@ -146,8 +146,8 @@ void usage(char const* p_program)
 }
 
 // -----------------------------------------------------------------------------
-/// @brief Reflex or Shiu. An edge list replaces the embedded circuit and
-/// forces the Shiu path inside loadConnectome.
+//! @brief Reflex or Shiu. An edge list replaces the embedded circuit and
+//! forces the Shiu path inside loadConnectome.
 FlyBrain makeBrain(Options const& p_options, FlyScenario const& p_scenario)
 {
     FlyBrain::Kind const kind =
@@ -161,8 +161,8 @@ FlyBrain makeBrain(Options const& p_options, FlyScenario const& p_scenario)
 }
 
 // -----------------------------------------------------------------------------
-/// @brief One window, one world. A replay file replaces the brain. Recording
-/// stores the observation that was read and the action that followed.
+//! @brief One window, one world. A replay file replaces the brain. Recording
+//! stores the observation that was read and the action that followed.
 int runView(Options const& p_options, FlyScenario const& p_scenario)
 {
     std::uint32_t const steps =
@@ -238,8 +238,8 @@ int runView(Options const& p_options, FlyScenario const& p_scenario)
 }
 
 // -----------------------------------------------------------------------------
-/// @brief N worlds until @c episodes of them have finished. A finished world
-/// restarts at once. Recording keeps only the first world's first episode.
+//! @brief N worlds until @c episodes of them have finished. A finished world
+//! restarts at once. Recording keeps only the first world's first episode.
 int runHeadless(Options const& p_options, FlyScenario const& p_scenario)
 {
     std::uint32_t const steps =
@@ -355,8 +355,8 @@ int runHeadless(Options const& p_options, FlyScenario const& p_scenario)
 }
 
 // -----------------------------------------------------------------------------
-/// @brief Replay forces a single world. --view opens the window, otherwise
-/// the pool runs with no OpenGL.
+//! @brief Replay forces a single world. --view opens the window, otherwise
+//! the pool runs with no OpenGL.
 int main(int p_argc, char** p_argv)
 {
     Options options;

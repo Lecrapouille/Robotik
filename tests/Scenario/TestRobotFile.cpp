@@ -12,7 +12,7 @@
 #include "RobotIK/Robot/Assets/AssetResolver.hpp"
 
 // -----------------------------------------------------------------------------
-/// Reads a world from YAML text, with the packs of the repository.
+//! Reads a world from YAML text, with the packs of the repository.
 static robotik::Result<robotik::CellDesc>
 world(char const* p_yaml,
       std::filesystem::path const& p_directory = ".",

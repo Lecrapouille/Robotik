@@ -15,8 +15,8 @@
 
 #include <cmath>
 
-/// A belief older than this says nothing about where the object is now: the
-/// camera may be down since.
+//! A belief older than this says nothing about where the object is now: the
+//! camera may be down since.
 static constexpr double FRESH_BELIEF = 0.5;
 
 // -----------------------------------------------------------------------------

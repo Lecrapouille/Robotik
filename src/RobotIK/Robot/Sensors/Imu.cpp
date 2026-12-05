@@ -18,7 +18,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Rotation vector (axis * angle) of a unit quaternion.
+//! Rotation vector (axis * angle) of a unit quaternion.
 static Vector3 rotationVector(Quaternion p_q)
 {
     if (p_q.w < 0.0)

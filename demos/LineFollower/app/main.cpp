@@ -124,7 +124,7 @@ static cv::Mat drawMap(FloorMap const& p_floor,
 }
 
 // -----------------------------------------------------------------------------
-/// Writes an RGB picture in a PNG file, or throws.
+//! Writes an RGB picture in a PNG file, or throws.
 static void savePng(std::filesystem::path const& p_path, cv::Mat const& p_rgb)
 {
     if (stbi_write_png(p_path.string().c_str(),

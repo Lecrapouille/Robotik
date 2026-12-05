@@ -19,8 +19,8 @@ namespace robotik
 {
 
 // ----------------------------------------------------------------------------
-/// Where a jog of @p_delta takes a joint: from its target (or from where it
-/// is, when it is not driven in position), inside its limits.
+//! Where a jog of @p_delta takes a joint: from its target (or from where it
+//! is, when it is not driven in position), inside its limits.
 // ----------------------------------------------------------------------------
 template <class Position>
 static Position jogged(JointSet const& p_joints,

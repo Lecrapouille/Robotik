@@ -240,7 +240,7 @@ robotik::Seconds EscortSkill::getWaitTime() const
 }
 
 // -----------------------------------------------------------------------------
-/// Reads a non-empty path of finite points in the world frame.
+//! Reads a non-empty path of finite points in the world frame.
 static robotik::Result<std::vector<robotik::Pose>>
 readPath(robotik::ConfigNode const& p_node)
 {

@@ -5,15 +5,18 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file PlannerSpec.hpp
-/// Describes what the planner must achieve and how it should search for a
-/// solution.
-///
-/// Plain data, filled by a program or read from the @c controller.planner:
-/// block of a scenario file.
-///
-/// @par Contract
-/// - Promises: plain data and one free function; nothing here reads a file.
+// ****************************************************************************
+//! @file PlannerSpec.hpp
+//! Describes what the planner must achieve and how it should search for a
+//! solution.
+//!
+//! Plain data, filled by a program or read from the @c controller.planner:
+//! block of a scenario file.
+//!
+//! @par Contract
+//! - Promises: plain data and one free function; nothing here reads a file.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
@@ -28,65 +31,65 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// How the planner reaches the goal (@c planner.method:).
+//! How the planner reaches the goal (@c planner.method:).
 // ****************************************************************************
 enum class PlannerMethod : std::uint8_t
 {
-    /// @c search: a planner finds the whole plan, the executor runs it and
-    /// plans again when the beliefs disagree.
+    //! @c search: a planner finds the whole plan, the executor runs it and
+    //! plans again when the beliefs disagree.
     Search,
-    /// With @c pabt, build a behavior tree backwards from the goal. Add
-    /// possible actions below each false condition. The tree checks the
-    /// estimates at every update and reacts without requesting a new plan. See
-    /// Backchaining.hpp for PA-BT.
+    //! With @c pabt, build a behavior tree backwards from the goal. Add
+    //! possible actions below each false condition. The tree checks the
+    //! estimates at every update and reacts without requesting a new plan. See
+    //! Backchaining.hpp for PA-BT.
     Backchaining,
 };
 
 // ----------------------------------------------------------------------------
-/// @param p_method Method to name.
-/// @return "search" or "pabt", as in the YAML.
+//! @param p_method Method to name.
+//! @return "search" or "pabt", as in the YAML.
 // ----------------------------------------------------------------------------
 [[nodiscard]] char const* toString(PlannerMethod p_method);
 
 // ****************************************************************************
-/// Goal and settings of the PDDL planner (@c controller.planner:, see
-/// @c ControllerSpec for the YAML).
-///
-/// @code
-/// if (scenario.mission.controller.planner)
-///     for (robotik::Literal const& g : scenario.mission.controller.planner->goal)
-///         std::cout << "goal: " << g.toString() << '\n';
-/// @endcode
+//! Goal and settings of the PDDL planner (@c controller.planner:, see
+//! @c ControllerSpec for the YAML).
+//!
+//! @code
+//! if (scenario.mission.controller.planner)
+//!     for (robotik::Literal const& g : scenario.mission.controller.planner->goal)
+//!         std::cout << "goal: " << g.toString() << '\n';
+//! @endcode
 // ****************************************************************************
 struct PlannerSpec
 {
-    /// PDDL domain of the plugin: types, predicates, actions.
+    //! PDDL domain of the plugin: types, predicates, actions.
     std::filesystem::path domain;
-    /// What cannot be observed and does not change: compatible(vacuum, cube).
+    //! What cannot be observed and does not change: compatible(vacuum, cube).
     std::vector<Literal> facts;
-    /// Search for a plan, or grow a reactive tree from the goal.
+    //! Search for a plan, or grow a reactive tree from the goal.
     PlannerMethod method = PlannerMethod::Search;
-    /// Conjunction to reach.
+    //! Conjunction to reach.
     std::vector<Literal> goal;
-    /// Goal in PDDL, for what a list of literals cannot say (forall...).
-    /// Replaces @ref goal; not checked against the beliefs.
+    //! Goal in PDDL, for what a list of literals cannot say (forall...).
+    //! Replaces @ref goal; not checked against the beliefs.
     std::string goal_pddl;
-    /// New plans allowed after the first one (failure, effect not seen).
+    //! New plans allowed after the first one (failure, effect not seen).
     std::uint32_t max_replans = 3U;
-    /// Simulated time waited before a new plan.
+    //! Simulated time waited before a new plan.
     Seconds replan_delay{ 0.5 };
-    /// Checks the effects of each action on the beliefs once it is done.
+    //! Checks the effects of each action on the beliefs once it is done.
     bool verify = true;
-    /// With @ref verify — an effect counts only when the beliefs confirm it
-    /// with an observation made after the step started (@c verify: observed).
-    /// Otherwise an effect the beliefs cannot tell (unknown) is accepted.
+    //! With @ref verify — an effect counts only when the beliefs confirm it
+    //! with an observation made after the step started (@c verify: observed).
+    //! Otherwise an effect the beliefs cannot tell (unknown) is accepted.
     bool observed = false;
-    /// Runs together the steps that do not depend on each other (see
-    /// PlanGraph.hpp); false runs the plan step by step.
+    //! Runs together the steps that do not depend on each other (see
+    //! PlanGraph.hpp); false runs the plan step by step.
     bool parallel = true;
-    /// Search preset of the planner.
+    //! Search preset of the planner.
     std::string search = "lama";
-    /// Wall-clock safety net of one search (s).
+    //! Wall-clock safety net of one search (s).
     Seconds timeout{ 10.0 };
 };
 

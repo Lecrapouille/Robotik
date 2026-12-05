@@ -27,8 +27,8 @@ static constexpr robotik::Length TRANSIT_CLEARANCE_THRESHOLD{ 0.08 };
 static constexpr robotik::Length MAX_FINAL_APPROACH_CLEARANCE{ 0.03 };
 
 // -----------------------------------------------------------------------------
-/// Half height of the object the gripper holds, from the beliefs of its
-/// label; the default cube half height when the size is not known.
+//! Half height of the object the gripper holds, from the beliefs of its
+//! label; the default cube half height when the size is not known.
 static robotik::Length carriedHalfHeight(Beliefs const& p_beliefs,
                                          VacuumGripper const& p_gripper)
 {
@@ -44,9 +44,9 @@ static robotik::Length carriedHalfHeight(Beliefs const& p_beliefs,
 }
 
 // -----------------------------------------------------------------------------
-/// If the clearance is greater than the transit clearance threshold,
-/// return the clearance. Otherwise, return the minimum of the clearance and the
-/// final approach clearance.
+//! If the clearance is greater than the transit clearance threshold,
+//! return the clearance. Otherwise, return the minimum of the clearance and the
+//! final approach clearance.
 static robotik::Length clearanceAboveCavity(robotik::Length p_clearance)
 {
     // Transit keeps full clearance; Reach (≈ 0) caps at 3 cm above the cavity.
@@ -58,9 +58,9 @@ static robotik::Length clearanceAboveCavity(robotik::Length p_clearance)
 }
 
 // -----------------------------------------------------------------------------
-/// TCP height over an open box. @p_at is the believed centre (perception or
-/// the scenario prior). The wall layout comes from the shape in the world
-/// file.
+//! TCP height over an open box. @p_at is the believed centre (perception or
+//! the scenario prior). The wall layout comes from the shape in the world
+//! file.
 static std::optional<robotik::Length>
 tcpHeightOverOpenBox(ecs::Shape const& p_box,
                      Beliefs const& p_beliefs,

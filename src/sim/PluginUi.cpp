@@ -18,14 +18,14 @@
 #include <vector>
 
 // -----------------------------------------------------------------------------
-/// Canvas callback: one line of text.
+//! Canvas callback: one line of text.
 static void canvasText(RobotIKCanvas const* /*p_canvas*/, char const* p_line)
 {
     ImGui::TextUnformatted(p_line != nullptr ? p_line : "");
 }
 
 // -----------------------------------------------------------------------------
-/// Canvas callback: one line of colored text.
+//! Canvas callback: one line of colored text.
 static void canvasColor(RobotIKCanvas const* /*p_canvas*/,
                         float p_red,
                         float p_green,
@@ -38,14 +38,14 @@ static void canvasColor(RobotIKCanvas const* /*p_canvas*/,
 }
 
 // -----------------------------------------------------------------------------
-/// Canvas callback: a button, 1 when it was clicked.
+//! Canvas callback: a button, 1 when it was clicked.
 static int canvasButton(RobotIKCanvas const* /*p_canvas*/, char const* p_label)
 {
     return ImGui::Button(p_label != nullptr ? p_label : "") ? 1 : 0;
 }
 
 // -----------------------------------------------------------------------------
-/// Canvas callback: a checkbox bound to an int.
+//! Canvas callback: a checkbox bound to an int.
 static int canvasCheckbox(RobotIKCanvas const* /*p_canvas*/,
                           char const* p_label,
                           int* p_value)
@@ -62,7 +62,7 @@ static int canvasCheckbox(RobotIKCanvas const* /*p_canvas*/,
 }
 
 // -----------------------------------------------------------------------------
-/// Canvas callback: an integer slider.
+//! Canvas callback: an integer slider.
 static int canvasSlider(RobotIKCanvas const* /*p_canvas*/,
                         char const* p_label,
                         int* p_value,
@@ -80,7 +80,7 @@ static int canvasSlider(RobotIKCanvas const* /*p_canvas*/,
 }
 
 // -----------------------------------------------------------------------------
-/// Canvas callback: a radio button.
+//! Canvas callback: a radio button.
 static int canvasRadio(RobotIKCanvas const* /*p_canvas*/,
                        char const* p_label,
                        int p_active)
@@ -91,7 +91,7 @@ static int canvasRadio(RobotIKCanvas const* /*p_canvas*/,
 }
 
 // -----------------------------------------------------------------------------
-/// Canvas callback: a key held while the panel has the keyboard focus.
+//! Canvas callback: a key held while the panel has the keyboard focus.
 static int canvasKeyDown(RobotIKCanvas const* /*p_canvas*/, std::int32_t p_key)
 {
     if (ImGui::GetIO().WantTextInput ||
@@ -135,7 +135,7 @@ static int canvasKeyDown(RobotIKCanvas const* /*p_canvas*/, std::int32_t p_key)
 }
 
 // -----------------------------------------------------------------------------
-/// Canvas callback: a curve of values, oldest first.
+//! Canvas callback: a curve of values, oldest first.
 static void canvasPlotLines(RobotIKCanvas const* /*p_canvas*/,
                             char const* p_label,
                             float const* p_values,
@@ -158,21 +158,21 @@ static void canvasPlotLines(RobotIKCanvas const* /*p_canvas*/,
 }
 
 // -----------------------------------------------------------------------------
-/// Canvas callback: the next widget on the same line.
+//! Canvas callback: the next widget on the same line.
 static void canvasSameLine(RobotIKCanvas const* /*p_canvas*/)
 {
     ImGui::SameLine();
 }
 
 // -----------------------------------------------------------------------------
-/// Canvas callback: a separator.
+//! Canvas callback: a separator.
 static void canvasSeparator(RobotIKCanvas const* /*p_canvas*/)
 {
     ImGui::Separator();
 }
 
 // -----------------------------------------------------------------------------
-/// Fills the C canvas with the ImGui callbacks.
+//! Fills the C canvas with the ImGui callbacks.
 static RobotIKCanvas makeCanvas()
 {
     RobotIKCanvas canvas{};
@@ -196,11 +196,11 @@ void requestScenario(App& p_app, std::filesystem::path const& p_file)
     p_app.ui.pending_scenario = p_file;
 }
 
-/// Category of the packages shown in the Tutorials menu.
+//! Category of the packages shown in the Tutorials menu.
 static constexpr std::string_view TUTORIAL = "Tutorial";
 
 // -----------------------------------------------------------------------------
-/// One menu of packages: the tutorials, or every other package (the demos).
+//! One menu of packages: the tutorials, or every other package (the demos).
 static void drawPackagesMenu(App& p_app, char const* p_title, bool p_tutorials)
 {
     if (!ImGui::BeginMenu(p_title))

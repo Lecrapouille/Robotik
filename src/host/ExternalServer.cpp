@@ -17,7 +17,7 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// The listener and the socket of the client.
+//! The listener and the socket of the client.
 // ****************************************************************************
 struct ExternalServer::Sockets
 {

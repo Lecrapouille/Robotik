@@ -125,8 +125,8 @@ questions that matter for it among:
 | Why this choice? | why this API exists rather than another one |
 
 Every public class has an `@code` example of its common use, taken from a
-test or a demo that compiles. Short getters keep a one-line `///`. Keep the
-RobotIK syntax (`///`, `@param`, `@return`, `@ref`), the same plain English
+test or a demo that compiles. Short getters keep a one-line `//!`. Keep the
+RobotIK syntax (`//!`, `@param`, `@return`, `@ref`), the same plain English
 as the pages, and the file banner: `@file` (what it is for, in everyday
 words) then `@par Contract`.
 
@@ -156,10 +156,10 @@ Write the comments for a reader who is not a robotics engineer:
 Bad, then good:
 
 ```cpp
-/// @return The recorded waypoints, in order.
+//! @return The recorded waypoints, in order.
 std::span<Waypoint const> getWaypoints() const;
 
-/// @return The saved positions, in the order of replay.
+//! @return The saved positions, in the order of replay.
 std::span<Waypoint const> getWaypoints() const;
 ```
 
@@ -177,6 +177,14 @@ std::span<Waypoint const> getWaypoints() const;
   repository an hour ago. Is the first paragraph a problem they have? Is
   every robotics word defined or linked? Can they run what the page shows?
 - Do not document what does not exist; mark future work as such.
+
+## C++ comments and headers
+
+Use `//!` for Doxygen comments and `//!<` for trailing member comments.
+Keep ordinary comments and separator banners as `//`.
+Frame each `//! @file` comment block with `// ` followed by 76 asterisks,
+immediately before and after the block.
+Leave one blank line between the closing banner and `#pragma once`.
 
 ## C++ function separators
 

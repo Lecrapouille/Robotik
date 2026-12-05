@@ -5,11 +5,14 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file PickPlaceSkills.hpp
-/// Pick-and-place skills with a vacuum gripper.
-///
-/// Object positions come from the @ref Beliefs (what the robot believes),
-/// never from the simulator.
+// ****************************************************************************
+//! @file PickPlaceSkills.hpp
+//! Pick-and-place skills with a vacuum gripper.
+//!
+//! Object positions come from the @ref Beliefs (what the robot believes),
+//! never from the simulator.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Robot/Components/Objects.hpp"
@@ -24,17 +27,17 @@ namespace robotik
 class VacuumGripper;
 
 // ****************************************************************************
-/// Brings the suction cup @p_clearance above the top of an object,
-/// pointing down. Over an open box, the cup goes down to the inner floor
-/// plus the height of what it carries.
+//! Brings the suction cup @p_clearance above the top of an object,
+//! pointing down. Over an open box, the cup goes down to the inner floor
+//! plus the height of what it carries.
 // ****************************************************************************
 class ApproachSkill final: public Skill
 {
 public:
 
-    /// @param p_gripper @ref VacuumGripper name; empty for the first one.
-    /// @param p_container Shape of the object when it is an open box, from
-    ///   the world file (known before the run, not measured).
+    //! @param p_gripper @ref VacuumGripper name; empty for the first one.
+    //! @param p_container Shape of the object when it is an open box, from
+    //!   the world file (known before the run, not measured).
     ApproachSkill(std::string p_object,
                   robotik::Length p_clearance,
                   std::string p_gripper = {},
@@ -55,9 +58,9 @@ private:
 };
 
 // ****************************************************************************
-/// Start suction and wait until the cup reports that it holds something. Then
-/// save the intended object name with @c VacuumGripper::setLabel. The vacuum
-/// sensor detects a hold, but cannot identify the object.
+//! Start suction and wait until the cup reports that it holds something. Then
+//! save the intended object name with @c VacuumGripper::setLabel. The vacuum
+//! sensor detects a hold, but cannot identify the object.
 // ****************************************************************************
 class GraspSkill final: public Skill
 {
@@ -84,7 +87,7 @@ private:
 };
 
 // ****************************************************************************
-/// Turns the suction off and waits until nothing is held.
+//! Turns the suction off and waits until nothing is held.
 // ****************************************************************************
 class ReleaseSkill final: public Skill
 {
@@ -108,7 +111,7 @@ private:
 };
 
 // ****************************************************************************
-/// Waits for a fresh observation of an object in the @ref Beliefs.
+//! Waits for a fresh observation of an object in the @ref Beliefs.
 // ****************************************************************************
 class DetectSkill final: public Skill
 {
@@ -134,16 +137,16 @@ private:
     std::uint32_t m_observations_at_start = 0U;
 };
 
-/// Gripper named @p_name, or the first one when empty.
+//! Gripper named @p_name, or the first one when empty.
 [[nodiscard]] VacuumGripper* findGripper(Robot& p_robot,
                                          std::string const& p_name);
 
-/// @copydoc findGripper(Robot&, std::string const&), read only.
+//! @copydoc findGripper(Robot&, std::string const&), read only.
 [[nodiscard]] VacuumGripper const* findGripper(Robot const& p_robot,
                                                std::string const& p_name);
 
-/// Id of the object the gripper @p_name holds: its label while the vacuum
-/// holds, or empty.
+//! Id of the object the gripper @p_name holds: its label while the vacuum
+//! holds, or empty.
 [[nodiscard]] std::string heldObject(Robot const& p_robot,
                                      std::string const& p_name = {});
 

@@ -9,8 +9,8 @@
 
 #include "RobotIK/Package/Plugin/PluginAPI.hpp"
 
-/// The painter scenario logic; the planned scenarios let the planner choose the
-/// order of the layers.
+//! The painter scenario logic; the planned scenarios let the planner choose the
+//! order of the layers.
 class PainterPlugin final: public robotik::ScenarioPlugin
 {
 public:

@@ -5,25 +5,28 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Random.hpp
-/// Gives each part of a run its own repeatable sequence of random numbers.
-///
-/// Each part of a run derives its own @ref robotik::Seed from one starting
-/// seed. World placement, sensor errors, faults and learning worlds have
-/// separate random sequences. Adding a new user of randomness does not change
-/// the sequences of existing users.
-///
-/// @code
-/// robotik::Seed const master(123456);
-/// robotik::Random world(master.derive("world"));
-/// robotik::Seed const env3 = master.derive(3u);
-/// robotik::Seed const episode = env3.derive(42u);
-/// @endcode
-///
-/// @par Contract
-/// - Promises: the same seed gives the same numbers on every machine (no
-///   @c std::random_device, no library distribution whose output may change).
-/// - Expects: each consumer derives its own seed; nobody shares a generator.
+// ****************************************************************************
+//! @file Random.hpp
+//! Gives each part of a run its own repeatable sequence of random numbers.
+//!
+//! Each part of a run derives its own @ref robotik::Seed from one starting
+//! seed. World placement, sensor errors, faults and learning worlds have
+//! separate random sequences. Adding a new user of randomness does not change
+//! the sequences of existing users.
+//!
+//! @code
+//! robotik::Seed const master(123456);
+//! robotik::Random world(master.derive("world"));
+//! robotik::Seed const env3 = master.derive(3u);
+//! robotik::Seed const episode = env3.derive(42u);
+//! @endcode
+//!
+//! @par Contract
+//! - Promises: the same seed gives the same numbers on every machine (no
+//!   @c std::random_device, no library distribution whose output may change).
+//! - Expects: each consumer derives its own seed; nobody shares a generator.
+// ****************************************************************************
+
 #pragma once
 
 #include <cmath>
@@ -35,10 +38,10 @@ namespace robotik
 {
 
 // -------------------------------------------------------------------------
-/// SplitMix64 finalizer: a strong 64-bit mixing function. Close inputs give
-/// very different outputs.
-/// @param p_value Value to mix.
-/// @return The mixed value.
+//! SplitMix64 finalizer: a strong 64-bit mixing function. Close inputs give
+//! very different outputs.
+//! @param p_value Value to mix.
+//! @return The mixed value.
 // -------------------------------------------------------------------------
 [[nodiscard]] constexpr std::uint64_t mix64(std::uint64_t p_value)
 {
@@ -49,32 +52,32 @@ namespace robotik
 }
 
 // ****************************************************************************
-/// Node of the seed hierarchy: a value plus deterministic children.
-///
-/// A seed is not a generator: it only names a random stream. Give it to a
-/// @ref Random to draw numbers. The same parent and the same name always give
-/// the same child, on every machine.
-///
-/// @code
-/// robotik::Seed const master(7);
-/// robotik::Seed const noise = master.derive("sensors").derive("camera");
-/// robotik::Random rng(noise);
-/// @endcode
+//! Node of the seed hierarchy: a value plus deterministic children.
+//!
+//! A seed is not a generator: it only names a random stream. Give it to a
+//! @ref Random to draw numbers. The same parent and the same name always give
+//! the same child, on every machine.
+//!
+//! @code
+//! robotik::Seed const master(7);
+//! robotik::Seed const noise = master.derive("sensors").derive("camera");
+//! robotik::Random rng(noise);
+//! @endcode
 // ****************************************************************************
 struct Seed
 {
-    /// Raw 64-bit seed.
+    //! Raw 64-bit seed.
     std::uint64_t value = 0;
 
     constexpr Seed() = default;
 
-    /// @param p_value Raw seed, for example from the command line.
+    //! @param p_value Raw seed, for example from the command line.
     constexpr explicit Seed(std::uint64_t p_value) : value(p_value) {}
 
     // -------------------------------------------------------------------------
-    /// Child seed for an indexed consumer (environment, episode...).
-    /// @param p_index Index of the consumer.
-    /// @return A seed independent of the other indices.
+    //! Child seed for an indexed consumer (environment, episode...).
+    //! @param p_index Index of the consumer.
+    //! @return A seed independent of the other indices.
     // -------------------------------------------------------------------------
     [[nodiscard]] constexpr Seed derive(std::uint64_t p_index) const
     {
@@ -82,9 +85,9 @@ struct Seed
     }
 
     // -------------------------------------------------------------------------
-    /// Child seed for a named consumer ("world", "sensors"...).
-    /// @param p_name Name of the consumer, hashed with FNV-1a.
-    /// @return A seed independent of the other names.
+    //! Child seed for a named consumer ("world", "sensors"...).
+    //! @param p_name Name of the consumer, hashed with FNV-1a.
+    //! @return A seed independent of the other names.
     // -------------------------------------------------------------------------
     [[nodiscard]] constexpr Seed derive(std::string_view p_name) const
     {
@@ -96,34 +99,34 @@ struct Seed
         return derive(hash);
     }
 
-    /// Same value, same seed.
+    //! Same value, same seed.
     [[nodiscard]] constexpr bool operator==(Seed const&) const = default;
 };
 
 // ****************************************************************************
-/// SplitMix64 generator: 8 bytes of state, fast and reproducible on every
-/// platform (unlike the std distributions).
-///
-/// @code
-/// robotik::Random rng(seed);
-/// double x = rng.uniform(-0.1, 0.1);   // position jitter
-/// double n = rng.normal(0.0, 0.01);    // sensor noise
-/// if (rng.chance(0.05)) { ... }        // rare event
-/// @endcode
+//! SplitMix64 generator: 8 bytes of state, fast and reproducible on every
+//! platform (unlike the std distributions).
+//!
+//! @code
+//! robotik::Random rng(seed);
+//! double x = rng.uniform(-0.1, 0.1);   // position jitter
+//! double n = rng.normal(0.0, 0.01);    // sensor noise
+//! if (rng.chance(0.05)) { ... }        // rare event
+//! @endcode
 // ****************************************************************************
 class Random
 {
 public:
 
-    /// @param p_seed Start of the stream: same seed, same numbers.
+    //! @param p_seed Start of the stream: same seed, same numbers.
     constexpr explicit Random(Seed p_seed = Seed{}) noexcept
         : m_state(p_seed.value)
     {
     }
 
     // -------------------------------------------------------------------------
-    /// Draws the next raw value.
-    /// @return A uniform 64-bit value.
+    //! Draws the next raw value.
+    //! @return A uniform 64-bit value.
     // -------------------------------------------------------------------------
     constexpr std::uint64_t next()
     {
@@ -135,8 +138,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Draws a uniform number between 0 and 1.
-    /// @return A double in [0, 1).
+    //! Draws a uniform number between 0 and 1.
+    //! @return A double in [0, 1).
     // -------------------------------------------------------------------------
     constexpr double uniform()
     {
@@ -144,10 +147,10 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Draws a uniform number in a range.
-    /// @param p_low Lowest value (included).
-    /// @param p_high Highest value (excluded).
-    /// @return A double in [p_low, p_high).
+    //! Draws a uniform number in a range.
+    //! @param p_low Lowest value (included).
+    //! @param p_high Highest value (excluded).
+    //! @return A double in [p_low, p_high).
     // -------------------------------------------------------------------------
     constexpr double uniform(double p_low, double p_high)
     {
@@ -155,11 +158,11 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Draws a Gaussian number (Box-Muller). There is no cached second
-    /// value, so the stream only depends on the number of calls.
-    /// @param p_mean Mean of the distribution.
-    /// @param p_sigma Standard deviation.
-    /// @return The sample.
+    //! Draws a Gaussian number (Box-Muller). There is no cached second
+    //! value, so the stream only depends on the number of calls.
+    //! @param p_mean Mean of the distribution.
+    //! @param p_sigma Standard deviation.
+    //! @return The sample.
     // -------------------------------------------------------------------------
     double normal(double p_mean = 0.0, double p_sigma = 1.0)
     {
@@ -170,9 +173,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Draws a yes/no event.
-    /// @param p_probability Probability of true, in [0, 1].
-    /// @return True with probability @p_probability.
+    //! Draws a yes/no event.
+    //! @param p_probability Probability of true, in [0, 1].
+    //! @return True with probability @p_probability.
     // -------------------------------------------------------------------------
     constexpr bool chance(double p_probability)
     {
@@ -181,7 +184,7 @@ public:
 
 private:
 
-    /// State of the generator.
+    //! State of the generator.
     std::uint64_t m_state;
 };
 

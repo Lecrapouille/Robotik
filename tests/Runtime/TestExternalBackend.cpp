@@ -17,7 +17,7 @@
 #include "RobotIK/Robot/Actuators.hpp"
 
 // -----------------------------------------------------------------------------
-/// An arm on the external backend, and a prop.
+//! An arm on the external backend, and a prop.
 static robotik::CellDesc externalCell()
 {
     robotik::EntityDesc arm;
@@ -120,7 +120,7 @@ TEST(ExternalBackend, ALostTransportFailsItsActuatorsAndClearRestoresHealth)
 }
 
 // -----------------------------------------------------------------------------
-/// A scenario of one robot, with @p p_physics as its physics block.
+//! A scenario of one robot, with @p p_physics as its physics block.
 static robotik::Result<robotik::Scenario>
 readScenario(std::string const& p_physics)
 {

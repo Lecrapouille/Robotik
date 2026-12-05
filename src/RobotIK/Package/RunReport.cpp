@@ -23,7 +23,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Escapes a string as a JSON string.
+//! Escapes a string as a JSON string.
 static std::string quoted(std::string_view p_text)
 {
     std::string result = "\"";
@@ -61,7 +61,7 @@ static std::string quoted(std::string_view p_text)
 }
 
 // -----------------------------------------------------------------------------
-/// Prints a finite number, or null when it is not.
+//! Prints a finite number, or null when it is not.
 static std::string number(double p_value)
 {
     if (!std::isfinite(p_value))
@@ -148,9 +148,9 @@ bool passed(RunReport const& p_report)
 }
 
 // -----------------------------------------------------------------------------
-/// Writes which values of each input the runs played, with the failed runs
-/// of each value, and the assertions that did not apply: where the failures
-/// gather, and what the runs did not test.
+//! Writes which values of each input the runs played, with the failed runs
+//! of each value, and the assertions that did not apply: where the failures
+//! gather, and what the runs did not test.
 static void writeCoverage(RunReport const& p_report, std::ostream& p_out)
 {
     struct Played

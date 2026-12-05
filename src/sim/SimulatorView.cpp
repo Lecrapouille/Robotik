@@ -384,9 +384,9 @@ ShownPicture const& SimulatorView::frameTarget(std::size_t p_index)
     return *m_frames[p_index];
 }
 
-/// Depth shown as grey: this near (m) is white...
+//! Depth shown as grey: this near (m) is white...
 static constexpr float DEPTH_NEAR_M = 0.3F;
-/// ... and this far is nearly black; beyond, and no depth, black.
+//! ... and this far is nearly black; beyond, and no depth, black.
 static constexpr float DEPTH_FAR_M = 10.0F;
 
 // -----------------------------------------------------------------------------

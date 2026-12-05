@@ -18,7 +18,7 @@
 #include <sstream>
 #include <string>
 
-/// Loads the pick-and-place scenario logic chosen by the scenario.
+//! Loads the pick-and-place scenario logic chosen by the scenario.
 class PickPlacePlugin final: public robotik::ScenarioPlugin
 {
 public:
@@ -58,8 +58,8 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    /// The RL scenario owns the clock (plugin.yaml): one policy action per
-    /// update. The behavior tree scenarios are stepped by the simulation.
+    //! The RL scenario owns the clock (plugin.yaml): one policy action per
+    //! update. The behavior tree scenarios are stepped by the simulation.
     void update(robotik::Host& p_host, robotik::Seconds p_dt) override
     {
         RlLogic* rl = logic<RlLogic>();
@@ -73,7 +73,7 @@ public:
 private:
 
     // -----------------------------------------------------------------------------
-    /// The policy, its switches and the score of the episode.
+    //! The policy, its switches and the score of the episode.
     void draw(robotik::Canvas const& p_canvas)
     {
         RlLogic* rl = logic<RlLogic>();
@@ -145,7 +145,7 @@ private:
         }
     }
 
-    /// Kept to start a new episode from the panel.
+    //! Kept to start a new episode from the panel.
     robotik::Host m_host;
 };
 

@@ -67,8 +67,8 @@ robotik::ResourceId cameraResource(App& p_app, robotik::Camera const& p_camera)
     return robotik::NO_RESOURCE;
 }
 
-/// The picture of camera @p_index: the frame the robot got, else what its
-/// camera last drew; a null texture when there is none yet.
+//! The picture of camera @p_index: the frame the robot got, else what its
+//! camera last drew; a null texture when there is none yet.
 struct Picture
 {
     compages::gpu::Texture const* texture = nullptr;
@@ -77,7 +77,7 @@ struct Picture
 };
 
 // -----------------------------------------------------------------------------
-/// The picture to show for camera @p_index.
+//! The picture to show for camera @p_index.
 static Picture
 pictureOf(App& p_app, robotik::Camera const& p_camera, std::size_t p_index)
 {
@@ -104,12 +104,12 @@ pictureOf(App& p_app, robotik::Camera const& p_camera, std::size_t p_index)
     return picture;
 }
 
-/// Longest time the last boxes stay drawn while the detector finds none.
+//! Longest time the last boxes stay drawn while the detector finds none.
 static constexpr double HOLD_DETECTIONS_S = 0.3;
 
 // -----------------------------------------------------------------------------
-/// The detections of the perception, over the picture of the first camera
-/// drawn at @p_at with the width @p_width; a dark veil on a camera in fault.
+//! The detections of the perception, over the picture of the first camera
+//! drawn at @p_at with the width @p_width; a dark veil on a camera in fault.
 static void
 overlay(App& p_app, robotik::Camera const& p_camera, ImVec2 p_at, ImVec2 p_size)
 {
@@ -163,9 +163,9 @@ overlay(App& p_app, robotik::Camera const& p_camera, ImVec2 p_at, ImVec2 p_size)
 }
 
 // -----------------------------------------------------------------------------
-/// One camera: a title line and its picture, fitted in @p_cell
-/// without changing the aspect ratio. Fitting both sides keeps the panel
-/// free of scrollbars, so the picture does not shake.
+//! One camera: a title line and its picture, fitted in @p_cell
+//! without changing the aspect ratio. Fitting both sides keeps the panel
+//! free of scrollbars, so the picture does not shake.
 static void cameraCell(App& p_app,
                        robotik::Camera& p_camera,
                        std::size_t p_index,

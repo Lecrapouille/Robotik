@@ -15,11 +15,11 @@
 #include <cstring>
 #include <sstream>
 
-/// Longest line accepted from Pollen.
+//! Longest line accepted from Pollen.
 #define MAX_LINE 65536U
 
 // -----------------------------------------------------------------------------
-/// Configures bounded waits on a socket owned by this connection.
+//! Configures bounded waits on a socket owned by this connection.
 static robotik::Result<void> configure(int p_socket)
 {
     timeval const timeout{ 1, 0 };
@@ -202,7 +202,7 @@ PollenLink::exchange(Stream& p_stream, std::string const& p_request, long p_id)
 }
 
 // -----------------------------------------------------------------------------
-/// @return True when the three numbers of a velocity are finite.
+//! @return True when the three numbers of a velocity are finite.
 static bool finite(robotik::PlanarVelocity const& p_command)
 {
     return std::isfinite(p_command.forward.value()) &&
@@ -286,7 +286,7 @@ PollenLink::head(std::array<robotik::Radians, 4> const& p_offsets)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads a finite array with the exact size required by the wire protocol.
+//! Reads a finite array with the exact size required by the wire protocol.
 static robotik::Result<std::vector<double>>
 numbers(robotik::ConfigNode const& p_node, std::size_t p_count)
 {

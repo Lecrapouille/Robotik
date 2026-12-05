@@ -16,8 +16,8 @@
 #include "RobotIK/Common/Math.hpp"
 
 // -----------------------------------------------------------------------------
-/// Limits of the camera rig: from a few centimetres to a few metres for a
-/// robot cell, or what the package asks.
+//! Limits of the camera rig: from a few centimetres to a few metres for a
+//! robot cell, or what the package asks.
 static void tuneViewRig(compages::world::World& p_world,
                         compages::world::Entity p_camera,
                         std::array<float, 2> const& p_distance)

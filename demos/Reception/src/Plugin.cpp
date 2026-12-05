@@ -21,19 +21,19 @@
 #include "RobotIK/Package/Plugin/PluginAPI.hpp"
 
 // ****************************************************************************
-/// The hall of a reception robot. The people are moved by the story of the
-/// scenario, not by this code. The logic gives the robot its skills (look
-/// at a person, say a sentence) and the nodes of its tree (choose whom to
-/// attend to, remember what it did); the tree of the scenario says when.
-/// The logic also publishes what a test of the robot judges.
+//! The hall of a reception robot. The people are moved by the story of the
+//! scenario, not by this code. The logic gives the robot its skills (look
+//! at a person, say a sentence) and the nodes of its tree (choose whom to
+//! attend to, remember what it did); the tree of the scenario says when.
+//! The logic also publishes what a test of the robot judges.
 // ****************************************************************************
 class ReceptionLogic final: public robotik::ScenarioLogic
 {
 public:
 
     // -----------------------------------------------------------------------------
-    /// The skills and the nodes. The sentences come from the parameters of
-    /// the scenario: one skill Say(id) per sentence.
+    //! The skills and the nodes. The sentences come from the parameters of
+    //! the scenario: one skill Say(id) per sentence.
     void setup(robotik::Mission& p_mission, robotik::SceneView* /*p_view*/) override
     {
         robotik::ResourceManager const& resources = p_mission.cell().getResources();
@@ -103,7 +103,7 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    /// A new run: nobody attended to.
+    //! A new run: nobody attended to.
     void reset(robotik::Mission& /*p_mission*/, robotik::Seed /*p_seed*/) override
     {
         m_attention = {};
@@ -117,7 +117,7 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    /// Arrivals recorded by the robot, independently of the story.
+    //! Arrivals recorded by the robot, independently of the story.
     void measure(robotik::Mission const& p_mission,
                  robotik::Metrics& p_metrics) const override
     {
@@ -182,25 +182,25 @@ private:
     reception::Visit m_visit;
     reception::EscortSkill::Settings m_escort_settings;
     reception::EscortSkill* m_guide = nullptr;
-    /// The agenda and arrivals of this run, kept inside the plugin.
+    //! The agenda and arrivals of this run, kept inside the plugin.
     reception::VisitorRegister m_visitors;
-    /// The person the robot attends to.
+    //! The person the robot attends to.
     reception::Attention m_attention;
-    /// The faces it told apart (a stage of the perception of the mission).
+    //! The faces it told apart (a stage of the perception of the mission).
     reception::FaceIdentity* m_faces = nullptr;
-    /// The tracks of the people (a stage of the perception of the mission).
+    //! The tracks of the people (a stage of the perception of the mission).
     robotik::PersonTracker* m_tracker = nullptr;
 };
 
 // ****************************************************************************
-/// The plugin: one scenario logic per scenario of plugin.yaml.
+//! The plugin: one scenario logic per scenario of plugin.yaml.
 // ****************************************************************************
 class ReceptionPlugin final: public robotik::ScenarioPlugin
 {
 public:
 
     // -----------------------------------------------------------------------------
-    /// The id must match plugin.id in plugin.yaml.
+    //! The id must match plugin.id in plugin.yaml.
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.reception" };

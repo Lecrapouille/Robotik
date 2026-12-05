@@ -15,7 +15,7 @@
 namespace robotik
 {
 
-/// Each role, its main extension, then the spelling also accepted (.yml).
+//! Each role, its main extension, then the spelling also accepted (.yml).
 struct Spelling
 {
     FileRole role;
@@ -47,7 +47,7 @@ static constexpr std::array<Spelling, 21> SPELLINGS{ {
 } };
 
 // -----------------------------------------------------------------------------
-/// True when the file name ends with .yaml or .yml.
+//! True when the file name ends with .yaml or .yml.
 static bool yaml(std::string_view p_name)
 {
     return p_name.ends_with(".yaml") || p_name.ends_with(".yml");

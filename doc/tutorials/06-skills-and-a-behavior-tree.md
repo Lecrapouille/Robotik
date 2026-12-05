@@ -47,7 +47,7 @@ class WaveSkill final: public robotik::Skill
 {
 public:
 
-    /// @param p_base The joint to swing, found once when the skill is added.
+    //! @param p_base The joint to swing, found once when the skill is added.
     explicit WaveSkill(robotik::Revolute p_base)
         : m_base(p_base)
     {

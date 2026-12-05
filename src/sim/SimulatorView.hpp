@@ -29,26 +29,26 @@
 #include <vector>
 
 // Offscreen picture shown in an ImGui panel.
-/// The entity casts no shadow (a floor, a ground picture).
+//! The entity casts no shadow (a floor, a ground picture).
 void noShadow(compages::world::Entity p_entity);
 
-/// A grey floor picture with a grid (a line every 10 cm on 3 m),
-/// written once into the temporary directory; its path.
+//! A grey floor picture with a grid (a line every 10 cm on 3 m),
+//! written once into the temporary directory; its path.
 [[nodiscard]] std::filesystem::path floorGrid();
 
-/// A picture the Scene draws into (colour, depth): the 3D view, a preview,
-/// the eye of a robot camera.
+//! A picture the Scene draws into (colour, depth): the 3D view, a preview,
+//! the eye of a robot camera.
 using RenderTarget = compages::renderer::RenderTarget;
 
-/// A picture written from the CPU (the last frame of a robot camera), shown
-/// in an ImGui panel.
+//! A picture written from the CPU (the last frame of a robot camera), shown
+//! in an ImGui panel.
 struct ShownPicture
 {
     compages::gpu::Texture color;
     std::uint32_t width = 0;
     std::uint32_t height = 0;
-    /// The frame and the kind of picture uploaded: a frame already shown is
-    /// not sent again to the GPU at each frame of the interface.
+    //! The frame and the kind of picture uploaded: a frame already shown is
+    //! not sent again to the GPU at each frame of the interface.
     std::uint64_t sequence = ~std::uint64_t{ 0 };
     bool depth = false;
 
@@ -60,8 +60,8 @@ class RenderedCamera final: public robotik::FrameSource
 {
 public:
 
-    /// The camera does not see the helps of the operator (teach axes,
-    /// waypoint markers): they are marked RenderFlags::Helper.
+    //! The camera does not see the helps of the operator (teach axes,
+    //! waypoint markers): they are marked RenderFlags::Helper.
     RenderedCamera(compages::renderer::Scene& p_scene,
                    robotik::Camera const& p_camera,
                    compages::world::Entity p_link);
@@ -128,9 +128,9 @@ public:
              robotik::Length p_height) override;
     void setShown(compages::world::Entity p_entity, bool p_shown) override;
 
-    /// Marks @p_entity as a help for the operator: the 3D view shows
-    /// it, the robot cameras never see it (it would fool perception). Its
-    /// other flags (no shadow) stay.
+    //! Marks @p_entity as a help for the operator: the 3D view shows
+    //! it, the robot cameras never see it (it would fool perception). Its
+    //! other flags (no shadow) stay.
     void overlay(compages::world::Entity p_entity)
     {
         compages::renderer::RenderFlags& flags =
@@ -173,19 +173,19 @@ private:
     double m_sheet_height = 1.0;
     bool m_sheet_ready = false;
 
-    /// The model of an actor and what was measured on its clips.
+    //! The model of an actor and what was measured on its clips.
     struct ActorModel
     {
         compages::world::Entity model;
-        /// Entity of the speech bubble, above the head.
+        //! Entity of the speech bubble, above the head.
         compages::world::Entity bubble;
-        /// Ground speed of each walk or run clip (m/s), measured once.
+        //! Ground speed of each walk or run clip (m/s), measured once.
         std::map<std::string, double, std::less<>> strides;
-        /// Clips the model does not have: asked once, not again.
+        //! Clips the model does not have: asked once, not again.
         std::set<std::string, std::less<>> missing;
         compages::Vector3f scale{ 1.0F, 1.0F, 1.0F };
     };
-    /// @return The model of an actor entity, or null.
+    //! @return The model of an actor entity, or null.
     ActorModel* actorModel(compages::world::Entity p_entity);
     std::map<compages::world::EntityId, ActorModel> m_actors;
     bool m_font = false;

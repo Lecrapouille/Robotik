@@ -16,7 +16,7 @@ using namespace robotik::literals;
 namespace
 {
 
-/// A platform with the same runtime interface as the reception robot.
+//! A platform with the same runtime interface as the reception robot.
 class ReceptionEscort: public ::testing::Test
 {
 protected:
@@ -48,7 +48,7 @@ protected:
     }
 
     // -----------------------------------------------------------------------------
-    /// An exact fresh observation in the current robot base frame.
+    //! An exact fresh observation in the current robot base frame.
     void see(robotik::Length p_distance)
     {
         beliefs.clear();

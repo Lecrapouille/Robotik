@@ -17,12 +17,12 @@
 #include <numbers>
 #include <string>
 
-/// Largest host time simulated in one update (s): a slow frame does not pile
-/// up a lag the simulation never catches up.
+//! Largest host time simulated in one update (s): a slow frame does not pile
+//! up a lag the simulation never catches up.
 #define MAX_LAG_S 0.05
 
 // -----------------------------------------------------------------------------
-/// Prints numbers with a printf format, checked by the compiler.
+//! Prints numbers with a printf format, checked by the compiler.
 [[gnu::format(printf, 1, 2)]] static std::string format(char const* p_format,
                                                         ...)
 {
@@ -35,10 +35,10 @@
 }
 
 // ****************************************************************************
-/// Humanoid walking by a learned policy. The plugin owns the clock
-/// (host.clock: plugin): it steps the simulation at the physics rate of the
-/// training, whatever the host rate, so the policy runs at its own rate.
-/// Its panel changes the walk command while the robot walks.
+//! Humanoid walking by a learned policy. The plugin owns the clock
+//! (host.clock: plugin): it steps the simulation at the physics rate of the
+//! training, whatever the host rate, so the policy runs at its own rate.
+//! Its panel changes the walk command while the robot walks.
 // ****************************************************************************
 class HumanoidWalkPlugin final: public robotik::ScenarioPlugin
 {
@@ -92,7 +92,7 @@ public:
 private:
 
     // -----------------------------------------------------------------------------
-    /// The walk command, and how the robot follows it.
+    //! The walk command, and how the robot follows it.
     void draw(robotik::Canvas const& p_canvas)
     {
         WalkLogic* walk = logic<WalkLogic>();
@@ -140,7 +140,7 @@ private:
         }
     }
 
-    /// Host time not yet simulated (s).
+    //! Host time not yet simulated (s).
     double m_lag = 0.0;
 };
 

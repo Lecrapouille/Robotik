@@ -5,21 +5,23 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file TimelinePanel.cpp
-/// The Timeline panel: what the skills did, on one time axis.
-///
-/// One row per skill, grouped by robot when there are several, then one row
-/// per resource (who held it, when it was in fault). By default the window
-/// of time follows the present and keeps its width, so a phase keeps its
-/// size while the run goes on. The wheel zooms, a drag or Shift+wheel moves
-/// in time, a double-click follows the present again. Hovering a phase shows
-/// its details; the line under the rows reads the phase hovered or clicked,
-/// or what ran at the time under the mouse.
-///
-/// @par Contract
-/// Reads the scheduler trace (SkillScheduler::trace) and the resource
-/// manager; never commands them. The simulation cannot go back in time: the
-/// cursor inspects the past, it does not replay it.
+// ****************************************************************************
+//! @file TimelinePanel.cpp
+//! The Timeline panel: what the skills did, on one time axis.
+//!
+//! One row per skill, grouped by robot when there are several, then one row
+//! per resource (who held it, when it was in fault). By default the window
+//! of time follows the present and keeps its width, so a phase keeps its
+//! size while the run goes on. The wheel zooms, a drag or Shift+wheel moves
+//! in time, a double-click follows the present again. Hovering a phase shows
+//! its details; the line under the rows reads the phase hovered or clicked,
+//! or what ran at the time under the mouse.
+//!
+//! @par Contract
+//! Reads the scheduler trace (SkillScheduler::trace) and the resource
+//! manager; never commands them. The simulation cannot go back in time: the
+//! cursor inspects the past, it does not replay it.
+// ****************************************************************************
 
 #include "SkillView.hpp"
 #include "Ui.hpp"
@@ -36,52 +38,52 @@
 #include <string>
 #include <vector>
 
-/// Narrowest and widest windows of time, in seconds.
+//! Narrowest and widest windows of time, in seconds.
 static constexpr double MIN_WINDOW_S = 0.2;
 static constexpr double MAX_WINDOW_S = 7200.0;
-/// Share of the window kept after the present when following it.
+//! Share of the window kept after the present when following it.
 static constexpr double LEAD = 0.04;
-/// Fewest pixels between two ticks of the ruler.
+//! Fewest pixels between two ticks of the ruler.
 static constexpr float TICK_PX = 70.0F;
 
 // ****************************************************************************
-/// What one row of the Timeline shows.
+//! What one row of the Timeline shows.
 // ****************************************************************************
 enum class RowKind : std::uint8_t
 {
-    TreeFailure, ///< A composite or decorator of the tree that failed.
-    Robot,       ///< Header of the skills of one robot (several robots).
-    Skill,       ///< The phases of one skill.
-    Resources,   ///< Header of the resource rows.
-    Resource,    ///< Who held one resource, and its faults.
+    TreeFailure, //!< A composite or decorator of the tree that failed.
+    Robot,       //!< Header of the skills of one robot (several robots).
+    Skill,       //!< The phases of one skill.
+    Resources,   //!< Header of the resource rows.
+    Resource,    //!< Who held one resource, and its faults.
 };
 
 // ****************************************************************************
-/// One row: its kind, the index of what it shows, the robot it belongs to.
+//! One row: its kind, the index of what it shows, the robot it belongs to.
 // ****************************************************************************
 struct Row
 {
     RowKind kind = RowKind::Skill;
-    /// Tree failure, skill or resource index.
+    //! Tree failure, skill or resource index.
     std::size_t index = 0;
     std::string label;
     std::string robot;
 };
 
 // ****************************************************************************
-/// The window of time drawn and its pixel scale.
+//! The window of time drawn and its pixel scale.
 // ****************************************************************************
 struct TimeAxis
 {
     double t0 = 0.0;
     double t1 = 1.0;
-    /// Left edge and width of the lanes, in screen pixels.
+    //! Left edge and width of the lanes, in screen pixels.
     float x = 0.0F;
     float width = 1.0F;
 };
 
 // -----------------------------------------------------------------------------
-/// Screen x of time @p_t.
+//! Screen x of time @p_t.
 static float xOf(TimeAxis const& p_axis, double p_t)
 {
     return p_axis.x + static_cast<float>((p_t - p_axis.t0) /
@@ -90,7 +92,7 @@ static float xOf(TimeAxis const& p_axis, double p_t)
 }
 
 // -----------------------------------------------------------------------------
-/// Time at screen x @p_x.
+//! Time at screen x @p_x.
 static double timeAt(TimeAxis const& p_axis, float p_x)
 {
     return p_axis.t0 + static_cast<double>((p_x - p_axis.x) / p_axis.width) *
@@ -98,7 +100,7 @@ static double timeAt(TimeAxis const& p_axis, float p_x)
 }
 
 // -----------------------------------------------------------------------------
-/// "12.4 s", with more digits when the window is narrow.
+//! "12.4 s", with more digits when the window is narrow.
 static std::string formatTime(double p_t, double p_step)
 {
     char text[32];
@@ -114,7 +116,7 @@ static std::string formatTime(double p_t, double p_step)
 }
 
 // -----------------------------------------------------------------------------
-/// Robot a skill drives: its description, else the first robot.
+//! Robot a skill drives: its description, else the first robot.
 static std::string const& robotOf(robotik::Mission const& p_mission,
                                   robotik::SkillId p_id)
 {
@@ -128,14 +130,14 @@ static std::string const& robotOf(robotik::Mission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-/// True when @p_folded lists @p_robot.
+//! True when @p_folded lists @p_robot.
 static bool isFolded(TimelineView const& p_view, std::string const& p_robot)
 {
     return std::ranges::find(p_view.folded, p_robot) != p_view.folded.end();
 }
 
 // -----------------------------------------------------------------------------
-/// Folds or unfolds the rows of @p_robot.
+//! Folds or unfolds the rows of @p_robot.
 static void toggleFolded(TimelineView& p_view, std::string const& p_robot)
 {
     auto const at = std::ranges::find(p_view.folded, p_robot);
@@ -150,7 +152,7 @@ static void toggleFolded(TimelineView& p_view, std::string const& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-/// Does skill @p_skill reserve resource @p_resource, and how.
+//! Does skill @p_skill reserve resource @p_resource, and how.
 static robotik::ResourceRequirement const*
 needOf(robotik::SkillScheduler const& p_skills,
        robotik::SkillId p_skill,
@@ -168,7 +170,7 @@ needOf(robotik::SkillScheduler const& p_skills,
 }
 
 // -----------------------------------------------------------------------------
-/// Short text written inside a phase.
+//! Short text written inside a phase.
 static std::string phaseText(robotik::SkillScheduler const& p_skills,
                              robotik::ResourceManager const& p_resources,
                              robotik::SkillRun const& p_run)
@@ -200,7 +202,7 @@ static std::string phaseText(robotik::SkillScheduler const& p_skills,
 }
 
 // -----------------------------------------------------------------------------
-/// Last phase of skill @p_id in @p_trace, or NO_PHASE.
+//! Last phase of skill @p_id in @p_trace, or NO_PHASE.
 static std::size_t lastPhase(std::span<robotik::SkillRun const> p_trace,
                              robotik::SkillId p_id)
 {
@@ -215,8 +217,8 @@ static std::size_t lastPhase(std::span<robotik::SkillRun const> p_trace,
 }
 
 // -----------------------------------------------------------------------------
-/// End of phase @p_index: the present while it goes on (its last update
-/// may be one step older than the clock).
+//! End of phase @p_index: the present while it goes on (its last update
+//! may be one step older than the clock).
 static double phaseEnd(robotik::SkillScheduler const& p_skills,
                        robotik::SkillRun const& p_run,
                        bool p_last,
@@ -229,7 +231,7 @@ static double phaseEnd(robotik::SkillScheduler const& p_skills,
 }
 
 // -----------------------------------------------------------------------------
-/// Index of the last phase of each skill in @p_trace (NO_PHASE: none).
+//! Index of the last phase of each skill in @p_trace (NO_PHASE: none).
 static std::vector<std::size_t>
 lastPhases(std::span<robotik::SkillRun const> p_trace, std::size_t p_skills)
 {
@@ -242,7 +244,7 @@ lastPhases(std::span<robotik::SkillRun const> p_trace, std::size_t p_skills)
 }
 
 // -----------------------------------------------------------------------------
-/// One sentence on phase @p_index: skill, state, reason, times.
+//! One sentence on phase @p_index: skill, state, reason, times.
 static std::string phaseSentence(robotik::Simulation const& p_simulation,
                                  std::size_t p_index)
 {
@@ -285,7 +287,7 @@ static std::string phaseSentence(robotik::Simulation const& p_simulation,
 }
 
 // -----------------------------------------------------------------------------
-/// What ran and what waited at time @p_t.
+//! What ran and what waited at time @p_t.
 static std::string momentSentence(robotik::Simulation const& p_simulation,
                                   double p_t)
 {
@@ -333,7 +335,7 @@ static std::string momentSentence(robotik::Simulation const& p_simulation,
 }
 
 // -----------------------------------------------------------------------------
-/// Window of time shown, from the view and the present.
+//! Window of time shown, from the view and the present.
 static void timeWindow(TimelineView const& p_view,
                        double p_now,
                        double& p_t0,
@@ -360,7 +362,7 @@ static void timeWindow(TimelineView const& p_view,
 }
 
 // -----------------------------------------------------------------------------
-/// Rows to draw, from the skills, the robots and the resources.
+//! Rows to draw, from the skills, the robots and the resources.
 static std::vector<Row> rowsOf(App const& p_app)
 {
     robotik::Mission const& mission = p_app.simulation->mission();
@@ -427,7 +429,7 @@ static std::vector<Row> rowsOf(App const& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// @p_color with its alpha multiplied by @p_alpha.
+//! @p_color with its alpha multiplied by @p_alpha.
 static ImU32 faded(ImVec4 p_color, float p_alpha)
 {
     p_color.w *= p_alpha;
@@ -435,7 +437,7 @@ static ImU32 faded(ImVec4 p_color, float p_alpha)
 }
 
 // -----------------------------------------------------------------------------
-/// Left margin of the name of a row.
+//! Left margin of the name of a row.
 static float indentOf(Row const& p_row, bool p_robot_headers)
 {
     switch (p_row.kind)
@@ -453,7 +455,7 @@ static float indentOf(Row const& p_row, bool p_robot_headers)
 }
 
 // -----------------------------------------------------------------------------
-/// Fill and outline of a phase of state @p_state.
+//! Fill and outline of a phase of state @p_state.
 static void
 phaseColors(robotik::SkillState p_state, ImU32& p_fill, ImU32& p_line)
 {
@@ -464,7 +466,7 @@ phaseColors(robotik::SkillState p_state, ImU32& p_fill, ImU32& p_line)
 }
 
 // -----------------------------------------------------------------------------
-/// A block from @p_x0 to @p_x1 with @p_text inside when it fits.
+//! A block from @p_x0 to @p_x1 with @p_text inside when it fits.
 static void block(ImDrawList* p_draw,
                   float p_x0,
                   float p_x1,
@@ -494,7 +496,7 @@ static void block(ImDrawList* p_draw,
 }
 
 // -----------------------------------------------------------------------------
-/// Text color readable on a filled block.
+//! Text color readable on a filled block.
 static ImU32 inkOn(robotik::SkillState p_state)
 {
     return p_state == robotik::SkillState::Waiting
@@ -503,7 +505,7 @@ static ImU32 inkOn(robotik::SkillState p_state)
 }
 
 // -----------------------------------------------------------------------------
-/// Who holds each resource now, in one line.
+//! Who holds each resource now, in one line.
 static std::string holdersLine(robotik::SkillScheduler const& p_skills,
                                robotik::ResourceManager const& p_resources)
 {
@@ -534,7 +536,7 @@ static std::string holdersLine(robotik::SkillScheduler const& p_skills,
 }
 
 // -----------------------------------------------------------------------------
-/// Buttons above the rows: follow, whole run, active only.
+//! Buttons above the rows: follow, whole run, active only.
 static void toolbar(TimelineView& p_view, double p_now)
 {
     auto toggle = [](char const* p_label, bool p_on)
@@ -585,7 +587,7 @@ static void toolbar(TimelineView& p_view, double p_now)
 }
 
 // -----------------------------------------------------------------------------
-/// Time ruler: ticks, their times, the present and the time under the mouse.
+//! Time ruler: ticks, their times, the present and the time under the mouse.
 static void ruler(TimeAxis const& p_axis,
                   double p_now,
                   double p_hover_t,
@@ -666,10 +668,10 @@ static void ruler(TimeAxis const& p_axis,
 }
 
 // -----------------------------------------------------------------------------
-/// Marks at the bottom of the ruler: plans, steps of the plan, faults, tree
-/// failures, verdicts, in their colors. The mouse on a mark tells what
-/// happened; a click selects the resource it is about. Call it just after
-/// the ruler (its rectangle is the last item).
+//! Marks at the bottom of the ruler: plans, steps of the plan, faults, tree
+//! failures, verdicts, in their colors. The mouse on a mark tells what
+//! happened; a click selects the resource it is about. Call it just after
+//! the ruler (its rectangle is the last item).
 static void marks(App& p_app,
                   TimeAxis const& p_axis,
                   std::vector<RunEvent> const& p_events)

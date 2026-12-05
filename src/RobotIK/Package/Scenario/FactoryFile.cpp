@@ -19,7 +19,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Reads one entry of @c cells:.
+//! Reads one entry of @c cells:.
 static Result<FactoryDesc::Cell> readCell(std::filesystem::path const& p_root,
                                           ConfigNode const& p_node)
 {
@@ -38,7 +38,7 @@ static Result<FactoryDesc::Cell> readCell(std::filesystem::path const& p_root,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads one entry of @c buffers:.
+//! Reads one entry of @c buffers:.
 static Result<FactoryDesc::Buffer> readBuffer(ConfigNode const& p_node)
 {
     FactoryDesc::Buffer buffer;
@@ -56,7 +56,7 @@ static Result<FactoryDesc::Buffer> readBuffer(ConfigNode const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the @c factory: section of @p p_document.
+//! Reads the @c factory: section of @p p_document.
 static Result<void> readFactory(FactoryDesc& p_factory,
                                 ConfigNode const& p_document)
 {
@@ -125,7 +125,7 @@ Result<FactoryDesc> loadFactory(std::filesystem::path const& p_path)
 }
 
 // -----------------------------------------------------------------------------
-/// Index of cell @p p_id, or the number of cells when there is none.
+//! Index of cell @p p_id, or the number of cells when there is none.
 static std::size_t cellIndex(FactoryDesc const& p_factory,
                              std::string_view p_id)
 {
@@ -268,7 +268,7 @@ std::vector<std::size_t> lineOf(FactoryDesc const& p_factory)
 }
 
 // -----------------------------------------------------------------------------
-/// The buffer after cell @p p_cell, or null for the last cell.
+//! The buffer after cell @p p_cell, or null for the last cell.
 static FactoryDesc::Buffer const* outputOf(FactoryDesc const& p_factory,
                                            std::string_view p_cell)
 {
@@ -278,8 +278,8 @@ static FactoryDesc::Buffer const* outputOf(FactoryDesc const& p_factory,
 }
 
 // -----------------------------------------------------------------------------
-/// Parts in the line at once: the pallets, else one per cell and the room
-/// of every buffer.
+//! Parts in the line at once: the pallets, else one per cell and the room
+//! of every buffer.
 static std::size_t palletsOf(FactoryDesc const& p_factory)
 {
     if (p_factory.pallets > 0U)

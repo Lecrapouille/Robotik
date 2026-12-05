@@ -31,7 +31,7 @@
 namespace robotik
 {
 
-/// One robot bound to the backend: its MuJoCo names start with @c prefix.
+//! One robot bound to the backend: its MuJoCo names start with @c prefix.
 struct MujocoBackend::Member
 {
     RobotIo* robot = nullptr;
@@ -42,11 +42,11 @@ struct MujocoBackend::Member
         int dof = -1;
         int actuator = -1;
     };
-    /// Indexed by @ref JointId.
+    //! Indexed by @ref JointId.
     std::vector<Binding> bindings;
-    /// Root body of the robot chain (child of the world body), or -1.
+    //! Root body of the robot chain (child of the world body), or -1.
     int root = -1;
-    /// First qpos / DOF of the free joint, or -1 for a fixed base.
+    //! First qpos / DOF of the free joint, or -1 for a fixed base.
     int free_qpos = -1;
     int free_dof = -1;
 };
@@ -62,7 +62,7 @@ struct MujocoBackend::Impl
         ChainOptions options;
     };
 
-    /// @c child_mount of @c child hangs on @c parent_mount of @c parent.
+    //! @c child_mount of @c child hangs on @c parent_mount of @c parent.
     struct Graft
     {
         std::string parent;
@@ -87,7 +87,7 @@ struct MujocoBackend::Impl
     mjModel* model = nullptr;
     mjData* data = nullptr;
     std::vector<Chain> chains;
-    /// A weld between two bodies, off until @ref MujocoBackend::weld.
+    //! A weld between two bodies, off until @ref MujocoBackend::weld.
     struct Weld
     {
         std::string name;
@@ -97,19 +97,19 @@ struct MujocoBackend::Impl
 
     std::vector<FreeBox> boxes;
     std::vector<Weld> welds;
-    /// Pairs of bodies that never collide.
+    //! Pairs of bodies that never collide.
     std::vector<std::pair<std::string, std::string>> excluded;
     std::vector<Graft> grafts;
-    /// True until @ref MujocoBackend::compile has consumed @c chains.
+    //! True until @ref MujocoBackend::compile has consumed @c chains.
     bool dirty = true;
-    /// Bound robots, the first steps the world (@ref MujocoBackend::join).
-    /// Kept so a later graft rebinds.
+    //! Bound robots, the first steps the world (@ref MujocoBackend::join).
+    //! Kept so a later graft rebinds.
     std::vector<Member> members;
-    /// First chain: its names have no prefix.
+    //! First chain: its names have no prefix.
     std::string host;
-    /// Floor geom, or -1.
+    //! Floor geom, or -1.
     int floor = -1;
-    /// True when cfrc_int is older than the last step.
+    //! True when cfrc_int is older than the last step.
     bool stale_wrenches = true;
 
     // -----------------------------------------------------------------------------
@@ -155,7 +155,7 @@ static SpecPtr parseSpec(std::filesystem::path const& p_path)
 }
 
 // -----------------------------------------------------------------------------
-/// A link name, or a joint name (the link that joint moves).
+//! A link name, or a joint name (the link that joint moves).
 static mjsBody* findMount(mjSpec* p_spec, std::string const& p_name)
 {
     if (mjsBody* const body = mjs_findBody(p_spec, p_name.c_str()))
@@ -182,8 +182,8 @@ static std::vector<mjsBody*> rootBodies(mjSpec* p_spec)
 }
 
 // -----------------------------------------------------------------------------
-/// Hang @p_child on an identity frame of @p_parent. mjs_attach copies a body
-/// onto a frame (the other way round is rejected).
+//! Hang @p_child on an identity frame of @p_parent. mjs_attach copies a body
+//! onto a frame (the other way round is rejected).
 static void hang(mjSpec* p_host,
                  mjsBody* p_parent,
                  mjsBody* p_child,
@@ -278,10 +278,10 @@ withInertia(std::filesystem::path const& p_filename)
 }
 
 // -----------------------------------------------------------------------------
-/// Add a freely moving joint, floor and friction settings to the parsed robot
-/// model. Keep its bodies separate. @p_root identifies the first model root.
-/// Other models also attach to the world, so do not select a root from the
-/// MuJoCo body order.
+//! Add a freely moving joint, floor and friction settings to the parsed robot
+//! model. Keep its bodies separate. @p_root identifies the first model root.
+//! Other models also attach to the world, so do not select a root from the
+//! MuJoCo body order.
 static void
 edit(mjSpec* p_spec, MujocoOptions const& p_options, std::string const& p_root)
 {
@@ -335,7 +335,7 @@ edit(mjSpec* p_spec, MujocoOptions const& p_options, std::string const& p_root)
     }
 }
 
-/// Joint positions kept while a weld is on, so the arm can be restored.
+//! Joint positions kept while a weld is on, so the arm can be restored.
 struct HeldPose
 {
     std::unordered_map<std::string, double> qpos;
@@ -344,7 +344,7 @@ struct HeldPose
 };
 
 // -----------------------------------------------------------------------------
-/// Saves every joint position so a later restore can undo a weld.
+//! Saves every joint position so a later restore can undo a weld.
 static HeldPose holdPose(mjModel* p_model, mjData* p_data)
 {
     HeldPose held;
@@ -376,7 +376,7 @@ static HeldPose holdPose(mjModel* p_model, mjData* p_data)
 }
 
 // -----------------------------------------------------------------------------
-/// Writes a saved joint pose back into the MuJoCo state.
+//! Writes a saved joint pose back into the MuJoCo state.
 static void
 restorePose(mjModel* p_model, mjData* p_data, HeldPose const& p_held)
 {
@@ -406,7 +406,7 @@ restorePose(mjModel* p_model, mjData* p_data, HeldPose const& p_held)
 }
 
 // -----------------------------------------------------------------------------
-/// Read the robot name attribute from its model file.
+//! Read the robot name attribute from its model file.
 static std::string urdfRobotName(std::filesystem::path const& p_urdf)
 {
     pugi::xml_document document;
@@ -1361,8 +1361,8 @@ std::optional<Wrench> MujocoBackend::wrench(std::string const& p_link) const
 }
 
 // ****************************************************************************
-/// One robot of a world shared with others: forwards to the shared
-/// backend, with the MuJoCo names of its chain.
+//! One robot of a world shared with others: forwards to the shared
+//! backend, with the MuJoCo names of its chain.
 // ****************************************************************************
 class MujocoMember final: public RobotBackend, public PhysicsWorld
 {

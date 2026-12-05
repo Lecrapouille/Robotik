@@ -16,22 +16,22 @@
 #include <string>
 
 // ****************************************************************************
-/// The plugin: one scenario logic per scenario of plugin.yaml. The menu item, the
-/// panel and the key binding below are optional.
+//! The plugin: one scenario logic per scenario of plugin.yaml. The menu item, the
+//! panel and the key binding below are optional.
 // ****************************************************************************
 class HelloWorldPlugin final: public robotik::ScenarioPlugin
 {
 public:
 
     // -----------------------------------------------------------------------------
-    /// The id must match plugin.id in plugin.yaml.
+    //! The id must match plugin.id in plugin.yaml.
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.hello_world" };
     }
 
     // -----------------------------------------------------------------------------
-    /// Scenario id (as in plugin.yaml) -> the scenario logic it runs.
+    //! Scenario id (as in plugin.yaml) -> the scenario logic it runs.
     HelloWorldPlugin()
         : ScenarioPlugin({ { "hello", robotik::logic<HelloLogic>() },
                            { "wave", robotik::logic<WaveLogic>() },
@@ -41,8 +41,8 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    /// Before the simulation exists. The base creates and binds the scenario logic;
-    /// then a key binding, a menu item and a panel.
+    //! Before the simulation exists. The base creates and binds the scenario logic;
+    //! then a key binding, a menu item and a panel.
     void setup(robotik::Host& p_host, std::string_view p_scenario) override
     {
         ScenarioPlugin::setup(p_host, p_scenario);
@@ -55,14 +55,14 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    /// After each simulation step.
+    //! After each simulation step.
     void update(robotik::Host& /*p_host*/, robotik::Seconds /*p_dt*/) override
     {
         ++m_updates;
     }
 
     // -----------------------------------------------------------------------------
-    /// Only the events subscribed in setup arrive here.
+    //! Only the events subscribed in setup arrive here.
     void onEvent(robotik::Host& /*p_host*/, RobotIKEvent const& p_event) override
     {
         if (p_event.kind == ROBOTIK_EVENT_KEY_PRESSED)
@@ -78,7 +78,7 @@ public:
 private:
 
     // -----------------------------------------------------------------------------
-    /// Asks the scheduler to run the generic Home skill.
+    //! Asks the scheduler to run the generic Home skill.
     void home()
     {
         ++m_homes;
@@ -89,7 +89,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// Draws the counters of the plugin, and the reach error when it runs.
+    //! Draws the counters of the plugin, and the reach error when it runs.
     void draw(robotik::Canvas const& p_canvas) const
     {
         p_canvas.text("scenario " + scenario());
@@ -102,7 +102,7 @@ private:
         }
     }
 
-    /// Kept to reach the simulation from the menu.
+    //! Kept to reach the simulation from the menu.
     robotik::Host m_host;
     int m_updates = 0;
     int m_keys = 0;

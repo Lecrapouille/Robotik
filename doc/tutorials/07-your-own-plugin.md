@@ -103,7 +103,7 @@ Create `demos/MyRobot/src/Plugin.cpp`. The first class is the scenario logic. It
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/ScenarioLogic.hpp"
 
-/// The arm nods: joint2 goes down and up, three times.
+//! The arm nods: joint2 goes down and up, three times.
 class NodLogic final: public robotik::ScenarioLogic
 {
 public:
@@ -150,7 +150,7 @@ private:
 The second class is the plugin class. It connects the scenario `nod` to `NodLogic`:
 
 ```cpp
-/// The plugin: the scenario "nod" of plugin.yaml runs a NodLogic.
+//! The plugin: the scenario "nod" of plugin.yaml runs a NodLogic.
 class MyRobotPlugin final: public robotik::ScenarioPlugin
 {
 public:

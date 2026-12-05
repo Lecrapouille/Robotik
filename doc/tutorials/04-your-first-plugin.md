@@ -172,13 +172,13 @@ class HelloWorldPlugin final: public robotik::ScenarioPlugin
 {
 public:
 
-    /// The id must match plugin.id in plugin.yaml.
+    //! The id must match plugin.id in plugin.yaml.
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.hello_world" };
     }
 
-    /// Scenario id (as in plugin.yaml) -> the scenario logic it runs.
+    //! Scenario id (as in plugin.yaml) -> the scenario logic it runs.
     HelloWorldPlugin()
         : ScenarioPlugin({ { "hello", robotik::logic<HelloLogic>() },
                            { "wave", robotik::logic<WaveLogic>() },

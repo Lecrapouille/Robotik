@@ -148,14 +148,14 @@ mountTool(CellDesc& p_world, std::string_view p_id, std::string_view p_robot)
 }
 
 // -----------------------------------------------------------------------------
-/// A description error prefixed with the place it was found.
+//! A description error prefixed with the place it was found.
 static Failure fail(std::string const& p_where, std::string const& p_what)
 {
     return failure(p_where + ": " + p_what);
 }
 
 // -----------------------------------------------------------------------------
-/// Rules that hold for one entity alone.
+//! Rules that hold for one entity alone.
 static Result<void> validateEntity(EntityDesc const& p_spec,
                                    std::string const& p_where)
 {
@@ -224,7 +224,7 @@ static Result<void> validateEntity(EntityDesc const& p_spec,
 }
 
 // -----------------------------------------------------------------------------
-/// The attachment of one entity names a parent it can hang from.
+//! The attachment of one entity names a parent it can hang from.
 static Result<void>
 validateAttachment(CellDesc const& p_world,
                    EntityDesc const& p_spec,
@@ -283,8 +283,8 @@ validateAttachment(CellDesc const& p_world,
 }
 
 // -----------------------------------------------------------------------------
-/// The robot that carries the devices of @p_spec: the robot itself, or the
-/// entity a tool hangs from; empty for a tool in storage.
+//! The robot that carries the devices of @p_spec: the robot itself, or the
+//! entity a tool hangs from; empty for a tool in storage.
 static std::string carrierOf(EntityDesc const& p_spec)
 {
     if (p_spec.type == EntityDesc::Type::Tool)
@@ -295,8 +295,8 @@ static std::string carrierOf(EntityDesc const& p_spec)
 }
 
 // ----------------------------------------------------------------------------
-/// The devices fixed to the cell: no joint, no link but the world. Adds
-/// their resource names to @p p_devices.
+//! The devices fixed to the cell: no joint, no link but the world. Adds
+//! their resource names to @p p_devices.
 static Result<void>
 validateCellDevices(CellDesc const& p_world,
                     std::string const& p_where,
@@ -475,8 +475,8 @@ Result<void> validate(CellDesc const& p_world)
 }
 
 // -----------------------------------------------------------------------------
-/// The level of an actuator: set by its full name (@c left.gripper), else
-/// by its short name (@c gripper, one robot has it: checked at load).
+//! The level of an actuator: set by its full name (@c left.gripper), else
+//! by its short name (@c gripper, one robot has it: checked at load).
 static PhysicsFidelity actuatorFidelity(PhysicsSpec const& p_physics,
                                         std::string const& p_carrier,
                                         std::string const& p_name)

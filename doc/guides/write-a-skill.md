@@ -15,7 +15,7 @@ You need to know how a skill works and how a tree runs it ([A skill and a behavi
 ## 🧠 1. Write the skill
 
 ```cpp
-/// Moves the tool 10 cm above an object, at the position the robot believes.
+//! Moves the tool 10 cm above an object, at the position the robot believes.
 class TouchSkill final: public robotik::Skill
 {
 public:

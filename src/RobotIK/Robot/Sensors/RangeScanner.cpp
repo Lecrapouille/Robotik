@@ -19,7 +19,7 @@
 namespace robotik
 {
 
-/// Axis-aligned box in the scanner frame, used by the ray test.
+//! Axis-aligned box in the scanner frame, used by the ray test.
 struct Box
 {
     Vector3 low = Vector3::ZERO;
@@ -27,7 +27,7 @@ struct Box
 };
 
 // -----------------------------------------------------------------------------
-/// Slab test: distance to an axis-aligned box, or infinity.
+//! Slab test: distance to an axis-aligned box, or infinity.
 static double
 hit(Box const& p_box, Vector3 const& p_origin, Vector3 const& p_dir)
 {

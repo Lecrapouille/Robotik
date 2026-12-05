@@ -19,11 +19,11 @@
 #include <span>
 #include <string>
 
-/// Trunk below this stands for a duck that is down (home is about 0.12 m).
+//! Trunk below this stands for a duck that is down (home is about 0.12 m).
 #define FALLEN_HEIGHT_M 0.07
 
 // -----------------------------------------------------------------------------
-/// Prints numbers with a printf format, checked by the compiler.
+//! Prints numbers with a printf format, checked by the compiler.
 [[gnu::format(printf, 1, 2)]] static std::string format(char const* p_format,
                                                         ...)
 {
@@ -35,22 +35,22 @@
     return line;
 }
 
-/// Speeds of the keys (m/s, rad/s), inside max_command of the policy.
+//! Speeds of the keys (m/s, rad/s), inside max_command of the policy.
 #define KEY_FORWARD 0.3
 #define KEY_LATERAL 0.2
 #define KEY_TURN 0.8
-/// Speed of the head under the keys (rad/s) and its limit (rad).
+//! Speed of the head under the keys (rad/s) and its limit (rad).
 #define HEAD_RATE 0.8
 #define HEAD_LIMIT 0.6
-/// How long the panel shows the last sound (s).
+//! How long the panel shows the last sound (s).
 #define SAID_S 1.5
 
 // ****************************************************************************
-/// Microduck walking by a learned policy, in RobotIK (MuJoCo) or in Pollen's
-/// simulator. The plugin owns the clock (host.clock: plugin) and lets the
-/// scenario logic move the run forward (DuckDriver::advance). Its panel
-/// changes the walk and head commands (sliders or keys), starts activities
-/// and shows the commanded and measured speeds.
+//! Microduck walking by a learned policy, in RobotIK (MuJoCo) or in Pollen's
+//! simulator. The plugin owns the clock (host.clock: plugin) and lets the
+//! scenario logic move the run forward (DuckDriver::advance). Its panel
+//! changes the walk and head commands (sliders or keys), starts activities
+//! and shows the commanded and measured speeds.
 // ****************************************************************************
 class MicroDuckPlugin final: public robotik::ScenarioPlugin
 {
@@ -144,7 +144,7 @@ public:
 
 private:
 
-    /// Keys held in the last frame of the panel.
+    //! Keys held in the last frame of the panel.
     struct Keys
     {
         bool forward = false, backward = false;
@@ -153,12 +153,12 @@ private:
         bool head_up = false, head_down = false;
         bool head_left = false, head_right = false;
         bool roll_left = false, roll_right = false;
-        /// A walk key was held: its release stops the duck.
+        //! A walk key was held: its release stops the duck.
         bool walking = false;
     };
 
     // -----------------------------------------------------------------------------
-    /// @return @p p_value moved by @p p_step toward + or -, within the limit.
+    //! @return @p p_value moved by @p p_step toward + or -, within the limit.
     static robotik::Radians
     turnHead(robotik::Radians p_value, bool p_plus, bool p_minus, double p_step)
     {
@@ -168,8 +168,8 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// Applies the keys read by the panel: a walk key held gives its speed,
-    /// its release stops; a head key turns the head at HEAD_RATE.
+    //! Applies the keys read by the panel: a walk key held gives its speed,
+    //! its release stops; a head key turns the head at HEAD_RATE.
     void drive(DuckDriver& p_duck, robotik::Seconds p_dt)
     {
         Keys const& k = m_keys;
@@ -204,7 +204,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// Reads the keys while the panel has the focus (applied in update).
+    //! Reads the keys while the panel has the focus (applied in update).
     void readKeys(robotik::Canvas const& p_canvas)
     {
         m_keys.forward = p_canvas.isKeyDown(ROBOTIK_KEY_UP);
@@ -222,7 +222,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// The other simulator: a button opens its window, apart from RobotIK.
+    //! The other simulator: a button opens its window, apart from RobotIK.
     void drawViewer(robotik::Canvas const& p_canvas, DuckDriver& p_duck)
     {
         if (!p_duck.hasViewer())
@@ -256,7 +256,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// The walk command (sliders and keys).
+    //! The walk command (sliders and keys).
     void drawCommand(robotik::Canvas const& p_canvas, DuckDriver& p_duck)
     {
         // Sliders speak cm/s and deg/s; the command is SI.
@@ -287,7 +287,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// The head command (sliders in degrees).
+    //! The head command (sliders in degrees).
     void drawHead(robotik::Canvas const& p_canvas, DuckDriver& p_duck)
     {
         DuckHead head = p_duck.getHead();
@@ -313,8 +313,8 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// Buttons in a grid of @p p_columns, oldest first.
-    /// @return Index of the clicked button, or -1.
+    //! Buttons in a grid of @p p_columns, oldest first.
+    //! @return Index of the clicked button, or -1.
     template <class T, class Label>
     static int grid(robotik::Canvas const& p_canvas,
                     std::span<T const> p_items,
@@ -337,8 +337,8 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// One button per activity skill, in a grid; Walk takes the body again
-    /// at the end.
+    //! One button per activity skill, in a grid; Walk takes the body again
+    //! at the end.
     void drawActivities(robotik::Canvas const& p_canvas)
     {
         p_canvas.text(m_running.empty() ? std::string("Activities")
@@ -361,7 +361,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// One button per sound of the duck, in rows of three.
+    //! One button per sound of the duck, in rows of three.
     void drawSounds(robotik::Canvas const& p_canvas)
     {
         p_canvas.text("Quack");
@@ -382,7 +382,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// Commanded and measured forward speed, the last ten seconds.
+    //! Commanded and measured forward speed, the last ten seconds.
     static void drawSpeeds(robotik::Canvas const& p_canvas,
                            DuckDriver const& p_duck)
     {
@@ -403,7 +403,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// The panel: source, commands, activities, speeds, state of the duck.
+    //! The panel: source, commands, activities, speeds, state of the duck.
     void draw(robotik::Canvas const& p_canvas)
     {
         DuckDriver* duck = logic<DuckDriver>();
@@ -440,27 +440,27 @@ private:
         }
     }
 
-    /// Radians to degrees, for the sliders.
+    //! Radians to degrees, for the sliders.
     static constexpr double DEG = 180.0 / std::numbers::pi;
 
-    /// Last error written to the log: each new error is logged once.
+    //! Last error written to the log: each new error is logged once.
     std::string m_logged;
-    /// Last error of the start of the other simulator.
+    //! Last error of the start of the other simulator.
     std::string m_viewer_error;
-    /// Keys read by the panel, applied by update.
+    //! Keys read by the panel, applied by update.
     Keys m_keys;
-    /// A walk key was held at the last update.
+    //! A walk key was held at the last update.
     bool m_walking = false;
-    /// Activity asked by the panel, started by update.
+    //! Activity asked by the panel, started by update.
     std::string m_request;
-    /// The panel asked to cancel the running activity.
+    //! The panel asked to cancel the running activity.
     bool m_cancel = false;
-    /// Sound asked by the panel, played by update.
+    //! Sound asked by the panel, played by update.
     DuckDriver::Sound m_sound{};
-    /// Last sound played, shown SAID_S seconds.
+    //! Last sound played, shown SAID_S seconds.
     std::string m_said;
     double m_said_left = 0.0;
-    /// Running activity, read by update for the panel.
+    //! Running activity, read by update for the panel.
     std::string m_running;
 };
 

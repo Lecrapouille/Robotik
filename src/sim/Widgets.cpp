@@ -69,7 +69,7 @@ void emptyState(char const* p_text)
 }
 
 // -----------------------------------------------------------------------------
-/// Draws @p_icon inside the box from @p_min to @p_max.
+//! Draws @p_icon inside the box from @p_min to @p_max.
 static void drawIcon(ImDrawList* p_draw,
                      ImVec2 p_min,
                      ImVec2 p_max,

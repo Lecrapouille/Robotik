@@ -142,7 +142,7 @@ void Factory::tell()
 }
 
 // -----------------------------------------------------------------------------
-/// Counter @p p_name of a cell; zero while it publishes none.
+//! Counter @p p_name of a cell; zero while it publishes none.
 static double counterOf(Metrics const& p_metrics, std::string_view p_name)
 {
     std::optional<double> const value = p_metrics.get(p_name);

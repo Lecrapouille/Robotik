@@ -18,10 +18,10 @@
 namespace dual_arm
 {
 
-/// Belt speed (m/s).
+//! Belt speed (m/s).
 static constexpr double SPEED = 0.40;
-/// The part crosses to its lane this far in front of the feeder, where the
-/// belt has no divider (m).
+//! The part crosses to its lane this far in front of the feeder, where the
+//! belt has no divider (m).
 static constexpr double TRANSFER = 0.11;
 
 // -----------------------------------------------------------------------------

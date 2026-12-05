@@ -27,7 +27,7 @@ void StationLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 }
 
 // -----------------------------------------------------------------------------
-/// A fact the factory wrote in the beliefs; without a factory, no limit.
+//! A fact the factory wrote in the beliefs; without a factory, no limit.
 static double factoryFact(robotik::Beliefs const& p_beliefs,
                           std::string_view p_key)
 {

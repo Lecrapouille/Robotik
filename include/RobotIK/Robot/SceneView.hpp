@@ -5,18 +5,21 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file SceneView.hpp
-/// Adds pictures to a simulation: 3D models, camera images and the floor image.
-///
-/// The simulation works without it (headless): a graphical host implements
-/// these hooks, the library only calls them when a view is given.
-///
-/// @par Contract
-/// - Promises: every call may be skipped: a null @ref robotik::SceneView is a
-///   headless run and the simulation does not change.
-/// - Expects: the simulation calls the view after it changed the world, never
-///   the reverse.
-/// - Errors: a 3D file that cannot be loaded throws @c std::runtime_error.
+// ****************************************************************************
+//! @file SceneView.hpp
+//! Adds pictures to a simulation: 3D models, camera images and the floor image.
+//!
+//! The simulation works without it (headless): a graphical host implements
+//! these hooks, the library only calls them when a view is given.
+//!
+//! @par Contract
+//! - Promises: every call may be skipped: a null @ref robotik::SceneView is a
+//!   headless run and the simulation does not change.
+//! - Expects: the simulation calls the view after it changed the world, never
+//!   the reverse.
+//! - Errors: a 3D file that cannot be loaded throws @c std::runtime_error.
+// ****************************************************************************
+
 #pragma once
 
 #include "Compages/World/Import/UrdfLoader.hpp"
@@ -45,36 +48,36 @@ struct Shape;
 }
 
 // ****************************************************************************
-/// What a renderer adds to the ECS world built by RobotIK.
-///
-/// Why: the library must run headless (tests, CI, RL training), so it never
-/// draws. Without a view, robots and objects are plain entities and the
-/// cameras have no image source. The simulator implements these hooks with
-/// Compages meshes and offscreen rendering; each hook does nothing by
-/// default, so a view implements only what it draws.
-///
-/// Code that gets a @c SceneView* must accept null (headless run).
-///
-/// @code
-/// class MyView final : public robotik::SceneView
-/// {
-/// public:
-///     compages::world::Entity
-///     loadRobot(compages::world::World& p_world,
-///               std::filesystem::path const& p_urdf) override
-///     {
-///         return loadWithMeshes(p_world, p_urdf);
-///     }
-/// };
-///
-/// void MyLogic::setup(robotik::RoboticCell& p_cell,
-///                     robotik::SceneView* p_view)
-/// {
-///     using namespace robotik::literals;
-///     if (p_view != nullptr)
-///         p_view->openCanvas(board, 0.6_m, 0.4_m);
-/// }
-/// @endcode
+//! What a renderer adds to the ECS world built by RobotIK.
+//!
+//! Why: the library must run headless (tests, CI, RL training), so it never
+//! draws. Without a view, robots and objects are plain entities and the
+//! cameras have no image source. The simulator implements these hooks with
+//! Compages meshes and offscreen rendering; each hook does nothing by
+//! default, so a view implements only what it draws.
+//!
+//! Code that gets a @c SceneView* must accept null (headless run).
+//!
+//! @code
+//! class MyView final : public robotik::SceneView
+//! {
+//! public:
+//!     compages::world::Entity
+//!     loadRobot(compages::world::World& p_world,
+//!               std::filesystem::path const& p_urdf) override
+//!     {
+//!         return loadWithMeshes(p_world, p_urdf);
+//!     }
+//! };
+//!
+//! void MyLogic::setup(robotik::RoboticCell& p_cell,
+//!                     robotik::SceneView* p_view)
+//! {
+//!     using namespace robotik::literals;
+//!     if (p_view != nullptr)
+//!         p_view->openCanvas(board, 0.6_m, 0.4_m);
+//! }
+//! @endcode
 // ****************************************************************************
 class SceneView
 {
@@ -83,23 +86,23 @@ public:
     virtual ~SceneView() = default;
 
     // -------------------------------------------------------------------------
-    /// Loads a robot URDF with its meshes.
-    /// @param p_world World receiving the entities.
-    /// @param p_urdf URDF file.
-    /// @return The root entity of the robot.
-    /// @throws std::runtime_error when the file cannot be loaded.
+    //! Loads a robot URDF with its meshes.
+    //! @param p_world World receiving the entities.
+    //! @param p_urdf URDF file.
+    //! @return The root entity of the robot.
+    //! @throws std::runtime_error when the file cannot be loaded.
     // -------------------------------------------------------------------------
     virtual compages::world::Entity
     loadRobot(compages::world::World& p_world,
               std::filesystem::path const& p_urdf) = 0;
 
     // -------------------------------------------------------------------------
-    /// Loads a URDF on its own (a tool, a prop). The caller parents it, for
-    /// example to @c tool_mount. By default, loads the links without meshes.
-    /// @param p_world World receiving the entities.
-    /// @param p_urdf URDF file.
-    /// @return The root entity of the model.
-    /// @throws std::runtime_error when the file cannot be loaded.
+    //! Loads a URDF on its own (a tool, a prop). The caller parents it, for
+    //! example to @c tool_mount. By default, loads the links without meshes.
+    //! @param p_world World receiving the entities.
+    //! @param p_urdf URDF file.
+    //! @return The root entity of the model.
+    //! @throws std::runtime_error when the file cannot be loaded.
     // -------------------------------------------------------------------------
     virtual compages::world::Entity
     loadModel(compages::world::World& p_world,
@@ -114,9 +117,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Adds the meshes of an object of the world file to its entity.
-    /// @param p_entity Entity of the object.
-    /// @param p_object Shape, size and color to draw.
+    //! Adds the meshes of an object of the world file to its entity.
+    //! @param p_entity Entity of the object.
+    //! @param p_object Shape, size and color to draw.
     // -------------------------------------------------------------------------
     virtual void drawObject(compages::world::Entity /*p_entity*/,
                             ecs::Shape const& /*p_object*/)
@@ -125,11 +128,11 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Gives a camera its images: the view renders what the camera sees.
-    /// @param p_camera Camera sensor.
-    /// @param p_link Link entity carrying the camera.
-    /// @return The image source, owned by the view, or null when the view
-    ///   renders nothing.
+    //! Gives a camera its images: the view renders what the camera sees.
+    //! @param p_camera Camera sensor.
+    //! @param p_link Link entity carrying the camera.
+    //! @return The image source, owned by the view, or null when the view
+    //!   renders nothing.
     // -------------------------------------------------------------------------
     virtual FrameSource* makeFrameSource(Camera& /*p_camera*/,
                                          compages::world::Entity /*p_link*/)
@@ -138,12 +141,12 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Paints an image on the ground, centered on the world origin (a track
-    /// to follow, a map).
-    /// @param p_image Image to paint.
-    /// @param p_width Extent along the world X axis.
-    /// @param p_height Extent along the world Y axis; row 0 of the image
-    ///   is the +Y edge.
+    //! Paints an image on the ground, centered on the world origin (a track
+    //! to follow, a map).
+    //! @param p_image Image to paint.
+    //! @param p_width Extent along the world X axis.
+    //! @param p_height Extent along the world Y axis; row 0 of the image
+    //!   is the +Y edge.
     // -------------------------------------------------------------------------
     virtual void paintGround(Image const& /*p_image*/,
                              Length /*p_width*/,
@@ -153,12 +156,12 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Opens a sheet to paint on, on the +X face of an entity. Headless
-    /// views ignore it.
-    /// @param p_parent Entity carrying the sheet.
-    /// @param p_width Y extent of the parent.
-    /// @param p_height Z extent of the parent.
-    /// @return True when the sheet was opened.
+    //! Opens a sheet to paint on, on the +X face of an entity. Headless
+    //! views ignore it.
+    //! @param p_parent Entity carrying the sheet.
+    //! @param p_width Y extent of the parent.
+    //! @param p_height Z extent of the parent.
+    //! @return True when the sheet was opened.
     // -------------------------------------------------------------------------
     virtual bool openCanvas(compages::world::Entity /*p_parent*/,
                             Length /*p_width*/,
@@ -168,12 +171,12 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Puts a dot of ink on the sheet opened by @ref openCanvas.
-    /// @param p_y Distance from the parent origin along its Y axis.
-    /// @param p_z Distance from the parent origin along its Z axis.
-    /// @param p_red Red in [0, 1].
-    /// @param p_green Green in [0, 1].
-    /// @param p_blue Blue in [0, 1].
+    //! Puts a dot of ink on the sheet opened by @ref openCanvas.
+    //! @param p_y Distance from the parent origin along its Y axis.
+    //! @param p_z Distance from the parent origin along its Z axis.
+    //! @param p_red Red in [0, 1].
+    //! @param p_green Green in [0, 1].
+    //! @param p_blue Blue in [0, 1].
     // -------------------------------------------------------------------------
     virtual void ink(Length /*p_y*/,
                      Length /*p_z*/,
@@ -185,15 +188,15 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Draws an actor (a person moved by the story) with a glTF model that
-    /// has clips (Idle, Walk...). The model hangs from @p_entity, which
-    /// faces +X with Z up; glTF files are Y up and face +Z, so the view
-    /// turns the model to match, then by @p_yaw about Z.
-    /// @param p_entity Entity of the actor, moved by the story.
-    /// @param p_model glTF or GLB file.
-    /// @param p_yaw Extra turn of the model about Z.
-    /// @param p_scale Scale of the model (1: the size of the file).
-    /// @throws std::runtime_error when the file cannot be loaded.
+    //! Draws an actor (a person moved by the story) with a glTF model that
+    //! has clips (Idle, Walk...). The model hangs from @p_entity, which
+    //! faces +X with Z up; glTF files are Y up and face +Z, so the view
+    //! turns the model to match, then by @p_yaw about Z.
+    //! @param p_entity Entity of the actor, moved by the story.
+    //! @param p_model glTF or GLB file.
+    //! @param p_yaw Extra turn of the model about Z.
+    //! @param p_scale Scale of the model (1: the size of the file).
+    //! @throws std::runtime_error when the file cannot be loaded.
     // -------------------------------------------------------------------------
     virtual void drawActor(compages::world::Entity /*p_entity*/,
                            std::filesystem::path const& /*p_model*/,
@@ -204,15 +207,15 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Plays a clip on an actor. Called at each step, so it must be cheap
-    /// when nothing changed.
-    /// @param p_entity Entity of the actor.
-    /// @param p_clip Name of the clip in the model file; empty: none.
-    /// @param p_fade Time for the clip before to fade out.
-    /// @param p_loop The clip starts again at its end.
-    /// @param p_ground_speed Speed of the body for a walk or a run: the view
-    ///   plays the clip so the feet do not slide; 0 plays it at its own
-    ///   speed.
+    //! Plays a clip on an actor. Called at each step, so it must be cheap
+    //! when nothing changed.
+    //! @param p_entity Entity of the actor.
+    //! @param p_clip Name of the clip in the model file; empty: none.
+    //! @param p_fade Time for the clip before to fade out.
+    //! @param p_loop The clip starts again at its end.
+    //! @param p_ground_speed Speed of the body for a walk or a run: the view
+    //!   plays the clip so the feet do not slide; 0 plays it at its own
+    //!   speed.
     // -------------------------------------------------------------------------
     virtual void animate(compages::world::Entity /*p_entity*/,
                          std::string const& /*p_clip*/,
@@ -224,11 +227,11 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Shows what an actor or a robot says, above its head, until the next
-    /// call.
-    /// @param p_entity Entity that speaks.
-    /// @param p_text The sentence; empty hides it.
-    /// @param p_height Where to write it above the entity.
+    //! Shows what an actor or a robot says, above its head, until the next
+    //! call.
+    //! @param p_entity Entity that speaks.
+    //! @param p_text The sentence; empty hides it.
+    //! @param p_height Where to write it above the entity.
     // -------------------------------------------------------------------------
     virtual void say(compages::world::Entity /*p_entity*/,
                      std::string const& /*p_text*/,
@@ -238,10 +241,10 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Sets a face expression of an actor (morph targets of the model).
-    /// @param p_entity Entity of the actor.
-    /// @param p_name Expression (smile, angry...).
-    /// @param p_weight Weight in [0, 1]; 0 removes it.
+    //! Sets a face expression of an actor (morph targets of the model).
+    //! @param p_entity Entity of the actor.
+    //! @param p_name Expression (smile, angry...).
+    //! @param p_weight Weight in [0, 1]; 0 removes it.
     // -------------------------------------------------------------------------
     virtual void setExpression(compages::world::Entity /*p_entity*/,
                                std::string const& /*p_name*/,
@@ -251,9 +254,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Shows or hides an actor: it entered or left the world.
-    /// @param p_entity Entity of the actor.
-    /// @param p_shown True to draw it.
+    //! Shows or hides an actor: it entered or left the world.
+    //! @param p_entity Entity of the actor.
+    //! @param p_shown True to draw it.
     // -------------------------------------------------------------------------
     virtual void setShown(compages::world::Entity /*p_entity*/,
                           bool /*p_shown*/)
@@ -262,8 +265,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return True when a ground image was painted: the host then does not
-    ///   draw its own floor.
+    //! @return True when a ground image was painted: the host then does not
+    //!   draw its own floor.
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual bool hasGround() const
     {

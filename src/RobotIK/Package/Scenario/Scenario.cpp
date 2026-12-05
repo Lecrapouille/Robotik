@@ -22,7 +22,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// @p_result, its error prefixed with @p_where.
+//! @p_result, its error prefixed with @p_where.
 template <typename T>
 static Result<T> prefixed(std::string const& p_where, Result<T> p_result)
 {
@@ -34,7 +34,7 @@ static Result<T> prefixed(std::string const& p_where, Result<T> p_result)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the faults a scenario injects on resources.
+//! Reads the faults a scenario injects on resources.
 static Result<void> readFaults(Scenario& p_scenario, ConfigNode const& p_node)
 {
     for (ConfigNode const& fault : p_node.items())
@@ -69,7 +69,7 @@ static Result<void> readFaults(Scenario& p_scenario, ConfigNode const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads planner literals such as (in a b).
+//! Reads planner literals such as (in a b).
 static Result<std::vector<Literal>> readLiterals(ConfigNode const& p_node,
                                                  std::string const& p_key)
 {
@@ -90,7 +90,7 @@ static Result<std::vector<Literal>> readLiterals(ConfigNode const& p_node,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the planner block: domain file, goal and replan limits.
+//! Reads the planner block: domain file, goal and replan limits.
 static Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
                                        ConfigNode const& p_node)
 {
@@ -212,7 +212,7 @@ Result<void> overrideValue(ScenarioSource& p_source,
 }
 
 // -----------------------------------------------------------------------------
-/// Maps the words abstract and rigid onto the fidelity enum.
+//! Maps the words abstract and rigid onto the fidelity enum.
 static Result<PhysicsFidelity> readFidelity(std::string const& p_text,
                                             std::string const& p_where)
 {
@@ -233,8 +233,8 @@ static Result<PhysicsFidelity> readFidelity(std::string const& p_text,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the backend, the fidelity and the per-entity overrides under
-/// physics.
+//! Reads the backend, the fidelity and the per-entity overrides under
+//! physics.
 static Result<void> readPhysics(Scenario& p_scenario, ConfigNode const& p_node)
 {
     if (!p_node.isMap())
@@ -301,10 +301,10 @@ static Result<void> readPhysics(Scenario& p_scenario, ConfigNode const& p_node)
 }
 
 // ----------------------------------------------------------------------------
-/// Reads a perception level name.
-/// @param p_text "sensed", "noisy_truth" or "truth".
-/// @param p_where Field, for the error message.
-/// @return The level, or why the word is not one.
+//! Reads a perception level name.
+//! @param p_text "sensed", "noisy_truth" or "truth".
+//! @param p_where Field, for the error message.
+//! @return The level, or why the word is not one.
 // ----------------------------------------------------------------------------
 static Result<PerceptionFidelity>
 readPerceptionLevel(std::string const& p_text, std::string const& p_where)
@@ -326,10 +326,10 @@ readPerceptionLevel(std::string const& p_text, std::string const& p_where)
 }
 
 // ----------------------------------------------------------------------------
-/// Reads the @c perception: section. The older @c oracle: key still works:
-/// @c always is @c fidelity: truth, @c when_blind is @c blind: truth.
-/// @param p_scenario Scenario to fill.
-/// @param p_node The @c perception: node (may be null).
+//! Reads the @c perception: section. The older @c oracle: key still works:
+//! @c always is @c fidelity: truth, @c when_blind is @c blind: truth.
+//! @param p_scenario Scenario to fill.
+//! @param p_node The @c perception: node (may be null).
 // ----------------------------------------------------------------------------
 static Result<void> readPerception(Scenario& p_scenario,
                                    ConfigNode const& p_node)
@@ -392,7 +392,7 @@ static Result<void> readPerception(Scenario& p_scenario,
 }
 
 // -----------------------------------------------------------------------------
-/// Loads the files of @c story.imports: x.story.yaml files of the package.
+//! Loads the files of @c story.imports: x.story.yaml files of the package.
 static Result<std::vector<StoryImport>>
 storyImports(std::filesystem::path const& p_root, ConfigNode const& p_node)
 {
@@ -418,7 +418,7 @@ storyImports(std::filesystem::path const& p_root, ConfigNode const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the scenario section itself (not its world).
+//! Reads the scenario section itself (not its world).
 static Result<void> readScenarioSection(Scenario& p_scenario,
                                         ConfigNode const& p_node,
                                         std::filesystem::path const& p_root)
@@ -536,7 +536,7 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
 }
 
 // -----------------------------------------------------------------------------
-/// A number as a file writes it: @c 0.1, @c 1200.
+//! A number as a file writes it: @c 0.1, @c 1200.
 static std::string formatNumber(double p_value)
 {
     std::ostringstream text;
@@ -545,7 +545,7 @@ static std::string formatNumber(double p_value)
 }
 
 // -----------------------------------------------------------------------------
-/// True when @p_name can follow @c input. in a file and stand in a condition.
+//! True when @p_name can follow @c input. in a file and stand in a condition.
 static bool isInputName(std::string const& p_name)
 {
     return !p_name.empty() &&
@@ -560,7 +560,7 @@ static bool isInputName(std::string const& p_name)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads two numbers @c [a, b] with a <= b.
+//! Reads two numbers @c [a, b] with a <= b.
 static Result<std::pair<double, double>> readBounds(ConfigNode const& p_node,
                                                     std::string const& p_where)
 {
@@ -579,7 +579,7 @@ static Result<std::pair<double, double>> readBounds(ConfigNode const& p_node,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the declaration of one input.
+//! Reads the declaration of one input.
 static Result<ScenarioInput> readInput(std::string const& p_name,
                                        ConfigNode const& p_node)
 {
@@ -663,7 +663,7 @@ static Result<ScenarioInput> readInput(std::string const& p_name,
 }
 
 // -----------------------------------------------------------------------------
-/// The value of @p_input for @p_text, or why the input cannot take it.
+//! The value of @p_input for @p_text, or why the input cannot take it.
 static Result<InputValue> inputValue(ScenarioInput const& p_input,
                                      std::string const& p_text)
 {
@@ -809,8 +809,8 @@ Result<void> checkConstraints(std::vector<std::string> const& p_constraints,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the inputs and the constraints, chooses the value of each input
-/// (given in @p_given, else its default) and checks the constraints.
+//! Reads the inputs and the constraints, chooses the value of each input
+//! (given in @p_given, else its default) and checks the constraints.
 static Result<void>
 readInputs(Scenario& p_scenario,
            ConfigNode const& p_node,
@@ -828,8 +828,8 @@ readInputs(Scenario& p_scenario,
 }
 
 // -----------------------------------------------------------------------------
-/// Copy of @p_root where each @c ${input.x} is the value of the input @c x.
-/// Other @c ${name} stay: they are the arguments of story behaviors.
+//! Copy of @p_root where each @c ${input.x} is the value of the input @c x.
+//! Other @c ${name} stay: they are the arguments of story behaviors.
 static Result<ConfigNode> withInputs(ConfigNode const& p_root,
                                      InputValues const& p_inputs)
 {

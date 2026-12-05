@@ -19,7 +19,7 @@
 using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
-/// Counts the calls of RobotIo::control.
+//! Counts the calls of RobotIo::control.
 static void countControl(void* p_calls, robotik::Seconds /*p_dt*/)
 {
     ++*static_cast<int*>(p_calls);
@@ -97,7 +97,7 @@ TEST(Pacer, GivesTheSimulatedTimeAHostMayRun)
                      0.0);
 }
 
-/// A clock the test moves by hand, as the wall clock of a real robot.
+//! A clock the test moves by hand, as the wall clock of a real robot.
 class HandClock final: public robotik::Clock
 {
 public:

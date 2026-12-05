@@ -21,20 +21,20 @@
 namespace dual_arm
 {
 
-/// Height of the cup over a part before and after the grasp (m).
+//! Height of the cup over a part before and after the grasp (m).
 static constexpr double HOVER = 0.08;
-/// Keep the cup within 2 cm of the part so it can take hold. Do not lower it
-/// further: the cup could push the part through its tray floor.
+//! Keep the cup within 2 cm of the part so it can take hold. Do not lower it
+//! further: the cup could push the part through its tray floor.
 static constexpr double CONTACT = 0.012;
-/// Height of the cup over the walls of a bin when it drops a part (m).
+//! Height of the cup over the walls of a bin when it drops a part (m).
 static constexpr double OVER_BIN = 0.12;
-/// Height of a part (m): an arm waits over its pick zone at the height it
-/// takes the next part from, HOVER above its top.
+//! Height of a part (m): an arm waits over its pick zone at the height it
+//! takes the next part from, HOVER above its top.
 static constexpr double PART_HEIGHT = 0.04;
 static constexpr int PRIORITY = 100;
 
 // -----------------------------------------------------------------------------
-/// A skill named @p_name on robot @p_robot holding @p_resources.
+//! A skill named @p_name on robot @p_robot holding @p_resources.
 static robotik::SkillSpec
 describe(std::string p_name,
          std::string p_robot,
@@ -174,8 +174,8 @@ void ConveyorLogic::addArmSkills(robotik::Mission& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-/// True when the believed centre of @p_object lies in the footprint
-/// of @p_place (shared beliefs: same frame for both).
+//! True when the believed centre of @p_object lies in the footprint
+//! of @p_place (shared beliefs: same frame for both).
 static bool onFootprint(robotik::WorldObject const& p_object,
                         robotik::WorldObject const& p_place)
 {
@@ -186,7 +186,7 @@ static bool onFootprint(robotik::WorldObject const& p_object,
 }
 
 // -----------------------------------------------------------------------------
-/// An arm of the cell holds @p_part.
+//! An arm of the cell holds @p_part.
 static bool heldByAnyone(robotik::CellContext const& p_context,
                          std::string const& p_part)
 {
@@ -196,8 +196,8 @@ static bool heldByAnyone(robotik::CellContext const& p_context,
 }
 
 // -----------------------------------------------------------------------------
-/// (at part place) on the beliefs: on its footprint, not held. A
-/// part not seen yet is where the world file says (the prior).
+//! (at part place) on the beliefs: on its footprint, not held. A
+//! part not seen yet is where the world file says (the prior).
 static robotik::Truth resting(robotik::CellContext const& p_context,
                               std::string const& p_part,
                               std::string const& p_place)

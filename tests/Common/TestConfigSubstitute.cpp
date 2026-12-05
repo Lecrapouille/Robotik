@@ -13,7 +13,7 @@
 #include <string>
 
 // -----------------------------------------------------------------------------
-/// Replaces the names of @p_values; keeps the others for another reader.
+//! Replaces the names of @p_values; keeps the others for another reader.
 static robotik::Result<robotik::ConfigNode>
 replaced(std::string const& p_yaml,
          std::map<std::string, std::string, std::less<>> const& p_values)
