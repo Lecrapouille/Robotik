@@ -193,3 +193,43 @@ void TendingLogic::measure(robotik::Mission const& /*p_mission*/,
                               : 0.0;
     p_metrics.set("tending.period", period);
 }
+
+// -----------------------------------------------------------------------------
+void JobsLogic::setup(robotik::Mission& p_mission, robotik::SceneView* /*p_view*/)
+{
+    robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
+    robotik::ResourceManager& resources = p_mission.cell().getResources();
+    robotik::SkillScheduler& skills = p_mission.skills();
+    // One skill per part and machine, as M1(J2): the machine is its resource.
+    for (char const* machine : { "m1", "m2" })
+    {
+        (void)resources.add(machine);
+        for (char const* job : { "j1", "j2", "j3" })
+        {
+            std::string const key = std::string(job) + "_" + machine;
+            robotik::Seconds const duration =
+                robotik::require(parameters.quantity(key, 1.0_s));
+            std::string name = std::string("M") + machine[1] + "(J" + job[1] + ")";
+            skills.add<MachineSkill>(
+                { .name = std::move(name), .resources = { resources.require(machine) } },
+                duration);
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void JobsLogic::measure(robotik::Mission const& p_mission,
+                        robotik::Metrics& p_metrics) const
+{
+    // The trace dates a run by its last update: the machine is free one
+    // step later.
+    double makespan = 0.0;
+    for (robotik::SkillRun const& run : p_mission.skills().trace())
+    {
+        if (run.state == robotik::SkillState::Succeeded)
+        {
+            makespan = std::max(makespan, (run.end + p_mission.getCellContext().dt).value());
+        }
+    }
+    p_metrics.set("tending.makespan", makespan);
+}
