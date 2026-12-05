@@ -328,7 +328,7 @@ std::optional<Seconds> cycleTime(FactoryDesc const& p_factory)
 }
 
 // -----------------------------------------------------------------------------
-Result<void> writeFlowshop(FactoryDesc const& p_factory, std::ostream& p_output)
+Result<FlowshopTable> flowshopOf(FactoryDesc const& p_factory)
 {
     std::vector<std::size_t> const line = lineOf(p_factory);
     if (line.empty())
@@ -336,29 +336,44 @@ Result<void> writeFlowshop(FactoryDesc const& p_factory, std::ostream& p_output)
         return failure("factory '" + p_factory.id +
                        "' is not one line: no flowshop");
     }
+    FlowshopTable table;
+    table.pallets = palletsOf(p_factory);
     for (std::size_t const index : line)
     {
-        if (!(p_factory.cells[index].cycle.value() > 0.0))
+        FactoryDesc::Cell const& cell = p_factory.cells[index];
+        if (!(cell.cycle.value() > 0.0))
         {
-            return failure("cell '" + p_factory.cells[index].id +
-                           "' has no cycle: no flowshop");
+            return failure("cell '" + cell.id + "' has no cycle: no flowshop");
+        }
+        table.rows.push_back({ cell.id, false, 1U, cell.cycle });
+        if (FactoryDesc::Buffer const* buffer = outputOf(p_factory, cell.id))
+        {
+            table.rows.push_back(
+                { buffer->id, true, buffer->capacity, buffer->transit });
         }
     }
+    return table;
+}
+
+// -----------------------------------------------------------------------------
+Result<void> writeFlowshop(FactoryDesc const& p_factory, std::ostream& p_output)
+{
+    FlowshopTable table;
+    ROBOTIK_TRY_ASSIGN(table, flowshopOf(p_factory));
     p_output << "# Flowshop of the factory '" << p_factory.id
              << "' (RobotIK " << p_factory.file.filename().string() << ").\n"
              << "# Rows: the machines (cells and buffers, Name*n: n units).\n"
              << "# Column: the pallets that carry the parts.\n"
              << "# Cells: the time each machine works on a part (s).\n"
-             << "machine\\pallet,parts*" << palletsOf(p_factory) << '\n';
-    for (std::size_t const index : line)
+             << "machine\\pallet,parts*" << table.pallets << '\n';
+    for (FlowshopTable::Row const& row : table.rows)
     {
-        FactoryDesc::Cell const& cell = p_factory.cells[index];
-        p_output << cell.id << ',' << cell.cycle.value() << '\n';
-        if (FactoryDesc::Buffer const* buffer = outputOf(p_factory, cell.id))
+        p_output << row.machine;
+        if (row.buffer)
         {
-            p_output << buffer->id << '*' << buffer->capacity << ','
-                     << buffer->transit.value() << '\n';
+            p_output << '*' << row.units;
         }
+        p_output << ',' << row.time.value() << '\n';
     }
     return success();
 }

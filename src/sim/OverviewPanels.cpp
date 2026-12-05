@@ -595,8 +595,10 @@ static void fileTab(App& p_app, FileTab p_tab, char const* p_label)
         }
         else
         {
-            // A tree or a GRAFCET is also a graph: Package details draws it.
-            if (p_tab == FileTab::Tree || p_tab == FileTab::Grafcet)
+            // A tree or a GRAFCET is also a graph, a factory a flowshop
+            // table: Package details draws them.
+            if (p_tab == FileTab::Tree || p_tab == FileTab::Grafcet ||
+                robotik::fileRole(shown.path) == robotik::FileRole::Factory)
             {
                 if (ImGui::SmallButton("Display"))
                 {
@@ -605,8 +607,11 @@ static void fileTab(App& p_app, FileTab p_tab, char const* p_label)
                 }
                 if (ImGui::IsItemHovered())
                 {
-                    ImGui::SetTooltip("Draws this file as a graph in Package "
-                                      "details.");
+                    ImGui::SetTooltip(p_tab == FileTab::Other
+                                          ? "Shows the flowshop table of this "
+                                            "factory in Package details."
+                                          : "Draws this file as a graph in "
+                                            "Package details.");
                 }
             }
             textView(shown.path, shown.text);

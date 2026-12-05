@@ -235,6 +235,9 @@ void timelineView(App& p_app);
 //! chronometer (robotik::measureCell); "Estimate the cycle" runs a copy.
 void flowshopPanel(App& p_app);
 void flowshopView(App& p_app);
+//! A factory file (x.factory.yaml) as its flowshop table: the machines and
+//! the conveyors of the line, the time a part stays on each, the cycle time.
+void factoryView(App& p_app, std::filesystem::path const& p_file);
 //! Red boxes in the 3D view around the robots and machines of the critical
 //! circuit of the last measure. Drawn at the next render only.
 void markCritical(App& p_app);

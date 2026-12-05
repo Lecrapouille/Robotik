@@ -8,6 +8,7 @@
 #include "Ui.hpp"
 
 #include "RobotIK/Package/Plugin/PluginABI.h"
+#include "RobotIK/Package/Scenario/FileRole.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
 
 #include "Compages/World/Controllers/Controls.hpp"
@@ -743,8 +744,14 @@ void viewPanel(App& p_app)
         case FileTab::Experiment:
             experimentView(p_app);
             break;
-        case FileTab::Asset:
         case FileTab::Other:
+            if (std::filesystem::path const file = shownFile(p_app, FileTab::Other);
+                robotik::fileRole(file) == robotik::FileRole::Factory)
+            {
+                factoryView(p_app, file);
+            }
+            break;
+        case FileTab::Asset:
             break;
     }
     ImGui::End();
