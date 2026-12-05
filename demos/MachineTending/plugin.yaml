@@ -14,6 +14,13 @@ plugin:
 library:
   entrypoint: librobotik_machine_tending.so
 
+# The view (Y up) looks from behind the arm: the stock on the left, the two
+# machines in front, the output belt on the right.
+host:
+  view:
+    eye: [-0.35, 1.45, 0.45]
+    target: [0.3, 0.0, 0.0]
+
 resources:
   packs:
     - { id: robotik.robots.generic.arm6, version: "1.0" }

@@ -4,7 +4,11 @@
 
 A cell makes parts. Your manager asks two questions: how many parts per hour, and which machine to buy to make more? A guess is often wrong. The slowest machine is not always the one that limits the cell, and a faster machine in the wrong place gives nothing. In this tutorial, RobotIK measures the cell and tells you what limits it.
 
-You use the `MachineTending` demo. One arm serves two machines: it takes a part from the stock, loads machine M1 (machining, 10 s), moves the part to machine M2 (control, 6 s), then puts it on the output. A [GRAFCET](../reference/glossary.md#-mission) gives the order of the work of the arm. The durations come from the course "Graphes d'événements et algèbre (max,+)":
+You use the `MachineTending` demo. One arm serves two machines: it takes a part from the stock, loads machine M1 (machining, 10 s), moves the part to machine M2 (control, 6 s), then puts it on the output. A [GRAFCET](../reference/glossary.md#-mission) gives the order of the work of the arm.
+
+![The MachineTending cell seen from behind the arm: the stock tray with red parts on the left, M1 (orange) and M2 (blue) in front, each with an open chamber and a body behind it, and the output belt on the right. The arm loads a part in M1 while the door of M2 is closed.](images/machine-tending.png)
+
+The arm carries the parts with a suction cup. Each machine has an open chamber where the arm puts the part. While the machine works, a grey door comes out of its body and closes the chamber. The arm puts each finished part on the green place at the start of the belt. The belt carries it away, and at its end an operator puts it back in the stock, so that the cell never runs out of parts. The durations come from the course "Graphes d'événements et algèbre (max,+)":
 
 | Skill | What the arm or the machine does | Duration |
 |-------|----------------------------------|----------|
@@ -71,10 +75,10 @@ The experiment `what_if` runs `two_parts` four times. Each case changes the dura
 ```
 
 ```text
-[PASS] now                      seed=0      timeout at 200 s  tending.period=15  tending.parts=12
-[PASS] faster_m2                seed=0      timeout at 200 s  tending.period=15  tending.parts=12
-[PASS] faster_m1                seed=0      timeout at 200 s  tending.period=12  tending.parts=15
-[PASS] m1_even_faster           seed=0      timeout at 200 s  tending.period=11  tending.parts=17
+[PASS] now                      seed=0      timeout at 200 s (perception truth)  tending.period=15  tending.parts=12
+[PASS] faster_m2                seed=0      timeout at 200 s (perception truth)  tending.period=15  tending.parts=12
+[PASS] faster_m1                seed=0      timeout at 200 s (perception truth)  tending.period=12  tending.parts=15
+[PASS] m1_even_faster           seed=0      timeout at 200 s (perception truth)  tending.period=11  tending.parts=17
 what_if: 4/4 runs passed
 ```
 
