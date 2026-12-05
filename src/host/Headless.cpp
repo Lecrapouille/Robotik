@@ -38,6 +38,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <cmath>
+#include <cstdio>
 #include <iostream>
 #include <map>
 #include <optional>
@@ -247,6 +249,16 @@ static void printTrace(robotik::Simulation const& p_simulation)
 }
 
 // ----------------------------------------------------------------------------
+//! A duration measured by the chronometer, to the hundredth of a second: the
+//! steps of the simulation leave errors of 1e-12 s.
+static std::string seconds(robotik::Seconds p_duration)
+{
+    char text[32];
+    std::snprintf(text, sizeof(text), "%.2f s", p_duration.value());
+    return text;
+}
+
+// ----------------------------------------------------------------------------
 //! The chronometer: builds the event graph of the finished run, prints its
 //! cycle time and critical circuit, and writes it to @p p_file.
 // ----------------------------------------------------------------------------
@@ -262,8 +274,8 @@ static void chronometer(robotik::Simulation const& p_simulation,
               << " runs\n";
     for (robotik::EventGraph::Operation const& op : graph.operations)
     {
-        std::cout << "  " << op.name << "  " << op.duration << " (+/- "
-                  << op.deviation << ", " << op.runs << " runs)\n";
+        std::cout << "  " << op.name << "  " << seconds(op.duration) << " (+/- "
+                  << seconds(op.deviation) << ", " << op.runs << " runs)\n";
     }
     if (!cycle.blocked.empty())
     {
@@ -276,8 +288,8 @@ static void chronometer(robotik::Simulation const& p_simulation,
     }
     else if (cycle.cycle)
     {
-        std::cout << "  cycle " << *cycle.cycle << " ("
-                  << 3600.0 / cycle.cycle->value() << " per hour)\n";
+        std::cout << "  cycle " << seconds(*cycle.cycle) << " ("
+                  << std::lround(3600.0 / cycle.cycle->value()) << " parts per hour)\n";
         std::cout << "  critical circuit:";
         for (std::size_t const place : cycle.critical)
         {
