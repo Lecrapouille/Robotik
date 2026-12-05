@@ -9,7 +9,7 @@ plugin:
   version: 1.0.0
   api_version: 1
   category: Demo
-  description: One arm, two machines. The order of the work sets the cycle time (23 s or 15 s).
+  description: One arm, two machines. The order of the work sets the cycle time (23 s or 15 s), the order of the parts the makespan (13 s or 12 s).
 
 library:
   entrypoint: librobotik_machine_tending.so
@@ -23,8 +23,10 @@ scenarios:
   entries:
     - { id: one_part, name: One part at a time (S1), file: one_part.scenario.yaml, menu: GRAFCET }
     - { id: two_parts, name: Reload M1 first (S2), file: two_parts.scenario.yaml, menu: GRAFCET }
+    - { id: johnson, name: "Three parts on two machines (flow shop)", file: johnson.scenario.yaml, menu: GRAFCET }
 
 experiments:
   directory: experiments
   entries:
     - { id: what_if, name: Which machine to buy, file: what_if.experiment.yaml }
+    - { id: johnson, name: "Johnson rule", file: johnson.experiment.yaml }

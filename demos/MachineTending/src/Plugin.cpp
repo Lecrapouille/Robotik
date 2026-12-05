@@ -28,7 +28,8 @@ public:
     //! Scenario id (as in plugin.yaml) -> the scenario logic it runs.
     MachineTendingPlugin()
         : ScenarioPlugin({ { "one_part", robotik::logic<TendingLogic>() },
-                           { "two_parts", robotik::logic<TendingLogic>() } })
+                           { "two_parts", robotik::logic<TendingLogic>() },
+                           { "johnson", robotik::logic<JobsLogic>() } })
     {
     }
 };

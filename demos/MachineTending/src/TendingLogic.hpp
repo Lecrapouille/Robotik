@@ -47,3 +47,18 @@ private:
     //! Runs of the scheduler trace already read.
     std::size_t m_read = 0U;
 };
+
+// ****************************************************************************
+//! A flow shop of two machines and three parts (jobs): each part goes
+//! through M1, then M2. The GRAFCET gives the order of the parts; the
+//! metric tending.makespan is the time when the last part leaves M2.
+//! Johnson's rule gives the order with the shortest makespan.
+// ****************************************************************************
+class JobsLogic final: public robotik::ScenarioLogic
+{
+public:
+
+    void setup(robotik::Mission& p_mission, robotik::SceneView* p_view) override;
+    void measure(robotik::Mission const& p_mission,
+                 robotik::Metrics& p_metrics) const override;
+};
