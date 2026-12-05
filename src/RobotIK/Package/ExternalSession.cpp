@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -110,61 +111,117 @@ ExternalSession::ExternalSession(Simulation& p_simulation,
     }
 }
 
+// ----------------------------------------------------------------------------
+/// The id of a request as JSON: a number stays a number, other text is a
+/// string, no id is null.
+static std::string idOf(ConfigNode const& p_request)
+{
+    ConfigNode const& id = p_request.at("id");
+    if (!id.isScalar())
+    {
+        return "null";
+    }
+    std::string const& text = id.scalar();
+    char* end = nullptr;
+    (void)std::strtod(text.c_str(), &end);
+    bool const numeric = !text.empty() && end == text.c_str() + text.size();
+    return numeric ? text : quoted(text);
+}
+
+// ----------------------------------------------------------------------------
+/// A JSON-RPC 2.0 error answer.
+static std::string errorAnswer(std::string const& p_id,
+                               int p_code,
+                               std::string const& p_message)
+{
+    return "{\"jsonrpc\": \"2.0\", \"id\": " + p_id +
+           ", \"error\": {\"code\": " + std::to_string(p_code) +
+           ", \"message\": " + quoted(p_message) + "}}";
+}
+
 // -----------------------------------------------------------------------------
 std::string ExternalSession::handle(std::string const& p_line)
 {
     Result<ConfigNode> const parsed = ConfigNode::parse(p_line);
-    Result<void> played = success();
-    if (!parsed || !parsed.value().isMap())
+    if (!parsed)
     {
-        played = failure("not a JSON object" +
-                         (parsed ? std::string() : ": " + parsed.error()));
+        return errorAnswer("null", PARSE_ERROR, "parse error: " + parsed.error());
+    }
+    ConfigNode const& request = parsed.value();
+    if (!request.isMap() || request.text("jsonrpc") != "2.0" ||
+        request.text("method").empty())
+    {
+        return errorAnswer(
+            "null",
+            INVALID_REQUEST,
+            "invalid request: a JSON object with \"jsonrpc\": \"2.0\" and a "
+            "\"method\"");
+    }
+    // A request without id is a notification: it gets no answer.
+    bool const notification = !request.has("id");
+    std::string const id = idOf(request);
+    std::string const method = request.text("method");
+    if (method != "reset" && method != "step" && method != "conclude" &&
+        method != "quit")
+    {
+        return notification
+                   ? std::string()
+                   : errorAnswer(id,
+                                 METHOD_NOT_FOUND,
+                                 "unknown method '" + method +
+                                     "' (known: reset, step, conclude, quit)");
+    }
+    ConfigNode const& params = request.at("params");
+    Result<void> played = success();
+    if (!params.isNull() && !params.isMap())
+    {
+        played = failure("params must be an object");
     }
     else
     {
         // The cell throws std::invalid_argument for what it refuses (a
-        // speaker the robot does not have): the message is refused, the
+        // speaker the robot does not have): the request is refused, the
         // session goes on.
         try
         {
-            played = play(parsed.value());
+            played = play(method, params);
         }
         catch (std::invalid_argument const& p_error)
         {
             played = failure(p_error.what());
         }
     }
+    if (notification || !m_running)
+    {
+        return std::string();
+    }
     if (!played)
     {
-        return "{\"error\": " + quoted(played.error()) + "}";
+        return errorAnswer(id, INVALID_PARAMS, played.error());
     }
-    return m_running ? answer() : std::string();
+    return "{\"jsonrpc\": \"2.0\", \"id\": " + id + ", \"result\": " +
+           answer() + "}";
 }
 
 // -----------------------------------------------------------------------------
-Result<void> ExternalSession::play(ConfigNode const& p_message)
+Result<void> ExternalSession::play(std::string const& p_method,
+                                   ConfigNode const& p_params)
 {
-    std::string const op = p_message.text("op");
-    if (op == "reset")
+    if (p_method == "reset")
     {
-        return reset(p_message);
+        return reset(p_params);
     }
-    if (op == "step")
+    if (p_method == "step")
     {
-        return step(p_message);
+        return step(p_params);
     }
-    if (op == "conclude")
+    if (p_method == "conclude")
     {
         m_simulation.conclude();
         return success();
     }
-    if (op == "quit")
-    {
-        m_running = false;
-        return success();
-    }
-    return failure("unknown op '" + op +
-                   "' (known: reset, step, conclude, quit)");
+    m_running = false; // quit
+    return success();
 }
 
 // -----------------------------------------------------------------------------
