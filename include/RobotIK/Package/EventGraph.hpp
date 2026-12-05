@@ -48,6 +48,11 @@
 #include <string>
 #include <vector>
 
+namespace tpne
+{
+class Net;
+} // namespace tpne
+
 namespace robotik
 {
 
@@ -160,6 +165,43 @@ struct CycleAnalysis
 //! @param p_graph Graph to analyse.
 // ----------------------------------------------------------------------------
 [[nodiscard]] CycleAnalysis analyseEventGraph(EventGraph const& p_graph);
+
+// ****************************************************************************
+//! What the chronometer measured on a mission: the runs, the graph built
+//! from them and its analysis. robotik-run --flowshop prints it, the
+//! Flowshop view of robotik-sim draws it.
+// ****************************************************************************
+struct CellTiming
+{
+    //! The skills that succeeded, by start (the Gantt chart).
+    std::vector<TimedRun> runs;
+    //! The event graph of these runs.
+    EventGraph graph;
+    //! Cycle time and critical circuit of the graph.
+    CycleAnalysis analysis;
+};
+
+// ----------------------------------------------------------------------------
+//! The chronometer on a mission that ran: @ref timedRuns, then
+//! @ref measureEventGraph with the tokens of the middle of the run, then
+//! @ref analyseEventGraph.
+//! @code
+//! robotik::CellTiming const timing = robotik::measureCell(simulation.mission());
+//! if (timing.analysis.cycle)
+//!     std::cout << 3600.0 / timing.analysis.cycle->value() << " parts per hour\n";
+//! @endcode
+//! @param p_mission A mission that ran several cycles.
+// ----------------------------------------------------------------------------
+[[nodiscard]] CellTiming measureCell(Mission const& p_mission);
+
+// ----------------------------------------------------------------------------
+//! The graph as a timed event graph of TimedPetriNetEditor, to draw it:
+//! transition i is operation i, place j is place j, so that arcs of a
+//! place of CycleAnalysis::critical are found by its index. The
+//! operations are laid out on a circle.
+//! @param p_graph Graph to convert.
+// ----------------------------------------------------------------------------
+[[nodiscard]] tpne::Net toPetriNet(EventGraph const& p_graph);
 
 // ----------------------------------------------------------------------------
 //! Writes the graph as a timed event graph of TimedPetriNetEditor (JSON):

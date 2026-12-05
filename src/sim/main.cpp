@@ -31,6 +31,7 @@ static PanelKind viewNamed(std::string const& p_name)
            : p_name == "graph"     ? PanelKind::Graph
            : p_name == "events"    ? PanelKind::Events
            : p_name == "inspector" ? PanelKind::Inspector
+           : p_name == "flowshop"  ? PanelKind::Flowshop
                                    : PanelKind::Scene;
 }
 

@@ -73,6 +73,7 @@ enum class PanelKind : std::uint8_t
     Planner,
     Beliefs,
     Perception,
+    Flowshop,
     Count
 };
 
@@ -432,6 +433,10 @@ struct UiState
     //! by @c grafcetView; opaque here so that only GrafcetView.cpp sees
     //! TimedPetriNetEditor. Dropped at each scenario load.
     std::shared_ptr<struct GrafcetViews> grafcet_views;
+    //! Flowshop panel: the last measure of the chronometer and the copy of
+    //! the scenario that runs for an estimate; opaque here so that only
+    //! FlowshopView.cpp sees TimedPetriNetEditor. Dropped at each load.
+    std::shared_ptr<struct FlowshopState> flowshop;
     //! Execution graph: the selection it last brought into sight.
     std::string graph_seen;
     //! Scene: a robot camera over its corner, and which one.

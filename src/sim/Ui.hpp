@@ -231,6 +231,13 @@ bt::Node const* subtreeRoot(bt::Node const& p_node);
 void timelinePanel(App& p_app);
 //! Contents of the Timeline panel, without its window.
 void timelineView(App& p_app);
+//! Flowshop: cycle time, critical circuit, event graph, Gantt chart of the
+//! chronometer (robotik::measureCell); "Estimate the cycle" runs a copy.
+void flowshopPanel(App& p_app);
+void flowshopView(App& p_app);
+//! Red boxes in the 3D view around the robots and machines of the critical
+//! circuit of the last measure. Drawn at the next render only.
+void markCritical(App& p_app);
 //! The execution graph (GraphView.cpp): the steps of the plan, what they
 //! wait for and the skills they run; the behavior tree without a planner.
 //! Contents of the Execution graph editor.

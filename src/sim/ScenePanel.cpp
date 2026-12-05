@@ -259,6 +259,7 @@ void sceneView(App& p_app, bool p_compact)
     p_app.view_hovered = ImGui::IsItemHovered() || ImGui::IsItemActive();
     pickInView(p_app, at, size);
     markSelection(p_app);
+    markCritical(p_app);
     if (p_app.view.valid())
     {
         // The device puts the first row at the bottom.

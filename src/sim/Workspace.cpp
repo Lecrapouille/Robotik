@@ -22,7 +22,7 @@
 
 //! Bump it when a default layout or default editors change: the layouts and
 //! the open editors saved in simulator.ini are then rebuilt once.
-static constexpr unsigned LAYOUT_VERSION = 24U;
+static constexpr unsigned LAYOUT_VERSION = 25U;
 
 //! Title, shortcut and hint of one workspace.
 struct WorkspaceInfo
@@ -101,6 +101,7 @@ static std::array<PanelInfo, PANEL_COUNT> const PANELS{ {
     { "Planner", plannerPanel },
     { "World model", beliefsPanel },
     { "Perception", perceptionPanel },
+    { "Flowshop", flowshopPanel },
 } };
 
 // -----------------------------------------------------------------------------
@@ -568,7 +569,7 @@ static void dockRest(ImGuiID p_scene,
         if (kind == PanelKind::Scene || kind == PanelKind::Graph)
             dock(name, p_scene);
         else if (kind == PanelKind::Timeline || kind == PanelKind::Events ||
-                 kind == PanelKind::Plots)
+                 kind == PanelKind::Plots || kind == PanelKind::Flowshop)
             dock(name, p_wide);
         else if (kind == PanelKind::Files || kind == PanelKind::Plugin ||
                  kind == PanelKind::PackageView || kind == PanelKind::Assets)
@@ -1530,14 +1531,19 @@ void drawPanels(App& p_app)
     {
         bool const graph = p_app.simulation &&
                            (p_app.simulation->mission().planner() != nullptr ||
+                            p_app.simulation->mission().grafcet() != nullptr ||
                             (p_app.simulation->mission().tree() != nullptr &&
                              p_app.simulation->mission().tree()->hasRoot()));
-        // Mission follows the scenario: the Planner when it plans (the
-        // Windows menu opens the others).
+        // Mission follows the scenario: the Planner when it plans, the
+        // Flowshop when a GRAFCET repeats the work of a cell (the Windows
+        // menu opens the others).
         if (workspace == Workspace::Mission && p_app.simulation)
         {
             if (p_app.simulation->mission().planner() != nullptr)
                 p_app.ui.panels[static_cast<std::size_t>(PanelKind::Planner)] =
+                    true;
+            if (p_app.simulation->mission().grafcet() != nullptr)
+                p_app.ui.panels[static_cast<std::size_t>(PanelKind::Flowshop)] =
                     true;
         }
         p_app.ui.front_tabs.clear();
