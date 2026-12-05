@@ -75,7 +75,8 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Embedding**: a list of numbers a network gives for a face; two faces of the same person give near lists. See [Perceiving people](../concepts/08-perceiving-people.md#-who-it-is-the-face).
 - **Hysteresis**: a margin that stops a decision from changing back and forth near a threshold (the robot looks at another person only when that person is clearly more important).
 - **Belief error**: the gap between a belief and the truth, measured by the conditions `believed`, `belief_error` and `base_error`. See [Check what the robot believes](scenario-file.md#-check-what-the-robot-believes).
-- **Controller**: what decides in a mission: a behavior tree, a PDDL planner, or the scenario logic.
+- **Controller**: what decides in a mission: a behavior tree, a PDDL planner, a GRAFCET, or the scenario logic.
+- **GRAFCET** (IEC 60848): the chart of automation engineers. Steps do actions; a transition between steps fires when its condition, the *receptivity*, is true. A **GEMMA** is a GRAFCET of several graphs (safety, control, production) for the start and stop modes of a machine. See [GRAFCET](scenario-file.md#-grafcet).
 - **Description (`Desc`) and specification (`Spec`)**: two kinds of plain data. A *description* says what exists and is built once (`EntityDesc`, `CellDesc`). A *specification* says what is asked: a goal, a behaviour, a level of simulation (`MissionSpec`, `PlannerSpec`, `SkillSpec`).
 - **Detector**: an algorithm that finds objects in an image (color blobs, AprilTags, a neural network).
 - **ECS (entity, component, system)**: a way to store data. An *entity* is an id, a *component* is plain data put on it, a *system* is a loop over the entities that have some components. Fast, because data of one kind sits side by side. Compages stores the world this way.

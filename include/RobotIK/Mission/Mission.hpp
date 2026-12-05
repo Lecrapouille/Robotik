@@ -32,6 +32,7 @@
 
 #include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
 #include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Grafcet/GrafcetController.hpp"
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
@@ -351,6 +352,19 @@ public:
         return m_executor.get();
     }
 
+    //! @return The GRAFCET controller, or null when the scenario has none
+    //!   (operator buttons: @ref GrafcetController::pulse).
+    [[nodiscard]] GrafcetController* grafcet()
+    {
+        return m_grafcet.get();
+    }
+
+    //! @return The GRAFCET controller, read only (reports, panels).
+    [[nodiscard]] GrafcetController const* grafcet() const
+    {
+        return m_grafcet.get();
+    }
+
     // -------------------------------------------------------------------------
     //! @return Behavior tree, or null if the controller has none. With a
     //!   planner: the tree of the current plan. Include
@@ -608,6 +622,8 @@ private:
     PlanningDomain m_planning;
     //! After the factory and the scheduler it uses.
     std::unique_ptr<PlanExecutor> m_executor;
+    //! GRAFCET of the scenario, or null. After the scheduler it uses.
+    std::unique_ptr<GrafcetController> m_grafcet;
     //! Keywords the scenario logic added to the story; before the story,
     //! which keeps pointers on them.
     std::vector<CustomStoryAction> m_story_actions;

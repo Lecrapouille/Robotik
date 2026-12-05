@@ -821,6 +821,10 @@ void graphView(App& p_app, bool p_preview)
         emptyState("No scenario loaded.");
         return;
     }
+    if (grafcetView(p_app))
+    {
+        return;
+    }
     robotik::Mission& mission = p_app.simulation->mission();
     robotik::PlanExecutor const* executor = mission.planner();
     bt::Tree const* tree = mission.tree();

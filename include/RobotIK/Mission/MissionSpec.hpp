@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "RobotIK/Autonomy/Grafcet/GrafcetSpec.hpp"
 #include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
 #include "RobotIK/Cell/CellDesc.hpp"
 #include "RobotIK/Common/Condition.hpp"
@@ -86,8 +87,9 @@ using InputValues = std::map<std::string, InputValue, std::less<>>;
 [[nodiscard]] ConditionQuery inputQuery(InputValues const& p_inputs);
 
 // ****************************************************************************
-//! The strategy driving the robot: a behavior tree, a planner goal, or
-//! neither (the scenario logic drives it).
+//! The strategy driving the robot: a behavior tree, a planner goal, a
+//! GRAFCET (see @ref GrafcetSpec), or none (the scenario logic drives it).
+//! One of them at most.
 //!
 //! @code
 //! controller:
@@ -116,6 +118,8 @@ struct ControllerSpec
     std::filesystem::path behavior_tree;
     //! Planner goal, or nothing.
     std::optional<PlannerSpec> planner;
+    //! GRAFCET of an industrial cell, or nothing.
+    std::optional<GrafcetSpec> grafcet;
 };
 
 // ****************************************************************************

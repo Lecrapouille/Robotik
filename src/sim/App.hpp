@@ -428,6 +428,10 @@ struct UiState
     //! instead of boxes and arrows.
     bool graph_tree = false;
     bool graph_list = true;
+    //! Viewers of the graphs of a GRAFCET controller (pan and zoom), made
+    //! by @c grafcetView; opaque here so that only GrafcetView.cpp sees
+    //! TimedPetriNetEditor. Dropped at each scenario load.
+    std::shared_ptr<struct GrafcetViews> grafcet_views;
     //! Execution graph: the selection it last brought into sight.
     std::string graph_seen;
     //! Scene: a robot camera over its corner, and which one.

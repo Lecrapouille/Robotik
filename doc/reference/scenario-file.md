@@ -37,7 +37,7 @@ scenario:
 |-----|------|
 | `world` | The world file, relative to the package root (see below) |
 | `seed` | Master seed. The layout, the sensor noise and the random faults come from it |
-| `controller` | The default strategy: a `behavior_tree`, or a goal for the PDDL `planner` ([The PDDL planner: reference](pddl-planner.md)). Without it, the plugin scenario logic drives the robot |
+| `controller` | The default strategy: a `behavior_tree`, a goal for the PDDL `planner` ([The PDDL planner: reference](pddl-planner.md)), or a `grafcet` ([GRAFCET](#-grafcet)). One of them at most. Without it, the plugin scenario logic drives the robot |
 | `trajectories` | Named paths, one file each ([Trajectories](#-trajectories)) |
 | `perception` | Where the beliefs come from: `fidelity`, `blind`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)) |
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
@@ -66,6 +66,40 @@ scenario:
 ```
 
 A name may not leave the package. `..` and symbolic links are allowed, but the real file (its canonical path) must be inside the package folder; an absolute path is refused. Otherwise the load fails with the reason. So a package is a closed folder: you can copy or install it as a whole. A model of an asset pack is named by its id (`robotik.tools.vacuum`), not by a path.
+
+## 🏭 GRAFCET
+
+A [GRAFCET](glossary.md#-mission) can drive the skills in place of a behavior tree. Automation engineers write the sequence of an industrial cell in this form. Draw it with [TimedPetriNetEditor](https://github.com/Lecrapouille/TimedPetriNetEditor) and save it as `x.grafcet.json`, with the type GRAFCET. `demos/PickAndPlace/scenarios/pick_and_place_grafcet.scenario.yaml` uses it:
+
+```yaml
+  controller:
+    grafcet:
+      file: scenarios/pick_and_place.grafcet.json
+      success: X11              # the End step
+```
+
+| Key | Role |
+|-----|------|
+| `file` | The `.grafcet.json` file, from the package root (required). Another type of net is a load error |
+| `success` | A receptivity that ends the run with a success, as `X11` (step 11 is active) |
+| `failure` | A receptivity that ends the run with a failure, as `Safety:X2` |
+| `inputs` | Operator inputs at the start, over the values of the file: `{ Dcy: 1 }` |
+| `events` | Operator inputs changed during a run without a person: `{ at: 2.0, input: AU, value: 1 }`, or `{ at: 5.0, input: Rearm, pulse: true }` for a push button (1 during one cycle) |
+
+Without `success` and `failure`, the GRAFCET runs until `timeout`, and the assertions give the verdict.
+
+An action of a step names a skill. The skill is requested when the action starts, and cancelled when the action stops before the end of the run. A receptivity reads the beliefs only:
+
+| In a receptivity | True when |
+|------------------|-----------|
+| `done(S)` | the run of skill `S` that this GRAFCET requested succeeded, and the action is still on |
+| `failed(S)` | this run failed or was cancelled, and the action is still on |
+| `running(S)` | skill `S` waits, runs or stops |
+| `holding(red_cube)` | the observer `holding` of the planning domain says true ([observers](pddl-planner.md)) |
+| `500ms/X2` | step 2 has been active for 500 ms |
+| any other name | an operator input (a button of the simulator, or `inputs` and `events`) |
+
+An unknown skill in `done`, `failed` or `running`, or an action that is not a skill, is a load error. The metric `grafcet.firings` counts the transitions fired.
 
 ## 🎛 Inputs
 
@@ -221,7 +255,7 @@ Conditions have no arithmetic: write the hour in seconds, `(> time_of_day 36900)
 
 A run ends when:
 
-1. the controller (behavior tree or scenario logic) **succeeds** or **fails**;
+1. the controller (behavior tree, planner, GRAFCET or scenario logic) **succeeds** or **fails**;
 2. `stop_when` becomes true;
 3. `timeout` is reached;
 4. an assertion declared with `stop: true` fails.
@@ -343,6 +377,7 @@ A value is a number, a metric, or a query on the world:
 | `time` | Simulated time (s) |
 | `time_of_day` | The hour of the clock, as the seconds since midnight: 36000 at 10:00 ([Time of day](#-time-of-day)) |
 | `controller.success` | 1 if the controller succeeded |
+| `grafcet.firings` | Transitions fired by a GRAFCET controller ([GRAFCET](#-grafcet)) |
 | `(input x)`, `(input x value)` | The value of an input of the scenario ([Inputs](#-inputs)) |
 | plugin metrics | Any name published by the plugin: `hello.ticks`, `laps`, `cross_track.max`… |
 | `(pose_error e)` | How far `e` moved since the start of the episode (m) |
