@@ -168,7 +168,10 @@ std::span<Waypoint const> getWaypoints() const;
 - Every tutorial step and every quoted output is run for real
   (`./build/linux-gcc-debug/bin/robotik-run ... --trace`) and pasted, not
   invented. Experiment on the `build/linux-gcc-debug/lib/robotik/plugins/...`
-  copy; `make <target>` restores it.
+  copy, never on the sources. `make <target>` does not restore an edited
+  copy: it copies the sources again only when they are newer than the last
+  copy. Restore it with `cp` from the source (a tutorial step tells the reader
+  the same), or `touch` the source then `make <target>`.
 - Code excerpts come from real files (prefer HelloWorld and
   tests/Examples/TestLayerExamples.cpp); keep them in sync when the code
   changes. Never invent a call: check the header.
