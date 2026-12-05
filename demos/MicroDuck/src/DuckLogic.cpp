@@ -18,14 +18,14 @@
 #include <cmath>
 #include <limits>
 
-/// IMU of the policy: on the trunk, at the origin of trunk_base.
+//! IMU of the policy: on the trunk, at the origin of trunk_base.
 #define IMU_NAME "imu"
-/// Link whose ground truth pose feeds the metrics.
+//! Link whose ground truth pose feeds the metrics.
 #define TRUNK "trunk_base"
-/// Skill priority, as the other plugins.
+//! Skill priority, as the other plugins.
 #define SKILL_PRIORITY 100
-/// Largest host time simulated in one update (s): a slow frame does not pile
-/// up a lag the simulation never catches up.
+//! Largest host time simulated in one update (s): a slow frame does not pile
+//! up a lag the simulation never catches up.
 #define MAX_LAG_S 0.05
 // ----------------------------------------------------------------------------
 void DuckLogic::setup(robotik::Mission& p_mission,

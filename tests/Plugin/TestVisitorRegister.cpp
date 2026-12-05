@@ -16,7 +16,7 @@ using reception::VisitorRegister;
 using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
-/// A declared name, independent of any actor id or visual track name.
+//! A declared name, independent of any actor id or visual track name.
 static robotik::ConfigNode agenda()
 {
     return robotik::require(robotik::ConfigNode::parse(R"(
@@ -25,10 +25,10 @@ appointments:
 )"));
 }
 
-/// The hour of the meeting.
+//! The hour of the meeting.
 static robotik::Seconds const TEN{ 36000.0 };
 
-/// What Alice tells the robot.
+//! What Alice tells the robot.
 static VisitorRegister::Request const ALICE{ "Alice Dupont",
                                              "Ms Martin",
                                              "10:00" };

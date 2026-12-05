@@ -5,29 +5,32 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file RobotIo.hpp
-/// Gives a motor driver the joint commands and the storage for its
-/// measurements.
-///
-/// A backend (MuJoCo, a kinematic model, a driver of real motors) sits
-/// between the commands of the robot and the motors. It does not need the
-/// whole robot: only the joint names, their commands, and where to write the
-/// measured positions and the base. This view is that much, so a backend
-/// does not depend on the Robot layer, and a driver for real hardware has a
-/// small surface to work against.
-///
-/// This object refers directly to the joint arrays. Physics calculations read
-/// and write these arrays at each small step. An access uses an array index
-/// without a virtual function call.
-///
-/// @par Contract
-/// - Promises: the runtime of the robot makes it on its arrays; the joints
-///   keep their @ref robotik::JointId for the life of the robot.
-/// - Expects: the backend reads the commands, then writes the measures; it
-///   never keeps the reference after @ref robotik::RobotBackend::step.
-/// - Errors: @ref robotik::RobotIo::requireRevolute and
-///   @ref robotik::RobotIo::requirePrismatic throw @c std::invalid_argument
-///   for a name written in the code that the robot does not have.
+// ****************************************************************************
+//! @file RobotIo.hpp
+//! Gives a motor driver the joint commands and the storage for its
+//! measurements.
+//!
+//! A backend (MuJoCo, a kinematic model, a driver of real motors) sits
+//! between the commands of the robot and the motors. It does not need the
+//! whole robot: only the joint names, their commands, and where to write the
+//! measured positions and the base. This view is that much, so a backend
+//! does not depend on the Robot layer, and a driver for real hardware has a
+//! small surface to work against.
+//!
+//! This object refers directly to the joint arrays. Physics calculations read
+//! and write these arrays at each small step. An access uses an array index
+//! without a virtual function call.
+//!
+//! @par Contract
+//! - Promises: the runtime of the robot makes it on its arrays; the joints
+//!   keep their @ref robotik::JointId for the life of the robot.
+//! - Expects: the backend reads the commands, then writes the measures; it
+//!   never keeps the reference after @ref robotik::RobotBackend::step.
+//! - Errors: @ref robotik::RobotIo::requireRevolute and
+//!   @ref robotik::RobotIo::requirePrismatic throw @c std::invalid_argument
+//!   for a name written in the code that the robot does not have.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
@@ -43,67 +46,67 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// The joints and the base of one robot, as a backend reads and writes them.
-///
-/// Why: the hardware abstraction layer must not depend on the robot class,
-/// and a physics engine touches every joint at every sub-step. So this is a
-/// view on the arrays the robot already has (one array per quantity,
-/// indexed by @ref JointId), with plain inline accessors.
-///
-/// Before a step, read the joint commands with @ref getMode and @ref getTarget.
-/// @ref control can convert them to motor forces or torques, read with @ref
-/// getEffort. After the step, write measurements with @ref measureJoint and
-/// @ref measureBase. Values indexed by @ref JointId use radians or metres
-/// according to the joint kind. Typed handles include the unit in their type.
-///
-/// Guarantees: the runtime makes the view when the backend is connected and
-/// keeps its arrays in place; after each backend call it takes the measured
-/// base (the localization of the robot then decides what the skills read).
-///
-/// Limits: no sensor here yet (cameras, IMU, force sensors read the
-/// simulator through @ref PhysicsWorld); a driver of real sensors is future
-/// work (ROADMAP.md, task 23.9).
-///
-/// @code
-/// void WheelBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
-/// {
-///     robotik::Radians const angle(p_robot.getPosition(m_wheel.id) +
-///                                  p_robot.getTarget(m_wheel.id) * p_dt.value());
-///     p_robot.measureJoint(m_wheel, angle,
-///                          robotik::AngularVelocity(p_robot.getTarget(m_wheel.id)));
-/// }
-/// @endcode
+//! The joints and the base of one robot, as a backend reads and writes them.
+//!
+//! Why: the hardware abstraction layer must not depend on the robot class,
+//! and a physics engine touches every joint at every sub-step. So this is a
+//! view on the arrays the robot already has (one array per quantity,
+//! indexed by @ref JointId), with plain inline accessors.
+//!
+//! Before a step, read the joint commands with @ref getMode and @ref getTarget.
+//! @ref control can convert them to motor forces or torques, read with @ref
+//! getEffort. After the step, write measurements with @ref measureJoint and
+//! @ref measureBase. Values indexed by @ref JointId use radians or metres
+//! according to the joint kind. Typed handles include the unit in their type.
+//!
+//! Guarantees: the runtime makes the view when the backend is connected and
+//! keeps its arrays in place; after each backend call it takes the measured
+//! base (the localization of the robot then decides what the skills read).
+//!
+//! Limits: no sensor here yet (cameras, IMU, force sensors read the
+//! simulator through @ref PhysicsWorld); a driver of real sensors is future
+//! work (ROADMAP.md, task 23.9).
+//!
+//! @code
+//! void WheelBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
+//! {
+//!     robotik::Radians const angle(p_robot.getPosition(m_wheel.id) +
+//!                                  p_robot.getTarget(m_wheel.id) * p_dt.value());
+//!     p_robot.measureJoint(m_wheel, angle,
+//!                          robotik::AngularVelocity(p_robot.getTarget(m_wheel.id)));
+//! }
+//! @endcode
 // ****************************************************************************
 class RobotIo final
 {
 public:
 
     // ************************************************************************
-    /// The arrays of the joints the view reads and writes, one entry per
-    /// joint, all of the same size.
-    /// @todo Replace double by SI units (rad, m, rad/s, m/s).
+    //! The arrays of the joints the view reads and writes, one entry per
+    //! joint, all of the same size.
+    //! @todo Replace double by SI units (rad, m, rad/s, m/s).
     // ************************************************************************
     struct Joints
     {
-        std::span<std::string const> names; ///< Names in the URDF.
-        std::span<JointType const> types;   ///< Kind of each joint.
-        std::span<JointMode const> modes;   ///< How each command is read.
-        std::span<double const> targets;    ///< Targets (position or speed).
-        std::span<double const> efforts;    ///< Efforts of the last control.
-        std::span<double> positions;        ///< Measured positions.
-        std::span<double> velocities;       ///< Measured speeds.
+        std::span<std::string const> names; //!< Names in the URDF.
+        std::span<JointType const> types;   //!< Kind of each joint.
+        std::span<JointMode const> modes;   //!< How each command is read.
+        std::span<double const> targets;    //!< Targets (position or speed).
+        std::span<double const> efforts;    //!< Efforts of the last control.
+        std::span<double> positions;        //!< Measured positions.
+        std::span<double> velocities;       //!< Measured speeds.
     };
 
-    /// The joint loops of the robot: efforts from the targets and the last
-    /// measures, for a loop period.
+    //! The joint loops of the robot: efforts from the targets and the last
+    //! measures, for a loop period.
     using Control = void (*)(void* p_owner, Seconds p_dt);
 
     // -------------------------------------------------------------------------
-    /// @param p_joints The arrays of the joints; they must outlive the view.
-    /// @param p_base The true base, read at a reset and written by
-    ///   @ref measureBase.
-    /// @param p_control Runs the joint loops; called with @p p_owner.
-    /// @param p_owner What @p p_control works on (the robot).
+    //! @param p_joints The arrays of the joints; they must outlive the view.
+    //! @param p_base The true base, read at a reset and written by
+    //!   @ref measureBase.
+    //! @param p_control Runs the joint loops; called with @p p_owner.
+    //! @param p_owner What @p p_control works on (the robot).
     // -------------------------------------------------------------------------
     RobotIo(Joints p_joints,
             BaseState& p_base,
@@ -117,10 +120,10 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Runs the joint loops of the robot for @p p_dt: turns the targets and
-    /// the last measures into efforts (PD in position mode, P in velocity
-    /// mode). A physics engine calls it at each of its sub-steps.
-    /// @param p_dt Time covered by this loop period.
+    //! Runs the joint loops of the robot for @p p_dt: turns the targets and
+    //! the last measures into efforts (PD in position mode, P in velocity
+    //! mode). A physics engine calls it at each of its sub-steps.
+    //! @param p_dt Time covered by this loop period.
     // -------------------------------------------------------------------------
     void control(Seconds p_dt)
     {
@@ -128,10 +131,10 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Writes the measured position and speed of a revolute joint.
-    /// @param p_joint Joint that turns.
-    /// @param p_position Measured angle.
-    /// @param p_velocity Measured turn rate.
+    //! Writes the measured position and speed of a revolute joint.
+    //! @param p_joint Joint that turns.
+    //! @param p_position Measured angle.
+    //! @param p_velocity Measured turn rate.
     // -------------------------------------------------------------------------
     void measureJoint(Revolute p_joint,
                       Radians p_position,
@@ -142,10 +145,10 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Writes the measured position and speed of a prismatic joint.
-    /// @param p_joint Joint that slides.
-    /// @param p_position Measured length.
-    /// @param p_velocity Measured speed.
+    //! Writes the measured position and speed of a prismatic joint.
+    //! @param p_joint Joint that slides.
+    //! @param p_position Measured length.
+    //! @param p_velocity Measured speed.
     // -------------------------------------------------------------------------
     void measureJoint(Prismatic p_joint,
                       Length p_position,
@@ -156,8 +159,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Writes where the base really is (a floating base, a mobile robot).
-    /// @param p_base Pose and velocity in the world.
+    //! Writes where the base really is (a floating base, a mobile robot).
+    //! @param p_base Pose and velocity in the world.
     // -------------------------------------------------------------------------
     void measureBase(BaseState const& p_base)
     {
@@ -166,11 +169,11 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Finds a joint that turns, by a name written in the code.
-    /// @param p_name Joint name in the URDF.
-    /// @return Its typed handle.
-    /// @throws std::invalid_argument when there is no such joint, or it
-    ///   slides.
+    //! Finds a joint that turns, by a name written in the code.
+    //! @param p_name Joint name in the URDF.
+    //! @return Its typed handle.
+    //! @throws std::invalid_argument when there is no such joint, or it
+    //!   slides.
     // -------------------------------------------------------------------------
     [[nodiscard]] Revolute requireRevolute(std::string_view p_name) const
     {
@@ -184,11 +187,11 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Finds a joint that slides, by a name written in the code.
-    /// @param p_name Joint name in the URDF.
-    /// @return Its typed handle.
-    /// @throws std::invalid_argument when there is no such joint, or it
-    ///   turns.
+    //! Finds a joint that slides, by a name written in the code.
+    //! @param p_name Joint name in the URDF.
+    //! @return Its typed handle.
+    //! @throws std::invalid_argument when there is no such joint, or it
+    //!   turns.
     // -------------------------------------------------------------------------
     [[nodiscard]] Prismatic requirePrismatic(std::string_view p_name) const
     {
@@ -202,8 +205,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Id of the joint named @p p_name, or @ref NO_JOINT. A linear
-    ///   search: find a joint once, when the backend is attached.
+    //! @return Id of the joint named @p p_name, or @ref NO_JOINT. A linear
+    //!   search: find a joint once, when the backend is attached.
     // -------------------------------------------------------------------------
     [[nodiscard]] JointId findJoint(std::string_view p_name) const
     {
@@ -218,9 +221,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Takes the "base was measured" mark, for the runtime: true once after
-    /// each @ref measureBase.
-    /// @return True when the backend wrote the base since the last call.
+    //! Takes the "base was measured" mark, for the runtime: true once after
+    //! each @ref measureBase.
+    //! @return True when the backend wrote the base since the last call.
     // -------------------------------------------------------------------------
     [[nodiscard]] bool takeBaseMeasured()
     {
@@ -229,52 +232,52 @@ public:
         return measured;
     }
 
-    /// @return Number of joints; their ids are 0 to this number minus one.
+    //! @return Number of joints; their ids are 0 to this number minus one.
     [[nodiscard]] JointId countJoints() const
     {
         return static_cast<JointId>(m_joints.names.size());
     }
 
-    /// @return Name of joint @p p_id in the URDF.
+    //! @return Name of joint @p p_id in the URDF.
     [[nodiscard]] std::string const& getJointName(JointId p_id) const
     {
         return m_joints.names[p_id];
     }
 
-    /// @return True for a joint that slides (in m), false for one that turns.
+    //! @return True for a joint that slides (in m), false for one that turns.
     [[nodiscard]] bool isPrismatic(JointId p_id) const
     {
         return m_joints.types[p_id] == JointType::Prismatic;
     }
 
-    /// @return How the command of joint @p p_id is to be read.
+    //! @return How the command of joint @p p_id is to be read.
     [[nodiscard]] JointMode getMode(JointId p_id) const
     {
         return m_joints.modes[p_id];
     }
 
-    /// @return Target of joint @p p_id: a position in position mode, a speed
-    ///   in velocity mode (SI unit of the joint).
+    //! @return Target of joint @p p_id: a position in position mode, a speed
+    //!   in velocity mode (SI unit of the joint).
     [[nodiscard]] double getTarget(JointId p_id) const
     {
         return m_joints.targets[p_id];
     }
 
-    /// @return Effort computed by the last @ref control (N.m or N).
+    //! @return Effort computed by the last @ref control (N.m or N).
     [[nodiscard]] double getEffort(JointId p_id) const
     {
         return m_joints.efforts[p_id];
     }
 
-    /// @return Last measured position of joint @p p_id (rad or m).
+    //! @return Last measured position of joint @p p_id (rad or m).
     [[nodiscard]] double getPosition(JointId p_id) const
     {
         return m_joints.positions[p_id];
     }
 
     // -------------------------------------------------------------------------
-    /// @return Where the base really is: the pose the runtime starts from
-    ///   at a reset, then the last @ref measureBase.
+    //! @return Where the base really is: the pose the runtime starts from
+    //!   at a reset, then the last @ref measureBase.
     // -------------------------------------------------------------------------
     [[nodiscard]] BaseState const& getTrueBase() const
     {
@@ -283,15 +286,15 @@ public:
 
 private:
 
-    /// The arrays of the joints.
+    //! The arrays of the joints.
     Joints m_joints;
-    /// The true base of the robot.
+    //! The true base of the robot.
     BaseState* m_base;
-    /// The joint loops of the robot.
+    //! The joint loops of the robot.
     Control m_control;
-    /// What @ref m_control works on.
+    //! What @ref m_control works on.
     void* m_owner;
-    /// @ref measureBase was called since the last @ref takeBaseMeasured.
+    //! @ref measureBase was called since the last @ref takeBaseMeasured.
     bool m_base_measured = false;
 };
 

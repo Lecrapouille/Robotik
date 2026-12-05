@@ -24,7 +24,7 @@
 #include <filesystem>
 
 // -----------------------------------------------------------------------------
-/// Loads the obstacle-avoidance scenario of the fly.
+//! Loads the obstacle-avoidance scenario of the fly.
 static FlyScenario flyScenario()
 {
     robotik::Scenario const loaded = robotik::require(robotik::loadScenario(
@@ -35,7 +35,7 @@ static FlyScenario flyScenario()
 }
 
 // -----------------------------------------------------------------------------
-/// Runs one brain until the horizon and keeps the last snapshot.
+//! Runs one brain until the horizon and keeps the last snapshot.
 static robotik::StepResult flyToFood(FlyBrain::Kind p_kind, FlySnapshot& p_end)
 {
     FlyScenario const scenario = flyScenario();

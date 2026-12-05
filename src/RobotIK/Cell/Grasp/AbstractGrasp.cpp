@@ -22,7 +22,7 @@ namespace robotik
 
 static constexpr Length VACUUM_CONTACT_DISTANCE{ 0.02 };
 static constexpr Length RELEASE_FLOOR_LIFT{ 1e-4 };
-/// Extra reach beyond the outer walls when choosing a bin to drop into.
+//! Extra reach beyond the outer walls when choosing a bin to drop into.
 static constexpr Length OUTER_FOOTPRINT_SLACK{ 0.05 };
 
 // -----------------------------------------------------------------------------
@@ -33,7 +33,7 @@ static Vector3 positionOf(compages::world::Entity p_entity)
 }
 
 // -----------------------------------------------------------------------------
-/// Bodies of the physics backend are not props: suction does not move them.
+//! Bodies of the physics backend are not props: suction does not move them.
 static bool simulated(compages::world::Entity p_entity)
 {
     return p_entity.find<ecs::PhysicsBody>() != nullptr ||
@@ -41,7 +41,7 @@ static bool simulated(compages::world::Entity p_entity)
 }
 
 // -----------------------------------------------------------------------------
-/// Height of the support below @p_at: a container floor or the ground (z = 0).
+//! Height of the support below @p_at: a container floor or the ground (z = 0).
 static Length supportBelow(compages::world::World& p_world, Vector3 const& p_at)
 {
     Length floor{ 0.0 };
@@ -67,8 +67,8 @@ static Length supportBelow(compages::world::World& p_world, Vector3 const& p_at)
 }
 
 // -----------------------------------------------------------------------------
-/// Final pose after vacuum off: the nearest open box under the object, or the
-/// support below it (container floor, otherwise the ground).
+//! Final pose after vacuum off: the nearest open box under the object, or the
+//! support below it (container floor, otherwise the ground).
 static Vector3 settle(compages::world::World& p_world,
                       compages::world::Entity p_held,
                       Vector3 p_at)
@@ -118,8 +118,8 @@ static Vector3 settle(compages::world::World& p_world,
 }
 
 // -----------------------------------------------------------------------------
-/// Nearest graspable cube whose top or bottom face is within
-/// @ref VACUUM_CONTACT_DISTANCE: a cup takes it from above or from below.
+//! Nearest graspable cube whose top or bottom face is within
+//! @ref VACUUM_CONTACT_DISTANCE: a cup takes it from above or from below.
 static compages::world::EntityId touched(compages::world::World& p_world,
                                          Vector3 const& p_tip)
 {

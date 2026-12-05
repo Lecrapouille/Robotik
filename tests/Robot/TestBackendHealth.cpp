@@ -16,8 +16,8 @@
 
 using namespace robotik::literals;
 
-/// A hardware driver without hardware: the joints follow their targets, and
-/// the test cuts the link.
+//! A hardware driver without hardware: the joints follow their targets, and
+//! the test cuts the link.
 class FakeDriver final: public robotik::RobotBackend
 {
 public:
@@ -35,7 +35,7 @@ public:
         return link ? Health{} : Health{ false, "link lost" };
     }
 
-    bool link = true; ///< The test cuts it.
+    bool link = true; //!< The test cuts it.
 };
 
 // ----------------------------------------------------------------------------

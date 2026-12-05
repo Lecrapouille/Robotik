@@ -308,11 +308,14 @@ instead of marking it ✅.
 - Order of the public part of a class: types, constants and constructors
   first, then the methods from the most used to the least used (the main
   actions, then the rare ones), then the getters and setters last.
-- Doxygen `///` comments (`///<` on the same line); class banners `// ****...`, method banners `// ----...`. File-local functions are `static`, with a `///` comment.
+- Doxygen `//!` comments (`//!<` on the same line); class banners `// ****...`, method banners `// ----...`. File-local functions are `static`, with a `//!` comment.
 - A public class answers why / when / how / guarantees / limits / why this
   choice, with an `@code` example from a test or a demo; docs follow the
   writing rules of the `robotik-docs` skill (Diátaxis kinds, ASD-STE100
   rules, no signs of machine writing).
+- Frame each `//! @file` comment block with `// ` followed by 76 asterisks,
+  immediately before and after the block. Leave one blank line between
+  the closing banner and `#pragma once`.
 - A header starts with `@file`: what it is for, in everyday words, then
   `@par Contract` (promises, expects, errors). Define a technical word or
   link doc/reference/glossary.md.

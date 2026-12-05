@@ -10,7 +10,7 @@
 struct GLFWwindow;
 
 // ****************************************************************************
-/// GLFW window, OpenGL 4.5 via Compages GPU, and Dear ImGui (docking).
+//! GLFW window, OpenGL 4.5 via Compages GPU, and Dear ImGui (docking).
 // ****************************************************************************
 struct Window
 {
@@ -22,14 +22,14 @@ struct Window
     bool open();
     ~Window();
 
-    /// Scroll accumulated since the last beginInputFrame() (GLFW y
-    /// offset).
+    //! Scroll accumulated since the last beginInputFrame() (GLFW y
+    //! offset).
     [[nodiscard]] float scroll() const
     {
         return m_scroll;
     }
 
-    /// Call once per frame after glfwPollEvents().
+    //! Call once per frame after glfwPollEvents().
     void beginInputFrame();
 
 private:

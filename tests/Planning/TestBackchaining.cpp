@@ -15,7 +15,7 @@
 #include <sstream>
 
 // -----------------------------------------------------------------------------
-/// Text of a file of the repository.
+//! Text of a file of the repository.
 static std::string text(char const* p_file)
 {
     std::ifstream file(repoFile(p_file));
@@ -25,7 +25,7 @@ static std::string text(char const* p_file)
 }
 
 // -----------------------------------------------------------------------------
-/// The objects of the conveyor cell, by PDDL name.
+//! The objects of the conveyor cell, by PDDL name.
 static std::map<std::string, std::string, std::less<>> conveyorObjects()
 {
     return { { "left", "arm" },        { "right", "arm" },
@@ -35,7 +35,7 @@ static std::map<std::string, std::string, std::less<>> conveyorObjects()
 }
 
 // -----------------------------------------------------------------------------
-/// The actions of @p_actions, as PDDL text.
+//! The actions of @p_actions, as PDDL text.
 static std::vector<std::string>
 pddl(std::vector<robotik::GroundAction> const& p_actions)
 {

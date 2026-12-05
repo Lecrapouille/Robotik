@@ -14,10 +14,10 @@
 #include <algorithm>
 #include <stdexcept>
 
-/// Reads a YAML sequence of numbers of the expected length.
+//! Reads a YAML sequence of numbers of the expected length.
 
 // -----------------------------------------------------------------------------
-/// Clamps a value to a symmetric bound and returns it as float.
+//! Clamps a value to a symmetric bound and returns it as float.
 static float clip(double p_value, double p_bound)
 {
     return static_cast<float>(std::clamp(p_value, -p_bound, p_bound));

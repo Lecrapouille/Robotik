@@ -20,7 +20,7 @@ std::string const& robotIdOf(Robot const& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-/// A serial number never given before in this process (0 is "no robot").
+//! A serial number never given before in this process (0 is "no robot").
 static std::uint64_t nextSerial()
 {
     static std::atomic<std::uint64_t> s_last{ 0 };

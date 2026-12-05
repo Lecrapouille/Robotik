@@ -5,9 +5,12 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file ConveyorLogic.hpp
-/// Two arms and a conveyor: the skills of each robot, the observers
-/// and bindings of the PDDL domain, and the belt.
+// ****************************************************************************
+//! @file ConveyorLogic.hpp
+//! Two arms and a conveyor: the skills of each robot, the observers
+//! and bindings of the PDDL domain, and the belt.
+// ****************************************************************************
+
 #pragma once
 
 #include "Conveyor.hpp"
@@ -22,8 +25,8 @@ namespace dual_arm
 {
 
 // ****************************************************************************
-/// ScenarioLogic of the conveyor scenarios. Publishes @c dual_arm.overlap:
-/// simulated seconds during which both arms ran a skill.
+//! ScenarioLogic of the conveyor scenarios. Publishes @c dual_arm.overlap:
+//! simulated seconds during which both arms ran a skill.
 // ****************************************************************************
 class ConveyorLogic final: public robotik::ScenarioLogic
 {
@@ -47,7 +50,7 @@ private:
 private:
 
     Conveyor m_conveyor;
-    /// World entities of each kind (ids).
+    //! World entities of each kind (ids).
     std::vector<std::string> m_parts;
     std::vector<std::string> m_feeders;
     std::vector<std::string> m_zones;

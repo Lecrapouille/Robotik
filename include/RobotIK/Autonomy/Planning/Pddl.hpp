@@ -5,19 +5,22 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Pddl.hpp
-/// Describes the objects, questions and actions used by the planner. It reads
-/// them from a PDDL file, the text format used to describe planning problems.
-///
-/// The domain file is written in PDDL and solved by the planner. RobotIK
-/// reads the part it needs to build problems and check the plan: types,
-/// constants, predicates and the plain effects of the actions. Names are
-/// lower case, as PDDL does not tell case apart.
-///
-/// @par Contract
-/// - Promises: @c parseDomain and @c parseLiteral return a @c Result with the
-///   line of the error.
-/// - Expects: names in lower case.
+// ****************************************************************************
+//! @file Pddl.hpp
+//! Describes the objects, questions and actions used by the planner. It reads
+//! them from a PDDL file, the text format used to describe planning problems.
+//!
+//! The domain file is written in PDDL and solved by the planner. RobotIK
+//! reads the part it needs to build problems and check the plan: types,
+//! constants, predicates and the plain effects of the actions. Names are
+//! lower case, as PDDL does not tell case apart.
+//!
+//! @par Contract
+//! - Promises: @c parseDomain and @c parseLiteral return a @c Result with the
+//!   line of the error.
+//! - Expects: names in lower case.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
@@ -32,29 +35,29 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// Value of a predicate in the beliefs. Unknown is false for the planner
-/// (closed world) and is not a failure when an effect is checked.
-///
-/// @code
-/// domain.observe("on_table", [](robotik::CellContext const& p_context,
-/// robotik::Args p_args) {
-///     auto const* o = p_context.beliefs.find(p_args[0]);
-///     if (o == nullptr || !o->observed())
-///         return robotik::Truth::Unknown;
-///     return robotik::truth(o->position.z < 0.05);
-/// });
-/// @endcode
+//! Value of a predicate in the beliefs. Unknown is false for the planner
+//! (closed world) and is not a failure when an effect is checked.
+//!
+//! @code
+//! domain.observe("on_table", [](robotik::CellContext const& p_context,
+//! robotik::Args p_args) {
+//!     auto const* o = p_context.beliefs.find(p_args[0]);
+//!     if (o == nullptr || !o->observed())
+//!         return robotik::Truth::Unknown;
+//!     return robotik::truth(o->position.z < 0.05);
+//! });
+//! @endcode
 // ****************************************************************************
 enum class Truth : std::uint8_t
 {
-    False,   ///< The predicate does not hold.
-    True,    ///< The predicate holds.
-    Unknown, ///< The beliefs cannot tell.
+    False,   //!< The predicate does not hold.
+    True,    //!< The predicate holds.
+    Unknown, //!< The beliefs cannot tell.
 };
 
 // ----------------------------------------------------------------------------
-/// @param p_value A boolean.
-/// @return @c Truth::True or @c Truth::False.
+//! @param p_value A boolean.
+//! @return @c Truth::True or @c Truth::False.
 // ----------------------------------------------------------------------------
 [[nodiscard]] constexpr Truth truth(bool p_value)
 {
@@ -62,237 +65,237 @@ enum class Truth : std::uint8_t
 }
 
 // ----------------------------------------------------------------------------
-/// @param p_truth Value to name.
-/// @return "true", "false" or "unknown".
+//! @param p_truth Value to name.
+//! @return "true", "false" or "unknown".
 // ----------------------------------------------------------------------------
 [[nodiscard]] char const* toString(Truth p_truth);
 
 // ****************************************************************************
-/// A predicate applied to objects: @c (in red_cube box). In an action schema
-/// an argument may be a parameter (@c ?o).
-///
-/// @code
-/// robotik::Atom const a{ "in", { "red_cube", "box" } };
-/// robotik::toPddl(a);   // "(in red_cube box)"
-/// robotik::toString(a); // "(in red_cube box)"
-/// @endcode
+//! A predicate applied to objects: @c (in red_cube box). In an action schema
+//! an argument may be a parameter (@c ?o).
+//!
+//! @code
+//! robotik::Atom const a{ "in", { "red_cube", "box" } };
+//! robotik::toPddl(a);   // "(in red_cube box)"
+//! robotik::toString(a); // "(in red_cube box)"
+//! @endcode
 // ****************************************************************************
 struct Atom
 {
-    /// Predicate name.
+    //! Predicate name.
     std::string predicate;
-    /// Arguments: object names, or parameters @c ?x in a schema.
+    //! Arguments: object names, or parameters @c ?x in a schema.
     std::vector<std::string> args;
 
-    /// Compares the predicate, then the arguments.
+    //! Compares the predicate, then the arguments.
     auto operator<=>(Atom const&) const = default;
 };
 
-/// @return @c "(in red_cube box)".
+//! @return @c "(in red_cube box)".
 [[nodiscard]] std::string toPddl(Atom const& p_atom);
-/// @return @c "(in red_cube box)", or @c "hand_empty" without argument: the
-///   way a scenario writes it, for the messages, the interface and the
-///   reports.
+//! @return @c "(in red_cube box)", or @c "hand_empty" without argument: the
+//!   way a scenario writes it, for the messages, the interface and the
+//!   reports.
 [[nodiscard]] std::string toString(Atom const& p_atom);
 
 // ****************************************************************************
-/// An atom or its negation.
-///
-/// @code
-/// robotik::Literal const goal =
-///     robotik::parseLiteral("(not (in red_cube box))").take();
-/// goal.positive;           // false
-/// robotik::toPddl(goal);   // "(not (in red_cube box))"
-/// @endcode
+//! An atom or its negation.
+//!
+//! @code
+//! robotik::Literal const goal =
+//!     robotik::parseLiteral("(not (in red_cube box))").take();
+//! goal.positive;           // false
+//! robotik::toPddl(goal);   // "(not (in red_cube box))"
+//! @endcode
 // ****************************************************************************
 struct Literal
 {
-    /// The atom.
+    //! The atom.
     Atom atom;
-    /// False for @c not atom.
+    //! False for @c not atom.
     bool positive = true;
 
-    /// Compares the atom, then the polarity.
+    //! Compares the atom, then the polarity.
     auto operator<=>(Literal const&) const = default;
 };
 
 // ----------------------------------------------------------------------------
-/// Reads a literal of a scenario, in the PDDL notation. Names are
-/// lower-cased.
-/// @param p_text @c "(in red_cube box)", @c "(not (in red_cube box))",
-///   @c "(hand_empty)" or @c "hand_empty".
-/// @return The literal; fails on a malformed literal, and on the older
-///   form @c in(red_cube, box) with the way to write it.
+//! Reads a literal of a scenario, in the PDDL notation. Names are
+//! lower-cased.
+//! @param p_text @c "(in red_cube box)", @c "(not (in red_cube box))",
+//!   @c "(hand_empty)" or @c "hand_empty".
+//! @return The literal; fails on a malformed literal, and on the older
+//!   form @c in(red_cube, box) with the way to write it.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<Literal> parseLiteral(std::string_view p_text);
-/// @return @c "(not (in red_cube box))".
+//! @return @c "(not (in red_cube box))".
 [[nodiscard]] std::string toPddl(Literal const& p_literal);
-/// @return @c "(not (in red_cube box))", or @c "(not hand_empty)".
+//! @return @c "(not (in red_cube box))", or @c "(not hand_empty)".
 [[nodiscard]] std::string toString(Literal const& p_literal);
 
 // ****************************************************************************
-/// One action of a plan: @c (pick red_cube).
-///
-/// @code
-/// for (robotik::GroundAction const& step : result.steps)
-///     std::cout << step.start << ": " << robotik::toPddl(step) << '\n';
-/// @endcode
+//! One action of a plan: @c (pick red_cube).
+//!
+//! @code
+//! for (robotik::GroundAction const& step : result.steps)
+//!     std::cout << step.start << ": " << robotik::toPddl(step) << '\n';
+//! @endcode
 // ****************************************************************************
 struct GroundAction
 {
-    /// Action name of the domain.
+    //! Action name of the domain.
     std::string name;
-    /// Object names, in the order of the parameters.
+    //! Object names, in the order of the parameters.
     std::vector<std::string> args;
-    /// Start in the plan: the time of a temporal plan (s, as the domain
-    /// counts it), the position in a sequential one (0, 1, 2...).
+    //! Start in the plan: the time of a temporal plan (s, as the domain
+    //! counts it), the position in a sequential one (0, 1, 2...).
     double start = 0.0;
-    /// Duration in a temporal plan; 0 for a plain action.
+    //! Duration in a temporal plan; 0 for a plain action.
     double duration = 0.0;
 
-    /// @return True for the same action and arguments (the timing is not
-    ///   compared).
+    //! @return True for the same action and arguments (the timing is not
+    //!   compared).
     bool operator==(GroundAction const& p_other) const
     {
         return name == p_other.name && args == p_other.args;
     }
 };
 
-/// @return @c "(pick red_cube)".
+//! @return @c "(pick red_cube)".
 [[nodiscard]] std::string toPddl(GroundAction const& p_action);
 
 // ****************************************************************************
-/// A typed parameter of a predicate or an action (name without @c ?).
-///
-/// @code
-/// // (:action pick :parameters (?o - block) ...)
-/// robotik::Parameter const p{ "o", "block" };
-/// @endcode
+//! A typed parameter of a predicate or an action (name without @c ?).
+//!
+//! @code
+//! // (:action pick :parameters (?o - block) ...)
+//! robotik::Parameter const p{ "o", "block" };
+//! @endcode
 // ****************************************************************************
 struct Parameter
 {
-    /// Name without @c ?.
+    //! Name without @c ?.
     std::string name;
-    /// PDDL type (@c object when not given).
+    //! PDDL type (@c object when not given).
     std::string type;
 };
 
 // ****************************************************************************
-/// A predicate declared in @c :predicates.
-///
-/// @code
-/// auto const& in = domain.predicates.at("in");
-/// in.types; // { "block", "container" }
-/// @endcode
+//! A predicate declared in @c :predicates.
+//!
+//! @code
+//! auto const& in = domain.predicates.at("in");
+//! in.types; // { "block", "container" }
+//! @endcode
 // ****************************************************************************
 struct PredicateSchema
 {
-    /// Predicate name.
+    //! Predicate name.
     std::string name;
-    /// Type of each argument.
+    //! Type of each argument.
     std::vector<std::string> types;
-    /// Defined by a @c :derived rule: the planner computes it.
+    //! Defined by a @c :derived rule: the planner computes it.
     bool derived = false;
 };
 
 // ****************************************************************************
-/// An action of the domain, as RobotIK reads it.
-///
-/// @code
-/// robotik::ActionSchema const& pick = domain.actions.at("pick");
-/// for (robotik::Literal const& e : pick.effects)
-///     std::cout << e.toString() << '\n'; // e.g. "holding(?o)"
-/// @endcode
+//! An action of the domain, as RobotIK reads it.
+//!
+//! @code
+//! robotik::ActionSchema const& pick = domain.actions.at("pick");
+//! for (robotik::Literal const& e : pick.effects)
+//!     std::cout << e.toString() << '\n'; // e.g. "holding(?o)"
+//! @endcode
 // ****************************************************************************
 struct ActionSchema
 {
-    /// Action name.
+    //! Action name.
     std::string name;
-    /// Typed parameters, in order.
+    //! Typed parameters, in order.
     std::vector<Parameter> parameters;
-    /// Plain effects (@c at @c end for a durative action): what the executor
-    /// checks once the action is done. Arguments are parameters (@c ?o) or
-    /// constants.
+    //! Plain effects (@c at @c end for a durative action): what the executor
+    //! checks once the action is done. Arguments are parameters (@c ?o) or
+    //! constants.
     std::vector<Literal> effects;
-    /// Some effects are conditional, quantified or numeric: not checked.
+    //! Some effects are conditional, quantified or numeric: not checked.
     bool partial = false;
-    /// Plain preconditions: the literals of the precondition, or the
-    /// @c at @c start and @c over @c all conditions of a durative action.
-    /// Arguments are parameters (@c ?o) or constants. Used to grow a
-    /// reactive tree backwards from the goal (Backchaining.hpp).
+    //! Plain preconditions: the literals of the precondition, or the
+    //! @c at @c start and @c over @c all conditions of a durative action.
+    //! Arguments are parameters (@c ?o) or constants. Used to grow a
+    //! reactive tree backwards from the goal (Backchaining.hpp).
     std::vector<Literal> preconditions;
-    /// Some conditions are disjunctive, quantified, numeric or @c at
-    /// @c end: they are not in @ref preconditions.
+    //! Some conditions are disjunctive, quantified, numeric or @c at
+    //! @c end: they are not in @ref preconditions.
     bool partial_preconditions = false;
-    /// Declared with @c :durative-action.
+    //! Declared with @c :durative-action.
     bool durative = false;
     // ------------------------------------------------------------------------
-    /// Atoms one end of the action reads and changes, whatever their
-    /// polarity or nesting (numeric fluents included). A quantified variable
-    /// stays @c ?x: it matches any object. Used to tell which steps of a plan
-    /// are independent (PlanGraph.hpp).
+    //! Atoms one end of the action reads and changes, whatever their
+    //! polarity or nesting (numeric fluents included). A quantified variable
+    //! stays @c ?x: it matches any object. Used to tell which steps of a plan
+    //! are independent (PlanGraph.hpp).
     // ------------------------------------------------------------------------
     struct Phase
     {
-        /// Atoms the conditions read.
+        //! Atoms the conditions read.
         std::vector<Atom> reads;
-        /// Atoms the effects change.
+        //! Atoms the effects change.
         std::vector<Atom> writes;
     };
-    /// Start: the precondition, or @c at @c start and @c over @c all
-    /// conditions and @c at @c start effects of a durative action.
+    //! Start: the precondition, or @c at @c start and @c over @c all
+    //! conditions and @c at @c start effects of a durative action.
     Phase start;
-    /// End: the effects, or @c at @c end and @c over @c all conditions and
-    /// @c at @c end effects of a durative action.
+    //! End: the effects, or @c at @c end and @c over @c all conditions and
+    //! @c at @c end effects of a durative action.
     Phase end;
 };
 
 // ****************************************************************************
-/// What RobotIK reads of a PDDL domain.
-///
-/// @code
-/// robotik::DomainSchema const domain = robotik::parseDomain(text).take();
-/// bool const ok = robotik::isA(domain, "cube", "block");
-/// for (auto const& [name, action] : domain.actions)
-///     std::cout << name << ": " << action.parameters.size() << " parameters\n";
-/// @endcode
+//! What RobotIK reads of a PDDL domain.
+//!
+//! @code
+//! robotik::DomainSchema const domain = robotik::parseDomain(text).take();
+//! bool const ok = robotik::isA(domain, "cube", "block");
+//! for (auto const& [name, action] : domain.actions)
+//!     std::cout << name << ": " << action.parameters.size() << " parameters\n";
+//! @endcode
 // ****************************************************************************
 struct DomainSchema
 {
-    /// Domain name.
+    //! Domain name.
     std::string name;
-    /// Each type and its parent; the root is @c object.
+    //! Each type and its parent; the root is @c object.
     std::map<std::string, std::string, std::less<>> types;
-    /// Constants of the domain and their type.
+    //! Constants of the domain and their type.
     std::map<std::string, std::string, std::less<>> constants;
-    /// Predicates by name.
+    //! Predicates by name.
     std::map<std::string, PredicateSchema, std::less<>> predicates;
-    /// Actions by name.
+    //! Actions by name.
     std::map<std::string, ActionSchema, std::less<>> actions;
 };
 
 // ----------------------------------------------------------------------------
-/// Reads a domain. The planner checks the full syntax; this reads the
-/// sections above and ignores the rest.
-/// @param p_text PDDL text of the domain.
-/// @return The schema; fails on unbalanced parentheses or a missing
-///   @c define / @c domain.
+//! Reads a domain. The planner checks the full syntax; this reads the
+//! sections above and ignores the rest.
+//! @param p_text PDDL text of the domain.
+//! @return The schema; fails on unbalanced parentheses or a missing
+//!   @c define / @c domain.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<DomainSchema> parseDomain(std::string_view p_text);
 
 // ----------------------------------------------------------------------------
-/// @param p_schema Domain read by @ref parseDomain.
-/// @param p_type Type to test.
-/// @param p_ancestor Possible ancestor.
-/// @return True when @p_type is @p_ancestor or derives from it.
+//! @param p_schema Domain read by @ref parseDomain.
+//! @param p_type Type to test.
+//! @param p_ancestor Possible ancestor.
+//! @return True when @p_type is @p_ancestor or derives from it.
 // ----------------------------------------------------------------------------
 [[nodiscard]] bool isA(DomainSchema const& p_schema,
                        std::string_view p_type,
                        std::string_view p_ancestor);
 
 // ----------------------------------------------------------------------------
-/// @param p_text Any text.
-/// @return Lower case copy (PDDL names do not tell case apart).
+//! @param p_text Any text.
+//! @return Lower case copy (PDDL names do not tell case apart).
 // ----------------------------------------------------------------------------
 [[nodiscard]] std::string lowerCase(std::string_view p_text);
 

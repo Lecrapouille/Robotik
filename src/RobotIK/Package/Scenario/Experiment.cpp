@@ -20,7 +20,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Reads the inject_fault steps that prepare one experiment case.
+//! Reads the inject_fault steps that prepare one experiment case.
 static Result<void> readSetup(ExperimentCase& p_case, ConfigNode const& p_setup)
 {
     for (ConfigNode const& step : p_setup.items())
@@ -61,7 +61,7 @@ static Result<void> readSetup(ExperimentCase& p_case, ConfigNode const& p_setup)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads a map of input values: @c { name: value }.
+//! Reads a map of input values: @c { name: value }.
 static Result<std::map<std::string, std::string, std::less<>>>
 readInputValues(ConfigNode const& p_node, std::string const& p_where)
 {
@@ -82,7 +82,7 @@ readInputValues(ConfigNode const& p_node, std::string const& p_where)
 }
 
 // -----------------------------------------------------------------------------
-/// True when @p_experiment has a case @p_id.
+//! True when @p_experiment has a case @p_id.
 static bool hasCase(Experiment const& p_experiment, std::string_view p_id)
 {
     return std::ranges::any_of(
@@ -92,18 +92,18 @@ static bool hasCase(Experiment const& p_experiment, std::string_view p_id)
 }
 
 // -----------------------------------------------------------------------------
-/// The family of a generated case id (@c check_in for
-/// @c check_in[arrival=600]); the id itself for another case. A run kept
-/// by its family and all its inputs is played again even when the
-/// generation of the experiment changed.
+//! The family of a generated case id (@c check_in for
+//! @c check_in[arrival=600]); the id itself for another case. A run kept
+//! by its family and all its inputs is played again even when the
+//! generation of the experiment changed.
 static std::string familyOf(std::string const& p_id)
 {
     return p_id.substr(0U, p_id.find('['));
 }
 
 // -----------------------------------------------------------------------------
-/// The id of a generated case: its family and the values given to it,
-/// names sorted.
+//! The id of a generated case: its family and the values given to it,
+//! names sorted.
 static std::string
 generatedId(std::string const& p_family,
             std::map<std::string, std::string, std::less<>> const& p_values)
@@ -119,7 +119,7 @@ generatedId(std::string const& p_family,
 }
 
 // -----------------------------------------------------------------------------
-/// A number as a file writes it: @c 0.1, @c 1200.
+//! A number as a file writes it: @c 0.1, @c 1200.
 static std::string formatNumber(double p_value)
 {
     std::ostringstream text;
@@ -127,14 +127,14 @@ static std::string formatNumber(double p_value)
     return text.str();
 }
 
-/// Most combinations @c all and @c pairwise look at.
+//! Most combinations @c all and @c pairwise look at.
 static constexpr std::size_t MOST_COMBINATIONS = 20000U;
 
-/// One value per generated input, in the order of the inputs.
+//! One value per generated input, in the order of the inputs.
 using Row = std::vector<std::string>;
 
 // -----------------------------------------------------------------------------
-/// The values @c all and @c pairwise give to an input.
+//! The values @c all and @c pairwise give to an input.
 static Result<std::vector<std::string>> valuesOf(ScenarioInput const& p_input,
                                                  std::size_t p_samples,
                                                  bool p_edges,
@@ -211,7 +211,7 @@ static Result<std::vector<std::string>> valuesOf(ScenarioInput const& p_input,
 }
 
 // -----------------------------------------------------------------------------
-/// One value drawn for an input, for @c random.
+//! One value drawn for an input, for @c random.
 static std::string drawOf(ScenarioInput const& p_input, Random& p_random)
 {
     using Kind = ScenarioInput::Kind;
@@ -236,10 +236,10 @@ static std::string drawOf(ScenarioInput const& p_input, Random& p_random)
 }
 
 // -----------------------------------------------------------------------------
-/// The pairwise choice: rows of @p_rows, taken one at a time, each the row
-/// that covers the most pairs of values not covered yet (the first one on
-/// a tie), until every pair that a row has is covered. A single value
-/// counts as an item too, so that one input alone gets each value once.
+//! The pairwise choice: rows of @p_rows, taken one at a time, each the row
+//! that covers the most pairs of values not covered yet (the first one on
+//! a tie), until every pair that a row has is covered. A single value
+//! counts as an item too, so that one input alone gets each value once.
 static std::vector<Row> pairwise(std::vector<Row> const& p_rows)
 {
     using Item = std::pair<std::pair<std::size_t, std::string>,
@@ -295,8 +295,8 @@ static std::vector<Row> pairwise(std::vector<Row> const& p_rows)
 }
 
 // -----------------------------------------------------------------------------
-/// The cases that @c generate: makes of @p_base: one per chosen
-/// combination of the values of the inputs that the case does not fix.
+//! The cases that @c generate: makes of @p_base: one per chosen
+//! combination of the values of the inputs that the case does not fix.
 static Result<std::vector<ExperimentCase>>
 generateCases(ExperimentCase const& p_base,
               ConfigNode const& p_node,
@@ -460,7 +460,7 @@ generateCases(ExperimentCase const& p_base,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads a list of runs: @c { case, seed, inputs } each.
+//! Reads a list of runs: @c { case, seed, inputs } each.
 static Result<std::vector<ExperimentRun>>
 readRuns(Experiment const& p_experiment,
          ConfigNode const& p_node,
@@ -497,7 +497,7 @@ readRuns(Experiment const& p_experiment,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads one case of the experiment.
+//! Reads one case of the experiment.
 static Result<ExperimentCase> readCase(Experiment const& p_experiment,
                                        std::filesystem::path const& p_root,
                                        ConfigNode const& p_item)
@@ -545,7 +545,7 @@ static Result<ExperimentCase> readCase(Experiment const& p_experiment,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the experiment section; errors are prefixed by the caller.
+//! Reads the experiment section; errors are prefixed by the caller.
 static Result<void> readExperiment(Experiment& p_experiment,
                                    ConfigNode const& p_document)
 {
@@ -801,7 +801,7 @@ readFailedRuns(Experiment const& p_experiment,
 }
 
 // -----------------------------------------------------------------------------
-/// A text between double quotes, for a YAML flow map.
+//! A text between double quotes, for a YAML flow map.
 static std::string quotedText(std::string const& p_text)
 {
     std::string text = "\"";
@@ -817,7 +817,7 @@ static std::string quotedText(std::string const& p_text)
 }
 
 // -----------------------------------------------------------------------------
-/// True when two runs are the same case, values and seed.
+//! True when two runs are the same case, values and seed.
 static bool sameRun(ExperimentRun const& p_a, ExperimentRun const& p_b)
 {
     return p_a.case_id == p_b.case_id && p_a.seed == p_b.seed &&

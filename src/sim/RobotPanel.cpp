@@ -20,7 +20,7 @@
 
 static constexpr double DEGREES = 180.0 / std::numbers::pi;
 
-/// Limits and display units of one joint.
+//! Limits and display units of one joint.
 struct JointInfo
 {
     bool linear = false;
@@ -29,7 +29,7 @@ struct JointInfo
     double velocity = std::numeric_limits<double>::infinity();
     double effort = std::numeric_limits<double>::infinity();
     bool bounded = false;
-    /// SI value to display value: degrees for angles, metres for lengths.
+    //! SI value to display value: degrees for angles, metres for lengths.
     double unit = 1.0;
     char const* position_unit = "m";
     char const* velocity_unit = "m/s";
@@ -38,7 +38,7 @@ struct JointInfo
 };
 
 // -----------------------------------------------------------------------------
-/// Limits and units of one joint, ready for the table.
+//! Limits and units of one joint, ready for the table.
 static JointInfo infoOf(robotik::JointSet const& p_joints,
                         robotik::JointId p_id)
 {
@@ -69,9 +69,9 @@ static JointInfo infoOf(robotik::JointSet const& p_joints,
 }
 
 // -----------------------------------------------------------------------------
-/// The value when it is finite and positive, otherwise the fallback.
-/// Jogs a joint of the table by @p_delta in its own unit (rad or m): the
-/// table walks all joints by index, the pendant wants the typed handle.
+//! The value when it is finite and positive, otherwise the fallback.
+//! Jogs a joint of the table by @p_delta in its own unit (rad or m): the
+//! table walks all joints by index, the pendant wants the typed handle.
 static void jogJoint(robotik::TeachPendant& p_pendant,
                      robotik::Robot& p_robot,
                      robotik::JointId p_id,
@@ -97,7 +97,7 @@ static double finiteOr(double p_value, double p_fallback)
 }
 
 // -----------------------------------------------------------------------------
-/// Robot name, model and joint count.
+//! Robot name, model and joint count.
 static void header(App& p_app)
 {
     robotik::RoboticCell const& cell = p_app.simulation->cell();
@@ -222,7 +222,7 @@ static void header(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Slider and numeric field of one joint position.
+//! Slider and numeric field of one joint position.
 static void
 positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
 {
@@ -302,7 +302,7 @@ positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
 }
 
 // -----------------------------------------------------------------------------
-/// Table of every joint: mode, position, velocity and plot toggle.
+//! Table of every joint: mode, position, velocity and plot toggle.
 static void jointsTable(App& p_app)
 {
     robotik::Robot& robot = shownRobot(p_app);
@@ -500,7 +500,7 @@ static void jointsTable(App& p_app)
 
 // --- Plots ------------------------------------------------------------------
 
-/// One curve of the joint plot: samples and the scale of the display.
+//! One curve of the joint plot: samples and the scale of the display.
 struct Series
 {
     JointHistory const* history;
@@ -509,7 +509,7 @@ struct Series
 };
 
 // -----------------------------------------------------------------------------
-/// One sample of a joint plot, in display units.
+//! One sample of a joint plot, in display units.
 static ImPlotPoint sample(int p_index, void* p_data)
 {
     auto const* series = static_cast<Series const*>(p_data);

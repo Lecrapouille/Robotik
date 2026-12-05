@@ -18,14 +18,14 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// The message of a reader, with where it happened.
+//! The message of a reader, with where it happened.
 static Failure fail(std::string const& p_where, std::string const& p_what)
 {
     return failure(p_where + ": " + p_what);
 }
 
 // -----------------------------------------------------------------------------
-/// Read one value as a number, or return an error message.
+//! Read one value as a number, or return an error message.
 template <class Quantity = double>
 static Result<Quantity> numberOf(std::string const& p_where,
                                  ConfigNode const& p_node)
@@ -39,7 +39,7 @@ static Result<Quantity> numberOf(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Read one value as true or false, or return an error message.
+//! Read one value as true or false, or return an error message.
 static Result<bool> booleanOf(std::string const& p_where,
                               ConfigNode const& p_node)
 {
@@ -59,7 +59,7 @@ static Result<bool> booleanOf(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// A list of numbers [x, y] or [x, y, z].
+//! A list of numbers [x, y] or [x, y, z].
 static Result<Vector3> pointOf(std::string const& p_where,
                                ConfigNode const& p_node)
 {
@@ -77,7 +77,7 @@ static Result<Vector3> pointOf(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// A target: a name (place, entity, entity.frame) or a point.
+//! A target: a name (place, entity, entity.frame) or a point.
 static Result<StoryTarget> targetOf(std::string const& p_where,
                                     ConfigNode const& p_node)
 {
@@ -97,7 +97,7 @@ static Result<StoryTarget> targetOf(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// A time: a number, or [min, max] drawn at each run.
+//! A time: a number, or [min, max] drawn at each run.
 static Result<void> durationOf(std::string const& p_where,
                                ConfigNode const& p_node,
                                StoryAction& p_action)
@@ -131,7 +131,7 @@ static Result<void> durationOf(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// The optional speed and gait of a move.
+//! The optional speed and gait of a move.
 static Result<void> paceOf(std::string const& p_where,
                            ConfigNode const& p_node,
                            StoryAction& p_action)
@@ -160,7 +160,7 @@ static Result<void> paceOf(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// A name or a list of names (start, stop).
+//! A name or a list of names (start, stop).
 static Result<std::vector<std::string>> namesOf(std::string const& p_where,
                                                 ConfigNode const& p_node)
 {
@@ -188,7 +188,7 @@ static Result<std::vector<std::string>> namesOf(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// @c tells: of a @c say, a map slot -> text value; null: nothing told.
+//! @c tells: of a @c say, a map slot -> text value; null: nothing told.
 static Result<std::map<std::string, std::string, std::less<>>>
 readTells(ConfigNode const& p_node, std::string const& p_where)
 {
@@ -214,8 +214,8 @@ readTells(ConfigNode const& p_node, std::string const& p_where)
 }
 
 // -----------------------------------------------------------------------------
-/// @c text: of a @c say: one text, or @c { one_of: [texts] } drawn at each
-/// run of the action.
+//! @c text: of a @c say: one text, or @c { one_of: [texts] } drawn at each
+//! run of the action.
 static Result<void> readText(ConfigNode const& p_node,
                              std::string const& p_where,
                              StoryAction& p_action)
@@ -246,7 +246,7 @@ static Result<void> readText(ConfigNode const& p_node,
 }
 
 // -----------------------------------------------------------------------------
-/// @c asks: of a @c say, a slot or a list of slots; null: nothing asked.
+//! @c asks: of a @c say, a slot or a list of slots; null: nothing asked.
 static Result<std::vector<std::string>> readAsks(ConfigNode const& p_node,
                                                  std::string const& p_where)
 {
@@ -257,22 +257,22 @@ static Result<std::vector<std::string>> readAsks(ConfigNode const& p_node,
     return namesOf(p_where + ", asks", p_node);
 }
 
-/// The behaviors a story may call, and the calls being expanded.
+//! The behaviors a story may call, and the calls being expanded.
 struct Library
 {
-    /// Name -> the map of the behavior (parameters, actions).
+    //! Name -> the map of the behavior (parameters, actions).
     std::map<std::string, ConfigNode const*, std::less<>> behaviors;
-    /// Behaviors being expanded, the outermost first: a loop is an error.
+    //! Behaviors being expanded, the outermost first: a loop is an error.
     std::vector<std::string> calls;
-    /// What each actor knows (@c story.actors.<id>.knows), by actor id.
+    //! What each actor knows (@c story.actors.<id>.knows), by actor id.
     std::map<std::string, ConfigNode, std::less<>> knows;
-    /// The actor of the event being read; empty for an event of the world.
+    //! The actor of the event being read; empty for an event of the world.
     std::string actor;
 };
 
 // -----------------------------------------------------------------------------
-/// The value of @c ${knows.x} for the actor of the event being read;
-/// nothing for another name (an argument, a name of for_each).
+//! The value of @c ${knows.x} for the actor of the event being read;
+//! nothing for another name (an argument, a name of for_each).
 static Result<std::optional<ConfigNode>> knowsOf(Library const& p_library,
                                                  std::string_view p_name)
 {
@@ -321,7 +321,7 @@ static Result<void> appendActions(std::string const& p_where,
                                   std::vector<StoryAction>& p_actions);
 
 // -----------------------------------------------------------------------------
-/// Reads one action: a map with one keyword (walk_to: desk).
+//! Reads one action: a map with one keyword (walk_to: desk).
 static Result<StoryAction> actionOf(std::string const& p_where,
                                     ConfigNode const& p_item,
                                     std::string const& p_event,
@@ -670,9 +670,9 @@ static Result<StoryAction> actionOf(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Copy @p_node and replace each @c ${name} with its argument (see
-/// @ref substitute). The inputs of the scenario (@c ${input.x}) are already
-/// replaced when the story is read.
+//! Copy @p_node and replace each @c ${name} with its argument (see
+//! @ref substitute). The inputs of the scenario (@c ${input.x}) are already
+//! replaced when the story is read.
 static Result<ConfigNode>
 substituted(std::string const& p_where,
             ConfigNode const& p_node,
@@ -704,7 +704,7 @@ substituted(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Expands a @c call: the actions of the behavior, with its arguments.
+//! Expands a @c call: the actions of the behavior, with its arguments.
 static Result<void> callOf(std::string const& p_where,
                            ConfigNode const& p_value,
                            std::string const& p_event,
@@ -813,8 +813,8 @@ static Result<void> callOf(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads one item of a list of actions: one action, or the actions of a
-/// @c call.
+//! Reads one item of a list of actions: one action, or the actions of a
+//! @c call.
 static Result<void> appendActions(std::string const& p_where,
                                   ConfigNode const& p_item,
                                   std::string const& p_event,
@@ -840,7 +840,7 @@ static Result<void> appendActions(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads a list of actions.
+//! Reads a list of actions.
 static Result<std::vector<StoryAction>> actionsOf(std::string const& p_where,
                                                   ConfigNode const& p_node,
                                                   std::string const& p_event,
@@ -860,7 +860,7 @@ static Result<std::vector<StoryAction>> actionsOf(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads one event.
+//! Reads one event.
 static Result<StoryEvent>
 eventOf(ConfigNode const& p_node, std::size_t p_index, Library& p_library)
 {
@@ -918,8 +918,8 @@ eventOf(ConfigNode const& p_node, std::size_t p_index, Library& p_library)
 }
 
 // -----------------------------------------------------------------------------
-/// Adds the places, variables and behaviors of one story map (a scenario,
-/// or an imported file) to the story and the library.
+//! Adds the places, variables and behaviors of one story map (a scenario,
+//! or an imported file) to the story and the library.
 static Result<void> readShared(std::string const& p_where,
                                ConfigNode const& p_node,
                                StorySpec& p_story,

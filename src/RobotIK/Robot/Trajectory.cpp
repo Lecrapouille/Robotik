@@ -39,7 +39,7 @@ JointPosture measurePosture(Robot const& p_robot)
 }
 
 // ----------------------------------------------------------------------------
-/// Every name of @p_posture is a joint of @p_robot, of the same kind.
+//! Every name of @p_posture is a joint of @p_robot, of the same kind.
 // ----------------------------------------------------------------------------
 static Result<void> checkPosture(Robot const& p_robot,
                                  JointPosture const& p_posture)
@@ -67,7 +67,7 @@ static Result<void> checkPosture(Robot const& p_robot,
 }
 
 // ----------------------------------------------------------------------------
-/// Name of a waypoint in an error: its label, else its index.
+//! Name of a waypoint in an error: its label, else its index.
 // ----------------------------------------------------------------------------
 static std::string nameOf(std::string const& p_label, std::size_t p_index)
 {

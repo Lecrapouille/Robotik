@@ -5,28 +5,31 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Context.hpp
-/// Gives what decides the beliefs, the time, the robots and the devices of
-/// the cell, for one tick. There is no ground truth and no simulator in it,
-/// so the same decision code runs on a real robot.
-///
-/// Two views, one in the other:
-/// - @ref robotik::CellContext, for what decides for the whole cell (the
-///   planner, the conditions of a tree, a skill that drives no robot): no
-///   robot is chosen for it.
-/// - @ref robotik::RobotContext, for a skill of one robot: the cell context
-///   plus the robot it drives. It is the only door of a skill to the world.
-///
-/// A cell is the place where robots work together and share their beliefs:
-/// a robotic cell of a factory.
-///
-/// @par Contract
-/// - Promises: the beliefs, the time, the robots (read only, except the
-///   robot of a @ref robotik::RobotContext), the devices of the cell; no
-///   ground truth.
-/// - Expects: a reader keeps nothing of it after the tick.
-/// - Errors: @ref robotik::onlyRobot and @ref robotik::requireTeammate throw
-///   @c std::logic_error: a mistake in the code.
+// ****************************************************************************
+//! @file Context.hpp
+//! Gives what decides the beliefs, the time, the robots and the devices of
+//! the cell, for one tick. There is no ground truth and no simulator in it,
+//! so the same decision code runs on a real robot.
+//!
+//! Two views, one in the other:
+//! - @ref robotik::CellContext, for what decides for the whole cell (the
+//!   planner, the conditions of a tree, a skill that drives no robot): no
+//!   robot is chosen for it.
+//! - @ref robotik::RobotContext, for a skill of one robot: the cell context
+//!   plus the robot it drives. It is the only door of a skill to the world.
+//!
+//! A cell is the place where robots work together and share their beliefs:
+//! a robotic cell of a factory.
+//!
+//! @par Contract
+//! - Promises: the beliefs, the time, the robots (read only, except the
+//!   robot of a @ref robotik::RobotContext), the devices of the cell; no
+//!   ground truth.
+//! - Expects: a reader keeps nothing of it after the tick.
+//! - Errors: @ref robotik::onlyRobot and @ref robotik::requireTeammate throw
+//!   @c std::logic_error: a mistake in the code.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
@@ -41,134 +44,134 @@ class Robot;
 class Beliefs;
 
 // ****************************************************************************
-/// Per-tick view of a cell, without a robot: what the planner, the observers
-/// of the planner, the conditions of a tree and the skills of the cell read.
-///
-/// Before it, the planner read the context of the first robot, so a plan
-/// of two arms depended on the order of the world file. A cell context
-/// names no robot: a reader that needs one asks for it by id
-/// (@ref requireTeammate), or asks for the only one (@ref onlyRobot), which
-/// throws when the cell has several.
-///
-/// @ref devices is the cell itself as a robot without joints: the devices
-/// fixed to the world (a camera above the table, a conveyor motor). Their
-/// resources are @c cell.<device>.
-///
-/// @code
-/// // demos/DualArm/src/TrayLogic.cpp: (holding ?arm ?tray)
-/// domain.observe(
-///     "holding",
-///     [](robotik::CellContext const& p_context, robotik::Args p_args)
-///     {
-///         robotik::Robot const* arm =
-///             robotik::findTeammate(p_context, p_args[0]);
-///         return arm == nullptr
-///                    ? robotik::Truth::Unknown
-///                    : robotik::truth(heldObject(*arm) == p_args[1]);
-///     });
-/// @endcode
+//! Per-tick view of a cell, without a robot: what the planner, the observers
+//! of the planner, the conditions of a tree and the skills of the cell read.
+//!
+//! Before it, the planner read the context of the first robot, so a plan
+//! of two arms depended on the order of the world file. A cell context
+//! names no robot: a reader that needs one asks for it by id
+//! (@ref requireTeammate), or asks for the only one (@ref onlyRobot), which
+//! throws when the cell has several.
+//!
+//! @ref devices is the cell itself as a robot without joints: the devices
+//! fixed to the world (a camera above the table, a conveyor motor). Their
+//! resources are @c cell.<device>.
+//!
+//! @code
+//! // demos/DualArm/src/TrayLogic.cpp: (holding ?arm ?tray)
+//! domain.observe(
+//!     "holding",
+//!     [](robotik::CellContext const& p_context, robotik::Args p_args)
+//!     {
+//!         robotik::Robot const* arm =
+//!             robotik::findTeammate(p_context, p_args[0]);
+//!         return arm == nullptr
+//!                    ? robotik::Truth::Unknown
+//!                    : robotik::truth(heldObject(*arm) == p_args[1]);
+//!     });
+//! @endcode
 // ****************************************************************************
 struct CellContext
 {
-    /// Beliefs about the objects of the cell, one store for every robot.
+    //! Beliefs about the objects of the cell, one store for every robot.
     Beliefs& beliefs;
-    /// Clock of the cell at the start of the tick.
+    //! Clock of the cell at the start of the tick.
     Seconds time{};
-    /// Duration of the tick.
+    //! Duration of the tick.
     Seconds dt{};
-    /// Every robot of the cell, in world file order: what they measure of
-    /// themselves (joints, base, sensors), as a real cell shares it on its
-    /// network. Read only: a skill commands its own robot, never another
-    /// one (the scheduler leases would not see it).
+    //! Every robot of the cell, in world file order: what they measure of
+    //! themselves (joints, base, sensors), as a real cell shares it on its
+    //! network. Read only: a skill commands its own robot, never another
+    //! one (the scheduler leases would not see it).
     std::span<Robot const* const> team{};
-    /// The devices fixed to the cell (world file @c cell:), as a robot
-    /// without joints; null when the world gives none. A skill of the cell
-    /// commands its actuators; any skill reads its sensors.
+    //! The devices fixed to the cell (world file @c cell:), as a robot
+    //! without joints; null when the world gives none. A skill of the cell
+    //! commands its actuators; any skill reads its sensors.
     Robot* devices = nullptr;
-    /// Id of the cell (the @c id: of the world file).
+    //! Id of the cell (the @c id: of the world file).
     std::string_view id{};
-    /// The hour at the start of the tick, as the time since midnight
-    /// (@c Clock::getTimeOfDay): compare it with an hour of a file
-    /// (@c parseTimeOfDay("10:00")), never with @c std::chrono. Last, so
-    /// that a context written in order keeps its fields.
+    //! The hour at the start of the tick, as the time since midnight
+    //! (@c Clock::getTimeOfDay): compare it with an hour of a file
+    //! (@c parseTimeOfDay("10:00")), never with @c std::chrono. Last, so
+    //! that a context written in order keeps its fields.
     Seconds time_of_day{};
 };
 
 // ----------------------------------------------------------------------------
-/// Finds a robot of the cell by its entity id: an observer of the planner
-/// reads the arm that a plan names.
-/// @param p_context Context of the tick.
-/// @param p_id Robot entity id, often read from a plan or a file.
-/// @return The robot, read only, or null when the cell has no such robot.
+//! Finds a robot of the cell by its entity id: an observer of the planner
+//! reads the arm that a plan names.
+//! @param p_context Context of the tick.
+//! @param p_id Robot entity id, often read from a plan or a file.
+//! @return The robot, read only, or null when the cell has no such robot.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Robot const* findTeammate(CellContext const& p_context,
                                         std::string_view p_id);
 
 // ----------------------------------------------------------------------------
-/// Finds a robot of the cell by an id written in C++.
-/// @param p_context Context of the tick.
-/// @param p_id Robot entity id.
-/// @return The robot, read only.
-/// @throws std::logic_error when the cell has no such robot.
+//! Finds a robot of the cell by an id written in C++.
+//! @param p_context Context of the tick.
+//! @param p_id Robot entity id.
+//! @return The robot, read only.
+//! @throws std::logic_error when the cell has no such robot.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Robot const& requireTeammate(CellContext const& p_context,
                                            std::string_view p_id);
 
 // ----------------------------------------------------------------------------
-/// The robot of a cell that has one: an observer of a demo with one arm.
-/// @param p_context Context of the tick.
-/// @return The robot, read only.
-/// @throws std::logic_error when the cell has no robot or several: name
-///   one with @ref requireTeammate.
+//! The robot of a cell that has one: an observer of a demo with one arm.
+//! @param p_context Context of the tick.
+//! @return The robot, read only.
+//! @throws std::logic_error when the cell has no robot or several: name
+//!   one with @ref requireTeammate.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Robot const& onlyRobot(CellContext const& p_context);
 
 
 // ****************************************************************************
-/// Per-tick view handed to skills: the robot API and the beliefs.
-///
-/// A skill that could read the simulator would work in simulation and fail
-/// on the real robot, where nobody knows the true pose of the cube. So the
-/// scheduler gives a skill this view and nothing else: what the robot
-/// measures and what it believes. A skill cannot tell MuJoCo from hardware.
-///
-/// It is the @ref CellContext of the cell (beliefs, time, the other
-/// robots, the devices of the cell) plus @ref robot, the robot the skill
-/// drives (@c SkillSpec::robot). It is a plain struct of references, built
-/// again at each tick: it is valid during the tick only, and a skill keeps
-/// none of it.
-///
-/// @code
-/// Status Reach::tick(RobotContext& p_context, Seconds)
-/// {
-///     WorldObject const* box = p_context.beliefs.find("box");
-///     if (box == nullptr)
-///         return Status::FAILURE;
-///     auto const q = p_context.robot.inverseKinematics("tool", target(*box));
-///     // ... command p_context.robot.getJoints() toward q
-///     return Status::RUNNING;
-/// }
-/// @endcode
+//! Per-tick view handed to skills: the robot API and the beliefs.
+//!
+//! A skill that could read the simulator would work in simulation and fail
+//! on the real robot, where nobody knows the true pose of the cube. So the
+//! scheduler gives a skill this view and nothing else: what the robot
+//! measures and what it believes. A skill cannot tell MuJoCo from hardware.
+//!
+//! It is the @ref CellContext of the cell (beliefs, time, the other
+//! robots, the devices of the cell) plus @ref robot, the robot the skill
+//! drives (@c SkillSpec::robot). It is a plain struct of references, built
+//! again at each tick: it is valid during the tick only, and a skill keeps
+//! none of it.
+//!
+//! @code
+//! Status Reach::tick(RobotContext& p_context, Seconds)
+//! {
+//!     WorldObject const* box = p_context.beliefs.find("box");
+//!     if (box == nullptr)
+//!         return Status::FAILURE;
+//!     auto const q = p_context.robot.inverseKinematics("tool", target(*box));
+//!     // ... command p_context.robot.getJoints() toward q
+//!     return Status::RUNNING;
+//! }
+//! @endcode
 // ****************************************************************************
 struct RobotContext: CellContext
 {
-    /// Joints, sensors, actuators, resources and kinematics of the robot
-    /// the skill drives.
+    //! Joints, sensors, actuators, resources and kinematics of the robot
+    //! the skill drives.
     Robot& robot;
 };
 
 // ----------------------------------------------------------------------------
-/// Puts a belief in the base frame of the robot of the context, where its
-/// kinematics work (@c Robot::inverseKinematics). A robot alone keeps its
-/// beliefs in its base frame: the point is given back. With several robots
-/// the beliefs are in the world frame (@c Mission::beliefFrame): the point
-/// is moved by the estimated base, never the true one.
-/// @code
-/// robotik::Vector3 const at = robotik::toBase(p_context, cube->position);
-/// @endcode
-/// @param p_context Context of the tick.
-/// @param p_belief A position read in @c RobotContext::beliefs.
-/// @return The same point in the base frame of @c RobotContext::robot.
+//! Puts a belief in the base frame of the robot of the context, where its
+//! kinematics work (@c Robot::inverseKinematics). A robot alone keeps its
+//! beliefs in its base frame: the point is given back. With several robots
+//! the beliefs are in the world frame (@c Mission::beliefFrame): the point
+//! is moved by the estimated base, never the true one.
+//! @code
+//! robotik::Vector3 const at = robotik::toBase(p_context, cube->position);
+//! @endcode
+//! @param p_context Context of the tick.
+//! @param p_belief A position read in @c RobotContext::beliefs.
+//! @return The same point in the base frame of @c RobotContext::robot.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Vector3 toBase(RobotContext const& p_context,
                              Vector3 const& p_belief);

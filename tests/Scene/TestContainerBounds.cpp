@@ -31,7 +31,7 @@ static Shape makeBox()
 }
 
 // -----------------------------------------------------------------------------
-/// A 4 cm cube used as the grasped prop.
+//! A 4 cm cube used as the grasped prop.
 static Shape makeCube()
 {
     Shape cube;

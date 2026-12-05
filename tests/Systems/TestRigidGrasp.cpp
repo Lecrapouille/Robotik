@@ -18,7 +18,7 @@
 #include <cmath>
 
 // -----------------------------------------------------------------------------
-/// The pick-and-place scenario forced to rigid grasp fidelity.
+//! The pick-and-place scenario forced to rigid grasp fidelity.
 static robotik::Scenario rigidPickAndPlace()
 {
     robotik::ScenarioSource source = robotik::loadScenarioSource(repoFile(

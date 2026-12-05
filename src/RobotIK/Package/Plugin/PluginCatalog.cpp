@@ -23,7 +23,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// True when the map @p_node writes the key @p_key, even with no value.
+//! True when the map @p_node writes the key @p_key, even with no value.
 static bool writes(ConfigNode const& p_node, std::string_view p_key)
 {
     return std::ranges::any_of(p_node.entries(),
@@ -32,8 +32,8 @@ static bool writes(ConfigNode const& p_node, std::string_view p_key)
 }
 
 // -----------------------------------------------------------------------------
-/// Refuses the keys of a plugin.yaml that the catalog does not read (a typo
-/// would silently drop a scenario, a pack or a library).
+//! Refuses the keys of a plugin.yaml that the catalog does not read (a typo
+//! would silently drop a scenario, a pack or a library).
 static Result<void> checkManifestKeys(ConfigNode const& p_root)
 {
     ROBOTIK_TRY(p_root.checkKeys({ "plugin",
@@ -86,7 +86,7 @@ static Result<void> checkManifestKeys(ConfigNode const& p_root)
 }
 
 // -----------------------------------------------------------------------------
-/// True when the text is a plausible shared-library file name.
+//! True when the text is a plausible shared-library file name.
 static bool libraryName(std::string const& p_name)
 {
     if (p_name.size() < 4U || !p_name.ends_with(".so"))
@@ -109,8 +109,8 @@ static bool libraryName(std::string const& p_name)
 }
 
 // -----------------------------------------------------------------------------
-/// A relative name. Whether it stays in the package is checked on its
-/// canonical path (".." and symbolic links are followed).
+//! A relative name. Whether it stays in the package is checked on its
+//! canonical path (".." and symbolic links are followed).
 static bool relativeName(std::string const& p_file)
 {
     if (p_file.empty())
@@ -126,7 +126,7 @@ static bool relativeName(std::string const& p_file)
 }
 
 // -----------------------------------------------------------------------------
-/// Canonical path, or the absolute path when canonicalization fails.
+//! Canonical path, or the absolute path when canonicalization fails.
 static std::filesystem::path canonicalOf(std::filesystem::path const& p_path)
 {
     std::error_code error;
@@ -136,7 +136,7 @@ static std::filesystem::path canonicalOf(std::filesystem::path const& p_path)
 }
 
 // -----------------------------------------------------------------------------
-/// True when a file stays inside a directory once links are resolved.
+//! True when a file stays inside a directory once links are resolved.
 static bool contained(std::filesystem::path const& p_root,
                       std::filesystem::path const& p_file)
 {
@@ -158,9 +158,9 @@ static bool contained(std::filesystem::path const& p_root,
 }
 
 // -----------------------------------------------------------------------------
-/// Search beside plugin.yaml first, as in an installed package. Otherwise
-/// search beside the executable, for packages read from the source tree with
-/// libraries in build/.
+//! Search beside plugin.yaml first, as in an installed package. Otherwise
+//! search beside the executable, for packages read from the source tree with
+//! libraries in build/.
 static std::filesystem::path resolveLibrary(std::filesystem::path const& p_root,
                                             std::string const& p_name)
 {
@@ -182,7 +182,7 @@ static std::filesystem::path resolveLibrary(std::filesystem::path const& p_root,
 }
 
 // -----------------------------------------------------------------------------
-/// Turns a file stem into a title; underscores and dashes become spaces.
+//! Turns a file stem into a title; underscores and dashes become spaces.
 static std::string titleFromStem(std::string p_stem)
 {
     for (char& character : p_stem)
@@ -196,10 +196,10 @@ static std::string titleFromStem(std::string p_stem)
 }
 
 // -----------------------------------------------------------------------------
-/// Entries of a "scenarios:" or "experiments:" section: listed, or every
-/// runnable file of the folder (*.scenario.yaml, *.rl.yaml,
-/// *.experiment.yaml, or a YAML file without a role). Files must stay in
-/// the package. False, with @p_why set, on an invalid section or file.
+//! Entries of a "scenarios:" or "experiments:" section: listed, or every
+//! runnable file of the folder (*.scenario.yaml, *.rl.yaml,
+//! *.experiment.yaml, or a YAML file without a role). Files must stay in
+//! the package. False, with @p_why set, on an invalid section or file.
 static bool readEntries(ConfigNode const& p_section,
                         std::filesystem::path const& p_root,
                         bool p_owns_clock,
@@ -283,8 +283,8 @@ static bool readEntries(ConfigNode const& p_section,
 }
 
 // -----------------------------------------------------------------------------
-/// One dependencies.system or dependencies.thirdparties entry. It can contain
-/// named settings or one value: the repository or package name.
+//! One dependencies.system or dependencies.thirdparties entry. It can contain
+//! named settings or one value: the repository or package name.
 static ThirdParty libraryOf(ConfigNode const& p_item)
 {
     ThirdParty entry;

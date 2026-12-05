@@ -14,7 +14,7 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// The backend of one robot: measures what the other simulator sent for it.
+//! The backend of one robot: measures what the other simulator sent for it.
 // ****************************************************************************
 class ExternalMember final: public RobotBackend, public PhysicsWorld
 {
@@ -105,9 +105,9 @@ public:
 private:
 
     // -------------------------------------------------------------------------
-    /// Writes the base and the joints received; the speed of a joint is its
-    /// change since the last step.
-    /// @param p_dt Time since the last step; zero at a reset (no speed).
+    //! Writes the base and the joints received; the speed of a joint is its
+    //! change since the last step.
+    //! @param p_dt Time since the last step; zero at a reset (no speed).
     // -------------------------------------------------------------------------
     void measure(RobotIo& p_robot, Seconds p_dt)
     {
@@ -139,11 +139,11 @@ private:
         }
     }
 
-    /// The world of the other simulator.
+    //! The world of the other simulator.
     std::shared_ptr<ExternalWorld> m_world;
-    /// Id of the robot in the world file.
+    //! Id of the robot in the world file.
     std::string m_robot;
-    /// Position of each joint at the last step, by joint id.
+    //! Position of each joint at the last step, by joint id.
     std::vector<double> m_previous;
 };
 

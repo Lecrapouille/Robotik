@@ -19,7 +19,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Finds the live shape entity with this id; callers do not own it.
+//! Finds the live shape entity with this id; callers do not own it.
 [[nodiscard]] static compages::world::Entity
 findObject(compages::world::World& p_world, std::string_view p_name)
 {
@@ -35,8 +35,8 @@ findObject(compages::world::World& p_world, std::string_view p_name)
     return found;
 }
 
-/// Largest gap between the suction tip and the top face of an object that
-/// still grasps it (same as the abstract level).
+//! Largest gap between the suction tip and the top face of an object that
+//! still grasps it (same as the abstract level).
 static constexpr double CONTACT_DISTANCE_M = 0.02;
 
 // -----------------------------------------------------------------------------

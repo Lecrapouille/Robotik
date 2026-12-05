@@ -5,11 +5,14 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file JointCommands.hpp
-/// Shared numerical boundary for manual and trajectory joint commands.
-/// @par Contract
-/// Targets are indexed by JointId in rad or m. Extra entries are ignored;
-/// bounded joints are clamped before the typed command is sent.
+// ****************************************************************************
+//! @file JointCommands.hpp
+//! Shared numerical boundary for manual and trajectory joint commands.
+//! @par Contract
+//! Targets are indexed by JointId in rad or m. Extra entries are ignored;
+//! bounded joints are clamped before the typed command is sent.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Robot/Robot.hpp"
@@ -19,7 +22,7 @@
 
 namespace robotik::detail
 {
-/// Keeps a joint target inside its physical limits.
+//! Keeps a joint target inside its physical limits.
 template <class Position>
 inline Position clampJoint(JointSet const& p_joints,
                            JointHandle<Position> p_joint,
@@ -30,7 +33,7 @@ inline Position clampJoint(JointSet const& p_joints,
                              : p_value;
 }
 
-/// Applies an IK or trajectory result through the typed joint API.
+//! Applies an IK or trajectory result through the typed joint API.
 inline void applyJointPositions(Robot& p_robot,
                                 std::span<double const> p_positions)
 {

@@ -11,7 +11,7 @@
 
 #include <sstream>
 
-/// Loads the line-follower scenario logic and shows its navigation.
+//! Loads the line-follower scenario logic and shows its navigation.
 class LineFollowerPlugin final: public robotik::ScenarioPlugin
 {
 public:
@@ -42,7 +42,7 @@ public:
 private:
 
     // -----------------------------------------------------------------------------
-    /// Fixes, laps and the estimate against the truth.
+    //! Fixes, laps and the estimate against the truth.
     void draw(robotik::Canvas const& p_canvas) const
     {
         LineFollowerLogic const* line = logic<LineFollowerLogic>();

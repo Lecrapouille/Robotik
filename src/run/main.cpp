@@ -5,14 +5,16 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file main.cpp
-/// robotik-run: runs a scenario, an experiment or a factory without a
-/// window (Headless.hpp of src/host/). With --external, another simulator
-/// plays the scenario through a TCP port
-/// (doc/reference/external-simulator.md).
-///
-/// Exit code: 0 when every run passed its assertions, 2 when one failed, 1
-/// when a file or a plugin could not be loaded.
+// ****************************************************************************
+//! @file main.cpp
+//! robotik-run: runs a scenario, an experiment or a factory without a
+//! window (Headless.hpp of src/host/). With --external, another simulator
+//! plays the scenario through a TCP port
+//! (doc/reference/external-simulator.md).
+//!
+//! Exit code: 0 when every run passed its assertions, 2 when one failed, 1
+//! when a file or a plugin could not be loaded.
+// ****************************************************************************
 
 #include "Headless.hpp"
 

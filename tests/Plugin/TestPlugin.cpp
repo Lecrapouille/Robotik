@@ -22,7 +22,7 @@
 #include <string>
 
 // -----------------------------------------------------------------------------
-/// Resolves a path from the repository root, from build/ or from src.
+//! Resolves a path from the repository root, from build/ or from src.
 static std::filesystem::path repo(std::filesystem::path const& p_relative)
 {
     for (char const* root : { ".", ".." })
@@ -38,7 +38,7 @@ static std::filesystem::path repo(std::filesystem::path const& p_relative)
 }
 
 // -----------------------------------------------------------------------------
-/// Directory of the build, next to the sources or one level above.
+//! Directory of the build, next to the sources or one level above.
 static std::filesystem::path buildRoot()
 {
     for (char const* root : { "build", "../build" })
@@ -52,8 +52,8 @@ static std::filesystem::path buildRoot()
 }
 
 // -----------------------------------------------------------------------------
-/// Directory of the built plugins: next to the test program
-/// (<build>/bin/RobotIK-tests, <build>/lib/robotik/plugins).
+//! Directory of the built plugins: next to the test program
+//! (<build>/bin/RobotIK-tests, <build>/lib/robotik/plugins).
 static std::filesystem::path pluginsRoot()
 {
     std::error_code error;
@@ -65,7 +65,7 @@ static std::filesystem::path pluginsRoot()
 }
 
 // -----------------------------------------------------------------------------
-/// Draws the first plugin panel and returns the text it wrote.
+//! Draws the first plugin panel and returns the text it wrote.
 static std::string drawPanel(robotik::PluginHost const& p_host)
 {
     if (p_host.panels().empty() || p_host.panels().front().draw == nullptr)
@@ -382,10 +382,10 @@ TEST(StandaloneSimulation,
 }
 
 // -----------------------------------------------------------------------------
-/// Runs a scenario of the DualArm plugin to its end; false when not built.
-/// With @p p_parallel false the plan runs step by step: its assertions
-/// (time, overlap) are written for the parallel plan, so only the success of
-/// the controller is checked.
+//! Runs a scenario of the DualArm plugin to its end; false when not built.
+//! With @p p_parallel false the plan runs step by step: its assertions
+//! (time, overlap) are written for the parallel plan, so only the success of
+//! the controller is checked.
 static bool runDualArm(std::string const& p_scenario,
                        double& p_time,
                        double& p_overlap,

@@ -17,10 +17,10 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Where the robot of the cell is in the frame of the beliefs: a robot
-/// alone keeps them in its base frame, so it is at their origin.
-/// @throws std::logic_error when the cell has several robots: a distance
-///   "to the robot" would not say which one.
+//! Where the robot of the cell is in the frame of the beliefs: a robot
+//! alone keeps them in its base frame, so it is at their origin.
+//! @throws std::logic_error when the cell has several robots: a distance
+//!   "to the robot" would not say which one.
 static Vector3 robotPoint(CellContext const& p_context)
 {
     if (p_context.team.size() > 1U)
@@ -31,7 +31,7 @@ static Vector3 robotPoint(CellContext const& p_context)
 }
 
 // -----------------------------------------------------------------------------
-/// The person @p p_name if the robot saw it less than @p p_max_age ago.
+//! The person @p p_name if the robot saw it less than @p p_max_age ago.
 static WorldPerson const* fresh(CellContext const& p_context,
                                 std::string const& p_name,
                                 Seconds p_max_age)

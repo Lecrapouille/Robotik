@@ -5,16 +5,19 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file PluginHost.hpp
-/// Provides the services a plugin can use: messages, menus, panels and access
-/// to its scenario.
-///
-/// It is the host side of the C border (@ref RobotIKHostAPI). It knows no
-/// window toolkit: the simulator draws the menus and panels it holds.
-///
-/// @par Contract
-/// - Promises: the plugin only reaches the host through these services; the
-///   menus and panels it adds are removed when it unloads.
+// ****************************************************************************
+//! @file PluginHost.hpp
+//! Provides the services a plugin can use: messages, menus, panels and access
+//! to its scenario.
+//!
+//! It is the host side of the C border (@ref RobotIKHostAPI). It knows no
+//! window toolkit: the simulator draws the menus and panels it holds.
+//!
+//! @par Contract
+//! - Promises: the plugin only reaches the host through these services; the
+//!   menus and panels it adds are removed when it unloads.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Package/Plugin/PluginABI.h"
@@ -32,66 +35,66 @@ class ScenarioLogic;
 class Simulation;
 
 // ****************************************************************************
-/// A menu entry added by a plugin. The host draws it and calls
-/// @ref callback when the user picks it.
-///
-/// @code
-/// for (robotik::PluginMenuItem const& item : host.menus())
-///     if (ImGui::MenuItem(item.label.c_str()))
-///         item.callback(item.user);
-/// @endcode
+//! A menu entry added by a plugin. The host draws it and calls
+//! @ref callback when the user picks it.
+//!
+//! @code
+//! for (robotik::PluginMenuItem const& item : host.menus())
+//!     if (ImGui::MenuItem(item.label.c_str()))
+//!         item.callback(item.user);
+//! @endcode
 // ****************************************************************************
 struct PluginMenuItem
 {
-    /// Handle given to the plugin, to remove the entry.
+    //! Handle given to the plugin, to remove the entry.
     std::uint32_t id = 0;
-    /// Menu holding the entry (e.g. "Robot").
+    //! Menu holding the entry (e.g. "Robot").
     std::string menu;
-    /// Text of the entry.
+    //! Text of the entry.
     std::string label;
-    /// Function of the plugin called on a click.
+    //! Function of the plugin called on a click.
     void (*callback)(void*) = nullptr;
-    /// Pointer given back to @ref callback.
+    //! Pointer given back to @ref callback.
     void* user = nullptr;
 };
 
 // ****************************************************************************
-/// A panel added by a plugin. The host opens a window and calls @ref draw
-/// every frame with a canvas to draw on.
-///
-/// @code
-/// for (robotik::PluginPanel const& panel : host.panels())
-///     panel.draw(panel.user, &canvas);
-/// @endcode
+//! A panel added by a plugin. The host opens a window and calls @ref draw
+//! every frame with a canvas to draw on.
+//!
+//! @code
+//! for (robotik::PluginPanel const& panel : host.panels())
+//!     panel.draw(panel.user, &canvas);
+//! @endcode
 // ****************************************************************************
 struct PluginPanel
 {
-    /// Handle given to the plugin, to remove the panel.
+    //! Handle given to the plugin, to remove the panel.
     std::uint32_t id = 0;
-    /// Stable key, to remember the layout.
+    //! Stable key, to remember the layout.
     std::string key;
-    /// Window title.
+    //! Window title.
     std::string title;
-    /// Function of the plugin drawing the content.
+    //! Function of the plugin drawing the content.
     void (*draw)(void*, RobotIKCanvas const*) = nullptr;
-    /// Pointer given back to @ref draw.
+    //! Pointer given back to @ref draw.
     void* user = nullptr;
 };
 
 // ****************************************************************************
-/// Menus, panels, event subscriptions and the bound scenario logic.
-///
-/// The object address is the @ref RobotIKHost pointer. It must not move for
-/// the lifetime of a plugin instance.
-///
-/// @code
-/// robotik::PluginHost host;
-/// plugin.create(host.api());
-/// host.setScenarioPath(file.string());
-/// host.attach(&simulation);
-/// plugin.setup("wave");
-/// robotik::ScenarioLogic* logic = host.logic(); // bound by the plugin
-/// @endcode
+//! Menus, panels, event subscriptions and the bound scenario logic.
+//!
+//! The object address is the @ref RobotIKHost pointer. It must not move for
+//! the lifetime of a plugin instance.
+//!
+//! @code
+//! robotik::PluginHost host;
+//! plugin.create(host.api());
+//! host.setScenarioPath(file.string());
+//! host.attach(&simulation);
+//! plugin.setup("wave");
+//! robotik::ScenarioLogic* logic = host.logic(); // bound by the plugin
+//! @endcode
 // ****************************************************************************
 class PluginHost
 {
@@ -104,7 +107,7 @@ public:
     PluginHost& operator=(PluginHost&&) = delete;
 
     // -------------------------------------------------------------------------
-    /// @return The C functions to give to the plugin; they call this object.
+    //! @return The C functions to give to the plugin; they call this object.
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotIKHostAPI const* api() const
     {
@@ -112,7 +115,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The last error reported by the plugin, or empty.
+    //! @return The last error reported by the plugin, or empty.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& error() const
     {
@@ -120,7 +123,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The scenario logic bound by the plugin, or null.
+    //! @return The scenario logic bound by the plugin, or null.
     // -------------------------------------------------------------------------
     [[nodiscard]] ScenarioLogic* logic() const
     {
@@ -128,7 +131,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The menu entries added by the plugin.
+    //! @return The menu entries added by the plugin.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<PluginMenuItem> const& menus() const
     {
@@ -136,7 +139,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The panels added by the plugin.
+    //! @return The panels added by the plugin.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<PluginPanel> const& panels() const
     {
@@ -144,9 +147,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Tells whether the plugin wants a kind of event.
-    /// @param p_kind A @c RobotIKEventKind value.
-    /// @return True when the plugin subscribed to it.
+    //! Tells whether the plugin wants a kind of event.
+    //! @param p_kind A @c RobotIKEventKind value.
+    //! @return True when the plugin subscribed to it.
     // -------------------------------------------------------------------------
     [[nodiscard]] bool subscribed(std::uint32_t p_kind) const
     {
@@ -154,27 +157,27 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Sets the scenario file the plugin may ask for.
-    /// @param p_path Path of the scenario file.
+    //! Sets the scenario file the plugin may ask for.
+    //! @param p_path Path of the scenario file.
     // -------------------------------------------------------------------------
     void setScenarioPath(std::string p_path);
 
     // -------------------------------------------------------------------------
-    /// Gives the plugin access to a simulation.
-    /// @param p_simulation Simulation to expose; not owned.
+    //! Gives the plugin access to a simulation.
+    //! @param p_simulation Simulation to expose; not owned.
     // -------------------------------------------------------------------------
     void attach(Simulation* p_simulation);
 
-    /// Forgets the simulation (before it is destroyed).
+    //! Forgets the simulation (before it is destroyed).
     void detach();
 
-    /// Removes every menu entry and panel.
+    //! Removes every menu entry and panel.
     void clearUi();
-    /// Removes every event subscription.
+    //! Removes every event subscription.
     void clearSubscriptions();
-    /// Forgets the bound scenario logic.
+    //! Forgets the bound scenario logic.
     void clearLogic();
-    /// Forgets the last error.
+    //! Forgets the last error.
     void clearError();
 
 private:
@@ -199,23 +202,23 @@ private:
     friend void* hostSimulation(RobotIKHost* p_host);
     friend void hostBindLogic(RobotIKHost* p_host, void* p_logic);
 
-    /// C functions given to the plugin.
+    //! C functions given to the plugin.
     RobotIKHostAPI m_api{};
-    /// Last error reported by the plugin.
+    //! Last error reported by the plugin.
     std::string m_error;
-    /// Scenario file the plugin may ask for.
+    //! Scenario file the plugin may ask for.
     std::string m_scenario_path;
-    /// Simulation exposed to the plugin, or null.
+    //! Simulation exposed to the plugin, or null.
     Simulation* m_simulation = nullptr;
-    /// ScenarioLogic bound by the plugin, or null.
+    //! ScenarioLogic bound by the plugin, or null.
     ScenarioLogic* m_logic = nullptr;
-    /// Menu entries added by the plugin.
+    //! Menu entries added by the plugin.
     std::vector<PluginMenuItem> m_menus;
-    /// Panels added by the plugin.
+    //! Panels added by the plugin.
     std::vector<PluginPanel> m_panels;
-    /// Event kinds the plugin subscribed to.
+    //! Event kinds the plugin subscribed to.
     std::unordered_set<std::uint32_t> m_subscriptions;
-    /// Next handle of a menu entry or a panel.
+    //! Next handle of a menu entry or a panel.
     std::uint32_t m_next_id = 1;
 };
 

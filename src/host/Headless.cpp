@@ -5,14 +5,16 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Headless.cpp
-/// Runs a scenario, every case of an experiment, or a factory (several
-/// cells joined by buffers), without a window. With --external, another
-/// simulator plays the scenario through a TCP port
-/// (doc/reference/external-simulator.md).
-///
-/// Exit code: 0 when every run passed its assertions, 2 when one failed, 1
-/// when a file or a plugin could not be loaded.
+// ****************************************************************************
+//! @file Headless.cpp
+//! Runs a scenario, every case of an experiment, or a factory (several
+//! cells joined by buffers), without a window. With --external, another
+//! simulator plays the scenario through a TCP port
+//! (doc/reference/external-simulator.md).
+//!
+//! Exit code: 0 when every run passed its assertions, 2 when one failed, 1
+//! when a file or a plugin could not be loaded.
+// ****************************************************************************
 
 #include "RobotIK/Package/ExternalSession.hpp"
 #include "RobotIK/Package/Factory.hpp"
@@ -42,36 +44,36 @@
 #include <vector>
 
 #define HEADLESS_DT_S 0.01
-/// Safety net for scenarios without a timeout of their own.
+//! Safety net for scenarios without a timeout of their own.
 #define HEADLESS_TIMEOUT_S 600.0
 
-/// Command line of robotik-run.
+//! Command line of robotik-run.
 struct Options
 {
     std::filesystem::path file;
     std::optional<std::uint64_t> seed;
     std::filesystem::path report;
     bool trace = false;
-    /// How fast the runs go: as fast as possible by default; --real-time
-    /// follows the wall clock (hardware in the loop, a demo to watch).
+    //! How fast the runs go: as fast as possible by default; --real-time
+    //! follows the wall clock (hardware in the loop, a demo to watch).
     robotik::Pacer pace;
-    /// --external: the TCP port on which another simulator plays the
-    /// scenario (0: one the system chooses).
+    //! --external: the TCP port on which another simulator plays the
+    //! scenario (0: one the system chooses).
     std::optional<unsigned short> external;
-    /// --input name=value: the values of inputs of the scenario.
+    //! --input name=value: the values of inputs of the scenario.
     std::map<std::string, std::string, std::less<>> inputs;
-    /// --only-failed report.json: play again the failed runs of a report.
+    //! --only-failed report.json: play again the failed runs of a report.
     std::filesystem::path only_failed;
-    /// --keep-failures: add the failed runs to the regressions file.
+    //! --keep-failures: add the failed runs to the regressions file.
     bool keep_failures = false;
 };
 
 // -----------------------------------------------------------------------------
-/// Program name in the messages: robotik-run, or robotik-sim --headless.
+//! Program name in the messages: robotik-run, or robotik-sim --headless.
 static char const* s_program = "robotik-run";
 
 // -----------------------------------------------------------------------------
-/// Prints the command line on the error stream.
+//! Prints the command line on the error stream.
 static void usage()
 {
     std::cerr << "usage: " << s_program
@@ -86,7 +88,7 @@ static void usage()
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the scenario path and the optional flags.
+//! Reads the scenario path and the optional flags.
 static std::optional<Options> parse(int argc, char** argv)
 {
     Options options;
@@ -168,7 +170,7 @@ static std::optional<Options> parse(int argc, char** argv)
 }
 
 // -----------------------------------------------------------------------------
-/// Prints each skill run of the finished simulation.
+//! Prints each skill run of the finished simulation.
 static void printTrace(robotik::Simulation const& p_simulation)
 {
     if (robotik::Story const* story = p_simulation.mission().story())
@@ -228,8 +230,8 @@ static void printTrace(robotik::Simulation const& p_simulation)
 }
 
 // ----------------------------------------------------------------------------
-/// Plays the messages of another simulator until it quits or leaves.
-/// @return False when the port cannot be opened.
+//! Plays the messages of another simulator until it quits or leaves.
+//! @return False when the port cannot be opened.
 // ----------------------------------------------------------------------------
 static bool playExternal(robotik::StandaloneSimulation& p_opened,
                          unsigned short p_port)
@@ -266,9 +268,9 @@ static bool playExternal(robotik::StandaloneSimulation& p_opened,
 }
 
 // ----------------------------------------------------------------------------
-/// One run of an opened simulation (its plugin, its world, its scenario): it
-/// goes until the scenario says it ends, or, with @p p_external, until the
-/// other simulator quits. @p_opened failed: the record says why.
+//! One run of an opened simulation (its plugin, its world, its scenario): it
+//! goes until the scenario says it ends, or, with @p p_external, until the
+//! other simulator quits. @p_opened failed: the record says why.
 // ----------------------------------------------------------------------------
 static robotik::RunRecord
 run(robotik::Result<robotik::StandaloneSimulation> p_opened,
@@ -353,8 +355,8 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
 }
 
 // -----------------------------------------------------------------------------
-/// Runs a factory until its job is done, its timeout or the safety net.
-/// @return The exit code: 0 passed, 2 failed, 1 a load error.
+//! Runs a factory until its job is done, its timeout or the safety net.
+//! @return The exit code: 0 passed, 2 failed, 1 a load error.
 static int runFactory(Options const& p_options)
 {
     if (p_options.seed || !p_options.report.empty())

@@ -15,7 +15,7 @@
 #include "RobotIK/Package/Plugin/PluginAPI.hpp"
 #include "RobotIK/Package/Plugin/PluginManager.hpp"
 
-/// The smallest plugin: an id, no scenario.
+//! The smallest plugin: an id, no scenario.
 class BuiltinTestPlugin final: public robotik::Plugin
 {
 public:

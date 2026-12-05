@@ -5,32 +5,35 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Math.hpp
-/// Names the units, positions and rotations used by RobotIK.
-///
-/// The quantity types come from the units library used by Compages, so a
-/// robot and its picture use the same units. This header gives them short
-/// names and groups the three quantities of a planar velocity command.
-///
-/// A unit is part of the type: a duration cannot be added to a length, and
-/// a function asking for an angle cannot be given metres by mistake.
-///
-/// @code
-/// robotik::Seconds const dt(0.01);
-/// robotik::Pose tool;
-/// tool.position = robotik::Vector3(0.3, 0.0, 0.2);
-/// tool.rotation = robotik::Quaternion::fromRpy(robotik::Radians(0.0),
-///                                              robotik::Radians(1.5708),
-///                                              robotik::Radians(0.0));
-/// double const heading = robotik::yaw(tool.rotation).value();
-/// double const reach = robotik::norm(tool.position);
-/// robotik::Length const gap = robotik::distance(tool, robotik::Pose{});
-/// @endcode
-///
-/// @par Contract
-/// - Promises: every quantity has its unit in its type; @c Pose is a position
-///   in metres plus a unit quaternion (w, x, y, z).
-/// - Expects: Z up, metres, radians (see doc/reference/glossary.md, "Frame").
+// ****************************************************************************
+//! @file Math.hpp
+//! Names the units, positions and rotations used by RobotIK.
+//!
+//! The quantity types come from the units library used by Compages, so a
+//! robot and its picture use the same units. This header gives them short
+//! names and groups the three quantities of a planar velocity command.
+//!
+//! A unit is part of the type: a duration cannot be added to a length, and
+//! a function asking for an angle cannot be given metres by mistake.
+//!
+//! @code
+//! robotik::Seconds const dt(0.01);
+//! robotik::Pose tool;
+//! tool.position = robotik::Vector3(0.3, 0.0, 0.2);
+//! tool.rotation = robotik::Quaternion::fromRpy(robotik::Radians(0.0),
+//!                                              robotik::Radians(1.5708),
+//!                                              robotik::Radians(0.0));
+//! double const heading = robotik::yaw(tool.rotation).value();
+//! double const reach = robotik::norm(tool.position);
+//! robotik::Length const gap = robotik::distance(tool, robotik::Pose{});
+//! @endcode
+//!
+//! @par Contract
+//! - Promises: every quantity has its unit in its type; @c Pose is a position
+//!   in metres plus a unit quaternion (w, x, y, z).
+//! - Expects: Z up, metres, radians (see doc/reference/glossary.md, "Frame").
+// ****************************************************************************
+
 #pragma once
 
 #include "Compages/Core/Pose.hpp"
@@ -39,69 +42,69 @@
 namespace robotik
 {
 
-using compages::si::AngularAcceleration; ///< Turn acceleration (rad/s²).
-using compages::si::AngularVelocity;     ///< Turn rate (rad/s).
-using compages::si::Force;               ///< Force (N).
-using compages::si::Length;              ///< Distance (m).
-using compages::si::LinearVelocity;      ///< Speed (m/s).
-using compages::si::Radians;             ///< Angle (rad).
-using compages::si::Seconds;             ///< Duration (s).
-using compages::si::Torque;              ///< Torque (N.m).
+using compages::si::AngularAcceleration; //!< Turn acceleration (rad/s²).
+using compages::si::AngularVelocity;     //!< Turn rate (rad/s).
+using compages::si::Force;               //!< Force (N).
+using compages::si::Length;              //!< Distance (m).
+using compages::si::LinearVelocity;      //!< Speed (m/s).
+using compages::si::Radians;             //!< Angle (rad).
+using compages::si::Seconds;             //!< Duration (s).
+using compages::si::Torque;              //!< Torque (N.m).
 
 using Lengthf =
-    ::units::unit_t<::units::length::meters, float>; ///< Float distance buffer.
-using Mass = ::units::mass::kilogram_t;              ///< Mass (kg).
-using Frequency = ::units::frequency::hertz_t; ///< Cycles per second (Hz).
+    ::units::unit_t<::units::length::meters, float>; //!< Float distance buffer.
+using Mass = ::units::mass::kilogram_t;              //!< Mass (kg).
+using Frequency = ::units::frequency::hertz_t; //!< Cycles per second (Hz).
 using LinearAcceleration = ::units::acceleration::meters_per_second_squared_t;
 using MomentOfInertia = ::units::unit_t<
     ::units::compound_unit<::units::mass::kilograms,
                            ::units::squared<::units::length::meters>>>;
 
 // ****************************************************************************
-/// Velocity command on a floor plane, expressed in the robot base frame.
-/// Keeping the turn rate separate prevents treating it as a linear speed.
-/// @code
-/// robotik::PlanarVelocity command{ LinearVelocity(0.3), LinearVelocity(0.0),
-///                                  AngularVelocity(0.5) };
-/// @endcode
+//! Velocity command on a floor plane, expressed in the robot base frame.
+//! Keeping the turn rate separate prevents treating it as a linear speed.
+//! @code
+//! robotik::PlanarVelocity command{ LinearVelocity(0.3), LinearVelocity(0.0),
+//!                                  AngularVelocity(0.5) };
+//! @endcode
 // ****************************************************************************
 struct PlanarVelocity
 {
-    LinearVelocity forward{}; ///< Speed along base X.
-    LinearVelocity lateral{}; ///< Speed along base Y.
-    AngularVelocity yaw{};    ///< Turn rate about base Z.
+    LinearVelocity forward{}; //!< Speed along base X.
+    LinearVelocity lateral{}; //!< Speed along base Y.
+    AngularVelocity yaw{};    //!< Turn rate about base Z.
 };
 
-/// Position (m) or direction, in double precision: the type of
-/// @c Pose::position. A quantity that is not a length has its own type
-/// below (@ref Vector3mps, @ref Vector3N...).
+//! Position (m) or direction, in double precision: the type of
+//! @c Pose::position. A quantity that is not a length has its own type
+//! below (@ref Vector3mps, @ref Vector3N...).
 using Vector3 = compages::Vector3g;
-/// A move along X, Y, Z with its unit: `Vector3m(0.0_m, 0.0_m, 0.01_m)`.
+//! A move along X, Y, Z with its unit: `Vector3m(0.0_m, 0.0_m, 0.01_m)`.
 using Vector3m = compages::Vector3m;
-/// Three turns about X, Y, Z with their unit (rad).
+//! Three turns about X, Y, Z with their unit (rad).
 using Vector3rad = compages::Vector<Radians, 3u>;
-/// A velocity along X, Y, Z (m/s).
+//! A velocity along X, Y, Z (m/s).
 using Vector3mps = compages::Vector<LinearVelocity, 3u>;
-/// A turn rate about X, Y, Z (rad/s).
+//! A turn rate about X, Y, Z (rad/s).
 using Vector3radps = compages::Vector<AngularVelocity, 3u>;
-/// An acceleration along X, Y, Z (m/s²).
+//! An acceleration along X, Y, Z (m/s²).
 using Vector3mps2 = compages::Vector<LinearAcceleration, 3u>;
-/// A force along X, Y, Z (N).
+//! A force along X, Y, Z (N).
 using Vector3N = compages::Vector<Force, 3u>;
-/// A torque about X, Y, Z (N.m).
+//! A torque about X, Y, Z (N.m).
 using Vector3Nm = compages::Vector<Torque, 3u>;
-/// Moments of inertia about X, Y, Z (kg.m²).
+//! Moments of inertia about X, Y, Z (kg.m²).
 using Vector3kgm2 = compages::Vector<MomentOfInertia, 3u>;
 
 // ----------------------------------------------------------------------------
-/// The numbers of a vector with a unit, in SI, for a computation inside an
-/// implementation (a filter, a physics engine). Call it once at the top,
-/// then give the result back with @ref withUnit.
-/// @code
-/// robotik::Vector3 const v = robotik::plain(track.velocity); // m/s
-/// @endcode
-/// @param p_vector A vector of quantities (m, m/s, N...).
-/// @return The same values without their unit.
+//! The numbers of a vector with a unit, in SI, for a computation inside an
+//! implementation (a filter, a physics engine). Call it once at the top,
+//! then give the result back with @ref withUnit.
+//! @code
+//! robotik::Vector3 const v = robotik::plain(track.velocity); // m/s
+//! @endcode
+//! @param p_vector A vector of quantities (m, m/s, N...).
+//! @return The same values without their unit.
 // ----------------------------------------------------------------------------
 template <typename Q>
 [[nodiscard]] inline Vector3 plain(compages::Vector<Q, 3u> const& p_vector)
@@ -110,35 +113,35 @@ template <typename Q>
 }
 
 // ----------------------------------------------------------------------------
-/// Gives SI numbers their unit back: the reverse of @ref plain.
-/// @code
-/// track.velocity = robotik::withUnit<robotik::LinearVelocity>(v);
-/// @endcode
-/// @tparam Q Unit of each value (@c Length, @c LinearVelocity, @c Force...).
-/// @param p_values Values in SI.
-/// @return The vector of quantities.
+//! Gives SI numbers their unit back: the reverse of @ref plain.
+//! @code
+//! track.velocity = robotik::withUnit<robotik::LinearVelocity>(v);
+//! @endcode
+//! @tparam Q Unit of each value (@c Length, @c LinearVelocity, @c Force...).
+//! @param p_values Values in SI.
+//! @return The vector of quantities.
 // ----------------------------------------------------------------------------
 template <typename Q>
 [[nodiscard]] inline compages::Vector<Q, 3u> withUnit(Vector3 const& p_values)
 {
     return compages::Vector<Q, 3u>(Q(p_values.x), Q(p_values.y), Q(p_values.z));
 }
-/// Rotation as a unit quaternion (w, x, y, z).
+//! Rotation as a unit quaternion (w, x, y, z).
 using Quaternion = compages::Quatd;
-/// Where a frame is and how it is turned, in its parent frame (position in m).
+//! Where a frame is and how it is turned, in its parent frame (position in m).
 using Pose = compages::Posed;
 
-using compages::yaw;          ///< Heading about Z of a rotation.
-using compages::vector::norm; ///< Length of a vector.
+using compages::yaw;          //!< Heading about Z of a rotation.
+using compages::vector::norm; //!< Length of a vector.
 
 // ----------------------------------------------------------------------------
-/// Straight distance between two points.
-/// @code
-/// robotik::Length const gap = robotik::distance(tool.position, cube.position);
-/// @endcode
-/// @param p_a First point (m).
-/// @param p_b Second point (m).
-/// @return |p_a - p_b|.
+//! Straight distance between two points.
+//! @code
+//! robotik::Length const gap = robotik::distance(tool.position, cube.position);
+//! @endcode
+//! @param p_a First point (m).
+//! @param p_b Second point (m).
+//! @return |p_a - p_b|.
 // ----------------------------------------------------------------------------
 [[nodiscard]] inline Length distance(Vector3 const& p_a, Vector3 const& p_b)
 {
@@ -146,11 +149,11 @@ using compages::vector::norm; ///< Length of a vector.
 }
 
 // ----------------------------------------------------------------------------
-/// Straight distance between the origins of two frames; the rotations are
-/// not compared.
-/// @param p_a First frame.
-/// @param p_b Second frame, in the same parent frame as @p p_a.
-/// @return Distance between their positions.
+//! Straight distance between the origins of two frames; the rotations are
+//! not compared.
+//! @param p_a First frame.
+//! @param p_b Second frame, in the same parent frame as @p p_a.
+//! @return Distance between their positions.
 // ----------------------------------------------------------------------------
 [[nodiscard]] inline Length distance(Pose const& p_a, Pose const& p_b)
 {
@@ -158,11 +161,11 @@ using compages::vector::norm; ///< Length of a vector.
 }
 
 // ----------------------------------------------------------------------------
-/// Distance seen from above: X and Y only, Z is ignored. For "is the tool
-/// above the cube", or a robot on a floor.
-/// @param p_a First point (m).
-/// @param p_b Second point (m).
-/// @return Distance between their projections on the XY plane.
+//! Distance seen from above: X and Y only, Z is ignored. For "is the tool
+//! above the cube", or a robot on a floor.
+//! @param p_a First point (m).
+//! @param p_b Second point (m).
+//! @return Distance between their projections on the XY plane.
 // ----------------------------------------------------------------------------
 [[nodiscard]] inline Length planarDistance(Vector3 const& p_a,
                                            Vector3 const& p_b)
@@ -172,8 +175,8 @@ using compages::vector::norm; ///< Length of a vector.
 
 } // namespace robotik
 
-/// The unit suffixes: `0.01_m`, `0.2_rad`, `90.0_deg`, `0.5_s`. Write
-/// `using namespace robotik::literals;` in a function to use them.
+//! The unit suffixes: `0.01_m`, `0.2_rad`, `90.0_deg`, `0.5_s`. Write
+//! `using namespace robotik::literals;` in a function to use them.
 namespace robotik::literals
 {
 using namespace compages::si::literals;

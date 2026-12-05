@@ -25,7 +25,7 @@
 using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
-/// The 6-axis arm held at a ready posture, with MuJoCo or without physics.
+//! The 6-axis arm held at a ready posture, with MuJoCo or without physics.
 static robotik::StandaloneRobot readyArm(bool p_physics)
 {
     robotik::StandaloneRobot::Setup setup;
@@ -253,7 +253,7 @@ TEST(TeachPendant, AWaypointOfOtherJointsIsRefusedWithTheSameCount)
 }
 
 // -----------------------------------------------------------------------------
-/// The commanded joints of @p_robot, as a posture.
+//! The commanded joints of @p_robot, as a posture.
 static robotik::JointPosture commanded(robotik::Robot const& p_robot)
 {
     robotik::JointPosture posture;

@@ -5,22 +5,24 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file InspectorPanel.cpp
-/// The Inspector: everything about the item selected in any panel.
-///
-/// A skill shows its state and why, the resources it needs and who holds
-/// them, its preconditions and its last phases. A resource shows who holds
-/// it, who waits for it, who needs it and its faults. A robot shows its
-/// skills and its joints. An object shows what the robot believes of it
-/// against the truth of the simulator. Every related item is a link that
-/// selects it.
-/// With nothing selected, it sums up the run: what runs, what waits, what
-/// is in fault.
-///
-/// @par Contract
-/// Reads the simulation, never commands it: selecting is not acting.
-/// "Pin" keeps one item in the Inspector while the other panels follow the
-/// selection.
+// ****************************************************************************
+//! @file InspectorPanel.cpp
+//! The Inspector: everything about the item selected in any panel.
+//!
+//! A skill shows its state and why, the resources it needs and who holds
+//! them, its preconditions and its last phases. A resource shows who holds
+//! it, who waits for it, who needs it and its faults. A robot shows its
+//! skills and its joints. An object shows what the robot believes of it
+//! against the truth of the simulator. Every related item is a link that
+//! selects it.
+//! With nothing selected, it sums up the run: what runs, what waits, what
+//! is in fault.
+//!
+//! @par Contract
+//! Reads the simulation, never commands it: selecting is not acting.
+//! "Pin" keeps one item in the Inspector while the other panels follow the
+//! selection.
+// ****************************************************************************
 
 #include "SkillView.hpp"
 #include "Ui.hpp"
@@ -39,7 +41,7 @@
 #include <string>
 #include <vector>
 
-/// Phases listed under a skill.
+//! Phases listed under a skill.
 static constexpr std::size_t PHASES_SHOWN = 8U;
 
 // -----------------------------------------------------------------------------
@@ -77,7 +79,7 @@ bool itemLink(App& p_app, SelectionKind p_kind, std::string const& p_name)
 }
 
 // -----------------------------------------------------------------------------
-/// Robot a skill drives: its description, else the first robot.
+//! Robot a skill drives: its description, else the first robot.
 static std::string robotOf(robotik::Mission const& p_mission,
                            robotik::SkillId p_id)
 {
@@ -90,8 +92,8 @@ static std::string robotOf(robotik::Mission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-/// Top of every view: the kind in small grey capitals with Pin and
-/// Overview beside it, then the name, larger, with its state as a badge.
+//! Top of every view: the kind in small grey capitals with Pin and
+//! Overview beside it, then the name, larger, with its state as a badge.
 static void header(App& p_app,
                    char const* p_kind,
                    std::string const& p_name,
@@ -133,7 +135,7 @@ static void header(App& p_app,
 }
 
 // -----------------------------------------------------------------------------
-/// What the item is doing now, in one plain sentence.
+//! What the item is doing now, in one plain sentence.
 static void sentence(ImVec4 const& p_color, std::string const& p_text)
 {
     ImGui::PushStyleColor(ImGuiCol_Text, p_color);
@@ -143,8 +145,8 @@ static void sentence(ImVec4 const& p_color, std::string const& p_text)
 }
 
 // -----------------------------------------------------------------------------
-/// Starts a table of facts: a grey name on the left, its value on the
-/// right. Call endTable() only when it returns true.
+//! Starts a table of facts: a grey name on the left, its value on the
+//! right. Call endTable() only when it returns true.
 static bool beginFacts(char const* p_id)
 {
     if (!beginTable(p_id, 2, ImGuiTableFlags_SizingFixedFit))
@@ -157,7 +159,7 @@ static bool beginFacts(char const* p_id)
 }
 
 // -----------------------------------------------------------------------------
-/// Starts one fact: writes its name, the caller writes the value.
+//! Starts one fact: writes its name, the caller writes the value.
 static void factName(char const* p_name)
 {
     ImGui::TableNextRow();
@@ -167,7 +169,7 @@ static void factName(char const* p_name)
 }
 
 // -----------------------------------------------------------------------------
-/// A skill link in the color of its state.
+//! A skill link in the color of its state.
 static void skillLink(App& p_app, robotik::SkillId p_id)
 {
     robotik::SkillScheduler const& skills = p_app.simulation->mission().skills();
@@ -177,7 +179,7 @@ static void skillLink(App& p_app, robotik::SkillId p_id)
 }
 
 // -----------------------------------------------------------------------------
-/// "free", "held", "shared" or "FAULT", and its color.
+//! "free", "held", "shared" or "FAULT", and its color.
 static char const* resourceState(robotik::ResourceManager const& p_resources,
                                  robotik::ResourceId p_id,
                                  ImVec4& p_color)
@@ -202,7 +204,7 @@ static char const* resourceState(robotik::ResourceManager const& p_resources,
 }
 
 // -----------------------------------------------------------------------------
-/// Skills holding @p_id now.
+//! Skills holding @p_id now.
 static std::vector<robotik::SkillId>
 holders(robotik::SkillScheduler const& p_skills,
         robotik::ResourceManager const& p_resources,
@@ -233,8 +235,8 @@ holders(robotik::SkillScheduler const& p_skills,
 // --- Skill ------------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// Everything about one skill: what it does now, then its settings, its
-/// resources, its preconditions and its last runs.
+//! Everything about one skill: what it does now, then its settings, its
+//! resources, its preconditions and its last runs.
 static void skillView(App& p_app, robotik::SkillId p_id)
 {
     robotik::Simulation const& simulation = *p_app.simulation;
@@ -436,7 +438,7 @@ static void skillView(App& p_app, robotik::SkillId p_id)
 // --- Resource ---------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// Links to @p_ids on one line, or "none" in grey.
+//! Links to @p_ids on one line, or "none" in grey.
 static void skillLinks(App& p_app, std::vector<robotik::SkillId> const& p_ids)
 {
     if (p_ids.empty())
@@ -455,8 +457,8 @@ static void skillLinks(App& p_app, std::vector<robotik::SkillId> const& p_ids)
 }
 
 // -----------------------------------------------------------------------------
-/// Everything about one resource: who holds it, who waits for it, who
-/// needs it, its faults.
+//! Everything about one resource: who holds it, who waits for it, who
+//! needs it, its faults.
 static void resourceView(App& p_app, robotik::ResourceId p_id)
 {
     robotik::Mission const& mission = p_app.simulation->mission();
@@ -554,7 +556,7 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
 // --- Robot ------------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// Everything about one robot: who drives it, its joints, its skills.
+//! Everything about one robot: who drives it, its joints, its skills.
 static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
 {
     robotik::Mission const& mission = p_app.simulation->mission();
@@ -665,7 +667,7 @@ static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
 // --- Object -----------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// Word and color of where a belief comes from.
+//! Word and color of where a belief comes from.
 static char const* sourceOf(robotik::BeliefSource p_source, ImVec4& p_color)
 {
     switch (p_source)
@@ -688,7 +690,7 @@ static char const* sourceOf(robotik::BeliefSource p_source, ImVec4& p_color)
 }
 
 // -----------------------------------------------------------------------------
-/// True when @p_name is an object (a shape, not a decoration) of the world.
+//! True when @p_name is an object (a shape, not a decoration) of the world.
 static bool inWorld(App& p_app, std::string const& p_name)
 {
     bool found = false;
@@ -706,7 +708,7 @@ static bool inWorld(App& p_app, std::string const& p_name)
 }
 
 // -----------------------------------------------------------------------------
-/// What the robot believes of an object, against the truth.
+//! What the robot believes of an object, against the truth.
 static void objectView(App& p_app, std::string const& p_name)
 {
     robotik::Mission const& mission = p_app.simulation->mission();
@@ -809,7 +811,7 @@ static void objectView(App& p_app, std::string const& p_name)
 // --- Nothing selected ---------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// The run in a few lines: what runs, what waits, what is in fault.
+//! The run in a few lines: what runs, what waits, what is in fault.
 static void overview(App& p_app)
 {
     robotik::Mission const& mission = p_app.simulation->mission();

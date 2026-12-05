@@ -16,7 +16,7 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// An S-expression: a lower-case atom or a list.
+//! An S-expression: a lower-case atom or a list.
 // ****************************************************************************
 struct Sexpr
 {
@@ -31,7 +31,7 @@ struct Sexpr
     }
 
     // -----------------------------------------------------------------------------
-    /// Head of a list: @c "and" for @c (and ...), empty otherwise.
+    //! Head of a list: @c "and" for @c (and ...), empty otherwise.
     [[nodiscard]] std::string_view head() const
     {
         return is_list && !list.empty() && !list[0].is_list
@@ -41,7 +41,7 @@ struct Sexpr
 };
 
 // ****************************************************************************
-/// Reads PDDL text into S-expressions; comments start with ';'.
+//! Reads PDDL text into S-expressions; comments start with ';'.
 // ****************************************************************************
 class Reader
 {
@@ -154,8 +154,8 @@ private:
 };
 
 // ----------------------------------------------------------------------------
-/// Reads a typed list: @c "a b - t c - u d" gives a:t b:t c:u d:object.
-/// @c (either ...) types are read as @c object.
+//! Reads a typed list: @c "a b - t c - u d" gives a:t b:t c:u d:object.
+//! @c (either ...) types are read as @c object.
 // ----------------------------------------------------------------------------
 static std::vector<Parameter> typedList(std::vector<Sexpr> const& p_items,
                                         std::size_t p_from)
@@ -190,7 +190,7 @@ static std::vector<Parameter> typedList(std::vector<Sexpr> const& p_items,
 }
 
 // ----------------------------------------------------------------------------
-/// @c (p a ?x) as an atom.
+//! @c (p a ?x) as an atom.
 // ----------------------------------------------------------------------------
 static Atom atomOf(Sexpr const& p_node)
 {
@@ -204,8 +204,8 @@ static Atom atomOf(Sexpr const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-/// True for @c (at start ...), @c (at end ...) and @c (over all ...) of a
-/// durative action; @c (at ?p ?l) is a predicate named at.
+//! True for @c (at start ...), @c (at end ...) and @c (over all ...) of a
+//! durative action; @c (at ?p ?l) is a predicate named at.
 static bool isTimed(Sexpr const& p_node)
 {
     std::string_view const head = p_node.head();
@@ -219,9 +219,9 @@ static bool isTimed(Sexpr const& p_node)
 }
 
 // ----------------------------------------------------------------------------
-/// Collects the plain effects of @p_node into @p_action. Conditional,
-/// quantified and numeric effects mark the action as partial. For a durative
-/// action, only @c at @c end effects are kept: they hold once it is done.
+//! Collects the plain effects of @p_node into @p_action. Conditional,
+//! quantified and numeric effects mark the action as partial. For a durative
+//! action, only @c at @c end effects are kept: they hold once it is done.
 // ----------------------------------------------------------------------------
 static void collectEffects(Sexpr const& p_node, ActionSchema& p_action)
 {
@@ -262,8 +262,8 @@ static void collectEffects(Sexpr const& p_node, ActionSchema& p_action)
 }
 
 // ----------------------------------------------------------------------------
-/// True for the words of a PDDL formula that are not atoms: logic,
-/// time, comparison, arithmetic and assignment.
+//! True for the words of a PDDL formula that are not atoms: logic,
+//! time, comparison, arithmetic and assignment.
 // ----------------------------------------------------------------------------
 static bool connective(std::string_view p_head)
 {
@@ -285,8 +285,8 @@ static bool connective(std::string_view p_head)
 }
 
 // -----------------------------------------------------------------------------
-/// True for an atom of a formula: a predicate and its arguments, the
-/// predicate @c at included.
+//! True for an atom of a formula: a predicate and its arguments, the
+//! predicate @c at included.
 static bool atomic(Sexpr const& p_node)
 {
     return p_node.is_list && !p_node.list.empty() && !p_node.head().empty() &&
@@ -295,9 +295,9 @@ static bool atomic(Sexpr const& p_node)
 }
 
 // ----------------------------------------------------------------------------
-/// Collects the plain preconditions of @p_node into @p_action: a conjunction
-/// of atoms and negated atoms (@c at @c start and @c over @c all for a
-/// durative action). Anything else marks them partial.
+//! Collects the plain preconditions of @p_node into @p_action: a conjunction
+//! of atoms and negated atoms (@c at @c start and @c over @c all for a
+//! durative action). Anything else marks them partial.
 // ----------------------------------------------------------------------------
 static void collectPreconditions(Sexpr const& p_node, ActionSchema& p_action)
 {
@@ -339,19 +339,19 @@ static void collectPreconditions(Sexpr const& p_node, ActionSchema& p_action)
     }
 }
 
-/// When a part of a formula applies.
+//! When a part of a formula applies.
 enum class When
 {
-    Untimed, ///< Plain action: conditions at start, effects at end.
+    Untimed, //!< Plain action: conditions at start, effects at end.
     Start,
     End,
-    Always, ///< over all: conditions at both ends.
+    Always, //!< over all: conditions at both ends.
 };
 
 // ----------------------------------------------------------------------------
-/// Every atom named in a formula, at any depth: @c (p ?a b) and
-/// @c (f ?a) inside a comparison or an assignment, sorted by the phase it
-/// applies to. The variable lists of @c forall / @c exists are skipped.
+//! Every atom named in a formula, at any depth: @c (p ?a b) and
+//! @c (f ?a) inside a comparison or an assignment, sorted by the phase it
+//! applies to. The variable lists of @c forall / @c exists are skipped.
 // ----------------------------------------------------------------------------
 static void collectAtoms(Sexpr const& p_node,
                          ActionSchema& p_action,
@@ -413,7 +413,7 @@ static void collectAtoms(Sexpr const& p_node,
 }
 
 // ----------------------------------------------------------------------------
-/// Value following @p_key in a flat list (@c :parameters (...)).
+//! Value following @p_key in a flat list (@c :parameters (...)).
 // ----------------------------------------------------------------------------
 static Sexpr const* keyed(Sexpr const& p_node, std::string_view p_key)
 {
@@ -428,7 +428,7 @@ static Sexpr const* keyed(Sexpr const& p_node, std::string_view p_key)
 }
 
 // -----------------------------------------------------------------------------
-/// Drops leading and trailing whitespace.
+//! Drops leading and trailing whitespace.
 static std::string trim(std::string_view p_text)
 {
     std::size_t first = 0U;
@@ -447,7 +447,7 @@ static std::string trim(std::string_view p_text)
 }
 
 // -----------------------------------------------------------------------------
-/// True when a PDDL name starts with a letter and stays a token.
+//! True when a PDDL name starts with a letter and stays a token.
 static bool validName(std::string_view p_name)
 {
     if (p_name.empty() ||
@@ -508,7 +508,7 @@ std::string toString(Atom const& p_atom)
 }
 
 // ----------------------------------------------------------------------------
-/// Reads the atom of a literal: @c (in red_cube box) or a bare @c hand_empty.
+//! Reads the atom of a literal: @c (in red_cube box) or a bare @c hand_empty.
 static Result<Atom> atomOf(SExpression const& p_node, std::string_view p_text)
 {
     auto bad = [&](std::string const& p_why) -> Failure

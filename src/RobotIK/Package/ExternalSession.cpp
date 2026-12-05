@@ -26,7 +26,7 @@ namespace robotik
 {
 
 // ----------------------------------------------------------------------------
-/// A string as a JSON string, quotes included.
+//! A string as a JSON string, quotes included.
 static std::string quoted(std::string const& p_text)
 {
     std::string out = "\"";
@@ -69,7 +69,7 @@ static std::string quoted(std::string const& p_text)
 }
 
 // ----------------------------------------------------------------------------
-/// A finite number as JSON, with ten significant digits.
+//! A finite number as JSON, with ten significant digits.
 static std::string number(double p_value)
 {
     std::ostringstream out;
@@ -79,8 +79,8 @@ static std::string number(double p_value)
 }
 
 // ----------------------------------------------------------------------------
-/// @return True for the term of a query that @p p_queries names:
-///   "(skill_succeeded CheckIn)" for skill_succeeded.
+//! @return True for the term of a query that @p p_queries names:
+//!   "(skill_succeeded CheckIn)" for skill_succeeded.
 static bool isTermOf(std::string const& p_name,
                      std::vector<std::string> const& p_queries)
 {
@@ -112,8 +112,8 @@ ExternalSession::ExternalSession(Simulation& p_simulation,
 }
 
 // ----------------------------------------------------------------------------
-/// The id of a request as JSON: a number stays a number, other text is a
-/// string, no id is null.
+//! The id of a request as JSON: a number stays a number, other text is a
+//! string, no id is null.
 static std::string idOf(ConfigNode const& p_request)
 {
     ConfigNode const& id = p_request.at("id");
@@ -129,7 +129,7 @@ static std::string idOf(ConfigNode const& p_request)
 }
 
 // ----------------------------------------------------------------------------
-/// A JSON-RPC 2.0 error answer.
+//! A JSON-RPC 2.0 error answer.
 static std::string errorAnswer(std::string const& p_id,
                                int p_code,
                                std::string const& p_message)

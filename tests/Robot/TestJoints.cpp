@@ -16,7 +16,7 @@
 #include <vector>
 
 // -----------------------------------------------------------------------------
-/// A single revolute joint with the given speed ratio.
+//! A single revolute joint with the given speed ratio.
 static robotik::JointSet oneJoint(double p_speed_ratio)
 {
     robotik::JointSet joints;
@@ -49,7 +49,7 @@ TEST(Joints, InfiniteSpeedRatioAimsAtTheTargetAtOnce)
 }
 
 // -----------------------------------------------------------------------------
-/// One joint that turns ("elbow") and one that slides ("finger").
+//! One joint that turns ("elbow") and one that slides ("finger").
 static robotik::JointSet turnAndSlide()
 {
     robotik::JointSet joints;
@@ -115,8 +115,8 @@ TEST(Joints, ReachedNeedsTheJointToBeSlow)
     EXPECT_TRUE(joints.hasReached(0, 0.01));
 }
 
-/// A hardware-like backend: its clock moves by its own steps, not by the dt
-/// asked (here two times faster, or not at all).
+//! A hardware-like backend: its clock moves by its own steps, not by the dt
+//! asked (here two times faster, or not at all).
 class OwnClock final: public robotik::RobotBackend
 {
 public:

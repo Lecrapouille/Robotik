@@ -39,7 +39,7 @@ struct Span
 };
 
 // -----------------------------------------------------------------------------
-/// Appends a slice, merging it with the previous one of the same tone.
+//! Appends a slice, merging it with the previous one of the same tone.
 void pushSpan(std::vector<Span>& p_spans,
               std::size_t p_begin,
               std::size_t p_end,
@@ -59,7 +59,7 @@ void pushSpan(std::vector<Span>& p_spans,
 }
 
 // -----------------------------------------------------------------------------
-/// Colour of a tone, or null for the default text colour.
+//! Colour of a tone, or null for the default text colour.
 ImVec4 const* toneColor(Tone p_tone)
 {
     // Keys and PDDL sections use BLUE, numbers ORANGE, comments GREY.
@@ -91,7 +91,7 @@ ImVec4 const* toneColor(Tone p_tone)
 }
 
 // -----------------------------------------------------------------------------
-/// Draws one line as coloured slices, on the line already started.
+//! Draws one line as coloured slices, on the line already started.
 void drawSpans(std::string_view p_line, std::vector<Span> const& p_spans)
 {
     if (p_spans.empty())
@@ -121,7 +121,7 @@ void drawSpans(std::string_view p_line, std::vector<Span> const& p_spans)
 }
 
 // -----------------------------------------------------------------------------
-/// True when @p_word equals @p_lower, ignoring ASCII case.
+//! True when @p_word equals @p_lower, ignoring ASCII case.
 bool sameWord(std::string_view p_word, std::string_view p_lower)
 {
     if (p_word.size() != p_lower.size())
@@ -141,7 +141,7 @@ bool sameWord(std::string_view p_word, std::string_view p_lower)
 }
 
 // -----------------------------------------------------------------------------
-/// True when @p_word is one of @p_words (already lower case).
+//! True when @p_word is one of @p_words (already lower case).
 template <std::size_t N>
 bool oneOf(std::string_view p_word, std::string_view const (&p_words)[N])
 {
@@ -156,7 +156,7 @@ bool oneOf(std::string_view p_word, std::string_view const (&p_words)[N])
 }
 
 // -----------------------------------------------------------------------------
-/// Integer, float, hex, or an infinity / nan token.
+//! Integer, float, hex, or an infinity / nan token.
 bool isNumber(std::string_view p_token)
 {
     if (p_token.empty())
@@ -241,7 +241,7 @@ bool isNumber(std::string_view p_token)
 }
 
 // -----------------------------------------------------------------------------
-/// Language of a text tab, from the file extension.
+//! Language of a text tab, from the file extension.
 SyntaxPainter::Language languageOf(std::filesystem::path const& p_path)
 {
     std::string ext = p_path.extension().string();
@@ -261,7 +261,7 @@ SyntaxPainter::Language languageOf(std::filesystem::path const& p_path)
 }
 
 // -----------------------------------------------------------------------------
-/// True when the line is empty or only spaces and tabs.
+//! True when the line is empty or only spaces and tabs.
 bool isBlank(std::string_view p_line)
 {
     for (char c : p_line)
@@ -275,7 +275,7 @@ bool isBlank(std::string_view p_line)
 }
 
 // -----------------------------------------------------------------------------
-/// Columns of indentation. A tab counts as two spaces.
+//! Columns of indentation. A tab counts as two spaces.
 int leadingIndent(std::string_view p_line)
 {
     int indent = 0;
@@ -298,7 +298,7 @@ int leadingIndent(std::string_view p_line)
 }
 
 // -----------------------------------------------------------------------------
-/// A colon that ends a YAML key: followed by a space, the end, or a flow mark.
+//! A colon that ends a YAML key: followed by a space, the end, or a flow mark.
 bool isKeyColon(std::string_view p_line, std::size_t p_at)
 {
     if (p_at + 1 >= p_line.size())
@@ -311,7 +311,7 @@ bool isKeyColon(std::string_view p_line, std::size_t p_at)
 }
 
 // -----------------------------------------------------------------------------
-/// True when a YAML word stops at @p_at.
+//! True when a YAML word stops at @p_at.
 bool isYamlBreak(std::string_view p_line, std::size_t p_at)
 {
     char const c = p_line[p_at];
@@ -326,8 +326,8 @@ bool isYamlBreak(std::string_view p_line, std::size_t p_at)
 }
 
 // -----------------------------------------------------------------------------
-/// Read a YAML multi-line text marker, such as `|`, `|-`, `|+2` or `>`. @p_end
-/// points just after it.
+//! Read a YAML multi-line text marker, such as `|`, `|-`, `|+2` or `>`. @p_end
+//! points just after it.
 bool readBlockIndicator(std::string_view p_line,
                         std::size_t p_at,
                         std::size_t& p_end)
@@ -366,8 +366,8 @@ bool readBlockIndicator(std::string_view p_line,
 }
 
 // -----------------------------------------------------------------------------
-/// Scans a double-quoted string from @p_from. The opening quote is already
-/// passed.
+//! Scans a double-quoted string from @p_from. The opening quote is already
+//! passed.
 bool scanDouble(std::string_view p_line, std::size_t p_from, std::size_t& p_end)
 {
     std::size_t i = p_from;
@@ -391,7 +391,7 @@ bool scanDouble(std::string_view p_line, std::size_t p_from, std::size_t& p_end)
 }
 
 // -----------------------------------------------------------------------------
-/// Scans a single-quoted string. A doubled quote is an escaped quote.
+//! Scans a single-quoted string. A doubled quote is an escaped quote.
 bool scanSingle(std::string_view p_line, std::size_t p_from, std::size_t& p_end)
 {
     std::size_t i = p_from;
@@ -414,14 +414,14 @@ bool scanSingle(std::string_view p_line, std::size_t p_from, std::size_t& p_end)
 }
 
 // -----------------------------------------------------------------------------
-/// Letter, digit, underscore or hyphen.
+//! Letter, digit, underscore or hyphen.
 bool isNameChar(char p_c)
 {
     unsigned char const c = static_cast<unsigned char>(p_c);
     return std::isalnum(c) != 0 || p_c == '_' || p_c == '-';
 }
 
-/// State a YAML line reads and writes. The painter keeps it between lines.
+//! State a YAML line reads and writes. The painter keeps it between lines.
 struct YamlCursor
 {
     SyntaxPainter::Mode mode = SyntaxPainter::Mode::Code;
@@ -430,7 +430,7 @@ struct YamlCursor
 };
 
 // -----------------------------------------------------------------------------
-/// Colour one YAML line that is outside quoted or multi-line text.
+//! Colour one YAML line that is outside quoted or multi-line text.
 void colorYamlCode(std::string_view p_line,
                    std::size_t p_from,
                    YamlCursor& p_cursor,
@@ -586,7 +586,7 @@ void colorYamlCode(std::string_view p_line,
 }
 
 // -----------------------------------------------------------------------------
-/// Colours one YAML line and updates @p_cursor for the next one.
+//! Colours one YAML line and updates @p_cursor for the next one.
 void colorYaml(std::string_view p_line,
                YamlCursor& p_cursor,
                std::vector<Span>& p_spans)
@@ -627,7 +627,7 @@ void colorYaml(std::string_view p_line,
 }
 
 // -----------------------------------------------------------------------------
-/// A PDDL structure word (`and`, `define`, `forall`...), not a name.
+//! A PDDL structure word (`and`, `define`, `forall`...), not a name.
 bool isPddlKeyword(std::string_view p_word)
 {
     static constexpr std::string_view WORDS[] = {
@@ -640,7 +640,7 @@ bool isPddlKeyword(std::string_view p_word)
 }
 
 // -----------------------------------------------------------------------------
-/// Colours one PDDL line. Comments run from `;` to the end of the line.
+//! Colours one PDDL line. Comments run from `;` to the end of the line.
 void colorPddl(std::string_view p_line, std::vector<Span>& p_spans)
 {
     std::size_t i = 0;
@@ -723,7 +723,7 @@ void colorPddl(std::string_view p_line, std::vector<Span>& p_spans)
 }
 
 // -----------------------------------------------------------------------------
-/// A plain file: a line whose first visible character is `#` is a comment.
+//! A plain file: a line whose first visible character is `#` is a comment.
 void colorPlain(std::string_view p_line, std::vector<Span>& p_spans)
 {
     std::size_t i = 0;

@@ -5,11 +5,14 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file ArmSkills.hpp
-/// Skills of one arm with a vacuum cup, in a cell of several robots.
-///
-/// The beliefs are shared by the robots, in the world frame; each skill
-/// brings them into the base frame of its own robot (@c robotik::toBase).
+// ****************************************************************************
+//! @file ArmSkills.hpp
+//! Skills of one arm with a vacuum cup, in a cell of several robots.
+//!
+//! The beliefs are shared by the robots, in the world frame; each skill
+//! brings them into the base frame of its own robot (@c robotik::toBase).
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
@@ -26,26 +29,26 @@ namespace dual_arm
 {
 
 // ----------------------------------------------------------------------------
-/// Place the tool above @p_at in the robot base coordinates, pointing down.
-/// Keep the last joint near zero, away from its limits. Turning a suction cup
-/// or pointer about its own axis does not change its use.
+//! Place the tool above @p_at in the robot base coordinates, pointing down.
+//! Keep the last joint near zero, away from its limits. Turning a suction cup
+//! or pointer about its own axis does not change its use.
 // ----------------------------------------------------------------------------
 [[nodiscard]] robotik::Quaternion pointingDown(robotik::Vector3 const& p_at);
 
-/// First vacuum cup of @p_robot, or null.
+//! First vacuum cup of @p_robot, or null.
 [[nodiscard]] robotik::VacuumGripper* cupOf(robotik::Robot& p_robot);
 
-/// @copydoc cupOf(robotik::Robot&), read only.
+//! @copydoc cupOf(robotik::Robot&), read only.
 [[nodiscard]] robotik::VacuumGripper const*
 cupOf(robotik::Robot const& p_robot);
 
-/// Id of the object the cup of @p_robot holds: its label while the vacuum
-/// holds, or empty.
+//! Id of the object the cup of @p_robot holds: its label while the vacuum
+//! holds, or empty.
 [[nodiscard]] std::string heldObject(robotik::Robot const& p_robot);
 
 // ****************************************************************************
-/// Brings the cup @p_clearance above the top of an object (a part,
-/// or the walls of a bin), pointing down.
+//! Brings the cup @p_clearance above the top of an object (a part,
+//! or the walls of a bin), pointing down.
 // ****************************************************************************
 class HoverSkill final: public robotik::Skill
 {
@@ -67,7 +70,7 @@ private:
 };
 
 // ****************************************************************************
-/// Turns the suction on and waits until @p_object is held.
+//! Turns the suction on and waits until @p_object is held.
 // ****************************************************************************
 class GraspSkill final: public robotik::Skill
 {
@@ -92,7 +95,7 @@ private:
 };
 
 // ****************************************************************************
-/// Turns the suction off and waits until nothing is held.
+//! Turns the suction off and waits until nothing is held.
 // ****************************************************************************
 class ReleaseSkill final: public robotik::Skill
 {

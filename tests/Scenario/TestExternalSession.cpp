@@ -49,7 +49,7 @@ static char const* const STORY = R"(
 )";
 
 // -----------------------------------------------------------------------------
-/// A scenario of the desk world, with @p p_body under scenario.
+//! A scenario of the desk world, with @p p_body under scenario.
 static robotik::Scenario scenarioWith(std::string const& p_body)
 {
     robotik::ScenarioSource source;
@@ -61,14 +61,14 @@ static robotik::Scenario scenarioWith(std::string const& p_body)
 }
 
 // -----------------------------------------------------------------------------
-/// @return True when @p p_text holds @p p_part.
+//! @return True when @p p_text holds @p p_part.
 static bool has(std::string const& p_text, std::string const& p_part)
 {
     return p_text.find(p_part) != std::string::npos;
 }
 
 // -----------------------------------------------------------------------------
-/// @return A JSON-RPC 2.0 request with id 1.
+//! @return A JSON-RPC 2.0 request with id 1.
 static std::string call(std::string const& p_method,
                         std::string const& p_params = "{}")
 {

@@ -14,7 +14,7 @@
 
 #include "RobotIK/Package/Plugin/PluginAPI.hpp"
 
-/// Loads the scenario logic chosen by the scenario.
+//! Loads the scenario logic chosen by the scenario.
 class DualArmPlugin final: public robotik::ScenarioPlugin
 {
 public:

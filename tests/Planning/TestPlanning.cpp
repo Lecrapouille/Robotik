@@ -42,7 +42,7 @@ static char const* const BLOCKS = R"(
 )";
 
 // -----------------------------------------------------------------------------
-/// Writes a domain to a temporary file and returns its path.
+//! Writes a domain to a temporary file and returns its path.
 static std::filesystem::path writeDomain(char const* p_name, char const* p_text)
 {
     std::filesystem::path const file =
@@ -52,14 +52,14 @@ static std::filesystem::path writeDomain(char const* p_name, char const* p_text)
 }
 
 // -----------------------------------------------------------------------------
-/// A tiny world: a cube, a bin and a prop the planner ignores.
+//! A tiny world: a cube, a bin and a prop the planner ignores.
 static std::vector<robotik::PlanningEntity> world()
 {
     return { { "Red_Cube", "cube" }, { "bin", "place" }, { "lamp", "" } };
 }
 
 // -----------------------------------------------------------------------------
-/// Observers for every predicate, bindings for every action.
+//! Observers for every predicate, bindings for every action.
 static robotik::PlanningDomain complete()
 {
     robotik::PlanningDomain domain;
@@ -75,7 +75,7 @@ static robotik::PlanningDomain complete()
 }
 
 // -----------------------------------------------------------------------------
-/// A planner spec whose goal is at(red_cube, bin).
+//! A planner spec whose goal is at(red_cube, bin).
 static robotik::PlannerSpec spec(std::filesystem::path const& p_domain)
 {
     robotik::PlannerSpec spec;
@@ -85,7 +85,7 @@ static robotik::PlannerSpec spec(std::filesystem::path const& p_domain)
 }
 
 // -----------------------------------------------------------------------------
-/// A blocks problem whose initial state is the given text.
+//! A blocks problem whose initial state is the given text.
 static std::string problemOf(char const* p_init)
 {
     return std::string("(define (problem p) (:domain blocks)\n"

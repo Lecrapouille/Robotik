@@ -28,8 +28,8 @@
 static constexpr std::size_t TRAIL = 240;
 static constexpr float PI = 3.14159265358979323846F;
 
-/// Load the robot model into the window scene. The fly demo adds its own
-/// cameras and floor.
+//! Load the robot model into the window scene. The fly demo adds its own
+//! cameras and floor.
 class FlySceneView final: public robotik::SceneView
 {
 public:
@@ -40,7 +40,7 @@ public:
     }
 
     // ------------------------------------------------------------------------
-    /// Load the robot model into the window scene.
+    //! Load the robot model into the window scene.
     // ------------------------------------------------------------------------
     compages::world::Entity
     loadRobot(compages::world::World& /*p_world*/,
@@ -59,8 +59,8 @@ private:
     compages::renderer::Scene& m_scene;
 };
 
-/// Everything that must die before GLFW. The robot first, because its
-/// entities live in the world.
+//! Everything that must die before GLFW. The robot first, because its
+//! entities live in the world.
 struct FlyView::Gpu
 {
     GLFWwindow* window = nullptr;
@@ -91,15 +91,15 @@ struct FlyView::Gpu
 };
 
 // -----------------------------------------------------------------------------
-/// Stores the scenario. The window stays closed until @ref open.
+//! Stores the scenario. The window stays closed until @ref open.
 FlyView::FlyView(FlyScenario const& p_scenario) : m_scenario(p_scenario) {}
 
-/// Defined here so the unique_ptr to @ref Gpu sees a complete type.
+//! Defined here so the unique_ptr to @ref Gpu sees a complete type.
 FlyView::~FlyView() = default;
 
 // -----------------------------------------------------------------------------
-/// The window, following camera, fly model, eye views, arena, sensor beams and
-/// path.
+//! The window, following camera, fly model, eye views, arena, sensor beams and
+//! path.
 bool FlyView::open()
 {
     m_gpu = std::make_unique<Gpu>();
@@ -220,7 +220,7 @@ bool FlyView::open()
 }
 
 // -----------------------------------------------------------------------------
-/// One posed frame. Escape and the window close both return false.
+//! One posed frame. Escape and the window close both return false.
 bool FlyView::frame(FlyEnvironment const& p_environment)
 {
     if (m_gpu == nullptr || m_gpu->window == nullptr)

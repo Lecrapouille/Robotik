@@ -20,14 +20,14 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// A world error prefixed with the place it was found.
+//! A world error prefixed with the place it was found.
 static Failure fail(std::string const& p_where, std::string const& p_what)
 {
     return failure(p_where + ": " + p_what);
 }
 
 // -----------------------------------------------------------------------------
-/// @p_result, its error prefixed with @p_where unless it already names it.
+//! @p_result, its error prefixed with @p_where unless it already names it.
 template <typename T>
 static Result<T> within(std::string const& p_where, Result<T> p_result)
 {
@@ -39,9 +39,9 @@ static Result<T> within(std::string const& p_where, Result<T> p_result)
 }
 
 // -----------------------------------------------------------------------------
-/// Read sensor error settings as one standard deviation or a map of sigma,
-/// bias, resolution and saturation: [min, max]. Sigma is the typical size of
-/// the random error.
+//! Read sensor error settings as one standard deviation or a map of sigma,
+//! bias, resolution and saturation: [min, max]. Sigma is the typical size of
+//! the random error.
 template <class Quantity>
 static Result<NoiseModel<Quantity>> noise(ConfigNode const& p_node,
                                           std::string_view p_key)
@@ -79,7 +79,7 @@ static Result<NoiseModel<Quantity>> noise(ConfigNode const& p_node,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads a camera mount, its resolution and its clip planes.
+//! Reads a camera mount, its resolution and its clip planes.
 static Result<CameraDesc>
 cameraConfig(std::string const& p_where, ConfigNode const& p_node, bool p_depth)
 {
@@ -116,7 +116,7 @@ cameraConfig(std::string const& p_where, ConfigNode const& p_node, bool p_depth)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads one sensor entry of an entity; errors name the sensor.
+//! Reads one sensor entry of an entity; errors name the sensor.
 static Result<SensorDesc> readSensor(std::string const& p_where,
                                      std::string const& p_name,
                                      ConfigNode const& p_node)
@@ -249,7 +249,7 @@ static Result<SensorDesc> readSensor(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads one sensor entry of an entity.
+//! Reads one sensor entry of an entity.
 static Result<SensorDesc> sensor(std::string const& p_where,
                                  std::string const& p_name,
                                  ConfigNode const& p_node)
@@ -259,7 +259,7 @@ static Result<SensorDesc> sensor(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads one actuator entry of an entity.
+//! Reads one actuator entry of an entity.
 static Result<ActuatorDesc> actuator(std::string const& p_where,
                                      std::string const& p_name,
                                      ConfigNode const& p_node)
@@ -308,7 +308,7 @@ static Result<ActuatorDesc> actuator(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Maps the type text of an entity onto its enum.
+//! Maps the type text of an entity onto its enum.
 static Result<EntityDesc::Type> entityType(std::string const& p_where,
                                            std::string const& p_text)
 {
@@ -328,7 +328,7 @@ static Result<EntityDesc::Type> entityType(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the @c actor: block of an entity of type actor.
+//! Reads the @c actor: block of an entity of type actor.
 static Result<ActorDesc> actorOf(std::string const& p_where,
                                  ConfigNode const& p_entity)
 {
@@ -387,7 +387,7 @@ static Result<ActorDesc> actorOf(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the shape block of an entity.
+//! Reads the shape block of an entity.
 static Result<ShapeDesc> shape(std::string const& p_where,
                                ConfigNode const& p_entity)
 {
@@ -418,8 +418,8 @@ static Result<ShapeDesc> shape(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// "easel.canvas_mount" -> { "easel", "canvas_mount" }; "easel" -> { "easel",
-/// "" }.
+//! "easel.canvas_mount" -> { "easel", "canvas_mount" }; "easel" -> { "easel",
+//! "" }.
 static std::pair<std::string, std::string> splitFrame(std::string const& p_text)
 {
     std::size_t const dot = p_text.find('.');
@@ -431,7 +431,7 @@ static std::pair<std::string, std::string> splitFrame(std::string const& p_text)
 }
 
 // -----------------------------------------------------------------------------
-/// True when a model reference is a file name, not a model id.
+//! True when a model reference is a file name, not a model id.
 static bool isModelFile(std::string const& p_model)
 {
     return p_model.find('/') != std::string::npos ||
@@ -440,7 +440,7 @@ static bool isModelFile(std::string const& p_model)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the fields of one entity; errors name the entity.
+//! Reads the fields of one entity; errors name the entity.
 static Result<void> readEntity(EntityDesc& p_spec,
                                std::string const& p_where,
                                ConfigNode const& p_node,
@@ -596,8 +596,8 @@ static Result<void> readEntity(EntityDesc& p_spec,
 }
 
 // -----------------------------------------------------------------------------
-/// The entry @p_key of a map, kept even when its value is null (a null value
-/// removes a field of a robot file); null when the map has no such key.
+//! The entry @p_key of a map, kept even when its value is null (a null value
+//! removes a field of a robot file); null when the map has no such key.
 static std::pair<std::string, ConfigNode> const*
 entryOf(ConfigNode const& p_map, std::string_view p_key)
 {
@@ -607,8 +607,8 @@ entryOf(ConfigNode const& p_map, std::string_view p_key)
 }
 
 // -----------------------------------------------------------------------------
-/// @p_over written over @p_base: two maps merge key by key, a null value
-/// removes the key, anything else (a value, a list) replaces.
+//! @p_over written over @p_base: two maps merge key by key, a null value
+//! removes the key, anything else (a value, a list) replaces.
 static ConfigNode overlay(ConfigNode const& p_base, ConfigNode const& p_over)
 {
     if (!p_base.isMap() || !p_over.isMap())
@@ -639,7 +639,7 @@ static ConfigNode overlay(ConfigNode const& p_base, ConfigNode const& p_over)
 }
 
 // -----------------------------------------------------------------------------
-/// @p_node without the key @p_key.
+//! @p_node without the key @p_key.
 static ConfigNode without(ConfigNode const& p_node, std::string_view p_key)
 {
     ConfigNode result;
@@ -654,10 +654,10 @@ static ConfigNode without(ConfigNode const& p_node, std::string_view p_key)
 }
 
 // -----------------------------------------------------------------------------
-/// The robot @p_name of the robot file @p_file, with what its @c use: chain
-/// gives: a robot of the same file (a name) or of a pack (an id). An empty
-/// @p_name takes the only robot of the file. @p_chain holds the robots
-/// being read, to refuse a loop.
+//! The robot @p_name of the robot file @p_file, with what its @c use: chain
+//! gives: a robot of the same file (a name) or of a pack (an id). An empty
+//! @p_name takes the only robot of the file. @p_chain holds the robots
+//! being read, to refuse a loop.
 static Result<ConfigNode> expandRobot(std::filesystem::path const& p_file,
                                       std::string p_name,
                                       bool p_in_pack,
@@ -736,9 +736,9 @@ static Result<ConfigNode> expandRobot(std::filesystem::path const& p_file,
 }
 
 // -----------------------------------------------------------------------------
-/// The entity @p_node laid over the robot it names with @c use: (a robot
-/// id of a pack, or the path of a robot file of the package that holds one
-/// robot); @p_node itself when it names none.
+//! The entity @p_node laid over the robot it names with @c use: (a robot
+//! id of a pack, or the path of a robot file of the package that holds one
+//! robot); @p_node itself when it names none.
 static Result<ConfigNode>
 withRobotFile(std::string const& p_where,
               ConfigNode const& p_node,
@@ -788,7 +788,7 @@ withRobotFile(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads one entity, including its model, shape and devices.
+//! Reads one entity, including its model, shape and devices.
 static Result<EntityDesc> entity(std::string const& p_world,
                                  ConfigNode const& p_node,
                                  std::filesystem::path const& p_directory,

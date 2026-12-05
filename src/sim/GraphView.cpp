@@ -5,20 +5,22 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file GraphView.cpp
-/// The execution graph: from the intention to the movement, as boxes and
-/// arrows read from left to right.
-///
-/// With a PDDL planner, show one box per plan step. Its colour indicates its
-/// state; its contents show the action, skills and pending dependencies. Arrows
-/// point to steps that must wait. Steps that can run together share a column.
-/// Without a planner, show the behavior tree with its root on the left and
-/// actions on the right.
-///
-/// @par Contract
-/// Reads the planner, the tree and the scheduler; never commands them. A
-/// click on a skill selects it (Inspector, Timeline). Dragging the
-/// background moves the graph; the wheel scrolls it.
+// ****************************************************************************
+//! @file GraphView.cpp
+//! The execution graph: from the intention to the movement, as boxes and
+//! arrows read from left to right.
+//!
+//! With a PDDL planner, show one box per plan step. Its colour indicates its
+//! state; its contents show the action, skills and pending dependencies. Arrows
+//! point to steps that must wait. Steps that can run together share a column.
+//! Without a planner, show the behavior tree with its root on the left and
+//! actions on the right.
+//!
+//! @par Contract
+//! Reads the planner, the tree and the scheduler; never commands them. A
+//! click on a skill selects it (Inspector, Timeline). Dragging the
+//! background moves the graph; the wheel scrolls it.
+// ****************************************************************************
 
 #include "SkillView.hpp"
 #include "Ui.hpp"
@@ -33,35 +35,35 @@
 #include <string>
 #include <vector>
 
-/// Space between two columns and two boxes of a column, and the margin.
+//! Space between two columns and two boxes of a column, and the margin.
 static constexpr float COLUMN_GAP = 56.0F;
 static constexpr float ROW_GAP = 14.0F;
 static constexpr float MARGIN = 16.0F;
-/// Narrowest and widest box.
+//! Narrowest and widest box.
 static constexpr float MIN_WIDTH = 170.0F;
 static constexpr float MAX_WIDTH = 340.0F;
 
 // ****************************************************************************
-/// One box of the graph: a step of the plan or a node of the tree.
+//! One box of the graph: a step of the plan or a node of the tree.
 // ****************************************************************************
 struct Box
 {
     std::string title;
-    /// Where it is, in words and in color.
+    //! Where it is, in words and in color.
     std::string status;
     ImVec4 color;
-    /// Skills it runs (a step of the plan); a skill node of the tree is
-    /// one skill itself (@ref skill).
+    //! Skills it runs (a step of the plan); a skill node of the tree is
+    //! one skill itself (@ref skill).
     std::vector<std::string> skills;
     std::string skill;
-    /// Priority and resources of each skill of @ref skills, or of
-    /// @ref skill: "p100  arm gripper".
+    //! Priority and resources of each skill of @ref skills, or of
+    //! @ref skill: "p100  arm gripper".
     std::vector<std::string> details;
     std::string detail;
-    /// Shown when the mouse is over the box.
+    //! Shown when the mouse is over the box.
     std::string tip;
-    /// Column; for the tree, the row too (a parent in the row of its first
-    /// child), so that a node stays next to its children.
+    //! Column; for the tree, the row too (a parent in the row of its first
+    //! child), so that a node stays next to its children.
     std::size_t column = 0;
     float row = -1.0F;
     ImVec2 pos;
@@ -69,7 +71,7 @@ struct Box
 };
 
 // ****************************************************************************
-/// An arrow from box @c from to box @c to.
+//! An arrow from box @c from to box @c to.
 // ****************************************************************************
 struct Arrow
 {
@@ -78,8 +80,8 @@ struct Arrow
 };
 
 // -----------------------------------------------------------------------------
-/// Priority and resources of the skill @p_name, in a few characters; empty
-/// for a name that is not a skill.
+//! Priority and resources of the skill @p_name, in a few characters; empty
+//! for a name that is not a skill.
 static std::string detailOf(App const& p_app, std::string const& p_name)
 {
     robotik::Mission const& mission = p_app.simulation->mission();
@@ -100,14 +102,14 @@ static std::string detailOf(App const& p_app, std::string const& p_name)
 }
 
 // -----------------------------------------------------------------------------
-/// Height of one line of text in a box.
+//! Height of one line of text in a box.
 static float lineHeight()
 {
     return ImGui::GetTextLineHeight() + 4.0F;
 }
 
 // -----------------------------------------------------------------------------
-/// Size of a box from its texts.
+//! Size of a box from its texts.
 static ImVec2 measure(Box const& p_box)
 {
     float width = std::max(ImGui::CalcTextSize(p_box.title.c_str()).x,
@@ -130,8 +132,8 @@ static ImVec2 measure(Box const& p_box)
 }
 
 // -----------------------------------------------------------------------------
-/// Places the boxes column by column: each column as wide as its widest
-/// box, the boxes of a column one under the other in their order.
+//! Places the boxes column by column: each column as wide as its widest
+//! box, the boxes of a column one under the other in their order.
 static ImVec2 layout(std::vector<Box>& p_boxes)
 {
     std::size_t columns = 0;
@@ -177,7 +179,7 @@ static ImVec2 layout(std::vector<Box>& p_boxes)
 }
 
 // -----------------------------------------------------------------------------
-/// Color of a status of the tree.
+//! Color of a status of the tree.
 static ImVec4 colorOf(bt::Status p_status)
 {
     switch (p_status)
@@ -195,7 +197,7 @@ static ImVec4 colorOf(bt::Status p_status)
 }
 
 // -----------------------------------------------------------------------------
-/// Word of a status of the tree.
+//! Word of a status of the tree.
 static char const* wordOf(bt::Status p_status)
 {
     switch (p_status)
@@ -215,8 +217,8 @@ static char const* wordOf(bt::Status p_status)
 // --- From the plan ----------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// One box per step of the plan, an arrow from each step to the steps that
-/// wait for it.
+//! One box per step of the plan, an arrow from each step to the steps that
+//! wait for it.
 static void fromPlan(App& p_app,
                      robotik::PlanExecutor const& p_executor,
                      std::vector<Box>& p_boxes,
@@ -334,9 +336,9 @@ static void fromPlan(App& p_app,
 // --- From the tree ----------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// Adds the box of @p_node and of its children; returns its index. A
-/// parent is in the column before its children and in the row of the first
-/// one; a leaf takes the next row (@p_rows).
+//! Adds the box of @p_node and of its children; returns its index. A
+//! parent is in the column before its children and in the row of the first
+//! one; a leaf takes the next row (@p_rows).
 static std::size_t fromNode(App& p_app,
                             bt::Node const& p_node,
                             std::size_t p_column,
@@ -407,7 +409,7 @@ static std::size_t fromNode(App& p_app,
 // --- Drawing ----------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// True when @p_box runs the skill selected.
+//! True when @p_box runs the skill selected.
 static bool chosen(App const& p_app, Box const& p_box)
 {
     if (p_app.ui.selection.kind != SelectionKind::Skill)
@@ -420,8 +422,8 @@ static bool chosen(App const& p_app, Box const& p_box)
 }
 
 // -----------------------------------------------------------------------------
-/// Draws the arrows, then the boxes, at @p_origin; returns the box under
-/// the mouse, or the count of boxes.
+//! Draws the arrows, then the boxes, at @p_origin; returns the box under
+//! the mouse, or the count of boxes.
 static std::size_t draw(App& p_app,
                         std::vector<Box> const& p_boxes,
                         std::vector<Arrow> const& p_arrows,
@@ -553,7 +555,7 @@ static std::size_t draw(App& p_app,
 }
 
 // -----------------------------------------------------------------------------
-/// Plan state, steps done and replans, above the plan.
+//! Plan state, steps done and replans, above the plan.
 static void planHeader(robotik::PlanExecutor const& p_executor)
 {
     std::string goal = p_executor.spec().goal_pddl;
@@ -585,8 +587,8 @@ static void planHeader(robotik::PlanExecutor const& p_executor)
 // --- List -------------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// Column cells after the name of the skill @p_id: state, priority,
-/// resources, why it waits, and Request or Cancel.
+//! Column cells after the name of the skill @p_id: state, priority,
+//! resources, why it waits, and Request or Cancel.
 static void skillCells(App& p_app, robotik::SkillId p_id)
 {
     robotik::Mission& mission = p_app.simulation->mission();
@@ -632,8 +634,8 @@ static void skillCells(App& p_app, robotik::SkillId p_id)
 }
 
 // -----------------------------------------------------------------------------
-/// One skill as a leaf of the list, its name in the color of its state; a
-/// click selects it.
+//! One skill as a leaf of the list, its name in the color of its state; a
+//! click selects it.
 static void skillRow(App& p_app, std::string const& p_name)
 {
     robotik::SkillScheduler const& skills = p_app.simulation->mission().skills();
@@ -664,9 +666,9 @@ static void skillRow(App& p_app, std::string const& p_name)
 }
 
 // -----------------------------------------------------------------------------
-/// Box @p_index and what is under it (the boxes after it that are deeper,
-/// for a tree; its skills, for a step), as a branch that folds. Returns the
-/// index of the next box at the same depth or above.
+//! Box @p_index and what is under it (the boxes after it that are deeper,
+//! for a tree; its skills, for a step), as a branch that folds. Returns the
+//! index of the next box at the same depth or above.
 static std::size_t listBranch(App& p_app,
                               std::vector<Box> const& p_boxes,
                               std::size_t p_index,
@@ -723,9 +725,9 @@ static std::size_t listBranch(App& p_app,
 }
 
 // -----------------------------------------------------------------------------
-/// Show plan steps or tree nodes as a list that can be folded. Names use their
-/// state colours. Each step lists its skills, states, priorities, resources and
-/// waiting reasons. Skills outside the plan appear in a separate folded group.
+//! Show plan steps or tree nodes as a list that can be folded. Names use their
+//! state colours. Each step lists its skills, states, priorities, resources and
+//! waiting reasons. Skills outside the plan appear in a separate folded group.
 static void listView(App& p_app, std::vector<Box> const& p_boxes, bool p_tree)
 {
     ImGuiTableFlags const flags =

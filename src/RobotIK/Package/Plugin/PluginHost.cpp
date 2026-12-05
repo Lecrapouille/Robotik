@@ -16,7 +16,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Recovers the C++ host from the C host pointer.
+//! Recovers the C++ host from the C host pointer.
 static PluginHost* self(RobotIKHost* p_host)
 {
     return reinterpret_cast<PluginHost*>(p_host);

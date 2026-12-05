@@ -5,11 +5,14 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Escort.hpp
-/// Accompany a registered visitor along a configured route in the hall.
-/// @par Contract
-/// Decisions use beliefs and estimated localization. A kinematic backend
-/// mocks a mobile platform; it provides no walking or collision dynamics.
+// ****************************************************************************
+//! @file Escort.hpp
+//! Accompany a registered visitor along a configured route in the hall.
+//! @par Contract
+//! Decisions use beliefs and estimated localization. A kinematic backend
+//! mocks a mobile platform; it provides no walking or collision dynamics.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
@@ -25,7 +28,7 @@
 namespace reception
 {
 
-/// The registered visitor and the room, captured before accompaniment.
+//! The registered visitor and the room, captured before accompaniment.
 struct Visit
 {
     std::string person;
@@ -33,12 +36,12 @@ struct Visit
 };
 
 // ****************************************************************************
-/// A simulated mobile platform commanded in the world X/Y plane.
-/// The scheduler reserves its resource. A fault clears its command.
-/// @code
-/// auto& base = runtime.addActuator<reception::PlanarBase>("navigation");
-/// base.drive(robotik::LinearVelocity(0.2), robotik::LinearVelocity(0.0));
-/// @endcode
+//! A simulated mobile platform commanded in the world X/Y plane.
+//! The scheduler reserves its resource. A fault clears its command.
+//! @code
+//! auto& base = runtime.addActuator<reception::PlanarBase>("navigation");
+//! base.drive(robotik::LinearVelocity(0.2), robotik::LinearVelocity(0.0));
+//! @endcode
 // ****************************************************************************
 class PlanarBase final: public robotik::Actuator
 {
@@ -60,12 +63,12 @@ private:
 };
 
 // ****************************************************************************
-/// Moves the base without dynamics and makes joint position commands exact.
-/// Only accompaniment scenarios install this backend. The platform keeps its
-/// orientation and height. Routes must avoid obstacles; contacts are not modeled.
-/// @code
-/// runtime.connect(std::make_unique<reception::PlanarBackend>(base));
-/// @endcode
+//! Moves the base without dynamics and makes joint position commands exact.
+//! Only accompaniment scenarios install this backend. The platform keeps its
+//! orientation and height. Routes must avoid obstacles; contacts are not modeled.
+//! @code
+//! runtime.connect(std::make_unique<reception::PlanarBackend>(base));
+//! @endcode
 // ****************************************************************************
 class PlanarBackend final: public robotik::RobotBackend
 {
@@ -82,14 +85,14 @@ private:
 };
 
 // ****************************************************************************
-/// Follows a route and waits when the visitor falls behind or is no longer seen.
-/// It captures the registered visitor once, so another visitor cannot replace it.
-/// Success requires both robot and visitor near the destination. A lost visitor
-/// ends the skill after a timeout, with the platform stopped. Return mode follows
-/// the configured route to the desk without a visitor.
-/// @code
-/// skills.add<reception::EscortSkill>(guide, visit, settings, false);
-/// @endcode
+//! Follows a route and waits when the visitor falls behind or is no longer seen.
+//! It captures the registered visitor once, so another visitor cannot replace it.
+//! Success requires both robot and visitor near the destination. A lost visitor
+//! ends the skill after a timeout, with the platform stopped. Return mode follows
+//! the configured route to the desk without a visitor.
+//! @code
+//! skills.add<reception::EscortSkill>(guide, visit, settings, false);
+//! @endcode
 // ****************************************************************************
 class EscortSkill final: public robotik::Skill
 {
@@ -131,7 +134,7 @@ private:
     robotik::Seconds m_unseen_since{ -1.0 };
 };
 
-/// Reads finite positive limits and non-empty routes from scenario parameters.
+//! Reads finite positive limits and non-empty routes from scenario parameters.
 [[nodiscard]] robotik::Result<EscortSkill::Settings>
 readEscortSettings(robotik::ConfigNode const& p_node);
 

@@ -5,19 +5,22 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file CameraDetector.hpp
-/// Passes a camera image through a sequence of steps that find objects or
-/// people.
-///
-/// RobotIK knows what a @ref robotik::CameraDetector is, not which algorithms exist:
-/// color blobs, AprilTag, YOLO or OpenCV detectors live in applications and
-/// plug in here. Stages run in order on the same @ref robotik::Detections, so a
-/// later stage can refine what an earlier one found (@ref
-/// robotik::DepthEstimator adds 3D points).
-///
-/// @par Contract
-/// - Promises: stages run in order on the same detections.
-/// - Expects: a detector does not keep the image after @c detect.
+// ****************************************************************************
+//! @file CameraDetector.hpp
+//! Passes a camera image through a sequence of steps that find objects or
+//! people.
+//!
+//! RobotIK knows what a @ref robotik::CameraDetector is, not which algorithms exist:
+//! color blobs, AprilTag, YOLO or OpenCV detectors live in applications and
+//! plug in here. Stages run in order on the same @ref robotik::Detections, so a
+//! later stage can refine what an earlier one found (@ref
+//! robotik::DepthEstimator adds 3D points).
+//!
+//! @par Contract
+//! - Promises: stages run in order on the same detections.
+//! - Expects: a detector does not keep the image after @c detect.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Autonomy/Perception/Detection.hpp"
@@ -31,30 +34,30 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// One perception stage: reads a frame, adds or refines detections.
-///
-/// RobotIK runs the stages in order on each camera frame and gives the
-/// result to the @ref Beliefs. A stage may find objects (colour, AprilTag,
-/// a neural network) or refine what an earlier stage found (a depth, a 3D
-/// point). Write one to plug your own vision; OpenCV or any library stays in
-/// your plugin. A stage keeps no frame after @ref detect returns, and must
-/// work on any image size: a headless run may give smaller frames, or none.
-///
-/// @code
-/// class BrightSpot final : public robotik::CameraDetector
-/// {
-/// public:
-///     void detect(robotik::CameraFrame const& p_frame,
-///                 robotik::Detections& p_detections) override
-///     {
-///         robotik::Detection spot;
-///         spot.label = "light";
-///         spot.confidence = 1.0f;
-///         // ... find the brightest pixel of p_frame, fill box and center
-///         p_detections.items.push_back(spot);
-///     }
-/// };
-/// @endcode
+//! One perception stage: reads a frame, adds or refines detections.
+//!
+//! RobotIK runs the stages in order on each camera frame and gives the
+//! result to the @ref Beliefs. A stage may find objects (colour, AprilTag,
+//! a neural network) or refine what an earlier stage found (a depth, a 3D
+//! point). Write one to plug your own vision; OpenCV or any library stays in
+//! your plugin. A stage keeps no frame after @ref detect returns, and must
+//! work on any image size: a headless run may give smaller frames, or none.
+//!
+//! @code
+//! class BrightSpot final : public robotik::CameraDetector
+//! {
+//! public:
+//!     void detect(robotik::CameraFrame const& p_frame,
+//!                 robotik::Detections& p_detections) override
+//!     {
+//!         robotik::Detection spot;
+//!         spot.label = "light";
+//!         spot.confidence = 1.0f;
+//!         // ... find the brightest pixel of p_frame, fill box and center
+//!         p_detections.items.push_back(spot);
+//!     }
+//! };
+//! @endcode
 // ****************************************************************************
 class CameraDetector
 {
@@ -63,39 +66,39 @@ public:
     virtual ~CameraDetector() = default;
 
     // -------------------------------------------------------------------------
-    /// Processes one frame.
-    /// @param p_frame Image (and depth) of the camera.
-    /// @param p_detections What the earlier stages found; append to it or
-    ///   refine it.
+    //! Processes one frame.
+    //! @param p_frame Image (and depth) of the camera.
+    //! @param p_detections What the earlier stages found; append to it or
+    //!   refine it.
     // -------------------------------------------------------------------------
     virtual void detect(CameraFrame const& p_frame,
                         Detections& p_detections) = 0;
 };
 
 // ****************************************************************************
-/// Ordered list of stages producing one @ref Detections per frame.
-///
-/// The output buffer is reused from frame to frame.
-///
-/// @code
-/// robotik::PerceptionPipeline pipeline;
-/// auto& colors = pipeline.add<ColorDetector>();
-/// colors.add("red_cube", {0.9f, 0.1f, 0.1f});
-/// pipeline.add<robotik::DepthEstimator>();
-/// camera.onFrame([&](auto const& p_frame) {
-///     beliefs.update(pipeline.process(p_frame));
-/// });
-/// @endcode
+//! Ordered list of stages producing one @ref Detections per frame.
+//!
+//! The output buffer is reused from frame to frame.
+//!
+//! @code
+//! robotik::PerceptionPipeline pipeline;
+//! auto& colors = pipeline.add<ColorDetector>();
+//! colors.add("red_cube", {0.9f, 0.1f, 0.1f});
+//! pipeline.add<robotik::DepthEstimator>();
+//! camera.onFrame([&](auto const& p_frame) {
+//!     beliefs.update(pipeline.process(p_frame));
+//! });
+//! @endcode
 // ****************************************************************************
 class PerceptionPipeline
 {
 public:
 
     // -------------------------------------------------------------------------
-    /// Appends a stage built in place.
-    /// @tparam T Concrete detector type.
-    /// @param p_args Arguments of the constructor of @p T.
-    /// @return The new stage, for configuration.
+    //! Appends a stage built in place.
+    //! @tparam T Concrete detector type.
+    //! @param p_args Arguments of the constructor of @p T.
+    //! @return The new stage, for configuration.
     // -------------------------------------------------------------------------
     template <std::derived_from<CameraDetector> T, typename... Args>
     T& add(Args&&... p_args)
@@ -107,9 +110,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Appends an existing stage.
-    /// @param p_stage Stage to own.
-    /// @return The stage.
+    //! Appends an existing stage.
+    //! @param p_stage Stage to own.
+    //! @return The stage.
     // -------------------------------------------------------------------------
     CameraDetector& add(std::unique_ptr<CameraDetector> p_stage)
     {
@@ -118,14 +121,14 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Runs every stage on a frame, in order.
-    /// @param p_frame Camera frame.
-    /// @return Detections of this frame (valid until the next call).
+    //! Runs every stage on a frame, in order.
+    //! @param p_frame Camera frame.
+    //! @return Detections of this frame (valid until the next call).
     // -------------------------------------------------------------------------
     Detections const& process(CameraFrame const& p_frame);
 
     // -------------------------------------------------------------------------
-    /// @return Output of the last @ref process.
+    //! @return Output of the last @ref process.
     // -------------------------------------------------------------------------
     [[nodiscard]] Detections const& detections() const
     {
@@ -133,7 +136,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return True when the pipeline has no stage.
+    //! @return True when the pipeline has no stage.
     // -------------------------------------------------------------------------
     [[nodiscard]] bool empty() const
     {
@@ -141,7 +144,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Drops the stages and the last output.
+    //! Drops the stages and the last output.
     // -------------------------------------------------------------------------
     void clear()
     {
@@ -151,37 +154,37 @@ public:
 
 private:
 
-    /// Stages, in run order.
+    //! Stages, in run order.
     std::vector<std::unique_ptr<CameraDetector>> m_stages;
-    /// Output buffer, reused from frame to frame.
+    //! Output buffer, reused from frame to frame.
     Detections m_detections;
 };
 
 // ****************************************************************************
-/// Gives a 3D point to detections from the depth image of an RGB-D camera:
-/// median depth around the detection center. Put it after the detectors
-/// that find the objects.
-///
-/// @code
-/// pipeline.add<ColorDetector>();
-/// pipeline.add<robotik::DepthEstimator>(3); // 7x7 pixel window
-/// @endcode
+//! Gives a 3D point to detections from the depth image of an RGB-D camera:
+//! median depth around the detection center. Put it after the detectors
+//! that find the objects.
+//!
+//! @code
+//! pipeline.add<ColorDetector>();
+//! pipeline.add<robotik::DepthEstimator>(3); // 7x7 pixel window
+//! @endcode
 // ****************************************************************************
 class DepthEstimator final: public CameraDetector
 {
 public:
 
-    /// @param p_radius Half size in pixels of the sampled window.
+    //! @param p_radius Half size in pixels of the sampled window.
     explicit DepthEstimator(int p_radius = 2) : m_radius(p_radius) {}
 
-    /// Fills @c position of each detection that has a valid depth.
+    //! Fills @c position of each detection that has a valid depth.
     void detect(CameraFrame const& p_frame, Detections& p_detections) override;
 
 private:
 
-    /// Half size in pixels of the sampled window.
+    //! Half size in pixels of the sampled window.
     int m_radius;
-    /// Depth values of the window, reused to compute the median.
+    //! Depth values of the window, reused to compute the median.
     std::vector<float> m_samples;
 };
 

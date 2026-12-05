@@ -14,15 +14,15 @@
 namespace robotik
 {
 
-/// Speed variance of a new track: a person may walk in any direction
-/// ((2 m/s)^2).
+//! Speed variance of a new track: a person may walk in any direction
+//! ((2 m/s)^2).
 static constexpr double NEW_SPEED_VARIANCE = 4.0;
 
 // -----------------------------------------------------------------------------
-/// Moves one axis of a constant velocity Kalman filter by @p p_dt.
-/// @param p_position, p_velocity The state along the axis.
-/// @param p_cov (position variance, covariance, velocity variance).
-/// @param p_q Variance of the acceleration noise per second.
+//! Moves one axis of a constant velocity Kalman filter by @p p_dt.
+//! @param p_position, p_velocity The state along the axis.
+//! @param p_cov (position variance, covariance, velocity variance).
+//! @param p_q Variance of the acceleration noise per second.
 static void predictAxis(double& p_position,
                         double p_velocity,
                         std::array<double, 3>& p_cov,
@@ -37,8 +37,8 @@ static void predictAxis(double& p_position,
 }
 
 // -----------------------------------------------------------------------------
-/// Corrects one axis of a constant velocity Kalman filter with a measured
-/// position @p p_measure of variance @p p_r.
+//! Corrects one axis of a constant velocity Kalman filter with a measured
+//! position @p p_measure of variance @p p_r.
 static void correctAxis(double& p_position,
                         double& p_velocity,
                         std::array<double, 3>& p_cov,

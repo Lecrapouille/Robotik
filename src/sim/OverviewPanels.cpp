@@ -20,7 +20,7 @@
 #include <vector>
 
 // -----------------------------------------------------------------------------
-/// Display name of an entity type.
+//! Display name of an entity type.
 static char const* typeOf(robotik::EntityDesc::Type p_type)
 {
     switch (p_type)
@@ -40,7 +40,7 @@ static char const* typeOf(robotik::EntityDesc::Type p_type)
 }
 
 // -----------------------------------------------------------------------------
-/// Display name of a sensor type.
+//! Display name of a sensor type.
 static char const* typeOf(robotik::SensorDesc::Type p_type)
 {
     switch (p_type)
@@ -60,7 +60,7 @@ static char const* typeOf(robotik::SensorDesc::Type p_type)
 }
 
 // -----------------------------------------------------------------------------
-/// Display name of an actuator type.
+//! Display name of an actuator type.
 static char const* typeOf(robotik::ActuatorDesc::Type p_type)
 {
     switch (p_type)
@@ -78,7 +78,7 @@ static char const* typeOf(robotik::ActuatorDesc::Type p_type)
 }
 
 // -----------------------------------------------------------------------------
-/// Id of the entity this one is attached to, without the link.
+//! Id of the entity this one is attached to, without the link.
 static std::string parentOf(robotik::EntityDesc const& p_entity)
 {
     if (!p_entity.attach)
@@ -89,13 +89,13 @@ static std::string parentOf(robotik::EntityDesc const& p_entity)
     return std::string(parent.substr(0, parent.find('.')));
 }
 
-/// Forward declaration: one entity and the devices hanging from it.
+//! Forward declaration: one entity and the devices hanging from it.
 static void entityRow(App& p_app,
                       robotik::CellDesc const& p_world,
                       robotik::EntityDesc const& p_entity);
 
 // -----------------------------------------------------------------------------
-/// Rows of the entities attached to this parent.
+//! Rows of the entities attached to this parent.
 static void children(App& p_app,
                      robotik::CellDesc const& p_world,
                      std::string const& p_parent)
@@ -110,9 +110,9 @@ static void children(App& p_app,
 }
 
 // -----------------------------------------------------------------------------
-/// Physics cell of an entity or an actuator: its level, then what the
-/// physics backend makes of it. A level set in physics.overrides is bright,
-/// the level of the scenario is grey.
+//! Physics cell of an entity or an actuator: its level, then what the
+//! physics backend makes of it. A level set in physics.overrides is bright,
+//! the level of the scenario is grey.
 static void
 physicsCell(App const& p_app, std::string const& p_id, char const* p_engine)
 {
@@ -138,8 +138,8 @@ physicsCell(App const& p_app, std::string const& p_id, char const* p_engine)
 }
 
 // -----------------------------------------------------------------------------
-/// What the physics backend makes of an entity, read from the description
-/// like the cell does when it builds the physics.
+//! What the physics backend makes of an entity, read from the description
+//! like the cell does when it builds the physics.
 static char const* engineOf(App const& p_app,
                             robotik::EntityDesc const& p_entity)
 {
@@ -168,7 +168,7 @@ static char const* engineOf(App const& p_app,
 }
 
 // -----------------------------------------------------------------------------
-/// One childless row: name, type and a detail.
+//! One childless row: name, type and a detail.
 static void leaf(char const* p_name, char const* p_type, char const* p_detail)
 {
     ImGui::TableNextRow();
@@ -186,7 +186,7 @@ static void leaf(char const* p_name, char const* p_type, char const* p_detail)
 }
 
 // -----------------------------------------------------------------------------
-/// One entity row and the sensors, actuators and children under it.
+//! One entity row and the sensors, actuators and children under it.
 static void entityRow(App& p_app,
                       robotik::CellDesc const& p_world,
                       robotik::EntityDesc const& p_entity)
@@ -363,7 +363,7 @@ void worldView(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// True when both paths name the same file.
+//! True when both paths name the same file.
 static bool same(std::filesystem::path const& p_a,
                  std::filesystem::path const& p_b)
 {
@@ -373,8 +373,8 @@ static bool same(std::filesystem::path const& p_a,
 }
 
 // -----------------------------------------------------------------------------
-/// Kind of a file: from its double extension (FileRole.hpp), else
-/// from the first top-level key of a YAML file.
+//! Kind of a file: from its double extension (FileRole.hpp), else
+//! from the first top-level key of a YAML file.
 static FileTab kindOf(std::filesystem::path const& p_path,
                       std::string const& p_text)
 {
@@ -438,7 +438,7 @@ static FileTab kindOf(std::filesystem::path const& p_path,
 }
 
 // -----------------------------------------------------------------------------
-/// The file a tab shows: the one chosen in Files, else the loaded one.
+//! The file a tab shows: the one chosen in Files, else the loaded one.
 static ShownFile shownIn(App const& p_app, FileTab p_tab)
 {
     ShownFile const& chosen =
@@ -470,8 +470,8 @@ static ShownFile shownIn(App const& p_app, FileTab p_tab)
 }
 
 // -----------------------------------------------------------------------------
-/// Planner tab: not one file but the texts of the planner of a scenario
-/// that plans, or a domain chosen in Files.
+//! Planner tab: not one file but the texts of the planner of a scenario
+//! that plans, or a domain chosen in Files.
 static void plannerTab(App& p_app)
 {
     ShownFile& chosen =
@@ -523,7 +523,7 @@ static void plannerTab(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Selects one package file and shows it in the text panel.
+//! Selects one package file and shows it in the text panel.
 static void fileTab(App& p_app, FileTab p_tab, char const* p_label)
 {
     std::size_t const index = static_cast<std::size_t>(p_tab);
@@ -590,7 +590,7 @@ static void fileTab(App& p_app, FileTab p_tab, char const* p_label)
 }
 
 // -----------------------------------------------------------------------------
-/// Asset tab: the file clicked in the Assets panel.
+//! Asset tab: the file clicked in the Assets panel.
 static void assetTab(App& p_app)
 {
     AssetPreview& preview = p_app.ui.asset_preview;
@@ -646,8 +646,8 @@ void selectExperiment(App& p_app,
 }
 
 // -----------------------------------------------------------------------------
-/// First scenario of @p_package whose planner reads the domain
-/// @p_domain, or null.
+//! First scenario of @p_package whose planner reads the domain
+//! @p_domain, or null.
 static std::filesystem::path const*
 scenarioOfDomain(robotik::PluginPackage const& p_package,
                  std::filesystem::path const& p_domain)

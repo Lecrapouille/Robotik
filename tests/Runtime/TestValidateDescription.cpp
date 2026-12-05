@@ -15,7 +15,7 @@
 #include <stdexcept>
 
 // -----------------------------------------------------------------------------
-/// A description with the 6-axis arm alone.
+//! A description with the 6-axis arm alone.
 static robotik::CellDesc oneArm()
 {
     robotik::EntityDesc arm;

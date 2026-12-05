@@ -11,8 +11,8 @@
 
 #include <string>
 
-/// Moves but is not assigned, as StandaloneMission, StandaloneRobot and
-/// StandaloneSimulation.
+//! Moves but is not assigned, as StandaloneMission, StandaloneRobot and
+//! StandaloneSimulation.
 struct Unassignable
 {
     // -----------------------------------------------------------------------------
@@ -23,7 +23,7 @@ struct Unassignable
 };
 
 // -----------------------------------------------------------------------------
-/// A value, or a failure when @p p_ok is false.
+//! A value, or a failure when @p p_ok is false.
 static robotik::Result<Unassignable> make(bool p_ok)
 {
     if (!p_ok)
@@ -34,7 +34,7 @@ static robotik::Result<Unassignable> make(bool p_ok)
 }
 
 // -----------------------------------------------------------------------------
-/// Opens with ROBOTIK_TRY_LET and reads the value through the reference.
+//! Opens with ROBOTIK_TRY_LET and reads the value through the reference.
 static robotik::Result<int> twice(bool p_ok)
 {
     ROBOTIK_TRY_LET(made, make(p_ok));

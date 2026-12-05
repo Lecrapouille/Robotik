@@ -27,16 +27,16 @@
 
 extern char** environ;
 
-/// Shortest wall time between two reads of the body (s): 100 Hz, above the
-/// 50 Hz of Pollen's policy.
+//! Shortest wall time between two reads of the body (s): 100 Hz, above the
+//! 50 Hz of Pollen's policy.
 #define READ_PERIOD_S 0.01
-/// Longest gap between two samples taken as mission time (s); a longer one is
-/// a pause of RobotIK, replaced by one policy period (STEP_S).
+//! Longest gap between two samples taken as mission time (s); a longer one is
+//! a pause of RobotIK, replaced by one policy period (STEP_S).
 #define MAX_GAP_S 0.5
 #define STEP_S 0.02
 
 // ****************************************************************************
-/// The skill writes velocity; faults replace it with a stop before transport.
+//! The skill writes velocity; faults replace it with a stop before transport.
 class PollenDrive final: public robotik::Actuator
 {
 public:
@@ -78,7 +78,7 @@ private:
 };
 
 // ****************************************************************************
-/// A velocity request through the robot API, with no simulator measurements.
+//! A velocity request through the robot API, with no simulator measurements.
 class PollenWalk final: public robotik::Skill
 {
 public:

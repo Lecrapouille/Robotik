@@ -40,16 +40,16 @@
 #define IK_STEP 0.5
 #define IK_DAMPING 1e-4
 #define IK_TOLERANCE 1e-4
-/// Largest joint move of one iteration (rad or m, norm over the joints).
+//! Largest joint move of one iteration (rad or m, norm over the joints).
 #define IK_MAX_JOINT_STEP 0.2
-/// Joint change of one iteration under which a part goal has stopped at its
-/// closest point.
+//! Joint change of one iteration under which a part goal has stopped at its
+//! closest point.
 #define IK_STALL 1e-9
-/// Treat a movement direction as unavailable below this sensitivity threshold.
-/// The calculation uses a matrix called the Jacobian, in metres or radians per
-/// joint unit.
+//! Treat a movement direction as unavailable below this sensitivity threshold.
+//! The calculation uses a matrix called the Jacobian, in metres or radians per
+//! joint unit.
 #define JACOBIAN_RANK_TOLERANCE 1e-3
-/// A direction is movable when the joints produce at least this share of it.
+//! A direction is movable when the joints produce at least this share of it.
 #define MOVABLE_SHARE 0.9
 
 namespace robotik
@@ -70,9 +70,9 @@ static std::vector<double> toVector(Eigen::VectorXd const& p_value)
 }
 
 // -----------------------------------------------------------------------------
-/// Pose of tcp in the mount frame of the tool. The mount itself is the
-/// identity on the robot flange, so this is also the pose of tcp on the
-/// flange.
+//! Pose of tcp in the mount frame of the tool. The mount itself is the
+//! identity on the robot flange, so this is also the pose of tcp on the
+//! flange.
 static pinocchio::SE3 tcpInMount(ToolMount const& p_tool)
 {
     pinocchio::Model tool;
@@ -416,9 +416,9 @@ Kinematics::solveIK(std::string const& p_frame,
 }
 
 // -----------------------------------------------------------------------------
-/// Matrix that relates small joint changes to movement of @p_frame at the
-/// current @b q. Its axes follow the robot base. Rows describe linear movement
-/// first, then rotation. This matrix is called the Jacobian.
+//! Matrix that relates small joint changes to movement of @p_frame at the
+//! current @b q. Its axes follow the robot base. Rows describe linear movement
+//! first, then rotation. This matrix is called the Jacobian.
 static Eigen::MatrixXd alignedJacobian(pinocchio::Model const& p_model,
                                        Eigen::VectorXd const& p_q,
                                        pinocchio::FrameIndex p_frame)
@@ -450,8 +450,8 @@ std::size_t Kinematics::requireChainDofs(std::string const& p_frame) const
 }
 
 // -----------------------------------------------------------------------------
-/// Share of the unit direction @p_axis that the columns of @p_rows
-/// produce: 1 when it lies in their span, 0 when no joint helps.
+//! Share of the unit direction @p_axis that the columns of @p_rows
+//! produce: 1 when it lies in their span, 0 when no joint helps.
 static double producedShare(Eigen::MatrixXd const& p_rows, Eigen::Index p_axis)
 {
     Eigen::JacobiSVD<Eigen::MatrixXd> const svd(p_rows, Eigen::ComputeThinU);

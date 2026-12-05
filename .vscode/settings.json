@@ -9,7 +9,7 @@
     "C_Cpp.default.cStandard": "c17",
     "C_Cpp.default.intelliSenseMode": "linux-gcc-x64",
     "C_Cpp.errorSquiggles": "enabled",
-    "C_Cpp.doxygen.generatedStyle": "///",
+    "C_Cpp.doxygen.generatedStyle": "//!",
     // The project is built by MyMakefile: Makefile Tools must not run its own
     // dry run nor configure IntelliSense.
     "makefile.configureOnOpen": false,

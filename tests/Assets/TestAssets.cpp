@@ -10,7 +10,7 @@
 #include "RobotIK/Robot/Assets/AssetResolver.hpp"
 
 // -----------------------------------------------------------------------------
-/// Path of one file under tests/Assets/fixtures.
+//! Path of one file under tests/Assets/fixtures.
 static std::filesystem::path fixture(char const* p_name)
 {
     return repoFile(std::filesystem::path("tests/Assets/fixtures") / p_name);

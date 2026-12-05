@@ -5,38 +5,40 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file RobotIK.hpp
-/// Includes the public RobotIK types that a C++ program uses most often.
-///
-/// RobotIK has three layers; each one works without the ones above it
-/// (see doc/reference/glossary.md):
-/// @li Robot: one robot, its joints, sensors, actuators and physics
-///     (@ref robotik::StandaloneRobot::open, @ref robotik::Robot);
-/// @li Task: robots and objects doing a job, with a controller (behavior
-///     tree, PDDL planner or scenario logic) and beliefs
-///     (@ref robotik::RoboticCell, @ref robotik::SkillScheduler);
-/// @li Package: the YAML files that describe a job, the plugins, and the
-///     verdict of a run (@ref robotik::Simulation, @ref robotik::RunRecord).
-///
-/// Include it for a small application or a test. Inside the library and the
-/// plugins, include the precise header: it builds faster.
-///
-/// @code
-/// #include "RobotIK/RobotIK.hpp"
-///
-/// // In a function that returns a robotik::Result
-/// robotik::Scenario scenario;
-/// ROBOTIK_TRY_ASSIGN(scenario, robotik::loadScenario(path, assets));
-/// compages::world::World world;
-/// robotik::Simulation simulation(world, std::move(scenario));
-/// while (!simulation.finished())
-///     simulation.step(robotik::Seconds(0.01));
-/// @endcode
-///
-/// @par Contract
-/// - Promises: the same API on a simulated and a real robot; files are read
-///   with a @c Result, never an exception.
-/// - Expects: skills read beliefs, never the ground truth.
+// ****************************************************************************
+//! @file RobotIK.hpp
+//! Includes the public RobotIK types that a C++ program uses most often.
+//!
+//! RobotIK has three layers; each one works without the ones above it
+//! (see doc/reference/glossary.md):
+//! @li Robot: one robot, its joints, sensors, actuators and physics
+//!     (@ref robotik::StandaloneRobot::open, @ref robotik::Robot);
+//! @li Task: robots and objects doing a job, with a controller (behavior
+//!     tree, PDDL planner or scenario logic) and beliefs
+//!     (@ref robotik::RoboticCell, @ref robotik::SkillScheduler);
+//! @li Package: the YAML files that describe a job, the plugins, and the
+//!     verdict of a run (@ref robotik::Simulation, @ref robotik::RunRecord).
+//!
+//! Include it for a small application or a test. Inside the library and the
+//! plugins, include the precise header: it builds faster.
+//!
+//! @code
+//! #include "RobotIK/RobotIK.hpp"
+//!
+//! // In a function that returns a robotik::Result
+//! robotik::Scenario scenario;
+//! ROBOTIK_TRY_ASSIGN(scenario, robotik::loadScenario(path, assets));
+//! compages::world::World world;
+//! robotik::Simulation simulation(world, std::move(scenario));
+//! while (!simulation.finished())
+//!     simulation.step(robotik::Seconds(0.01));
+//! @endcode
+//!
+//! @par Contract
+//! - Promises: the same API on a simulated and a real robot; files are read
+//!   with a @c Result, never an exception.
+//! - Expects: skills read beliefs, never the ground truth.
+// ****************************************************************************
 
 #pragma once
 
