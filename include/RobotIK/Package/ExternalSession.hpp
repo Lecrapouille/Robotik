@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 /// @file ExternalSession.hpp
-/// Plays a scenario with another simulator: one JSON message in, one JSON
-/// answer out (doc/reference/external-simulator.md).
+/// Plays a scenario with another simulator: one JSON-RPC 2.0 request in, one
+/// JSON-RPC 2.0 answer out (doc/reference/external-simulator.md).
 ///
 /// The other simulator owns the physics and the time; it sends what it
 /// measures (time, robot bases and joints, poses, values, what the robot
@@ -16,8 +16,10 @@
 /// the lines from a socket and writes the answers back.
 ///
 /// @par Contract
-/// - Promises: one answer for each @c reset, @c step and @c conclude; a
-///   refused message gets @c {"error": ...} and changes nothing.
+/// - Promises: one answer for each request that has an @c id; a
+///   notification (no @c id) and @c quit get none. A refused request gets a
+///   JSON-RPC error (-32700 parse, -32600 invalid request, -32601 unknown
+///   method, -32602 wrong params) and changes nothing.
 /// - Expects: a simulation whose scenario has @c physics: { backend:
 ///   external }; messages in time order.
 #pragma once
@@ -55,10 +57,10 @@ public:
                              std::function<void(Seconds)> p_step = {});
 
     // -------------------------------------------------------------------------
-    /// Plays one message.
-    /// @param p_line One JSON object.
-    /// @return The answer line (without its end of line); empty after a
-    ///   @c quit, which has no answer.
+    /// Plays one request.
+    /// @param p_line One JSON-RPC 2.0 request.
+    /// @return The answer line (without its end of line); empty for a
+    ///   notification and after a @c quit.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string handle(std::string const& p_line);
 
@@ -68,10 +70,16 @@ public:
         return m_running;
     }
 
+    /// JSON-RPC 2.0 error codes.
+    static constexpr int PARSE_ERROR = -32700;
+    static constexpr int INVALID_REQUEST = -32600; ///< See PARSE_ERROR.
+    static constexpr int METHOD_NOT_FOUND = -32601; ///< See PARSE_ERROR.
+    static constexpr int INVALID_PARAMS = -32602; ///< See PARSE_ERROR.
+
 private:
 
-    /// Plays a message; a failure for a wrong one.
-    Result<void> play(ConfigNode const& p_message);
+    /// Plays the params of a known method; a failure for wrong params.
+    Result<void> play(std::string const& p_method, ConfigNode const& p_params);
     /// Builds the episode again on what the message sends.
     Result<void> reset(ConfigNode const& p_message);
     /// Moves the time to the time of the message.

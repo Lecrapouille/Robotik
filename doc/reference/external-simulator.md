@@ -1,8 +1,64 @@
 # 🌐 Another simulator
 
-A scenario whose physics is `backend: external` is played with another simulator (Gazebo, a game engine): that simulator owns the physics and the time, RobotIK runs the scenario on what it sends. The robot, the props and the story are those of the world file and of the scenario; the story moves the actors, the assertions are judged, the beliefs are fed, as with MuJoCo ([Another simulator](scenario-file.md#-another-simulator)).
+A scenario whose physics is `backend: external` is played with another simulator ([Gazebo](https://gazebosim.org), the [Pollen MicroDuck simulator](https://github.com/pollen-robotics/microduck), a game engine): that simulator owns the physics and the time, RobotIK runs the scenario on what it sends. The robot, the props and the story are those of the world file and of the scenario; the story moves the actors, the assertions are judged, the beliefs are fed, as with MuJoCo ([Another simulator](scenario-file.md#-another-simulator)).
 
-The two programs talk over a TCP port, one JSON object per line: the other simulator sends a message, RobotIK answers it.
+RobotIK is then the referee and the director of the scenario; the other simulator stays the physics engine. Think of a test bench: RobotIK says what must happen (the story), judges what happened (the assertions), and `robotik-sim` shows it, as RViz does. With MuJoCo, RobotIK is also the physics engine, as Gazebo is.
+
+RobotIK is only partly an RViz: [RViz](https://github.com/ros2/rviz) only shows the robot, and RobotIK does more. This table compares the two ways to play a scenario:
+
+| Role | With MuJoCo | With another simulator (`--external`) |
+|------|-------------|---------------------------------------|
+| Physics, time, bodies | RobotIK, as [Gazebo](https://gazebosim.org) does | the other simulator |
+| Display | `robotik-sim` | `robotik-sim`, in the role of RViz; `robotik-run` shows nothing |
+| Story: the people move and talk | RobotIK | RobotIK, which sends back `actors` and `said` |
+| Beliefs, behavior tree, skills | RobotIK | RobotIK |
+| Verdict: the assertions | RobotIK | RobotIK, which sends back `checks` and `passed` |
+
+The requests below are a protocol of RobotIK, not of the other simulator: the other simulator, or a small bridge next to it, sends them.
+
+The two programs talk over a TCP port with [JSON-RPC 2.0](https://www.jsonrpc.org/specification), one JSON object per line: the other simulator sends a request, RobotIK answers it. Any JSON-RPC 2.0 client library can talk to RobotIK if it can end each request with a new line.
+
+```mermaid
+flowchart LR
+    other["Other simulator<br/>(physics, time, bodies)"]
+    subgraph robotik["robotik-run / robotik-sim --external PORT"]
+        server["ExternalServer<br/>(src/host)"]
+        world["ExternalWorld<br/>(Backends/External)<br/>last poses, joints, values, time"]
+        mission["Mission<br/>story, beliefs, skills, assertions"]
+    end
+    other -- "reset / step / conclude<br/>(JSON-RPC request)" --> server
+    server -- "setTime, setBase,<br/>setJoint, setPose, setValue" --> world
+    world -- "measures (RobotBackend)<br/>queries (PhysicsWorld)" --> mission
+    mission -- "actors, said, checks, outcome" --> server
+    server -- "result or error<br/>(JSON-RPC answer)" --> other
+```
+
+A plugin can also skip the socket: its own C++ transport speaks the protocol of the other simulator and writes in the `ExternalWorld`. The MicroDuck plugin has a [Pollen transport](../../demos/MicroDuck/README.md#-control-the-official-pollen-simulator) that does this: it speaks JSON-RPC 2.0 to Pollen's simulator (`robot.move`, `robot.head`, `robot.sound`), not the requests of this page.
+
+```mermaid
+flowchart LR
+    pollen["Other simulator<br/>(own protocol)"] <--> transport["Transport<br/>(plugin C++)"]
+    transport -- "setTime, setBase, setJoint, setHealth" --> world["ExternalWorld"]
+    world --> mission["Mission"]
+```
+
+One session, message by message:
+
+```mermaid
+sequenceDiagram
+    participant S as Other simulator
+    participant R as RobotIK
+    S->>R: {"jsonrpc":"2.0","id":1,"method":"reset","params":{"seed":1,"poses":{...}}}
+    R-->>S: {"jsonrpc":"2.0","id":1,"result":{"time":0,"actors":[...],"outcome":"running"}}
+    loop each step of the other simulator
+        S->>R: {"jsonrpc":"2.0","id":n,"method":"step","params":{"time":t,"poses":{...}}}
+        Note over R: plays the scenario from the last time to t
+        R-->>S: {"jsonrpc":"2.0","id":n,"result":{"time":t,"actors":[...],"checks":[...]}}
+    end
+    S->>R: {"jsonrpc":"2.0","id":m,"method":"conclude"}
+    R-->>S: {"jsonrpc":"2.0","id":m,"result":{"outcome":"interrupted","passed":true}}
+    S->>R: {"jsonrpc":"2.0","method":"quit"} (notification: no answer)
+```
 
 ## 🔌 Hosts
 
@@ -11,20 +67,22 @@ robotik-run my_package/scenarios/greeter.scenario.yaml --external 7600   # witho
 robotik-sim my_package/scenarios/greeter.scenario.yaml --external 7600   # to watch it
 ```
 
-The host listens on the port (`0`: one the system chooses, printed on the error stream: `listening on port 41234`) and plays the messages of one client at a time. `robotik-run` ends when the client sends `quit` or leaves; it then prints the report and exits with 0 when every assertion passed, 2 otherwise. The scenario is in a package (a folder with a `plugin.yaml`); a package of scenarios only needs no library ([plugin.yaml](plugin.md)).
+The host listens on the port (`0`: one the system chooses, printed on the error stream: `listening on port 41234`) and plays the requests of one client at a time. `robotik-run` ends when the client sends `quit` or leaves; it then prints the report and exits with 0 when every assertion passed, 2 otherwise. The scenario is in a package (a folder with a `plugin.yaml`); a package of scenarios only needs no library ([plugin.yaml](plugin.md)).
 
-`robotik-sim` shows the run as the other simulator plays it: the robot where it is, the actors, their sentences, the assertions, the timeline. The messages set the pace; the toolbar shows "External simulator". When the run ends, a window gives the verdict (passed or failed, why the run ended, the assertions passed) and whether the other simulator ended its session; robotik-sim stays open to look at the run until you close it, and a new client starts with a `reset`. With `--exit-with-client`, robotik-sim instead exits when the other simulator ends its session (`quit`, or it leaves), as `robotik-run`: with 0 when every assertion passed, 2 otherwise.
+`robotik-sim` shows the run as the other simulator plays it: the robot where it is, the actors, their sentences, the assertions, the timeline. The requests set the pace; the toolbar shows "External simulator". When the run ends, a window gives the verdict (passed or failed, why the run ended, the assertions passed) and whether the other simulator ended its session; robotik-sim stays open to look at the run until you close it, and a new client starts with a `reset`. With `--exit-with-client`, robotik-sim instead exits when the other simulator ends its session (`quit`, or it leaves), as `robotik-run`: with 0 when every assertion passed, 2 otherwise.
 
 `make check-external` plays a scenario of the tests this way and checks the answers.
 
-## 📨 Messages to RobotIK
+## 📨 Requests to RobotIK
 
-| `op` | Keys | What it does |
+A request is `{"jsonrpc": "2.0", "id": 1, "method": "step", "params": {...}}`. `params` is an object and can be left out. Use a number or a string as `id`; the answer has the same `id`. A request without `id` is a notification: RobotIK plays it and sends no answer.
+
+| `method` | `params` | What it does |
 |------|------|--------------|
-| `reset` | `seed`, `poses`, `joints`, `values` | Starts the episode again, on what the message sends; the clock starts at 0. Send it first, and to start again |
-| `step` | `time`, `poses`, `joints`, `values`, `said` | Plays the scenario from the time of the last message to `time` |
+| `reset` | `seed`, `poses`, `joints`, `values` | Starts the episode again, on what the request sends; the clock starts at 0. Send it first, and to start again |
+| `step` | `time`, `poses`, `joints`, `values`, `said` | Plays the scenario from the time of the last request to `time` |
 | `conclude` | | Ends the run now: every pending assertion gets its final verdict. Send it when the other simulator stops before the scenario ends |
-| `quit` | | Ends the session, without an answer |
+| `quit` | | Ends the session. It never gets an answer, so send it as a notification |
 
 | Key | Value | Default |
 |-----|-------|---------|
@@ -36,14 +94,15 @@ The host listens on the port (`0`: one the system chooses, printed on the error 
 | `said` | What a robot said since the last step: `[ { "speaker": "robot", "id": "registered", "text": "...", "to": "visitor" } ]`. The robot says it with the `speaker` of the world file, so the story hears it as `(said robot registered)` | |
 
 ```json
-{"op": "reset", "seed": 1, "poses": {"robot": {"position": [0, 0, 0]}, "visitor": {"position": [0.5, 5, 0], "rpy": [0, 0, 3.14]}}}
-{"op": "step", "time": 0.05, "poses": {"robot": {"position": [0.01, 0, 0]}}}
-{"op": "step", "time": 12.0, "said": [{"speaker": "robot", "id": "registered", "text": "You are registered.", "to": "visitor"}]}
+{"jsonrpc": "2.0", "id": 1, "method": "reset", "params": {"seed": 1, "poses": {"robot": {"position": [0, 0, 0]}, "visitor": {"position": [0.5, 5, 0], "rpy": [0, 0, 3.14]}}}}
+{"jsonrpc": "2.0", "id": 2, "method": "step", "params": {"time": 0.05, "poses": {"robot": {"position": [0.01, 0, 0]}}}}
+{"jsonrpc": "2.0", "id": 3, "method": "step", "params": {"time": 12.0, "said": [{"speaker": "robot", "id": "registered", "text": "You are registered.", "to": "visitor"}]}}
+{"jsonrpc": "2.0", "method": "quit"}
 ```
 
 ## 📬 Answers
 
-Each `reset`, `step` and `conclude` gets one line:
+Each request with an `id` gets one line, `{"jsonrpc": "2.0", "id": 1, "result": {...}}`. The `result` has these keys:
 
 | Key | Value |
 |-----|-------|
@@ -57,17 +116,23 @@ Each `reset`, `step` and `conclude` gets one line:
 
 The run ends as with MuJoCo: the verdicts are then final, and the story goes on playing if the other simulator sends more steps.
 
-A wrong message gets `{"error": "..."}` and changes nothing: a step refused does not move the time.
+A wrong request gets `{"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "..."}}` and changes nothing: a step refused does not move the time. The codes are those of JSON-RPC 2.0:
+
+| `code` | When |
+|--------|------|
+| -32700 | The line is not JSON (`id` is then `null`) |
+| -32600 | Not a request: no `"jsonrpc": "2.0"` or no `method` (`id` is then `null`) |
+| -32601 | Unknown `method` |
+| -32602 | Wrong `params`: the `message` says why (a time that does not move forward, an unknown joint, the pose of an actor after the `reset`...) |
+
+A notification gets no answer, even when it is refused.
 
 ## 🚧 Limits
 
 A C++ transport can report a lost connection with `ExternalWorld::setHealth(robot, {false, reason})`.
 The runtime then fails that robot's actuator resources through `RobotBackend::getHealth()`.
 An external world starts healthy; `clear()` also clears the reported failures.
-The TCP message format above does not expose this C++ health API.
-
-The MicroDuck plugin has a [Pollen transport](../../demos/MicroDuck/README.md#-control-the-official-pollen-simulator) that uses this backend.
-It connects directly to Pollen rather than through `--external`.
+The JSON-RPC requests above do not expose this C++ health API.
 
 - The other simulator chooses the steps: the scenario is as fine as the messages are frequent (20 per second is enough for people who walk).
 - Nothing is simulated in RobotIK: a range sensor sees nothing, a force sensor measures nothing, a gripper welds nothing.
