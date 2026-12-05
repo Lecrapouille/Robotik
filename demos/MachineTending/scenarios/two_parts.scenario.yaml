@@ -1,0 +1,26 @@
+# S2: the arm reloads M1 as soon as it is empty: two parts are in the cell.
+# While M1 machines, the arm puts the previous part out of M2. One part
+# every 2 + 1 + 2 + 10 = 15 s (transfer, go to the stock, load, machining):
+# M1 is on the critical circuit, M2 is not. The same cell gives 53 % more
+# parts than S1, without a new machine.
+scenario:
+  id: two_parts
+  description: The arm reloads M1 first. Cycle time 15 s.
+  world: worlds/tending.world.yaml
+
+  controller:
+    grafcet:
+      file: scenarios/two_parts.grafcet.json
+
+  parameters:
+    u1: 10.0       # s, machining on M1
+    u2: 6.0        # s, control on M2
+    move: 1.0      # s, a move of the arm without part
+    handle: 2.0    # s, a move of the arm with a part
+
+  timeout: 200
+
+  assertions:
+    - (>= tending.parts 12)
+    - (>= tending.period 15)
+    - (< tending.period 15.5)

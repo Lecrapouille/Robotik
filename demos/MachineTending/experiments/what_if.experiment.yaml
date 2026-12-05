@@ -1,0 +1,36 @@
+# Which machine to buy? The cell of two_parts (S2) with a faster M2, then a
+# faster M1. Only a machine on the critical circuit changes the cycle time:
+#   u1 + 5 (M1), u2 + 5 (M2), the largest wins.
+#   now           u1 10, u2 6   15 s   M1 is critical
+#   faster M2     u1 10, u2 4   15 s   money lost
+#   faster M1     u1 7,  u2 6   12 s   300 parts per hour
+#   M1 even more  u1 5,  u2 6   11 s   M2 becomes critical
+experiment:
+  id: what_if
+  description: Make M1 or M2 faster, and see which one shortens the cycle.
+
+  cases:
+    - id: now
+      scenario: scenarios/two_parts.scenario.yaml
+
+    - id: faster_m2
+      scenario: scenarios/two_parts.scenario.yaml
+      overrides:
+        scenario.parameters.u2: 4.0
+
+    - id: faster_m1
+      scenario: scenarios/two_parts.scenario.yaml
+      overrides:
+        scenario.parameters.u1: 7.0
+        scenario.assertions: [(>= tending.period 12), (< tending.period 12.5)]
+
+    - id: m1_even_faster
+      scenario: scenarios/two_parts.scenario.yaml
+      overrides:
+        scenario.parameters.u1: 5.0
+        scenario.assertions: [(>= tending.period 11), (< tending.period 11.5)]
+
+  evaluation:
+    metrics:
+      - tending.period
+      - tending.parts
