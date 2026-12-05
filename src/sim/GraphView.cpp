@@ -814,6 +814,57 @@ static void listView(App& p_app, std::vector<Box> const& p_boxes, bool p_tree)
 }
 
 // -----------------------------------------------------------------------------
+//! The boxes and arrows in a child window: the background drags them, a
+//! new selection is brought into sight.
+static void canvas(App& p_app, std::vector<Box>& p_boxes, std::vector<Arrow> const& p_arrows)
+{
+    ImVec2 const extent = layout(p_boxes);
+
+    if (ImGui::BeginChild("canvas",
+                          ImVec2(0.0F, 0.0F),
+                          ImGuiChildFlags_None,
+                          ImGuiWindowFlags_HorizontalScrollbar))
+    {
+        // A new selection: bring its box into sight.
+        Selection const& chosen_item = p_app.ui.selection;
+        std::string const key = chosen_item.name;
+        if (key != p_app.ui.graph_seen)
+        {
+            p_app.ui.graph_seen = key;
+            for (Box const& box : p_boxes)
+            {
+                if (chosen(p_app, box))
+                {
+                    ImVec2 const room = ImGui::GetContentRegionAvail();
+                    ImGui::SetScrollX(std::max(
+                        0.0F, box.pos.x + 0.5F * (box.size.x - room.x)));
+                    ImGui::SetScrollY(std::max(
+                        0.0F, box.pos.y + 0.5F * (box.size.y - room.y)));
+                    break;
+                }
+            }
+        }
+        ImVec2 const origin = ImGui::GetCursorScreenPos();
+        std::size_t const hovered = draw(p_app, p_boxes, p_arrows, origin);
+        if (hovered < p_boxes.size() && !p_boxes[hovered].tip.empty())
+        {
+            ImGui::SetTooltip("%s", p_boxes[hovered].tip.c_str());
+        }
+        // The background moves the graph.
+        if (ImGui::IsWindowHovered() && !ImGui::IsAnyItemActive() &&
+            ImGui::IsMouseDragging(ImGuiMouseButton_Left))
+        {
+            ImVec2 const delta = ImGui::GetIO().MouseDelta;
+            ImGui::SetScrollX(ImGui::GetScrollX() - delta.x);
+            ImGui::SetScrollY(ImGui::GetScrollY() - delta.y);
+        }
+        ImGui::SetCursorScreenPos(origin);
+        ImGui::Dummy(extent);
+    }
+    ImGui::EndChild();
+}
+
+// -----------------------------------------------------------------------------
 void graphView(App& p_app, bool p_preview)
 {
     if (!p_app.simulation)
@@ -907,48 +958,25 @@ void graphView(App& p_app, bool p_preview)
         listView(p_app, boxes, show_tree);
         return;
     }
-    ImVec2 const extent = layout(boxes);
+    canvas(p_app, boxes, arrows);
+}
 
-    if (ImGui::BeginChild("canvas",
-                          ImVec2(0.0F, 0.0F),
-                          ImGuiChildFlags_None,
-                          ImGuiWindowFlags_HorizontalScrollbar))
+// -----------------------------------------------------------------------------
+void treeDiagram(App& p_app)
+{
+    bt::Tree const* tree = p_app.simulation ? p_app.simulation->mission().tree() : nullptr;
+    if (tree == nullptr || !tree->hasRoot())
     {
-        // A new selection: bring its box into sight.
-        Selection const& chosen_item = p_app.ui.selection;
-        std::string const key = chosen_item.name;
-        if (key != p_app.ui.graph_seen)
-        {
-            p_app.ui.graph_seen = key;
-            for (Box const& box : boxes)
-            {
-                if (chosen(p_app, box))
-                {
-                    ImVec2 const room = ImGui::GetContentRegionAvail();
-                    ImGui::SetScrollX(std::max(
-                        0.0F, box.pos.x + 0.5F * (box.size.x - room.x)));
-                    ImGui::SetScrollY(std::max(
-                        0.0F, box.pos.y + 0.5F * (box.size.y - room.y)));
-                    break;
-                }
-            }
-        }
-        ImVec2 const origin = ImGui::GetCursorScreenPos();
-        std::size_t const hovered = draw(p_app, boxes, arrows, origin);
-        if (hovered < boxes.size() && !boxes[hovered].tip.empty())
-        {
-            ImGui::SetTooltip("%s", boxes[hovered].tip.c_str());
-        }
-        // The background moves the graph.
-        if (ImGui::IsWindowHovered() && !ImGui::IsAnyItemActive() &&
-            ImGui::IsMouseDragging(ImGuiMouseButton_Left))
-        {
-            ImVec2 const delta = ImGui::GetIO().MouseDelta;
-            ImGui::SetScrollX(ImGui::GetScrollX() - delta.x);
-            ImGui::SetScrollY(ImGui::GetScrollY() - delta.y);
-        }
-        ImGui::SetCursorScreenPos(origin);
-        ImGui::Dummy(extent);
+        emptyState("The loaded scenario has no behavior tree to draw.\nLoad "
+                   "the scenario of a tree to see it as a graph.");
+        return;
     }
-    ImGui::EndChild();
+    ImGui::TextDisabled("The behavior tree of the loaded scenario, left to "
+                        "right; colors show the run. Drag the background to "
+                        "move.");
+    std::vector<Box> boxes;
+    std::vector<Arrow> arrows;
+    float rows = 0.0F;
+    (void)fromNode(p_app, tree->getRoot(), 0U, rows, boxes, arrows);
+    canvas(p_app, boxes, arrows);
 }

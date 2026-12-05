@@ -192,6 +192,7 @@ void App::load(bool p_keep_tool)
     world_path.clear();
     world_text.clear();
     tree_text.clear();
+    grafcet_text.clear();
     history.clear();
     ui.realtime_factor = 0.0F;
     ui.manual_faults.clear();
@@ -204,6 +205,7 @@ void App::load(bool p_keep_tool)
     ui.held_at = -1.0;
     ui.graph_tree = false;
     ui.grafcet_views.reset();
+    ui.grafcet_file.reset();
     ui.flowshop.reset();
     // Names of another scenario mean nothing here.
     ui.selection = {};
@@ -282,6 +284,10 @@ void App::load(bool p_keep_tool)
             robotik::loadScenarioSource(scenario_path).value().world_file;
         world_text = readText(world_path);
         tree_text = readText(scenario.mission.controller.behavior_tree);
+        if (scenario.mission.controller.grafcet)
+        {
+            grafcet_text = readText(scenario.mission.controller.grafcet->file);
+        }
         if (tool_override)
         {
             if (robotik::Result<void> mounted =

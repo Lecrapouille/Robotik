@@ -60,6 +60,7 @@ The name of a file says its role: `<name>.<role>.yaml`. You see what a file is w
 | `.story.yaml` | places and behaviors a story imports ([Behaviors](../reference/story-file.md#-behaviors-written-once)) | `scenarios/hall.story.yaml` |
 | `.experiment.yaml` | experiment | `experiments/hello.experiment.yaml` |
 | `.regressions.yaml` | runs that failed once, played first by an experiment ([Play the failures again](../reference/experiment-file.md#-play-the-failures-again)) | `experiments/hello.regressions.yaml` |
+| `.grafcet.json` | a GRAFCET drawn in TimedPetriNetEditor, the controller of a scenario ([GRAFCET](../reference/scenario-file.md#-grafcet)) | `scenarios/two_parts.grafcet.json` |
 
 Rules:
 

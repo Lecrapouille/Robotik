@@ -248,6 +248,15 @@ void graphView(App& p_app, bool p_preview = false);
 //! Draws nothing when the controller is not a GRAFCET.
 //! @return True when it drew.
 bool grafcetView(App& p_app);
+//! Package details, after Display in Files: the behavior tree of the loaded
+//! scenario as boxes and arrows (the Graph of the Execution graph).
+void treeDiagram(App& p_app);
+//! Package details, after Display in Files: the graphs of a GRAFCET file,
+//! live when it is the controller of the loaded scenario.
+void grafcetDiagram(App& p_app, std::filesystem::path const& p_file);
+//! The file a tab of Files shows: the one chosen there, else the one of the
+//! loaded scenario; empty when there is none.
+std::filesystem::path shownFile(App const& p_app, FileTab p_tab);
 // ****************************************************************************
 //! What an event is about, for the filters.
 // ****************************************************************************

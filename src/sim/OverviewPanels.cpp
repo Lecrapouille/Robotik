@@ -387,6 +387,8 @@ static FileTab kindOf(std::filesystem::path const& p_path,
             return FileTab::Scenario;
         case robotik::FileRole::Tree:
             return FileTab::Tree;
+        case robotik::FileRole::Grafcet:
+            return FileTab::Grafcet;
         case robotik::FileRole::Experiment:
             return FileTab::Experiment;
         case robotik::FileRole::Domain:
@@ -460,6 +462,14 @@ static ShownFile shownIn(App const& p_app, FileTab p_tab)
                          p_app.tree_text };
             }
             return {};
+        case FileTab::Grafcet:
+            if (p_app.simulation &&
+                p_app.simulation->scenario().mission.controller.grafcet)
+            {
+                return { p_app.simulation->scenario().mission.controller.grafcet->file,
+                         p_app.grafcet_text };
+            }
+            return {};
         case FileTab::Planner:
         case FileTab::Experiment:
         case FileTab::Asset:
@@ -467,6 +477,12 @@ static ShownFile shownIn(App const& p_app, FileTab p_tab)
             return {};
     }
     return {};
+}
+
+// -----------------------------------------------------------------------------
+std::filesystem::path shownFile(App const& p_app, FileTab p_tab)
+{
+    return shownIn(p_app, p_tab).path;
 }
 
 // -----------------------------------------------------------------------------
@@ -579,6 +595,20 @@ static void fileTab(App& p_app, FileTab p_tab, char const* p_label)
         }
         else
         {
+            // A tree or a GRAFCET is also a graph: Package details draws it.
+            if (p_tab == FileTab::Tree || p_tab == FileTab::Grafcet)
+            {
+                if (ImGui::SmallButton("Display"))
+                {
+                    p_app.ui.view = p_tab;
+                    showPanel(p_app, PanelKind::PackageView);
+                }
+                if (ImGui::IsItemHovered())
+                {
+                    ImGui::SetTooltip("Draws this file as a graph in Package "
+                                      "details.");
+                }
+            }
             textView(shown.path, shown.text);
         }
         ImGui::EndTabItem();
@@ -761,6 +791,7 @@ void filesPanel(App& p_app)
         for (FileTab const tab : { FileTab::Scenario,
                                    FileTab::World,
                                    FileTab::Tree,
+                                   FileTab::Grafcet,
                                    FileTab::Planner })
         {
             ui.shown_files[static_cast<std::size_t>(tab)] = {};
@@ -771,6 +802,7 @@ void filesPanel(App& p_app)
         fileTab(p_app, FileTab::Scenario, "Scenario");
         fileTab(p_app, FileTab::World, "World");
         fileTab(p_app, FileTab::Tree, "Behavior tree");
+        fileTab(p_app, FileTab::Grafcet, "GRAFCET");
         plannerTab(p_app);
         fileTab(p_app, FileTab::Experiment, "Experiment");
         assetTab(p_app);
