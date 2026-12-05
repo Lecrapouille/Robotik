@@ -232,6 +232,33 @@ CycleAnalysis analyseEventGraph(EventGraph const& p_graph)
                 p_graph.operations[from].duration.value();
         }
     }
+    // In the order of the circuit, from its first place.
+    std::vector<std::size_t> ordered;
+    for (std::size_t k = 0U; k < analysis.critical.size() && !analysis.critical.empty(); ++k)
+    {
+        std::size_t const current =
+            ordered.empty() ? analysis.critical.front() : ordered.back();
+        if (!ordered.empty())
+        {
+            auto const next = std::ranges::find_if(
+                analysis.critical,
+                [&](std::size_t p_place)
+                { return p_graph.places[p_place].from == p_graph.places[current].to; });
+            if (next == analysis.critical.end() || *next == ordered.front())
+            {
+                break;
+            }
+            ordered.push_back(*next);
+        }
+        else
+        {
+            ordered.push_back(current);
+        }
+    }
+    if (ordered.size() == analysis.critical.size())
+    {
+        analysis.critical = std::move(ordered);
+    }
     for (auto const& [resource, time] : time_in)
     {
         analysis.critical_resources.push_back(resource);
@@ -263,6 +290,9 @@ std::vector<TimedRun> timedRuns(Mission const& p_mission)
 {
     SkillScheduler const& skills = p_mission.skills();
     ResourceManager const& resources = skills.getResources();
+    // The trace dates a run by its first and last update: its resources
+    // are free only at the update after the last one.
+    Seconds const tick = p_mission.getCellContext().dt;
     std::vector<TimedRun> runs;
     for (SkillRun const& run : skills.trace())
     {
@@ -270,7 +300,7 @@ std::vector<TimedRun> timedRuns(Mission const& p_mission)
         {
             continue;
         }
-        TimedRun timed{ skills.name(run.skill), {}, run.start, run.end };
+        TimedRun timed{ skills.name(run.skill), {}, run.start, run.end + tick };
         for (ResourceRequirement const& need :
              skills.description(run.skill).resources)
         {

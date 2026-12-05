@@ -122,7 +122,8 @@ struct CycleAnalysis
     //! Time between two cycles in the steady state; nothing when the graph
     //! has no circuit (nothing repeats).
     std::optional<Seconds> cycle;
-    //! Places of the critical circuit, as indexes in EventGraph::places.
+    //! Places of the critical circuit, as indexes in EventGraph::places,
+    //! in the order of the circuit.
     std::vector<std::size_t> critical;
     //! Resources the critical circuit crosses, the one with the most time
     //! in it first.

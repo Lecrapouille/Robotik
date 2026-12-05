@@ -1,0 +1,31 @@
+# The cell: an arm in the middle, and around it, from left to right, the
+# stock of raw parts, the machine M1 (machining), the machine M2 (control)
+# and the output. The base of the arm turns from one station to the next.
+world:
+  id: tending
+
+  entities:
+    # The arm of the pack (data/packs/robotik.robots.generic.arm6), without its camera.
+    - id: arm
+      use: robotik.robots.generic.arm6.arm_6axis
+
+    - id: stock
+      type: prop
+      shape: { type: box, size: [0.25, 0.25, 0.2] }
+      color: [0.6, 0.6, 0.6]
+      pose: { position: [0.21, 0.56, 0.1] }      # 1.2 rad from the front
+    - id: m1
+      type: prop
+      shape: { type: box, size: [0.3, 0.3, 0.4] }
+      color: [0.9, 0.5, 0.1]
+      pose: { position: [0.55, 0.23, 0.2] }      # 0.4 rad
+    - id: m2
+      type: prop
+      shape: { type: box, size: [0.3, 0.3, 0.3] }
+      color: [0.2, 0.5, 0.9]
+      pose: { position: [0.55, -0.23, 0.15] }    # -0.4 rad
+    - id: output
+      type: prop
+      shape: { type: container, size: [0.25, 0.25, 0.15] }
+      color: [0.3, 0.7, 0.3]
+      pose: { position: [0.21, -0.56, 0.0] }     # -1.2 rad

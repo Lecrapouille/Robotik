@@ -278,6 +278,16 @@ static void chronometer(robotik::Simulation const& p_simulation,
             std::cout << ' ' << graph.operations[p.from].name << " -["
                       << p.resource << "]->";
         }
+        if (!cycle.critical.empty())
+        {
+            std::cout << ' '
+                      << graph.operations[graph.places[cycle.critical.front()].from].name;
+        }
+        std::cout << "\n  resources on it:";
+        for (std::string const& resource : cycle.critical_resources)
+        {
+            std::cout << ' ' << resource;
+        }
         std::cout << '\n';
         std::cout << "  bottleneck: "
                   << (cycle.bottleneck.empty()
