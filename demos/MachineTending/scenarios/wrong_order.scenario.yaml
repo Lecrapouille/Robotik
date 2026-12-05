@@ -18,6 +18,10 @@ scenario:
     move: 1.0
     handle: 2.0
 
+  # The skills find the parts and the stations by their true place (no
+  # camera in this cell).
+  perception: { fidelity: truth }
+
   timeout: 60
 
   assertions:

@@ -18,9 +18,15 @@ scenario:
     move: 1.0      # s, a move of the arm without part
     handle: 2.0    # s, a move of the arm with a part
 
+  # The skills find the parts and the stations by their true place (no
+  # camera in this cell).
+  perception: { fidelity: truth }
+
   timeout: 200
 
   assertions:
     - (>= tending.parts 8)
+    # Every part really went round: on the belt, then back in the stock.
+    - (>= tending.delivered 8)
     - (>= tending.period 23)
     - (< tending.period 23.5)
