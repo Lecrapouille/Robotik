@@ -173,14 +173,7 @@ Press **Play**. Here the camera makes images, so the beliefs come from the detec
 
 ## 🔗 Next
 
-The tutorials end here. You can now:
-
-- write a world, a scenario and its assertions ([world file](../reference/world-file.md), [scenario file](../reference/scenario-file.md));
-- write a plugin with a scenario logic, skills and a behavior tree;
-- give a goal to the planner;
-- test how much perception error the skills accept.
-
-The [guides](../guides/README.md) give the steps of other tasks: mount a tool, inject a fault, build a reinforcement learning environment. The [case studies](../case-studies/README.md) show the complete demos, and the [concepts](../concepts/README.md) explain the choices of RobotIK.
+[Find the bottleneck of a cell](10-find-the-bottleneck.md): measure how many parts per hour a cell gives, find what limits it, and check that its GRAFCET cannot block.
 
 To go further:
 

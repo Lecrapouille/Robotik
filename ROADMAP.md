@@ -113,8 +113,7 @@ failure; a demo or test shows it; the docs give its dependencies and limits;
 - [ ] Factory with branches and several kinds of parts (columns of a
       flowshop); `factory.cycle` for a graph of cells, not only a line.
 - [ ] Factory coordinated by a Petri net written by hand (the runtime of
-      TimedPetriNetEditor) instead of the buffer rule in C++; a command to
-      write the `.flowshop` table (`robotik-run --flowshop`).
+      TimedPetriNetEditor) instead of the buffer rule in C++.
 - [ ] A part that leaves a cell becomes an entity of the next one (today
       the cells exchange counters).
 
@@ -215,38 +214,40 @@ from the skills. What is left:
       execution API; RL contract tested without GUI; known limits of each
       backend written down (see Build, tools and API).
 
-## 🧩 Petri nets (note of 2026-10-28)
+## 🧩 Petri nets, GRAFCET and flowshop
 
-Source: the note `Intégrer les réseaux de Petri.md` (deleted 2026-11-25).
-Work in `Robotik-grafcet`
-(TimedPetriNetEditor linked in `external/`). Start after the scheduler is
-reliable alone (arbitration A1-A12 done). Rules: the editor and RobotIK use
-the same firing rules, not the same loop; no Dear ImGui in the shared
-library; RobotIK does not depend on the editor application; Petri nets do not
-replace the behavior trees (a net says when a skill may start and follows its
-result).
+TimedPetriNetEditor (TPNE) is a library dependency (`tpne`, `tpne-viewer`
+for the simulator; `external/external.mk`). Rules: RobotIK uses the library,
+not the editor application; files are the JSON of TPNE with the right type of
+net; there is no general Petri runtime: a GRAFCET replaces the behavior tree
+in an industrial cell, and the other nets are views (measure, analysis).
 
-- [ ] Step 1, in TimedPetriNetEditor: one contract for the simulator and the
-      runtime (coloured and timed nets): same reference tests, marking
-      snapshots, firing events, resume, rule for transitions enabled at the
-      same time.
-- [ ] Step 2, RobotIK adapter: load a net from a plugin, bind a transition
-      to a skill, take and give back resources (also on failure, cancel and
-      timeout; give the motors back only when the controller has stopped,
-      as `Stopping` does).
-- [ ] Step 3, one cell: a robot, a camera, a part; two skills that share
-      the camera; one fault and a controlled restart; open the same net in
-      the editor to see the marking and replay the run.
-- [ ] Step 4, flowshop: machines, conveyors, buffers and their capacities
-      (capacity of a resource, of a buffer, number of parallel machines are
-      three different things); parts as coloured tokens; flow time, rate,
-      bottlenecks with (max,+); the flowshop is a view of the cell, not a
-      second model.
-- [ ] Step 5, planner and GEMMA: compile a PDDL plan to an intermediate form
-      (actions, preconditions, dependencies, expected results, resources),
-      then to the production net; GEMMA gives the run modes (safety,
-      production, control nets with their own life cycle); test stops,
-      restarts and gaps between plan and run.
+- [x] GRAFCET controller (`Autonomy/Grafcet/`, `controller.grafcet` of a
+      scenario): steps request skills, receptivities read the beliefs
+      (`done(S)`, observers, operator inputs); its view replaces the tree in
+      the Execution graph. Demo: PickAndPlace `pick_and_place_grafcet`.
+- [x] Chronometer (`Package/EventGraph.hpp`): the event graph of a run (one
+      operation per skill, one circuit per resource), cycle time and
+      critical circuit (Howard); `robotik-run --flowshop g.json`; Flowshop
+      panel of the simulator (event graph, Gantt, circuits, Estimate the
+      cycle, Export). Demo: MachineTending (the course, S1 23 s, S2 15 s,
+      what if, Johnson 13 s / 12 s).
+- [x] Liveness (`Package/Liveness.hpp`): the situations a GRAFCET can reach
+      with its rules and the resources of its skills; `robotik-run --check`
+      (exit 2 when it can block), button Check liveness. Demo:
+      MachineTending `wrong_order`. Tutorial 10.
+- [ ] Capacities read from the world (a machine with k places, a conveyor
+      with n slots) instead of the GRAFCET of each machine; the check and
+      the chronometer would read them as tokens.
+- [ ] Liveness with failures: a blocking after a failed skill (today every
+      skill succeeds in the check).
+- [ ] Replay the trace of a blocking on the drawing of the GRAFCET (today a
+      list of events in the Liveness tab).
+- [ ] `--flowshop` on a factory: the measured cycle of the line instead of
+      the `cycle:` written in the factory file.
+- [ ] Parts as coloured tokens (several kinds of parts on one line).
+- [ ] Planner and GEMMA: compile a PDDL plan to a GRAFCET; GEMMA run modes
+      (safety, production, control graphs) tested with stops and restarts.
 
 ## 📈 Performance and API (audit of 2026-11-21)
 
