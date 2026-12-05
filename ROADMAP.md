@@ -618,7 +618,7 @@ there. Other classes have the same kind of problem. One commit per line.
       - Safety: emergency stop and hardware limits are in the driver, not in
         the skills.
       Done: the contract is in `RobotBackend.hpp` and
-      doc/concepts/architecture/03-robot-runtime.md; `RobotBackend::Health`,
+      doc/architecture/06-what-a-skill-sees.md; `RobotBackend::Health`,
       and a backend that is not healthy fails the actuator resources
       (`tests/Robot/TestBackendHealth.cpp`).
 
@@ -667,7 +667,7 @@ nor reach an entity.
 
 ### 22. Architecture documentation — after 20.3
 
-- [x] Move `doc/concepts/06-architecture.md` to `doc/concepts/architecture/`:
+- [x] Move `doc/concepts/06-architecture.md` to `doc/architecture/`:
       `README.md` (index, principle, three layers, why), `01-decision-path.md`
       (decision path, one step, time), `02-robot.md` (model, state,
       backend, JointSet, fast data), `03-robot-runtime.md` (new: `Robot`,

@@ -18,7 +18,7 @@ Each program uses the layer below it. At the end, you know which layer fits your
 | Mission | make robots do a job | the skills, the behavior trees, the plans, the beliefs |
 | Package | describe and judge a mission in files | the scenario files, the assertions, the run report |
 
-The other layers have no entry point of their own. Autonomy (the skills, the beliefs, the planner) runs inside a mission. Hal and Backends are for the people who connect a new physics engine or a real robot ([Architecture](../concepts/architecture/README.md#-the-layers)).
+The other layers have no entry point of their own. Autonomy (the skills, the beliefs, the planner) runs inside a mission. Hal and Backends are for the people who connect a new physics engine or a real robot ([Architecture](../architecture/02-the-layers.md)).
 
 A robotic cell (cell) is the robots and the objects that share a world. A mission is the job that the robots of a cell do. A skill is one behaviour of the robot, for example "move a joint to an angle". The [glossary](../reference/glossary.md) defines the other words. If robots are new to you, read [Robotics in ten minutes](../concepts/01-robotics-in-ten-minutes.md) first.
 

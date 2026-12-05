@@ -191,7 +191,7 @@ A robot bolted to a table has the same base in both levels. The report gives the
 
 ## 👂 Hearing
 
-A `microphone` gives the robot the words of the sentences said near it ([Perceiving people](../concepts/09-perceiving-people.md#-hear-a-perfect-transcript-first)). A sentence of the story can also carry its meaning: the slots it tells and asks ([What a sentence means](story-file.md#-what-a-sentence-means)). A real robot must find the meaning in the words itself, with a parser or a language model.
+A `microphone` gives the robot the words of the sentences said near it ([Perceiving people](../concepts/08-perceiving-people.md#-hear-a-perfect-transcript-first)). A sentence of the story can also carry its meaning: the slots it tells and asks ([What a sentence means](story-file.md#-what-a-sentence-means)). A real robot must find the meaning in the words itself, with a parser or a language model.
 
 ```yaml
 hearing: { fidelity: meaning }    # text (default) | meaning
@@ -389,7 +389,7 @@ trajectory:
     - { position: [0.06, 0.08, 0.16], rpy: [1.5707963267948966, 0.0, -1.5707963267948966] }
 ```
 
-A point is a waypoint: a target, with a name and a duration if you want. [Waypoints and trajectories](../concepts/08-waypoints-and-trajectories.md) explains the two kinds.
+A point is a waypoint: a target, with a name and a duration if you want. [Waypoints and trajectories](../concepts/07-waypoints-and-trajectories.md) explains the two kinds.
 
 | Key | Role |
 |-----|------|

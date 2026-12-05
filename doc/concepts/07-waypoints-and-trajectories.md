@@ -6,7 +6,7 @@ An operator teaches an arm three positions: above a box, inside the box, then ab
 Each saved target is a waypoint. The ordered list is a trajectory.
 The trajectory player computes the joint commands between these targets over time.
 
-The [teach pendant](07-teach-pendant.md) and trajectory files use the same data types.
+The [teach pendant](06-teach-pendant.md) and trajectory files use the same data types.
 A recorded motion can therefore become an input to a scenario without a second description of its targets.
 
 ## 📖 A target, a list and a player

@@ -35,13 +35,13 @@ Why the joints and not only the place of the tool? An arm can put its tool at th
 
 A waypoint can have a **duration**: the time the replay takes to come to this waypoint from the one before. A longer duration gives a slower, softer move. Without a duration, the replay computes one from the speed limits of the joints.
 
-The saved waypoints make a joint trajectory (`JointTrajectory`), the same type that a `x.trajectory.yaml` file gives. [Waypoints and trajectories](08-waypoints-and-trajectories.md) explains these types and the other kind of waypoint, a pose of the tool.
+The saved waypoints make a joint trajectory (`JointTrajectory`), the same type that a `x.trajectory.yaml` file gives. [Waypoints and trajectories](07-waypoints-and-trajectories.md) explains these types and the other kind of waypoint, a pose of the tool.
 
 ## 🎬 Replay and the smooth move
 
 The pendant does not replay its waypoints: a `TrajectoryPlayer` (`include/RobotIK/Robot/TrajectoryPlayer.hpp`) does. The same player replays a trajectory read from a file. During the replay, the robot goes from one waypoint to the next. If each joint moved at a constant speed, the arm would start and stop with a jerk, which is bad for the motors and for what the robot holds. The pendant uses a **smooth move**: each joint follows a curve that starts at zero speed and ends at zero speed, with no sudden change of acceleration. Engineers call this curve a *quintic* (a polynomial of degree 5) or a *rest-to-rest* move.
 
-Each joint moves on its own curve, and all the joints arrive at the same time. The tool does not follow a straight line between two waypoints. If you need a straight line, use a cartesian trajectory with `path: linear` ([Waypoints and trajectories](08-waypoints-and-trajectories.md#-the-target-does-not-determine-the-path)).
+Each joint moves on its own curve, and all the joints arrive at the same time. The tool does not follow a straight line between two waypoints. If you need a straight line, use a cartesian trajectory with `path: linear` ([Waypoints and trajectories](07-waypoints-and-trajectories.md#-the-target-does-not-determine-the-path)).
 
 ## 🖥️ In the simulator
 

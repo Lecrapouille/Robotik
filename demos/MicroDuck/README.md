@@ -1,19 +1,12 @@
 # 🦆 MicroDuck
 
-A Pollen Robotics Microduck (14 servos, about 25 cm) walks in a small room
-with the official `velstand` policy: no training is needed. It pushes a toy
-box, tours the room, and follows the panel. The body comes from
-[microduck_rl](https://github.com/pollen-robotics/microduck_rl) (branch
-`develop`, Apache-2.0), the policy from
-[microduck-policies](https://huggingface.co/pollen-robotics/microduck-policies)
-(Apache-2.0). The STL meshes are **CC BY-NC-SA 4.0**: they are not
-committed, `plugin.yaml` credits them.
+A Pollen Robotics Microduck (14 servos, about 25 cm) walks in a small room with the official `velstand` policy: no training is needed. It pushes a toy box, tours the room, and follows the panel. The body comes from [microduck_rl](https://github.com/pollen-robotics/microduck_rl) (branch `develop`, Apache-2.0), the policy from [microduck-policies](https://huggingface.co/pollen-robotics/microduck-policies) (Apache-2.0). 
+
+The STL meshes are **CC BY-NC-SA 4.0**: they are not committed, `plugin.yaml` credits them.
 
 ## 🔨 Build and run
 
-To run Pollen's own services with the same commands as the real robot,
-follow [Install the Pollen MicroDuck simulator](../../doc/guides/install-microduck-simulator.md).
-The commands below run the RobotIK demo.
+To run Pollen's own services with the same commands as the real robot, follow [Install the Pollen MicroDuck simulator](../../doc/guides/install-microduck-simulator.md). The commands below run the RobotIK demo.
 
 ```bash
 make robotik_microduck  # fetches its repositories and ONNX Runtime, prepares its data once
@@ -33,9 +26,7 @@ Without ONNX Runtime or the clone, `make` skips the plugin.
 
 ## ▶ Control the official Pollen simulator
 
-First follow [the installation guide](../../doc/guides/install-microduck-simulator.md).
-Run these commands from the RobotIK repository root.
-Start the Pollen simulator, then build the plugin and the hosts:
+First follow [the installation guide](../../doc/guides/install-microduck-simulator.md). Run these commands from the RobotIK repository root. Start the Pollen simulator, then build the plugin and the hosts:
 
 ```bash
 .cache/microduck-env/duck-sim up
@@ -48,20 +39,11 @@ Open the panel scenario:
 ./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/MicroDuck/scenarios/pollen_drive.scenario.yaml
 ```
 
-Press Space to start. Drive the duck from the panel **Micro Duck** (see [The panel](#-the-panel)).
-The panel starts at zero velocity. Use **Stop** in the panel to request zero velocity.
-Use **Pause** in the toolbar to pause RobotIK. Close the window when finished.
+Press Space to start. Drive the duck from the panel **Micro Duck** (see [The panel](#-the-panel)). The panel starts at zero velocity. Use **Stop** in the panel to request zero velocity. Use **Pause** in the toolbar to pause RobotIK. Close the window when finished.
 
-If the Pollen simulator does not run, the run fails at once (`duck.connected = 0`).
-Click **Open the Pollen simulator window** in the panel.
-The plugin runs `duck-sim up` with `DUCK_SIM_VIEWER=1` in its own session, so Pollen's MuJoCo window opens beside RobotIK and stays open when RobotIK closes.
-The panel shows "starting" while `up` builds and starts the daemons, then "ready".
-Press Replay (Ctrl+R) to connect. The output of `up` goes to `.cache/microduck-env/robotik-launch.log`.
-When Pollen already runs, the button restarts it with its window: `up` first stops the running simulator, so the run loses its link; press Replay after.
+If the Pollen simulator does not run, the run fails at once (`duck.connected = 0`). Click **Open the Pollen simulator window** in the panel. The plugin runs `duck-sim up` with `DUCK_SIM_VIEWER=1` in its own session, so Pollen's MuJoCo window opens beside RobotIK and stays open when RobotIK closes. The panel shows "starting" while `up` builds and starts the daemons, then "ready". Press Replay (Ctrl+R) to connect. The output of `up` goes to `.cache/microduck-env/robotik-launch.log`. When Pollen already runs, the button restarts it with its window: `up` first stops the running simulator, so the run loses its link; press Replay after.
 
-The scenario selects `physics: { backend: external }`.
-The plugin connects to Pollen directly, so omit the host's `--external` option.
-That option accepts RobotIK's [external session protocol](../../doc/reference/external-simulator.md), which differs from Pollen's protocols.
+The scenario selects `physics: { backend: external }`. The plugin connects to Pollen directly, so omit the host's `--external` option. That option accepts RobotIK's [external session protocol](../../doc/reference/external-simulator.md), which differs from Pollen's protocols.
 
 For a finite run without the RobotIK window:
 
@@ -69,10 +51,7 @@ For a finite run without the RobotIK window:
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/MicroDuck/scenarios/pollen_walk_forward.scenario.yaml --trace --report /tmp/pollen-run.json
 ```
 
-The assertions require a connected transport, a trunk height above 0.09 m, and a displacement above 0.3 m.
-The checked run moved 1.38 m in eight seconds, with a minimum height of 0.113 m.
-It requested 0.4 m/s. With the installed policies and body, 0.15 m/s only held the standing posture.
-The command is a requested velocity; the measured velocity depends on the policy and the simulated motors.
+The assertions require a connected transport, a trunk height above 0.09 m, and a displacement above 0.3 m. The checked run moved 1.38 m in eight seconds, with a minimum height of 0.113 m. It requested 0.4 m/s. With the installed policies and body, 0.15 m/s only held the standing posture. The command is a requested velocity; the measured velocity depends on the policy and the simulated motors.
 
 The endpoints are scenario parameters:
 
@@ -86,19 +65,11 @@ The endpoints are scenario parameters:
 | `yaw_rate` | `0` | Left turn rate, rad/s |
 | `walk_duration` | `0` in the panel scenario | Seconds of walking; zero continues until stopped |
 
-The RobotIK `Walk` skill commands a `pollen_drive` actuator.
-The transport sends its velocity through `robot.move`, the same JSON-RPC call used on the real robot.
-Pollen's controller keeps its balance policy and motor loop.
-The transport reads the body through a second connection and gives its time, base pose, and joints to `ExternalWorld`.
-The skill never reads that simulation truth. The assertions use it to check the actual movement.
+The RobotIK `Walk` skill commands a `pollen_drive` actuator. The transport sends its velocity through `robot.move`, the same JSON-RPC call used on the real robot. Pollen's controller keeps its balance policy and motor loop. The transport reads the body through a second connection and gives its time, base pose, and joints to `ExternalWorld`. The skill never reads that simulation truth. The assertions use it to check the actual movement.
 
-At completion or shutdown, the transport requests zero velocity.
-Pollen also expires an intent when the client stops renewing it.
-A lost connection marks the external backend unhealthy and fails the `duck.connected` assertion.
-A Replay starts a new measurement interval at the current pose; it does not reset Pollen's world.
+At completion or shutdown, the transport requests zero velocity. Pollen also expires an intent when the client stops renewing it. A lost connection marks the external backend unhealthy and fails the `duck.connected` assertion. A Replay starts a new measurement interval at the current pose; it does not reset Pollen's world.
 
-This adapter needs the simulated body to supply its state. A physical robot needs a separate measurement adapter.
-The camera and the depth sensor are outside this scenario.
+This adapter needs the simulated body to supply its state. A physical robot needs a separate measurement adapter. The camera and the depth sensor are outside this scenario.
 
 To run the protocol regression checks without installing Pollen:
 
@@ -106,8 +77,7 @@ To run the protocol regression checks without installing Pollen:
 python3 tests/scripts/check_pollen.py build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/MicroDuck
 ```
 
-These checks use local fake peers. They check rejected commands, incompatible protocols, incomplete samples, connection loss, and stops on exit.
-They also check that a stationary body fails the displacement assertion.
+These checks use local fake peers. They check rejected commands, incompatible protocols, incomplete samples, connection loss, and stops on exit. They also check that a stationary body fails the displacement assertion.
 
 ## 🎮 The panel
 
@@ -169,15 +139,9 @@ pushes. The rug is drawn only.
 
 ## 🦿 PD actuators
 
-The policy was trained with the BAM motor model (XL330, voltage, friction).
-This plugin uses the PD gains of the MuJoCo file (`kp` 0.55, `kd` 0, joint
-damping 0.053, torque limit 0.96 N·m), the same fallback as
-`infer_policy.py --no-bam`. The duck then walks slower than asked: 0.4 m/s
-gives about 0.14 m/s, 0.25 m/s about 0.09 m/s, and 0.15 m/s only holds the
-stand. A BAM actuator would be the closer match to training.
+The policy was trained with the BAM motor model (XL330, voltage, friction). This plugin uses the PD gains of the MuJoCo file (`kp` 0.55, `kd` 0, joint
+damping 0.053, torque limit 0.96 N·m), the same fallback as `infer_policy.py --no-bam`. The duck then walks slower than asked: 0.4 m/s gives about 0.14 m/s, 0.25 m/s about 0.09 m/s, and 0.15 m/s only holds the stand. A BAM actuator would be the closer match to training.
 
-Metrics: `duck.height_min` (m), `duck.distance` (m, path length in the
-plane, sway included), `duck.displacement` (m, from the start to now).
+Metrics: `duck.height_min` (m), `duck.distance` (m, path length in the plane, sway included), `duck.displacement` (m, from the start to now).
 
-The official policy set can also sit, pick an object from the floor, roll,
-kick a ball and skate. This plugin only loads the walk (`velstand`).
+The official policy set can also sit, pick an object from the floor, roll, kick a ball and skate. This plugin only loads the walk (`velstand`).

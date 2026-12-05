@@ -13,7 +13,7 @@
 /// across images. It predicts each person position, matches new boxes to those
 /// predictions, and keeps missing people briefly when they are hidden. The
 /// method follows ByteTrack (Zhang et al., 2022), using floor coordinates
-/// instead of image coordinates. See doc/concepts/09-perceiving-people.md.
+/// instead of image coordinates. See doc/concepts/08-perceiving-people.md.
 ///
 /// @par Contract
 /// - Identity: a confirmed person keeps the same id while seen at least once

@@ -75,7 +75,7 @@ and feet that do not slide (Compages `play(model, clip, fade)`,
       of the robot: its images never go into the beliefs
 - [x] People in the beliefs (`WorldPerson`: position, speed, last time
       seen), from the truth, the noisy truth or the tracker
-      (doc/concepts/09-perceiving-people.md)
+      (doc/concepts/08-perceiving-people.md)
 - [x] A person detector (YOLOX-Nano) and a tracker (ByteTrack on the
       floor); faces told apart by YuNet and SFace
 - [ ] Check YOLOX and YuNet on the rendered people in the simulator. If

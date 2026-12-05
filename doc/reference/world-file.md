@@ -246,7 +246,7 @@ Rules:
 - `cell` is reserved: no entity takes this id.
 - In C++, the devices of the cell are a robot without joints (`RoboticCell::getDevices()`), outside `robots()`. A skill reads them through `CellContext::devices`: `p_context.devices->requireSensor<robotik::Camera>("top_camera")`.
 
-Why the cell has devices: [Cells and factories](../concepts/10-cells-and-factories.md#-devices-of-the-cell).
+Why the cell has devices: [Cells and factories](../concepts/09-cells-and-factories.md#-devices-of-the-cell).
 
 ## 📡 Sensors and actuators
 
@@ -278,7 +278,7 @@ Each sensor and each actuator is also a **resource** with the same name: skills 
 | `imu` | specific force (+9.81 up at rest), angular velocity, attitude | the sensor |
 | `range` | one distance per beam; `max_range` when nothing is hit | XY plane of the sensor |
 | `force_torque` | force and torque received by the link from its parent | the measured link |
-| `microphone` | the sentences said within `range` (default 5 m), as text: a perfect transcript of the story ([Perceiving people](../concepts/09-perceiving-people.md#-hear-a-perfect-transcript-first)) | none |
+| `microphone` | the sentences said within `range` (default 5 m), as text: a perfect transcript of the story ([Perceiving people](../concepts/08-perceiving-people.md#-hear-a-perfect-transcript-first)) | none |
 
 | Actuator | Commands |
 |----------|----------|
