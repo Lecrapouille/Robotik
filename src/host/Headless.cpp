@@ -16,6 +16,7 @@
 //! when a file or a plugin could not be loaded.
 // ****************************************************************************
 
+#include "RobotIK/Package/EventGraph.hpp"
 #include "RobotIK/Package/ExternalSession.hpp"
 #include "RobotIK/Package/Factory.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
@@ -66,6 +67,9 @@ struct Options
     std::filesystem::path only_failed;
     //! --keep-failures: add the failed runs to the regressions file.
     bool keep_failures = false;
+    //! --flowshop out.json: measure the cycle time of the run and write
+    //! its event graph for TimedPetriNetEditor.
+    std::filesystem::path flowshop;
 };
 
 // -----------------------------------------------------------------------------
@@ -84,7 +88,7 @@ static void usage()
                  "        [--input name=value]...\n"
                  "        [--only-failed report.json] "
                  "[--keep-failures]\n"
-                 "        [--external port]\n";
+                 "        [--external port] [--flowshop graph.json]\n";
 }
 
 // -----------------------------------------------------------------------------
@@ -102,6 +106,10 @@ static std::optional<Options> parse(int argc, char** argv)
         else if (argument == "--report" && i + 1 < argc)
         {
             options.report = argv[++i];
+        }
+        else if (argument == "--flowshop" && i + 1 < argc)
+        {
+            options.flowshop = argv[++i];
         }
         else if (argument == "--external" && i + 1 < argc)
         {
@@ -230,6 +238,67 @@ static void printTrace(robotik::Simulation const& p_simulation)
 }
 
 // ----------------------------------------------------------------------------
+//! The chronometer: builds the event graph of the finished run, prints its
+//! cycle time and critical circuit, and writes it to @p p_file.
+// ----------------------------------------------------------------------------
+static void chronometer(robotik::Simulation const& p_simulation,
+                        std::filesystem::path const& p_file)
+{
+    std::vector<robotik::TimedRun> const runs =
+        robotik::timedRuns(p_simulation.mission());
+    // The tokens are read in the middle of the run: the steady state.
+    robotik::EventGraph const graph = robotik::measureEventGraph(
+        runs, robotik::Seconds(p_simulation.time().value() / 2.0));
+    robotik::CycleAnalysis const cycle = robotik::analyseEventGraph(graph);
+    std::cout << "flowshop: " << graph.operations.size() << " operations, "
+              << graph.places.size() << " places, from " << runs.size()
+              << " runs\n";
+    for (robotik::EventGraph::Operation const& op : graph.operations)
+    {
+        std::cout << "  " << op.name << "  " << op.duration << " (+/- "
+                  << op.deviation << ", " << op.runs << " runs)\n";
+    }
+    if (!cycle.blocked.empty())
+    {
+        std::cout << "  blocked: a circuit without token:";
+        for (std::size_t const op : cycle.blocked)
+        {
+            std::cout << ' ' << graph.operations[op].name;
+        }
+        std::cout << '\n';
+    }
+    else if (cycle.cycle)
+    {
+        std::cout << "  cycle " << *cycle.cycle << " ("
+                  << 3600.0 / cycle.cycle->value() << " per hour)\n";
+        std::cout << "  critical circuit:";
+        for (std::size_t const place : cycle.critical)
+        {
+            robotik::EventGraph::Place const& p = graph.places[place];
+            std::cout << ' ' << graph.operations[p.from].name << " -["
+                      << p.resource << "]->";
+        }
+        std::cout << '\n';
+        std::cout << "  bottleneck: "
+                  << (cycle.bottleneck.empty()
+                          ? "no resource alone: the order of the work"
+                          : cycle.bottleneck)
+                  << '\n';
+    }
+    else
+    {
+        std::cout << "  no cycle: nothing repeats in this run\n";
+    }
+    if (robotik::Result<void> written = robotik::writeEventGraph(graph, p_file);
+        !written)
+    {
+        std::cerr << s_program << ": " << written.error() << '\n';
+        return;
+    }
+    std::cout << "flowshop: " << p_file.string() << '\n';
+}
+
+// ----------------------------------------------------------------------------
 //! Plays the messages of another simulator until it quits or leaves.
 //! @return False when the port cannot be opened.
 // ----------------------------------------------------------------------------
@@ -280,7 +349,8 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
     std::vector<std::string> const& p_metrics,
     bool p_trace,
     robotik::Pacer const& p_pace,
-    std::optional<unsigned short> p_external = std::nullopt)
+    std::optional<unsigned short> p_external = std::nullopt,
+    std::filesystem::path const& p_flowshop = {})
 {
     if (!p_opened)
     {
@@ -311,6 +381,10 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
         if (p_trace)
         {
             printTrace(simulation);
+        }
+        if (!p_flowshop.empty())
+        {
+            chronometer(simulation, p_flowshop);
         }
         return robotik::captureRun(simulation, p_case, p_metrics);
     }
@@ -350,6 +424,10 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
     if (p_trace)
     {
         printTrace(simulation);
+    }
+    if (!p_flowshop.empty())
+    {
+        chronometer(simulation, p_flowshop);
     }
     return robotik::captureRun(simulation, p_case, p_metrics);
 }
@@ -569,7 +647,8 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
                                       { "time" },
                                       true,
                                       options->pace,
-                                      options->external));
+                                      options->external,
+                                      options->flowshop));
             for (robotik::Check const& check : report.runs.back().checks)
             {
                 std::cout << '[' << robotik::toString(check.verdict) << "] "
