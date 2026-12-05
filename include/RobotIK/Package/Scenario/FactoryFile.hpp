@@ -167,6 +167,50 @@ loadFactory(std::filesystem::path const& p_path);
 // ----------------------------------------------------------------------------
 [[nodiscard]] std::optional<Seconds> cycleTime(FactoryDesc const& p_factory);
 
+// ****************************************************************************
+//! A line as a flowshop table: one row per machine (a cell, or a buffer
+//! seen as a machine with one unit per place), the time it works on a part.
+//! Every part takes the rows from the top to the bottom; @ref pallets parts
+//! are in the line at once. @ref writeFlowshop writes it, the simulator
+//! draws it.
+//!
+//! @code
+//! // tests/Scenario/TestFactory.cpp: load (0.5 s) --belt (1 part, 0.3 s)--> weld (1 s)
+//! robotik::FlowshopTable const table = robotik::require(robotik::flowshopOf(desc));
+//! // table.rows: load 0.5 s, belt 0.3 s (buffer, 1 unit), weld 1 s; 3 pallets
+//! @endcode
+// ****************************************************************************
+struct FlowshopTable
+{
+    //! One machine of the line.
+    struct Row
+    {
+        //! Id of the cell or of the buffer.
+        std::string machine;
+        //! True for a buffer (a conveyor or a shelf), false for a cell.
+        bool buffer = false;
+        //! Parts the machine works on at the same time: 1 for a cell, the
+        //! capacity of a buffer.
+        std::size_t units = 1U;
+        //! Time a part stays on it: the @c cycle of a cell, the
+        //! @c transit of a buffer.
+        Seconds time{};
+    };
+
+    //! The machines, from the source to the sink.
+    std::vector<Row> rows;
+    //! Parts in the line at once (FactoryDesc::pallets, or its default).
+    std::size_t pallets = 1U;
+};
+
+// ----------------------------------------------------------------------------
+//! The flowshop table of a line.
+//! @param p_factory A checked factory.
+//! @return The table, or why the factory is no flowshop (not one line, a
+//!   cell without @c cycle).
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<FlowshopTable> flowshopOf(FactoryDesc const& p_factory);
+
 // ----------------------------------------------------------------------------
 //! Writes the line as a flowshop table (CSV, @c .flowshop) that
 //! TimedPetriNetEditor opens: one machine row per cell and per buffer

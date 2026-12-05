@@ -111,6 +111,14 @@ TEST(Factory, CheckedAndSeenAsAFlowshop)
     EXPECT_DOUBLE_EQ(robotik::cycleTime(desc)->value(), 1.8);
     desc.pallets = 0U;
 
+    // The rows of the flowshop: the cells, and the belt between them.
+    robotik::FlowshopTable const rows = robotik::require(robotik::flowshopOf(desc));
+    ASSERT_EQ(rows.rows.size(), 3U);
+    EXPECT_EQ(rows.rows[1].machine, "belt");
+    EXPECT_TRUE(rows.rows[1].buffer);
+    EXPECT_DOUBLE_EQ(rows.rows[2].time.value(), 1.0);
+    EXPECT_EQ(rows.pallets, 3U);
+
     // The table that TimedPetriNetEditor opens.
     std::ostringstream table;
     ASSERT_TRUE(robotik::writeFlowshop(desc, table));

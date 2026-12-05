@@ -17,6 +17,7 @@
 
 #include "RobotIK/Package/EventGraph.hpp"
 #include "RobotIK/Package/Liveness.hpp"
+#include "RobotIK/Package/Scenario/FactoryFile.hpp"
 #include "RobotIK/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Robot/Components/Objects.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
@@ -31,6 +32,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -73,6 +75,12 @@ struct FlowshopState
     std::string message;
     bool message_error = false;
     char file[256] = "flowshop.json";
+    //! The factory file drawn by Display in Files, read again when it
+    //! changes on the disk.
+    std::filesystem::path factory_file;
+    std::filesystem::file_time_type factory_time;
+    std::optional<robotik::FactoryDesc> factory;
+    std::string factory_error;
 };
 
 // -----------------------------------------------------------------------------
@@ -507,6 +515,125 @@ static void circuits(FlowshopState const& p_state)
 }
 
 // -----------------------------------------------------------------------------
+//! The processing times as a matrix: a row per resource (robot, machine,
+//! conveyor), a column per operation in the order of the run, the mean
+//! time of the operation where it holds the resource. The total of a row
+//! is the work of the resource in one cycle: the largest one is a lower
+//! bound of the cycle time.
+static void matrix(FlowshopState const& p_state)
+{
+    robotik::CellTiming const& timing = *p_state.timing;
+    std::size_t const count = timing.graph.operations.size();
+    // Columns: the operations, by their first start in the run.
+    std::vector<double> first(count, std::numeric_limits<double>::max());
+    for (robotik::TimedRun const& run : timing.runs)
+    {
+        for (std::size_t i = 0U; i < count; ++i)
+        {
+            if (timing.graph.operations[i].name == run.skill)
+            {
+                first[i] = std::min(first[i], run.start.value());
+            }
+        }
+    }
+    std::vector<std::size_t> columns(count);
+    for (std::size_t i = 0U; i < count; ++i)
+    {
+        columns[i] = i;
+    }
+    std::ranges::stable_sort(columns, {}, [&first](std::size_t i) { return first[i]; });
+    // Rows: the resources; an operation holds the resources of the places
+    // that leave it.
+    std::map<std::string, std::set<std::size_t>> held;
+    for (robotik::EventGraph::Place const& place : timing.graph.places)
+    {
+        held[place.resource].insert(place.from);
+    }
+    std::set<std::string> const on_critical(timing.analysis.critical_resources.begin(),
+                                            timing.analysis.critical_resources.end());
+    // A table has at most 64 columns in ImGui: the resource and the total
+    // take two.
+    std::size_t const shown = std::min<std::size_t>(count, 62U);
+    if (!ImGui::BeginTable("##matrix",
+                           static_cast<int>(shown + 2U),
+                           ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
+                               ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY |
+                               ImGuiTableFlags_SizingFixedFit,
+                           // As high as its rows, so that the note shows below.
+                           ImVec2(0.0F,
+                                  static_cast<float>(held.size() + 2U) *
+                                      ImGui::GetFrameHeightWithSpacing())))
+    {
+        return;
+    }
+    ImGui::TableSetupScrollFreeze(1, 1);
+    ImGui::TableSetupColumn("Resource \\ operation");
+    for (std::size_t k = 0U; k < shown; ++k)
+    {
+        ImGui::TableSetupColumn(timing.graph.operations[columns[k]].name.c_str());
+    }
+    ImGui::TableSetupColumn("Total");
+    ImGui::TableHeadersRow();
+    for (auto const& [resource, operations] : held)
+    {
+        bool const critical = on_critical.contains(resource);
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        if (critical)
+        {
+            ImGui::TextColored(RED, "%s", resource.c_str());
+        }
+        else
+        {
+            ImGui::TextUnformatted(resource.c_str());
+        }
+        double total = 0.0;
+        for (std::size_t k = 0U; k < count; ++k)
+        {
+            bool const holds = operations.contains(columns[k]);
+            double const time =
+                holds ? timing.graph.operations[columns[k]].duration.value() : 0.0;
+            total += time;
+            if (k >= shown)
+            {
+                continue;
+            }
+            ImGui::TableNextColumn();
+            if (holds)
+            {
+                ImGui::Text("%.2f", time);
+            }
+            else
+            {
+                ImGui::TextDisabled(".");
+            }
+        }
+        ImGui::TableNextColumn();
+        if (critical)
+        {
+            ImGui::TextColored(RED, "%.2f s", total);
+        }
+        else
+        {
+            ImGui::Text("%.2f s", total);
+        }
+    }
+    ImGui::EndTable();
+    if (shown < count)
+    {
+        ImGui::TextDisabled("%zu operations not shown.", count - shown);
+    }
+    ImGui::PushStyleColor(ImGuiCol_Text,
+                          ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextWrapped("%s",
+                       "A cell: the mean time (s) of the operation, which holds "
+                       "the resource of the row. Total: the work of the "
+                       "resource in one cycle; the cycle time cannot be "
+                       "shorter. Red: on the critical circuit.");
+    ImGui::PopStyleColor();
+}
+
+// -----------------------------------------------------------------------------
 //! Mean, spread and number of the runs of each operation.
 static void operations(FlowshopState const& p_state)
 {
@@ -691,6 +818,11 @@ void flowshopView(App& p_app)
         gantt(state);
         ImGui::EndTabItem();
     }
+    if (ImGui::BeginTabItem("Matrix"))
+    {
+        matrix(state);
+        ImGui::EndTabItem();
+    }
     if (ImGui::BeginTabItem("Circuits"))
     {
         circuits(state);
@@ -767,4 +899,125 @@ void markCritical(App& p_app)
                           red);
             });
     }
+}
+
+// -----------------------------------------------------------------------------
+void factoryView(App& p_app, std::filesystem::path const& p_file)
+{
+    FlowshopState& state = stateOf(p_app);
+    std::error_code error;
+    std::filesystem::file_time_type const time =
+        std::filesystem::last_write_time(p_file, error);
+    if (p_file != state.factory_file || time != state.factory_time)
+    {
+        state.factory_file = p_file;
+        state.factory_time = time;
+        state.factory.reset();
+        state.factory_error.clear();
+        robotik::Result<robotik::FactoryDesc> loaded = robotik::loadFactory(p_file);
+        if (loaded)
+        {
+            state.factory = loaded.take();
+        }
+        else
+        {
+            state.factory_error = loaded.error();
+        }
+    }
+    if (!state.factory)
+    {
+        ImGui::TextColored(RED, "%s", state.factory_error.c_str());
+        return;
+    }
+    robotik::FactoryDesc const& factory = *state.factory;
+    ImGui::Text("Factory %s", factory.id.c_str());
+    if (!factory.description.empty())
+    {
+        ImGui::TextWrapped("%s", factory.description.c_str());
+    }
+    robotik::Result<robotik::FlowshopTable> loaded = robotik::flowshopOf(factory);
+    if (!loaded)
+    {
+        ImGui::TextColored(ORANGE, "%s", loaded.error().c_str());
+        return;
+    }
+    robotik::FlowshopTable const table = loaded.take();
+    // The slowest machine, and the tour of a pallet shared by the pallets:
+    // the largest of them is the cycle time (robotik::cycleTime).
+    double slowest = 0.0;
+    double tour = 0.0;
+    for (robotik::FlowshopTable::Row const& row : table.rows)
+    {
+        slowest = std::max(slowest, row.time.value() / static_cast<double>(row.units));
+        tour += row.time.value();
+    }
+    double const per_pallet = tour / static_cast<double>(table.pallets);
+    ImGui::SeparatorText("Flowshop");
+    if (!beginTable("##factory", 5))
+    {
+        return;
+    }
+    char pallets[64];
+    std::snprintf(pallets, sizeof(pallets), "parts x %zu", table.pallets);
+    ImGui::TableSetupColumn("Machine \\ pallet");
+    ImGui::TableSetupColumn("Kind");
+    ImGui::TableSetupColumn("Units");
+    ImGui::TableSetupColumn(pallets);
+    ImGui::TableSetupColumn("Time per part");
+    ImGui::TableHeadersRow();
+    for (robotik::FlowshopTable::Row const& row : table.rows)
+    {
+        double const rate = row.time.value() / static_cast<double>(row.units);
+        bool const bottleneck = rate >= slowest && slowest >= per_pallet;
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        if (bottleneck)
+        {
+            ImGui::TextColored(RED, "%s", row.machine.c_str());
+        }
+        else
+        {
+            ImGui::TextUnformatted(row.machine.c_str());
+        }
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(row.buffer ? "conveyor" : "cell");
+        ImGui::TableNextColumn();
+        ImGui::Text("%zu", row.units);
+        ImGui::TableNextColumn();
+        ImGui::Text("%.2f s", row.time.value());
+        ImGui::TableNextColumn();
+        ImGui::Text("%.2f s", rate);
+    }
+    endTable();
+    if (per_pallet > slowest)
+    {
+        ImGui::TextColored(RED,
+                           "Tour of a pallet: %.2f s / %zu pallets = %.2f s",
+                           tour,
+                           table.pallets,
+                           per_pallet);
+    }
+    else
+    {
+        ImGui::Text("Tour of a pallet: %.2f s / %zu pallets = %.2f s",
+                    tour,
+                    table.pallets,
+                    per_pallet);
+    }
+    if (std::optional<robotik::Seconds> const cycle = robotik::cycleTime(factory))
+    {
+        ImGui::Text("Cycle time: %.2f s (%ld parts per hour)",
+                    cycle->value(),
+                    std::lround(3600.0 / cycle->value()));
+    }
+    ImGui::PushStyleColor(ImGuiCol_Text,
+                          ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextWrapped("%s",
+                       "A row is a machine: a cell, or a conveyor whose units "
+                       "are the parts it carries at once. Every part takes the "
+                       "rows from the top. The cycle time is the largest of the "
+                       "time per part of a machine and the tour of a pallet "
+                       "shared by the pallets. Red: what gives it. The factory "
+                       "runs in robotik-run only.");
+    ImGui::PopStyleColor();
 }

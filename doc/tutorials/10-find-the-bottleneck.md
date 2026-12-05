@@ -108,6 +108,7 @@ The picture comes from this command:
 
 - **Event graph** draws one box per skill and one arrow per resource between two skills. The critical circuit is red.
 - **Gantt** shows the work of each resource during three cycles. The operations of the critical circuit are red.
+- **Matrix** gives a row per resource and a column per operation, with the mean time of the operation where it holds the resource. The total of a row is the work of the resource in one cycle: M1 14 s, M2 10 s, the arm 9 s. The cycle cannot be shorter than the largest total.
 - **Circuits** gives the time per part of each resource. M1 needs 14 s per part, the arm 9 s, M2 10 s. None reaches 15 s alone: the cycle crosses M1 and the arm.
 - **Estimate the cycle** runs a copy of the scenario as fast as possible, then measures it. The run shown does not change.
 
@@ -119,7 +120,7 @@ A conveyor (a belt) or a buffer between two machines holds parts. In the event g
 
 So the rule is: the expensive machine must set the cycle time, never the belt. Give the belts and the buffers enough places so that their circuits stay shorter than the one of the expensive machine. Put a buffer before the expensive machine, so that it never waits for a part. After that, more places do not make the line faster: they only add parts that wait (work in progress), which take room and money.
 
-The `FactoryLine` demo shows it. A loading cell (2 s a part) feeds a welding cell (3 s a part) through a belt of 2 places and 1.5 s. Its [factory file](../concepts/09-cells-and-factories.md) gives the cycle time of the line as `factory.cycle`. Edit the copy in `build/linux-gcc-debug/lib/robotik/plugins/FactoryLine/factories/line.factory.yaml`: set `parts: 20` and `timeout: 200`, so that the line runs steadily. Then run it:
+The `FactoryLine` demo shows it. A loading cell (2 s a part) feeds a welding cell (3 s a part) through a belt of 2 places and 1.5 s. Its [factory file](../concepts/09-cells-and-factories.md) gives the cycle time of the line as `factory.cycle`. In the simulator, open the FactoryLine demo, click `factories/line.factory.yaml` in the Plugin panel, then **Display**: Package details shows the line as a flowshop table, one row per cell and per conveyor. Edit the copy in `build/linux-gcc-debug/lib/robotik/plugins/FactoryLine/factories/line.factory.yaml`: set `parts: 20` and `timeout: 200`, so that the line runs steadily. Then run it:
 
 ```bash
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/FactoryLine/factories/line.factory.yaml
