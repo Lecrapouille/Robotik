@@ -241,6 +241,16 @@ Mission::Mission(compages::world::World& p_world,
     {
         achieve(*m_spec.controller.planner);
     }
+    if (m_spec.controller.grafcet)
+    {
+        auto loaded = GrafcetController::load(
+            *m_spec.controller.grafcet, *m_scheduler, m_planning);
+        if (!loaded)
+        {
+            throw std::runtime_error("GRAFCET: " + loaded.error());
+        }
+        m_grafcet = loaded.take();
+    }
     // After the scenario logic: the story may name its metrics and queries.
     bool const actors = std::ranges::any_of(
         m_cell.getDesc().entities,
@@ -375,6 +385,10 @@ void Mission::reset(Seed p_seed)
     {
         m_executor->reset(p_seed);
     }
+    if (m_grafcet)
+    {
+        m_grafcet->reset();
+    }
     if (m_logic != nullptr)
     {
         m_logic->reset(*this, p_seed);
@@ -416,6 +430,10 @@ void Mission::step(Seconds p_dt)
         {
             m_status = toStatus(m_tree->tick());
         }
+        else if (m_grafcet && !m_controller_stopped)
+        {
+            m_status = m_grafcet->tick(m_cell_context);
+        }
         m_scheduler->update(m_cell_context, m_contexts);
     }
 
@@ -450,7 +468,7 @@ void Mission::step(Seconds p_dt)
         }
         m_logic->simulate(m_cell, p_dt);
         m_logic->observe(std::as_const(*this), p_dt);
-        if (m_tree == nullptr && m_executor == nullptr)
+        if (m_tree == nullptr && m_executor == nullptr && m_grafcet == nullptr)
         {
             // A failure of one robot ends the run; a success needs all.
             std::size_t successes = 0U;
@@ -858,6 +876,11 @@ void Mission::achieve(PlannerSpec p_spec)
                                  "give a tree or a goal, "
                                  "not both");
     }
+    if (m_grafcet)
+    {
+        throw std::runtime_error("achieve: the controller is a GRAFCET; "
+                                 "give a GRAFCET or a goal, not both");
+    }
     std::vector<PlanningEntity> entities;
     for (EntityDesc const& entity : m_cell.getDesc().entities)
     {
@@ -1163,6 +1186,11 @@ Metrics Mission::metrics() const
         metrics.set("planner.steps",
                     static_cast<double>(m_executor->plan().size()));
         metrics.set("planner.done", static_cast<double>(m_executor->done()));
+    }
+    if (m_grafcet)
+    {
+        metrics.set("grafcet.firings",
+                    static_cast<double>(m_grafcet->countFirings()));
     }
     if (m_logic != nullptr)
     {

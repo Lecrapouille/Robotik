@@ -235,6 +235,12 @@ void timelineView(App& p_app);
 //! wait for and the skills they run; the behavior tree without a planner.
 //! Contents of the Execution graph editor.
 void graphView(App& p_app, bool p_preview = false);
+
+//! The GRAFCET of the controller, drawn in place of the behavior tree in
+//! the Execution graph: active steps, running actions, operator buttons.
+//! Draws nothing when the controller is not a GRAFCET.
+//! @return True when it drew.
+bool grafcetView(App& p_app);
 // ****************************************************************************
 //! What an event is about, for the filters.
 // ****************************************************************************

@@ -203,6 +203,7 @@ void App::load(bool p_keep_tool)
     ui.held_detections.clear();
     ui.held_at = -1.0;
     ui.graph_tree = false;
+    ui.grafcet_views.reset();
     // Names of another scenario mean nothing here.
     ui.selection = {};
     ui.pinned = {};

@@ -39,6 +39,10 @@ public:
                   robotik::logic<PickPlaceLogic>(true, true) },
                 { "pick_and_place_pddl_faults",
                   robotik::logic<PickPlaceLogic>(true, true) },
+                // The observers of the planning domain feed the
+                // receptivities of the GRAFCET (holding(red_cube)).
+                { "pick_and_place_grafcet",
+                  robotik::logic<PickPlaceLogic>(true, true) },
                 { "pick_and_place_pabt",
                   robotik::logic<PickPlaceLogic>(true, true) },
                 { "pick_and_place_rl", robotik::logic<RlLogic>() } })
