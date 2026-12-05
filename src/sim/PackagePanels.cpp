@@ -681,12 +681,11 @@ void showView(App& p_app, FileTab p_view, bool p_editor)
         }
         return;
     }
-    if (p_view == FileTab::Tree)
-        p_app.ui.graph_tree = true;
-    if (p_view == FileTab::Tree || p_view == FileTab::Planner)
-        showPanel(p_app,
-                  p_view == FileTab::Tree ? PanelKind::Graph
-                                          : PanelKind::Planner);
+    // A tree or a GRAFCET is read as text; Display (in Files) draws it.
+    if (p_view == FileTab::Tree || p_view == FileTab::Grafcet)
+        p_app.ui.view = p_view;
+    else if (p_view == FileTab::Planner)
+        showPanel(p_app, PanelKind::Planner);
     else if (p_view != FileTab::Asset && p_view != FileTab::Other)
     {
         p_app.ui.view = p_view;
@@ -733,7 +732,10 @@ void viewPanel(App& p_app)
             worldView(p_app);
             break;
         case FileTab::Tree:
-            emptyState("Open Execution graph from the Windows menu.");
+            treeDiagram(p_app);
+            break;
+        case FileTab::Grafcet:
+            grafcetDiagram(p_app, shownFile(p_app, FileTab::Grafcet));
             break;
         case FileTab::Planner:
             emptyState("Open Planner from the Windows menu.");

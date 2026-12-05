@@ -66,6 +66,7 @@ enum class FileRole
     Robot,       //!< @c x.robot.yaml: a model with its home and devices.
     Factory,     //!< @c x.factory.yaml: cells joined by buffers.
     Regressions, //!< @c x.regressions.yaml: runs an experiment plays first.
+    Grafcet,     //!< @c x.grafcet.json: a GRAFCET of TimedPetriNetEditor.
     //! No known double extension.
     Unknown,
 };

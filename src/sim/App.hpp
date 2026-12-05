@@ -125,6 +125,9 @@ enum class FileTab : std::uint8_t
     Scenario,
     World,
     Tree,
+    //! A GRAFCET (x.grafcet.json), the controller of the scenario or one
+    //! chosen in Files.
+    Grafcet,
     //! The texts of the PDDL planner: domain, problem, output, tree; or a
     //! domain chosen in Files.
     Planner,
@@ -135,7 +138,7 @@ enum class FileTab : std::uint8_t
     Other,
 };
 
-inline constexpr std::size_t FILE_TAB_COUNT = 7U;
+inline constexpr std::size_t FILE_TAB_COUNT = 8U;
 
 // ****************************************************************************
 //! A file shown read-only in the Files panel.
@@ -433,6 +436,9 @@ struct UiState
     //! by @c grafcetView; opaque here so that only GrafcetView.cpp sees
     //! TimedPetriNetEditor. Dropped at each scenario load.
     std::shared_ptr<struct GrafcetViews> grafcet_views;
+    //! Package details: the graphs of a GRAFCET file drawn by Display when
+    //! it is not the controller of the loaded scenario.
+    std::shared_ptr<struct GrafcetFileView> grafcet_file;
     //! Flowshop panel: the last measure of the chronometer and the copy of
     //! the scenario that runs for an estimate; opaque here so that only
     //! FlowshopView.cpp sees TimedPetriNetEditor. Dropped at each load.
@@ -493,6 +499,8 @@ struct App
     std::filesystem::path world_path;
     std::string world_text;
     std::string tree_text;
+    //! Text of the GRAFCET of the loaded scenario, or empty.
+    std::string grafcet_text;
     std::string error;
     //! The loaded package advances time inside its own update.
     bool owns_clock = false;

@@ -22,7 +22,7 @@ struct Spelling
     std::string_view extension;
 };
 
-static constexpr std::array<Spelling, 21> SPELLINGS{ {
+static constexpr std::array<Spelling, 22> SPELLINGS{ {
     { FileRole::World, ".world.yaml" },
     { FileRole::Scenario, ".scenario.yaml" },
     { FileRole::Rl, ".rl.yaml" },
@@ -34,6 +34,7 @@ static constexpr std::array<Spelling, 21> SPELLINGS{ {
     { FileRole::Robot, ".robot.yaml" },
     { FileRole::Factory, ".factory.yaml" },
     { FileRole::Regressions, ".regressions.yaml" },
+    { FileRole::Grafcet, ".grafcet.json" },
     { FileRole::World, ".world.yml" },
     { FileRole::Scenario, ".scenario.yml" },
     { FileRole::Rl, ".rl.yml" },
@@ -122,6 +123,7 @@ bool runnableRole(std::filesystem::path const& p_file)
         case FileRole::Robot:
         case FileRole::Factory: // robotik-run only: several cells at once.
         case FileRole::Regressions: // read by an experiment.
+        case FileRole::Grafcet:     // read by a scenario.
             break;
     }
     return false;
