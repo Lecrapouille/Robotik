@@ -29,6 +29,7 @@ public:
     MachineTendingPlugin()
         : ScenarioPlugin({ { "one_part", robotik::logic<TendingLogic>() },
                            { "two_parts", robotik::logic<TendingLogic>() },
+                           { "wrong_order", robotik::logic<TendingLogic>() },
                            { "johnson", robotik::logic<JobsLogic>() } })
     {
     }

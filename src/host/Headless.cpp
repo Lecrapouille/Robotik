@@ -17,6 +17,7 @@
 // ****************************************************************************
 
 #include "RobotIK/Package/EventGraph.hpp"
+#include "RobotIK/Package/Liveness.hpp"
 #include "RobotIK/Package/ExternalSession.hpp"
 #include "RobotIK/Package/Factory.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
@@ -70,6 +71,8 @@ struct Options
     //! --flowshop out.json: measure the cycle time of the run and write
     //! its event graph for TimedPetriNetEditor.
     std::filesystem::path flowshop;
+    //! --check: look for a blocking of the GRAFCET instead of a run.
+    bool check = false;
 };
 
 // -----------------------------------------------------------------------------
@@ -88,7 +91,9 @@ static void usage()
                  "        [--input name=value]...\n"
                  "        [--only-failed report.json] "
                  "[--keep-failures]\n"
-                 "        [--external port] [--flowshop graph.json]\n";
+                 "        [--external port] [--flowshop graph.json]\n"
+                 "   or: "
+              << s_program << " <x.scenario.yaml> --check\n";
 }
 
 // -----------------------------------------------------------------------------
@@ -106,6 +111,10 @@ static std::optional<Options> parse(int argc, char** argv)
         else if (argument == "--report" && i + 1 < argc)
         {
             options.report = argv[++i];
+        }
+        else if (argument == "--check")
+        {
+            options.check = true;
         }
         else if (argument == "--flowshop" && i + 1 < argc)
         {
@@ -500,6 +509,64 @@ static int runFactory(Options const& p_options)
 }
 
 // -----------------------------------------------------------------------------
+//! --check: loads the scenario without running it and looks for a
+//! situation where its GRAFCET blocks.
+//! @return 0 when it cannot block, 2 when it can, 1 when it does not load.
+static int checkScenario(Options const& p_options)
+{
+    auto opened = robotik::StandaloneSimulation::openPlugin(p_options.file);
+    if (!opened)
+    {
+        std::cerr << opened.error() << '\n';
+        return 1;
+    }
+    robotik::Result<robotik::LivenessReport> checked =
+        robotik::checkLiveness(opened.value().simulation().mission());
+    if (!checked)
+    {
+        std::cout << "check: " << checked.error() << '\n';
+        return 0;
+    }
+    robotik::LivenessReport const& report = checked.value();
+    std::cout << "check: " << report.situations << " situations"
+              << (report.complete ? "" : " (stopped at the limit)") << '\n';
+    if (!report.free_inputs.empty())
+    {
+        std::cout << "  inputs taken as free:";
+        for (std::string const& input : report.free_inputs)
+        {
+            std::cout << ' ' << input;
+        }
+        std::cout << '\n';
+    }
+    for (robotik::LivenessReport::Blocking const& blocking : report.blockings)
+    {
+        std::cout << "  BLOCKED after:\n";
+        for (std::string const& event : blocking.trace)
+        {
+            std::cout << "    " << event << '\n';
+        }
+        for (std::string const& wait : blocking.waits)
+        {
+            std::cout << "  " << wait << '\n';
+        }
+    }
+    for (std::string const& transition : report.never_fired)
+    {
+        std::cout << "  never fires: " << transition << '\n';
+    }
+    if (!report.blockings.empty())
+    {
+        std::cout << "check: the GRAFCET can block\n";
+        return 2;
+    }
+    std::cout << "check: no blocking"
+              << (report.complete ? "" : " among the situations explored")
+              << '\n';
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
 int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
 {
     s_program = p_program;
@@ -533,6 +600,16 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
             std::cerr << s_program << ": --input gives the inputs of one "
                          "scenario, not of an experiment nor a factory\n";
             return 1;
+        }
+        if (options->check)
+        {
+            if (factory || robotik::isExperiment(options->file))
+            {
+                std::cerr << s_program << ": --check reads one scenario, not "
+                             "an experiment nor a factory\n";
+                return 1;
+            }
+            return checkScenario(*options);
         }
         if (factory)
         {

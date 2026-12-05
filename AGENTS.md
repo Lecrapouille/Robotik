@@ -111,6 +111,8 @@ make check-valgrind          # = make memcheck: tests under valgrind (values rea
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/<Name>/scenarios/<s>.scenario.yaml [--seed N] [--trace] [--report r.json] [--real-time [factor]]
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/FactoryLine/factories/line.factory.yaml   # a factory: no --seed, no --report
 ./build/linux-gcc-debug/bin/robotik-sim --headless <same arguments as robotik-run>   # same run, same exit code
+./build/linux-gcc-debug/bin/robotik-run <s>.scenario.yaml --check            # GRAFCET: can it block? (no run; exit 2 if it can)
+./build/linux-gcc-debug/bin/robotik-run <s>.scenario.yaml --flowshop g.json  # cycle time, critical circuit, event graph
 ```
 
 Headless exit code: 0 pass, 2 a run failed, 1 load error. `make` copies
