@@ -170,12 +170,17 @@ Result<void> ExternalSession::play(ConfigNode const& p_message)
 // -----------------------------------------------------------------------------
 Result<void> ExternalSession::reset(ConfigNode const& p_message)
 {
-    Result<std::uint32_t> const seed =
-        p_message.count("seed", static_cast<std::uint32_t>(
-                                    m_simulation.scenario().mission.seed));
-    if (!seed)
+    // Without a seed, the episode keeps the seed of the run (the one an
+    // experiment chose).
+    Seed seed = m_simulation.seed();
+    if (p_message.has("seed"))
     {
-        return failure(seed.error());
+        Result<std::uint32_t> const given = p_message.count("seed", 0U);
+        if (!given)
+        {
+            return failure(given.error());
+        }
+        seed = Seed{ given.value() };
     }
     ExternalWorld& world = *m_simulation.cell().external();
     ExternalWorld const before = world;
@@ -185,7 +190,7 @@ Result<void> ExternalSession::reset(ConfigNode const& p_message)
         world = before;
         return read;
     }
-    m_simulation.reset(Seed{ seed.value() });
+    m_simulation.reset(seed);
     m_said = 0U;
     m_logged = 0U;
     return success();

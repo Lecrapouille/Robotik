@@ -278,8 +278,9 @@ on the order of the events in the file. Two faults today, seen in
       `priority: skip` (drop the event when its actor is busy), a
       `synchronize` action (arrive at a place when another entity does),
       `(traveled a)` and `(standstill a)`.
-- [ ] Experiment over a factory file and over `--external` (one session
-      per run).
+- [x] Experiment over `--external`: the other simulator asks for each run
+      (`next`) and plays them one after the other on one connection.
+- [ ] Experiment over a factory file.
 
 ## 📐 Order
 
