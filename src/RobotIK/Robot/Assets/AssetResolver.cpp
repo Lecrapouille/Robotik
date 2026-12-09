@@ -116,7 +116,7 @@ void AssetResolver::addPack(std::filesystem::path const& p_root)
 AssetPack const* AssetResolver::find(std::string_view p_id) const
 {
     auto const found = std::ranges::find_if(
-        m_packs, [p_id](AssetPack const& p_pack) { return p_pack.id == p_id; });
+        m_packs, [p_id](AssetPack const& p_pack) noexcept { return p_pack.id == p_id; });
     return found == m_packs.end() ? nullptr : &*found;
 }
 

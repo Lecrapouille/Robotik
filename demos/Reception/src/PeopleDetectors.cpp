@@ -299,13 +299,13 @@ static std::vector<std::size_t> suppress(std::vector<std::array<float, 4>> const
 {
     std::vector<std::size_t> order(p_boxes.size());
     std::iota(order.begin(), order.end(), 0U);
-    std::ranges::sort(order, [&](std::size_t a, std::size_t b)
+    std::ranges::sort(order, [&](std::size_t a, std::size_t b) noexcept
                       { return p_scores[a] > p_scores[b]; });
     std::vector<std::size_t> kept;
     for (std::size_t const i : order)
     {
         bool const duplicate = std::ranges::any_of(
-            kept, [&](std::size_t k) { return overlap(p_boxes[i], p_boxes[k]) > p_overlap; });
+            kept, [&](std::size_t k) noexcept { return overlap(p_boxes[i], p_boxes[k]) > p_overlap; });
         if (!duplicate)
         {
             kept.push_back(i);

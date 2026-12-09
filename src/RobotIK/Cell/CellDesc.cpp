@@ -19,7 +19,7 @@ namespace robotik
 EntityDesc const* findEntity(CellDesc const& p_world, std::string_view p_id)
 {
     auto const found = std::ranges::find_if(p_world.entities,
-                                            [p_id](EntityDesc const& p_entity)
+                                            [p_id](EntityDesc const& p_entity) noexcept
                                             { return p_entity.id == p_id; });
     return found == p_world.entities.end() ? nullptr : &*found;
 }

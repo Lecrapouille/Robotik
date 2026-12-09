@@ -235,7 +235,7 @@ std::vector<std::size_t> lineOf(FactoryDesc const& p_factory)
     {
         bool const fed = std::ranges::any_of(
             p_factory.buffers,
-            [&](FactoryDesc::Buffer const& p_buffer)
+            [&](FactoryDesc::Buffer const& p_buffer) noexcept
             { return p_buffer.to == p_factory.cells[i].id; });
         if (!fed)
         {

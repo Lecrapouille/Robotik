@@ -665,7 +665,7 @@ void teachPanel(App& p_app)
     robotik::CellDesc const& world = p_app.simulation->scenario().cell;
     bool const tools = std::ranges::any_of(
         world.entities,
-        [](robotik::EntityDesc const& p_entity)
+        [](robotik::EntityDesc const& p_entity) noexcept
         { return p_entity.type == robotik::EntityDesc::Type::Tool; });
     if (tools)
     {

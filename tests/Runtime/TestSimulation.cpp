@@ -78,7 +78,7 @@ TEST(Scenario, LoadsWorldEntitiesFaultsAndAssertions)
     EXPECT_EQ(tool->actuators[0].type, robotik::ActuatorDesc::Type::Vacuum);
     EXPECT_EQ(std::ranges::count_if(
                   world.entities,
-                  [](robotik::EntityDesc const& p_entity)
+                  [](robotik::EntityDesc const& p_entity) noexcept
                   { return p_entity.type == robotik::EntityDesc::Type::Tool; }),
               5);
 

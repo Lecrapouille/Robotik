@@ -1064,7 +1064,7 @@ Result<StorySpec> readStory(ConfigNode const& p_node,
             StoryEvent event;
             ROBOTIK_TRY_ASSIGN(event, eventOf(known.value(), index, library));
             if (std::ranges::any_of(story.events,
-                                    [&event](StoryEvent const& p_other)
+                                    [&event](StoryEvent const& p_other) noexcept
                                     { return p_other.id == event.id; }))
             {
                 return failure("story: two events have the id '" + event.id +

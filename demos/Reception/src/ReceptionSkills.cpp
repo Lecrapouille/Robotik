@@ -364,7 +364,7 @@ static bool asked(robotik::Robot const& p_robot,
     }
     return std::ranges::any_of(
         ear->getHeard(),
-        [&](robotik::Microphone::Heard const& p_heard)
+        [&](robotik::Microphone::Heard const& p_heard) noexcept
         { return p_heard.speaker == p_name && p_heard.to == p_robot.getId(); });
 }
 
