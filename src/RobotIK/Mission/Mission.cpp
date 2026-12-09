@@ -244,7 +244,7 @@ Mission::Mission(compages::world::World& p_world,
     // After the scenario logic: the story may name its metrics and queries.
     bool const actors = std::ranges::any_of(
         m_cell.getDesc().entities,
-        [](EntityDesc const& p_entity)
+        [](EntityDesc const& p_entity) noexcept
         { return p_entity.type == EntityDesc::Type::Actor; });
     if (actors || !m_spec.story.events.empty())
     {

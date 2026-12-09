@@ -457,7 +457,7 @@ static bool validName(std::string_view p_name)
     }
     return std::ranges::all_of(
         p_name,
-        [](char p_c)
+        [](char p_c) noexcept
         {
             return std::isalnum(static_cast<unsigned char>(p_c)) != 0 ||
                    p_c == '_' || p_c == '-';
@@ -470,7 +470,7 @@ std::string lowerCase(std::string_view p_text)
     std::string result(p_text);
     std::ranges::transform(result,
                            result.begin(),
-                           [](unsigned char p_c)
+                           [](unsigned char p_c) noexcept
                            { return static_cast<char>(std::tolower(p_c)); });
     return result;
 }

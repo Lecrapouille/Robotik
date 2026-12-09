@@ -143,7 +143,7 @@ bool passed(RunReport const& p_report)
 {
     return !p_report.runs.empty() &&
            std::ranges::all_of(p_report.runs,
-                               [](RunRecord const& p_run)
+                               [](RunRecord const& p_run) noexcept
                                { return p_run.passed; });
 }
 
@@ -199,7 +199,7 @@ static void writeCoverage(RunReport const& p_report, std::ostream& p_out)
         for (std::size_t i = 0; i < run.checks.size(); ++i)
         {
             auto found = std::ranges::find_if(ignored,
-                                              [&](Ignored const& p_ignored)
+                                              [&](Ignored const& p_ignored) noexcept
                                               {
                                                   return p_ignored.scenario ==
                                                              run.scenario &&

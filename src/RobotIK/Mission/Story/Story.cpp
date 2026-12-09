@@ -1131,7 +1131,7 @@ void Story::step(StoryWorld& p_world, Seconds p_dt)
     // 2. Settle who takes an actor: interrupt first, then the file order.
     std::ranges::stable_partition(
         m_starting,
-        [this](std::size_t p_index)
+        [this](std::size_t p_index) noexcept
         { return m_events[p_index].spec->interrupt; });
     for (std::size_t const index : m_starting)
     {
@@ -1338,7 +1338,7 @@ bool Story::said(std::string_view p_speaker, std::string_view p_id) const
         m_frozen ? m_seen_utterances : m_utterances.size();
     return std::ranges::any_of(
         m_utterances | std::views::take(count),
-        [&](Utterance const& p_utterance)
+        [&](Utterance const& p_utterance) noexcept
         { return p_utterance.speaker == p_speaker && p_utterance.id == p_id; });
 }
 
@@ -1403,7 +1403,7 @@ Radians Story::requireHeading(std::string_view p_actor) const
 bool Story::isActor(std::string_view p_id) const
 {
     return std::ranges::any_of(m_actors,
-                               [&](ActorState const& p_actor)
+                               [&](ActorState const& p_actor) noexcept
                                { return p_actor.id == p_id; });
 }
 

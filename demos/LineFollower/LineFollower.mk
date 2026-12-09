@@ -9,7 +9,9 @@
 #
 # Only the two OpenCV modules the vision uses are linked (core, imgproc).
 # 'PKG_CONFIG := opencv4' would link every module, among them imgcodecs and
-# its GDAL, whose system expat clashes with the one of external/forge.
+# its GDAL, whose system expat clashes with the one of external/forge. The
+# folder of the libraries comes from pkg-config, so that they match the headers
+# when several OpenCV are installed (/usr/local and /usr).
 
 EXCLUDE_OS := Emscripten
 ifeq ($(call robotik-missing,opencv4),)
@@ -27,7 +29,7 @@ ifeq ($(call robotik-missing,opencv4),)
     robotik_line_follower.SOURCES := src/*.cpp
     robotik_line_follower.DEPENDS := apriltag
     LINE_FOLLOWER_OPENCV_CFLAGS := $(patsubst -I%,-isystem %,$(shell pkg-config --cflags opencv4))
-    LINE_FOLLOWER_OPENCV_LIBS := -lopencv_imgproc -lopencv_core
+    LINE_FOLLOWER_OPENCV_LIBS := $(shell pkg-config --libs-only-L opencv4) -lopencv_imgproc -lopencv_core
     robotik_line_follower.LIBS := $(LINE_FOLLOWER_OPENCV_LIBS)
     robotik_line_follower.CXXFLAGS := $(LINE_FOLLOWER_OPENCV_CFLAGS) -Wno-old-style-cast -Wno-sign-conversion -Wno-conversion \
         -Wno-double-promotion -Wno-useless-cast

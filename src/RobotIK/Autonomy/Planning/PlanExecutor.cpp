@@ -38,7 +38,7 @@ static bool pddlName(std::string_view p_name)
     }
     return std::ranges::all_of(
         p_name,
-        [](char p_c)
+        [](char p_c) noexcept
         {
             return std::isalnum(static_cast<unsigned char>(p_c)) != 0 ||
                    p_c == '_' || p_c == '-';
@@ -926,7 +926,7 @@ void PlanExecutor::finish(std::size_t p_step, StepStatus p_status)
     m_steps[p_step] = p_status;
     m_done = static_cast<std::size_t>(std::ranges::count_if(
         m_steps,
-        [](StepStatus p_s)
+        [](StepStatus p_s) noexcept
         { return p_s == StepStatus::Done || p_s == StepStatus::Skipped; }));
 }
 
@@ -1140,7 +1140,7 @@ PlanExecutor::ids(std::vector<std::string> const& p_names) const
     {
         auto const object =
             std::ranges::find_if(m_objects,
-                                 [&](PlanningObject const& p_object)
+                                 [&](PlanningObject const& p_object) noexcept
                                  { return p_object.name == name; });
         result.push_back(object != m_objects.end() ? object->id : name);
     }

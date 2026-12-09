@@ -747,7 +747,7 @@ void sampleTimeline(App& p_app)
     {
         auto open = std::ranges::find_if(
             memory.faults,
-            [id](FaultSpan const& p_span)
+            [id](FaultSpan const& p_span) noexcept
             { return p_span.open && p_span.resource == id; });
         if (!resources.isAvailable(id))
         {
@@ -855,7 +855,7 @@ void sampleTimeline(App& p_app)
     {
         auto const known =
             std::ranges::find_if(memory.tree_failures,
-                                 [&](TreeFailure const& p_mark)
+                                 [&](TreeFailure const& p_mark) noexcept
                                  { return p_mark.label == label; });
         next.push_back(known == memory.tree_failures.end()
                            ? TreeFailure{ label, now }
@@ -901,7 +901,7 @@ void timelineView(App& p_app)
     float const row_h = ImGui::GetTextLineHeight() + 9.0F;
     bool const robot_headers =
         std::ranges::any_of(rows,
-                            [](Row const& p_row)
+                            [](Row const& p_row) noexcept
                             { return p_row.kind == RowKind::Robot; });
     float label_w = 110.0F;
     for (Row const& row : rows)
@@ -1144,7 +1144,7 @@ void timelineView(App& p_app)
                 std::string const& robot = robotOf(mission, run.skill);
                 auto const at = std::ranges::find_if(
                     folded_y,
-                    [&](auto const& p_pair) { return p_pair.first == robot; });
+                    [&](auto const& p_pair) noexcept { return p_pair.first == robot; });
                 if (at == folded_y.end())
                 {
                     continue;

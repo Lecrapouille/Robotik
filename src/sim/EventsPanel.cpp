@@ -250,7 +250,7 @@ static bool contains(std::string const& p_text, char const* p_part)
     {
         return true;
     }
-    auto const lower = [](unsigned char p_c)
+    auto const lower = [](unsigned char p_c) noexcept
     { return static_cast<char>(std::tolower(p_c)); };
     std::string text(p_text.size(), ' ');
     std::ranges::transform(p_text, text.begin(), lower);
@@ -319,7 +319,7 @@ std::vector<RunEvent> runEvents(App const& p_app, bool p_skills)
     }
     otherEvents(p_app, events);
     std::ranges::stable_sort(events,
-                             [](RunEvent const& p_a, RunEvent const& p_b)
+                             [](RunEvent const& p_a, RunEvent const& p_b) noexcept
                              { return p_a.time < p_b.time; });
     return events;
 }

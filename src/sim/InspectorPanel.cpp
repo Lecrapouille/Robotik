@@ -335,7 +335,7 @@ static void skillView(App& p_app, robotik::SkillId p_id)
             std::vector<robotik::SkillId> const held =
                 holders(skills, resources, need.id);
             bool const other = std::ranges::any_of(
-                held, [p_id](robotik::SkillId p_h) { return p_h != p_id; });
+                held, [p_id](robotik::SkillId p_h) noexcept { return p_h != p_id; });
             if (!resources.isAvailable(need.id) || !other)
             {
                 ImGui::TextColored(color, "%s", word);
@@ -474,7 +474,7 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
     {
         bool const needs = std::ranges::any_of(
             skills.description(id).resources,
-            [p_id](robotik::ResourceRequirement const& p_need)
+            [p_id](robotik::ResourceRequirement const& p_need) noexcept
             { return p_need.id == p_id; });
         if (!needs)
         {

@@ -304,7 +304,7 @@ void RoboticCell::connect()
     // A scenario logic may have plugged its own backend in its setup.
     bool const plugged =
         std::ranges::any_of(m_robots,
-                            [](std::unique_ptr<RobotRuntime> const& p_robot)
+                            [](std::unique_ptr<RobotRuntime> const& p_robot) noexcept
                             { return p_robot->getBackend() != nullptr; });
     if (!plugged)
     {
