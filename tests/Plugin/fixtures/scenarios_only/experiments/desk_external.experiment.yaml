@@ -1,0 +1,9 @@
+# The scenario of another simulator, played twice on one connection: the
+# other simulator asks for each run (op next).
+experiment:
+  id: desk_external
+  seeds: [1, 2]
+  cases:
+    - { id: desk, scenario: scenarios/desk_external.scenario.yaml }
+  evaluation:
+    metrics: [ time ]

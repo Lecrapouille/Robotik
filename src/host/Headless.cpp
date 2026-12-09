@@ -8,13 +8,13 @@
 /// @file Headless.cpp
 /// Runs a scenario, every case of an experiment, or a factory (several
 /// cells joined by buffers), without a window. With --external, another
-/// simulator plays the scenario through a TCP port
-/// (doc/reference/external-simulator.md).
+/// simulator plays the scenario, or the runs of the experiment one after the
+/// other, through a TCP port (doc/reference/external-simulator.md).
 ///
 /// Exit code: 0 when every run passed its assertions, 2 when one failed, 1
 /// when a file or a plugin could not be loaded.
 
-#include "RobotIK/Package/ExternalSession.hpp"
+#include "RobotIK/Package/ExternalRuns.hpp"
 #include "RobotIK/Package/Factory.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/Scenario/FileRole.hpp"
@@ -56,7 +56,7 @@ struct Options
     /// follows the wall clock (hardware in the loop, a demo to watch).
     robotik::Pacer pace;
     /// --external: the TCP port on which another simulator plays the
-    /// scenario (0: one the system chooses).
+    /// scenario or the runs of the experiment (0: one the system chooses).
     std::optional<unsigned short> external;
     /// --input name=value: the values of inputs of the scenario.
     std::map<std::string, std::string, std::less<>> inputs;
@@ -228,25 +228,49 @@ static void printTrace(robotik::Simulation const& p_simulation)
 }
 
 // ----------------------------------------------------------------------------
-/// Plays the messages of another simulator until it quits or leaves.
-/// @return False when the port cannot be opened.
+/// Plays runs with another simulator, one after the other, until it quits or
+/// leaves; prints each run when it is recorded.
+/// @return The record of each run; nothing when the port cannot be opened.
 // ----------------------------------------------------------------------------
-static bool playExternal(robotik::StandaloneSimulation& p_opened,
-                         unsigned short p_port)
+static std::optional<std::vector<robotik::RunRecord>>
+playExternal(std::vector<robotik::ExternalRun> p_runs,
+             std::vector<std::string> p_metrics,
+             bool p_trace,
+             unsigned short p_port)
 {
     robotik::ExternalServer server;
     if (robotik::Result<void> listened = server.listen(p_port); !listened)
     {
         std::cerr << s_program << ": " << listened.error() << '\n';
-        return false;
+        return std::nullopt;
     }
-    robotik::ExternalSession session(
-        p_opened.simulation(),
-        [&p_opened](robotik::Seconds p_dt) { p_opened.step(p_dt); });
+    robotik::ExternalRuns runs(
+        std::move(p_runs),
+        std::move(p_metrics),
+        [p_trace](robotik::RunRecord const& p_record,
+                  robotik::Simulation const* p_simulation)
+        {
+            if (p_trace && p_simulation != nullptr)
+            {
+                printTrace(*p_simulation);
+            }
+            if (!p_record.error.empty())
+            {
+                std::cerr << p_record.case_id << ": " << p_record.error << '\n';
+            }
+            std::cout << (p_record.passed ? "[PASS] " : "[FAIL] ")
+                      << p_record.case_id << " seed=" << p_record.seed
+                      << std::endl;
+        });
     std::cerr << s_program << ": listening on port " << server.port()
               << std::endl;
-    while (session.running() && !server.takeDisconnected())
+    while (runs.running())
     {
+        if (server.takeDisconnected())
+        {
+            runs.finish();
+            break;
+        }
         std::vector<std::string> const lines = server.receive();
         if (lines.empty())
         {
@@ -254,21 +278,21 @@ static bool playExternal(robotik::StandaloneSimulation& p_opened,
         }
         for (std::string const& line : lines)
         {
-            std::string const answer = session.handle(line);
-            if (!session.running())
+            std::string const answer = runs.handle(line);
+            if (!runs.running())
             {
                 break;
             }
             server.send(answer);
         }
     }
-    return true;
+    return runs.records();
 }
 
 // ----------------------------------------------------------------------------
 /// One run of an opened simulation (its plugin, its world, its scenario): it
-/// goes until the scenario says it ends, or, with @p p_external, until the
-/// other simulator quits. @p_opened failed: the record says why.
+/// goes until the scenario says it ends. @p_opened failed: the record says
+/// why.
 // ----------------------------------------------------------------------------
 static robotik::RunRecord
 run(robotik::Result<robotik::StandaloneSimulation> p_opened,
@@ -277,8 +301,7 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
     std::optional<std::uint64_t> p_seed,
     std::vector<std::string> const& p_metrics,
     bool p_trace,
-    robotik::Pacer const& p_pace,
-    std::optional<unsigned short> p_external = std::nullopt)
+    robotik::Pacer const& p_pace)
 {
     if (!p_opened)
     {
@@ -295,24 +318,6 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
     {
         simulation.reset(robotik::Seed{ *p_seed });
     }
-    if (p_external)
-    {
-        if (!playExternal(opened, *p_external))
-        {
-            robotik::RunRecord failed;
-            failed.case_id = p_case;
-            failed.scenario = p_scenario;
-            failed.error = "the TCP port of the other simulator did not open";
-            return failed;
-        }
-        simulation.conclude();
-        if (p_trace)
-        {
-            printTrace(simulation);
-        }
-        return robotik::captureRun(simulation, p_case, p_metrics);
-    }
-
     // Simulated time is summed across resets: a plugin that owns the clock
     // may restart episodes and rewind it. The scenario timeout bounds the
     // whole run; the host time bounds a plugin that never advances it.
@@ -426,10 +431,10 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
     {
         bool const factory =
             robotik::fileRole(options->file) == robotik::FileRole::Factory;
-        if (options->external && (factory || robotik::isExperiment(options->file)))
+        if (options->external && factory)
         {
-            std::cerr << s_program << ": --external plays one scenario, not an "
-                         "experiment nor a factory\n";
+            std::cerr << s_program << ": --external plays a scenario or the "
+                         "runs of an experiment, not a factory\n";
             return 1;
         }
         if ((!options->only_failed.empty() || options->keep_failures) &&
@@ -493,20 +498,50 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
             {
                 runs = robotik::planRuns(experiment, options->seed);
             }
+            // Each run loads its plugin and reads its files again: a case
+            // never inherits the world nor the plugin state of the previous
+            // one.
+            auto const openCase = [&experiment](robotik::ExperimentCase item)
+            {
+                robotik::StandaloneSimulation::PluginSetup setup;
+                std::filesystem::path const file = item.scenario;
+                setup.scenario = [&experiment, item = std::move(item)](
+                                     robotik::AssetResolver const& p_assets)
+                { return robotik::scenarioOf(experiment, item, p_assets); };
+                return robotik::StandaloneSimulation::openPlugin(
+                    file, std::move(setup));
+            };
+            if (options->external)
+            {
+                std::vector<robotik::ExternalRun> played;
+                for (robotik::ExperimentRun const& planned : runs)
+                {
+                    robotik::ExperimentCase item =
+                        robotik::caseOf(experiment, planned).take();
+                    played.push_back(robotik::ExternalRun{
+                        item.id,
+                        item.scenario.stem().string(),
+                        planned.seed,
+                        [openCase, item]() { return openCase(item); } });
+                }
+                std::optional<std::vector<robotik::RunRecord>> records =
+                    playExternal(std::move(played),
+                                 experiment.metrics,
+                                 options->trace,
+                                 *options->external);
+                if (!records)
+                {
+                    return 1;
+                }
+                report.runs = std::move(*records);
+                runs.clear();
+            }
             for (robotik::ExperimentRun const& planned : runs)
             {
-                // Each run loads its plugin and reads its files again: a
-                // case never inherits the world nor the plugin state of the
-                // previous one.
                 robotik::ExperimentCase const item =
                     robotik::caseOf(experiment, planned).take();
-                robotik::StandaloneSimulation::PluginSetup setup;
-                setup.scenario =
-                    [&experiment, &item](robotik::AssetResolver const& p_assets)
-                { return robotik::scenarioOf(experiment, item, p_assets); };
                 report.runs.push_back(
-                    run(robotik::StandaloneSimulation::openPlugin(
-                            item.scenario, std::move(setup)),
+                    run(openCase(item),
                         item.scenario.stem().string(),
                         item.id,
                         planned.seed,
@@ -538,36 +573,61 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
         else
         {
             // The inputs given on the command line, read with the files.
-            robotik::StandaloneSimulation::PluginSetup setup;
-            if (!options->inputs.empty())
+            auto const openScenario = [&options]()
             {
-                setup.scenario =
-                    [&options](robotik::AssetResolver const& p_assets)
-                    -> robotik::Result<robotik::Scenario>
+                robotik::StandaloneSimulation::PluginSetup setup;
+                if (!options->inputs.empty())
                 {
-                    robotik::ScenarioSource source;
-                    ROBOTIK_TRY_ASSIGN(
-                        source, robotik::loadScenarioSource(options->file));
-                    source.inputs = options->inputs;
-                    return robotik::readScenario(source, p_assets);
-                };
-            }
-            auto opened = robotik::StandaloneSimulation::openPlugin(
-                options->file, std::move(setup));
-            if (!opened)
+                    setup.scenario =
+                        [&options](robotik::AssetResolver const& p_assets)
+                        -> robotik::Result<robotik::Scenario>
+                    {
+                        robotik::ScenarioSource source;
+                        ROBOTIK_TRY_ASSIGN(
+                            source, robotik::loadScenarioSource(options->file));
+                        source.inputs = options->inputs;
+                        return robotik::readScenario(source, p_assets);
+                    };
+                }
+                return robotik::StandaloneSimulation::openPlugin(
+                    options->file, std::move(setup));
+            };
+            std::string const scenario = options->file.stem().string();
+            if (options->external)
             {
-                std::cerr << opened.error() << '\n';
-                return 1;
+                std::optional<std::vector<robotik::RunRecord>> records =
+                    playExternal({ robotik::ExternalRun{ "default",
+                                                         scenario,
+                                                         options->seed,
+                                                         openScenario } },
+                                 { "time" },
+                                 true,
+                                 *options->external);
+                if (!records)
+                {
+                    return 1;
+                }
+                report.runs = std::move(*records);
+                report.experiment = report.runs.front().scenario;
             }
-            report.experiment = opened.value().simulation().scenario().mission.id;
-            report.runs.push_back(run(std::move(opened),
-                                      options->file.stem().string(),
-                                      "default",
-                                      options->seed,
-                                      { "time" },
-                                      true,
-                                      options->pace,
-                                      options->external));
+            else
+            {
+                auto opened = openScenario();
+                if (!opened)
+                {
+                    std::cerr << opened.error() << '\n';
+                    return 1;
+                }
+                report.experiment =
+                    opened.value().simulation().scenario().mission.id;
+                report.runs.push_back(run(std::move(opened),
+                                          scenario,
+                                          "default",
+                                          options->seed,
+                                          { "time" },
+                                          true,
+                                          options->pace));
+            }
             for (robotik::Check const& check : report.runs.back().checks)
             {
                 std::cout << '[' << robotik::toString(check.verdict) << "] "

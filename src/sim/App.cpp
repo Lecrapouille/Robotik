@@ -14,6 +14,7 @@
 #include "Compages/World/Components/Camera.hpp"
 #include "Compages/World/Controllers/Controls.hpp"
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Common/Config.hpp"
 
 // -----------------------------------------------------------------------------
 /// Limits of the camera rig: from a few centimetres to a few metres for a
@@ -474,6 +475,18 @@ void App::stepExternal()
     for (std::string const& line : external_server->receive())
     {
         client_left = false;
+        // The scenario is the single run of the session.
+        if (robotik::Result<robotik::ConfigNode> const message =
+                robotik::ConfigNode::parse(line);
+            message && message.value().isMap() &&
+            message.value().text("op") == "next")
+        {
+            external_server->send(
+                run_announced ? std::string("{\"run\": null}")
+                              : robotik::announceRun(*simulation, "default", 0U, 1U));
+            run_announced = true;
+            continue;
+        }
         std::string const answer = external_session->handle(line);
         if (!external_session->running())
         {
@@ -514,6 +527,7 @@ void App::stepExternal()
 // -----------------------------------------------------------------------------
 void App::openExternalSession()
 {
+    run_announced = false;
     external_session = std::make_unique<robotik::ExternalSession>(
         *simulation,
         [this](robotik::Seconds p_dt)

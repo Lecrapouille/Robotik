@@ -91,11 +91,13 @@ check-links:
 	@python3 tests/scripts/check_links.py .
 
 #? Play a scenario of another simulator with robotik-run --external: the
-#? story hears the robot, the assertions pass, a wrong message is refused.
+#? story hears the robot, the assertions pass, a wrong message is refused;
+#? then the runs of an experiment, one after the other on one connection.
 .PHONY: check-external
 check-external: robotik-run
 	@python3 tests/scripts/check_external.py $(BUILD)/bin/robotik-run \
-	    tests/Plugin/fixtures/scenarios_only/scenarios/desk_external.scenario.yaml
+	    tests/Plugin/fixtures/scenarios_only/scenarios/desk_external.scenario.yaml \
+	    tests/Plugin/fixtures/scenarios_only/experiments/desk_external.experiment.yaml
 
 ###############################################################################
 # Checks of the memory.

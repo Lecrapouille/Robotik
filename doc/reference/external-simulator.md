@@ -15,7 +15,9 @@ The host listens on the port (`0`: one the system chooses, printed on the error 
 
 `robotik-sim` shows the run as the other simulator plays it: the robot where it is, the actors, their sentences, the assertions, the timeline. The messages set the pace; the toolbar shows "External simulator". When the run ends, a window gives the verdict (passed or failed, why the run ended, the assertions passed) and whether the other simulator ended its session; robotik-sim stays open to look at the run until you close it, and a new client starts with a `reset`. With `--exit-with-client`, robotik-sim instead exits when the other simulator ends its session (`quit`, or it leaves), as `robotik-run`: with 0 when every assertion passed, 2 otherwise.
 
-`make check-external` plays a scenario of the tests this way and checks the answers.
+`robotik-run` also plays the runs of an experiment this way, one after the other on one connection ([Runs of an experiment](#-runs-of-an-experiment)).
+
+`make check-external` plays a scenario of the tests this way and checks the answers, then an experiment of two runs.
 
 ## 📨 Messages to RobotIK
 
@@ -24,11 +26,12 @@ The host listens on the port (`0`: one the system chooses, printed on the error 
 | `reset` | `seed`, `poses`, `joints`, `values` | Starts the episode again, on what the message sends; the clock starts at 0. Send it first, and to start again |
 | `step` | `time`, `poses`, `joints`, `values`, `said` | Plays the scenario from the time of the last message to `time` |
 | `conclude` | | Ends the run now: every pending assertion gets its final verdict. Send it when the other simulator stops before the scenario ends |
+| `next` | | Records the run in progress and opens the next one ([Runs of an experiment](#-runs-of-an-experiment)) |
 | `quit` | | Ends the session, without an answer |
 
 | Key | Value | Default |
 |-----|-------|---------|
-| `seed` | Seed of the episode: the drawn times and branches of the story | the seed of the scenario |
+| `seed` | Seed of the episode: the drawn times and branches of the story | the seed of the run: of the scenario, of `--seed` or of the experiment |
 | `time` | Time since the `reset` (s). It always moves forward | |
 | `poses` | Where the entities are: `{ "robot": { "position": [x, y, z], "rpy": [r, p, y] } }`, or `quaternion: [w, x, y, z]` instead of `rpy`. A robot: its base. A body: where it is now. A prop or an actor: where it starts, in a `reset` only; after it, the story moves the actors. A name the world does not have is ignored: the other simulator may send all its models | where the world file puts them |
 | `joints` | The joints of a robot: `{ "robot": { "joint1": 0.3 } }`, angles (rad) or lengths (m). A joint never sent keeps its position | |
@@ -58,6 +61,28 @@ Each `reset`, `step` and `conclude` gets one line:
 The run ends as with MuJoCo: the verdicts are then final, and the story goes on playing if the other simulator sends more steps.
 
 A wrong message gets `{"error": "..."}` and changes nothing: a step refused does not move the time.
+
+## 🔁 Runs of an experiment
+
+```bash
+robotik-run my_package/experiments/greeter.experiment.yaml --external 7600
+```
+
+The other simulator plays every run of the experiment on one connection: it sends `next`, prepares its world for the run it is told, plays it with `reset`, `step` and `conclude`, then sends `next` again. `next` answers the run, or `{"run": null}` when every run was played:
+
+```json
+{"run": {"index": 0, "count": 6, "case": "greeter", "scenario": "greeter", "seed": 1, "inputs": {"approach": "front", "host_ready": "true"}}}
+```
+
+| Key | Value |
+|-----|-------|
+| `index`, `count` | Rank of the run (from 0) and number of runs |
+| `case` | Id of the case in the experiment; `default` for a scenario |
+| `scenario` | Id of the scenario (its `id:`) |
+| `seed` | Seed of the run; a `reset` without `seed` keeps it |
+| `inputs` | The value of each input of the scenario, as text, defaults included: what the other simulator sets up (who is ready, where the visitor comes from) |
+
+A run is recorded at the next `next`, at `quit` or when the other simulator leaves; a run it never asked for is recorded as not played, an error. A run that cannot be opened is recorded with its error, and `next` answers the following one. A client that sends a `reset` without `next` plays the first run, as with a scenario; with a scenario, `next` answers its single run. `--only-failed`, `--keep-failures` and `--report` work as without `--external`. `robotik-sim` plays one scenario: `next` answers its run, then `{"run": null}`.
 
 ## 🚧 Limits
 

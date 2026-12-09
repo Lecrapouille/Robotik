@@ -13,6 +13,7 @@
 
 #include "RobotIK/Hal/Pacer.hpp"
 #include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Package/ExternalRuns.hpp"
 #include "RobotIK/Package/ExternalSession.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/Scenario/Experiment.hpp"
@@ -496,6 +497,9 @@ struct App
     /// The other simulator ended its session (quit, or left); a new client
     /// clears it.
     bool client_left = false;
+    /// The other simulator asked for the run of the scenario (op next): the
+    /// next @c next answers that none is left. A new session clears it.
+    bool run_announced = false;
     /// The end-of-run window was dismissed; a new run shows it again.
     bool end_notice_dismissed = false;
     /// Close the window at the next frame.
