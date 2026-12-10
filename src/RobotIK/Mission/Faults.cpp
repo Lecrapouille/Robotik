@@ -19,7 +19,7 @@ FaultInjector::FaultInjector(std::vector<Fault> p_scheduled,
     : m_scheduled(std::move(p_scheduled)), m_random_faults(std::move(p_random))
 {
     std::ranges::stable_sort(m_scheduled,
-                             [](Fault const& p_a, Fault const& p_b)
+                             [](Fault const& p_a, Fault const& p_b) noexcept
                              { return p_a.at < p_b.at; });
 }
 

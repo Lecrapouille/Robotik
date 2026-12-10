@@ -276,7 +276,7 @@ TEST(Simulation, CellContextNamesNoRobot)
                  std::logic_error);
     robotik::SkillSpec guarded{ .name = "B" };
     guarded.preconditions.push_back(
-        { "never", [](robotik::RobotContext const&) { return false; } });
+        { "never", [](robotik::RobotContext const&) noexcept { return false; } });
     EXPECT_THROW(mission.skills().add<CountCellSkill>(std::move(guarded)),
                  std::logic_error);
 

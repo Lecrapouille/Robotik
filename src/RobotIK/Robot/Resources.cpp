@@ -66,7 +66,7 @@ normalize(std::span<ResourceRequirement const> p_requirements)
                                             p_requirements.end());
     std::ranges::sort(
         merged,
-        [](ResourceRequirement const& p_a, ResourceRequirement const& p_b)
+        [](ResourceRequirement const& p_a, ResourceRequirement const& p_b) noexcept
         { return p_a.id < p_b.id; });
     std::size_t kept = 0U;
     for (std::size_t i = 0U; i < merged.size(); ++i)

@@ -582,7 +582,7 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
     };
     auto add = [this](SkillId p_victim, ResourceId p_resource)
     {
-        auto const same = [p_victim](Victim const& p_other)
+        auto const same = [p_victim](Victim const& p_other) noexcept
         { return p_other.skill == p_victim; };
         if (std::ranges::none_of(m_victims, same))
         {
@@ -798,7 +798,7 @@ void SkillScheduler::update(CellContext& p_cell,
     }
 
     // Admission by priority, then by request order.
-    auto const by_priority = [this](SkillId p_a, SkillId p_b)
+    auto const by_priority = [this](SkillId p_a, SkillId p_b) noexcept
     {
         Priority const a = m_descriptions[p_a].priority;
         Priority const b = m_descriptions[p_b].priority;

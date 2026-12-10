@@ -130,7 +130,7 @@ static bool matches(std::string const& p_text, char const* p_filter)
         std::ranges::transform(
             p_s,
             p_s.begin(),
-            [](unsigned char p_c)
+            [](unsigned char p_c) noexcept
             { return static_cast<char>(std::tolower(p_c)); });
     };
     lower(text);
@@ -386,7 +386,7 @@ static PackageEntry readFolder(std::filesystem::path const& p_folder,
         }
     }
     std::ranges::sort(entry.children,
-                      [](PackageEntry const& p_a, PackageEntry const& p_b)
+                      [](PackageEntry const& p_a, PackageEntry const& p_b) noexcept
                       {
                           return p_a.folder != p_b.folder ? p_a.folder
                                                           : p_a.name < p_b.name;

@@ -49,7 +49,7 @@ static bool overlap(std::vector<Atom> const& p_a, std::vector<Atom> const& p_b)
         [&](Atom const& p_x)
         {
             return std::ranges::any_of(
-                p_b, [&](Atom const& p_y) { return unify(p_x, p_y); });
+                p_b, [&](Atom const& p_y) noexcept { return unify(p_x, p_y); });
         });
 }
 
