@@ -100,11 +100,15 @@ VacuumGripper const* findGripper(Robot const& p_robot,
 ApproachSkill::ApproachSkill(std::string p_object,
                              robotik::Length p_clearance,
                              std::string p_gripper,
-                             std::optional<ecs::Shape> p_container)
+                             std::optional<ecs::Shape> p_container,
+                             Path p_path,
+                             robotik::Length p_zone)
     : m_object(std::move(p_object)),
       m_clearance(p_clearance),
       m_gripper(std::move(p_gripper)),
-      m_container(std::move(p_container))
+      m_container(std::move(p_container)),
+      m_path(p_path),
+      m_zone(p_zone)
 {
 }
 
@@ -113,6 +117,7 @@ void ApproachSkill::reset()
 {
     m_planned = false;
     m_move.reset();
+    m_line.reset();
 }
 
 // -----------------------------------------------------------------------------
@@ -125,8 +130,7 @@ Status ApproachSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
         VacuumGripper const* gripper = findGripper(p_context.robot, m_gripper);
         if (object == nullptr)
         {
-            return fail("unknown_object",
-                        m_object + " is not in the beliefs");
+            return fail("unknown_object", m_object + " is not in the beliefs");
         }
         if (gripper == nullptr)
         {
@@ -143,12 +147,8 @@ Status ApproachSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
         // floor.
         if (m_container)
         {
-            if (std::optional<robotik::Length> over_box =
-                    tcpHeightOverOpenBox(*m_container,
-                                         p_context.beliefs,
-                                         *gripper,
-                                         m_clearance,
-                                         at))
+            if (std::optional<robotik::Length> over_box = tcpHeightOverOpenBox(
+                    *m_container, p_context.beliefs, *gripper, m_clearance, at))
             {
                 height = *over_box;
             }
@@ -160,20 +160,40 @@ Status ApproachSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
             { 0.0, std::cos(yaw * 0.5), std::sin(yaw * 0.5), 0.0 }
         };
 
-        // Create the move skill.
+        // A vertical move is a straight line; a move from far a joint move.
+        Pose const cup = p_context.robot.requireFramePose(gripper->getLink());
+        double const dx = cup.position.x - target.position.x;
+        double const dy = cup.position.y - target.position.y;
+        bool const vertical =
+            std::sqrt(dx * dx + dy * dy) < VERTICAL_TOLERANCE.value();
+        m_linear = m_path == Path::Linear || (m_path == Path::Auto && vertical);
         m_move = MoveTCPSkill(gripper->getLink(), target);
+        m_line = MoveLinearSkill(gripper->getLink(), target);
+        // A lift ends without a stop; a descent stops on the object.
+        if (target.position.z > cup.position.z)
+        {
+            m_line.setZone(m_zone);
+        }
         m_planned = true;
     }
 
     // Tick the move skill.
-    Status const status = m_move.tick(p_context, p_dt);
-    return status == Status::FAILURE ? fail(m_move.failure()) : status;
+    Skill& move = m_linear ? static_cast<Skill&>(m_line) : m_move;
+    Status const status = move.tick(p_context, p_dt);
+    return status == Status::FAILURE ? fail(move.failure()) : status;
 }
 
 // -----------------------------------------------------------------------------
 void ApproachSkill::cancel(RobotContext& p_context)
 {
-    m_move.cancel(p_context);
+    if (m_linear)
+    {
+        m_line.cancel(p_context);
+    }
+    else
+    {
+        m_move.cancel(p_context);
+    }
 }
 
 // -----------------------------------------------------------------------------

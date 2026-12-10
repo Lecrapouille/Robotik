@@ -93,7 +93,7 @@
     "explorer.fileNesting.enabled": true,
     "explorer.fileNesting.expand": false,
     "explorer.fileNesting.patterns": {
-        "*.cpp": "${capture}.hpp, ${capture}.h",
+        // "*.cpp": "${capture}.hpp, ${capture}.h",
         "Makefile": "*.mk, .clang-format, compile_commands.json, .gitignore, .gitmodules",
         "README.md": "AUTHORS, ChangeLog, LICENSE, LICENSING.md, AGENTS.md, CLAUDE.md"
     },

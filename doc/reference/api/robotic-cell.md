@@ -2,10 +2,7 @@
 
 [⏫ API reference](README.md)
 
-A `RoboticCell` contains the robots, the objects and their shared physics.
-It gives access to ground truth: where objects really are and what the grippers hold.
-A `Mission` owns a cell and runs the robot decisions: skills, a controller and beliefs about the world.
-A `Simulation` owns a mission and evaluates a scenario: assertions, time limit and stop conditions.
+A `RoboticCell` contains the robots, the objects and their shared physics. It gives access to ground truth: where objects really are and what the grippers hold. A `Mission` owns a cell and runs the robot decisions: skills, a controller and beliefs about the world. A `Simulation` owns a mission and evaluates a scenario: assertions, time limit and stop conditions.
 
 ## 🧭 Choose the layer
 
@@ -16,9 +13,7 @@ A `Simulation` owns a mission and evaluates a scenario: assertions, time limit a
 | Run skills, a behavior tree or a plan | `StandaloneMission` | `CellDesc` and `MissionSpec`: controller, perception, faults, story and parameters |
 | Run a scenario and obtain an assertion verdict | `StandaloneSimulation` | `Scenario`: a cell description, a mission specification and the conditions that judge the run |
 
-The standalone classes create a private ECS world (the entities managed by Compages) and run without a window.
-If your application already owns a world, construct `RoboticCell`, `Mission` or `Simulation` with that world.
-The world must outlive the object that uses it.
+The standalone classes create a private ECS world (the entities managed by Compages) and run without a window. If your application already owns a world, construct `RoboticCell`, `Mission` or `Simulation` with that world. The world must outlive the object that uses it.
 
 | Class | Header |
 |-------|--------|
@@ -26,8 +21,7 @@ The world must outlive the object that uses it.
 | `Mission`, `StandaloneMission` | `RobotIK/Mission/Mission.hpp`, `RobotIK/Mission/StandaloneMission.hpp` |
 | `Simulation`, `StandaloneSimulation` | `RobotIK/Package/Simulation.hpp`, `RobotIK/Package/StandaloneSimulation.hpp` |
 
-See [Four programs, one per layer](../../tutorials/02-three-programs.md) for complete examples.
-For every method and its contract, run `make doc`, then open `doc/doxygen/html/index.html`.
+See [Four programs, one per layer](../../tutorials/02-three-programs.md) for complete examples. For every method and its contract, run `make doc`, then open `doc/doxygen/html/index.html`.
 
 ## 🧭 `Mission`: what the robots do
 
@@ -56,9 +50,7 @@ Some questions about a mission are free functions in the same header, because th
 
 ## ⏱ Time and execution
 
-These methods belong to `Mission`. A mission has no scenario time limit or assertion verdict.
-Use `Simulation::step` to evaluate those conditions as the mission advances.
-With a plugin, use `StandaloneSimulation::step` so that the plugin also receives its update.
+These methods belong to `Mission`. A mission has no scenario time limit or assertion verdict. Use `Simulation::step` to evaluate those conditions as the mission advances. With a plugin, use `StandaloneSimulation::step` so that the plugin also receives its update.
 
 | Method | Behaviour |
 |--------|-----------|
@@ -71,16 +63,9 @@ With a plugin, use `StandaloneSimulation::step` so that the plugin also receives
 | `step(Seconds dt)` | Advances the mission by one step (see [One simulation step](../../architecture/03-one-step.md#-the-order-inside-one-step)) |
 | `stopController()` | Stops ticking the tree or planner until reset; the scheduler, physics and scenario logic continue |
 
-Both `run` overloads accept a step duration as the last argument, with a default of `0.01_s`.
-The limit is a duration from the current mission time.
-At the limit, a skill can still be `Waiting` or `Running`; the controller can still be `IDLE` or `RUNNING`.
-Reaching this limit does not cancel the skill or create a scenario verdict.
+Both `run` overloads accept a step duration as the last argument, with a default of `0.01_s`. The limit is a duration from the current mission time. At the limit, a skill can still be `Waiting` or `Running`; the controller can still be `IDLE` or `RUNNING`. Reaching this limit does not cancel the skill or create a scenario verdict.
 
-The cell supplies one clock for the mission, its contexts, its trees and its planner.
-By default, a `SimulatedClock` follows the physics.
-`cell.useClock(clock)` selects another clock; the caller owns it, and the cell resets it at the start of each episode.
-For hardware, the decision tick uses the time measured since the previous tick.
-A clock that does not advance skips the controller and scheduler tick; `stalledSteps()` counts these steps.
+The cell supplies one clock for the mission, its contexts, its trees and its planner. By default, a `SimulatedClock` follows the physics. `cell.useClock(clock)` selects another clock; the caller owns it, and the cell resets it at the start of each episode. For hardware, the decision tick uses the time measured since the previous tick. A clock that does not advance skips the controller and scheduler tick; `stalledSteps()` counts these steps.
 
 | Method on `Simulation` | Behaviour |
 |------------------------|-----------|
@@ -102,9 +87,7 @@ A clock that does not advance skips the controller and scheduler tick; `stalledS
 
 ## 🏭 `RoboticCell`: what exists
 
-A cell owns one [`RobotRuntime`](robot.md) per robot.
-`robot()` gives the interface used by skills; `runtime()` gives access to the backend and writable measurements.
-From a const cell, both interfaces are read only.
+A cell owns one [`RobotRuntime`](robot.md) per robot. `robot()` gives the interface used by skills; `runtime()` gives access to the backend and writable measurements. From a const cell, both interfaces are read only.
 
 | Method | Returns |
 |--------|---------|
@@ -123,13 +106,9 @@ From a const cell, both interfaces are read only.
 
 ## 🌍 Ground truth (on the cell)
 
-Use ground truth for metrics, assertions and RL rewards.
-Skills and planner observers read beliefs through `RobotContext`; they cannot access the cell.
-See [Truth and belief](../../architecture/10-truth-and-belief.md).
+Use ground truth for metrics, assertions and RL rewards. Skills and planner observers read beliefs through `RobotContext`; they cannot access the cell. See [Truth and belief](../../architecture/10-truth-and-belief.md).
 
-The pose methods below return poses in the world frame, with the z-axis pointing up.
-`requirePose` reads the current truth,
-and `requireDescribedPose` reads the nominal layout before randomization.
+The pose methods below return poses in the world frame, with the z-axis pointing up. `requirePose` reads the current truth, and `requireDescribedPose` reads the nominal layout before randomization.
 
 | Method | Returns |
 |--------|---------|
@@ -277,11 +256,9 @@ sequenceDiagram
 
 ## 🧳 `StandaloneMission`
 
-`StandaloneMission::open(desc, spec = {}, logic = nullptr)` builds a cell and its mission without a scenario file.
-The empty `MissionSpec` leaves the program in control of which skills to request.
+`StandaloneMission::open(desc, spec = {}, logic = nullptr)` builds a cell and its mission without a scenario file. The empty `MissionSpec` leaves the program in control of which skills to request.
 
-The following excerpt uses the robot and cube from `LayerExamples.TaskRunsOneSkill`
-in `tests/Examples/TestLayerExamples.cpp`. Run it from the repository root so that the model path resolves.
+The following excerpt uses the robot and cube from `LayerExamples.TaskRunsOneSkill` in `tests/Examples/TestLayerExamples.cpp`. Run it from the repository root so that the model path resolves.
 
 ```cpp
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
@@ -306,10 +283,7 @@ auto const raise = mission.skills().add<robotik::MoveJointSkill>(
 robotik::SkillState const state = mission.run(raise, robotik::Seconds(10.0));
 ```
 
-To supply scenario logic, pass it as the third argument:
-`StandaloneMission::open(std::move(description), std::move(spec), &logic)`.
-Declare the logic before the opened mission, so that it outlives the mission.
-The mission calls `setup` and the first `reset` before `open` returns.
+To supply scenario logic, pass it as the third argument: `StandaloneMission::open(std::move(description), std::move(spec), &logic)`. Declare the logic before the opened mission, so that it outlives the mission. The mission calls `setup` and the first `reset` before `open` returns.
 
 The callbacks have different access rights:
 
@@ -320,14 +294,11 @@ The callbacks have different access rights:
 | `simulate` | `RoboticCell&` | Simulate what the world does by itself |
 | `observe`, `measure` | `Mission const&` | Read the truth and publish metrics |
 
-See [`ScenarioLogic`](scenario-logic.md) for the callback signatures.
-Plugin loading belongs to the Package layer: use `StandaloneSimulation::openPlugin` to load a plugin library.
+See [`ScenarioLogic`](scenario-logic.md) for the callback signatures. Plugin loading belongs to the Package layer: use `StandaloneSimulation::openPlugin` to load a plugin library.
 
 ## 🎬 `StandaloneSimulation`
 
-`StandaloneSimulation` runs a scenario without a window and owns its simulation and world.
-With `openPlugin`, it also manages the plugin library and its scenario logic.
-Build the package with `make robotik_hello_world` before running this example.
+`StandaloneSimulation` runs a scenario without a window and owns its simulation and world. With `openPlugin`, it also manages the plugin library and its scenario logic. Build the package with `make robotik_hello_world` before running this example.
 
 ```cpp
 #include "RobotIK/Package/StandaloneSimulation.hpp"

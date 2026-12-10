@@ -121,7 +121,7 @@ public:
 };
 ```
 
-The planner, its observers and the conditions of a tree read the same context (`Mission::getCellContext()`). Why: [Cells and factories](09-cells-and-factories.md).
+The planner, its observers and the conditions of a tree read the same context (`Mission::getCellContext()`). Why: [Cells and factories](10-cells-and-factories.md).
 
 ## 🔒 Resources
 

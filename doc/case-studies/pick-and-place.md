@@ -10,6 +10,8 @@ A 6-axis arm with a wrist camera and a vacuum cup takes a red cube and drops it 
 
 ![The skills of one pick and place, in order.](images/pick-and-place-chain.svg)
 
+The arm moves in two ways ([MoveJ and MoveL](../reference/glossary.md#-robot)). `Approach` from far and `Transit` are joint moves: fast, and the cup follows a curve. When the cup is already above or below its goal (less than 1 cm apart horizontally), `ApproachSkill` uses a straight line instead: the descent onto the cube (`Reach`), the lift after the grasp, and the descent into the box. A curve there could hit the cube or the walls of the box. The parameter `ApproachSkill::Path` (`Joint`, `Linear`, `Auto`) changes this choice; `Auto` is the default.
+
 Files: `demos/PickAndPlace/`
 - `worlds/pick_place_cell.world.yaml`: the arm, its camera, the vacuum cup and four stored tools, the cube (randomized), the box;
 - `scenarios/pick_and_place.scenario.yaml`: nominal run;

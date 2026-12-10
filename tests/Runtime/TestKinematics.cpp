@@ -230,7 +230,10 @@ TEST(RobotRuntime, MoveJointCanCancelAfterAnInvalidNewGoal)
     robotik::MoveJointSkill skill("revolute_joint", robotik::Radians(0.5));
     EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
               robotik::Status::RUNNING);
-    EXPECT_DOUBLE_EQ(robot.robot().getJoints().getTarget(0), 0.5);
+    // A planned move: the reference leaves 0 toward 0.5, smoothly.
+    EXPECT_EQ(robot.robot().getJoints().getMode(0), robotik::JointMode::Track);
+    EXPECT_GT(robot.robot().getJoints().getTarget(0), 0.0);
+    EXPECT_LT(robot.robot().getJoints().getTarget(0), 0.5);
     skill.setGoal(robotik::Length(0.1));
     EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
               robotik::Status::FAILURE);
@@ -241,5 +244,5 @@ TEST(RobotRuntime, MoveJointCanCancelAfterAnInvalidNewGoal)
     skill.setGoal(robotik::Radians(0.25));
     EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
               robotik::Status::RUNNING);
-    EXPECT_DOUBLE_EQ(robot.robot().getJoints().getTarget(0), 0.25);
+    EXPECT_EQ(robot.robot().getJoints().getMode(0), robotik::JointMode::Track);
 }

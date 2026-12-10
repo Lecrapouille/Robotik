@@ -264,7 +264,7 @@ A robot bolted to a table has the same base in both levels. The report gives the
 
 ## 👂 Hearing
 
-A `microphone` gives the robot the words of the sentences said near it ([Perceiving people](../concepts/08-perceiving-people.md#-hear-a-perfect-transcript-first)). A sentence of the story can also carry its meaning: the slots it tells and asks ([What a sentence means](story-file.md#-what-a-sentence-means)). A real robot must find the meaning in the words itself, with a parser or a language model.
+A `microphone` gives the robot the words of the sentences said near it ([Perceiving people](../concepts/09-perceiving-people.md#-hear-a-perfect-transcript-first)). A sentence of the story can also carry its meaning: the slots it tells and asks ([What a sentence means](story-file.md#-what-a-sentence-means)). A real robot must find the meaning in the words itself, with a parser or a language model.
 
 ```yaml
 hearing: { fidelity: meaning }    # text (default) | meaning
@@ -417,6 +417,8 @@ A value is a number, a metric, or a query on the world:
 | `time_of_day` | The hour of the clock, as the seconds since midnight: 36000 at 10:00 ([Time of day](#-time-of-day)) |
 | `controller.success` | 1 if the controller succeeded |
 | `grafcet.firings` | Transitions fired by a GRAFCET controller ([GRAFCET](#-grafcet)) |
+| `motion.<robot>.max_acceleration`, `max_jerk` | Largest measured acceleration and jerk of any joint of the robot since the start, filtered over 20 ms, in the unit of each joint (rad or m per s², s³) ([Joint and linear moves](../concepts/08-joint-and-linear-moves.md)) |
+| `motion.<robot>.max_tracking_error` | Largest distance between the reference of a planned move and the measured joint (rad or m) |
 | `(input x)`, `(input x value)` | The value of an input of the scenario ([Inputs](#-inputs)) |
 | plugin metrics | Any name published by the plugin: `hello.ticks`, `laps`, `cross_track.max`… |
 | `(pose_error e)` | How far `e` moved since the start of the episode (m) |

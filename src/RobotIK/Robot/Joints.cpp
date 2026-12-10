@@ -14,13 +14,17 @@
 
 #define DEFAULT_SLEW_RATE 1.0
 
+//! Time for a tracked joint without an acceleration limit to brake from its
+//! largest speed, when its reference is no longer given: the same rise time
+//! as the cautious limits of the planner (DEFAULT_RISE_TIME, MotionLimits.hpp).
+static constexpr double BRAKE_RISE_TIME = 0.4;
+
 namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-JointId JointSet::append(std::string p_name,
-                         JointType p_type,
-                         Bounds const& p_bounds)
+JointId
+JointSet::append(std::string p_name, JointType p_type, Bounds const& p_bounds)
 {
     if (find(p_name) != NO_JOINT)
     {
@@ -37,6 +41,13 @@ JointId JointSet::append(std::string p_name,
     m_efforts.push_back(0.0);
     m_targets.push_back(0.0);
     m_references.push_back(0.0);
+    m_reference_velocities.push_back(0.0);
+    m_reference_accelerations.push_back(0.0);
+    m_track_ages.push_back(0.0);
+    m_track_periods.push_back(0.0);
+    m_biases.push_back(0.0);
+    // The matrix is rebuilt at each add: joints are added at load only.
+    m_mass_matrix.assign(m_names.size() * m_names.size(), 0.0);
     m_guards.push_back(NO_RESOURCE);
     return static_cast<JointId>(m_names.size() - 1U);
 }
@@ -51,6 +62,8 @@ Revolute JointSet::add(std::string p_name,
                     { p_limits.lower.value(),
                       p_limits.upper.value(),
                       p_limits.velocity.value(),
+                      p_limits.acceleration.value(),
+                      p_limits.jerk.value(),
                       p_limits.effort.value() }) };
 }
 
@@ -62,6 +75,8 @@ Prismatic JointSet::add(std::string p_name, PrismaticLimits const& p_limits)
                     { p_limits.lower.value(),
                       p_limits.upper.value(),
                       p_limits.velocity.value(),
+                      p_limits.acceleration.value(),
+                      p_limits.jerk.value(),
                       p_limits.effort.value() }) };
 }
 
@@ -127,6 +142,10 @@ void JointSet::place(JointId p_id, double p_position)
     m_velocities[p_id] = 0.0;
     m_efforts[p_id] = 0.0;
     m_references[p_id] = p_position;
+    m_reference_velocities[p_id] = 0.0;
+    m_reference_accelerations[p_id] = 0.0;
+    m_track_ages[p_id] = 0.0;
+    m_track_periods[p_id] = 0.0;
     m_targets[p_id] = p_position;
     m_modes[p_id] = JointMode::Position;
 }
@@ -135,12 +154,40 @@ void JointSet::place(JointId p_id, double p_position)
 void JointSet::moveTo(JointId p_id, double p_position)
 {
     checkWrite(p_id);
-    if (m_modes[p_id] != JointMode::Position)
+    if (m_modes[p_id] == JointMode::Track)
+    {
+        // The rate limiter starts from the last reference: no jump.
+    }
+    else if (m_modes[p_id] != JointMode::Position)
     {
         m_references[p_id] = m_positions[p_id];
     }
     m_modes[p_id] = JointMode::Position;
     m_targets[p_id] = p_position;
+}
+
+// -----------------------------------------------------------------------------
+void JointSet::follow(JointId p_id,
+                      double p_position,
+                      double p_velocity,
+                      double p_acceleration)
+{
+    checkWrite(p_id);
+    if (m_modes[p_id] == JointMode::Track && m_track_ages[p_id] > 0.0)
+    {
+        // The time between two references: past it, the joint brakes.
+        m_track_periods[p_id] = m_track_ages[p_id];
+    }
+    else if (m_modes[p_id] != JointMode::Track)
+    {
+        m_track_periods[p_id] = 0.0;
+    }
+    m_track_ages[p_id] = 0.0;
+    m_modes[p_id] = JointMode::Track;
+    m_targets[p_id] = p_position;
+    m_references[p_id] = p_position;
+    m_reference_velocities[p_id] = p_velocity;
+    m_reference_accelerations[p_id] = p_acceleration;
 }
 
 // -----------------------------------------------------------------------------
@@ -203,9 +250,61 @@ bool JointSet::hasReached(JointId p_id,
                           double p_tolerance,
                           double p_speed) const
 {
-    return m_modes[p_id] == JointMode::Position &&
+    return (m_modes[p_id] == JointMode::Position ||
+            m_modes[p_id] == JointMode::Track) &&
            std::abs(m_positions[p_id] - m_targets[p_id]) <= p_tolerance &&
            std::abs(m_velocities[p_id]) <= p_speed;
+}
+
+// -----------------------------------------------------------------------------
+double JointSet::feedforward(JointId p_id) const
+{
+    std::size_t const count = m_names.size();
+    double const* row = m_mass_matrix.data() + p_id * count;
+    double sum = 0.0;
+    for (std::size_t j = 0; j < count; ++j)
+    {
+        if (m_modes[j] == JointMode::Track)
+        {
+            sum += row[j] * m_reference_accelerations[j];
+        }
+    }
+    return sum;
+}
+
+// -----------------------------------------------------------------------------
+void JointSet::brakeIfStale(JointId p_id, double p_dt)
+{
+    m_track_ages[p_id] += p_dt;
+    double const period = m_track_periods[p_id];
+    // A reference is given for the end of the step that follows it: older
+    // than one step (half a control step of rounding), nobody gives it.
+    if (!(period > 0.0) || m_track_ages[p_id] <= period + 0.5 * p_dt)
+    {
+        return;
+    }
+    double const velocity = m_reference_velocities[p_id];
+    if (velocity == 0.0)
+    {
+        m_reference_accelerations[p_id] = 0.0;
+        return;
+    }
+    Bounds const& bounds = m_bounds[p_id];
+    double deceleration = bounds.acceleration;
+    if (!(std::isfinite(deceleration) && deceleration > 0.0))
+    {
+        double const speed =
+            std::isfinite(bounds.velocity) && bounds.velocity > 0.0
+                ? bounds.velocity
+                : DEFAULT_SLEW_RATE;
+        deceleration = speed / BRAKE_RISE_TIME;
+    }
+    double const change = std::min(std::abs(velocity), deceleration * p_dt);
+    double const next = velocity - std::copysign(change, velocity);
+    m_references[p_id] += 0.5 * (velocity + next) * p_dt;
+    m_targets[p_id] = m_references[p_id];
+    m_reference_velocities[p_id] = next;
+    m_reference_accelerations[p_id] = (next - velocity) / p_dt;
 }
 
 // -----------------------------------------------------------------------------
@@ -244,6 +343,16 @@ void JointSet::control(Seconds p_dt)
                          gains.kd * m_velocities[i];
                 break;
             }
+            case JointMode::Track:
+                brakeIfStale(i, dt);
+                // Feedforward: the effort the planned accelerations of all
+                // the tracked joints need (mass matrix), so the PD only
+                // corrects what the model misses.
+                effort =
+                    feedforward(i) +
+                    gains.kp * (m_references[i] - m_positions[i]) +
+                    gains.kd * (m_reference_velocities[i] - m_velocities[i]);
+                break;
             case JointMode::Velocity:
                 m_references[i] = m_positions[i];
                 effort = gains.velocity_kp * (m_targets[i] - m_velocities[i]);
@@ -252,6 +361,12 @@ void JointSet::control(Seconds p_dt)
                 m_references[i] = m_positions[i];
                 effort = m_targets[i];
                 break;
+        }
+        // Gravity and Coriolis compensation, as a drive does; a released
+        // joint is free: no effort at all.
+        if (m_modes[i] != JointMode::Disabled)
+        {
+            effort += m_biases[i];
         }
         m_efforts[i] = std::clamp(effort, -bounds.effort, bounds.effort);
     }
@@ -262,7 +377,8 @@ JointPosture postureOf(JointSet const& p_joints,
                        std::span<double const> p_positions)
 {
     JointPosture posture;
-    std::size_t const count = std::min(p_joints.countJoints(), p_positions.size());
+    std::size_t const count =
+        std::min(p_joints.countJoints(), p_positions.size());
     for (JointId id = 0; id < count; ++id)
     {
         if (p_joints.isPrismatic(id))

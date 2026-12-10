@@ -124,7 +124,7 @@ A conveyor (a belt) or a buffer between two machines holds parts. In the event g
 
 So the rule is: the expensive machine must set the cycle time, never the belt. Give the belts and the buffers enough places so that their circuits stay shorter than the one of the expensive machine. Put a buffer before the expensive machine, so that it never waits for a part. After that, more places do not make the line faster: they only add parts that wait (work in progress), which take room and money.
 
-The `FactoryLine` demo shows it. A loading cell (2 s a part) feeds a welding cell (3 s a part) through a belt of 2 places and 1.5 s. Its [factory file](../concepts/09-cells-and-factories.md) gives the cycle time of the line as `factory.cycle`. In the simulator, open the FactoryLine demo, click `factories/line.factory.yaml` in the Plugin panel, then **Display**: Package details shows the line as a flowshop table, one row per cell and per conveyor. Edit the copy in `build/linux-gcc-debug/lib/robotik/plugins/FactoryLine/factories/line.factory.yaml`: set `parts: 20` and `timeout: 200`, so that the line runs steadily. Then run it:
+The `FactoryLine` demo shows it. A loading cell (2 s a part) feeds a welding cell (3 s a part) through a belt of 2 places and 1.5 s. Its [factory file](../concepts/10-cells-and-factories.md) gives the cycle time of the line as `factory.cycle`. In the simulator, open the FactoryLine demo, click `factories/line.factory.yaml` in the Plugin panel, then **Display**: Package details shows the line as a flowshop table, one row per cell and per conveyor. Edit the copy in `build/linux-gcc-debug/lib/robotik/plugins/FactoryLine/factories/line.factory.yaml`: set `parts: 20` and `timeout: 200`, so that the line runs steadily. Then run it:
 
 ```bash
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/FactoryLine/factories/line.factory.yaml
@@ -234,4 +234,4 @@ The tutorials end here. You can now:
 - test how much perception error the skills accept;
 - measure the cycle time of a cell, find its bottleneck, and check that it cannot block.
 
-The [guides](../guides/README.md) give the steps of other tasks. The [cells and factories](../concepts/09-cells-and-factories.md) concept explains how cells are joined by buffers and how the cycle time of a line is computed.
+The [guides](../guides/README.md) give the steps of other tasks. The [cells and factories](../concepts/10-cells-and-factories.md) concept explains how cells are joined by buffers and how the cycle time of a line is computed.

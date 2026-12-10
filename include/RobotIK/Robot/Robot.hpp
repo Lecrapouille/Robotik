@@ -182,6 +182,17 @@ public:
     [[nodiscard]] LinkRef requireLink(std::string const& p_name) const;
 
     // -------------------------------------------------------------------------
+    //! Lists the joints between the base and a link: those that move it.
+    //! A move of the link drives these joints only, so a gripper keeps the
+    //! command of its own skill.
+    //! @param p_frame Link or frame name.
+    //! @return Joints in ascending @ref JointId; empty for the base.
+    //! @throws std::invalid_argument for an unknown frame.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<JointId>
+    requireChainJoints(std::string const& p_frame) const;
+
+    // -------------------------------------------------------------------------
     //! Finds the joint values that put a link at a pose (inverse
     //! kinematics), starting from the measured joints. The robot does not
     //! move: give the result to @ref JointSet::moveTo.

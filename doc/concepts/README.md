@@ -13,7 +13,8 @@ The pages are numbered in reading order. Each page uses the words of the pages b
 5. [The PDDL planner](05-pddl-planner.md): a goal instead of a behavior tree, how a plan runs, and its limits.
 6. [The teach pendant](06-teach-pendant.md): move a robot by hand, save positions (waypoints) and replay them with a smooth move.
 7. [Waypoints and trajectories](07-waypoints-and-trajectories.md): the two kinds of target (joint values or a pose), how a trajectory is replayed, and how a taught motion goes into a scenario.
-8. [Perceiving people](08-perceiving-people.md): from the camera images to beliefs about people: find them, measure how far they are, follow them, tell who they are, and hear them.
-9. [Cells and factories](09-cells-and-factories.md): the context of a cell without a robot, the devices fixed to a cell, and a factory of cells joined by buffers, with its cycle time (a flowshop).
+8. [Joint and linear moves](08-joint-and-linear-moves.md): the two paths of an arm (MoveJ, MoveL), the time law under speed, acceleration and jerk, why the whole move is planned before the arm moves, and blending.
+9. [Perceiving people](09-perceiving-people.md): from the camera images to beliefs about people: find them, measure how far they are, follow them, tell who they are, and hear them.
+10. [Cells and factories](10-cells-and-factories.md): the context of a cell without a robot, the devices fixed to a cell, and a factory of cells joined by buffers, with its cycle time (a flowshop).
 
 The inside of RobotIK (layers, backends, resources, who owns which state) is explained in its own folder: [Architecture](../architecture/README.md).

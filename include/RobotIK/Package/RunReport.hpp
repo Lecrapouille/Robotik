@@ -121,6 +121,10 @@ struct RunRecord
     //! Physics fidelity, e.g. "abstract" or "abstract, red_cube: rigid":
     //! never compare metrics of runs at different levels.
     std::string physics;
+    //! Joints whose acceleration and jerk were estimated from their speed,
+    //! as @c robot.joint: the world file gave no @c joints: values for them
+    //! (see @ref limitsOf). Their moves are cautious, not real.
+    std::vector<std::string> estimated_limits;
     //! Verdict of each assertion.
     std::vector<Check> checks;
     //! Name and value; nothing when it could not be measured.

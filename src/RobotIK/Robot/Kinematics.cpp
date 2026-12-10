@@ -32,9 +32,12 @@
 #include <Eigen/Core>
 #include <Eigen/SVD>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 #define IK_MAX_ITERATIONS 500
 #define IK_STEP 0.5
@@ -80,8 +83,7 @@ static pinocchio::SE3 tcpInMount(ToolMount const& p_tool)
     if (!tool.existFrame(p_tool.mount) || !tool.existFrame("tcp"))
     {
         throw std::runtime_error("Tool '" + p_tool.urdf.string() +
-                                 "' needs frames " + p_tool.mount +
-                                 " and tcp");
+                                 "' needs frames " + p_tool.mount + " and tcp");
     }
     pinocchio::Data data(tool);
     Eigen::VectorXd const q = pinocchio::neutral(tool);
@@ -288,9 +290,9 @@ Pose Kinematics::getFramePose(std::size_t p_frame) const
 // -----------------------------------------------------------------------------
 std::optional<std::vector<double>>
 Kinematics::solveIK(std::string const& p_frame,
-                          Pose const& p_target,
-                          std::span<double const> p_seed,
-                          IkGoal p_goal) const
+                    Pose const& p_target,
+                    std::span<double const> p_seed,
+                    IkGoal p_goal) const
 {
     if (!hasFrame(p_frame))
     {
@@ -433,6 +435,12 @@ static Eigen::MatrixXd alignedJacobian(pinocchio::Model const& p_model,
 // -----------------------------------------------------------------------------
 std::size_t Kinematics::requireChainDofs(std::string const& p_frame) const
 {
+    return requireChainAxes(p_frame).size();
+}
+
+// -----------------------------------------------------------------------------
+std::vector<int> Kinematics::requireChainAxes(std::string const& p_frame) const
+{
     if (!hasFrame(p_frame))
     {
         throw std::invalid_argument("Unknown Pinocchio frame: " + p_frame);
@@ -441,12 +449,75 @@ std::size_t Kinematics::requireChainDofs(std::string const& p_frame) const
     // prismatic one shifts it. A joint elsewhere gives a zero column.
     Eigen::MatrixXd const jacobian = alignedJacobian(
         m_impl->model, m_impl->q, m_impl->model.getFrameId(p_frame));
-    std::size_t count = 0;
+    std::vector<int> axes;
     for (Eigen::Index column = 0; column < jacobian.cols(); ++column)
     {
-        count += jacobian.col(column).squaredNorm() > 0.0 ? 1U : 0U;
+        if (jacobian.col(column).squaredNorm() > 0.0)
+        {
+            axes.push_back(static_cast<int>(column));
+        }
     }
-    return count;
+    return axes;
+}
+
+// -----------------------------------------------------------------------------
+double Kinematics::requireManipulability(std::string const& p_frame,
+                                         std::span<double const> p_q) const
+{
+    if (!hasFrame(p_frame))
+    {
+        throw std::invalid_argument("Unknown Pinocchio frame: " + p_frame);
+    }
+    if (p_q.size() != countQ())
+    {
+        throw std::invalid_argument(
+            "configuration of size " + std::to_string(p_q.size()) +
+            ", the model has " + std::to_string(countQ()));
+    }
+    Eigen::VectorXd const q = Eigen::Map<Eigen::VectorXd const>(
+        p_q.data(), static_cast<Eigen::Index>(p_q.size()));
+    Eigen::MatrixXd const jacobian =
+        alignedJacobian(m_impl->model, q, m_impl->model.getFrameId(p_frame));
+    // The axes of the chain: the columns of the joints of the robot that
+    // move the link. A floating base (a free or planar root of the model)
+    // always moves it: its columns would hide a singular arm.
+    pinocchio::Model const& model = m_impl->model;
+    std::vector<Eigen::Index> columns;
+    for (pinocchio::JointIndex joint = 1; joint < model.joints.size(); ++joint)
+    {
+        std::string const kind = model.joints[joint].shortname();
+        if (kind.find("FreeFlyer") != std::string::npos ||
+            kind.find("Planar") != std::string::npos)
+        {
+            continue;
+        }
+        for (int k = 0; k < model.joints[joint].nv(); ++k)
+        {
+            Eigen::Index const column = model.joints[joint].idx_v() + k;
+            if (jacobian.col(column).squaredNorm() > 0.0)
+            {
+                columns.push_back(column);
+            }
+        }
+    }
+    auto const axes =
+        std::min<Eigen::Index>(static_cast<Eigen::Index>(columns.size()), 6);
+    if (axes == 0)
+    {
+        return 0.0;
+    }
+    Eigen::MatrixXd arm(6, static_cast<Eigen::Index>(columns.size()));
+    for (std::size_t i = 0; i < columns.size(); ++i)
+    {
+        arm.col(static_cast<Eigen::Index>(i)) = jacobian.col(columns[i]);
+    }
+    Eigen::JacobiSVD<Eigen::MatrixXd> const svd(arm);
+    double product = 1.0;
+    for (Eigen::Index i = 0; i < axes; ++i)
+    {
+        product *= svd.singularValues()(i);
+    }
+    return product;
 }
 
 // -----------------------------------------------------------------------------
@@ -469,9 +540,8 @@ static double producedShare(Eigen::MatrixXd const& p_rows, Eigen::Index p_axis)
 }
 
 // -----------------------------------------------------------------------------
-std::array<bool, 6>
-Kinematics::requireMovableAxes(std::string const& p_frame,
-                                     IkGoal p_goal) const
+std::array<bool, 6> Kinematics::requireMovableAxes(std::string const& p_frame,
+                                                   IkGoal p_goal) const
 {
     if (!hasFrame(p_frame))
     {

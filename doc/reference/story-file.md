@@ -144,7 +144,7 @@ For `walk_to`, `run_to` and `follow_path`, a `timeout` passed fails the event. F
 
 With `text: { one_of: [...] }`, the event draws one sentence each time the action plays, from its own random stream: the same seed gives the same sentence ([Seeds](#-seeds)).
 
-`say` records an **utterance**: who said it, its `id`, the text, whom it was said to, and when. Without an `id`, the id is `<event>_<number of the action>`. While it speaks, the actor plays its `talk` clip and turns to `to`. A view writes the text above the head. `(said woman hello)` is true from the start of the sentence. A robot with a `microphone` hears it when the sentence ends; a robot with a `speaker` adds its own sentences to the same list, so `(said robot hello)` can start an event ([Perceiving people](../concepts/08-perceiving-people.md#-hear-a-perfect-transcript-first)).
+`say` records an **utterance**: who said it, its `id`, the text, whom it was said to, and when. Without an `id`, the id is `<event>_<number of the action>`. While it speaks, the actor plays its `talk` clip and turns to `to`. A view writes the text above the head. `(said woman hello)` is true from the start of the sentence. A robot with a `microphone` hears it when the sentence ends; a robot with a `speaker` adds its own sentences to the same list, so `(said robot hello)` can start an event ([Perceiving people](../concepts/09-perceiving-people.md#-hear-a-perfect-transcript-first)).
 
 ### 🗣 What a sentence means
 

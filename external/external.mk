@@ -50,6 +50,18 @@ implot.SOURCES := implot.cpp implot_items.cpp
 implot.PUBLIC_INCLUDES := .
 implot.DEPENDS := imgui
 
+### Ruckig: time law of a move under velocity, acceleration and jerk
+### limits (community version). Only src/RobotIK/Robot/Motion/Ruckig/
+### includes it. License: MIT
+TARGETS += ruckig
+ruckig.GIT := https://github.com/pantor/ruckig.git
+ruckig.VERSION := v0.19.4
+ruckig.TYPE := static
+# Not the cloud client (Ruckig Pro over the network).
+ruckig.SOURCES := src/ruckig/brake.cpp src/ruckig/position_*.cpp src/ruckig/velocity_*.cpp
+ruckig.PUBLIC_INCLUDES := include
+ruckig.CXXFLAGS := -w
+
 ### Kairos: task planning. License: Apache-2.0
 TARGETS += kairos
 kairos.GIT := https://github.com/PlanSys2/kairos.git

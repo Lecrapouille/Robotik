@@ -56,6 +56,15 @@ using Lengthf =
 using Mass = ::units::mass::kilogram_t;              //!< Mass (kg).
 using Frequency = ::units::frequency::hertz_t; //!< Cycles per second (Hz).
 using LinearAcceleration = ::units::acceleration::meters_per_second_squared_t;
+//! How fast a linear acceleration changes (m/s³): the jerk of a sliding joint.
+using LinearJerk = ::units::unit_t<::units::compound_unit<
+    ::units::length::meters,
+    ::units::inverse<::units::cubed<::units::time::seconds>>>>;
+//! How fast an angular acceleration changes (rad/s³): the jerk of a turning
+//! joint.
+using AngularJerk = ::units::unit_t<::units::compound_unit<
+    ::units::angle::radians,
+    ::units::inverse<::units::cubed<::units::time::seconds>>>>;
 using MomentOfInertia = ::units::unit_t<
     ::units::compound_unit<::units::mass::kilograms,
                            ::units::squared<::units::length::meters>>>;

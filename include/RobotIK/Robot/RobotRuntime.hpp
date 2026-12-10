@@ -32,6 +32,7 @@
 
 #include "RobotIK/Hal/PhysicsWorld.hpp"
 #include "RobotIK/Hal/RobotBackend.hpp"
+#include "RobotIK/Robot/Motion/MotionMeter.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/SceneView.hpp"
 
@@ -461,6 +462,15 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! @return Acceleration, jerk and tracking error of the measured joints,
+    //!   updated after each step, cleared by @ref reset.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] MotionMeter const& getMotionMeter() const
+    {
+        return m_motion_meter;
+    }
+
+    // -------------------------------------------------------------------------
     //! @return The world of entities that draws the robot and its objects.
     // -------------------------------------------------------------------------
     [[nodiscard]] compages::world::World& getWorld() const
@@ -544,6 +554,8 @@ private:
     //! Actuator resources failed because the backend is not healthy, to
     //! restore when it is again.
     std::vector<ResourceId> m_health_failed;
+    //! Acceleration, jerk and tracking error measured after each step.
+    MotionMeter m_motion_meter;
     //! True base, written by the backend (the simulator side reads it).
     BaseState m_true_base;
     //! Base pose restored by @ref reset.

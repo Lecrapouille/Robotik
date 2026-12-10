@@ -58,6 +58,10 @@ void JointHistory::clear()
     velocity.clear();
     acceleration.clear();
     effort.clear();
+    jerk.clear();
+    reference_position.clear();
+    reference_velocity.clear();
+    reference_acceleration.clear();
     head = 0;
     count = 0;
 }
@@ -98,6 +102,11 @@ void JointHistory::record(robotik::Robot const& p_robot,
         velocity.assign(size, std::vector<float>(CAPACITY, 0.0F));
         acceleration.assign(size, std::vector<float>(CAPACITY, 0.0F));
         effort.assign(size, std::vector<float>(CAPACITY, 0.0F));
+        jerk.assign(size, std::vector<float>(CAPACITY, 0.0F));
+        reference_position.assign(size, std::vector<float>(CAPACITY, 0.0F));
+        reference_velocity.assign(size, std::vector<float>(CAPACITY, 0.0F));
+        reference_acceleration.assign(size,
+                                      std::vector<float>(CAPACITY, 0.0F));
     }
     std::size_t const previous = latest();
     float const now = static_cast<float>(p_time.value());
@@ -129,7 +138,74 @@ void JointHistory::record(robotik::Robot const& p_robot,
             accel = (speed - velocity[id][previous]) / (now - time[previous]);
         }
         acceleration[id][slot] = accel;
+        float change = 0.0F;
+        if (previous != CAPACITY && now > time[previous])
+        {
+            change = (accel - acceleration[id][previous]) /
+                     (now - time[previous]);
+        }
+        jerk[id][slot] = change;
+        // The reference of the loop, or the measure when the mode has none.
+        robotik::JointMode const mode = joints.getMode(id);
+        bool const track = mode == robotik::JointMode::Track;
+        reference_position[id][slot] =
+            robotik::isPositionMode(mode)
+                ? static_cast<float>(joints.getTarget(id))
+                : position[id][slot];
+        reference_velocity[id][slot] =
+            track ? static_cast<float>(joints.getReferenceVelocity(id))
+            : mode == robotik::JointMode::Velocity
+                ? static_cast<float>(joints.getTarget(id))
+                : speed;
+        reference_acceleration[id][slot] =
+            track ? static_cast<float>(joints.getReferenceAcceleration(id))
+                  : accel;
     }
+}
+
+// -----------------------------------------------------------------------------
+std::string JointHistory::saveCsv(robotik::JointSet const& p_joints,
+                                  std::filesystem::path const& p_path) const
+{
+    std::ofstream file(p_path);
+    if (!file)
+    {
+        return "cannot write " + p_path.string();
+    }
+    static constexpr char const* COLUMNS[] = {
+        "position",           "velocity",           "acceleration",
+        "jerk",               "effort",             "reference_position",
+        "reference_velocity", "reference_acceleration"
+    };
+    std::vector<std::vector<float>> const* const SERIES[] = {
+        &position,           &velocity,           &acceleration,
+        &jerk,               &effort,             &reference_position,
+        &reference_velocity, &reference_acceleration
+    };
+    std::size_t const size = std::min(p_joints.countJoints(), position.size());
+    file << "time";
+    for (robotik::JointId id = 0; id < size; ++id)
+    {
+        for (char const* column : COLUMNS)
+        {
+            file << ',' << p_joints.getName(id) << '.' << column;
+        }
+    }
+    file << '\n';
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        std::size_t const slot = (head + i) % CAPACITY;
+        file << time[slot];
+        for (robotik::JointId id = 0; id < size; ++id)
+        {
+            for (auto const* series : SERIES)
+            {
+                file << ',' << (*series)[id][slot];
+            }
+        }
+        file << '\n';
+    }
+    return file ? std::string() : "write failed: " + p_path.string();
 }
 
 // -----------------------------------------------------------------------------

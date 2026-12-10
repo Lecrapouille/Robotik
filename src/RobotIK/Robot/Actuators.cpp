@@ -118,7 +118,7 @@ void JointGroup::disable(Robot& /*p_robot*/)
 {
     for (JointId const id : m_joints)
     {
-        if (m_set->getMode(id) != JointMode::Position)
+        if (!isPositionMode(m_set->getMode(id)))
         {
             m_set->hold(id);
         }

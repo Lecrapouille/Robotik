@@ -363,6 +363,18 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
     p_robot.setStartPose(p_spec.pose);
     // Robot frames of the attachments are taken at home.
     p_robot.hold(p_spec.home);
+    // The world reader checked the names and the kinds against the model.
+    JointSet& joints = p_robot.robot().getJoints();
+    for (auto const& [name, rates] : p_spec.joint_rates.angles)
+    {
+        joints.setRateLimits(
+            joints.requireRevolute(name), rates.acceleration, rates.jerk);
+    }
+    for (auto const& [name, rates] : p_spec.joint_rates.lengths)
+    {
+        joints.setRateLimits(
+            joints.requirePrismatic(name), rates.acceleration, rates.jerk);
+    }
 
     // --- Actuators: the robot's, then those of the mounted tool. ------------
     std::vector<ActuatorDesc> specs = p_spec.actuators;

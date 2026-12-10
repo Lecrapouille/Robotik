@@ -15,7 +15,7 @@ Each demo is a plugin in `demos/` (the tutorial plugin HelloWorld is in `doc/tut
 | [HumanoidWalk](humanoid-walk.md) | A walking policy learned elsewhere (ONNX), on a floating base | walk, walk_circle | — | — |
 | [DualArm](dual-arm.md) | Two robots, one plan: steps in parallel, required concurrency | conveyor, conveyor_jam, tray | — | — |
 | [MicroDuck](micro-duck.md) | A small walking robot in a room: a learned policy, real contacts | walk_forward, tour, drive | — | — |
-| [FactoryLine](../concepts/09-cells-and-factories.md) | Two cells joined by a belt: a factory, its cycle time | load, weld (factory `factories/line.factory.yaml`) | — | — |
+| [FactoryLine](../concepts/10-cells-and-factories.md) | Two cells joined by a belt: a factory, its cycle time | load, weld (factory `factories/line.factory.yaml`) | — | — |
 
 All demos open from the simulator **Demos** menu, and run with:
 

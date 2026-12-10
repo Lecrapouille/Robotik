@@ -267,7 +267,7 @@ static void triggerTool(App& p_app, robotik::Robot& p_robot)
             double const mid =
                 0.5 * (limits.lower.value() + limits.upper.value());
             double const commanded =
-                joints.getMode(id) == robotik::JointMode::Position
+                robotik::isPositionMode(joints.getMode(id))
                     ? joints.getTarget(id)
                     : joints.getPosition(id);
             closed = closed && commanded <= mid;

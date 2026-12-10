@@ -7,6 +7,8 @@ A guide gives the steps of one task in a plugin that already exists. The guides 
 Robots and tools:
 
 - [Mount a tool on a robot](mount-a-tool.md): the world file of a robot with a tool, and how to check the heights of its frames.
+- [Measure and check the moves of an arm](measure-arm-moves.md): the acceleration, jerk and tracking error metrics, where to write their limits, and how to find the cause of a peak.
+- [Size the motors of an arm](size-arm-motors.md): the torque against gravity, the inertia, the peak and RMS torque of a cycle, the gearbox ratio, and where the results go in RobotIK.
 - [Share 3D models in an asset pack](share-3d-models.md): a versioned folder of URDF files and meshes that several plugins use, and how to read its errors.
 
 Skills and trees:

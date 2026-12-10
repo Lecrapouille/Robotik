@@ -229,10 +229,11 @@ static void addJoint(JointSet& p_joints,
                                 std::isinf(state.position.max.value());
         (void)p_joints.add(
             p_name,
-            RevoluteLimits{ Radians(state.position.min.value()),
-                            Radians(state.position.max.value()),
-                            AngularVelocity(state.velocity.max.value()),
-                            Torque(state.effort.max.value()) },
+            RevoluteLimits{
+                .lower = Radians(state.position.min.value()),
+                .upper = Radians(state.position.max.value()),
+                .velocity = AngularVelocity(state.velocity.max.value()),
+                .effort = Torque(state.effort.max.value()) },
             continuous);
         return;
     }
@@ -241,10 +242,11 @@ static void addJoint(JointSet& p_joints,
         auto const& state = joint->state;
         (void)p_joints.add(
             p_name,
-            PrismaticLimits{ Length(state.position.min.value()),
-                             Length(state.position.max.value()),
-                             LinearVelocity(state.velocity.max.value()),
-                             Force(state.effort.max.value()) });
+            PrismaticLimits{
+                .lower = Length(state.position.min.value()),
+                .upper = Length(state.position.max.value()),
+                .velocity = LinearVelocity(state.velocity.max.value()),
+                .effort = Force(state.effort.max.value()) });
         return;
     }
     throw std::invalid_argument("Link of joint '" + p_name +
@@ -424,7 +426,9 @@ void RobotRuntime::connect(std::unique_ptr<RobotBackend> p_backend)
                                       joints.m_targets,
                                       joints.m_efforts,
                                       joints.m_positions,
-                                      joints.m_velocities },
+                                      joints.m_velocities,
+                                      joints.m_mass_matrix,
+                                      joints.m_biases },
                      m_true_base,
                      &controlJoints,
                      &joints);
@@ -497,6 +501,7 @@ void RobotRuntime::setStartPose(Pose const& p_pose)
 void RobotRuntime::reset()
 {
     m_time = Seconds{};
+    m_motion_meter.reset();
     m_robot.m_base = BaseState{ m_start, {} };
     m_true_base = m_robot.m_base;
     for (JointId id = 0; id < m_robot.m_joints.countJoints(); ++id)
@@ -598,6 +603,7 @@ void RobotRuntime::sense()
 {
     propagate();
     m_world.update();
+    m_motion_meter.update(m_robot.m_joints, m_time);
 
     for (std::size_t i = 0; i < m_robot.m_sensors.countDevices(); ++i)
     {

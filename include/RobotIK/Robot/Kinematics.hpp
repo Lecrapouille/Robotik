@@ -196,6 +196,33 @@ public:
     requireChainDofs(std::string const& p_frame) const;
 
     // -------------------------------------------------------------------------
+    //! Lists the joint axes between the base and a link: what moves it.
+    //! @param p_frame Link or frame name.
+    //! @return Indices in the velocity vector of the model (@c nv numbers),
+    //!   ascending; empty for the base and the links fixed to it.
+    //! @throws std::invalid_argument for an unknown frame.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<int>
+    requireChainAxes(std::string const& p_frame) const;
+
+    // -------------------------------------------------------------------------
+    //! Tells how far the joints are from a singular posture (manipulability):
+    //! the product of the singular values of the Jacobian of the link, one
+    //! per axis its chain can move (six at most; a floating base of the
+    //! model does not count). Near zero, the link has
+    //! lost a direction (a wrist aligned): a small move of the link then
+    //! needs a very fast joint. A straight line refuses such a posture.
+    //! @param p_frame Link or frame name.
+    //! @param p_q Joint values, @ref countQ numbers.
+    //! @return Zero or more; the unit mixes metres and radians, so compare
+    //!   it with a threshold for one robot.
+    //! @throws std::invalid_argument for an unknown frame or a wrong size.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] double
+    requireManipulability(std::string const& p_frame,
+                          std::span<double const> p_q) const;
+
+    // -------------------------------------------------------------------------
     //! @param p_name Joint name from the URDF.
     //! @return True if the model has this joint (a fixed joint of the URDF
     //!   is not a joint of the model).

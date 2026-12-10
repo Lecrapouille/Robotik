@@ -71,6 +71,31 @@ Never ASCII art (a file tree stays a text block). Draw it with
 A screenshot of the simulator comes from `--screenshot-ui` (command in the
 page).
 
+A drawing made of characters (boxes of `+--+`, arrows of `-->`, a curve
+of `*`) is ASCII art, even inside a `text` block: draw an SVG instead. A
+curve of numbers (a speed profile, a torque over a cycle) is an SVG made
+from the same numbers in `diagrams.py`, not a hand sketch.
+
+## Formulas
+
+Write a formula in LaTeX, never as plain text in a `text` block: GitHub
+draws it. A formula on its own line is a ` ```math ` block; a symbol or a
+short formula inside a sentence is `$...$` (`$\tau_g$`, `$N^2 J_{rotor}$`),
+in a table too. Keep backticks for code names only (`JointSet::getBias`):
+a symbol of a formula is not code. After the formula, say what each
+symbol is and its unit, and give a worked example with the numbers of a
+demo (doc/guides/size-arm-motors.md).
+
+```math
+\tau_{peak} = \tau_g + J \, a + \tau_f
+```
+
+## Line breaks
+
+Write one paragraph per line, as the other pages: never break a sentence
+or a paragraph over several lines (a diff of a long line is still
+readable with `git diff --word-diff`). A list item is one line too.
+
 ## Writing rules (from ASD-STE100, kept for French readers)
 
 - **One word, one meaning; one meaning, one word.** doc/reference/glossary.md is the

@@ -278,6 +278,8 @@ struct EntityDesc
     // -------------------------------------------------------
     //! Joint positions held at reset (robot).
     JointPosture home;
+    //! Acceleration and jerk of joints, from the @c joints: section (robot).
+    JointRateLimits joint_rates;
     //! Sensors carried.
     std::vector<SensorDesc> sensors;
     //! Actuators carried.
