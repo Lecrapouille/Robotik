@@ -139,7 +139,7 @@ achievers(DomainSchema const& p_schema,
                 }
             }
             if (std::ranges::any_of(
-                    choices, [](auto const& p_c) { return p_c.empty(); }))
+                    choices, [](auto const& p_c) noexcept { return p_c.empty(); }))
             {
                 continue;
             }

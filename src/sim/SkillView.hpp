@@ -101,7 +101,7 @@ inline std::string formatHeld(std::vector<HeldResource> const& p_held)
     std::string const& holder = p_held.front().holder;
     bool const same = std::ranges::all_of(
         p_held,
-        [&](HeldResource const& p_item)
+        [&](HeldResource const& p_item) noexcept
         { return !p_item.unavailable && p_item.holder == holder; });
     std::string text;
     if (same)

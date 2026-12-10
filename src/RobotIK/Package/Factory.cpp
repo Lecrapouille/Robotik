@@ -110,7 +110,7 @@ StandaloneSimulation& Factory::requireCell(std::string_view p_id)
 std::size_t Factory::countReady(Flow const& p_flow) const
 {
     return static_cast<std::size_t>(std::ranges::count_if(
-        p_flow.parts, [this](Seconds p_end) { return p_end <= m_time; }));
+        p_flow.parts, [this](Seconds p_end) noexcept { return p_end <= m_time; }));
 }
 
 // -----------------------------------------------------------------------------

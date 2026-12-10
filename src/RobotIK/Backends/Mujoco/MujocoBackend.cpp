@@ -730,7 +730,7 @@ void MujocoBackend::detach(std::string const& p_robot1,
     std::vector<Impl::Graft>& grafts = m_impl->grafts;
     auto const found =
         std::ranges::find_if(grafts,
-                             [&](Impl::Graft const& p_graft)
+                             [&](Impl::Graft const& p_graft) noexcept
                              {
                                  return p_graft.parent == p_robot1 &&
                                         p_graft.parent_mount == p_joint1 &&
@@ -1001,7 +1001,7 @@ void MujocoBackend::join(RobotIo& p_robot, std::string const& p_prefix)
     }
     std::vector<Member>& members = m_impl->members;
     auto found = std::ranges::find_if(members,
-                                      [&](Member const& p_member)
+                                      [&](Member const& p_member) noexcept
                                       { return p_member.robot == &p_robot; });
     if (found == members.end())
     {
@@ -1043,7 +1043,7 @@ void MujocoBackend::bind(Member& p_member)
     {
         bool const grafted =
             std::ranges::any_of(m_impl->grafts,
-                                [&](Impl::Graft const& p_graft)
+                                [&](Impl::Graft const& p_graft) noexcept
                                 { return p_graft.child == candidate.name; });
         bool const host = candidate.name == m_impl->host;
         if (p_member.prefix.empty()

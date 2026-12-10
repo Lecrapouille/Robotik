@@ -27,7 +27,7 @@ namespace robotik
 static bool writes(ConfigNode const& p_node, std::string_view p_key)
 {
     return std::ranges::any_of(p_node.entries(),
-                               [p_key](auto const& p_entry)
+                               [p_key](auto const& p_entry) noexcept
                                { return p_entry.first == p_key; });
 }
 

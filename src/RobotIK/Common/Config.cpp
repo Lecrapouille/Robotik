@@ -352,7 +352,7 @@ Result<Pose> ConfigNode::asPose() const
                 q[i] = quaternion.items()[i].asNumber();
             }
         }
-        if (std::ranges::any_of(q, [](auto const& p_v) { return !p_v; }))
+        if (std::ranges::any_of(q, [](auto const& p_v) noexcept { return !p_v; }))
         {
             return failure("'quaternion' must be [w, x, y, z]");
         }

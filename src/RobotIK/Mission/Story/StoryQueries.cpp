@@ -36,7 +36,7 @@ storyQueries(StorySpec const& p_spec,
     auto event = [story](std::string const& p_id)
     {
         if (std::ranges::none_of(story->events,
-                                 [&](StoryEvent const& p_event)
+                                 [&](StoryEvent const& p_event) noexcept
                                  { return p_event.id == p_id; }))
         {
             throw std::invalid_argument("the story has no event '" + p_id +

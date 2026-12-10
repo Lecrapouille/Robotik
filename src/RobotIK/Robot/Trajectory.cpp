@@ -15,7 +15,7 @@ namespace robotik
 // ----------------------------------------------------------------------------
 std::size_t countWaypoints(Trajectory const& p_trajectory)
 {
-    return std::visit([](auto const& p_path) { return p_path.waypoints.size(); },
+    return std::visit([](auto const& p_path) noexcept { return p_path.waypoints.size(); },
                       p_trajectory);
 }
 

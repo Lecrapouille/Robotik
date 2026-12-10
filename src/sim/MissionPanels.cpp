@@ -192,7 +192,7 @@ static void resourceTable(App& p_app)
             bool const available = resources.isAvailable(id);
             auto const by_hand =
                 std::ranges::find_if(manual,
-                                     [&](ManualFault const& p_fault)
+                                     [&](ManualFault const& p_fault) noexcept
                                      { return p_fault.resource == name; });
             // Keyed by name: an index would clash with the IDs of the header
             // cells (column index + label).

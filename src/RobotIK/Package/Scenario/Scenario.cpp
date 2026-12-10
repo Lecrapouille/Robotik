@@ -610,7 +610,7 @@ static bool isInputName(std::string const& p_name)
     return !p_name.empty() &&
            std::ranges::all_of(
                p_name,
-               [](char p_char)
+               [](char p_char) noexcept
                {
                    return std::isalnum(static_cast<unsigned char>(p_char)) !=
                               0 ||
@@ -800,7 +800,7 @@ chooseInputs(std::vector<ScenarioInput> const& p_inputs,
     for (auto const& [name, text] : p_given)
     {
         if (std::ranges::none_of(p_inputs,
-                                 [&](ScenarioInput const& p_input)
+                                 [&](ScenarioInput const& p_input) noexcept
                                  { return p_input.name == name; }))
         {
             std::string known;
