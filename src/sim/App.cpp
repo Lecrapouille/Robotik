@@ -476,11 +476,32 @@ void App::stepExternal()
     {
         client_left = false;
         // The scenario is the single run of the session.
-        if (robotik::Result<robotik::ConfigNode> const message =
-                robotik::ConfigNode::parse(line);
-            message && message.value().isMap() &&
-            message.value().text("op") == "next")
+        robotik::Result<robotik::ConfigNode> const message =
+            robotik::ConfigNode::parse(line);
+        std::string const op = message && message.value().isMap()
+                                   ? message.value().text("op")
+                                   : std::string();
+        if (op == "runs")
         {
+            external_server->send(
+                "{\"runs\": [" +
+                robotik::describeRun(*simulation, "default", 0U, 1U) + "]}");
+            continue;
+        }
+        if (op == "next")
+        {
+            if (message.value().has("index"))
+            {
+                robotik::Result<std::uint32_t> const index =
+                    message.value().count("index", 0U);
+                external_server->send(
+                    index && index.value() == 0U
+                        ? robotik::announceRun(*simulation, "default", 0U, 1U)
+                        : std::string("{\"error\": \"no run of this index: "
+                                      "there is 1 run\"}"));
+                run_announced = true;
+                continue;
+            }
             external_server->send(
                 run_announced ? std::string("{\"run\": null}")
                               : robotik::announceRun(*simulation, "default", 0U, 1U));

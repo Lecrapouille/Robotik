@@ -10,16 +10,19 @@
 /// one after the other, on one connection
 /// (doc/reference/external-simulator.md).
 ///
-/// The other simulator asks for the next run (@c next): RobotIK answers its
-/// case, its seed and the values of its inputs, so that the other simulator
+/// The other simulator may list the runs first (@c runs), then asks for the
+/// next run, or for the run of an index (@c next): RobotIK answers its case,
+/// its seed and the values of its inputs, so that the other simulator
 /// prepares its world for them, then plays it with @c reset, @c step and
 /// @c conclude (@ref ExternalSession). The next @c next, a @c quit or the end
 /// of the connection records the run.
 ///
 /// @par Contract
-/// - Promises: one answer for each message but @c quit; every run is
-///   recorded once, in order: played, not opened (its error), or not played
-///   because the other simulator left first (an error too).
+/// - Promises: one answer for each message but @c quit; each run opened is
+///   recorded, in the order played: played, or not opened (its error); a
+///   run asked for again by its index is recorded again. At the end, every
+///   run never opened is recorded as not played (an error too), unless the
+///   other simulator asked for a run by its index: it chose its runs then.
 /// - Expects: scenarios with @c physics: { backend: external }; one thread.
 #pragma once
 
@@ -31,6 +34,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -51,6 +55,9 @@ struct ExternalRun
     std::string scenario;
     /// Seed of the run; none: the seed of the scenario.
     std::optional<std::uint64_t> seed;
+    /// Values of inputs the run gives, by name, as text; the others take
+    /// their default.
+    std::map<std::string, std::string, std::less<>> inputs;
     /// Opens the simulation of the run.
     std::function<Result<StandaloneSimulation>()> open;
 };
@@ -80,9 +87,10 @@ public:
     ExternalRuns& operator=(ExternalRuns const&) = delete;
 
     // -------------------------------------------------------------------------
-    /// Plays one message. @c next records the run in progress and opens the
-    /// next one; a @c reset, @c step or @c conclude before the first @c next
-    /// plays the first run.
+    /// Plays one message. @c runs lists the runs without opening any;
+    /// @c next records the run in progress and opens the next one, or the
+    /// one of its @c index; a @c reset, @c step or @c conclude before the
+    /// first @c next plays the first run.
     /// @return The answer line; empty after a @c quit.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string handle(std::string const& p_line);
@@ -108,7 +116,14 @@ public:
 private:
 
     /// Opens the next run that opens; false when none is left.
-    bool open();
+    bool openNext();
+    /// Opens the run of @p p_index, which becomes the last opened.
+    /// @return Its error when it does not open (recorded).
+    Result<void> open(std::size_t p_index);
+    /// The answer to @c next for the run of @p p_index, just opened.
+    std::string announce(std::size_t p_index) const;
+    /// The answer to @c runs.
+    std::string list() const;
     /// Records the run in progress, if any.
     void record();
     /// Keeps a record and tells the host.
@@ -117,8 +132,14 @@ private:
     std::vector<std::string> m_metrics;
     Recorded m_recorded;
     std::vector<RunRecord> m_records;
-    /// Index of the next run to open.
+    /// Index of the next run to open without an index.
     std::size_t m_next = 0U;
+    /// Index of the run in progress.
+    std::size_t m_current = 0U;
+    /// Whether each run was opened once, played or not.
+    std::vector<bool> m_opened_once;
+    /// The other simulator asked for a run by its index.
+    bool m_chosen = false;
     /// The run in progress: its simulation, then the session that plays it
     /// (destroyed first).
     std::optional<StandaloneSimulation> m_opened;
@@ -127,8 +148,17 @@ private:
 };
 
 // ----------------------------------------------------------------------------
-/// The answer to @c next for a run opened on @p p_simulation: its rank, its
-/// case, the id of its scenario, its seed and the value of each input.
+/// A run opened on @p p_simulation, as a JSON object: its rank, its case,
+/// the id of its scenario, its seed and the value of each input.
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::string describeRun(Simulation const& p_simulation,
+                                      std::string const& p_case,
+                                      std::size_t p_index,
+                                      std::size_t p_count);
+
+// ----------------------------------------------------------------------------
+/// The answer to @c next for a run opened on @p p_simulation
+/// (@ref describeRun).
 // ----------------------------------------------------------------------------
 [[nodiscard]] std::string announceRun(Simulation const& p_simulation,
                                       std::string const& p_case,
