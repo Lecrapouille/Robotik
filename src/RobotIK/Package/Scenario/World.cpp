@@ -440,6 +440,56 @@ static bool isModelFile(std::string const& p_model)
 }
 
 // -----------------------------------------------------------------------------
+//! Reads the @c joints: section of a robot: per joint, its largest
+//! acceleration and jerk, in the unit of the joint (rad or m, per s², s³).
+static Result<void> readJointRates(EntityDesc& p_spec,
+                                   std::string const& p_where,
+                                   ConfigNode const& p_joints)
+{
+    if (p_joints.entries().empty())
+    {
+        return success();
+    }
+    auto types = readJointTypes(p_spec.model);
+    if (!types)
+    {
+        return fail(p_where, "joints: " + types.error());
+    }
+    for (auto const& [joint, node] : p_joints.entries())
+    {
+        std::string const where = p_where + ": joints." + joint;
+        ROBOTIK_TRY(node.checkKeys({ "acceleration", "jerk" }, where));
+        auto const found = types.value().find(joint);
+        if (found == types.value().end())
+        {
+            return fail(where, "the model has no such moving joint");
+        }
+        double const none = std::numeric_limits<double>::infinity();
+        double acceleration = none;
+        double jerk = none;
+        ROBOTIK_TRY_ASSIGN(acceleration, node.number("acceleration", none));
+        ROBOTIK_TRY_ASSIGN(jerk, node.number("jerk", none));
+        if (!(acceleration > 0.0) || !(jerk > 0.0))
+        {
+            return fail(where, "acceleration and jerk must be positive");
+        }
+        if (found->second == JointType::Prismatic)
+        {
+            p_spec.joint_rates.lengths[joint] = {
+                LinearAcceleration(acceleration), LinearJerk(jerk)
+            };
+        }
+        else
+        {
+            p_spec.joint_rates.angles[joint] = {
+                AngularAcceleration(acceleration), AngularJerk(jerk)
+            };
+        }
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 //! Reads the fields of one entity; errors name the entity.
 static Result<void> readEntity(EntityDesc& p_spec,
                                std::string const& p_where,
@@ -462,6 +512,7 @@ static Result<void> readEntity(EntityDesc& p_spec,
                                    "friction",
                                    "randomize",
                                    "home",
+                                   "joints",
                                    "sensors",
                                    "actuators",
                                    "touches",
@@ -579,6 +630,7 @@ static Result<void> readEntity(EntityDesc& p_spec,
             }
         }
     }
+    ROBOTIK_TRY(readJointRates(spec, where, p_node.at("joints")));
     for (auto const& [name, node] : p_node.at("sensors").entries())
     {
         SensorDesc sensor_spec;
@@ -694,7 +746,7 @@ static Result<ConfigNode> expandRobot(std::filesystem::path const& p_file,
         return fail(where, "its 'use:' comes back to itself");
     }
     ROBOTIK_TRY(robot.checkKeys(
-        { "use", "model", "home", "sensors", "actuators" }, where));
+        { "use", "model", "home", "joints", "sensors", "actuators" }, where));
     std::string const use = robot.text("use");
     std::string const model = robot.text("model");
     if (use.empty() == model.empty())

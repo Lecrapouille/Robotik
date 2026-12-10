@@ -24,6 +24,8 @@
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Robot/Joints.hpp"
+#include "RobotIK/Robot/Motion/MotionLimits.hpp"
+#include "RobotIK/Robot/Motion/MotionPlayer.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
 #include <string>
@@ -32,11 +34,18 @@
 namespace robotik
 {
 
+//! Fraction of the joint limits a motion skill uses (see
+//! @ref MotionLimits::speed_scale): the whole limits.
+inline constexpr double SKILL_SPEED_SCALE = 1.0;
+
 // ****************************************************************************
 //! Moves the joints of a group (all joints by default) to their home.
 //!
 //! The home of a joint is set by the world file (@c home:) or by
-//! @ref JointSet::getHome.
+//! @ref JointSet::getHome. The move is a joint move (MoveJ) planned at the
+//! first tick under the speed, acceleration and jerk limits of each joint
+//! (@ref planJointMove), then played by a @ref MotionPlayer: all the joints
+//! start and stop together, without a jolt.
 //!
 //! @code
 //! scheduler.add<robotik::HomeSkill>(
@@ -69,12 +78,19 @@ private:
     JointTolerance m_tolerance;
     //! Joints of the group.
     std::vector<JointId> m_joints;
-    //! @ref m_joints is resolved.
+    //! Plays the planned move.
+    MotionPlayer m_player;
+    //! @ref m_joints is resolved and the move planned.
     bool m_bound = false;
 };
 
 // ****************************************************************************
 //! Drives several joints at once; succeeds when all are reached.
+//!
+//! A joint move (MoveJ): planned at the first tick after a new target,
+//! under the limits of each joint, all the joints arriving together. A new
+//! target while the joints move starts from their current speed. A target
+//! outside the position limits fails with the code @c joint_limit.
 //!
 //! @code
 //! using namespace robotik::literals;
@@ -117,6 +133,8 @@ private:
     std::vector<JointId> m_joints;
     //! Target of each joint of @ref m_joints.
     std::vector<double> m_goals;
+    //! Plays the planned move.
+    MotionPlayer m_player;
     //! Cached handles and targets match the requested posture.
     bool m_bound = false;
 };
@@ -178,8 +196,8 @@ private:
 // ****************************************************************************
 //! Moves a frame to a pose in the robot base frame (IK once per goal).
 //!
-//! The motion is in joint space: the frame reaches the pose, but does not
-//! follow a straight line, and nothing on the way is avoided. Use it inside
+//! The motion is a joint move (MoveJ): the frame reaches the pose, but does
+//! not follow a straight line, and nothing on the way is avoided. Use it inside
 //! your own skills to reach a pose computed from the beliefs (above an
 //! object, at a drop point); the inverse kinematics run once per goal, not
 //! at each tick. The skill fails when the pose has no solution.
@@ -223,6 +241,21 @@ public:
         m_tolerance.linear_speed = p_linear;
     }
 
+    // -------------------------------------------------------------------------
+    //! Lets the move end before its goal, without a stop (blending): the
+    //! skill succeeds once the frame is within @p_zone of the goal, the
+    //! joints still moving. The next joint move starts from their speed and
+    //! cuts the corner. Zero (the default) stops exactly at the goal. A
+    //! straight line next is refused (@c moving_start) when the tool goes
+    //! faster than the line allows, which a joint move usually does.
+    //! @param p_zone Distance to the goal, like the zone of an industrial
+    //!   robot (FANUC @c CNT, ABB @c zone, KUKA @c C_DIS).
+    // -------------------------------------------------------------------------
+    void setZone(Length p_zone)
+    {
+        m_zone = p_zone;
+    }
+
     //! Asks for a new IK solution.
     void reset() override;
     //! Solves IK once, then drives the joints; fails if IK does not converge.
@@ -240,7 +273,92 @@ private:
     JointTolerance m_tolerance;
     //! IK solution, indexed by @ref JointId.
     std::vector<double> m_solution;
+    //! Joints of the move: those between the base and the frame.
+    std::vector<JointId> m_ids;
+    //! Distance to the goal where the move may end (0: exact stop).
+    Length m_zone{ 0.0 };
+    //! Plays the planned move.
+    MotionPlayer m_player;
     //! @ref m_solution matches @ref m_target.
+    bool m_planned = false;
+};
+
+// ****************************************************************************
+//! Moves a frame along a straight line to a pose in the robot base frame
+//! (MoveL): for the last centimetres near an object, where a curve could
+//! hit it (approach, grasp, insertion, a stroke).
+//!
+//! The whole line is planned at the first tick, robot at rest, with
+//! @ref planLinearMove: the inverse kinematics at each millimetre, then a
+//! time law under the speed of the tool and of each joint. A line that
+//! cannot be done fails before the arm moves, with the code of the reason:
+//! @c no_ik_solution, @c configuration_change (the arm would jump to another
+//! posture), @c singular (a posture too close to a singular one) or
+//! @c joint_limit. Nothing on the way is avoided.
+//!
+//! @code
+//! robotik::Pose goal = robot.requireFramePose(robot.getTool());
+//! goal.position.z -= 0.05; // 5 cm straight down onto the object
+//! scheduler.add<robotik::MoveLinearSkill>({ .name = "Descend" }, "", goal);
+//! @endcode
+// ****************************************************************************
+class MoveLinearSkill final: public Skill
+{
+public:
+
+    // -------------------------------------------------------------------------
+    //! @param p_frame Link to move; empty for the robot tool frame.
+    //! @param p_target Pose of the frame at the end, in the robot base frame.
+    //! @param p_limits Limits of the move; empty (no joint value) for the
+    //!   limits of the robot (@ref limitsOf) at the first tick.
+    //! @param p_tolerance Arrival thresholds for both kinds of joint.
+    // -------------------------------------------------------------------------
+    explicit MoveLinearSkill(std::string p_frame = {},
+                             Pose const& p_target = {},
+                             MotionLimits p_limits = {},
+                             JointTolerance p_tolerance = {});
+
+    // -------------------------------------------------------------------------
+    //! Sets a new goal, planned at the next tick.
+    //! @param p_target Pose of the frame in the robot base frame.
+    // -------------------------------------------------------------------------
+    void setGoal(Pose const& p_target);
+
+    // -------------------------------------------------------------------------
+    //! Lets the line end before its goal, without a stop (see
+    //! @ref MoveTCPSkill::setZone): a joint move next cuts the corner, a
+    //! straight line next turns into it by an arc (see @ref planLinearMove).
+    //! @param p_zone Distance to the goal; zero for an exact stop.
+    // -------------------------------------------------------------------------
+    void setZone(Length p_zone)
+    {
+        m_zone = p_zone;
+    }
+
+    //! Plans again at the next tick.
+    void reset() override;
+    //! Plans the line once, from where the joints are commanded, then plays
+    //! it; fails with the code of @ref planLinearMove if the line cannot be
+    //! done.
+    Status tick(RobotContext& p_context, Seconds p_dt) override;
+    //! Holds the joints where they are.
+    void cancel(RobotContext& p_context) override;
+
+private:
+
+    //! Link to move; empty for the tool frame.
+    std::string m_frame;
+    //! Goal pose in the robot base frame.
+    Pose m_target;
+    //! Limits of the move (empty: those of the robot).
+    MotionLimits m_limits;
+    //! Largest joint error to call the pose reached.
+    JointTolerance m_tolerance;
+    //! Plays the planned line.
+    MotionPlayer m_player;
+    //! Distance to the goal where the line may end (0: exact stop).
+    Length m_zone{ 0.0 };
+    //! The line to @ref m_target is planned.
     bool m_planned = false;
 };
 

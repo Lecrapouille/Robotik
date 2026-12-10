@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Two straight lines blended by an arc</title>
+<desc id="desc">The tool goes along the first line toward the corner A. It enters the zone of A, a circle of 30 mm, at the point P, still moving. The second line starts there: an arc of a circle tangent to the motion of the tool turns it, then a straight line goes to the goal B. The tool does not stop and does not pass through A.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #eef4ea; stroke: #5f8f4e; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+</style>
+<rect width="900" height="560" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Line, arc, line: the tool does not stop at the corner</text>
+<circle cx="370.0" cy="440.0" r="90.0" class="future"/>
+<path d="M70.0 440.0L370.0 440.0" class="dashed"/>
+<path d="M370.0 440.0L370.0 140.0" class="dashed"/>
+<path d="M70.0 440.0L280.0 440.0" class="line"/>
+<path d="M280.0 440.0 L282.2 440.0 L284.3 439.8 L286.5 439.6 L288.7 439.4 L290.8 439.0 L292.9 438.6 L295.0 438.1 L297.1 437.5 L299.2 436.8 L301.3 436.1 L303.3 435.3 L305.3 434.4 L307.2 433.5 L309.1 432.5 L311.0 431.4 L312.8 430.2 L314.6 429.0 L316.4 427.7 L318.1 426.4 L319.7 424.9 L321.4 423.5 L322.9 421.9 L324.4 420.4 L325.8 418.7 L327.2 417.1 L328.5 415.3 L329.7 413.5 L330.9 411.7 L332.0 409.9 L333.1 407.9 L334.1 406.0 L335.0 404.0 L335.8 402.0 L336.6 400.0 L337.3 397.9 L337.9 395.8 L338.4 393.7 L338.9 391.6 L339.2 389.5 L339.6 387.3" class="line"/>
+<path d="M339.5504034822011 387.3314013058254 L370.0 140.0" class="arrow"/>
+<circle cx="370.0" cy="440.0" r="5" fill="#fff" stroke="#20334b" stroke-width="3"/>
+<text x="382.0" y="462.0" class="small">A (corner)</text>
+<circle cx="370.0" cy="140.0" r="5" fill="#fff" stroke="#20334b" stroke-width="3"/>
+<text x="382.0" y="140.0" class="small">B (goal)</text>
+<circle cx="280.0" cy="440.0" r="5" fill="#fff" stroke="#20334b" stroke-width="3"/>
+<text x="272.0" y="466.0" class="small">P</text>
+<circle cx="70.0" cy="440.0" r="5" fill="#fff" stroke="#20334b" stroke-width="3"/>
+<text x="60.0" y="466.0" class="small">start</text>
+<text x="440.0" y="520.0" class="note">zone of A (30 mm)</text>
+<text x="209.5504034822011" y="383.3314013058254" class="note">end of the arc</text>
+<text x="70" y="80" class="note">first line, then the arc tangent to it, then a line to B</text>
+<text x="70" y="104" class="note">dashed: the two lines with an exact stop at A</text>
+</svg>

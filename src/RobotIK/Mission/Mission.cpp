@@ -1177,6 +1177,18 @@ Metrics Mission::metrics() const
     metrics.set("time", m_cell.time().value());
     metrics.set("time_of_day", m_cell.getTimeOfDay().value());
     metrics.set("controller.success", m_status == Status::SUCCESS ? 1.0 : 0.0);
+    for (RobotRuntime const* runtime : m_cell.runtimes())
+    {
+        if (runtime->robot().getJoints().countJoints() == 0U)
+        {
+            continue;
+        }
+        MotionMeter const& meter = runtime->getMotionMeter();
+        std::string const prefix = "motion." + runtime->robot().getId() + ".";
+        metrics.set(prefix + "max_acceleration", meter.getMaxAcceleration());
+        metrics.set(prefix + "max_jerk", meter.getMaxJerk());
+        metrics.set(prefix + "max_tracking_error", meter.getMaxTrackingError());
+    }
     if (m_executor)
     {
         metrics.set("planner.plans",

@@ -47,6 +47,4 @@ Header: `RobotIK/Autonomy/Skills/SkillScheduler.hpp`.
 | `name(id)`, `description(id)`, `skill(id)` | Introspection |
 | `trace()` | Every run since the last reset (`SkillRun`: state, reason, start, end) |
 
-`MoveJointSkill` takes a target in `Radians` or `Length`. A target whose unit
-does not match the joint fails with `wrong_unit`. Group moves use
-`JointTolerance`, with separate angular and linear errors and settling speeds.
+`MoveJointSkill` takes a target in `Radians` or `Length`. A target whose unit does not match the joint fails with `wrong_unit`. Group moves use `JointTolerance`, with separate angular and linear errors and settling speeds.

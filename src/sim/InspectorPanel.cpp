@@ -639,7 +639,7 @@ static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
                 upper = position + std::numbers::pi;
             }
             bool const commanded =
-                joints.getMode(id) == robotik::JointMode::Position;
+                robotik::isPositionMode(joints.getMode(id));
             ImGui::PushID(static_cast<int>(id));
             ImGui::TableNextRow();
             ImGui::TableNextColumn();

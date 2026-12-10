@@ -2,7 +2,7 @@
 
 [⏫ Reference](README.md)
 
-A factory file (`x.factory.yaml`) runs several cells, each a scenario of its own, joined by buffers. Why and how: [Cells and factories](../concepts/09-cells-and-factories.md). FactoryLine ships `factories/line.factory.yaml`:
+A factory file (`x.factory.yaml`) runs several cells, each a scenario of its own, joined by buffers. Why and how: [Cells and factories](../concepts/10-cells-and-factories.md). FactoryLine ships `factories/line.factory.yaml`:
 
 ```yaml
 factory:
@@ -90,7 +90,7 @@ if (factoryFact(beliefs, robotik::Factory::WAITING) >= 1.0)
 | `factory.started`, `factory.produced` | Parts the sources took, the sinks put out |
 | `factory.wip` | Parts between the sources and the sinks |
 | `factory.throughput` | Parts put out per second since the start |
-| `factory.cycle` | Nominal cycle time of the line ([Cells and factories](../concepts/09-cells-and-factories.md#-the-cycle-time-a-flowshop-in-max-plus-algebra)); missing when the factory is not one line or a cell has no `cycle` |
+| `factory.cycle` | Nominal cycle time of the line ([Cells and factories](../concepts/10-cells-and-factories.md#-the-cycle-time-a-flowshop-in-max-plus-algebra)); missing when the factory is not one line or a cell has no `cycle` |
 | `factory.errors` | Parts taken when none waited, or put out with no room |
 | `<cell>.parts_in`, `<cell>.parts_out` | The counters of a cell |
 | `<buffer>.level`, `<buffer>.ready` | Parts in a buffer, the parts at its end |

@@ -77,7 +77,7 @@ void PlanarBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
     for (robotik::JointId id = 0; id < p_robot.countJoints(); ++id)
     {
         double const target =
-            p_robot.getMode(id) == robotik::JointMode::Position
+            robotik::isPositionMode(p_robot.getMode(id))
                 ? p_robot.getTarget(id)
                 : p_robot.getPosition(id);
         if (p_robot.isPrismatic(id))

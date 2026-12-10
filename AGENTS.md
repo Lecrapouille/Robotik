@@ -13,6 +13,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Write world / scenario / experiment YAML, assertions | `robotik-scenario` | doc/reference/scenario-file.md, world-file.md, ROADMAP-SCENARIOS.md (families of runs) |
 | Make people (actors) move and talk in a scenario | `robotik-scenario` | doc/reference/story-file.md, ROADMAP-HRI.md |
 | Write a skill, a behavior tree, handle faults | `robotik-skill` | doc/concepts/04-skills-and-behavior-trees.md |
+| Arm motion: trajectories, IK, collisions, path planning | — | ROADMAP-MOTION.md |
 | Plan from a PDDL goal (domain, observers, bindings) | `robotik-skill` | doc/concepts/05-pddl-planner.md |
 | Change the simulator interface (panels, layouts, scenario editor) | `robotik-simulator` | doc/tutorials/01-getting-started.md |
 | Edit the documentation | `robotik-docs` | doc/README.md |
@@ -53,6 +54,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
   Robot/    one robot: Robot, RobotRuntime, StandaloneRobot (StandaloneRobot::open; Setup::backend for
             another backend than MuJoCo), JointSet (SoA), LinkRef,
             Devices, Resources, Actuators, TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
+            Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer;
+            only src/RobotIK/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio), SceneView, Assets/ (packs, resolver),
             Components/ (ECS data on entities)
   Cell/     several robots and objects: CellDesc (data: entities, physics
@@ -95,7 +98,7 @@ walking robot pushing a box in a room, ONNX policy), Reception (people
 played by a story in the hall of a reception robot; the robot looks at,
 greets and answers them: reactive tree, people tracker, YOLOX/YuNet/SFace
 on ONNX, speaker and microphone; see ROADMAP-HRI.md), FactoryLine (two
-stations joined by a belt: a factory file, doc/concepts/09-cells-and-factories.md).
+stations joined by a belt: a factory file, doc/concepts/10-cells-and-factories.md).
 
 ## Commands
 

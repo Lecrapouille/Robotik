@@ -229,7 +229,7 @@ positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
     robotik::Robot& robot = shownRobot(p_app);
     robotik::JointSet& joints = robot.getJoints();
     double const position = joints.getPosition(p_id);
-    bool const commanded = joints.getMode(p_id) == robotik::JointMode::Position;
+    bool const commanded = robotik::isPositionMode(joints.getMode(p_id));
     double const target = commanded ? joints.getTarget(p_id) : position;
     double const lower =
         p_info.bounded ? p_info.lower : position - std::numbers::pi;
@@ -257,7 +257,7 @@ positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
         {
             takeArm(p_app);
             double const from =
-                joints.getMode(p_id) == robotik::JointMode::Position
+                robotik::isPositionMode(joints.getMode(p_id))
                     ? joints.getTarget(p_id)
                     : joints.getPosition(p_id);
             jogJoint(p_app.teach.pendant,
@@ -506,6 +506,8 @@ struct Series
     JointHistory const* history;
     std::vector<float> const* values;
     double scale;
+    //! When set, the curve is values minus this (an error).
+    std::vector<float> const* minus;
 };
 
 // -----------------------------------------------------------------------------
@@ -516,9 +518,13 @@ static ImPlotPoint sample(int p_index, void* p_data)
     std::size_t const slot =
         (series->history->head + static_cast<std::size_t>(p_index)) %
         JointHistory::CAPACITY;
+    double value = static_cast<double>((*series->values)[slot]);
+    if (series->minus != nullptr)
+    {
+        value -= static_cast<double>((*series->minus)[slot]);
+    }
     return ImPlotPoint(static_cast<double>(series->history->time[slot]),
-                       static_cast<double>((*series->values)[slot]) *
-                           series->scale);
+                       value * series->scale);
 }
 
 // -----------------------------------------------------------------------------
@@ -571,11 +577,13 @@ void plotsView(App& p_app)
             p_app.ui.plotted.front() = true;
     }
     // One short line: what to plot, which joints, how long.
-    ImGui::SetNextItemWidth(120.0F);
+    ImGui::SetNextItemWidth(130.0F);
     ImGui::Combo("##measurement",
                  &p_app.ui.plot_quantity,
-                 "Position\0Velocity\0Acceleration\0Effort\0All four\0");
-    ImGui::SetItemTooltip("Measurement");
+                 "Position\0Velocity\0Acceleration\0Jerk\0Effort\0"
+                 "Position error\0Velocity error\0All six\0");
+    ImGui::SetItemTooltip("Quantity. An error is the reference of the joint "
+                          "loop minus the measure.");
     std::size_t selected = 0;
     robotik::JointId only = 0;
     for (robotik::JointId id = 0;
@@ -611,6 +619,26 @@ void plotsView(App& p_app)
     ImGui::SetNextItemWidth(90.0F);
     ImGui::SliderFloat(
         "##window", &p_app.ui.plot_window_s, 2.0F, 30.0F, "last %.0f s");
+    ImGui::SameLine();
+    ImGui::Checkbox("Reference", &p_app.ui.plot_reference);
+    ImGui::SetItemTooltip("Faded line: what the joint loop was asked (position, "
+                          "velocity and acceleration plots).");
+    ImGui::SameLine();
+    if (ImGui::Button("Save CSV"))
+    {
+        std::filesystem::path const path =
+            std::filesystem::absolute("joints_" + p_app.ui.robot + ".csv");
+        std::string const error = history.saveCsv(joints, path);
+        p_app.ui.plot_saved = error.empty() ? "saved " + path.string() : error;
+    }
+    ImGui::SetItemTooltip("Write every sample kept (%zu), in SI units, to "
+                          "joints_<robot>.csv in the current folder.",
+                          JointHistory::CAPACITY);
+    if (!p_app.ui.plot_saved.empty())
+    {
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", p_app.ui.plot_saved.c_str());
+    }
     if (selected == 0U)
     {
         emptyState("Choose joints to plot.");
@@ -620,22 +648,48 @@ void plotsView(App& p_app)
     double const now = static_cast<double>(history.time[history.latest()]);
     double const from =
         std::max(0.0, now - static_cast<double>(p_app.ui.plot_window_s));
+    // Rows of the quantity combo; ALL shows the first six.
+    enum Row
+    {
+        POSITION,
+        VELOCITY,
+        ACCELERATION,
+        JERK,
+        EFFORT,
+        POSITION_ERROR,
+        VELOCITY_ERROR,
+        ALL
+    };
     static constexpr char const* TITLES[] = {
-        "Position", "Velocity", "Acceleration", "Effort"
+        "Position", "Velocity",       "Acceleration",  "Jerk",
+        "Effort",   "Position error", "Velocity error"
     };
     std::vector<std::vector<float>> const* const SERIES[] = {
-        &history.position,
-        &history.velocity,
-        &history.acceleration,
-        &history.effort
+        &history.position, &history.velocity, &history.acceleration,
+        &history.jerk,     &history.effort,   nullptr,
+        nullptr
+    };
+    std::vector<std::vector<float>> const* const REFERENCES[] = {
+        &history.reference_position,
+        &history.reference_velocity,
+        &history.reference_acceleration,
+        nullptr,
+        nullptr,
+        &history.reference_position,
+        &history.reference_velocity
+    };
+    // An error plot subtracts the measure from the reference.
+    std::vector<std::vector<float>> const* const MEASURES[] = {
+        nullptr, nullptr, nullptr, nullptr, nullptr,
+        &history.position, &history.velocity
     };
     ImPlotSubplotFlags const flags =
         ImPlotSubplotFlags_LinkAllX | ImPlotSubplotFlags_ShareItems;
     ImVec2 const area = ImGui::GetContentRegionAvail();
     // Two by two when there is room for it, one column otherwise.
-    int const columns = area.x > 1.6F * area.y ? 2 : 1;
-    bool const all = p_app.ui.plot_quantity == 4;
-    int const count = all ? 4 : 1;
+    bool const all = p_app.ui.plot_quantity == ALL;
+    int const columns = area.x > 1.6F * area.y ? 3 : 2;
+    int const count = all ? 6 : 1;
     int const plot_columns = all ? columns : 1;
     if (ImPlot::BeginSubplots(
             "##joints", count / plot_columns, plot_columns, area, flags))
@@ -661,36 +715,66 @@ void plotsView(App& p_app)
                  id < joints.countJoints() && id < p_app.ui.plotted.size();
                  ++id)
             {
-                if (!p_app.ui.plotted[id] || id >= SERIES[row]->size())
+                if (!p_app.ui.plotted[id] || id >= history.position.size())
                 {
                     continue;
                 }
                 JointInfo const info = infoOf(joints, id);
                 // Efforts stay in N or N·m; motions use degrees for angles.
-                Series series{ &history,
-                               &(*SERIES[row])[id],
-                               row == 3 ? 1.0 : info.unit };
-                ImPlot::PlotLineG(joints.getName(id).c_str(),
+                double const scale = row == EFFORT ? 1.0 : info.unit;
+                std::string const& name = joints.getName(id);
+                if (MEASURES[row] != nullptr)
+                {
+                    Series series{ &history,
+                                   &(*REFERENCES[row])[id],
+                                   scale,
+                                   &(*MEASURES[row])[id] };
+                    ImPlot::PlotLineG(name.c_str(),
+                                      &sample,
+                                      &series,
+                                      static_cast<int>(history.count));
+                    continue;
+                }
+                Series series{ &history, &(*SERIES[row])[id], scale, nullptr };
+                ImPlot::PlotLineG(name.c_str(),
                                   &sample,
                                   &series,
                                   static_cast<int>(history.count));
+                if (p_app.ui.plot_reference && REFERENCES[row] != nullptr)
+                {
+                    // Same color as the measure, faded (ImPlot draws no
+                    // dashes), one legend entry.
+                    Series reference{
+                        &history, &(*REFERENCES[row])[id], scale, nullptr
+                    };
+                    ImPlotSpec spec;
+                    spec.LineColor = ImPlot::GetLastItemColor();
+                    spec.LineColor.w = 0.45F;
+                    spec.Flags = static_cast<int>(ImPlotItemFlags_NoLegend);
+                    spec.LineWeight = 2.5F;
+                    ImPlot::PlotLineG((name + "##reference").c_str(),
+                                      &sample,
+                                      &reference,
+                                      static_cast<int>(history.count),
+                                      spec);
+                }
                 if (selected == 1U)
                 {
                     double limits[2] = { 0.0, 0.0 };
                     int count = 0;
-                    if (row == 0 && info.bounded)
+                    if (row == POSITION && info.bounded)
                     {
                         limits[0] = info.lower * info.unit;
                         limits[1] = info.upper * info.unit;
                         count = 2;
                     }
-                    else if (row == 1 && std::isfinite(info.velocity))
+                    else if (row == VELOCITY && std::isfinite(info.velocity))
                     {
                         limits[0] = -info.velocity * info.unit;
                         limits[1] = info.velocity * info.unit;
                         count = 2;
                     }
-                    else if (row == 3 && std::isfinite(info.effort))
+                    else if (row == EFFORT && std::isfinite(info.effort))
                     {
                         limits[0] = -info.effort;
                         limits[1] = info.effort;

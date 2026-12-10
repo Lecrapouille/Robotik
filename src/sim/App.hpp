@@ -95,6 +95,13 @@ struct JointHistory
     std::vector<std::vector<float>> velocity;
     std::vector<std::vector<float>> acceleration;
     std::vector<std::vector<float>> effort;
+    //! Change of the acceleration per second, from two samples.
+    std::vector<std::vector<float>> jerk;
+    //! What the joint loop was asked: the reference of a position or track
+    //! command, the speed of a velocity command, else the measure (no error).
+    std::vector<std::vector<float>> reference_position;
+    std::vector<std::vector<float>> reference_velocity;
+    std::vector<std::vector<float>> reference_acceleration;
     //! Index of the oldest sample once the buffer is full.
     std::size_t head = 0;
     std::size_t count = 0;
@@ -103,6 +110,10 @@ struct JointHistory
     void record(robotik::Robot const& p_robot, robotik::Seconds p_time);
     //! Index of the latest sample, or CAPACITY when empty.
     [[nodiscard]] std::size_t latest() const;
+    //! Writes the samples, oldest first, in SI units, one column per joint
+    //! and quantity. @return An error message, empty on success.
+    [[nodiscard]] std::string saveCsv(robotik::JointSet const& p_joints,
+                                      std::filesystem::path const& p_path) const;
 };
 
 // ****************************************************************************
@@ -460,8 +471,13 @@ struct UiState
     std::vector<bool> plotted;
     //! Joint controls start with position only; other columns stay optional.
     bool joint_details = false;
-    //! One measurement at a time; 4 shows the four plots together.
+    //! One quantity at a time (PlotQuantity in RobotPanel.cpp); the last
+    //! one shows six plots together.
     int plot_quantity = 0;
+    //! Draw the reference of the joint loop as a faded line.
+    bool plot_reference = true;
+    //! Result of the last CSV export, shown next to its button.
+    std::string plot_saved;
     float plot_window_s = 10.0F;
     //! Simulated seconds per real second, smoothed.
     float realtime_factor = 0.0F;

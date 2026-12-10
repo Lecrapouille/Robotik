@@ -56,13 +56,14 @@ TEST(RigidGrasp, PickAndPlaceDropsTheCubeIntoTheBox)
     EXPECT_TRUE(lifted) << "the weld did not carry the cube";
 
     // It fell where the tool let it go: on the floor of the box (5 mm thick),
-    // not put at the centre as the abstract level does.
+    // not put at the centre as the abstract level does. The arm tracks its
+    // plan to a fraction of a millimetre: the offset is small, not zero.
     robotik::Pose const cube = simulation.cell().requirePose("red_cube");
     robotik::Pose const box = simulation.cell().requirePose("box");
     EXPECT_NEAR(cube.position.z, 0.005 + 0.02, 0.003);
     EXPECT_GT(std::hypot(cube.position.x - box.position.x,
                          cube.position.y - box.position.y),
-              0.002);
+              1e-4);
 }
 
 // -----------------------------------------------------------------------------

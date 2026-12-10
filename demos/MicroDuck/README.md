@@ -92,8 +92,7 @@ The panel **Micro Duck** is the same for the scenarios in RobotIK and for the Po
 - **Head**: neck pitch, head pitch, head yaw, and head roll, as offsets from the home posture (±34°). In RobotIK the offsets go into the head command of the policy observation. With Pollen they go to `robot.head`.
 - **Speeds**: the commanded and measured forward speeds over the last ten seconds. The measured speed comes from the ground truth of the trunk; it is shown, never given to a skill.
 
-The activities use speeds inside `max_command` of the policy (0.4 m/s, 0.3 m/s, 1.0 rad/s).
-Below about 0.2 m/s forward, the policy holds a standing posture instead of walking.
+The activities use speeds inside `max_command` of the policy (0.4 m/s, 0.3 m/s, 1.0 rad/s). Below about 0.2 m/s forward, the policy holds a standing posture instead of walking.
 
 ## 📁 The files
 
@@ -108,10 +107,7 @@ src/                DuckPolicy (ONNX), DuckSkills (Stand, Walk), DuckLogic, Plug
                     PollenLink (socket transport), PollenLogic (external scenarios)
 ```
 
-The room is one fixed body of MuJoCo: the duck bumps into its walls and
-furniture for real. The toy box is a prop that the scenario makes rigid
-(`physics.overrides: { toy: rigid }`): a free body of 80 g that the duck
-pushes. The rug is drawn only.
+The room is one fixed body of MuJoCo: the duck bumps into its walls and furniture for real. The toy box is a prop that the scenario makes rigid (`physics.overrides: { toy: rigid }`): a free body of 80 g that the duck pushes. The rug is drawn only.
 
 ## ⚙ How it works
 
@@ -139,8 +135,7 @@ pushes. The rug is drawn only.
 
 ## 🦿 PD actuators
 
-The policy was trained with the BAM motor model (XL330, voltage, friction). This plugin uses the PD gains of the MuJoCo file (`kp` 0.55, `kd` 0, joint
-damping 0.053, torque limit 0.96 N·m), the same fallback as `infer_policy.py --no-bam`. The duck then walks slower than asked: 0.4 m/s gives about 0.14 m/s, 0.25 m/s about 0.09 m/s, and 0.15 m/s only holds the stand. A BAM actuator would be the closer match to training.
+The policy was trained with the BAM motor model (XL330, voltage, friction). This plugin uses the PD gains of the MuJoCo file (`kp` 0.55, `kd` 0, joint damping 0.053, torque limit 0.96 N·m), the same fallback as `infer_policy.py --no-bam`. The duck then walks slower than asked: 0.4 m/s gives about 0.14 m/s, 0.25 m/s about 0.09 m/s, and 0.15 m/s only holds the stand. A BAM actuator would be the closer match to training.
 
 Metrics: `duck.height_min` (m), `duck.distance` (m, path length in the plane, sway included), `duck.displacement` (m, from the start to now).
 

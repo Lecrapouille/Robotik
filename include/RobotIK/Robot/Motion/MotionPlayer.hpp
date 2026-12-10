@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+// ****************************************************************************
+//! @file MotionPlayer.hpp
+//! Replays a planned move on the joints of a robot, one control step at a
+//! time.
+//!
+//! @par Contract
+//! - Promises: each @ref robotik::MotionPlayer::update gives every joint of
+//!   the move its reference position and speed (@ref robotik::JointSet::follow),
+//!   read from the table of the move: no search, no allocation. At the end
+//!   the joints keep the last position, at zero speed.
+//! - Expects: the move was planned for the joints of this robot (same
+//!   number of joints).
+//! - Errors: another skill holding a joint makes @c follow throw
+//!   @c std::logic_error, as for @ref robotik::JointSet::moveTo.
+// ****************************************************************************
+
+#pragma once
+
+#include "RobotIK/Robot/Motion/Motion.hpp"
+
+namespace robotik
+{
+
+class JointSet;
+
+// ****************************************************************************
+//! Plays a @ref Motion on the joints.
+//!
+//! Why a player and not @ref JointSet::moveTo: @c moveTo limits the speed
+//! of the reference, so it lags behind a profile computed in advance. The
+//! player sends the reference and its speed (track mode), so the joints do
+//! the move that was planned.
+//!
+//! The player keeps the last commanded state (@ref getState): the next
+//! move can start from it, speed included, with no jolt.
+//!
+//! @code
+//! robotik::MotionPlayer player;
+//! player.start(motion);
+//! // At each control step:
+//! bool playing = player.update(joints, 0.004_s); // false: the move is over
+//! @endcode
+// ****************************************************************************
+class MotionPlayer
+{
+public:
+
+    // ------------------------------------------------------------------------
+    //! Starts a move from its first row. A move already playing is
+    //! replaced (plan the new one from @ref getState to avoid a jolt).
+    //! @param p_motion The planned move.
+    // ------------------------------------------------------------------------
+    void start(Motion p_motion);
+
+    // ------------------------------------------------------------------------
+    //! Advances the move by one step and commands the joints.
+    //! @param p_joints Joints of the robot the move was planned for.
+    //! @param p_dt Time since the last step.
+    //! @return True while the move is not over; false once the joints have
+    //!   their last reference, and when nothing is playing.
+    // ------------------------------------------------------------------------
+    bool update(JointSet& p_joints, Seconds p_dt);
+
+    // ------------------------------------------------------------------------
+    //! Stops at once: every joint of the move holds where it is now. For an emergency
+    //! stop; a smooth stop is a planned move to zero speed.
+    //! @param p_joints Joints of the robot.
+    // ------------------------------------------------------------------------
+    void stop(JointSet& p_joints);
+
+    // ------------------------------------------------------------------------
+    //! @return True between @ref start and the end of the move.
+    // ------------------------------------------------------------------------
+    [[nodiscard]] bool isPlaying() const
+    {
+        return m_playing;
+    }
+
+    // ------------------------------------------------------------------------
+    //! @return Time since the start of the move.
+    // ------------------------------------------------------------------------
+    [[nodiscard]] Seconds getTime() const
+    {
+        return m_time;
+    }
+
+    // ------------------------------------------------------------------------
+    //! @return The state last sent to the joints: the start of the next
+    //!   move. Empty before the first @ref update.
+    // ------------------------------------------------------------------------
+    [[nodiscard]] MotionState const& getState() const
+    {
+        return m_state;
+    }
+
+    // ------------------------------------------------------------------------
+    //! @return The move being played, or the last one.
+    // ------------------------------------------------------------------------
+    [[nodiscard]] Motion const& getMotion() const
+    {
+        return m_motion;
+    }
+
+private:
+
+    //! The move.
+    Motion m_motion{};
+    //! The state last sent.
+    MotionState m_state{};
+    //! Time since the start.
+    Seconds m_time{ 0.0 };
+    //! True while the move is not over.
+    bool m_playing = false;
+};
+
+} // namespace robotik

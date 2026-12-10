@@ -76,7 +76,9 @@ public:
         m_health[p_robot] = std::move(p_health);
     }
 
+    // -------------------------------------------------------------------------
     //! @return Last reported health, or healthy until a transport reports it.
+    // -------------------------------------------------------------------------
     [[nodiscard]] RobotBackend::Health
     getHealth(std::string_view p_robot) const;
 
@@ -89,7 +91,9 @@ public:
         m_time = p_time;
     }
 
+    // -------------------------------------------------------------------------
     //! @return The last time received.
+    // -------------------------------------------------------------------------
     [[nodiscard]] Seconds getTime() const
     {
         return m_time;
@@ -172,19 +176,37 @@ public:
     [[nodiscard]] std::optional<Length> raycast(Vector3 const& p_origin,
                                                 Vector3 const& p_direction,
                                                 Length p_max) const override;
+
+    // -------------------------------------------------------------------------
     //! @return Nothing: the other simulator measures the wrenches.
+    // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Wrench>
     wrench(std::string const& p_link) const override;
+
+    // -------------------------------------------------------------------------
     //! @return The last pose received for @p p_body.
+    // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Pose>
     bodyPose(std::string const& p_body) const override;
+
+    // -------------------------------------------------------------------------
     //! @return None: the other simulator has the contacts.
+    // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<Contact> contactList() const override;
+
+    // -------------------------------------------------------------------------
     //! @return Zero.
+    // -------------------------------------------------------------------------
     [[nodiscard]] int contacts() const override;
+
+    // -------------------------------------------------------------------------
     //! @return False: the other simulator holds the objects.
+    // -------------------------------------------------------------------------
     bool weld(std::string const& p_name, bool p_on) override;
+
+    // -------------------------------------------------------------------------
     //! @return False: the other simulator moves the objects.
+    // -------------------------------------------------------------------------
     bool placeBody(std::string const& p_body, Pose const& p_pose) override;
 
 private:

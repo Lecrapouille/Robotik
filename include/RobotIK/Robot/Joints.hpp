@@ -45,10 +45,12 @@
 #include "RobotIK/Hal/JointTypes.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <limits>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -79,6 +81,8 @@ struct JointUnits<Radians>
 {
     using State = compages::world::RevoluteState; //!< Compages state component.
     using Velocity = AngularVelocity;             //!< Speed unit.
+    using Acceleration = AngularAcceleration;     //!< Acceleration unit.
+    using Jerk = AngularJerk;                     //!< Jerk unit.
     using Effort = Torque;                        //!< Effort unit.
 };
 
@@ -89,21 +93,31 @@ template <>
 struct JointUnits<Length>
 {
     using State =
-        compages::world::PrismaticState; //!< Compages state component.
-    using Velocity = LinearVelocity;     //!< Speed unit.
-    using Effort = Force;                //!< Effort unit.
+        compages::world::PrismaticState;     //!< Compages state component.
+    using Velocity = LinearVelocity;         //!< Speed unit.
+    using Acceleration = LinearAcceleration; //!< Acceleration unit.
+    using Jerk = LinearJerk;                 //!< Jerk unit.
+    using Effort = Force;                    //!< Effort unit.
 };
 
 //! Speed unit of a joint whose position is @p Position.
 template <class Position>
 using VelocityOf = typename JointUnits<Position>::Velocity;
+//! Acceleration unit of a joint whose position is @p Position.
+template <class Position>
+using AccelerationOf = typename JointUnits<Position>::Acceleration;
+//! Jerk unit of a joint whose position is @p Position.
+template <class Position>
+using JerkOf = typename JointUnits<Position>::Jerk;
 //! Effort unit of a joint whose position is @p Position.
 template <class Position>
 using EffortOf = typename JointUnits<Position>::Effort;
 
 // ****************************************************************************
-//! Joint limits read from the robot model file. An infinite value means there
-//! is no limit.
+//! Joint limits. The position, speed and effort come from the robot model
+//! file (URDF); the acceleration and the jerk, which a URDF does not give,
+//! from the world file (`joints:` of a robot). An infinite value means there
+//! is no limit: a move then uses the cautious values of @ref limitsOf.
 //!
 //! @code
 //! robotik::RevoluteLimits const l = joints.getLimits(elbow);
@@ -121,6 +135,12 @@ struct JointLimits
     Position upper{ std::numeric_limits<double>::infinity() };
     //! Largest speed, in both directions.
     VelocityOf<Position> velocity{ std::numeric_limits<double>::infinity() };
+    //! Largest acceleration, in both directions.
+    AccelerationOf<Position> acceleration{
+        std::numeric_limits<double>::infinity()
+    };
+    //! Largest jerk (how fast the acceleration changes), in both directions.
+    JerkOf<Position> jerk{ std::numeric_limits<double>::infinity() };
     //! Largest torque or force, in both directions.
     EffortOf<Position> effort{ std::numeric_limits<double>::infinity() };
 };
@@ -230,6 +250,42 @@ struct JointPosture
     return p_posture.angles.empty() && p_posture.lengths.empty();
 }
 
+// ****************************************************************************
+//! @brief The largest acceleration and jerk of some joints, by name.
+//!
+//! Why: a URDF file gives the speed of a joint, never its acceleration nor
+//! its jerk. Without them the planner derives cautious values from the
+//! speed (@ref limitsOf). A world file gives the real ones (the data sheet
+//! of the motor) in its @c joints: section; the cell writes them on the
+//! joints with @ref JointSet::setRateLimits.
+//!
+//! Limits: a joint not named, or a value left infinite, keeps the value of
+//! the model, or the estimate.
+//!
+//! @code
+//! robotik::JointRateLimits rates;
+//! rates.angles["joint1"] = { robotik::AngularAcceleration(5.0),
+//!                            robotik::AngularJerk(50.0) };
+//! @endcode
+// ****************************************************************************
+struct JointRateLimits
+{
+    //! Acceleration and jerk of one joint, in its unit.
+    template <class Position>
+    struct Of
+    {
+        AccelerationOf<Position> acceleration{
+            std::numeric_limits<double>::infinity()
+        };
+        JerkOf<Position> jerk{ std::numeric_limits<double>::infinity() };
+    };
+
+    //! Joints that turn: name to their limits.
+    std::unordered_map<std::string, Of<Radians>> angles{};
+    //! Joints that slide: name to their limits.
+    std::unordered_map<std::string, Of<Length>> lengths{};
+};
+
 // ----------------------------------------------------------------------------
 //! Read the joint names and kinds from a robot model file without building the
 //! robot. File readers use this to distinguish angle values from length values
@@ -304,8 +360,8 @@ public:
     //! @param p_joint Joint that turns or slides.
     //! @param p_tolerance Largest accepted error.
     //! @param p_speed Largest accepted speed (absolute value).
-    //! @return True in position mode once |position - target| <= @p_tolerance
-    //!   and |velocity| <= @p_speed; false in the other modes.
+    //! @return True in position or track mode once |position - target| <=
+    //!   @p_tolerance and |velocity| <= @p_speed; false in the other modes.
     // -------------------------------------------------------------------------
     template <class Position>
     [[nodiscard]] bool hasReached(JointHandle<Position> p_joint,
@@ -339,6 +395,35 @@ public:
     {
         push(p_joint.id, p_effort.value());
     }
+
+    // -------------------------------------------------------------------------
+    //! Follows a reference given at each step (track mode), for a move
+    //! computed in advance (@ref MotionPlayer). The reference is used as
+    //! given, with no rate limit: a profile computed under the limits is
+    //! the profile the motor gets. Its speed and its acceleration enter
+    //! the loop, so the error does not grow with the speed:
+    //! effort = M qdd_ref + kp (position - measured) + kd (velocity -
+    //! measured speed) + bias, where M is the mass matrix the backend
+    //! measured (@ref getInertia) and bias the gravity compensation.
+    //! Call it at each step; the reference is for the end of the step.
+    //! When no call comes for longer than the time between the last two
+    //! calls (a move that ended in its zone, a skill that stopped), the
+    //! joint brakes its reference to zero speed under its acceleration
+    //! limit (or its speed reached in 0.4 s): it never keeps a speed that
+    //! nobody gives.
+    //! @param p_id Joint.
+    //! @param p_position Reference position (rad or m).
+    //! @param p_velocity Reference speed (rad/s or m/s).
+    //! @param p_acceleration Reference acceleration (rad/s² or m/s²): the
+    //!   feedforward of the loop, and the start of the next move (see
+    //!   @ref commandedState).
+    //! @throws std::logic_error when another skill holds the actuator of
+    //!   the joint (see @ref ResourceManager::checkWrite).
+    // -------------------------------------------------------------------------
+    void follow(JointId p_id,
+                double p_position,
+                double p_velocity,
+                double p_acceleration = 0.0);
 
     // -------------------------------------------------------------------------
     //! @ref moveTo for code that walks joints of both kinds.
@@ -552,7 +637,40 @@ public:
         return { Position(bounds.lower),
                  Position(bounds.upper),
                  VelocityOf<Position>(bounds.velocity),
+                 AccelerationOf<Position>(bounds.acceleration),
+                 JerkOf<Position>(bounds.jerk),
                  EffortOf<Position>(bounds.effort) };
+    }
+
+    // -------------------------------------------------------------------------
+    //! Gives the largest acceleration and jerk of a joint, which the robot
+    //! model does not give (the world file, a data sheet). The planner reads
+    //! them through @ref limitsOf. An infinite value keeps the current one.
+    //! @throws std::invalid_argument for a value that is not positive.
+    // -------------------------------------------------------------------------
+    template <class Position>
+    void setRateLimits(JointHandle<Position> p_joint,
+                       AccelerationOf<Position> p_acceleration,
+                       JerkOf<Position> p_jerk)
+    {
+        double const acceleration = p_acceleration.value();
+        double const jerk = p_jerk.value();
+        if (!(acceleration > 0.0) || !(jerk > 0.0))
+        {
+            throw std::invalid_argument("setRateLimits: the acceleration and "
+                                        "the jerk of '" +
+                                        m_names[p_joint.id] +
+                                        "' must be positive");
+        }
+        Bounds& bounds = m_bounds[p_joint.id];
+        if (std::isfinite(acceleration))
+        {
+            bounds.acceleration = acceleration;
+        }
+        if (std::isfinite(jerk))
+        {
+            bounds.jerk = jerk;
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -649,11 +767,54 @@ public:
 
     // -------------------------------------------------------------------------
     //! @return The last command of joint @p_id, in the unit of its
-    //!   @ref getMode (a position, a speed or an effort).
+    //!   @ref getMode (a position, a speed or an effort; the reference
+    //!   position in track mode).
     // -------------------------------------------------------------------------
     [[nodiscard]] double getTarget(JointId p_id) const
     {
         return m_targets[p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The reference speed of joint @p_id in track mode; zero in
+    //!   the other modes.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] double getReferenceVelocity(JointId p_id) const
+    {
+        return m_modes[p_id] == JointMode::Track ? m_reference_velocities[p_id]
+                                                 : 0.0;
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The apparent inertia of joint @p_id (kg·m² or kg): the
+    //!   diagonal term of the mass matrix the backend measured. The track
+    //!   mode adds mass matrix × reference accelerations to its effort.
+    //!   Zero when the backend does not know it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] double getInertia(JointId p_id) const
+    {
+        return m_mass_matrix[p_id * m_names.size() + p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The effort the backend measured to hold joint @p_id against
+    //!   gravity, Coriolis and centrifugal effects (N·m or N); every joint
+    //!   loop adds it. Zero when the backend does not compensate.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] double getBias(JointId p_id) const
+    {
+        return m_biases[p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The reference acceleration of joint @p_id in track mode;
+    //!   zero in the other modes.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] double getReferenceAcceleration(JointId p_id) const
+    {
+        return m_modes[p_id] == JointMode::Track
+                   ? m_reference_accelerations[p_id]
+                   : 0.0;
     }
 
     // -------------------------------------------------------------------------
@@ -681,10 +842,12 @@ private:
     // -------------------------------------------------------------------------
     struct Bounds
     {
-        double lower;    //!< Lowest position.
-        double upper;    //!< Highest position.
-        double velocity; //!< Largest speed.
-        double effort;   //!< Largest effort.
+        double lower;        //!< Lowest position.
+        double upper;        //!< Highest position.
+        double velocity;     //!< Largest speed.
+        double acceleration; //!< Largest acceleration.
+        double jerk;         //!< Largest jerk.
+        double effort;       //!< Largest effort.
     };
 
     // -------------------------------------------------------------------------
@@ -752,6 +915,16 @@ private:
 
 private:
 
+    //! Effort that the planned accelerations of the tracked joints need on
+    //! joint @p_id: its row of the mass matrix times those accelerations.
+    [[nodiscard]] double feedforward(JointId p_id) const;
+
+    //! A tracked joint whose reference is older than the time between its
+    //! last two references (a move that ended in its zone, a cancelled
+    //! player) brakes its reference to zero speed under its acceleration
+    //! limit, instead of keeping a speed nobody gives any more.
+    void brakeIfStale(JointId p_id, double p_dt);
+
     // Cold data:
 
     //! Joint names.
@@ -779,6 +952,21 @@ private:
     std::vector<double> m_targets;
     //! Rate-limited position references moving toward the targets.
     std::vector<double> m_references;
+    //! Reference speeds of the track mode.
+    std::vector<double> m_reference_velocities;
+    //! Reference accelerations of the track mode (feedforward).
+    std::vector<double> m_reference_accelerations;
+    //! Time since the last @ref follow of each joint (s).
+    std::vector<double> m_track_ages;
+    //! Time between the last two @ref follow of each joint (s); zero until
+    //! the second one.
+    std::vector<double> m_track_periods;
+    //! Mass matrix (joints x joints, row-major), written by the backend;
+    //! zero when unknown: no feedforward.
+    std::vector<double> m_mass_matrix;
+    //! Gravity and Coriolis efforts, written by the backend; zero when it
+    //! does not compensate.
+    std::vector<double> m_biases;
     //! Resource guarding each joint, or NO_RESOURCE.
     std::vector<ResourceId> m_guards;
     //! Manager of the guards, or null when no actuator guards a joint.

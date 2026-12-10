@@ -61,8 +61,9 @@ struct MujocoOptions
     double floor_friction = 1.0;
     //! Physics step; the joint loops run at this rate.
     Seconds timestep{ 0.001 };
-    //! Adds gravity and Coriolis (@c qfrc_bias) to the actuated joints, as
-    //! an industrial drive does. A legged robot runs by a learned policy
+    //! Gives the joint loops the gravity and Coriolis effort (@c qfrc_bias,
+    //! @ref RobotIo::measureBias) of the actuated joints: they add it to
+    //! their effort, within its limit, as an industrial drive does. A legged robot runs by a learned policy
     //! turns it off: the policy was trained without it.
     bool gravity_compensation = true;
     //! Extra resistance to acceleration from each motor rotor, in kg.m².
@@ -170,12 +171,13 @@ struct FreeBox
 //! and DOF index. Free and ball joints do not use the same positions and speed
 //! layout.
 //! @li @c qfrc_applied stores external forces and torques added at each step.
-//! It includes motor efforts from @ref JointSet::control. It also includes
-//! gravity compensation from @c qfrc_bias for driven joints, unless @ref
+//! It holds the motor efforts from @ref JointSet::control, which include
+//! the gravity compensation (@c qfrc_bias given to the loops), unless @ref
 //! MujocoOptions::gravity_compensation is disabled.
 //! @li @c ctrl stores commands for joints connected to MuJoCo actuators by
-//! the robot model. These joints use @c mjData.ctrl instead of
-//! @c qfrc_applied.
+//! the robot model. These joints get the effort of their loop without the
+//! compensation, divided by the gear of the actuator; the compensation
+//! stays in @c qfrc_applied, outside the control range of the actuator.
 //! @li @c mj_forward recalculates geometry and forces from @b qpos and
 //! @b qvel without advancing time. @ref reset uses it.
 //! @li @c cfrc_int stores the force and torque between a body and its parent.
@@ -192,9 +194,14 @@ struct FreeBox
 // ****************************************************************************
 class MujocoBackend final: public RobotBackend, public PhysicsWorld
 {
+    //! One robot bound to the physics, with its MuJoCo indices.
+    struct Member;
+
 public:
 
+    // -------------------------------------------------------------------------
     //! @param p_options Placement, floor, friction, timestep, inertia.
+    // -------------------------------------------------------------------------
     explicit MujocoBackend(MujocoOptions p_options = {});
     ~MujocoBackend() override;
 
@@ -268,7 +275,10 @@ public:
     //! @param p_dt Duration to integrate.
     // -------------------------------------------------------------------------
     void step(RobotIo& p_robot, Seconds p_dt) override;
+
+    // -------------------------------------------------------------------------
     //! @return The time of the MuJoCo data (sum of the physics timesteps).
+    // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Seconds> time() const override;
 
     // -------------------------------------------------------------------------
@@ -339,10 +349,14 @@ public:
                 std::string const& p_robot2,
                 std::string const& p_joint2);
 
+    // -------------------------------------------------------------------------
     //! Turns a weld of @ref addWeld on or off (see @ref PhysicsWorld::weld).
+    // -------------------------------------------------------------------------
     bool weld(std::string const& p_name, bool p_on) override;
 
+    // -------------------------------------------------------------------------
     //! Moves a free body at rest (see @ref PhysicsWorld::placeBody).
+    // -------------------------------------------------------------------------
     bool placeBody(std::string const& p_body, Pose const& p_pose) override;
 
     // -------------------------------------------------------------------------
@@ -353,8 +367,10 @@ public:
                                                 Vector3 const& p_direction,
                                                 Length p_max) const override;
 
+    // -------------------------------------------------------------------------
     //! Same as @ref raycast, ignoring the robot of chain prefix @p_prefix
     //! (the robot carrying the sensor) instead of the first one.
+    // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Length>
     raycast(Vector3 const& p_origin,
             Vector3 const& p_direction,
@@ -378,23 +394,18 @@ public:
     [[nodiscard]] std::optional<Pose>
     bodyPose(std::string const& p_body) const override;
 
+    // -------------------------------------------------------------------------
     //! @return @c mjData.contact with the names of the bodies of both geoms.
+    // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<Contact> contactList() const override;
 
+    // -------------------------------------------------------------------------
     //! @return Active contacts after the last step (@c mjData.ncon), robot
     //!   against the floor excluded.
+    // -------------------------------------------------------------------------
     [[nodiscard]] int contacts() const override;
 
 private:
-
-    //! MuJoCo settings, model, state and name tables, kept private to this
-    //! implementation.
-    struct Impl;
-    //! Heap-allocated implementation.
-    std::unique_ptr<Impl> m_impl;
-
-    //! One robot bound to the physics, with its MuJoCo indices.
-    struct Member;
 
     //! Drops the compiled model: the spec changed.
     void invalidate();
@@ -403,6 +414,13 @@ private:
     //! Maps the joints of a member to MuJoCo indices.
     void bind(Member& p_member);
 
+private:
+
+    //! MuJoCo settings, model, state and name tables, kept private to this
+    //! implementation.
+    struct Impl;
+    //! Heap-allocated implementation.
+    std::unique_ptr<Impl> m_impl;
     //! Options given at construction.
     MujocoOptions m_options;
 };

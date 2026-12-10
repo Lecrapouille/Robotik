@@ -113,9 +113,7 @@ cargo build --locked --manifest-path external/microduck/Cargo.toml \
 sh external/microduck/scripts/seed-policies.sh "$DUCK_ENV/state/policies"
 ```
 
-The services stay in `external/microduck/target/debug/`.
-The policies are the trained networks that make the duck stand and walk.
-The seed script fetches the official set from Hugging Face.
+The services stay in `external/microduck/target/debug/`. The policies are the trained networks that make the duck stand and walk. The seed script fetches the official set from Hugging Face.
 
 ## ▶ 4. Create a launcher
 
@@ -139,8 +137,7 @@ SH
 chmod +x "$DUCK_ENV/duck-sim"
 ```
 
-The launcher and the service files live under `.cache/`, which Git ignores.
-The project path must be short enough for Unix sockets: their paths must fit within about 108 bytes. If necessary, set `DUCK_SIM_STATE` to a shorter private directory before starting the simulator.
+The launcher and the service files live under `.cache/`, which Git ignores. The project path must be short enough for Unix sockets: their paths must fit within about 108 bytes. If necessary, set `DUCK_SIM_STATE` to a shorter private directory before starting the simulator.
 
 ## ✅ 5. Start and check the duck
 
@@ -150,16 +147,14 @@ The project path must be short enough for Unix sockets: their paths must fit wit
 .cache/microduck-env/duck-sim realtime
 ```
 
-A MuJoCo window opens. The duck starts seated, then stands through the official policies.
-The verified run reported:
+A MuJoCo window opens. The duck starts seated, then stands through the official policies. The verified run reported:
 
 ```text
 robot     healthy
   loop      50.0 of 50.0 Hz · 988 ticks · 0 missed · last 13 ms ago
 ```
 
-The trunk height was 0.116 m, and the simulation ran at 1.00 times real time.
-The tick count and the height vary between runs.
+The trunk height was 0.116 m, and the simulation ran at 1.00 times real time. The tick count and the height vary between runs.
 
 Read the complete health report with:
 
@@ -167,8 +162,7 @@ Read the complete health report with:
 .cache/microduck-env/duck-sim ctl health
 ```
 
-The `units` section can say `stopped`: this mode runs plain processes rather than systemd services.
-Check `robot healthy` and the loop frequency to judge the running controller.
+The `units` section can say `stopped`: this mode runs plain processes rather than systemd services. Check `robot healthy` and the loop frequency to judge the running controller.
 
 Stop the simulator with:
 
@@ -192,23 +186,14 @@ If Git rewrites GitHub HTTPS addresses to SSH and cloning fails, use HTTPS for t
 export GIT_CONFIG_GLOBAL=/dev/null
 ```
 
-This bypasses the global Git configuration. Keep `CARGO_NET_GIT_FETCH_WITH_CLI=true` so Cargo uses the same setting.
-If later starts need to fetch dependencies, export both settings before running the launcher.
+This bypasses the global Git configuration. Keep `CARGO_NET_GIT_FETCH_WITH_CLI=true` so Cargo uses the same setting. If later starts need to fetch dependencies, export both settings before running the launcher.
 
-If the body does not start, read `.cache/microduck-env/state/body.log`.
-The controller log is `.cache/microduck-env/state/duck-a.log`.
-If the world cannot keep real time, stop it and try `DUCK_SIM_VIEWER=0`.
+If the body does not start, read `.cache/microduck-env/state/body.log`. The controller log is `.cache/microduck-env/state/duck-a.log`. If the world cannot keep real time, stop it and try `DUCK_SIM_VIEWER=0`.
 
-An execution sandbox may refuse TCP or Unix sockets with `Operation not permitted`.
-Run the launcher from a local terminal with access to the graphical session and local sockets.
+An execution sandbox may refuse TCP or Unix sockets with `Operation not permitted`. Run the launcher from a local terminal with access to the graphical session and local sockets.
 
 ## 🔗 Control it from RobotIK
 
-The body listens on TCP port 7801 by default.
-The controller accepts JSON-RPC requests on `.cache/microduck-env/state/duck-a.sock`.
-The launcher directs `robotctl` to that socket through its `ctl` command.
-Camera streaming and remote account access are outside this installation.
+The body listens on TCP port 7801 by default. The controller accepts JSON-RPC requests on `.cache/microduck-env/state/duck-a.sock`. The launcher directs `robotctl` to that socket through its `ctl` command. Camera streaming and remote account access are outside this installation.
 
-The MicroDuck plugin provides `pollen_drive` for panel control and `pollen_walk_forward` for a finite run with assertions.
-Follow [Control the official Pollen simulator](../../demos/MicroDuck/README.md#-control-the-official-pollen-simulator) to build and run them.
-The adapter sends commands through `robotd` and feeds the body measurements to RobotIK's `external` backend.
+The MicroDuck plugin provides `pollen_drive` for panel control and `pollen_walk_forward` for a finite run with assertions. Follow [Control the official Pollen simulator](../../demos/MicroDuck/README.md#-control-the-official-pollen-simulator) to build and run them. The adapter sends commands through `robotd` and feeds the body measurements to RobotIK's `external` backend.

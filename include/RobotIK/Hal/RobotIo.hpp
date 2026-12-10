@@ -95,6 +95,14 @@ public:
         std::span<double const> efforts;    //!< Efforts of the last control.
         std::span<double> positions;        //!< Measured positions.
         std::span<double> velocities;       //!< Measured speeds.
+        //! Mass matrix of the joints at this posture, row-major, joints x
+        //! joints, SI units of each pair (kg·m², kg·m, kg): the feedforward
+        //! of the track mode. Left at zero when the backend does not know it.
+        std::span<double> mass_matrix;
+        //! Effort that holds each joint against gravity, Coriolis and
+        //! centrifugal effects (N·m or N); the joint loops add it. Zero
+        //! when the backend does not compensate.
+        std::span<double> biases;
     };
 
     //! The joint loops of the robot: efforts from the targets and the last
@@ -156,6 +164,35 @@ public:
     {
         m_joints.positions[p_joint.id] = p_position.value();
         m_joints.velocities[p_joint.id] = p_velocity.value();
+    }
+
+    // -------------------------------------------------------------------------
+    //! Writes one term of the mass matrix at this posture (rotors included):
+    //! the effort on joint @p_row per unit of acceleration of joint @p_col.
+    //! The track mode multiplies the matrix by the reference accelerations.
+    //! A plain number: its unit depends on the two joints (kg·m², kg·m, kg).
+    //! Write both (row, col) and (col, row).
+    // -------------------------------------------------------------------------
+    void measureMass(JointId p_row, JointId p_col, double p_value)
+    {
+        m_joints.mass_matrix[p_row * m_joints.names.size() + p_col] = p_value;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Writes the torque that holds a revolute joint against gravity,
+    //! Coriolis and centrifugal effects; the joint loops add it.
+    // -------------------------------------------------------------------------
+    void measureBias(Revolute p_joint, Torque p_torque)
+    {
+        m_joints.biases[p_joint.id] = p_torque.value();
+    }
+
+    // -------------------------------------------------------------------------
+    //! Writes the force that holds a prismatic joint against gravity.
+    // -------------------------------------------------------------------------
+    void measureBias(Prismatic p_joint, Force p_force)
+    {
+        m_joints.biases[p_joint.id] = p_force.value();
     }
 
     // -------------------------------------------------------------------------

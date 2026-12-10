@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">The torque of gravity on a joint</title>
+<desc id="desc">An arm stretched horizontally from the axis of joint2. Each body has its weight at its centre of mass: the upper arm at the distance d1, the forearm at d2, the payload at L. The torque on the joint is the sum of each weight times its horizontal distance to the axis.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #eef4ea; stroke: #5f8f4e; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+</style>
+<rect width="900" height="400" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Gravity torque: weight times horizontal distance</text>
+<path d="M120 170H760" class="line"/>
+<rect x="120" y="156" width="330" height="28" class="lib"/>
+<rect x="450" y="159" width="300" height="22" class="lib"/>
+<circle cx="120" cy="170" r="18" fill="#fff" stroke="#20334b" stroke-width="3"/>
+<text x="120" y="140" class="small" text-anchor="middle">joint2 axis</text>
+<circle cx="280" cy="170" r="6" fill="#20334b" stroke="#20334b" stroke-width="3"/>
+<path d="M280 180 L280 250" class="arrow"/>
+<text x="288" y="240" class="small">m1 g</text>
+<circle cx="600" cy="170" r="6" fill="#20334b" stroke="#20334b" stroke-width="3"/>
+<path d="M600 180 L600 250" class="arrow"/>
+<text x="608" y="240" class="small">m2 g</text>
+<circle cx="770" cy="170" r="6" fill="#20334b" stroke="#20334b" stroke-width="3"/>
+<path d="M770 180 L770 250" class="arrow"/>
+<text x="778" y="240" class="small">mp g</text>
+<rect x="750" y="145" width="40" height="50" class="yours"/>
+<text x="770" y="135" class="small" text-anchor="middle">payload</text>
+<path d="M120 290H280" class="dashed"/>
+<path d="M280 282V298" class="line"/>
+<text x="200.0" y="284" class="small" text-anchor="middle">d1</text>
+<path d="M120 320H600" class="dashed"/>
+<path d="M600 312V328" class="line"/>
+<text x="360.0" y="314" class="small" text-anchor="middle">d2</text>
+<path d="M120 350H770" class="dashed"/>
+<path d="M770 342V358" class="line"/>
+<text x="445.0" y="344" class="small" text-anchor="middle">L</text>
+<path d="M120 255V360" class="line"/>
+</svg>

@@ -44,6 +44,9 @@ struct MujocoBackend::Member
     };
     //! Indexed by @ref JointId.
     std::vector<Binding> bindings;
+    //! JointId of each MuJoCo DOF, or NO_JOINT (other robots, objects):
+    //! reads the sparse mass matrix without a search.
+    std::vector<JointId> joint_of_dof;
     //! Root body of the robot chain (child of the world body), or -1.
     int root = -1;
     //! First qpos / DOF of the free joint, or -1 for a fixed base.
@@ -1015,6 +1018,7 @@ void MujocoBackend::bind(Member& p_member)
     mjModel const* model = m_impl->model;
     RobotIo const& robot = *p_member.robot;
     p_member.bindings.assign(robot.countJoints(), Member::Binding{});
+    p_member.joint_of_dof.assign(static_cast<std::size_t>(model->nv), NO_JOINT);
     for (JointId id = 0; id < robot.countJoints(); ++id)
     {
         std::string const name = p_member.prefix + robot.getJointName(id);
@@ -1025,6 +1029,9 @@ void MujocoBackend::bind(Member& p_member)
         }
         p_member.bindings[id].qpos = model->jnt_qposadr[joint];
         p_member.bindings[id].dof = model->jnt_dofadr[joint];
+        p_member
+            .joint_of_dof[static_cast<std::size_t>(model->jnt_dofadr[joint])] =
+            id;
         p_member.bindings[id].actuator =
             mj_name2id(model, mjOBJ_ACTUATOR, name.c_str());
     }
@@ -1166,6 +1173,40 @@ void MujocoBackend::step(RobotIo& p_robot, Seconds p_dt)
         for (Member const& member : members)
         {
             RobotIo& robot = *member.robot;
+            // Mass matrix and bias of the last mj_forward: what the joint
+            // loops add (feedforward, gravity and Coriolis compensation).
+            for (JointId id = 0; id < member.bindings.size(); ++id)
+            {
+                int const dof = member.bindings[id].dof;
+                if (dof < 0)
+                {
+                    continue;
+                }
+                // Lower triangle in rows, columns ascending, the diagonal
+                // last: write each term and its mirror.
+                int const start = model->M_rowadr[dof];
+                int const end = start + model->M_rownnz[dof];
+                for (int k = start; k < end; ++k)
+                {
+                    JointId const other =
+                        member.joint_of_dof[static_cast<std::size_t>(
+                            model->M_colind[k])];
+                    if (other != NO_JOINT)
+                    {
+                        robot.measureMass(id, other, data->M[k]);
+                        robot.measureMass(other, id, data->M[k]);
+                    }
+                }
+                double const bias = compensate ? data->qfrc_bias[dof] : 0.0;
+                if (robot.isPrismatic(id))
+                {
+                    robot.measureBias(Prismatic{ id }, Force(bias));
+                }
+                else
+                {
+                    robot.measureBias(Revolute{ id }, Torque(bias));
+                }
+            }
             robot.control(Seconds(timestep));
             for (JointId id = 0; id < member.bindings.size(); ++id)
             {
@@ -1174,15 +1215,25 @@ void MujocoBackend::step(RobotIo& p_robot, Seconds p_dt)
                 {
                     continue;
                 }
-                data->qfrc_applied[binding.dof] =
-                    compensate ? data->qfrc_bias[binding.dof] : 0.0;
+                // The effort includes the compensation (RobotIo biases).
                 if (binding.actuator >= 0)
                 {
-                    data->ctrl[binding.actuator] = robot.getEffort(id);
+                    // An actuator of the model has its own gear and control
+                    // range: it gets the effort of the loop alone, in its
+                    // unit; the compensation stays a joint torque, as an
+                    // ideal drive gives it.
+                    double const bias =
+                        compensate ? data->qfrc_bias[binding.dof] : 0.0;
+                    double const gear =
+                        model->actuator_gear[6 * binding.actuator];
+                    data->qfrc_applied[binding.dof] = bias;
+                    data->ctrl[binding.actuator] =
+                        (robot.getEffort(id) - bias) /
+                        (gear != 0.0 ? gear : 1.0);
                 }
                 else
                 {
-                    data->qfrc_applied[binding.dof] += robot.getEffort(id);
+                    data->qfrc_applied[binding.dof] = robot.getEffort(id);
                 }
             }
         }
@@ -1355,7 +1406,8 @@ std::optional<Wrench> MujocoBackend::wrench(std::string const& p_link) const
                          data->subtree_com + 3 * model->body_rootid[body],
                          data->xmat + 9 * body);
     Wrench result;
-    result.torque = withUnit<Torque>(Vector3(spatial[0], spatial[1], spatial[2]));
+    result.torque =
+        withUnit<Torque>(Vector3(spatial[0], spatial[1], spatial[2]));
     result.force = withUnit<Force>(Vector3(spatial[3], spatial[4], spatial[5]));
     return result;
 }

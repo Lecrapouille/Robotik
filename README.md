@@ -88,6 +88,7 @@ RobotIK brings existing robotics libraries together:
 - 🦾 [MuJoCo](https://github.com/google-deepmind/mujoco) simulates physics.
 - 📐 [Pinocchio](https://github.com/stack-of-tasks/pinocchio) computes robot kinematics.
 - 🧭 [Kairos](https://github.com/PlanSys2/kairos) finds plans from PDDL goals.
+- 📈 [Ruckig](https://github.com/pantor/ruckig) (MIT) computes the speed of a move under the speed, acceleration and jerk limits of each joint.
 - 🧠 [SWI-Prolog](https://www.swi-prolog.org/) is planned for logic queries; integration is still in progress.
 
 I also develop libraries that support RobotIK or explore future additions:
@@ -344,8 +345,8 @@ Start with the [tutorials](doc/tutorials/README.md). If robotics is new to you, 
 | Folder | Kind | Pages |
 |--------|------|-------|
 | 🎓 [Tutorials](doc/tutorials/README.md) | learn by doing, in order | getting started, four programs, a cube in a box, your first plugin, move the arm, a skill and a behavior tree, your own plugin, a planned pick and place, see and grasp, find the bottleneck of a cell |
-| 🧭 [Guides](doc/guides/README.md) | the steps of one task | mount a tool, share 3D models, write a skill, write tree nodes, recover from a fault, install the Pollen MicroDuck simulator, reinforcement learning, write a good demo |
-| 💡 [Concepts](doc/concepts/README.md) | why it works this way | robotics in ten minutes, worlds and scenarios, tools and frames, skills and behavior trees, the PDDL planner, the teach pendant, waypoints and trajectories, cells and factories |
+| 🧭 [Guides](doc/guides/README.md) | the steps of one task | mount a tool, measure and check the moves of an arm, size the motors of an arm, share 3D models, write a skill, write tree nodes, recover from a fault, install the Pollen MicroDuck simulator, reinforcement learning, write a good demo |
+| 💡 [Concepts](doc/concepts/README.md) | why it works this way | robotics in ten minutes, worlds and scenarios, tools and frames, skills and behavior trees, the PDDL planner, the teach pendant, waypoints and trajectories, joint and linear moves, cells and factories |
 | 🏗 [Architecture](doc/architecture/README.md) | how RobotIK is built inside | the big picture, layers, one step, time, the robot, what a skill sees, backends, resources, skill runs, truth and belief, who owns which state, hosts and plugins, fast data, source layout |
 | 📖 [Reference](doc/reference/README.md) | one fact at a time | world, scenario, story, experiment and factory files, plugins, the planner, the API, the glossary |
 | 🎬 [Case studies](doc/case-studies/README.md) | one demo from end to end | HelloWorld, pick and place, painter, line follower, RL, fly brain, humanoid walk, dual arm, micro duck |

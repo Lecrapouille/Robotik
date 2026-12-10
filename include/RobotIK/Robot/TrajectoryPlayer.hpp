@@ -25,6 +25,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Robot/Motion/MotionPlayer.hpp"
 #include "RobotIK/Robot/Trajectory.hpp"
 
 #include <cstddef>
@@ -50,15 +51,18 @@ class Robot;
 //!
 //! @ref play visits every waypoint; @c loop repeats the list. @ref goTo visits
 //! one waypoint. Call @ref update at each step while @ref isPlaying is true.
-//! Joint paths use a smooth curve with zero speed and acceleration at both
-//! ends. All joints arrive together. For @c Path::Linear, the selected part
-//! follows a straight line and the shortest rotation. Inverse kinematics is
-//! calculated at every step.
+//! A move to a joint waypoint, or to a cartesian waypoint with
+//! @c Path::Joint, is a joint move (MoveJ, @ref planJointMove): planned
+//! once under the speed, acceleration and jerk limits of each joint, all
+//! joints arriving together at zero speed, played by a @ref MotionPlayer.
+//! A waypoint duration makes the move last at least that long. Every move
+//! lasts at least @ref MIN_DURATION.
 //!
-//! Use the waypoint duration when provided. Otherwise calculate the duration
-//! from the slowest joint and its speed limit. The smooth curve has a peak
-//! speed 1.875 times its mean speed. Use @ref DEFAULT_DURATION when no joint
-//! has a speed limit. Every move lasts at least @ref MIN_DURATION.
+//! For @c Path::Linear, the selected part follows a straight line and the
+//! shorter rotation (MoveL, @ref planLinearMove): the whole line is planned
+//! before the move, so it cannot fail on the way; a line that cannot be
+//! done (out of reach, through a singular posture) stops the replay at its
+//! start, with @ref getError.
 //!
 //! Limits: the poses of a cartesian trajectory must be in the robot base
 //! frame (its @c frame is the robot id; @c Mission::requireTrajectory moves
@@ -80,8 +84,6 @@ public:
 
     //! Shortest move: a smaller duration is raised to this one.
     static constexpr Seconds MIN_DURATION{ 0.05 };
-    //! Time of a move without duration when no joint has a speed limit.
-    static constexpr Seconds DEFAULT_DURATION{ 2.0 };
 
     // -------------------------------------------------------------------------
     //! Goes through every waypoint, in order, starting from where the robot
@@ -147,12 +149,6 @@ public:
 private:
 
     // -------------------------------------------------------------------------
-    //! Smooth curve from 0 to 1 that starts and ends at zero speed and zero
-    //! acceleration (a polynomial of degree 5, "quintic").
-    // -------------------------------------------------------------------------
-    [[nodiscard]] static double quintic(double p_tau);
-
-    // -------------------------------------------------------------------------
     //! Checks the trajectory, finds the joints and the link once.
     // -------------------------------------------------------------------------
     bool prepare(Robot const& p_robot, Trajectory p_trajectory);
@@ -176,12 +172,6 @@ private:
                std::vector<double>& p_result) const;
 
     // -------------------------------------------------------------------------
-    //! Duration of a move from @ref m_start to @ref m_goal.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Seconds durationOf(Robot const& p_robot,
-                                     std::optional<Seconds> p_asked) const;
-
-    // -------------------------------------------------------------------------
     //! Ends the replay with an error.
     // -------------------------------------------------------------------------
     void fail(std::string p_error);
@@ -200,12 +190,8 @@ private:
     std::vector<double> m_start;
     //! Joints at the end of the move.
     std::vector<double> m_goal;
-    //! Link at the start of a linear move.
-    Pose m_from{};
-    //! Link at the end of a linear move.
-    Pose m_to{};
-    //! The current move follows a straight line of the link.
-    bool m_linear = false;
+    //! Plays the move to the current waypoint.
+    MotionPlayer m_player;
     //! Time since the start of the move (s).
     Seconds m_time{ 0.0 };
     //! Duration of the move (s).

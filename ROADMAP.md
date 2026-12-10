@@ -190,6 +190,11 @@ while holding a part does not open the cup.
 Inputs, generated runs, assertions that depend on the inputs, replay of
 the failures: [ROADMAP-SCENARIOS.md](ROADMAP-SCENARIOS.md).
 
+## 🦾 Arm motion of industrial quality (2026-12-08)
+
+Trajectories, closed-form IK, collisions, path planning, a part that
+moves, brands of robots: [ROADMAP-MOTION.md](ROADMAP-MOTION.md).
+
 ## 🧭 Architecture note of 2026-10-11 (version 1.0 for researchers)
 
 Source: the note `2026-10-11-Architecture logicielle Robotik.md` (deleted

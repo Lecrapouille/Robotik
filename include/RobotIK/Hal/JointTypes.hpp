@@ -51,16 +51,29 @@ enum class JointType : std::uint8_t
 //! How the command of a joint is interpreted.
 //!
 //! The mode is set by the command: @c JointSet::moveTo selects
-//! @c Position, @c JointSet::spin @c Velocity, @c JointSet::push
-//! @c Effort, @c JointSet::release @c Disabled.
+//! @c Position, @c JointSet::follow @c Track, @c JointSet::spin
+//! @c Velocity, @c JointSet::push @c Effort, @c JointSet::release
+//! @c Disabled.
 // ****************************************************************************
 enum class JointMode : std::uint8_t
 {
-    Disabled, //!< No effort: the joint is free.
+    Disabled, //!< No effort, no gravity compensation: the joint is free.
     Position, //!< PD loop toward a rate-limited reference.
+    Track,    //!< PD loop on a reference, its speed and acceleration.
     Velocity, //!< Proportional velocity loop.
     Effort,   //!< Raw effort, clamped to the limit.
 };
+
+// ----------------------------------------------------------------------------
+//! Tells whether the command of a joint is a position (position or track
+//! mode): the target of a jog, the value to hold.
+//! @param p_mode Mode of the joint.
+//! @return True when the joint servos a position.
+// ----------------------------------------------------------------------------
+[[nodiscard]] constexpr bool isPositionMode(JointMode p_mode)
+{
+    return p_mode == JointMode::Position || p_mode == JointMode::Track;
+}
 
 // ****************************************************************************
 //! Typed handle on a joint: the unit is part of the type, so a revolute
