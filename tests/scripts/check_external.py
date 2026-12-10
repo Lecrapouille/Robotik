@@ -10,8 +10,9 @@
 Acts as the other simulator: the robot says hello at 0.5 s and its CheckIn
 skill succeeds at 2 s; the visitor of the scenario answers and walks to the
 desk. Checks the answers over the TCP port and the exit code. With an
-experiment, asks for each of its runs (op next) and plays them one after the
-other on the same connection.
+experiment, lists its runs (op runs), asks for each of them (op next) and
+plays them one after the other on the same connection, then plays the first
+one again (op next with its index).
 
 Usage: check_external.py <robotik-run> <x.scenario.yaml> [<x.experiment.yaml>].
 Exit with code 1 when a check fails.
@@ -92,17 +93,24 @@ def check_experiment(executable: str, experiment: str) -> dict:
             stream.flush()
             return json.loads(stream.readline())
 
+        listed = send({"op": "runs"})["runs"]
         while (run := send({"op": "next"})["run"]) is not None and len(runs) < 10:
             answer, heard = play(send)
             runs.append((run, answer, heard))
+        again = send({"op": "next", "index": 0})["run"]
+        answer, heard = play(send)
         stream.write(json.dumps({"op": "quit"}) + "\n")
         stream.flush()
     output, _ = process.communicate(timeout=30)
     return {
+        "runs lists the two runs of the experiment": [(run["index"], run["count"], run["seed"]) for run in listed]
+        == [(0, 2, 1), (1, 2, 2)],
+        "next of index 0 plays the first run again": (again["index"], again["seed"]) == (0, 1)
+        and answer.get("passed") is True,
         "next tells the two runs of the experiment": [(run["index"], run["count"], run["seed"]) for run, _, _ in runs]
         == [(0, 2, 1), (1, 2, 2)],
         "every run passed": all(answer.get("passed") is True and heard == ["Hi robot"] for _, answer, heard in runs),
-        "the report has the two runs": output.count("[PASS] desk seed=") == 2,
+        "the report has the three runs played": output.count("[PASS] desk seed=") == 3,
         "robotik-run exits with 0 after the experiment": process.returncode == 0,
     }
 

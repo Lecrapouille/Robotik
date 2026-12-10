@@ -522,6 +522,7 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
                         item.id,
                         item.scenario.stem().string(),
                         planned.seed,
+                        item.inputs,
                         [openCase, item]() { return openCase(item); } });
                 }
                 std::optional<std::vector<robotik::RunRecord>> records =
@@ -599,6 +600,7 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
                     playExternal({ robotik::ExternalRun{ "default",
                                                          scenario,
                                                          options->seed,
+                                                         options->inputs,
                                                          openScenario } },
                                  { "time" },
                                  true,

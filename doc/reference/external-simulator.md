@@ -17,7 +17,7 @@ The host listens on the port (`0`: one the system chooses, printed on the error 
 
 `robotik-run` also plays the runs of an experiment this way, one after the other on one connection ([Runs of an experiment](#-runs-of-an-experiment)).
 
-`make check-external` plays a scenario of the tests this way and checks the answers, then an experiment of two runs.
+`make check-external` plays a scenario of the tests this way and checks the answers, then an experiment of two runs, and its first run again.
 
 ## 📨 Messages to RobotIK
 
@@ -26,7 +26,8 @@ The host listens on the port (`0`: one the system chooses, printed on the error 
 | `reset` | `seed`, `poses`, `joints`, `values` | Starts the episode again, on what the message sends; the clock starts at 0. Send it first, and to start again |
 | `step` | `time`, `poses`, `joints`, `values`, `said` | Plays the scenario from the time of the last message to `time` |
 | `conclude` | | Ends the run now: every pending assertion gets its final verdict. Send it when the other simulator stops before the scenario ends |
-| `next` | | Records the run in progress and opens the next one ([Runs of an experiment](#-runs-of-an-experiment)) |
+| `runs` | | Lists the runs, without opening any ([Runs of an experiment](#-runs-of-an-experiment)) |
+| `next` | `index` | Records the run in progress and opens the next one, or the run of `index` ([Runs of an experiment](#-runs-of-an-experiment)) |
 | `quit` | | Ends the session, without an answer |
 
 | Key | Value | Default |
@@ -82,7 +83,11 @@ The other simulator plays every run of the experiment on one connection: it send
 | `seed` | Seed of the run; a `reset` without `seed` keeps it |
 | `inputs` | The value of each input of the scenario, as text, defaults included: what the other simulator sets up (who is ready, where the visitor comes from) |
 
-A run is recorded at the next `next`, at `quit` or when the other simulator leaves; a run it never asked for is recorded as not played, an error. A run that cannot be opened is recorded with its error, and `next` answers the following one. A client that sends a `reset` without `next` plays the first run, as with a scenario; with a scenario, `next` answers its single run. `--only-failed`, `--keep-failures` and `--report` work as without `--external`. `robotik-sim` plays one scenario: `next` answers its run, then `{"run": null}`.
+`runs` lists the runs before any is played, so that the other simulator shows them or chooses some: `{"runs": [{"index": 0, "count": 6, "case": "greeter", "scenario": "greeter", "seed": 1, "inputs": {"approach": "front"}}, ...]}`. No run is opened yet: `seed` is `null` when the run takes the seed of its scenario, and `inputs` holds only the values the run gives, the others take their default.
+
+`next` with an `index` opens that run, again when it was played already: the other simulator plays the runs it chooses, in its order, and plays a failed run again. The next `next` without `index` opens the run that follows it. An `index` that is not the one of a run, or a run that does not open, gets `{"error": "..."}`.
+
+A run is recorded at the next `next`, at `quit` or when the other simulator leaves, each time it is played; a run it never asked for is recorded as not played, an error, unless the other simulator asked for a run by its `index`: it chose its runs, and the report holds only those it played. A run that cannot be opened is recorded with its error, and `next` answers the following one. A client that sends a `reset` without `next` plays the first run, as with a scenario; with a scenario, `next` answers its single run. `--only-failed`, `--keep-failures` and `--report` work as without `--external`. `robotik-sim` plays one scenario: `runs` lists its run, `next` answers it, then `{"run": null}`; `next` with `index` 0 answers it again.
 
 ## 🚧 Limits
 

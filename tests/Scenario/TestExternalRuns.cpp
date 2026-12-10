@@ -44,7 +44,7 @@ static robotik::ExternalRun deskRun(std::string const& p_approach,
                                     std::uint64_t p_seed)
 {
     return robotik::ExternalRun{
-        p_approach, "desk", p_seed, [p_approach]()
+        p_approach, "desk", p_seed, { { "approach", p_approach } }, [p_approach]()
         {
             robotik::ScenarioSource source;
             source.scenario = robotik::ConfigNode::parse(SCENARIO).take();
@@ -135,7 +135,7 @@ TEST(ExternalRuns, AClientThatNeverAsksPlaysTheFirstRun)
 TEST(ExternalRuns, ARunThatDoesNotOpenIsRecordedAndSkipped)
 {
     robotik::ExternalRun broken{
-        "broken", "desk", 3U, []() -> robotik::Result<robotik::StandaloneSimulation>
+        "broken", "desk", 3U, {}, []() -> robotik::Result<robotik::StandaloneSimulation>
         { return robotik::failure("no such world"); } };
     robotik::ExternalRuns runs({ broken, deskRun("back", 7U) }, {});
     std::string const answer = runs.handle(R"({"op": "next"})");
@@ -151,7 +151,7 @@ TEST(ExternalRuns, ARunThatDoesNotOpenIsRecordedAndSkipped)
 TEST(ExternalRuns, AScenarioOfThisSimulatorIsRecordedAndSkipped)
 {
     robotik::ExternalRun internal{
-        "internal", "desk", std::nullopt, []()
+        "internal", "desk", std::nullopt, {}, []()
         {
             robotik::ScenarioSource source;
             source.scenario = robotik::ConfigNode::parse(
@@ -167,4 +167,81 @@ TEST(ExternalRuns, AScenarioOfThisSimulatorIsRecordedAndSkipped)
     ASSERT_EQ(runs.records().size(), 1U);
     EXPECT_TRUE(has(runs.records()[0].error, "backend: external"))
         << runs.records()[0].error;
+}
+
+// -----------------------------------------------------------------------------
+TEST(ExternalRuns, RunsListsEveryRunWithoutOpeningOne)
+{
+    int opened = 0;
+    robotik::ExternalRun counted = deskRun("front", 5U);
+    counted.open = [&opened, open = counted.open]()
+    {
+        ++opened;
+        return open();
+    };
+    robotik::ExternalRun scenario_seed{ "default", "desk", std::nullopt, {}, {} };
+    robotik::ExternalRuns runs({ counted, scenario_seed }, {});
+    EXPECT_EQ(runs.handle(R"({"op": "runs"})"),
+              R"({"runs": [{"index": 0, "count": 2, "case": "front", )"
+              R"("scenario": "desk", "seed": 5, "inputs": {"approach": "front"}}, )"
+              R"({"index": 1, "count": 2, "case": "default", )"
+              R"("scenario": "desk", "seed": null, "inputs": {}}]})");
+    EXPECT_EQ(opened, 0);
+    EXPECT_TRUE(runs.records().empty());
+}
+
+// -----------------------------------------------------------------------------
+TEST(ExternalRuns, NextOfAnIndexPlaysThatRunAgainAndTheNextFollowsIt)
+{
+    robotik::ExternalRuns runs(
+        { deskRun("front", 5U), deskRun("back", 7U), deskRun("front", 9U) },
+        {});
+    std::string answer = runs.handle(R"({"op": "next", "index": 1})");
+    EXPECT_TRUE(has(answer, R"("index": 1, "count": 3, "case": "back")"))
+        << answer;
+    answer = runs.handle(R"({"op": "next", "index": 1})");
+    EXPECT_TRUE(has(answer, R"("index": 1, "count": 3, "case": "back")"))
+        << answer;
+    answer = runs.handle(R"({"op": "next"})");
+    EXPECT_TRUE(has(answer, R"("index": 2, "count": 3, "case": "front")"))
+        << answer;
+    runs.finish();
+    std::vector<std::string> recorded;
+    for (robotik::RunRecord const& record : runs.records())
+    {
+        recorded.push_back(record.case_id +
+                           std::to_string(record.seed) +
+                           (record.error.empty() ? " played" : " not"));
+    }
+    EXPECT_EQ(recorded,
+              (std::vector<std::string>{
+                  "back7 played", "back7 played", "front9 played" }))
+        << "a client that chose its runs leaves the others unrecorded";
+}
+
+// -----------------------------------------------------------------------------
+TEST(ExternalRuns, NextRefusesAnIndexOutOfTheRuns)
+{
+    robotik::ExternalRuns runs({ deskRun("front", 5U) }, {});
+    EXPECT_EQ(runs.handle(R"({"op": "next", "index": 1})"),
+              R"({"error": "no run of index 1: there are 1 runs"})");
+    EXPECT_TRUE(has(runs.handle(R"({"op": "next", "index": -1})"), "error"));
+    EXPECT_TRUE(runs.records().empty());
+    std::string const answer = runs.handle(R"({"op": "next"})");
+    EXPECT_TRUE(has(answer, R"("index": 0, "count": 1, "case": "front")"))
+        << answer;
+}
+
+// -----------------------------------------------------------------------------
+TEST(ExternalRuns, NextOfAnIndexThatDoesNotOpenAnswersItsError)
+{
+    robotik::ExternalRun broken{
+        "broken", "desk", 3U, {}, []() -> robotik::Result<robotik::StandaloneSimulation>
+        { return robotik::failure("no such world"); } };
+    robotik::ExternalRuns runs({ deskRun("front", 5U), broken }, {});
+    EXPECT_EQ(runs.handle(R"({"op": "next", "index": 1})"),
+              R"({"error": "no such world"})");
+    ASSERT_EQ(runs.records().size(), 1U);
+    EXPECT_EQ(runs.records()[0].error, "no such world");
+    EXPECT_TRUE(has(runs.handle(R"({"op": "reset"})"), "no run left to play"));
 }
