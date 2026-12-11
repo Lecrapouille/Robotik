@@ -24,7 +24,6 @@ void PainterLogic::setup(robotik::Mission& p_mission,
 {
     // The world file creates the easel and canvas. Add the painting actions.
     auto& robot = p_mission.cell().robot();
-    auto const& resources = robot.getResources();
     auto const& actuators = robot.getActuators();
     std::vector<robotik::ResourceRequirement> arm;
     if (auto const* group = actuators.findFirst<robotik::JointGroup>())

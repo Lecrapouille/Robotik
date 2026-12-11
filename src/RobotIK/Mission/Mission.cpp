@@ -956,7 +956,6 @@ void Mission::addSkills()
     SkillScheduler& skills = *m_scheduler;
     for (std::unique_ptr<RobotRuntime> const& robot : m_cell.runtimes())
     {
-        ResourceManager const& resources = robot->getResources();
         ActuatorSet const& actuators = robot->robot().getActuators();
         std::string const scope = m_cell.runtimes().size() > 1U
                                       ? robot->robot().getId() + "."

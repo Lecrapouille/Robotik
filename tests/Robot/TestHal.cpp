@@ -40,7 +40,7 @@ TEST(RobotIo, IsAViewOnPlainArrays)
     robotik::BaseState base;
     int calls = 0;
     robotik::RobotIo io({ names, types, modes, targets, efforts, positions,
-                          velocities },
+                          velocities, {}, {} },
                         base,
                         &countControl,
                         &calls);

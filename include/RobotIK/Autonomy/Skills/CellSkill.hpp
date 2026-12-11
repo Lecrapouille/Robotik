@@ -84,6 +84,12 @@ private:
 
     // A composite skill may hold a cell skill as a child and call it with
     // the context of its robot: the cell part of that context is given.
+    // A derived skill overrides only the CellContext versions and so hides
+    // these ones on purpose: -Woverloaded-virtual is silenced for them.
+#if defined(__GNUC__)
+#    pragma GCC diagnostic push
+#    pragma GCC diagnostic ignored "-Woverloaded-virtual"
+#endif
     Status tick(RobotContext& p_context, Seconds p_dt) final
     {
         return tick(static_cast<CellContext&>(p_context), p_dt);
@@ -98,6 +104,9 @@ private:
     {
         return stopping(static_cast<CellContext&>(p_context), p_dt);
     }
+#if defined(__GNUC__)
+#    pragma GCC diagnostic pop
+#endif
 };
 
 } // namespace robotik

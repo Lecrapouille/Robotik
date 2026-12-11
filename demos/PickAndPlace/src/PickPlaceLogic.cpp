@@ -49,7 +49,6 @@ void PickPlaceLogic::setup(robotik::Mission& p_mission,
         m_detector->add(prop->id, prop->shape->color);
     }
 
-    robotik::ResourceManager const& resources = p_mission.cell().getResources();
     robotik::ActuatorSet const& actuators = p_mission.cell().robot().getActuators();
     robotik::SkillScheduler& skills = p_mission.skills();
 
