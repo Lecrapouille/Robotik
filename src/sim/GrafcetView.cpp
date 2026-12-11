@@ -17,7 +17,7 @@
 
 #include "Editor/NetViewer.hpp"
 #include "PetriNet/GrafcetEngine.hpp"
-#include "PetriNet/Imports/Imports.hpp"
+#include "IO/Imports/Imports.hpp"
 #include "PetriNet/PetriNet.hpp"
 
 #include <imgui.h>

@@ -11,9 +11,10 @@
 #include "RobotIK/Mission/Mission.hpp"
 
 // Only this file of Package includes TimedPetriNetEditor.
-#include "PetriNet/Algorithms.hpp"
+#include "MaxPlus/Algorithms.hpp"
 #include "PetriNet/PetriNet.hpp"
-#include "PetriNet/Reachability.hpp"
+#include "Analysis/Analysis.hpp"
+#include "IO/IO.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -141,7 +142,7 @@ static std::optional<double> circuitMean(EventGraph const& p_graph,
 // Howard reads the ids as indexes: transition i is operation i.
 tpne::Net toPetriNet(EventGraph const& p_graph)
 {
-    tpne::Net net(tpne::TypeOfNet::TimedEventGraph);
+    tpne::Net net(tpne::TypeOfNet::TimedPetriNet);
     std::size_t const n = p_graph.operations.size();
     auto const at = [n](std::size_t p_i, float p_radius)
     {
@@ -154,15 +155,16 @@ tpne::Net toPetriNet(EventGraph const& p_graph)
     for (std::size_t i = 0U; i < n; ++i)
     {
         auto const [x, y] = at(i, 300.0F);
-        net.addTransition(i, p_graph.operations[i].name, x, y);
+        net.position(net.addTransition(i, p_graph.operations[i].name)) = { x, y };
     }
     for (std::size_t j = 0U; j < p_graph.places.size(); ++j)
     {
         EventGraph::Place const& place = p_graph.places[j];
         auto const [x0, y0] = at(place.from, 300.0F);
         auto const [x1, y1] = at(place.to, 300.0F);
-        net.addPlace(j, place.resource, (x0 + x1) / 2.0F + 10.0F * static_cast<float>(j % 3U),
-                     (y0 + y1) / 2.0F + 10.0F * static_cast<float>(j % 3U), place.tokens);
+        net.position(net.addPlace(j, place.resource, place.tokens)) = {
+            (x0 + x1) / 2.0F + 10.0F * static_cast<float>(j % 3U),
+            (y0 + y1) / 2.0F + 10.0F * static_cast<float>(j % 3U) };
     }
     for (std::size_t j = 0U; j < p_graph.places.size(); ++j)
     {
@@ -173,7 +175,6 @@ tpne::Net toPetriNet(EventGraph const& p_graph)
             static_cast<float>(p_graph.operations[place.from].duration.value()));
         (void)net.addArc(*net.findPlace(j), *net.findTransition(place.to));
     }
-    net.generateArcsInArcsOut();
     return net;
 }
 
@@ -204,8 +205,8 @@ CycleAnalysis analyseEventGraph(EventGraph const& p_graph)
     std::map<std::string, double> time_in;
     for (std::size_t k = 0U; k + 1U < howard.arcs.size(); k += 2U)
     {
-        std::size_t const from = howard.arcs[k]->from.id;
-        std::size_t const to = howard.arcs[k + 1U]->to.id;
+        std::size_t const from = net.arcs()[howard.arcs[k]].from.id;
+        std::size_t const to = net.arcs()[howard.arcs[k + 1U]].to.id;
         std::size_t best = p_graph.places.size();
         double best_slack = -std::numeric_limits<double>::infinity();
         for (std::size_t j = 0U; j < p_graph.places.size(); ++j)

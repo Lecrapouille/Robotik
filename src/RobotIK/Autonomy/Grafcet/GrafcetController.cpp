@@ -13,7 +13,7 @@
 
 // Only this folder and the simulator include TimedPetriNetEditor.
 #include "PetriNet/GrafcetEngine.hpp"
-#include "PetriNet/Imports/Imports.hpp"
+#include "IO/Imports/Imports.hpp"
 #include "PetriNet/PetriNet.hpp"
 
 #include <algorithm>

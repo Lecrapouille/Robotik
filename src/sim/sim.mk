@@ -10,7 +10,7 @@ TARGETS += robotik-sim
 robotik-sim.DESCRIPTION := Operator interface: world, robot camera, behavior tree and skills
 robotik-sim.SOURCES := *.cpp
 robotik-sim.INCLUDES := .
-robotik-sim.DEPENDS := robotik-core Compages imgui implot stb tpne-viewer
+robotik-sim.DEPENDS := robotik-core Compages imgui implot stb TimedPetriViewer
 robotik-sim.DEFINES = ROBOTIK_FONTS_DIR="$(imgui.DIR)misc/fonts"
 robotik-sim.CXXFLAGS := -Wno-old-style-cast -Wno-sign-conversion -Wno-conversion \
     -Wno-float-equal -Wno-undef -Wno-shadow -Wno-double-promotion -Wno-cast-qual \

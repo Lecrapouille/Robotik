@@ -64,7 +64,7 @@ struct FlowshopState
     double measured_at = -1.0;
     //! The graph to draw and the arcs of its critical circuit.
     std::optional<tpne::Net> net;
-    std::vector<tpne::Arc const*> critical_arcs;
+    std::vector<std::size_t> critical_arcs;
     tpne::NetViewer viewer;
     //! The last check of the GRAFCET, or why it could not run; the tab to
     //! show once after a check.
@@ -109,14 +109,13 @@ static void keep(FlowshopState& p_state,
     p_state.critical_arcs.clear();
     std::set<std::size_t> const critical(p_state.timing->analysis.critical.begin(),
                                          p_state.timing->analysis.critical.end());
-    for (tpne::Arc const& arc : p_state.net->arcs())
+    tpne::Net::Arcs const& arcs = p_state.net->arcs();
+    for (std::size_t a = 0U; a < arcs.size(); ++a)
     {
         // Place j of the net is place j of the graph.
-        tpne::Node const& place =
-            arc.from.type == tpne::Node::Type::Place ? arc.from : arc.to;
-        if (critical.contains(place.id))
+        if (critical.contains(arcs[a].place().id))
         {
-            p_state.critical_arcs.push_back(&arc);
+            p_state.critical_arcs.push_back(a);
         }
     }
     if (refit)

@@ -8,7 +8,7 @@
 # by MyMakefile 3: their own .mk files declare
 # their libraries and third parties. For a local copy of one of them:
 #   make CompagesProject.PATH=$$HOME/MyGithub/Compages
-#   make TimedPetriNetEditor.PATH=$$HOME/MyGithub/TimedPetriNetEditor-robotik
+#   make TimedPetriNetEditor.PATH=$$HOME/MyGithub/TimedPetriNetEditor
 
 TARGETS += CompagesProject BlackThorn imgui implot
 
@@ -20,12 +20,12 @@ CompagesProject.MAKEFILES := Compages.mk external/external.mk
 BlackThorn.GIT := https://github.com/Lecrapouille/BlackThorn.git
 BlackThorn.MAKEFILES := BlackThorn.mk external/external.mk
 
-### TimedPetriNetEditor: the library tpne only (Petri nets, GRAFCET, (max,+)
-### algebra), not its editor. License: GPL-3.0
+### TimedPetriNetEditor: its libraries (Petri nets, GRAFCET, (max,+)
+### algebra, analyses, viewer), not its editor. License: GPL-3.0
 TARGETS += TimedPetriNetEditor
 TimedPetriNetEditor.GIT := https://github.com/Lecrapouille/TimedPetriNetEditor.git
-TimedPetriNetEditor.VERSION := robotik-integration
-TimedPetriNetEditor.MAKEFILES := TimedPetriNetEditor.mk external/external.mk
+TimedPetriNetEditor.VERSION := master
+TimedPetriNetEditor.MAKEFILES := TimedPetriNet.mk external/external.mk
 
 ### Dear ImGui, with the GLFW and OpenGL 3 backends: the one of the
 ### simulator, also used by BlackThorn. License: MIT
