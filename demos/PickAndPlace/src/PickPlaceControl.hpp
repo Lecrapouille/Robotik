@@ -9,7 +9,7 @@
 //! @file PickPlaceControl.hpp
 //! Provides the measurements, commands and score for the pick-and-place
 //! learning task. The plugin shows one episode with graphics.
-//! RobotIK-PickAndPlaceRL runs several worlds without windows. Scripted
+//! robotik-demo-pick-and-place-rl runs several worlds without windows. Scripted
 //! controllers use the same task settings.
 // ****************************************************************************
 

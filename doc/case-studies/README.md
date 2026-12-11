@@ -9,9 +9,9 @@ Each demo is a plugin in `demos/` (the tutorial plugin HelloWorld is in `doc/tut
 | [HelloWorld](hello-world.md) | Learn the API, one lesson per scenario | hello, wave, reach, skills | `hello_experiment` | — |
 | [PickAndPlace](pick-and-place.md) | Perception + skills + behavior tree or PDDL planner + faults | nominal, faults, pddl, pddl_faults, pabt | `pick_and_place_experiment` | — |
 | [Painter](painter.md) | Free bodies, trajectories in files, "nothing moved", planned layers | painter, painter_pddl | `painter_experiment` | — |
-| [LineFollower](line-follower.md) | Mobile robot, localisation, control loop | line_follower | — | `RobotIK-LineFollower` |
-| [PickAndPlace](pick-and-place-rl.md) | RL environment, parallel pool | pick_and_place_rl | — | `RobotIK-PickAndPlaceRL` |
-| [FlyBrain](fly-brain.md) | A biological brain as an agent | fly_obstacle_avoidance | — | `RobotIK-Fly` |
+| [LineFollower](line-follower.md) | Mobile robot, localisation, control loop | line_follower | — | `robotik-demo-line-follower` |
+| [PickAndPlace](pick-and-place-rl.md) | RL environment, parallel pool | pick_and_place_rl | — | `robotik-demo-pick-and-place-rl` |
+| [FlyBrain](fly-brain.md) | A biological brain as an agent | fly_obstacle_avoidance | — | `robotik-demo-fly` |
 | [HumanoidWalk](humanoid-walk.md) | A walking policy learned elsewhere (ONNX), on a floating base | walk, walk_circle | — | — |
 | [DualArm](dual-arm.md) | Two robots, one plan: steps in parallel, required concurrency | conveyor, conveyor_jam, tray | — | — |
 | [MicroDuck](micro-duck.md) | A small walking robot in a room: a learned policy, real contacts | walk_forward, tour, drive | — | — |

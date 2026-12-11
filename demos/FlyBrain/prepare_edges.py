@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create the connection list used by RobotIK-Fly --edges.
+"""Create the connection list used by robotik-demo-fly --edges.
 
 The plugin Makefile calls this after downloading its source files.
 Use the model.py column names: Presynaptic_Index, Postsynaptic_Index,
