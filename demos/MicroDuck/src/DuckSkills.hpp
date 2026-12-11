@@ -17,7 +17,7 @@
 #include <vector>
 
 // ****************************************************************************
-/// Joints of the policy, in its order, and the IMU that feeds it.
+//! Joints of the policy, in its order, and the IMU that feeds it.
 // ****************************************************************************
 struct DuckBody
 {
@@ -26,8 +26,8 @@ struct DuckBody
 };
 
 // ****************************************************************************
-/// Holds the home posture of the policy for a while: the duck settles
-/// on its feet before walking.
+//! Holds the home posture of the policy for a while: the duck settles
+//! on its feet before walking.
 // ****************************************************************************
 class StandSkill final: public robotik::Skill
 {
@@ -51,15 +51,15 @@ private:
 };
 
 // ****************************************************************************
-/// Walks with a velocity command for a while (forever when the
-/// duration is not positive). The command is read at each policy run: a panel
-/// may change it while the duck walks.
-///
-/// The policy runs every decimation physics steps on the IMU and the joint
-/// encoders; between two runs the joint PD loops hold its targets. A tilt
-/// does not fail the skill: this policy was trained to stand back up. The
-/// skill fails only when the IMU is lost, and then leaves the joints in
-/// damping mode.
+//! Walks with a velocity command for a while (forever when the
+//! duration is not positive). The command is read at each policy run: a panel
+//! may change it while the duck walks.
+//!
+//! The policy runs every decimation physics steps on the IMU and the joint
+//! encoders; between two runs the joint PD loops hold its targets. A tilt
+//! does not fail the skill: this policy was trained to stand back up. The
+//! skill fails only when the IMU is lost, and then leaves the joints in
+//! damping mode.
 // ****************************************************************************
 class WalkSkill final: public robotik::Skill
 {
@@ -81,12 +81,12 @@ private:
 
     DuckBody m_body;
     DuckPolicy& m_policy;
-    /// Forward (m/s), lateral (m/s), yaw rate (rad/s), owned by the scenario logic.
+    //! Forward (m/s), lateral (m/s), yaw rate (rad/s), owned by the scenario logic.
     robotik::PlanarVelocity const& m_command;
-    /// Head offsets, owned by the scenario logic.
+    //! Head offsets, owned by the scenario logic.
     DuckHead const& m_head;
     robotik::Seconds m_duration;
-    /// Time between two policy runs.
+    //! Time between two policy runs.
     robotik::Seconds m_period;
     robotik::Seconds m_elapsed{};
     robotik::Seconds m_wait{};

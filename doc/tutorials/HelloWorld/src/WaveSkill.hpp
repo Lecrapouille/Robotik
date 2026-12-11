@@ -12,17 +12,17 @@
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 
 // ****************************************************************************
-/// Lesson 4: a skill. It swings the base joint left, right, left,
-/// right, then succeeds.
-///
-/// A skill only sees the @ref robotik::RobotContext: the robot API and its
-/// beliefs. It cannot tell a simulation from a real robot.
+//! Lesson 4: a skill. It swings the base joint left, right, left,
+//! right, then succeeds.
+//!
+//! A skill only sees the @ref robotik::RobotContext: the robot API and its
+//! beliefs. It cannot tell a simulation from a real robot.
 // ****************************************************************************
 class WaveSkill final: public robotik::Skill
 {
 public:
 
-    /// @param p_base The joint to swing, found once when the skill is added.
+    //! @param p_base The joint to swing, found once when the skill is added.
     explicit WaveSkill(robotik::Revolute p_base)
         : m_base(p_base)
     {
@@ -40,8 +40,8 @@ private:
 };
 
 // ****************************************************************************
-/// Lesson 4: registers the skill "Wave". The behavior tree of the
-/// scenario calls it by that name.
+//! Lesson 4: registers the skill "Wave". The behavior tree of the
+//! scenario calls it by that name.
 // ****************************************************************************
 class SkillsLogic final: public robotik::ScenarioLogic
 {

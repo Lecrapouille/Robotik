@@ -9,7 +9,7 @@
 
 #include "RobotIK/Mission/Learning/Environment.hpp"
 
-/// Random walk on a line: reach +1 to win, give up after 50 steps.
+//! Random walk on a line: reach +1 to win, give up after 50 steps.
 class WalkEnvironment final: public robotik::Environment
 {
 public:
@@ -69,7 +69,7 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-/// Plays the walk environment on the given number of threads.
+//! Plays the walk environment on the given number of threads.
 static std::vector<robotik::Episode> play(std::size_t p_threads)
 {
     robotik::EnvironmentPool pool(

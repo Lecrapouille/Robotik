@@ -178,6 +178,14 @@ other robots in `context.team`; beliefs are in the world frame (bring them
 into the base: `context.robot.getBase().pose.inverse() * p`). Example:
 `demos/DualArm/src/ConveyorLogic.cpp`, `TrayLogic.cpp`.
 
+## C++ comments and headers
+
+Use `//!` for Doxygen comments and `//!<` for trailing member comments.
+Keep ordinary comments and separator banners as `//`.
+Frame each `//! @file` comment block with `// ` followed by 76 asterisks,
+immediately before and after the block.
+Leave one blank line between the closing banner and `#pragma once`.
+
 ## C++ function separators
 
 In `.cpp` files, put `// ` followed by 77 dashes before each named function

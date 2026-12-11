@@ -20,7 +20,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Copies a name into a fixed C buffer and terminates it.
+//! Copies a name into a fixed C buffer and terminates it.
 static void
 copyName(char* p_dest, std::size_t p_capacity, std::string_view p_value)
 {

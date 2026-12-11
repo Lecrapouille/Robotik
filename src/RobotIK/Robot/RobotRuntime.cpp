@@ -21,7 +21,7 @@
 namespace robotik
 {
 
-/// Joint name, kind and child part read from the robot model file.
+//! Joint name, kind and child part read from the robot model file.
 struct UrdfJoint
 {
     std::string name;
@@ -29,7 +29,7 @@ struct UrdfJoint
     std::string child;
 };
 
-/// Robot name and moving joints from the model file.
+//! Robot name and moving joints from the model file.
 struct UrdfRobot
 {
     std::string name;
@@ -37,7 +37,7 @@ struct UrdfRobot
 };
 
 // -----------------------------------------------------------------------------
-/// Read the robot name and joints from its model file.
+//! Read the robot name and joints from its model file.
 static Result<UrdfRobot> parseUrdf(std::filesystem::path const& p_urdf)
 {
     pugi::xml_document document;
@@ -61,8 +61,8 @@ static Result<UrdfRobot> parseUrdf(std::filesystem::path const& p_urdf)
 }
 
 // -----------------------------------------------------------------------------
-/// Same as @ref parseUrdf, for the constructor: a file that cannot be read
-/// throws.
+//! Same as @ref parseUrdf, for the constructor: a file that cannot be read
+//! throws.
 static UrdfRobot readUrdf(std::filesystem::path const& p_urdf)
 {
     Result<UrdfRobot> parsed = parseUrdf(p_urdf);
@@ -74,7 +74,7 @@ static UrdfRobot readUrdf(std::filesystem::path const& p_urdf)
 }
 
 // -----------------------------------------------------------------------------
-/// True for a revolute, continuous or prismatic joint.
+//! True for a revolute, continuous or prismatic joint.
 static bool moving(std::string_view p_type)
 {
     return p_type == "revolute" || p_type == "continuous" ||
@@ -108,7 +108,7 @@ readJointTypes(std::filesystem::path const& p_urdf)
 }
 
 // -----------------------------------------------------------------------------
-/// Depth-first search of an entity by name.
+//! Depth-first search of an entity by name.
 static compages::world::Entity findNamed(compages::world::Entity p_root,
                                          std::string_view p_name)
 {
@@ -129,7 +129,7 @@ static compages::world::Entity findNamed(compages::world::Entity p_root,
 }
 
 // -----------------------------------------------------------------------------
-/// Converts a double vector to the float vector the scene stores.
+//! Converts a double vector to the float vector the scene stores.
 static compages::Vector3f toFloat(Vector3 const& p_v)
 {
     return { static_cast<float>(p_v.x),
@@ -138,7 +138,7 @@ static compages::Vector3f toFloat(Vector3 const& p_v)
 }
 
 // -----------------------------------------------------------------------------
-/// Converts a double quaternion to the float quaternion the scene stores.
+//! Converts a double quaternion to the float quaternion the scene stores.
 static compages::Quatf toFloat(Quaternion const& p_q)
 {
     return { static_cast<float>(p_q.w),
@@ -148,7 +148,7 @@ static compages::Quatf toFloat(Quaternion const& p_q)
 }
 
 // -----------------------------------------------------------------------------
-/// Load a tool model. Use the scene view when one is connected.
+//! Load a tool model. Use the scene view when one is connected.
 static compages::world::Entity loadTool(compages::world::World& p_world,
                                         std::filesystem::path const& p_urdf,
                                         SceneView* p_view)
@@ -166,7 +166,7 @@ static compages::world::Entity loadTool(compages::world::World& p_world,
 }
 
 // -----------------------------------------------------------------------------
-/// Parents the mount link of the tool on the flange link of the robot.
+//! Parents the mount link of the tool on the flange link of the robot.
 static void mountTool(compages::world::World& p_world,
                       compages::world::Entity p_robot,
                       ToolMount const& p_tool,
@@ -197,8 +197,8 @@ static void mountTool(compages::world::World& p_world,
 }
 
 // -----------------------------------------------------------------------------
-/// Load the robot model into the world. Use the scene view when one is
-/// connected.
+//! Load the robot model into the world. Use the scene view when one is
+//! connected.
 static compages::world::Entity loadRobot(compages::world::World& p_world,
                                          std::filesystem::path const& p_urdf,
                                          SceneView* p_view)
@@ -216,8 +216,8 @@ static compages::world::Entity loadRobot(compages::world::World& p_world,
 }
 
 // -----------------------------------------------------------------------------
-/// Add the joint of @p_link to @p_joints. Read its kind and limits from the
-/// Compages component created from the robot model.
+//! Add the joint of @p_link to @p_joints. Read its kind and limits from the
+//! Compages component created from the robot model.
 static void addJoint(JointSet& p_joints,
                      std::string const& p_name,
                      compages::world::Entity p_link)
@@ -229,10 +229,11 @@ static void addJoint(JointSet& p_joints,
                                 std::isinf(state.position.max.value());
         (void)p_joints.add(
             p_name,
-            RevoluteLimits{ Radians(state.position.min.value()),
-                            Radians(state.position.max.value()),
-                            AngularVelocity(state.velocity.max.value()),
-                            Torque(state.effort.max.value()) },
+            RevoluteLimits{
+                .lower = Radians(state.position.min.value()),
+                .upper = Radians(state.position.max.value()),
+                .velocity = AngularVelocity(state.velocity.max.value()),
+                .effort = Torque(state.effort.max.value()) },
             continuous);
         return;
     }
@@ -241,10 +242,11 @@ static void addJoint(JointSet& p_joints,
         auto const& state = joint->state;
         (void)p_joints.add(
             p_name,
-            PrismaticLimits{ Length(state.position.min.value()),
-                             Length(state.position.max.value()),
-                             LinearVelocity(state.velocity.max.value()),
-                             Force(state.effort.max.value()) });
+            PrismaticLimits{
+                .lower = Length(state.position.min.value()),
+                .upper = Length(state.position.max.value()),
+                .velocity = LinearVelocity(state.velocity.max.value()),
+                .effort = Force(state.effort.max.value()) });
         return;
     }
     throw std::invalid_argument("Link of joint '" + p_name +
@@ -402,7 +404,7 @@ void RobotRuntime::publishJoints() const
 }
 
 // -----------------------------------------------------------------------------
-/// The joint loops of a joint set, for @ref RobotIo::control.
+//! The joint loops of a joint set, for @ref RobotIo::control.
 static void controlJoints(void* p_joints, Seconds p_dt)
 {
     static_cast<JointSet*>(p_joints)->control(p_dt);
@@ -424,7 +426,9 @@ void RobotRuntime::connect(std::unique_ptr<RobotBackend> p_backend)
                                       joints.m_targets,
                                       joints.m_efforts,
                                       joints.m_positions,
-                                      joints.m_velocities },
+                                      joints.m_velocities,
+                                      joints.m_mass_matrix,
+                                      joints.m_biases },
                      m_true_base,
                      &controlJoints,
                      &joints);
@@ -497,6 +501,7 @@ void RobotRuntime::setStartPose(Pose const& p_pose)
 void RobotRuntime::reset()
 {
     m_time = Seconds{};
+    m_motion_meter.reset();
     m_robot.m_base = BaseState{ m_start, {} };
     m_true_base = m_robot.m_base;
     for (JointId id = 0; id < m_robot.m_joints.countJoints(); ++id)
@@ -598,6 +603,7 @@ void RobotRuntime::sense()
 {
     propagate();
     m_world.update();
+    m_motion_meter.update(m_robot.m_joints, m_time);
 
     for (std::size_t i = 0; i < m_robot.m_sensors.countDevices(); ++i)
     {

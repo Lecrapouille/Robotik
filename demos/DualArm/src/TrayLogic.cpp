@@ -23,20 +23,20 @@
 namespace dual_arm
 {
 
-/// Gap between the cup and the bottom face of the tray to grasp it: the
-/// weld holds it as it is (m).
+//! Gap between the cup and the bottom face of the tray to grasp it: the
+//! weld holds it as it is (m).
 static constexpr double CONTACT = 0.005;
-/// The tray goes up, and back down, by this much: clear of the rails (m).
+//! The tray goes up, and back down, by this much: clear of the rails (m).
 static constexpr double LIFT = 0.05;
-/// The cup goes down after the release (m).
+//! The cup goes down after the release (m).
 static constexpr double RETREAT = 0.04;
-/// Force of the drill on the tray, felt by its force sensor (N).
+//! Force of the drill on the tray, felt by its force sensor (N).
 static constexpr double DRILL_FORCE = 5.0;
-/// Speed of the drill along its path on the tray (m/s).
+//! Speed of the drill along its path on the tray (m/s).
 static constexpr double DRILL_SPEED = 0.06;
-/// Name of the path of the drill among the trajectories of the scenario.
+//! Name of the path of the drill among the trajectories of the scenario.
 static constexpr char const* DRILL_PATH = "drill";
-/// Times of the smooth moves (s): slow enough for the glasses.
+//! Times of the smooth moves (s): slow enough for the glasses.
 static constexpr double APPROACH_TIME = 2.5;
 static constexpr double REACH_TIME = 1.0;
 static constexpr double RAISE_TIME = 2.0;
@@ -44,14 +44,14 @@ static constexpr double CARRY_TIME = 20.0;
 static constexpr double LOWER_TIME = 2.0;
 static constexpr double RETREAT_TIME = 1.0;
 static constexpr int PRIORITY = 100;
-/// Joint servo gains of the arms: stiff enough to carry the tray and its
-/// glasses (0.7 kg) without sagging (the gravity compensation of the drive
-/// does not know the payload).
+//! Joint servo gains of the arms: stiff enough to carry the tray and its
+//! glasses (0.7 kg) without sagging (the gravity compensation of the drive
+//! does not know the payload).
 static constexpr double STIFF_KP = 800.0;
 static constexpr double STIFF_KD = 50.0;
 
 // -----------------------------------------------------------------------------
-/// A skill named @p_name on robot @p_robot holding @p_resources.
+//! A skill named @p_name on robot @p_robot holding @p_resources.
 static robotik::SkillSpec
 describe(std::string p_name,
          std::string p_robot,
@@ -203,7 +203,7 @@ void TrayLogic::addDrillSkills(robotik::Mission& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-/// The believed centre of @p_a lies in the footprint of @p_b.
+//! The believed centre of @p_a lies in the footprint of @p_b.
 static bool overFootprint(robotik::WorldObject const& p_a,
                           robotik::WorldObject const& p_b)
 {
@@ -212,7 +212,7 @@ static bool overFootprint(robotik::WorldObject const& p_a,
 }
 
 // -----------------------------------------------------------------------------
-/// An arm of the cell holds @p_object.
+//! An arm of the cell holds @p_object.
 static bool heldByAnyone(robotik::CellContext const& p_context,
                          std::string const& p_object)
 {

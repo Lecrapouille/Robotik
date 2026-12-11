@@ -9,6 +9,7 @@
 
 #include "JointCommands.hpp"
 
+#include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
 #include <algorithm>
@@ -18,11 +19,8 @@
 namespace robotik
 {
 
-/// Highest speed of the smooth movement curve divided by its mean speed.
-static constexpr double QUINTIC_PEAK = 1.875;
-
 // ----------------------------------------------------------------------------
-/// Joint values of a posture by joint id; an error names an unknown joint.
+//! Joint values of a posture by joint id; an error names an unknown joint.
 // ----------------------------------------------------------------------------
 static Result<std::vector<std::pair<JointId, double>>>
 resolve(Robot const& p_robot, JointPosture const& p_posture)
@@ -53,39 +51,13 @@ resolve(Robot const& p_robot, JointPosture const& p_posture)
 }
 
 // ----------------------------------------------------------------------------
-/// Normalized interpolation of two rotations, along the shortest turn.
-// ----------------------------------------------------------------------------
-static Quaternion blend(Quaternion const& p_a, Quaternion p_b, double p_s)
-{
-    double const dot =
-        p_a.w * p_b.w + p_a.x * p_b.x + p_a.y * p_b.y + p_a.z * p_b.z;
-    if (dot < 0.0)
-    {
-        p_b = Quaternion(-p_b.w, -p_b.x, -p_b.y, -p_b.z);
-    }
-    double const r = 1.0 - p_s;
-    return Quaternion(r * p_a.w + p_s * p_b.w,
-                      r * p_a.x + p_s * p_b.x,
-                      r * p_a.y + p_s * p_b.y,
-                      r * p_a.z + p_s * p_b.z)
-        .normalized();
-}
-
-// ----------------------------------------------------------------------------
-double TrajectoryPlayer::quintic(double p_tau)
-{
-    double const t3 = p_tau * p_tau * p_tau;
-    return t3 * (10.0 - 15.0 * p_tau + 6.0 * p_tau * p_tau);
-}
-
-// ----------------------------------------------------------------------------
 std::vector<double> TrajectoryPlayer::command(Robot const& p_robot) const
 {
     JointSet const& joints = p_robot.getJoints();
     std::vector<double> values(joints.countJoints());
     for (JointId id = 0; id < joints.countJoints(); ++id)
     {
-        values[id] = joints.getMode(id) == JointMode::Position
+        values[id] = isPositionMode(joints.getMode(id))
                          ? joints.getTarget(id)
                          : joints.getPosition(id);
     }
@@ -127,39 +99,6 @@ bool TrajectoryPlayer::solve(Robot const& p_robot,
         }
     }
     return true;
-}
-
-// ----------------------------------------------------------------------------
-Seconds TrajectoryPlayer::durationOf(Robot const& p_robot,
-                                     std::optional<Seconds> p_asked) const
-{
-    if (p_asked)
-    {
-        return std::max(*p_asked, MIN_DURATION);
-    }
-    JointSet const& joints = p_robot.getJoints();
-    double duration = 0.0;
-    bool limited = false;
-    for (JointId id = 0; id < joints.countJoints(); ++id)
-    {
-        double const speed =
-            joints.isPrismatic(id)
-                ? joints.getLimits(joints.requirePrismatic(id)).velocity.value()
-                : joints.getLimits(joints.requireRevolute(id)).velocity.value();
-        if (!std::isfinite(speed) || speed <= 0.0)
-        {
-            continue;
-        }
-        limited = true;
-        duration =
-            std::max(duration,
-                     QUINTIC_PEAK * std::abs(m_goal[id] - m_start[id]) / speed);
-    }
-    if (!limited)
-    {
-        return DEFAULT_DURATION;
-    }
-    return std::max(Seconds(duration), MIN_DURATION);
 }
 
 // ----------------------------------------------------------------------------
@@ -238,7 +177,6 @@ bool TrajectoryPlayer::begin(Robot const& p_robot)
     m_start = command(p_robot);
     m_goal = m_start;
     m_time = Seconds(0.0);
-    m_linear = false;
     std::optional<Seconds> asked;
     if (auto const* joint = std::get_if<JointTrajectory>(&m_trajectory))
     {
@@ -253,6 +191,32 @@ bool TrajectoryPlayer::begin(Robot const& p_robot)
     {
         auto const& path = std::get<CartesianTrajectory>(m_trajectory);
         CartesianWaypoint const& waypoint = path.waypoints[index];
+        asked = waypoint.duration;
+        if (path.path == CartesianTrajectory::Path::Linear)
+        {
+            // A straight line: planned whole now, it cannot fail on the way.
+            JointSet const& joints = p_robot.getJoints();
+            MotionState from;
+            from.position = m_start;
+            from.velocity.assign(m_start.size(), 0.0);
+            from.acceleration.assign(m_start.size(), 0.0);
+            auto motion = planLinearMove(
+                p_robot,
+                from,
+                m_link,
+                waypoint.pose,
+                limitsOf(joints),
+                std::max(asked.value_or(MIN_DURATION), MIN_DURATION));
+            if (!motion)
+            {
+                fail(m_link + " cannot follow the straight line to waypoint " +
+                     std::to_string(index) + ": " + motion.error());
+                return false;
+            }
+            m_duration = motion.value().duration;
+            m_player.start(motion.take());
+            return true;
+        }
         std::vector<double> seed = m_start;
         for (auto const& [id, value] : m_seeds[index])
         {
@@ -264,29 +228,38 @@ bool TrajectoryPlayer::begin(Robot const& p_robot)
                  " (IK did not converge)");
             return false;
         }
-        asked = waypoint.duration;
-        if (path.path == CartesianTrajectory::Path::Linear)
-        {
-            JointPosture now;
-            Robot::Model const& model = p_robot.getModel();
-            JointSet const& joints = p_robot.getJoints();
-            for (JointId id = 0; id < joints.countJoints(); ++id)
-            {
-                if (joints.isPrismatic(id))
-                {
-                    now.lengths[model.joints[id]] = Length(m_start[id]);
-                }
-                else
-                {
-                    now.angles[model.joints[id]] = Radians(m_start[id]);
-                }
-            }
-            m_from = p_robot.requireFramePose(m_link, now);
-            m_to = waypoint.pose;
-            m_linear = true;
-        }
     }
-    m_duration = durationOf(p_robot, asked);
+    // A joint move: planned once, under the limits of each joint.
+    JointSet const& joints = p_robot.getJoints();
+    for (JointId id = 0; id < joints.countJoints(); ++id)
+    {
+        m_goal[id] =
+            joints.isPrismatic(id)
+                ? detail::clampJoint(
+                      joints, joints.requirePrismatic(id), Length(m_goal[id]))
+                      .value()
+                : detail::clampJoint(
+                      joints, joints.requireRevolute(id), Radians(m_goal[id]))
+                      .value();
+    }
+    MotionState from;
+    from.position = m_start;
+    from.velocity.assign(m_start.size(), 0.0);
+    from.acceleration.assign(m_start.size(), 0.0);
+    auto motion =
+        planJointMove(joints,
+                      from,
+                      m_goal,
+                      limitsOf(joints),
+                      std::max(asked.value_or(MIN_DURATION), MIN_DURATION));
+    if (!motion)
+    {
+        fail("cannot move to waypoint " + std::to_string(index) + ": " +
+             motion.error());
+        return false;
+    }
+    m_duration = motion.value().duration;
+    m_player.start(motion.take());
     return true;
 }
 
@@ -342,29 +315,7 @@ void TrajectoryPlayer::update(Robot& p_robot, Seconds p_dt)
         return;
     }
     m_time += p_dt;
-    double const s = quintic(std::min((m_time / m_duration).value(), 1.0));
-    std::vector<double> positions(m_start.size());
-    if (m_linear)
-    {
-        Pose const along{ m_from.position +
-                              (m_to.position - m_from.position) * s,
-                          blend(m_from.rotation, m_to.rotation, s) };
-        if (!solve(p_robot, along, command(p_robot), positions))
-        {
-            fail(m_link + " cannot follow the straight line to waypoint " +
-                 std::to_string(m_cursor) + " (IK did not converge)");
-            p_robot.getJoints().hold();
-            return;
-        }
-    }
-    else
-    {
-        for (std::size_t i = 0; i < positions.size(); ++i)
-        {
-            positions[i] = m_start[i] + (m_goal[i] - m_start[i]) * s;
-        }
-    }
-    detail::applyJointPositions(p_robot, positions);
+    m_player.update(p_robot.getJoints(), p_dt);
     if (m_time + Seconds(1e-12) < m_duration)
     {
         return;

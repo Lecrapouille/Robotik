@@ -5,31 +5,34 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Clock.hpp
-/// Gives every part of a mission the same time. It follows the simulation or a
-/// clock on the real robot.
-///
-/// The decisions of a mission (behavior trees, plans, skills, the story)
-/// must all read the same time, or a timeout of a tree and the age of a
-/// belief disagree. In a simulation, that time is the simulated one: it moves
-/// by the step asked, and a slow computer does not change the run. On a real
-/// robot, time moves alone: it is the monotonic clock of the host. A
-/// @ref robotik::Clock gives that one time; the code that decides never asks
-/// @c std::chrono itself.
-///
-/// A clock also gives the hour of the day: a reception robot compares it
-/// with the time of a meeting. A simulation starts at the hour the
-/// scenario gives (@c clock: @c { time_of_day: "09:40" }); a real robot
-/// reads the hour of its computer.
-///
-/// @par Contract
-/// - Promises: @c now() never goes back between two resets.
-/// - Expects: one owner advances a @ref robotik::SimulatedClock (the step loop
-///   of the cell, from the time of its physics); everything else only reads
-///   (@c RoboticCell::time, the behavior trees, the planner, the skills
-///   through @c RobotContext::time).
-/// - Promises: @c getTimeOfDay() is in [0, 24 h): it starts again at
-///   midnight.
+// ****************************************************************************
+//! @file Clock.hpp
+//! Gives every part of a mission the same time. It follows the simulation or a
+//! clock on the real robot.
+//!
+//! The decisions of a mission (behavior trees, plans, skills, the story)
+//! must all read the same time, or a timeout of a tree and the age of a
+//! belief disagree. In a simulation, that time is the simulated one: it moves
+//! by the step asked, and a slow computer does not change the run. On a real
+//! robot, time moves alone: it is the monotonic clock of the host. A
+//! @ref robotik::Clock gives that one time; the code that decides never asks
+//! @c std::chrono itself.
+//!
+//! A clock also gives the hour of the day: a reception robot compares it
+//! with the time of a meeting. A simulation starts at the hour the
+//! scenario gives (@c clock: @c { time_of_day: "09:40" }); a real robot
+//! reads the hour of its computer.
+//!
+//! @par Contract
+//! - Promises: @c now() never goes back between two resets.
+//! - Expects: one owner advances a @ref robotik::SimulatedClock (the step loop
+//!   of the cell, from the time of its physics); everything else only reads
+//!   (@c RoboticCell::time, the behavior trees, the planner, the skills
+//!   through @c RobotContext::time).
+//! - Promises: @c getTimeOfDay() is in [0, 24 h): it starts again at
+//!   midnight.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
@@ -46,17 +49,17 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// The time every part of a mission reads.
-///
-/// All robots and decisions share one clock. Simulation time therefore behaves
-/// the same on slow and fast computers. A hardware run also reads its time from
-/// one place.
-///
-/// @code
-/// robotik::SimulatedClock clock;
-/// clock.advance(robotik::Seconds(0.01));
-/// robotik::Seconds const t = clock.now();   // 0.01 s
-/// @endcode
+//! The time every part of a mission reads.
+//!
+//! All robots and decisions share one clock. Simulation time therefore behaves
+//! the same on slow and fast computers. A hardware run also reads its time from
+//! one place.
+//!
+//! @code
+//! robotik::SimulatedClock clock;
+//! clock.advance(robotik::Seconds(0.01));
+//! robotik::Seconds const t = clock.now();   // 0.01 s
+//! @endcode
 // ****************************************************************************
 class Clock
 {
@@ -64,23 +67,23 @@ public:
 
     virtual ~Clock() = default;
 
-    /// One day, the period of @ref getTimeOfDay.
+    //! One day, the period of @ref getTimeOfDay.
     static constexpr double DAY_S = 86400.0;
 
-    /// @return The time since the start of the episode.
+    //! @return The time since the start of the episode.
     [[nodiscard]] virtual Seconds now() const = 0;
 
-    /// @return The hour now, as the time since midnight, in [0, 24 h).
+    //! @return The hour now, as the time since midnight, in [0, 24 h).
     [[nodiscard]] virtual Seconds getTimeOfDay() const = 0;
 
-    /// Back to zero, for a new episode.
+    //! Back to zero, for a new episode.
     virtual void reset() = 0;
 };
 
 // ----------------------------------------------------------------------------
-/// Reads an hour of a file: "09:40" or "09:40:30".
-/// @param p_text Hours (0 to 23), minutes, and seconds if any.
-/// @return The time since midnight, or a failure that quotes the text.
+//! Reads an hour of a file: "09:40" or "09:40:30".
+//! @param p_text Hours (0 to 23), minutes, and seconds if any.
+//! @return The time since midnight, or a failure that quotes the text.
 // ----------------------------------------------------------------------------
 [[nodiscard]] inline Result<Seconds> parseTimeOfDay(std::string_view p_text)
 {
@@ -101,8 +104,8 @@ public:
 }
 
 // ----------------------------------------------------------------------------
-/// Writes an hour for a person: "09:40", or "09:40:30" with seconds.
-/// @param p_time A time since midnight; taken modulo one day.
+//! Writes an hour for a person: "09:40", or "09:40:30" with seconds.
+//! @param p_time A time since midnight; taken modulo one day.
 // ----------------------------------------------------------------------------
 [[nodiscard]] inline std::string formatTimeOfDay(Seconds p_time)
 {
@@ -132,38 +135,38 @@ public:
 }
 
 // ****************************************************************************
-/// Simulated time: it moves only when the mission steps.
-///
-/// MuJoCo may divide the requested @c dt into smaller steps. @ref set copies
-/// its resulting time exactly, so the mission clock stays aligned with the
-/// physics.
-///
-/// @code
-/// robotik::SimulatedClock clock;
-/// clock.advance(robotik::Seconds(0.01));   // one step
-/// clock.reset();                           // a new episode: 0 s
-/// @endcode
+//! Simulated time: it moves only when the mission steps.
+//!
+//! MuJoCo may divide the requested @c dt into smaller steps. @ref set copies
+//! its resulting time exactly, so the mission clock stays aligned with the
+//! physics.
+//!
+//! @code
+//! robotik::SimulatedClock clock;
+//! clock.advance(robotik::Seconds(0.01));   // one step
+//! clock.reset();                           // a new episode: 0 s
+//! @endcode
 // ****************************************************************************
 class SimulatedClock final: public Clock
 {
 public:
 
-    /// @return The simulated time since the last @ref reset.
+    //! @return The simulated time since the last @ref reset.
     [[nodiscard]] Seconds now() const override
     {
         return m_now;
     }
 
-    /// @return The hour of the start (@ref setStartOfDay) plus the
-    ///   simulated time, in [0, 24 h).
+    //! @return The hour of the start (@ref setStartOfDay) plus the
+    //!   simulated time, in [0, 24 h).
     [[nodiscard]] Seconds getTimeOfDay() const override
     {
         return Seconds(std::fmod((m_start_of_day + m_now).value(), DAY_S));
     }
 
     // -------------------------------------------------------------------------
-    /// Moves the time by one step.
-    /// @param p_dt Duration of the step (positive).
+    //! Moves the time by one step.
+    //! @param p_dt Duration of the step (positive).
     // -------------------------------------------------------------------------
     void advance(Seconds p_dt)
     {
@@ -171,23 +174,23 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Takes the time given by the physics (it must not go back).
-    /// @param p_now Time of the physics since the reset.
+    //! Takes the time given by the physics (it must not go back).
+    //! @param p_now Time of the physics since the reset.
     // -------------------------------------------------------------------------
     void set(Seconds p_now)
     {
         m_now = p_now;
     }
 
-    /// Back to zero, for a new episode.
+    //! Back to zero, for a new episode.
     void reset() override
     {
         m_now = Seconds{};
     }
 
     // -------------------------------------------------------------------------
-    /// Gives the hour at the start of each episode (midnight by default).
-    /// @param p_time Time since midnight, e.g. @c parseTimeOfDay("09:40").
+    //! Gives the hour at the start of each episode (midnight by default).
+    //! @param p_time Time since midnight, e.g. @c parseTimeOfDay("09:40").
     // -------------------------------------------------------------------------
     void setStartOfDay(Seconds p_time)
     {
@@ -197,22 +200,22 @@ public:
 
 private:
 
-    /// Time since the last reset.
+    //! Time since the last reset.
     Seconds m_now{};
-    /// The hour at the start of the episode.
+    //! The hour at the start of the episode.
     Seconds m_start_of_day{};
 };
 
 // ****************************************************************************
-/// Real elapsed time from the computer clock. This clock never moves backwards.
-///
-/// It never jumps when the date of the computer changes
-/// (@c std::chrono::steady_clock).
-///
-/// @code
-/// robotik::SteadyClock clock;            // starts at 0 s now
-/// robotik::Seconds const t = clock.now();
-/// @endcode
+//! Real elapsed time from the computer clock. This clock never moves backwards.
+//!
+//! It never jumps when the date of the computer changes
+//! (@c std::chrono::steady_clock).
+//!
+//! @code
+//! robotik::SteadyClock clock;            // starts at 0 s now
+//! robotik::Seconds const t = clock.now();
+//! @endcode
 // ****************************************************************************
 class SteadyClock final: public Clock
 {
@@ -220,7 +223,7 @@ public:
 
     SteadyClock() : m_start(std::chrono::steady_clock::now()) {}
 
-    /// @return Time since the construction or the last @ref reset.
+    //! @return Time since the construction or the last @ref reset.
     [[nodiscard]] Seconds now() const override
     {
         std::chrono::duration<double> const elapsed =
@@ -228,7 +231,7 @@ public:
         return Seconds(elapsed.count());
     }
 
-    /// @return The hour of the computer (its time zone), in [0, 24 h).
+    //! @return The hour of the computer (its time zone), in [0, 24 h).
     [[nodiscard]] Seconds getTimeOfDay() const override
     {
         std::time_t const now = std::chrono::system_clock::to_time_t(
@@ -239,7 +242,7 @@ public:
                        local.tm_sec);
     }
 
-    /// Starts again from zero.
+    //! Starts again from zero.
     void reset() override
     {
         m_start = std::chrono::steady_clock::now();
@@ -247,7 +250,7 @@ public:
 
 private:
 
-    /// Wall time of the start of the episode.
+    //! Wall time of the start of the episode.
     std::chrono::steady_clock::time_point m_start;
 };
 

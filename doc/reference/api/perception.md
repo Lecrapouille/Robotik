@@ -41,6 +41,4 @@ p_mission.perception().add<RedBlobDetector>();
 
 Other sensors (`RobotIK/Robot/Sensors/`): `Imu`, `RangeScanner`, `ForceTorqueSensor`. All derive from `Sensor` (`getName()`, `getFrequency()`, `countSamples()`, `getStamp()`), and their readings derive from `Measurement` (time stamp, frame, sequence, validity). A skill reads them through `Robot::getSensors()`, read only; the runtime adds them (`RobotRuntime::addSensor`) and sets their image source and noise seed.
 
-Sensor rates use `Frequency`. Each `NoiseModel<Quantity>` carries the unit
-of its channel: acceleration, angular velocity, force, torque or length.
-Lidar distances use `Lengthf`, which keeps the float precision of the buffer.
+Sensor rates use `Frequency`. Each `NoiseModel<Quantity>` carries the unit of its channel: acceleration, angular velocity, force, torque or length. Lidar distances use `Lengthf`, which keeps the float precision of the buffer.

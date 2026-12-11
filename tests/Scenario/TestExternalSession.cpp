@@ -49,7 +49,7 @@ static char const* const STORY = R"(
 )";
 
 // -----------------------------------------------------------------------------
-/// A scenario of the desk world, with @p p_body under scenario.
+//! A scenario of the desk world, with @p p_body under scenario.
 static robotik::Scenario scenarioWith(std::string const& p_body)
 {
     robotik::ScenarioSource source;
@@ -61,10 +61,19 @@ static robotik::Scenario scenarioWith(std::string const& p_body)
 }
 
 // -----------------------------------------------------------------------------
-/// @return True when @p p_text holds @p p_part.
+//! @return True when @p p_text holds @p p_part.
 static bool has(std::string const& p_text, std::string const& p_part)
 {
     return p_text.find(p_part) != std::string::npos;
+}
+
+// -----------------------------------------------------------------------------
+//! @return A JSON-RPC 2.0 request with id 1.
+static std::string call(std::string const& p_method,
+                        std::string const& p_params = "{}")
+{
+    return R"({"jsonrpc": "2.0", "id": 1, "method": ")" + p_method +
+           R"(", "params": )" + p_params + "}";
 }
 
 // -----------------------------------------------------------------------------
@@ -83,11 +92,11 @@ TEST(ExternalSession, TheActorsStartWhereTheOtherSimulatorPutsThem)
         robotik::require(robotik::StandaloneSimulation::open(scenarioWith(STORY)));
     robotik::ExternalSession session(opened.simulation());
     std::string const answer = session.handle(
-        R"({"op": "reset", "seed": 3, "poses": {
+        call("reset", R"({"seed": 3, "poses": {
               "visitor": {"position": [0.5, 5.0, 0.0], "rpy": [0, 0, 3.14159]},
               "desk": {"position": [2.0, 0.0, 0.375]},
               "robot": {"position": [1.0, 1.0, 0.0]},
-              "lamp": {"position": [9.0, 9.0, 0.0]}}})");
+              "lamp": {"position": [9.0, 9.0, 0.0]}}})"));
     EXPECT_TRUE(has(answer, R"("id": "visitor", "position": [0.5, 5, 0])"))
         << answer;
     EXPECT_TRUE(has(answer, R"("heading": 3.14159)")) << answer;
@@ -105,33 +114,33 @@ TEST(ExternalSession, TheStoryHearsTheRobotAndReadsTheValues)
         robotik::require(robotik::StandaloneSimulation::open(scenarioWith(STORY)));
     robotik::ExternalSession session(opened.simulation());
     (void)session.handle(
-        R"({"op": "reset", "poses": {"visitor": {"position": [0.5, 0.0, 0.0]},
-              "desk": {"position": [2.0, 0.0, 0.375]}}})");
+        call("reset", R"({"poses": {"visitor": {"position": [0.5, 0.0, 0.0]},
+              "desk": {"position": [2.0, 0.0, 0.375]}}})"));
     std::string answer = session.handle(
-        R"({"op": "step", "time": 0.1, "said": [
-              {"speaker": "robot", "id": "hello", "text": "Hello"}]})");
+        call("step", R"({"time": 0.1, "said": [
+              {"speaker": "robot", "id": "hello", "text": "Hello"}]})"));
     for (int i = 2; i < 10; ++i)
     {
-        answer += session.handle(R"({"op": "step", "time": )" +
-                                 std::to_string(0.05 * i + 0.05) + "}");
+        answer += session.handle(call("step", R"({"time": )" +
+                                 std::to_string(0.05 * i + 0.05) + "}"));
     }
     EXPECT_TRUE(has(answer,
                     R"({"speaker": "visitor", "id": "thanks", "text": "Thank you", "to": "robot"})"))
         << answer;
 
     (void)session.handle(
-        R"j({"op": "step", "time": 1.0, "values": {"(skill_succeeded CheckIn)": 1}})j");
+        call("step", R"j({"time": 1.0, "values": {"(skill_succeeded CheckIn)": 1}})j"));
     for (int i = 1; i <= 40; ++i)
     {
-        answer = session.handle(R"({"op": "step", "time": )" +
-                                std::to_string(1.0 + 0.1 * i) + "}");
+        answer = session.handle(call("step", R"({"time": )" +
+                                std::to_string(1.0 + 0.1 * i) + "}"));
     }
     EXPECT_NEAR(opened.simulation().cell().requirePose("visitor").position.x,
                 1.5,
                 0.15)
         << "the query the other simulator answered starts the walk; " << answer;
 
-    answer = session.handle(R"({"op": "conclude"})");
+    answer = session.handle(call("conclude"));
     EXPECT_TRUE(has(answer, R"("outcome": "interrupted", "passed": true)"))
         << answer;
 }
@@ -144,38 +153,39 @@ TEST(ExternalSession, ARefusedMessageChangesNothing)
     robotik::Simulation& simulation = opened.simulation();
     robotik::ExternalSession session(simulation);
     (void)session.handle(
-        R"({"op": "reset", "poses": {"visitor": {"position": [0.5, 0.0, 0.0]}}})");
-    (void)session.handle(R"({"op": "step", "time": 0.1})");
+        call("reset", R"({"poses": {"visitor": {"position": [0.5, 0.0, 0.0]}}})"));
+    (void)session.handle(call("step", R"({"time": 0.1})"));
 
     auto const refused = [&](std::string const& p_message,
                              std::string const& p_why)
     {
         std::string const answer = session.handle(p_message);
-        EXPECT_TRUE(has(answer, R"({"error": )")) << answer;
+        EXPECT_TRUE(has(answer, R"("error": {"code": -3260)")) << answer;
         EXPECT_TRUE(has(answer, p_why)) << answer;
         EXPECT_NEAR(simulation.time().value(), 0.1, 1e-9) << p_message;
         EXPECT_DOUBLE_EQ(simulation.cell().external()->getTime().value(), 0.1)
             << p_message;
     };
-    refused(R"({"op": "step", "time": 0.2, "poses": {"visitor": {"position": [1, 1, 0]}}})",
+    refused(call("step", R"({"time": 0.2, "poses": {"visitor": {"position": [1, 1, 0]}}})"),
             "is an actor: the story moves it");
-    refused(R"({"op": "step", "time": 0.2, "poses": {"desk": {"position": [1, 1, 0]}}})",
+    refused(call("step", R"({"time": 0.2, "poses": {"desk": {"position": [1, 1, 0]}}})"),
             "is a prop: it moves only at a reset");
-    refused(R"({"op": "step", "time": 0.2, "values": {"battery": 1}})",
+    refused(call("step", R"({"time": 0.2, "values": {"battery": 1}})"),
             "value 'battery': no metric nor query");
-    refused(R"({"op": "step", "time": 0.2, "joints": {"robot": {"elbow": 1}}})",
+    refused(call("step", R"({"time": 0.2, "joints": {"robot": {"elbow": 1}}})"),
             "'robot' has no joint 'elbow'");
-    refused(R"({"op": "step", "time": 0.2, "said": [{"speaker": "visitor", "text": "Hi"}]})",
+    refused(call("step", R"({"time": 0.2, "said": [{"speaker": "visitor", "text": "Hi"}]})"),
             "'visitor' is no robot");
-    refused(R"({"op": "step", "time": 0.1})", "the time must move forward");
-    refused(R"({"op": "jump"})", "unknown op 'jump'");
-    refused("[1, 2]", "not a JSON object");
+    refused(call("step", R"({"time": 0.1})"), "the time must move forward");
+    refused(call("jump"), "unknown method 'jump'");
+    refused("[1, 2]", "invalid request");
+    refused(R"({"method": "step", "id": 1})", "invalid request");
     EXPECT_DOUBLE_EQ(
         simulation.cell().external()->getValue("visitor_registered"), 0.0);
 
     std::string const answer = session.handle(
-        R"({"op": "step", "time": 0.2, "values": {"visitor_registered": 1},
-            "joints": {"robot": {"joint2": 0.3}}})");
+        call("step", R"({"time": 0.2, "values": {"visitor_registered": 1},
+            "joints": {"robot": {"joint2": 0.3}}})"));
     EXPECT_FALSE(has(answer, "error")) << answer;
     EXPECT_TRUE(simulation.evaluate("(= visitor_registered 1)").holds);
 }
@@ -187,8 +197,26 @@ TEST(ExternalSession, AQuitHasNoAnswer)
         robotik::require(robotik::StandaloneSimulation::open(scenarioWith(STORY)));
     robotik::ExternalSession session(opened.simulation());
     EXPECT_TRUE(session.running());
-    EXPECT_EQ(session.handle(R"({"op": "quit"})"), "");
+    EXPECT_EQ(session.handle(call("quit")), "");
     EXPECT_FALSE(session.running());
+}
+
+// -----------------------------------------------------------------------------
+TEST(ExternalSession, TheAnswerCarriesTheIdOfTheRequest)
+{
+    auto opened =
+        robotik::require(robotik::StandaloneSimulation::open(scenarioWith(STORY)));
+    robotik::ExternalSession session(opened.simulation());
+    std::string const answer = session.handle(
+        R"({"jsonrpc": "2.0", "id": "a7", "method": "reset"})");
+    EXPECT_TRUE(has(answer, R"({"jsonrpc": "2.0", "id": "a7", "result": {"time": 0)"))
+        << answer;
+    EXPECT_EQ(session.handle(R"({"jsonrpc": "2.0", "method": "step",
+                                 "params": {"time": 0.1}})"),
+              "")
+        << "a notification has no answer";
+    EXPECT_NEAR(opened.simulation().time().value(), 0.1, 1e-9);
+    EXPECT_TRUE(has(session.handle("{oops"), R"("id": null, "error": {"code": -32700)"));
 }
 
 // -----------------------------------------------------------------------------
@@ -204,9 +232,9 @@ TEST(ExternalSession, TheHostStepsTheSimulation)
             steps.push_back(p_dt.value());
             opened.step(p_dt);
         });
-    (void)session.handle(R"({"op": "reset"})");
-    (void)session.handle(R"({"op": "step", "time": 0.05})");
-    (void)session.handle(R"({"op": "step", "time": 0.25})");
+    (void)session.handle(call("reset"));
+    (void)session.handle(call("step", R"({"time": 0.05})"));
+    (void)session.handle(call("step", R"({"time": 0.25})"));
     ASSERT_EQ(steps.size(), 2U);
     EXPECT_NEAR(steps[1], 0.2, 1e-12);
     EXPECT_NEAR(opened.simulation().time().value(), 0.25, 1e-12);

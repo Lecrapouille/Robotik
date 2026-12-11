@@ -1,0 +1,332 @@
+{
+ "revision": 5,
+ "type": "GRAFCET",
+ "nets": [
+  {
+   "name": "Robot",
+   "places": [
+    {
+     "id": 0,
+     "caption": "Goto stock",
+     "tokens": 1,
+     "x": 200,
+     "y": 80
+    },
+    {
+     "id": 1,
+     "caption": "Load M1",
+     "tokens": 0,
+     "x": 200,
+     "y": 180
+    },
+    {
+     "id": 2,
+     "caption": "Wait M2",
+     "tokens": 0,
+     "x": 200,
+     "y": 280
+    },
+    {
+     "id": 3,
+     "caption": "Transfer",
+     "tokens": 0,
+     "x": 200,
+     "y": 380
+    },
+    {
+     "id": 4,
+     "caption": "Unload",
+     "tokens": 0,
+     "x": 200,
+     "y": 480
+    }
+   ],
+   "transitions": [
+    {
+     "id": 0,
+     "caption": "done(Goto(stock))",
+     "x": 200,
+     "y": 130
+    },
+    {
+     "id": 1,
+     "caption": "done(Load)",
+     "x": 200,
+     "y": 230
+    },
+    {
+     "id": 2,
+     "caption": "M2:X2",
+     "x": 200,
+     "y": 330
+    },
+    {
+     "id": 3,
+     "caption": "done(Transfer)",
+     "x": 200,
+     "y": 430
+    },
+    {
+     "id": 4,
+     "caption": "done(Unload)",
+     "x": 200,
+     "y": 530
+    }
+   ],
+   "arcs": [
+    {
+     "from": "P0",
+     "to": "T0"
+    },
+    {
+     "from": "T0",
+     "to": "P1",
+     "duration": 0
+    },
+    {
+     "from": "P1",
+     "to": "T1"
+    },
+    {
+     "from": "T1",
+     "to": "P2",
+     "duration": 0
+    },
+    {
+     "from": "P2",
+     "to": "T2"
+    },
+    {
+     "from": "T2",
+     "to": "P3",
+     "duration": 0
+    },
+    {
+     "from": "P3",
+     "to": "T3"
+    },
+    {
+     "from": "T3",
+     "to": "P4",
+     "duration": 0
+    },
+    {
+     "from": "P4",
+     "to": "T4"
+    },
+    {
+     "from": "T4",
+     "to": "P0",
+     "duration": 0
+    }
+   ],
+   "actions": [
+    {
+     "place_id": 0,
+     "qualifier": "N",
+     "color": "green",
+     "name": "Goto(stock)",
+     "script": "skill",
+     "duration": 0
+    },
+    {
+     "place_id": 1,
+     "qualifier": "N",
+     "color": "green",
+     "name": "Load",
+     "script": "skill",
+     "duration": 0
+    },
+    {
+     "place_id": 3,
+     "qualifier": "N",
+     "color": "green",
+     "name": "Transfer",
+     "script": "skill",
+     "duration": 0
+    },
+    {
+     "place_id": 4,
+     "qualifier": "N",
+     "color": "green",
+     "name": "Unload",
+     "script": "skill",
+     "duration": 0
+    }
+   ],
+   "inputs": []
+  },
+  {
+   "name": "M1",
+   "places": [
+    {
+     "id": 0,
+     "caption": "Empty",
+     "tokens": 1,
+     "x": 500,
+     "y": 80
+    },
+    {
+     "id": 1,
+     "caption": "Working",
+     "tokens": 0,
+     "x": 500,
+     "y": 180
+    },
+    {
+     "id": 2,
+     "caption": "Finished",
+     "tokens": 0,
+     "x": 500,
+     "y": 280
+    }
+   ],
+   "transitions": [
+    {
+     "id": 0,
+     "caption": "done(Load)",
+     "x": 500,
+     "y": 130
+    },
+    {
+     "id": 1,
+     "caption": "done(Machine(m1))",
+     "x": 500,
+     "y": 230
+    },
+    {
+     "id": 2,
+     "caption": "done(Transfer)",
+     "x": 500,
+     "y": 330
+    }
+   ],
+   "arcs": [
+    {
+     "from": "P0",
+     "to": "T0"
+    },
+    {
+     "from": "T0",
+     "to": "P1",
+     "duration": 0
+    },
+    {
+     "from": "P1",
+     "to": "T1"
+    },
+    {
+     "from": "T1",
+     "to": "P2",
+     "duration": 0
+    },
+    {
+     "from": "P2",
+     "to": "T2"
+    },
+    {
+     "from": "T2",
+     "to": "P0",
+     "duration": 0
+    }
+   ],
+   "actions": [
+    {
+     "place_id": 1,
+     "qualifier": "N",
+     "color": "green",
+     "name": "Machine(m1)",
+     "script": "skill",
+     "duration": 0
+    }
+   ],
+   "inputs": []
+  },
+  {
+   "name": "M2",
+   "places": [
+    {
+     "id": 0,
+     "caption": "Empty",
+     "tokens": 1,
+     "x": 700,
+     "y": 80
+    },
+    {
+     "id": 1,
+     "caption": "Working",
+     "tokens": 0,
+     "x": 700,
+     "y": 180
+    },
+    {
+     "id": 2,
+     "caption": "Finished",
+     "tokens": 0,
+     "x": 700,
+     "y": 280
+    }
+   ],
+   "transitions": [
+    {
+     "id": 0,
+     "caption": "done(Transfer)",
+     "x": 700,
+     "y": 130
+    },
+    {
+     "id": 1,
+     "caption": "done(Machine(m2))",
+     "x": 700,
+     "y": 230
+    },
+    {
+     "id": 2,
+     "caption": "done(Unload)",
+     "x": 700,
+     "y": 330
+    }
+   ],
+   "arcs": [
+    {
+     "from": "P0",
+     "to": "T0"
+    },
+    {
+     "from": "T0",
+     "to": "P1",
+     "duration": 0
+    },
+    {
+     "from": "P1",
+     "to": "T1"
+    },
+    {
+     "from": "T1",
+     "to": "P2",
+     "duration": 0
+    },
+    {
+     "from": "P2",
+     "to": "T2"
+    },
+    {
+     "from": "T2",
+     "to": "P0",
+     "duration": 0
+    }
+   ],
+   "actions": [
+    {
+     "place_id": 1,
+     "qualifier": "N",
+     "color": "green",
+     "name": "Machine(m2)",
+     "script": "skill",
+     "duration": 0
+    }
+   ],
+   "inputs": []
+  }
+ ]
+}

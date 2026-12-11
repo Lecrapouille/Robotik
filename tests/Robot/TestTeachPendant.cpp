@@ -25,7 +25,7 @@
 using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
-/// The 6-axis arm held at a ready posture, with MuJoCo or without physics.
+//! The 6-axis arm held at a ready posture, with MuJoCo or without physics.
 static robotik::StandaloneRobot readyArm(bool p_physics)
 {
     robotik::StandaloneRobot::Setup setup;
@@ -41,7 +41,7 @@ static robotik::StandaloneRobot readyArm(bool p_physics)
 }
 
 // -----------------------------------------------------------------------------
-TEST(TeachPendant, QuinticReturnsToTheRecordedJoints)
+TEST(TeachPendant, ReplayReturnsToTheRecordedJoints)
 {
     compages::world::World world;
     robotik::RobotRuntime runtime(
@@ -58,11 +58,19 @@ TEST(TeachPendant, QuinticReturnsToTheRecordedJoints)
     robotik::TrajectoryPlayer player;
     ASSERT_TRUE(player.goTo(robot, pendant.getTrajectory(), 0));
     EXPECT_TRUE(player.isPlaying());
+    // The waypoint asks 1 s: the move lasts at least that long, longer if
+    // the limits of the joint need it.
     player.update(robot, robotik::Seconds(0.5));
-    EXPECT_NEAR(robot.getJoints().getTarget(0), 0.2, 1e-9);
+    EXPECT_GT(robot.getJoints().getTarget(0), 0.0);
+    EXPECT_LT(robot.getJoints().getTarget(0), 0.4);
+    EXPECT_TRUE(player.isPlaying());
+    player.update(robot, robotik::Seconds(0.49));
     EXPECT_TRUE(player.isPlaying());
 
-    player.update(robot, robotik::Seconds(0.5));
+    for (int i = 0; i < 1000 && player.isPlaying(); ++i)
+    {
+        player.update(robot, robotik::Seconds(0.01));
+    }
     EXPECT_NEAR(robot.getJoints().getTarget(0), 0.0, 1e-9);
     EXPECT_FALSE(player.isPlaying());
 }
@@ -253,7 +261,7 @@ TEST(TeachPendant, AWaypointOfOtherJointsIsRefusedWithTheSameCount)
 }
 
 // -----------------------------------------------------------------------------
-/// The commanded joints of @p_robot, as a posture.
+//! The commanded joints of @p_robot, as a posture.
 static robotik::JointPosture commanded(robotik::Robot const& p_robot)
 {
     robotik::JointPosture posture;

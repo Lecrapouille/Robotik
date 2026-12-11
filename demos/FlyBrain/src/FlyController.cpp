@@ -19,14 +19,14 @@ static constexpr double GROUND_Z_M = 0.19;
 static constexpr double PI = 3.14159265358979323846;
 
 // -----------------------------------------------------------------------------
-/// Clamps a command before it becomes a speed.
+//! Clamps a command before it becomes a speed.
 static double clampUnit(double p_value, double p_low, double p_high)
 {
     return std::clamp(p_value, p_low, p_high);
 }
 
 // -----------------------------------------------------------------------------
-/// Standing posture, wing stroke back to the start.
+//! Standing posture, wing stroke back to the start.
 void FlyController::reset()
 {
     m_posture = {};
@@ -34,9 +34,9 @@ void FlyController::reset()
 }
 
 // -----------------------------------------------------------------------------
-/// Calculate the new body position, then send joint targets to the robot model.
-/// A zero lift command keeps the current height. This calculation cancels
-/// weight; the robot model does not.
+//! Calculate the new body position, then send joint targets to the robot model.
+//! A zero lift command keeps the current height. This calculation cancels
+//! weight; the robot model does not.
 void FlyController::apply(FlyAction const& p_action,
                           FlyPlant& p_plant,
                           double p_dt)

@@ -44,5 +44,5 @@ scenario:
     - { condition: (== (collision_count right) 0), phase: always }
     - (event_done belt_jam)
     - (== planner.replans 0)
-    # The jam costs its 3 s: the run without it ends at about 19.8 s.
-    - (> time 22)
+    # The jam costs its 3 s: the run without it ends at about 17.5 s.
+    - (> time 20)

@@ -29,7 +29,7 @@ CXX_STANDARD := c++20
 
 #? The plugins to build: PLUGINS="A B" builds only A and B.
 PLUGINS ?= HelloWorld Painter PickAndPlace DualArm LineFollower FlyBrain FactoryLine \
-    MicroDuck HumanoidWalk Reception
+    MicroDuck HumanoidWalk Reception MachineTending
 override PLUGINS := $(sort $(PLUGINS))
 
 #? The folders of the sources of the plugins: PLUGIN_DIRS="demos ~/my_plugins".

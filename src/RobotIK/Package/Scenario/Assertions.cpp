@@ -17,7 +17,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// A duration for the messages: "5 s", "2.5 s".
+//! A duration for the messages: "5 s", "2.5 s".
 static std::string seconds(Seconds p_time)
 {
     std::ostringstream text;

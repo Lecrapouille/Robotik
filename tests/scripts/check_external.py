@@ -10,9 +10,9 @@
 Acts as the other simulator: the robot says hello at 0.5 s and its CheckIn
 skill succeeds at 2 s; the visitor of the scenario answers and walks to the
 desk. Checks the answers over the TCP port and the exit code. With an
-experiment, lists its runs (op runs), asks for each of them (op next) and
+experiment, lists its runs (method runs), asks for each of them (method next) and
 plays them one after the other on the same connection, then plays the first
-one again (op next with its index).
+one again (method next with its index). Every request is JSON-RPC 2.0.
 
 Usage: check_external.py <robotik-run> <x.scenario.yaml> [<x.experiment.yaml>].
 Exit with code 1 when a check fails.
@@ -36,23 +36,46 @@ def serve(executable: str, file: str) -> tuple:
     return process, socket.create_connection(("127.0.0.1", int(found.group(1))), timeout=30)
 
 
-def play(send) -> tuple:
-    """Plays the desk story from a reset; returns the last answer and what the actors said."""
-    answer = send({"op": "reset", "poses": {"visitor": {"position": [0.5, 0, 0]}, "unknown_model": {"position": [0, 0, 0]}}})
+def connect(connection: socket.socket) -> tuple:
+    """Returns call(method, params), which sends a JSON-RPC 2.0 request and returns its answer, and notify(method)."""
+    stream = connection.makefile("rw")
+    ids = iter(range(1, 1_000_000))
+
+    def call(method: str, params: dict | None = None) -> dict:
+        request = {"jsonrpc": "2.0", "id": next(ids), "method": method, "params": params or {}}
+        stream.write(json.dumps(request) + "\n")
+        stream.flush()
+        answer = json.loads(stream.readline())
+        assert answer.get("id") == request["id"], answer
+        return answer
+
+    def notify(method: str) -> None:
+        stream.write(json.dumps({"jsonrpc": "2.0", "method": method}) + "\n")
+        stream.flush()
+
+    return call, notify
+
+
+def play(call) -> tuple:
+    """Plays the desk story from a reset; returns the last result (or error answer), the time and what the actors said."""
+    answer = call("reset", {"poses": {"visitor": {"position": [0.5, 0, 0]}, "unknown_model": {"position": [0, 0, 0]}}})
+    answer = answer.get("result", answer)
     heard = []
     time = 0.0
     while answer.get("outcome") == "running" and time < 20.0:
         time = round(time + 0.05, 2)
-        message = {"op": "step", "time": time}
+        message = {"time": time}
         if time == 0.5:
             message["said"] = [{"speaker": "robot", "id": "hello", "text": "Hello"}]
         if time == 2.0:
             message["values"] = {"(skill_succeeded CheckIn)": 1}
-        answer = send(message)
-        if "error" in answer:
-            return answer, heard
+        reply = call("step", message)
+        if "error" in reply:
+            print("check-external:", reply["error"]["message"])
+            return reply, time, heard
+        answer = reply["result"]
         heard += [sentence["text"] for sentence in answer["said"]]
-    return answer, heard
+    return answer, time, heard
 
 
 def check_scenario(executable: str, scenario: str) -> dict:
@@ -60,22 +83,15 @@ def check_scenario(executable: str, scenario: str) -> dict:
     if connection is None:
         return {"robotik-run listens": False}
     with connection:
-        stream = connection.makefile("rw")
-
-        def send(message: dict) -> dict:
-            stream.write(json.dumps(message) + "\n")
-            stream.flush()
-            return json.loads(stream.readline())
-
-        answer, heard = play(send)
-        refused = send({"op": "step", "time": answer.get("time", 0) + 0.05, "poses": {"visitor": {"position": [0, 0, 0]}}})
-        stream.write(json.dumps({"op": "quit"}) + "\n")
-        stream.flush()
+        call, notify = connect(connection)
+        answer, time, heard = play(call)
+        refused = call("step", {"time": time + 0.05, "poses": {"visitor": {"position": [0, 0, 0]}}})
+        notify("quit")
     process.wait(timeout=30)
     return {
         "the visitor answers the robot": heard == ["Hi robot"],
         "every assertion passed": answer.get("passed") is True,
-        "the pose of an actor is refused after the reset": "is an actor" in refused.get("error", ""),
+        "the pose of an actor is refused after the reset": "is an actor" in refused.get("error", {}).get("message", ""),
         "robotik-run exits with 0": process.returncode == 0,
     }
 
@@ -86,21 +102,14 @@ def check_experiment(executable: str, experiment: str) -> dict:
         return {"robotik-run listens to an experiment": False}
     runs = []
     with connection:
-        stream = connection.makefile("rw")
-
-        def send(message: dict) -> dict:
-            stream.write(json.dumps(message) + "\n")
-            stream.flush()
-            return json.loads(stream.readline())
-
-        listed = send({"op": "runs"})["runs"]
-        while (run := send({"op": "next"})["run"]) is not None and len(runs) < 10:
-            answer, heard = play(send)
+        call, notify = connect(connection)
+        listed = call("runs")["result"]["runs"]
+        while (run := call("next")["result"]["run"]) is not None and len(runs) < 10:
+            answer, _, heard = play(call)
             runs.append((run, answer, heard))
-        again = send({"op": "next", "index": 0})["run"]
-        answer, heard = play(send)
-        stream.write(json.dumps({"op": "quit"}) + "\n")
-        stream.flush()
+        again = call("next", {"index": 0})["result"]["run"]
+        answer, _, heard = play(call)
+        notify("quit")
     output, _ = process.communicate(timeout=30)
     return {
         "runs lists the two runs of the experiment": [(run["index"], run["count"], run["seed"]) for run in listed]

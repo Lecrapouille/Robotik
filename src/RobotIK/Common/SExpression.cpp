@@ -16,18 +16,18 @@ namespace robotik
 namespace
 {
 
-/// Reads an S-expression by recursive descent over a text.
+//! Reads an S-expression by recursive descent over a text.
 class SExpressionReader
 {
 public:
 
     // -----------------------------------------------------------------------------
-    /// @param p_text Text to read; it must outlive the reader.
+    //! @param p_text Text to read; it must outlive the reader.
     explicit SExpressionReader(std::string_view p_text) : m_text(p_text) {}
 
     // -----------------------------------------------------------------------------
-    /// Reads the whole text as one expression.
-    /// @return The expression, or "column N: why".
+    //! Reads the whole text as one expression.
+    //! @return The expression, or "column N: why".
     Result<SExpression> readAll()
     {
         skipBlanks();
@@ -51,14 +51,14 @@ public:
 private:
 
     // -----------------------------------------------------------------------------
-    /// The error of the character at @p_offset.
+    //! The error of the character at @p_offset.
     static Failure fail(std::size_t p_offset, std::string const& p_why)
     {
         return failure("column " + std::to_string(p_offset + 1U) + ": " + p_why);
     }
 
     // -----------------------------------------------------------------------------
-    /// True for a character that ends a word.
+    //! True for a character that ends a word.
     static bool separator(char p_char)
     {
         return p_char == ' ' || p_char == '\t' || p_char == '\n' ||
@@ -67,7 +67,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// Skips spaces and comments.
+    //! Skips spaces and comments.
     void skipBlanks()
     {
         while (m_at < m_text.size())
@@ -92,7 +92,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// Reads the expression that starts at the cursor (blanks skipped).
+    //! Reads the expression that starts at the cursor (blanks skipped).
     Result<SExpression> read()
     {
         SExpression node;
@@ -148,9 +148,9 @@ private:
         return node;
     }
 
-    /// Source text.
+    //! Source text.
     std::string_view m_text;
-    /// Cursor in the text.
+    //! Cursor in the text.
     std::size_t m_at = 0U;
 };
 
@@ -163,7 +163,7 @@ Result<SExpression> parseSExpression(std::string_view p_text)
 }
 
 // -----------------------------------------------------------------------------
-/// Number of single-letter edits from @p_a to @p_b (Levenshtein distance).
+//! Number of single-letter edits from @p_a to @p_b (Levenshtein distance).
 static std::size_t editDistance(std::string_view p_a, std::string_view p_b)
 {
     std::vector<std::size_t> row(p_b.size() + 1U);

@@ -18,7 +18,7 @@
 static constexpr float PI = 3.14159265358979323846F;
 
 // -----------------------------------------------------------------------------
-/// Euclidean length. The beam math stays in float, the view's unit.
+//! Euclidean length. The beam math stays in float, the view's unit.
 static float lengthOf(compages::Vector3f const& p_vector)
 {
     return std::sqrt(p_vector.x * p_vector.x + p_vector.y * p_vector.y +
@@ -26,8 +26,8 @@ static float lengthOf(compages::Vector3f const& p_vector)
 }
 
 // -----------------------------------------------------------------------------
-/// Set a joint position if the robot model has that joint. Ignore missing
-/// joints so simpler models can still be displayed.
+//! Set a joint position if the robot model has that joint. Ignore missing
+//! joints so simpler models can still be displayed.
 static void poseJoint(robotik::RobotRuntime& p_robot,
                       std::string const& p_name,
                       robotik::Radians p_angle)

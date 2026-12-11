@@ -5,9 +5,12 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file PickPlacePlanning.hpp
-/// Links the PDDL domain of pick and place
-/// (scenarios/pick_and_place.domain.pddl) to the beliefs and the skills.
+// ****************************************************************************
+//! @file PickPlacePlanning.hpp
+//! Links the PDDL domain of pick and place
+//! (scenarios/pick_and_place.domain.pddl) to the beliefs and the skills.
+// ****************************************************************************
+
 #pragma once
 
 namespace robotik
@@ -16,7 +19,7 @@ class PlanningDomain;
 } // namespace robotik
 
 // ----------------------------------------------------------------------------
-/// Observers of seen, holding, hand_empty and in; bindings of detect,
-/// pick and place to the skills of @ref PickPlaceLogic.
+//! Observers of seen, holding, hand_empty and in; bindings of detect,
+//! pick and place to the skills of @ref PickPlaceLogic.
 // ----------------------------------------------------------------------------
 void registerPlanning(robotik::PlanningDomain& p_domain);

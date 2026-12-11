@@ -22,8 +22,8 @@
 #include "Compages/World/World.hpp"
 
 // -----------------------------------------------------------------------------
-/// Describe a robot and cube in C++, with only the robot model read from a
-/// file. Run one skill until it ends, without custom scenario logic.
+//! Describe a robot and cube in C++, with only the robot model read from a
+//! file. Run one skill until it ends, without custom scenario logic.
 TEST(LayerExamples, TaskRunsOneSkill)
 {
     robotik::EntityDesc arm;
@@ -55,8 +55,8 @@ TEST(LayerExamples, TaskRunsOneSkill)
 }
 
 // -----------------------------------------------------------------------------
-/// The pick-and-place world without its controller, and its scenario logic: the
-/// skills and the observers of the planner (PickPlacePlanning.cpp).
+//! The pick-and-place world without its controller, and its scenario logic: the
+//! skills and the observers of the planner (PickPlacePlanning.cpp).
 static robotik::Result<robotik::StandaloneMission>
 pickAndPlace(PickPlaceLogic& p_logic)
 {
@@ -75,7 +75,7 @@ pickAndPlace(PickPlaceLogic& p_logic)
 }
 
 // -----------------------------------------------------------------------------
-/// The goal of the pick and place, in the domain of the package.
+//! The goal of the pick and place, in the domain of the package.
 static robotik::PlannerSpec cubeInBox(std::string const& p_goal)
 {
     robotik::PlannerSpec spec;
@@ -86,8 +86,8 @@ static robotik::PlannerSpec cubeInBox(std::string const& p_goal)
 }
 
 // -----------------------------------------------------------------------------
-/// Task layer, a goal without a sequence of skills: the planner finds detect,
-/// pick and place in the PDDL domain, the cell runs them.
+//! Task layer, a goal without a sequence of skills: the planner finds detect,
+//! pick and place in the PDDL domain, the cell runs them.
 TEST(LayerExamples, TaskAchievesAGoal)
 {
     PickPlaceLogic logic(true, true);
@@ -101,7 +101,7 @@ TEST(LayerExamples, TaskAchievesAGoal)
 }
 
 // -----------------------------------------------------------------------------
-/// A goal that names nothing in the domain is refused before any step.
+//! A goal that names nothing in the domain is refused before any step.
 TEST(LayerExamples, AchieveRefusesAGoalTheDomainDoesNotKnow)
 {
     PickPlaceLogic logic(true, true);
@@ -112,7 +112,7 @@ TEST(LayerExamples, AchieveRefusesAGoalTheDomainDoesNotKnow)
         std::runtime_error);
 }
 
-/// What the hello scenario needs from C++: count the steps, stop after 2 s.
+//! What the hello scenario needs from C++: count the steps, stop after 2 s.
 class HelloLogic final: public robotik::ScenarioLogic
 {
 public:
@@ -153,7 +153,7 @@ private:
 };
 
 // ----------------------------------------------------------------------------
-/// Package layer: a scenario file builds the cell and judges the run.
+//! Package layer: a scenario file builds the cell and judges the run.
 TEST(LayerExamples, PackageScenarioFile)
 {
     robotik::Scenario scenario = robotik::require(robotik::loadScenario(

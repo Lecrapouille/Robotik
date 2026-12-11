@@ -17,7 +17,7 @@
 
 #include <algorithm>
 
-/// How a short run finished: verdict, time and the skill trace.
+//! How a short run finished: verdict, time and the skill trace.
 struct Outcome
 {
     bool passed = true;
@@ -26,7 +26,7 @@ struct Outcome
 };
 
 // -----------------------------------------------------------------------------
-/// Resets, steps until the run ends, and returns how it finished.
+//! Resets, steps until the run ends, and returns how it finished.
 static Outcome run(robotik::Simulation& p_simulation, robotik::Seed p_seed)
 {
     p_simulation.reset(p_seed);

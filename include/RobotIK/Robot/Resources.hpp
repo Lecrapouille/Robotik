@@ -5,21 +5,24 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Resources.hpp
-/// Tracks which robot devices are available and which skills may use them.
-///
-/// A failure is an unavailable resource: there is no fault code per skill.
-/// A skill that needs a failed resource cannot start; the
-/// @ref robotik::SkillScheduler stops the running ones. Each resource is a
-/// small @ref robotik::ResourceId, found once from its name, that indexes
-/// one array per quantity.
-///
-/// @par Contract
-/// - Promises: a resource is held by one skill at most; a failure is seen by
-///   every skill that needs the resource, at the next scheduling.
-/// - Expects: names found once (@c require), then the ids used.
-/// - Errors: an unknown name throws @c std::invalid_argument; an unknown id
-///   in a requirement is a conflict (nothing is acquired).
+// ****************************************************************************
+//! @file Resources.hpp
+//! Tracks which robot devices are available and which skills may use them.
+//!
+//! A failure is an unavailable resource: there is no fault code per skill.
+//! A skill that needs a failed resource cannot start; the
+//! @ref robotik::SkillScheduler stops the running ones. Each resource is a
+//! small @ref robotik::ResourceId, found once from its name, that indexes
+//! one array per quantity.
+//!
+//! @par Contract
+//! - Promises: a resource is held by one skill at most; a failure is seen by
+//!   every skill that needs the resource, at the next scheduling.
+//! - Expects: names found once (@c require), then the ids used.
+//! - Errors: an unknown name throws @c std::invalid_argument; an unknown id
+//!   in a requirement is a conflict (nothing is acquired).
+// ****************************************************************************
+
 #pragma once
 
 #include <array>
@@ -33,73 +36,73 @@
 namespace robotik
 {
 
-/// Index of a resource in its @ref ResourceManager.
+//! Index of a resource in its @ref ResourceManager.
 using ResourceId = std::uint16_t;
-/// No resource (e.g. not found, no conflict).
+//! No resource (e.g. not found, no conflict).
 inline constexpr ResourceId NO_RESOURCE = 0xFFFFU;
 
-/// Identifies the owner of reserved devices: a skill id or a caller-provided
-/// number.
+//! Identifies the owner of reserved devices: a skill id or a caller-provided
+//! number.
 using OwnerId = std::uint32_t;
-/// No owner.
+//! No owner.
 inline constexpr OwnerId NO_OWNER = 0xFFFFFFFFU;
-/// Identifies a caller outside the scheduler that reserves devices or sends
-/// commands, such as scenario logic, a teach pendant or a test.
+//! Identifies a caller outside the scheduler that reserves devices or sends
+//! commands, such as scenario logic, a teach pendant or a test.
 inline constexpr OwnerId ANONYMOUS = 0xFFFFFFFEU;
-/// Writer of the safe states (a failed actuator, a reset): it may write to
-/// any resource.
+//! Writer of the safe states (a failed actuator, a reset): it may write to
+//! any resource.
 inline constexpr OwnerId SAFETY = 0xFFFFFFFDU;
 
 // ****************************************************************************
-/// Access mode of a reservation.
+//! Access mode of a reservation.
 // ****************************************************************************
 enum class Access : std::uint8_t
 {
-    Shared,    ///< Several holders at once (a camera stream).
-    Exclusive, ///< One holder (an arm, a gripper).
+    Shared,    //!< Several holders at once (a camera stream).
+    Exclusive, //!< One holder (an arm, a gripper).
 };
 
 // ****************************************************************************
-/// One resource a skill needs, with its access mode.
-///
-/// Build it with @ref ResourceManager::require, which checks the name.
-///
-/// @code
-/// robotik::ResourceRequirement const arm = resources.require("arm");
-/// robotik::ResourceRequirement const eye =
-///     resources.require("camera", robotik::Access::Shared);
-/// @endcode
+//! One resource a skill needs, with its access mode.
+//!
+//! Build it with @ref ResourceManager::require, which checks the name.
+//!
+//! @code
+//! robotik::ResourceRequirement const arm = resources.require("arm");
+//! robotik::ResourceRequirement const eye =
+//!     resources.require("camera", robotik::Access::Shared);
+//! @endcode
 // ****************************************************************************
 struct ResourceRequirement
 {
-    /// Resource needed.
+    //! Resource needed.
     ResourceId id = NO_RESOURCE;
-    /// Alone or shared with other holders.
+    //! Alone or shared with other holders.
     Access access = Access::Exclusive;
 };
 
 // ****************************************************************************
-/// Why a set of requirements cannot be acquired now.
-///
-/// @code
-/// if (robotik::Conflict const c = resources.findConflict(needs))
-///     std::cout << resources.getName(c.resource)
-///               << (c.unavailable ? " failed" : " is busy") << '\n';
-/// @endcode
+//! Why a set of requirements cannot be acquired now.
+//!
+//! @code
+//! if (robotik::Conflict const c = resources.findConflict(needs))
+//!     std::cout << resources.getName(c.resource)
+//!               << (c.unavailable ? " failed" : " is busy") << '\n';
+//! @endcode
 // ****************************************************************************
 struct Conflict
 {
-    /// First blocking resource, @ref NO_RESOURCE when there is no conflict.
+    //! First blocking resource, @ref NO_RESOURCE when there is no conflict.
     ResourceId resource = NO_RESOURCE;
-    /// Exclusive holder of that resource, or @ref NO_OWNER.
+    //! Exclusive holder of that resource, or @ref NO_OWNER.
     OwnerId owner = NO_OWNER;
-    /// True when the resource failed rather than being busy.
+    //! True when the resource failed rather than being busy.
     bool unavailable = false;
-    /// True when the requirement names no known resource (for example
-    /// @ref NO_RESOURCE). Then @ref resource may be @ref NO_RESOURCE too.
+    //! True when the requirement names no known resource (for example
+    //! @ref NO_RESOURCE). Then @ref resource may be @ref NO_RESOURCE too.
     bool invalid = false;
 
-    /// @return True when there is a conflict.
+    //! @return True when there is a conflict.
     [[nodiscard]] explicit operator bool() const
     {
         return resource != NO_RESOURCE || invalid;
@@ -107,10 +110,10 @@ struct Conflict
 };
 
 // ----------------------------------------------------------------------------
-/// Sorts requirements by id and merges the duplicates: a resource asked
-/// twice is kept once, and exclusive access wins over shared access.
-/// @param p_requirements Requirements, maybe with duplicates.
-/// @return One requirement per resource, sorted by id.
+//! Sorts requirements by id and merges the duplicates: a resource asked
+//! twice is kept once, and exclusive access wins over shared access.
+//! @param p_requirements Requirements, maybe with duplicates.
+//! @return One requirement per resource, sorted by id.
 // ----------------------------------------------------------------------------
 [[nodiscard]] std::vector<ResourceRequirement>
 normalize(std::span<ResourceRequirement const> p_requirements);
@@ -118,12 +121,12 @@ normalize(std::span<ResourceRequirement const> p_requirements);
 class ResourceManager;
 
 // ----------------------------------------------------------------------------
-/// Names the resource of a device: @c left.camera is the camera of the robot
-/// @c left. Two robots may then both have a device @c camera.
-/// @param p_robot Id of the robot carrying the device; empty for a robot
-///   built without id (a test), whose resources keep the device name.
-/// @param p_device Name of the device on its robot.
-/// @return @c <robot>.<device>, or @p_device alone.
+//! Names the resource of a device: @c left.camera is the camera of the robot
+//! @c left. Two robots may then both have a device @c camera.
+//! @param p_robot Id of the robot carrying the device; empty for a robot
+//!   built without id (a test), whose resources keep the device name.
+//! @param p_device Name of the device on its robot.
+//! @return @c <robot>.<device>, or @p_device alone.
 // ----------------------------------------------------------------------------
 [[nodiscard]] inline std::string resourceName(std::string_view p_robot,
                                               std::string_view p_device)
@@ -134,23 +137,23 @@ class ResourceManager;
 }
 
 // ****************************************************************************
-/// Reserves devices and releases them automatically when this object is
-/// destroyed.
-///
-/// A skill that ends early must release its reserved arm, including after an
-/// exception or cancellation. Move this object to keep the reservation. It
-/// cannot be copied, which prevents two owners from releasing the same
-/// reservation.
-///
-/// @code
-/// {
-///     robotik::ResourceLease lease =
-///         resources.acquire({ resources.require("arm") });
-///     if (!lease)
-///         return; // busy or failed
-///     // ... use the arm
-/// } // the arm is free again
-/// @endcode
+//! Reserves devices and releases them automatically when this object is
+//! destroyed.
+//!
+//! A skill that ends early must release its reserved arm, including after an
+//! exception or cancellation. Move this object to keep the reservation. It
+//! cannot be copied, which prevents two owners from releasing the same
+//! reservation.
+//!
+//! @code
+//! {
+//!     robotik::ResourceLease lease =
+//!         resources.acquire({ resources.require("arm") });
+//!     if (!lease)
+//!         return; // busy or failed
+//!     // ... use the arm
+//! } // the arm is free again
+//! @endcode
 // ****************************************************************************
 class ResourceLease
 {
@@ -159,28 +162,28 @@ class ResourceLease
 
 public:
 
-    /// Maximum number of resources held by one reservation.
+    //! Maximum number of resources held by one reservation.
     static constexpr std::size_t CAPACITY = 8U;
 
-    /// An empty reservation that holds no resources.
+    //! An empty reservation that holds no resources.
     ResourceLease() = default;
-    /// Takes the reservation of @p_other, which becomes empty.
+    //! Takes the reservation of @p_other, which becomes empty.
     ResourceLease(ResourceLease&& p_other) noexcept;
-    /// Releases the current reservation, then takes the one of @p_other.
+    //! Releases the current reservation, then takes the one of @p_other.
     ResourceLease& operator=(ResourceLease&& p_other) noexcept;
     ResourceLease(ResourceLease const&) = delete;
     ResourceLease& operator=(ResourceLease const&) = delete;
-    /// Releases the resources.
+    //! Releases the resources.
     ~ResourceLease();
 
     // -------------------------------------------------------------------------
-    /// Release the reserved resources now. This object then holds nothing.
+    //! Release the reserved resources now. This object then holds nothing.
     // -------------------------------------------------------------------------
     void release();
 
     // -------------------------------------------------------------------------
-    /// @return True when resources are reserved. An empty object means the
-    /// reservation was refused; see @ref ResourceManager::acquire.
+    //! @return True when resources are reserved. An empty object means the
+    //! reservation was refused; see @ref ResourceManager::acquire.
     // -------------------------------------------------------------------------
     [[nodiscard]] explicit operator bool() const
     {
@@ -188,7 +191,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The skill allowed to command the reserved resources.
+    //! @return The skill allowed to command the reserved resources.
     // -------------------------------------------------------------------------
     [[nodiscard]] OwnerId getOwner() const
     {
@@ -196,7 +199,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The resources held, with their access mode, sorted by id.
+    //! @return The resources held, with their access mode, sorted by id.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::span<ResourceRequirement const> getResources() const
     {
@@ -205,41 +208,41 @@ public:
 
 private:
 
-    /// The manager that made this reservation, or null for an empty
-    /// reservation.
+    //! The manager that made this reservation, or null for an empty
+    //! reservation.
     ResourceManager* m_manager = nullptr;
-    /// Owner of the reservation.
+    //! Owner of the reservation.
     OwnerId m_owner = NO_OWNER;
-    /// Resources held (the first @ref m_count).
+    //! Resources held (the first @ref m_count).
     std::array<ResourceRequirement, CAPACITY> m_items{};
-    /// Number of resources held.
+    //! Number of resources held.
     std::uint8_t m_count = 0;
 };
 
 // ****************************************************************************
-/// The resources of the robots, who holds them, and which ones failed.
-///
-/// A resource is a part that two skills must not use at once in conflicting
-/// ways: one arm, one gripper, a zone of the table. Exclusive access has
-/// one holder; shared access (a camera stream) has many. A resource also has
-/// a health: a fault makes it unavailable, and the scheduler stops the
-/// skills that hold it.
-///
-/// Sensors and actuators declare themselves under the name of their robot
-/// and their own (@c left.arm, see @ref resourceName and @ref DeviceSet); a
-/// scenario logic may add more (a table, a shared zone). The manager only
-/// answers and records; it never stops a skill itself (the
-/// @ref SkillScheduler does). With several robots, one manager holds the
-/// resources of the whole world: two robots may both have an @c arm.
-///
-/// @code
-/// robotik::ResourceManager resources;
-/// resources.add("arm");
-/// resources.add("camera");
-/// auto lease = resources.acquire({ resources.require("arm"),
-///     resources.require("camera", robotik::Access::Shared) });
-/// resources.fail("camera"); // fault injection or real failure
-/// @endcode
+//! The resources of the robots, who holds them, and which ones failed.
+//!
+//! A resource is a part that two skills must not use at once in conflicting
+//! ways: one arm, one gripper, a zone of the table. Exclusive access has
+//! one holder; shared access (a camera stream) has many. A resource also has
+//! a health: a fault makes it unavailable, and the scheduler stops the
+//! skills that hold it.
+//!
+//! Sensors and actuators declare themselves under the name of their robot
+//! and their own (@c left.arm, see @ref resourceName and @ref DeviceSet); a
+//! scenario logic may add more (a table, a shared zone). The manager only
+//! answers and records; it never stops a skill itself (the
+//! @ref SkillScheduler does). With several robots, one manager holds the
+//! resources of the whole world: two robots may both have an @c arm.
+//!
+//! @code
+//! robotik::ResourceManager resources;
+//! resources.add("arm");
+//! resources.add("camera");
+//! auto lease = resources.acquire({ resources.require("arm"),
+//!     resources.require("camera", robotik::Access::Shared) });
+//! resources.fail("camera"); // fault injection or real failure
+//! @endcode
 // ****************************************************************************
 class ResourceManager
 {
@@ -251,20 +254,20 @@ class ResourceManager
 public:
 
     // -------------------------------------------------------------------------
-    /// Reserve all requested resources together, or reserve none. Merge
-    /// duplicate requests first; see @ref normalize.
-    /// @param p_requirements Resources wanted (at most
-    ///   @ref ResourceLease::CAPACITY different ones).
-    /// @param p_owner Who holds the lease (a skill id).
-    /// @return The lease; an empty lease on conflict (ask
-    ///   @ref findConflict why).
+    //! Reserve all requested resources together, or reserve none. Merge
+    //! duplicate requests first; see @ref normalize.
+    //! @param p_requirements Resources wanted (at most
+    //!   @ref ResourceLease::CAPACITY different ones).
+    //! @param p_owner Who holds the lease (a skill id).
+    //! @return The lease; an empty lease on conflict (ask
+    //!   @ref findConflict why).
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceLease
     acquire(std::span<ResourceRequirement const> p_requirements,
             OwnerId p_owner = ANONYMOUS);
 
     // -------------------------------------------------------------------------
-    /// @copydoc acquire(std::span<ResourceRequirement const>, OwnerId)
+    //! @copydoc acquire(std::span<ResourceRequirement const>, OwnerId)
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceLease
     acquire(std::initializer_list<ResourceRequirement> p_requirements,
@@ -276,32 +279,32 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Builds a requirement on a known resource.
-    /// @param p_name Resource name.
-    /// @param p_access Alone or shared.
-    /// @return The requirement.
-    /// @throws std::invalid_argument for an unknown name.
+    //! Builds a requirement on a known resource.
+    //! @param p_name Resource name.
+    //! @param p_access Alone or shared.
+    //! @return The requirement.
+    //! @throws std::invalid_argument for an unknown name.
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceRequirement
     require(std::string_view p_name, Access p_access = Access::Exclusive) const;
 
     // -------------------------------------------------------------------------
-    /// Tells why requirements cannot be acquired now, without acquiring
-    /// them: the scheduler shows it while a skill waits.
-    /// @param p_requirements Resources wanted.
-    /// @return The first reason; an empty conflict when all are free.
+    //! Tells why requirements cannot be acquired now, without acquiring
+    //! them: the scheduler shows it while a skill waits.
+    //! @param p_requirements Resources wanted.
+    //! @return The first reason; an empty conflict when all are free.
     // -------------------------------------------------------------------------
     [[nodiscard]] Conflict
     findConflict(std::span<ResourceRequirement const> p_requirements) const;
 
     // -------------------------------------------------------------------------
-    /// Checks that the current @ref getWriter may command resource @p_id:
-    /// the resource is free, or held exclusively by the writer. An actuator
-    /// calls it before each command. One compare when the resource is free.
-    /// @param p_id Resource of the actuator, or @ref NO_RESOURCE (no check).
-    /// @param p_what What is written, for the message ("joint 'joint1'").
-    /// @throws std::logic_error when another owner holds the resource: a
-    ///   command that bypasses the scheduler is a mistake in the code.
+    //! Checks that the current @ref getWriter may command resource @p_id:
+    //! the resource is free, or held exclusively by the writer. An actuator
+    //! calls it before each command. One compare when the resource is free.
+    //! @param p_id Resource of the actuator, or @ref NO_RESOURCE (no check).
+    //! @param p_what What is written, for the message ("joint 'joint1'").
+    //! @throws std::logic_error when another owner holds the resource: a
+    //!   command that bypasses the scheduler is a mistake in the code.
     // -------------------------------------------------------------------------
     void checkWrite(ResourceId p_id, std::string_view p_what) const
     {
@@ -313,54 +316,54 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Marks a resource failed: the skills that need it stop or cannot
-    /// start, and its device goes to its safe state.
-    /// @param p_id Resource.
+    //! Marks a resource failed: the skills that need it stop or cannot
+    //! start, and its device goes to its safe state.
+    //! @param p_id Resource.
     // -------------------------------------------------------------------------
     void fail(ResourceId p_id);
 
     // -------------------------------------------------------------------------
-    /// Marks a resource working again (the end of a fault).
-    /// @param p_id Resource.
+    //! Marks a resource working again (the end of a fault).
+    //! @param p_id Resource.
     // -------------------------------------------------------------------------
     void restore(ResourceId p_id);
 
     // -------------------------------------------------------------------------
-    /// @copydoc fail(ResourceId)
+    //! @copydoc fail(ResourceId)
     // -------------------------------------------------------------------------
     void fail(std::string_view p_name);
 
     // -------------------------------------------------------------------------
-    /// @copydoc restore(ResourceId)
+    //! @copydoc restore(ResourceId)
     // -------------------------------------------------------------------------
     void restore(std::string_view p_name);
 
     // -------------------------------------------------------------------------
-    /// Marks every resource working again (a reset).
+    //! Marks every resource working again (a reset).
     // -------------------------------------------------------------------------
     void restoreAll();
 
     // -------------------------------------------------------------------------
-    /// Declares a resource.
-    /// @param p_name Resource name, unique in the world: a device is named
-    ///   after its robot (@ref resourceName).
-    /// @return Its id; the existing id for a known name.
+    //! Declares a resource.
+    //! @param p_name Resource name, unique in the world: a device is named
+    //!   after its robot (@ref resourceName).
+    //! @return Its id; the existing id for a known name.
     // -------------------------------------------------------------------------
     ResourceId add(std::string p_name);
 
     // -------------------------------------------------------------------------
-    /// Finds a resource whose name may be missing (a name read in a file).
-    /// A short name without a dot (@c camera) finds @c left.camera when no
-    /// other resource ends with @c .camera: a scenario with one robot does
-    /// not repeat its id.
-    /// @param p_name Resource name, full (@c left.camera) or short.
-    /// @return Its id, or @ref NO_RESOURCE when none or several match.
+    //! Finds a resource whose name may be missing (a name read in a file).
+    //! A short name without a dot (@c camera) finds @c left.camera when no
+    //! other resource ends with @c .camera: a scenario with one robot does
+    //! not repeat its id.
+    //! @param p_name Resource name, full (@c left.camera) or short.
+    //! @return Its id, or @ref NO_RESOURCE when none or several match.
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceId find(std::string_view p_name) const;
 
     // -------------------------------------------------------------------------
-    /// @return False when resource @p_id failed or is unknown: a skill that
-    ///   needs it cannot start.
+    //! @return False when resource @p_id failed or is unknown: a skill that
+    //!   needs it cannot start.
     // -------------------------------------------------------------------------
     [[nodiscard]] bool isAvailable(ResourceId p_id) const
     {
@@ -368,7 +371,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return False when resource @p_name failed or is unknown.
+    //! @return False when resource @p_name failed or is unknown.
     // -------------------------------------------------------------------------
     [[nodiscard]] bool isAvailable(std::string_view p_name) const
     {
@@ -376,7 +379,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The skill that holds @p_id alone, or @ref NO_OWNER.
+    //! @return The skill that holds @p_id alone, or @ref NO_OWNER.
     // -------------------------------------------------------------------------
     [[nodiscard]] OwnerId getOwner(ResourceId p_id) const
     {
@@ -384,7 +387,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return How many skills share @p_id now.
+    //! @return How many skills share @p_id now.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::uint16_t countUsers(ResourceId p_id) const
     {
@@ -392,8 +395,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Who sends the commands now: the skill ticked by the
-    ///   scheduler, else @ref ANONYMOUS (see @ref WriterScope).
+    //! @return Who sends the commands now: the skill ticked by the
+    //!   scheduler, else @ref ANONYMOUS (see @ref WriterScope).
     // -------------------------------------------------------------------------
     [[nodiscard]] OwnerId getWriter() const
     {
@@ -401,7 +404,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The name of resource @p_id, for messages.
+    //! @return The name of resource @p_id, for messages.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& getName(ResourceId p_id) const
     {
@@ -409,8 +412,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The number of resources: the ids go from 0 to this number
-    ///   minus one.
+    //! @return The number of resources: the ids go from 0 to this number
+    //!   minus one.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::size_t countResources() const
     {
@@ -420,55 +423,55 @@ public:
 private:
 
     // -------------------------------------------------------------------------
-    /// Release the resources of @p_lease. The reservation object calls this
-    /// method.
+    //! Release the resources of @p_lease. The reservation object calls this
+    //! method.
     // -------------------------------------------------------------------------
     void release(ResourceLease& p_lease);
 
     // -------------------------------------------------------------------------
-    /// Throws the error of @ref checkWrite.
+    //! Throws the error of @ref checkWrite.
     // -------------------------------------------------------------------------
     [[noreturn]] void refuseWrite(ResourceId p_id,
                                   std::string_view p_what) const;
 
 private:
 
-    /// Resource names.
+    //! Resource names.
     std::vector<std::string> m_names;
-    /// 1 when the resource failed.
+    //! 1 when the resource failed.
     std::vector<std::uint8_t> m_failed;
-    /// Exclusive holder of each resource.
+    //! Exclusive holder of each resource.
     std::vector<OwnerId> m_owners;
-    /// Number of shared holders of each resource.
+    //! Number of shared holders of each resource.
     std::vector<std::uint16_t> m_users;
-    /// Who sends the commands now (see @ref WriterScope).
+    //! Who sends the commands now (see @ref WriterScope).
     OwnerId m_writer = ANONYMOUS;
 };
 
 // ****************************************************************************
-/// Says who sends the commands during a scope, then restores the previous
-/// writer.
-///
-/// The scheduler opens one around each call of a skill, with the skill id:
-/// the actuators then refuse a command to a resource that another skill
-/// holds (@ref ResourceManager::checkWrite). The robot opens one with
-/// @ref SAFETY when it puts a failed actuator in its safe state. A skill
-/// cannot open one: it gets the resources read only.
-///
-/// @code
-/// {
-///     robotik::WriterScope const scope(resources, skill_id);
-///     skill.tick(context, dt); // its commands are checked against its lease
-/// }
-/// @endcode
+//! Says who sends the commands during a scope, then restores the previous
+//! writer.
+//!
+//! The scheduler opens one around each call of a skill, with the skill id:
+//! the actuators then refuse a command to a resource that another skill
+//! holds (@ref ResourceManager::checkWrite). The robot opens one with
+//! @ref SAFETY when it puts a failed actuator in its safe state. A skill
+//! cannot open one: it gets the resources read only.
+//!
+//! @code
+//! {
+//!     robotik::WriterScope const scope(resources, skill_id);
+//!     skill.tick(context, dt); // its commands are checked against its lease
+//! }
+//! @endcode
 // ****************************************************************************
 class WriterScope
 {
 public:
 
     // -------------------------------------------------------------------------
-    /// @param p_resources Manager of the resources written.
-    /// @param p_writer Who writes during the scope.
+    //! @param p_resources Manager of the resources written.
+    //! @param p_writer Who writes during the scope.
     // -------------------------------------------------------------------------
     WriterScope(ResourceManager& p_resources, OwnerId p_writer)
         : m_resources(p_resources), m_previous(p_resources.m_writer)
@@ -477,7 +480,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Restores the previous writer.
+    //! Restores the previous writer.
     // -------------------------------------------------------------------------
     ~WriterScope()
     {
@@ -489,9 +492,9 @@ public:
 
 private:
 
-    /// Manager whose writer is set.
+    //! Manager whose writer is set.
     ResourceManager& m_resources;
-    /// Writer before the scope.
+    //! Writer before the scope.
     OwnerId m_previous;
 };
 

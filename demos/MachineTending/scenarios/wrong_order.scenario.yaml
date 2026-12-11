@@ -1,0 +1,28 @@
+# A GRAFCET with a mistake: after loading M1, the arm waits until M2 has
+# finished a part, but M2 gets its part only from the transfer that comes
+# after. The arm waits for M2, M2 waits for the arm: the cell blocks and no
+# part comes out. robotik-run --check finds it without a run:
+#   robotik-run .../scenarios/wrong_order.scenario.yaml --check
+scenario:
+  id: wrong_order
+  description: The arm waits for M2 before it feeds M2. The cell blocks; --check finds it.
+  world: worlds/tending.world.yaml
+
+  controller:
+    grafcet:
+      file: scenarios/wrong_order.grafcet.json
+
+  parameters:
+    u1: 10.0
+    u2: 6.0
+    move: 1.0
+    handle: 2.0
+
+  # The skills find the parts and the stations by their true place (no
+  # camera in this cell).
+  perception: { fidelity: truth }
+
+  timeout: 60
+
+  assertions:
+    - (< tending.parts 1)    # blocked: nothing comes out

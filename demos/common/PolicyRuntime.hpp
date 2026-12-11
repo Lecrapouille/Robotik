@@ -5,11 +5,14 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file PolicyRuntime.hpp
-/// Numeric contract input and one-thread ONNX execution shared by walking demos.
-/// @par Contract
-/// The policy owns its input layout and its history. This helper keeps the
-/// model alive and runs one input and one output tensor on the calling thread.
+// ****************************************************************************
+//! @file PolicyRuntime.hpp
+//! Numeric contract input and one-thread ONNX execution shared by walking demos.
+//! @par Contract
+//! The policy owns its input layout and its history. This helper keeps the
+//! model alive and runs one input and one output tensor on the calling thread.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Common/Config.hpp"
@@ -24,7 +27,7 @@
 
 namespace policy_support
 {
-/// Reads a policy contract array and reports a wrong shape or value.
+//! Reads a policy contract array and reports a wrong shape or value.
 inline std::vector<double> numbers(robotik::ConfigNode const& p_node,
                                    std::string_view p_key,
                                    std::size_t p_size)
@@ -51,11 +54,11 @@ inline std::vector<double> numbers(robotik::ConfigNode const& p_node,
 }
 
 // ****************************************************************************
-/// An ONNX model shared only at the execution boundary of demo policies.
-/// @code
-/// policy_support::Session session(model_file, "walking");
-/// auto output = session.run(observations, shape);
-/// @endcode
+//! An ONNX model shared only at the execution boundary of demo policies.
+//! @code
+//! policy_support::Session session(model_file, "walking");
+//! auto output = session.run(observations, shape);
+//! @endcode
 // ****************************************************************************
 class Session
 {
@@ -72,7 +75,7 @@ public:
         m_output = m_session.GetOutputNameAllocated(0, allocator).get();
     }
 
-    /// Executes one batch; the returned tensors own their output memory.
+    //! Executes one batch; the returned tensors own their output memory.
     [[nodiscard]] std::vector<Ort::Value>
     run(std::span<float> p_values, std::span<std::int64_t const> p_shape)
     {
@@ -87,7 +90,7 @@ public:
             Ort::RunOptions{ nullptr }, inputs, &input, 1U, outputs, 1U);
     }
 
-    /// Declared graph shape, for the policy-specific contract validation.
+    //! Declared graph shape, for the policy-specific contract validation.
     [[nodiscard]] std::vector<std::int64_t> getInputShape() const
     {
         return m_session.GetInputTypeInfo(0)
@@ -95,7 +98,7 @@ public:
             .GetShape();
     }
 
-    /// Declared graph shape, for the policy-specific contract validation.
+    //! Declared graph shape, for the policy-specific contract validation.
     [[nodiscard]] std::vector<std::int64_t> getOutputShape() const
     {
         return m_session.GetOutputTypeInfo(0)
@@ -105,7 +108,7 @@ public:
 
 private:
 
-    /// A small policy is faster on the caller thread than in a thread pool.
+    //! A small policy is faster on the caller thread than in a thread pool.
     [[nodiscard]] static Ort::SessionOptions options()
     {
         Ort::SessionOptions options;

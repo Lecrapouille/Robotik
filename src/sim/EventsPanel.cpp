@@ -5,18 +5,20 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file EventsPanel.cpp
-/// The Events panel: what happened in the run, one dated line each.
-///
-/// Show when skills wait, start or end, and explain why. Also show device
-/// faults and recovery, failed tree decisions, plans, plan steps and check
-/// results. Filters select event kinds, problems or matching text. Clicking a
-/// time shows it on the Timeline. Clicking a name selects it in the Inspector.
-///
-/// @par Contract
-/// Reads the scheduler trace, the planner history, the checks and what
-/// sampleTimeline recorded; never commands them. The list is built again
-/// at each frame from these sources: nothing is kept that they do not keep.
+// ****************************************************************************
+//! @file EventsPanel.cpp
+//! The Events panel: what happened in the run, one dated line each.
+//!
+//! Show when skills wait, start or end, and explain why. Also show device
+//! faults and recovery, failed tree decisions, plans, plan steps and check
+//! results. Filters select event kinds, problems or matching text. Clicking a
+//! time shows it on the Timeline. Clicking a name selects it in the Inspector.
+//!
+//! @par Contract
+//! Reads the scheduler trace, the planner history, the checks and what
+//! sampleTimeline recorded; never commands them. The list is built again
+//! at each frame from these sources: nothing is kept that they do not keep.
+// ****************************************************************************
 
 #include "SkillView.hpp"
 #include "Ui.hpp"
@@ -34,7 +36,7 @@
 #include <vector>
 
 // -----------------------------------------------------------------------------
-/// "busy: gripper", "precondition", or the reason alone.
+//! "busy: gripper", "precondition", or the reason alone.
 static std::string reasonText(robotik::ResourceManager const& p_resources,
                               robotik::SkillRun const& p_run)
 {
@@ -47,7 +49,7 @@ static std::string reasonText(robotik::ResourceManager const& p_resources,
 }
 
 // -----------------------------------------------------------------------------
-/// The phases of the skills: a wait, a start, an end.
+//! The phases of the skills: a wait, a start, an end.
 static void skillEvents(robotik::Simulation const& p_simulation,
                         std::vector<RunEvent>& p_events)
 {
@@ -154,7 +156,7 @@ static void skillEvents(robotik::Simulation const& p_simulation,
 }
 
 // -----------------------------------------------------------------------------
-/// Faults of the resources, failures of the tree, plans, steps, verdicts.
+//! Faults of the resources, failures of the tree, plans, steps, verdicts.
 static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
 {
     robotik::Simulation const& simulation = *p_app.simulation;
@@ -243,7 +245,7 @@ static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
 }
 
 // -----------------------------------------------------------------------------
-/// True when @p_text holds @p_part, whatever the case.
+//! True when @p_text holds @p_part, whatever the case.
 static bool contains(std::string const& p_text, char const* p_part)
 {
     if (p_part[0] == '\0')
@@ -260,7 +262,7 @@ static bool contains(std::string const& p_text, char const* p_part)
 }
 
 // -----------------------------------------------------------------------------
-/// Kept by the filters.
+//! Kept by the filters.
 static bool kept(EventsView const& p_view, RunEvent const& p_event)
 {
     bool const kind =
@@ -273,7 +275,7 @@ static bool kept(EventsView const& p_view, RunEvent const& p_event)
 }
 
 // -----------------------------------------------------------------------------
-/// The Timeline shows time @p_time in the middle of its window.
+//! The Timeline shows time @p_time in the middle of its window.
 static void showInTimeline(App& p_app, double p_time)
 {
     TimelineView& view = p_app.ui.timeline;
@@ -283,7 +285,7 @@ static void showInTimeline(App& p_app, double p_time)
 }
 
 // -----------------------------------------------------------------------------
-/// Filters above the list.
+//! Filters above the list.
 static void filters(EventsView& p_view, std::size_t p_shown, std::size_t p_all)
 {
     ImGui::Checkbox("Skills", &p_view.skills);

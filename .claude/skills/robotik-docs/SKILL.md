@@ -34,10 +34,11 @@ drops the emoji from the anchor and keeps the space as a dash
 
 | Folder | Kind | A page… |
 |--------|------|---------|
-| doc/README.md | map | the five folders, reading order, quick paths |
+| doc/README.md | map | the six folders, reading order, quick paths |
 | doc/tutorials/ | tutorial | teaches by doing, in order (`NN-name.md`), ends with `Next:` |
 | doc/guides/ | guide | one task now: goal → steps → code → result |
 | doc/concepts/ | concept | why: the problem, the idea, the choice and what it costs; numbered in reading order (`NN-name.md`) |
+| doc/architecture/ | concept (inside) | how the core is built, from the big picture to the source layout; one question per page, numbered (`NN-name.md`), an everyday comparison first |
 | doc/reference/ | reference | tables of facts, no story: files, plugin, planner, API, glossary. The API pages give the classes, how they fit (Mermaid) and the methods used most; every method is in Doxygen (`make doc`) |
 | doc/case-studies/ | case study | one demo plugin from end to end |
 
@@ -69,6 +70,31 @@ Never ASCII art (a file tree stays a text block). Draw it with
 (`magick x.svg x.png`) before the commit: no text cut, no arrow on a label.
 A screenshot of the simulator comes from `--screenshot-ui` (command in the
 page).
+
+A drawing made of characters (boxes of `+--+`, arrows of `-->`, a curve
+of `*`) is ASCII art, even inside a `text` block: draw an SVG instead. A
+curve of numbers (a speed profile, a torque over a cycle) is an SVG made
+from the same numbers in `diagrams.py`, not a hand sketch.
+
+## Formulas
+
+Write a formula in LaTeX, never as plain text in a `text` block: GitHub
+draws it. A formula on its own line is a ` ```math ` block; a symbol or a
+short formula inside a sentence is `$...$` (`$\tau_g$`, `$N^2 J_{rotor}$`),
+in a table too. Keep backticks for code names only (`JointSet::getBias`):
+a symbol of a formula is not code. After the formula, say what each
+symbol is and its unit, and give a worked example with the numbers of a
+demo (doc/guides/size-arm-motors.md).
+
+```math
+\tau_{peak} = \tau_g + J \, a + \tau_f
+```
+
+## Line breaks
+
+Write one paragraph per line, as the other pages: never break a sentence
+or a paragraph over several lines (a diff of a long line is still
+readable with `git diff --word-diff`). A list item is one line too.
 
 ## Writing rules (from ASD-STE100, kept for French readers)
 
@@ -124,8 +150,8 @@ questions that matter for it among:
 | Why this choice? | why this API exists rather than another one |
 
 Every public class has an `@code` example of its common use, taken from a
-test or a demo that compiles. Short getters keep a one-line `///`. Keep the
-RobotIK syntax (`///`, `@param`, `@return`, `@ref`), the same plain English
+test or a demo that compiles. Short getters keep a one-line `//!`. Keep the
+RobotIK syntax (`//!`, `@param`, `@return`, `@ref`), the same plain English
 as the pages, and the file banner: `@file` (what it is for, in everyday
 words) then `@par Contract`.
 
@@ -135,7 +161,7 @@ Write the comments for a reader who is not a robotics engineer:
   doc/reference/glossary.md, or the comment links a page that explains it.
   A new word adds its glossary line in the same change. A tool or idea that
   needs more than three sentences gets its own concept page (example:
-  doc/concepts/07-teach-pendant.md).
+  doc/concepts/06-teach-pendant.md).
 - Prefer the everyday word: "the value of every joint" or "the position of
   the arm", not "configuration"; "smooth move that starts and ends at zero
   speed", not "rest-to-rest quintic". Keep the technical word once, in
@@ -155,10 +181,10 @@ Write the comments for a reader who is not a robotics engineer:
 Bad, then good:
 
 ```cpp
-/// @return The recorded waypoints, in order.
+//! @return The recorded waypoints, in order.
 std::span<Waypoint const> getWaypoints() const;
 
-/// @return The saved positions, in the order of replay.
+//! @return The saved positions, in the order of replay.
 std::span<Waypoint const> getWaypoints() const;
 ```
 
@@ -167,7 +193,10 @@ std::span<Waypoint const> getWaypoints() const;
 - Every tutorial step and every quoted output is run for real
   (`./build/linux-gcc-debug/bin/robotik-run ... --trace`) and pasted, not
   invented. Experiment on the `build/linux-gcc-debug/lib/robotik/plugins/...`
-  copy; `make <target>` restores it.
+  copy, never on the sources. `make <target>` does not restore an edited
+  copy: it copies the sources again only when they are newer than the last
+  copy. Restore it with `cp` from the source (a tutorial step tells the reader
+  the same), or `touch` the source then `make <target>`.
 - Code excerpts come from real files (prefer HelloWorld and
   tests/Examples/TestLayerExamples.cpp); keep them in sync when the code
   changes. Never invent a call: check the header.
@@ -176,6 +205,14 @@ std::span<Waypoint const> getWaypoints() const;
   repository an hour ago. Is the first paragraph a problem they have? Is
   every robotics word defined or linked? Can they run what the page shows?
 - Do not document what does not exist; mark future work as such.
+
+## C++ comments and headers
+
+Use `//!` for Doxygen comments and `//!<` for trailing member comments.
+Keep ordinary comments and separator banners as `//`.
+Frame each `//! @file` comment block with `// ` followed by 76 asterisks,
+immediately before and after the block.
+Leave one blank line between the closing banner and `#pragma once`.
 
 ## C++ function separators
 

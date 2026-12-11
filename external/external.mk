@@ -8,6 +8,7 @@
 # by MyMakefile 3: their own .mk files declare
 # their libraries and third parties. For a local copy of one of them:
 #   make CompagesProject.PATH=$$HOME/MyGithub/Compages
+#   make TimedPetriNetEditor.PATH=$$HOME/MyGithub/TimedPetriNetEditor-robotik
 
 TARGETS += CompagesProject BlackThorn imgui implot
 
@@ -18,6 +19,13 @@ CompagesProject.MAKEFILES := Compages.mk external/external.mk
 ### BlackThorn: behavior trees (with rapidyaml). License: GPL-3.0
 BlackThorn.GIT := https://github.com/Lecrapouille/BlackThorn.git
 BlackThorn.MAKEFILES := BlackThorn.mk external/external.mk
+
+### TimedPetriNetEditor: the library tpne only (Petri nets, GRAFCET, (max,+)
+### algebra), not its editor. License: GPL-3.0
+TARGETS += TimedPetriNetEditor
+TimedPetriNetEditor.GIT := https://github.com/Lecrapouille/TimedPetriNetEditor.git
+TimedPetriNetEditor.VERSION := robotik-integration
+TimedPetriNetEditor.MAKEFILES := TimedPetriNetEditor.mk external/external.mk
 
 ### Dear ImGui, with the GLFW and OpenGL 3 backends: the one of the
 ### simulator, also used by BlackThorn. License: MIT
@@ -41,6 +49,18 @@ implot.TYPE := static
 implot.SOURCES := implot.cpp implot_items.cpp
 implot.PUBLIC_INCLUDES := .
 implot.DEPENDS := imgui
+
+### Ruckig: time law of a move under velocity, acceleration and jerk
+### limits (community version). Only src/RobotIK/Robot/Motion/Ruckig/
+### includes it. License: MIT
+TARGETS += ruckig
+ruckig.GIT := https://github.com/pantor/ruckig.git
+ruckig.VERSION := v0.19.4
+ruckig.TYPE := static
+# Not the cloud client (Ruckig Pro over the network).
+ruckig.SOURCES := src/ruckig/brake.cpp src/ruckig/position_*.cpp src/ruckig/velocity_*.cpp
+ruckig.PUBLIC_INCLUDES := include
+ruckig.CXXFLAGS := -w
 
 ### Kairos: task planning. License: Apache-2.0
 TARGETS += kairos

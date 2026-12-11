@@ -7,6 +7,7 @@
 
 #include "RobotIK/Robot/Robot.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <stdexcept>
 
@@ -20,7 +21,7 @@ std::string const& robotIdOf(Robot const& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-/// A serial number never given before in this process (0 is "no robot").
+//! A serial number never given before in this process (0 is "no robot").
 static std::uint64_t nextSerial()
 {
     static std::atomic<std::uint64_t> s_last{ 0 };
@@ -135,6 +136,22 @@ std::vector<double> Robot::configurationAt(JointPosture const& p_posture,
         set(name, length.value());
     }
     return q;
+}
+
+// -----------------------------------------------------------------------------
+std::vector<JointId> Robot::requireChainJoints(std::string const& p_frame) const
+{
+    std::vector<int> const axes = m_kinematics.requireChainAxes(p_frame);
+    std::vector<JointId> joints;
+    for (JointId id = 0; id < m_joints.countJoints(); ++id)
+    {
+        int const index = m_model.v_indices[id];
+        if (index >= 0 && std::ranges::binary_search(axes, index))
+        {
+            joints.push_back(id);
+        }
+    }
+    return joints;
 }
 
 // -----------------------------------------------------------------------------

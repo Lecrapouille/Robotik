@@ -15,12 +15,12 @@
 #include <cstdint>
 #include <stdexcept>
 
-/// Width of the observation the official policies declare.
+//! Width of the observation the official policies declare.
 #define OBS_LEN 61
-/// Servos the policy commands. The mouth is not one of them.
+//! Servos the policy commands. The mouth is not one of them.
 #define ACTION_LEN 14
 
-/// Reads a YAML sequence of numbers of the expected length.
+//! Reads a YAML sequence of numbers of the expected length.
 
 // ----------------------------------------------------------------------------
 DuckContract DuckContract::load(std::filesystem::path const& p_path)

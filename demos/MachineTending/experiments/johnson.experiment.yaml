@@ -1,0 +1,22 @@
+# The order of the parts in a flow shop of two machines. Johnson's rule:
+# put first the parts shorter on M1 than on M2, by increasing M1 time (J3,
+# J1); then the others, by decreasing M2 time (J2). M2 then waits less.
+#   given    J1 J2 J3   13 s
+#   johnson  J3 J1 J2   12 s
+experiment:
+  id: johnson
+  description: Order the parts with Johnson's rule, and see the makespan go from 13 s to 12 s.
+
+  cases:
+    - id: given
+      scenario: scenarios/johnson.scenario.yaml
+
+    - id: johnson
+      scenario: scenarios/johnson.scenario.yaml
+      overrides:
+        scenario.controller.grafcet.file: scenarios/johnson_best.grafcet.json
+        scenario.assertions: [(>= tending.makespan 11.99), (< tending.makespan 12.01)]
+
+  evaluation:
+    metrics:
+      - tending.makespan

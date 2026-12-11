@@ -18,7 +18,7 @@
 
 #include <cmath>
 
-/// Two copies of the same arm, each with its vacuum cup, face to face.
+//! Two copies of the same arm, each with its vacuum cup, face to face.
 static char const* const TWO_ARMS = R"(
 id: two_arms
 entities:
@@ -49,7 +49,7 @@ entities:
 )";
 
 // -----------------------------------------------------------------------------
-/// A scenario around the world of @ref TWO_ARMS.
+//! A scenario around the world of @ref TWO_ARMS.
 static robotik::Scenario twoArms()
 {
     robotik::Scenario scenario;
@@ -205,7 +205,7 @@ TEST(Simulation, TwoRobotsShareOnePhysics)
         query(simulation, "(holding right.gripper)").value(), 0.0);
 }
 
-/// A skill of the cell: it drives no robot and counts its ticks.
+//! A skill of the cell: it drives no robot and counts its ticks.
 class CountCellSkill final: public robotik::CellSkill
 {
 public:
@@ -225,7 +225,7 @@ public:
     robotik::Seconds last{};
 };
 
-/// A skill of one robot that does nothing.
+//! A skill of one robot that does nothing.
 class IdleSkill final: public robotik::Skill
 {
 public:
@@ -287,7 +287,7 @@ TEST(Simulation, CellContextNamesNoRobot)
     EXPECT_THROW(simulation.step(robotik::Seconds(0.01)), std::logic_error);
 }
 
-/// Devices fixed to the cell, next to the two arms of @ref TWO_ARMS.
+//! Devices fixed to the cell, next to the two arms of @ref TWO_ARMS.
 static char const* const CELL_DEVICES = R"(
 cell:
   sensors:
@@ -298,7 +298,7 @@ cell:
 )";
 
 // -----------------------------------------------------------------------------
-/// Reads @ref TWO_ARMS with @p p_extra added at the root of the world.
+//! Reads @ref TWO_ARMS with @p p_extra added at the root of the world.
 static robotik::Result<robotik::CellDesc> twoArmsWith(std::string const& p_extra)
 {
     return robotik::readWorld(

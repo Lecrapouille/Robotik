@@ -17,7 +17,7 @@
 #include <stdexcept>
 
 // -----------------------------------------------------------------------------
-/// Control and physics periods of the pick-and-place fixture.
+//! Control and physics periods of the pick-and-place fixture.
 static robotik::EnvironmentTiming timing(std::uint32_t p_max_steps)
 {
     robotik::EnvironmentTiming result;
@@ -28,7 +28,7 @@ static robotik::EnvironmentTiming timing(std::uint32_t p_max_steps)
 }
 
 // -----------------------------------------------------------------------------
-/// Loads the pick-and-place scenario used by these tests.
+//! Loads the pick-and-place scenario used by these tests.
 static robotik::Scenario scenario()
 {
     return robotik::loadScenario(
@@ -36,7 +36,7 @@ static robotik::Scenario scenario()
         testAssets()).take();
 }
 
-/// Throws on the third action: a solver that gives up.
+//! Throws on the third action: a solver that gives up.
 class Fragile final: public robotik::ActionAdapter
 {
 public:

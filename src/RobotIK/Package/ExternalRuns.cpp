@@ -18,7 +18,7 @@ namespace robotik
 {
 
 // ----------------------------------------------------------------------------
-/// A string as a JSON string, quotes included.
+//! A string as a JSON string, quotes included.
 static std::string quoted(std::string const& p_text)
 {
     std::string out = "\"";
@@ -47,14 +47,7 @@ static std::string quoted(std::string const& p_text)
 }
 
 // ----------------------------------------------------------------------------
-/// An answer that refuses a message.
-static std::string refusal(std::string const& p_error)
-{
-    return "{\"error\": " + quoted(p_error) + "}";
-}
-
-// ----------------------------------------------------------------------------
-/// The values of inputs as a JSON object.
+//! The values of inputs as a JSON object.
 static std::string
 inputsObject(std::map<std::string, std::string, std::less<>> const& p_inputs)
 {
@@ -69,7 +62,7 @@ inputsObject(std::map<std::string, std::string, std::less<>> const& p_inputs)
 }
 
 // ----------------------------------------------------------------------------
-/// The record of a run that was not played.
+//! The record of a run that was not played.
 static RunRecord unplayed(ExternalRun const& p_run, std::string p_error)
 {
     RunRecord record;
@@ -98,41 +91,53 @@ ExternalRuns::~ExternalRuns() = default;
 std::string ExternalRuns::handle(std::string const& p_line)
 {
     Result<ConfigNode> const parsed = ConfigNode::parse(p_line);
-    std::string const op = parsed && parsed.value().isMap()
-                               ? parsed.value().text("op")
-                               : std::string();
-    if (op == "runs")
+    bool const request = parsed && parsed.value().isMap() &&
+                         parsed.value().text("jsonrpc") == "2.0";
+    std::string const method =
+        request ? parsed.value().text("method") : std::string();
+    // A request without id is a notification: it gets no answer.
+    bool const notification = request && !parsed.value().has("id");
+    std::string const id = request ? jsonRpcId(parsed.value()) : "null";
+    auto const answer = [&](std::string const& p_result)
+    { return notification ? std::string() : jsonRpcResult(id, p_result); };
+    auto const refuse = [&](int p_code, std::string const& p_error)
     {
-        return list();
+        return notification ? std::string()
+                            : jsonRpcError(id, p_code, p_error);
+    };
+    if (method == "runs")
+    {
+        return answer(list());
     }
-    if (op == "next")
+    if (method == "next")
     {
         record();
-        ConfigNode const& message = parsed.value();
-        if (!message.has("index"))
+        ConfigNode const& params = parsed.value().at("params");
+        if (!params.isMap() || !params.has("index"))
         {
-            return openNext() ? announce(m_current)
-                              : std::string("{\"run\": null}");
+            return answer(openNext() ? announce(m_current)
+                                     : std::string("{\"run\": null}"));
         }
-        Result<std::uint32_t> const index = message.count("index", 0U);
+        Result<std::uint32_t> const index = params.count("index", 0U);
         if (!index)
         {
-            return refusal(index.error());
+            return refuse(ExternalSession::INVALID_PARAMS, index.error());
         }
         m_chosen = true;
         if (index.value() >= m_runs.size())
         {
-            return refusal("no run of index " + std::to_string(index.value()) +
-                           ": there are " + std::to_string(m_runs.size()) +
-                           " runs");
+            return refuse(ExternalSession::INVALID_PARAMS,
+                          "no run of index " + std::to_string(index.value()) +
+                              ": there are " + std::to_string(m_runs.size()) +
+                              " runs");
         }
         if (Result<void> const opened = open(index.value()); !opened)
         {
-            return refusal(opened.error());
+            return refuse(ExternalSession::INVALID_PARAMS, opened.error());
         }
-        return announce(m_current);
+        return answer(announce(m_current));
     }
-    if (op == "quit")
+    if (method == "quit")
     {
         finish();
         return {};
@@ -143,7 +148,7 @@ std::string ExternalRuns::handle(std::string const& p_line)
     }
     if (m_session == nullptr)
     {
-        return "{\"error\": \"no run left to play\"}";
+        return refuse(ExternalSession::INVALID_REQUEST, "no run left to play");
     }
     return m_session->handle(p_line);
 }

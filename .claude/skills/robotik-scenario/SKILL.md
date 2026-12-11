@@ -257,7 +257,7 @@ C++: `Mission::requireTrajectory(name[, robot])` → `Trajectory` (variant of
 `JointTrajectory` / `CartesianTrajectory`, poses moved to the robot base);
 `toPoses`, `toJoint`, `toCartesian`; replay with `TrajectoryPlayer`;
 `saveTrajectory` writes one (Teach Pendant panel: Save).
-Doc: doc/concepts/08-waypoints-and-trajectories.md.
+Doc: doc/concepts/07-waypoints-and-trajectories.md.
 
 ## Experiment
 
@@ -312,6 +312,14 @@ The cell logic reads `(memory parts_waiting)`, `(memory output_room)`
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/<Name>/scenarios/<s>.scenario.yaml --trace
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/<Name>/experiments/<e>.experiment.yaml --report r.json
 ```
+
+## C++ comments and headers
+
+Use `//!` for Doxygen comments and `//!<` for trailing member comments.
+Keep ordinary comments and separator banners as `//`.
+Frame each `//! @file` comment block with `// ` followed by 76 asterisks,
+immediately before and after the block.
+Leave one blank line between the closing banner and `#pragma once`.
 
 ## C++ function separators
 

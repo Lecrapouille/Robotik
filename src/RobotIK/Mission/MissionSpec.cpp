@@ -63,7 +63,7 @@ ConditionQuery inputQuery(InputValues const& p_inputs)
 }
 
 // -----------------------------------------------------------------------------
-/// A description error prefixed with the place it was found.
+//! A description error prefixed with the place it was found.
 static Failure fail(std::string const& p_where, std::string const& p_what)
 {
     return failure(p_where + ": " + p_what);
@@ -81,8 +81,8 @@ PerceptionFidelity fidelityOf(PerceptionSpec const& p_perception,
 }
 
 // ----------------------------------------------------------------------------
-/// The events a @c start action names, in any branch: they may start
-/// without waiting for their @c after.
+//! The events a @c start action names, in any branch: they may start
+//! without waiting for their @c after.
 static std::set<std::string, std::less<>> forcedEvents(StorySpec const& p_story)
 {
     std::set<std::string, std::less<>> forced;
@@ -112,9 +112,9 @@ static std::set<std::string, std::less<>> forcedEvents(StorySpec const& p_story)
 }
 
 // -----------------------------------------------------------------------------
-/// Follows the @c after links from @p_path.back(); true when they come back
-/// to @p_path.front(). An event in @p_forced breaks the loop: a @c start
-/// action may start it without its @c after.
+//! Follows the @c after links from @p_path.back(); true when they come back
+//! to @p_path.front(). An event in @p_forced breaks the loop: a @c start
+//! action may start it without its @c after.
 static bool loopsBack(StorySpec const& p_story,
                       std::set<std::string, std::less<>> const& p_forced,
                       std::vector<std::string>& p_path,
@@ -147,8 +147,8 @@ static bool loopsBack(StorySpec const& p_story,
 }
 
 // -----------------------------------------------------------------------------
-/// A loop of @c after links through @p_event, that nothing can start
-/// ("a -> b -> a"), or nothing. Such events wait for each other forever.
+//! A loop of @c after links through @p_event, that nothing can start
+//! ("a -> b -> a"), or nothing. Such events wait for each other forever.
 static std::optional<std::string> afterLoop(StorySpec const& p_story, StoryEvent const& p_event)
 {
     std::set<std::string, std::less<>> const forced = forcedEvents(p_story);
@@ -167,7 +167,7 @@ static std::optional<std::string> afterLoop(StorySpec const& p_story, StoryEvent
 }
 
 // -----------------------------------------------------------------------------
-/// The story names events, actors and targets that exist.
+//! The story names events, actors and targets that exist.
 static Result<void> validateStory(CellDesc const& p_cell, MissionSpec const& p_mission)
 {
     StorySpec const& story = p_mission.story;

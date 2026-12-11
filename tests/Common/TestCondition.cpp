@@ -12,7 +12,7 @@
 #include <stdexcept>
 
 // -----------------------------------------------------------------------------
-/// A vocabulary with two metrics and a query on two known boxes.
+//! A vocabulary with two metrics and a query on two known boxes.
 static robotik::ConditionVocabulary vocabulary(int& p_calls)
 {
     robotik::ConditionVocabulary words;
@@ -35,7 +35,7 @@ static robotik::ConditionVocabulary vocabulary(int& p_calls)
 }
 
 // -----------------------------------------------------------------------------
-/// Metrics of one step.
+//! Metrics of one step.
 static robotik::Metrics metrics(double p_time, double p_laps)
 {
     robotik::Metrics table;

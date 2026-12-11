@@ -5,22 +5,27 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file MotionSkills.hpp
-/// Provides ready-to-use actions for moving robot joints or a tool, returning
-/// home, and stopping.
-///
-/// Find the joint numbers on the first update after @ref robotik::Skill::reset.
-/// Later updates use those numbers to access @ref robotik::JointSet directly.
-/// Cancelling a move holds the joints at their current positions.
-///
-/// @par Contract
-/// - Promises: a cancelled motion holds the joints where they are.
-/// - Expects: joint names exist in the robot.
+// ****************************************************************************
+//! @file MotionSkills.hpp
+//! Provides ready-to-use actions for moving robot joints or a tool, returning
+//! home, and stopping.
+//!
+//! Find the joint numbers on the first update after @ref robotik::Skill::reset.
+//! Later updates use those numbers to access @ref robotik::JointSet directly.
+//! Cancelling a move holds the joints at their current positions.
+//!
+//! @par Contract
+//! - Promises: a cancelled motion holds the joints where they are.
+//! - Expects: joint names exist in the robot.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Robot/Joints.hpp"
+#include "RobotIK/Robot/Motion/MotionLimits.hpp"
+#include "RobotIK/Robot/Motion/MotionPlayer.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
 #include <string>
@@ -29,190 +34,206 @@
 namespace robotik
 {
 
+//! Fraction of the joint limits a motion skill uses (see
+//! @ref MotionLimits::speed_scale): the whole limits.
+inline constexpr double SKILL_SPEED_SCALE = 1.0;
+
 // ****************************************************************************
-/// Moves the joints of a group (all joints by default) to their home.
-///
-/// The home of a joint is set by the world file (@c home:) or by
-/// @ref JointSet::getHome.
-///
-/// @code
-/// scheduler.add<robotik::HomeSkill>(
-///     { .name = "Home", .resources = { resources.require("arm") } }, "arm");
-/// @endcode
+//! Moves the joints of a group (all joints by default) to their home.
+//!
+//! The home of a joint is set by the world file (@c home:) or by
+//! @ref JointSet::getHome. The move is a joint move (MoveJ) planned at the
+//! first tick under the speed, acceleration and jerk limits of each joint
+//! (@ref planJointMove), then played by a @ref MotionPlayer: all the joints
+//! start and stop together, without a jolt.
+//!
+//! @code
+//! scheduler.add<robotik::HomeSkill>(
+//!     { .name = "Home", .resources = { resources.require("arm") } }, "arm");
+//! @endcode
 // ****************************************************************************
 class HomeSkill final: public Skill
 {
 public:
 
     // -------------------------------------------------------------------------
-    /// @param p_group @ref JointGroup name; empty for every joint.
-    /// @param p_tolerance Arrival thresholds for both kinds of joint.
+    //! @param p_group @ref JointGroup name; empty for every joint.
+    //! @param p_tolerance Arrival thresholds for both kinds of joint.
     // -------------------------------------------------------------------------
     explicit HomeSkill(std::string p_group = {},
                        JointTolerance p_tolerance = {});
 
-    /// Forgets the joints, resolved again at the next tick.
+    //! Forgets the joints, resolved again at the next tick.
     void reset() override;
-    /// Commands the home positions; succeeds when every joint is there.
+    //! Commands the home positions; succeeds when every joint is there.
     Status tick(RobotContext& p_context, Seconds p_dt) override;
-    /// Holds the joints where they are.
+    //! Holds the joints where they are.
     void cancel(RobotContext& p_context) override;
 
 private:
 
-    /// Joint group name; empty for every joint.
+    //! Joint group name; empty for every joint.
     std::string m_group;
-    /// Largest error to call a joint reached.
+    //! Largest error to call a joint reached.
     JointTolerance m_tolerance;
-    /// Joints of the group.
+    //! Joints of the group.
     std::vector<JointId> m_joints;
-    /// @ref m_joints is resolved.
+    //! Plays the planned move.
+    MotionPlayer m_player;
+    //! @ref m_joints is resolved and the move planned.
     bool m_bound = false;
 };
 
 // ****************************************************************************
-/// Drives several joints at once; succeeds when all are reached.
-///
-/// @code
-/// using namespace robotik::literals;
-/// scheduler.add<robotik::MoveJointsSkill>(
-///     { .name = "Ready" },
-///     robotik::JointPosture{ .angles = { { "joint1", 0.0_rad },
-///                                        { "joint2", 0.6_rad } } });
-/// @endcode
+//! Drives several joints at once; succeeds when all are reached.
+//!
+//! A joint move (MoveJ): planned at the first tick after a new target,
+//! under the limits of each joint, all the joints arriving together. A new
+//! target while the joints move starts from their current speed. A target
+//! outside the position limits fails with the code @c joint_limit.
+//!
+//! @code
+//! using namespace robotik::literals;
+//! scheduler.add<robotik::MoveJointsSkill>(
+//!     { .name = "Ready" },
+//!     robotik::JointPosture{ .angles = { { "joint1", 0.0_rad },
+//!                                        { "joint2", 0.6_rad } } });
+//! @endcode
 // ****************************************************************************
 class MoveJointsSkill final: public Skill
 {
 public:
 
     // -------------------------------------------------------------------------
-    /// @param p_targets Target of each joint: angles for the joints that
-    ///   turn, lengths for those that slide. A name in the wrong table
-    ///   fails the skill with the code @c wrong_unit.
-    /// @param p_tolerance Arrival thresholds for both kinds of joint.
+    //! @param p_targets Target of each joint: angles for the joints that
+    //!   turn, lengths for those that slide. A name in the wrong table
+    //!   fails the skill with the code @c wrong_unit.
+    //! @param p_tolerance Arrival thresholds for both kinds of joint.
     // -------------------------------------------------------------------------
     explicit MoveJointsSkill(JointPosture p_targets,
                              JointTolerance p_tolerance = {});
 
-    /// Replaces the targets and binds their handles at the next tick.
+    //! Replaces the targets and binds their handles at the next tick.
     void setTargets(JointPosture p_targets);
 
-    /// Finds the joints by name.
+    //! Finds the joints by name.
     void reset() override;
-    /// Commands the targets; succeeds when every joint is reached.
+    //! Commands the targets; succeeds when every joint is reached.
     Status tick(RobotContext& p_context, Seconds p_dt) override;
-    /// Holds the joints where they are.
+    //! Holds the joints where they are.
     void cancel(RobotContext& p_context) override;
 
 private:
 
-    /// Joint name to target position.
+    //! Joint name to target position.
     JointPosture m_targets;
-    /// Largest error to call a joint reached.
+    //! Largest error to call a joint reached.
     JointTolerance m_tolerance;
-    /// Joints resolved at reset.
+    //! Joints resolved at reset.
     std::vector<JointId> m_joints;
-    /// Target of each joint of @ref m_joints.
+    //! Target of each joint of @ref m_joints.
     std::vector<double> m_goals;
-    /// Cached handles and targets match the requested posture.
+    //! Plays the planned move.
+    MotionPlayer m_player;
+    //! Cached handles and targets match the requested posture.
     bool m_bound = false;
 };
 
 // ****************************************************************************
-/// Drives one joint to a position.
-///
-/// @code
-/// auto const id = scheduler.add<robotik::MoveJointSkill>(
-///     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
-/// static_cast<robotik::MoveJointSkill&>(scheduler.skill(id)).setGoal(robotik::Radians(0.8));
-/// scheduler.request(id);
-/// @endcode
+//! Drives one joint to a position.
+//!
+//! @code
+//! auto const id = scheduler.add<robotik::MoveJointSkill>(
+//!     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
+//! static_cast<robotik::MoveJointSkill&>(scheduler.skill(id)).setGoal(robotik::Radians(0.8));
+//! scheduler.request(id);
+//! @endcode
 // ****************************************************************************
 class MoveJointSkill final: public Skill
 {
 public:
 
     // -------------------------------------------------------------------------
-    /// @param p_joint Joint name.
-    /// @param p_target Target angle.
-    /// @param p_tolerance Largest angular error at arrival.
-    /// @param p_speed Largest turn rate at arrival.
+    //! @param p_joint Joint name.
+    //! @param p_target Target angle.
+    //! @param p_tolerance Largest angular error at arrival.
+    //! @param p_speed Largest turn rate at arrival.
     // -------------------------------------------------------------------------
     MoveJointSkill(std::string p_joint,
                    Radians p_target,
                    Radians p_tolerance = Radians(0.01),
                    AngularVelocity p_speed = AngularVelocity(SETTLED_SPEED));
 
-    /// Drives a sliding joint; distances and speeds are linear.
+    //! Drives a sliding joint; distances and speeds are linear.
     MoveJointSkill(std::string p_joint,
                    Length p_target,
                    Length p_tolerance = Length(0.01),
                    LinearVelocity p_speed = LinearVelocity(SETTLED_SPEED));
 
     // -------------------------------------------------------------------------
-    /// Changes the target, used from the next tick.
-    /// @param p_target Target position (rad or m).
+    //! Changes the target, used from the next tick.
+    //! @param p_target Target position (rad or m).
     // -------------------------------------------------------------------------
     void setGoal(Radians p_target);
-    /// Changes a sliding joint target; a turning joint fails with wrong_unit.
+    //! Changes a sliding joint target; a turning joint fails with wrong_unit.
     void setGoal(Length p_target);
 
-    /// Finds the joint by name.
+    //! Finds the joint by name.
     void reset() override;
-    /// Commands the target; succeeds once it is reached.
+    //! Commands the target; succeeds once it is reached.
     Status tick(RobotContext& p_context, Seconds p_dt) override;
-    /// Holds the joint where it is.
+    //! Holds the joint where it is.
     void cancel(RobotContext& p_context) override;
 
 private:
 
-    /// Joint name.
+    //! Joint name.
     std::string m_name;
-    /// One target, driven by the group implementation.
+    //! One target, driven by the group implementation.
     MoveJointsSkill m_move;
 };
 
 // ****************************************************************************
-/// Moves a frame to a pose in the robot base frame (IK once per goal).
-///
-/// The motion is in joint space: the frame reaches the pose, but does not
-/// follow a straight line, and nothing on the way is avoided. Use it inside
-/// your own skills to reach a pose computed from the beliefs (above an
-/// object, at a drop point); the inverse kinematics run once per goal, not
-/// at each tick. The skill fails when the pose has no solution.
-///
-/// @code
-/// robotik::Pose target;
-/// target.position = robotik::Vector3(0.4, 0.0, 0.3);
-/// target.rotation = robotik::Quaternion::fromRpy(Radians(3.1416), Radians(0.0), Radians(0.0));
-/// scheduler.add<robotik::MoveTCPSkill>({ .name = "Above" }, "", target);
-/// @endcode
+//! Moves a frame to a pose in the robot base frame (IK once per goal).
+//!
+//! The motion is a joint move (MoveJ): the frame reaches the pose, but does
+//! not follow a straight line, and nothing on the way is avoided. Use it inside
+//! your own skills to reach a pose computed from the beliefs (above an
+//! object, at a drop point); the inverse kinematics run once per goal, not
+//! at each tick. The skill fails when the pose has no solution.
+//!
+//! @code
+//! robotik::Pose target;
+//! target.position = robotik::Vector3(0.4, 0.0, 0.3);
+//! target.rotation = robotik::Quaternion::fromRpy(Radians(3.1416), Radians(0.0), Radians(0.0));
+//! scheduler.add<robotik::MoveTCPSkill>({ .name = "Above" }, "", target);
+//! @endcode
 // ****************************************************************************
 class MoveTCPSkill final: public Skill
 {
 public:
 
     // -------------------------------------------------------------------------
-    /// @param p_frame Link to move; empty for the robot tool frame.
-    /// @param p_target Pose of the frame in the robot base frame.
-    /// @param p_tolerance Arrival thresholds for both kinds of joint.
+    //! @param p_frame Link to move; empty for the robot tool frame.
+    //! @param p_target Pose of the frame in the robot base frame.
+    //! @param p_tolerance Arrival thresholds for both kinds of joint.
     // -------------------------------------------------------------------------
     explicit MoveTCPSkill(std::string p_frame = {},
                           Pose const& p_target = {},
                           JointTolerance p_tolerance = {});
 
     // -------------------------------------------------------------------------
-    /// Sets a new goal, planned at the next tick.
-    /// @param p_target Pose of the frame in the robot base frame.
+    //! Sets a new goal, planned at the next tick.
+    //! @param p_target Pose of the frame in the robot base frame.
     // -------------------------------------------------------------------------
     void setGoal(Pose const& p_target);
 
     // -------------------------------------------------------------------------
-    /// Sets the largest joint speed to call the pose reached (see
-    /// @ref JointSet::hasReached). Infinity passes through a waypoint of a
-    /// path without stopping; the last waypoint keeps @ref SETTLED_SPEED.
-    /// @param p_angular Largest turn rate to count a joint as settled.
-    /// @param p_linear Largest linear speed to count a joint as settled.
+    //! Sets the largest joint speed to call the pose reached (see
+    //! @ref JointSet::hasReached). Infinity passes through a waypoint of a
+    //! path without stopping; the last waypoint keeps @ref SETTLED_SPEED.
+    //! @param p_angular Largest turn rate to count a joint as settled.
+    //! @param p_linear Largest linear speed to count a joint as settled.
     // -------------------------------------------------------------------------
     void setSettlingSpeed(AngularVelocity p_angular, LinearVelocity p_linear)
     {
@@ -220,53 +241,153 @@ public:
         m_tolerance.linear_speed = p_linear;
     }
 
-    /// Asks for a new IK solution.
+    // -------------------------------------------------------------------------
+    //! Lets the move end before its goal, without a stop (blending): the
+    //! skill succeeds once the frame is within @p_zone of the goal, the
+    //! joints still moving. The next joint move starts from their speed and
+    //! cuts the corner. Zero (the default) stops exactly at the goal. A
+    //! straight line next is refused (@c moving_start) when the tool goes
+    //! faster than the line allows, which a joint move usually does.
+    //! @param p_zone Distance to the goal, like the zone of an industrial
+    //!   robot (FANUC @c CNT, ABB @c zone, KUKA @c C_DIS).
+    // -------------------------------------------------------------------------
+    void setZone(Length p_zone)
+    {
+        m_zone = p_zone;
+    }
+
+    //! Asks for a new IK solution.
     void reset() override;
-    /// Solves IK once, then drives the joints; fails if IK does not converge.
+    //! Solves IK once, then drives the joints; fails if IK does not converge.
     Status tick(RobotContext& p_context, Seconds p_dt) override;
-    /// Holds the joints where they are.
+    //! Holds the joints where they are.
     void cancel(RobotContext& p_context) override;
 
 private:
 
-    /// Link to move; empty for the tool frame.
+    //! Link to move; empty for the tool frame.
     std::string m_frame;
-    /// Goal pose in the robot base frame.
+    //! Goal pose in the robot base frame.
     Pose m_target;
-    /// Largest joint error to call the pose reached.
+    //! Largest joint error to call the pose reached.
     JointTolerance m_tolerance;
-    /// IK solution, indexed by @ref JointId.
+    //! IK solution, indexed by @ref JointId.
     std::vector<double> m_solution;
-    /// @ref m_solution matches @ref m_target.
+    //! Joints of the move: those between the base and the frame.
+    std::vector<JointId> m_ids;
+    //! Distance to the goal where the move may end (0: exact stop).
+    Length m_zone{ 0.0 };
+    //! Plays the planned move.
+    MotionPlayer m_player;
+    //! @ref m_solution matches @ref m_target.
     bool m_planned = false;
 };
 
 // ****************************************************************************
-/// Holds every joint until cancelled. Give it the highest priority and all
-/// motion resources: it preempts whatever moves.
-///
-/// @code
-/// scheduler.add<robotik::StopSkill>(
-///     { .name = "Stop", .resources = { resources.require("arm") },
-///       .priority = 1000, .cancellable = false });
-/// @endcode
+//! Moves a frame along a straight line to a pose in the robot base frame
+//! (MoveL): for the last centimetres near an object, where a curve could
+//! hit it (approach, grasp, insertion, a stroke).
+//!
+//! The whole line is planned at the first tick, robot at rest, with
+//! @ref planLinearMove: the inverse kinematics at each millimetre, then a
+//! time law under the speed of the tool and of each joint. A line that
+//! cannot be done fails before the arm moves, with the code of the reason:
+//! @c no_ik_solution, @c configuration_change (the arm would jump to another
+//! posture), @c singular (a posture too close to a singular one) or
+//! @c joint_limit. Nothing on the way is avoided.
+//!
+//! @code
+//! robotik::Pose goal = robot.requireFramePose(robot.getTool());
+//! goal.position.z -= 0.05; // 5 cm straight down onto the object
+//! scheduler.add<robotik::MoveLinearSkill>({ .name = "Descend" }, "", goal);
+//! @endcode
+// ****************************************************************************
+class MoveLinearSkill final: public Skill
+{
+public:
+
+    // -------------------------------------------------------------------------
+    //! @param p_frame Link to move; empty for the robot tool frame.
+    //! @param p_target Pose of the frame at the end, in the robot base frame.
+    //! @param p_limits Limits of the move; empty (no joint value) for the
+    //!   limits of the robot (@ref limitsOf) at the first tick.
+    //! @param p_tolerance Arrival thresholds for both kinds of joint.
+    // -------------------------------------------------------------------------
+    explicit MoveLinearSkill(std::string p_frame = {},
+                             Pose const& p_target = {},
+                             MotionLimits p_limits = {},
+                             JointTolerance p_tolerance = {});
+
+    // -------------------------------------------------------------------------
+    //! Sets a new goal, planned at the next tick.
+    //! @param p_target Pose of the frame in the robot base frame.
+    // -------------------------------------------------------------------------
+    void setGoal(Pose const& p_target);
+
+    // -------------------------------------------------------------------------
+    //! Lets the line end before its goal, without a stop (see
+    //! @ref MoveTCPSkill::setZone): a joint move next cuts the corner, a
+    //! straight line next turns into it by an arc (see @ref planLinearMove).
+    //! @param p_zone Distance to the goal; zero for an exact stop.
+    // -------------------------------------------------------------------------
+    void setZone(Length p_zone)
+    {
+        m_zone = p_zone;
+    }
+
+    //! Plans again at the next tick.
+    void reset() override;
+    //! Plans the line once, from where the joints are commanded, then plays
+    //! it; fails with the code of @ref planLinearMove if the line cannot be
+    //! done.
+    Status tick(RobotContext& p_context, Seconds p_dt) override;
+    //! Holds the joints where they are.
+    void cancel(RobotContext& p_context) override;
+
+private:
+
+    //! Link to move; empty for the tool frame.
+    std::string m_frame;
+    //! Goal pose in the robot base frame.
+    Pose m_target;
+    //! Limits of the move (empty: those of the robot).
+    MotionLimits m_limits;
+    //! Largest joint error to call the pose reached.
+    JointTolerance m_tolerance;
+    //! Plays the planned line.
+    MotionPlayer m_player;
+    //! Distance to the goal where the line may end (0: exact stop).
+    Length m_zone{ 0.0 };
+    //! The line to @ref m_target is planned.
+    bool m_planned = false;
+};
+
+// ****************************************************************************
+//! Holds every joint until cancelled. Give it the highest priority and all
+//! motion resources: it preempts whatever moves.
+//!
+//! @code
+//! scheduler.add<robotik::StopSkill>(
+//!     { .name = "Stop", .resources = { resources.require("arm") },
+//!       .priority = 1000, .cancellable = false });
+//! @endcode
 // ****************************************************************************
 class StopSkill final: public Skill
 {
 public:
 
-    /// Holds again at the next tick.
+    //! Holds again at the next tick.
     void reset() override
     {
         m_held = false;
     }
 
-    /// Holds every joint once, then keeps running.
+    //! Holds every joint once, then keeps running.
     Status tick(RobotContext& p_context, Seconds p_dt) override;
 
 private:
 
-    /// The joints are held.
+    //! The joints are held.
     bool m_held = false;
 };
 

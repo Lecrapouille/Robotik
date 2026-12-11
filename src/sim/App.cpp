@@ -17,8 +17,8 @@
 #include "RobotIK/Common/Config.hpp"
 
 // -----------------------------------------------------------------------------
-/// Limits of the camera rig: from a few centimetres to a few metres for a
-/// robot cell, or what the package asks.
+//! Limits of the camera rig: from a few centimetres to a few metres for a
+//! robot cell, or what the package asks.
 static void tuneViewRig(compages::world::World& p_world,
                         compages::world::Entity p_camera,
                         std::array<float, 2> const& p_distance)
@@ -59,6 +59,10 @@ void JointHistory::clear()
     velocity.clear();
     acceleration.clear();
     effort.clear();
+    jerk.clear();
+    reference_position.clear();
+    reference_velocity.clear();
+    reference_acceleration.clear();
     head = 0;
     count = 0;
 }
@@ -99,6 +103,11 @@ void JointHistory::record(robotik::Robot const& p_robot,
         velocity.assign(size, std::vector<float>(CAPACITY, 0.0F));
         acceleration.assign(size, std::vector<float>(CAPACITY, 0.0F));
         effort.assign(size, std::vector<float>(CAPACITY, 0.0F));
+        jerk.assign(size, std::vector<float>(CAPACITY, 0.0F));
+        reference_position.assign(size, std::vector<float>(CAPACITY, 0.0F));
+        reference_velocity.assign(size, std::vector<float>(CAPACITY, 0.0F));
+        reference_acceleration.assign(size,
+                                      std::vector<float>(CAPACITY, 0.0F));
     }
     std::size_t const previous = latest();
     float const now = static_cast<float>(p_time.value());
@@ -130,7 +139,74 @@ void JointHistory::record(robotik::Robot const& p_robot,
             accel = (speed - velocity[id][previous]) / (now - time[previous]);
         }
         acceleration[id][slot] = accel;
+        float change = 0.0F;
+        if (previous != CAPACITY && now > time[previous])
+        {
+            change = (accel - acceleration[id][previous]) /
+                     (now - time[previous]);
+        }
+        jerk[id][slot] = change;
+        // The reference of the loop, or the measure when the mode has none.
+        robotik::JointMode const mode = joints.getMode(id);
+        bool const track = mode == robotik::JointMode::Track;
+        reference_position[id][slot] =
+            robotik::isPositionMode(mode)
+                ? static_cast<float>(joints.getTarget(id))
+                : position[id][slot];
+        reference_velocity[id][slot] =
+            track ? static_cast<float>(joints.getReferenceVelocity(id))
+            : mode == robotik::JointMode::Velocity
+                ? static_cast<float>(joints.getTarget(id))
+                : speed;
+        reference_acceleration[id][slot] =
+            track ? static_cast<float>(joints.getReferenceAcceleration(id))
+                  : accel;
     }
+}
+
+// -----------------------------------------------------------------------------
+std::string JointHistory::saveCsv(robotik::JointSet const& p_joints,
+                                  std::filesystem::path const& p_path) const
+{
+    std::ofstream file(p_path);
+    if (!file)
+    {
+        return "cannot write " + p_path.string();
+    }
+    static constexpr char const* COLUMNS[] = {
+        "position",           "velocity",           "acceleration",
+        "jerk",               "effort",             "reference_position",
+        "reference_velocity", "reference_acceleration"
+    };
+    std::vector<std::vector<float>> const* const SERIES[] = {
+        &position,           &velocity,           &acceleration,
+        &jerk,               &effort,             &reference_position,
+        &reference_velocity, &reference_acceleration
+    };
+    std::size_t const size = std::min(p_joints.countJoints(), position.size());
+    file << "time";
+    for (robotik::JointId id = 0; id < size; ++id)
+    {
+        for (char const* column : COLUMNS)
+        {
+            file << ',' << p_joints.getName(id) << '.' << column;
+        }
+    }
+    file << '\n';
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        std::size_t const slot = (head + i) % CAPACITY;
+        file << time[slot];
+        for (robotik::JointId id = 0; id < size; ++id)
+        {
+            for (auto const* series : SERIES)
+            {
+                file << ',' << (*series)[id][slot];
+            }
+        }
+        file << '\n';
+    }
+    return file ? std::string() : "write failed: " + p_path.string();
 }
 
 // -----------------------------------------------------------------------------
@@ -193,6 +269,7 @@ void App::load(bool p_keep_tool)
     world_path.clear();
     world_text.clear();
     tree_text.clear();
+    grafcet_text.clear();
     history.clear();
     ui.realtime_factor = 0.0F;
     ui.manual_faults.clear();
@@ -204,6 +281,9 @@ void App::load(bool p_keep_tool)
     ui.held_detections.clear();
     ui.held_at = -1.0;
     ui.graph_tree = false;
+    ui.grafcet_views.reset();
+    ui.grafcet_file.reset();
+    ui.flowshop.reset();
     // Names of another scenario mean nothing here.
     ui.selection = {};
     ui.pinned = {};
@@ -281,6 +361,10 @@ void App::load(bool p_keep_tool)
             robotik::loadScenarioSource(scenario_path).value().world_file;
         world_text = readText(world_path);
         tree_text = readText(scenario.mission.controller.behavior_tree);
+        if (scenario.mission.controller.grafcet)
+        {
+            grafcet_text = readText(scenario.mission.controller.grafcet->file);
+        }
         if (tool_override)
         {
             if (robotik::Result<void> mounted =
@@ -476,36 +560,51 @@ void App::stepExternal()
     {
         client_left = false;
         // The scenario is the single run of the session.
-        robotik::Result<robotik::ConfigNode> const message =
+        robotik::Result<robotik::ConfigNode> const parsed =
             robotik::ConfigNode::parse(line);
-        std::string const op = message && message.value().isMap()
-                                   ? message.value().text("op")
-                                   : std::string();
-        if (op == "runs")
+        bool const request = parsed && parsed.value().isMap() &&
+                             parsed.value().text("jsonrpc") == "2.0";
+        std::string const method =
+            request ? parsed.value().text("method") : std::string();
+        if (method == "runs" || method == "next")
         {
-            external_server->send(
-                "{\"runs\": [" +
-                robotik::describeRun(*simulation, "default", 0U, 1U) + "]}");
-            continue;
-        }
-        if (op == "next")
-        {
-            if (message.value().has("index"))
+            robotik::ConfigNode const& params = parsed.value().at("params");
+            std::string result;
+            if (method == "runs")
+            {
+                result = "{\"runs\": [" +
+                         robotik::describeRun(*simulation, "default", 0U, 1U) +
+                         "]}";
+            }
+            else if (params.isMap() && params.has("index"))
             {
                 robotik::Result<std::uint32_t> const index =
-                    message.value().count("index", 0U);
-                external_server->send(
-                    index && index.value() == 0U
-                        ? robotik::announceRun(*simulation, "default", 0U, 1U)
-                        : std::string("{\"error\": \"no run of this index: "
-                                      "there is 1 run\"}"));
+                    params.count("index", 0U);
+                if (index && index.value() == 0U)
+                {
+                    result = robotik::announceRun(*simulation, "default", 0U, 1U);
+                }
                 run_announced = true;
-                continue;
             }
-            external_server->send(
-                run_announced ? std::string("{\"run\": null}")
-                              : robotik::announceRun(*simulation, "default", 0U, 1U));
-            run_announced = true;
+            else
+            {
+                result = run_announced
+                             ? std::string("{\"run\": null}")
+                             : robotik::announceRun(*simulation, "default", 0U, 1U);
+                run_announced = true;
+            }
+            // A request without id is a notification: no answer.
+            if (parsed.value().has("id"))
+            {
+                std::string const id = robotik::jsonRpcId(parsed.value());
+                external_server->send(
+                    result.empty()
+                        ? robotik::jsonRpcError(
+                              id,
+                              robotik::ExternalSession::INVALID_PARAMS,
+                              "no run of this index: there is 1 run")
+                        : robotik::jsonRpcResult(id, result));
+            }
             continue;
         }
         std::string const answer = external_session->handle(line);
@@ -513,7 +612,10 @@ void App::stepExternal()
         {
             break;
         }
-        external_server->send(answer);
+        if (!answer.empty())
+        {
+            external_server->send(answer);
+        }
     }
     if (!external_session->running() || external_server->takeDisconnected())
     {

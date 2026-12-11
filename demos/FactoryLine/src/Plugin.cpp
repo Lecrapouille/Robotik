@@ -10,22 +10,22 @@
 #include "RobotIK/Package/Plugin/PluginAPI.hpp"
 
 // ****************************************************************************
-/// The plugin: the same station logic for both cells; the scenario
-/// parameters give each its pace.
+//! The plugin: the same station logic for both cells; the scenario
+//! parameters give each its pace.
 // ****************************************************************************
 class FactoryLinePlugin final: public robotik::ScenarioPlugin
 {
 public:
 
     // -----------------------------------------------------------------------------
-    /// The id must match plugin.id in plugin.yaml.
+    //! The id must match plugin.id in plugin.yaml.
     static robotik::PluginInfo describe()
     {
         return { .id = "robotik.factory_line" };
     }
 
     // -----------------------------------------------------------------------------
-    /// Scenario id (as in plugin.yaml) -> the scenario logic it runs.
+    //! Scenario id (as in plugin.yaml) -> the scenario logic it runs.
     FactoryLinePlugin()
         : ScenarioPlugin({ { "load", robotik::logic<StationLogic>() },
                            { "weld", robotik::logic<StationLogic>() } })

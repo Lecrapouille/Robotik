@@ -19,8 +19,8 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Loads one function pointer from the plugin: from the table of the
-/// plugins compiled in the program, else from the opened library.
+//! Loads one function pointer from the plugin: from the table of the
+//! plugins compiled in the program, else from the opened library.
 template <class Function>
 static Function symbol(BuiltinPlugin const* p_builtin,
                        void* p_library,

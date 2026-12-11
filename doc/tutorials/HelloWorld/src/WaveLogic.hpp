@@ -11,11 +11,11 @@
 #include "RobotIK/Mission/ScenarioLogic.hpp"
 
 // ****************************************************************************
-/// Lesson 2: command a joint, read the tool pose.
-///
-/// The base joint follows a sine around its home angle. Each step reads the
-/// pose of the tool frame (forward kinematics) and publishes how far the
-/// joint swung. The scenario logic succeeds after six seconds.
+//! Lesson 2: command a joint, read the tool pose.
+//!
+//! The base joint follows a sine around its home angle. Each step reads the
+//! pose of the tool frame (forward kinematics) and publishes how far the
+//! joint swung. The scenario logic succeeds after six seconds.
 // ****************************************************************************
 class WaveLogic final: public robotik::ScenarioLogic
 {

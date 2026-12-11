@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">The parts of the torque of joint2</title>
+<desc id="desc">Arm horizontal with a payload of 1 kg. Gravity needs 38.6 N·m. When the joint accelerates upward, inertia times acceleration adds 11.7 N·m: 50.2 N·m. When it brakes, the same 11.7 N·m is removed: 26.9 N·m.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #eef4ea; stroke: #5f8f4e; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+</style>
+<rect width="900" height="400" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Gravity plus or minus inertia times acceleration</text>
+<path d="M110 100V350H800" class="line"/>
+<text x="100" y="355.0" class="small" text-anchor="end">0</text>
+<text x="100" y="271.6666666666667" class="small" text-anchor="end">20</text>
+<text x="100" y="188.33333333333334" class="small" text-anchor="end">40</text>
+<text x="100" y="105.0" class="small" text-anchor="end">60</text>
+<text x="32" y="75" class="note">N·m at the joint</text>
+<rect x="170" y="189.3" width="140" height="160.7" class="box"/>
+<text x="240" y="274.66666666666663" class="small" text-anchor="middle">gravity 38.6</text>
+<text x="240" y="374" class="small" text-anchor="middle">hold</text>
+<text x="240" y="181.33333333333331" class="small" text-anchor="middle">38.6</text>
+<rect x="400" y="189.3" width="140" height="160.7" class="box"/>
+<text x="470" y="274.66666666666663" class="small" text-anchor="middle">gravity 38.6</text>
+<text x="470" y="374" class="small" text-anchor="middle">accelerate up</text>
+<text x="470" y="132.75" class="small" text-anchor="middle">50.2</text>
+<rect x="630" y="238.0" width="140" height="112.0" class="box"/>
+<text x="700" y="298.9791666666667" class="small" text-anchor="middle"></text>
+<text x="700" y="374" class="small" text-anchor="middle">brake</text>
+<text x="700" y="229.95833333333334" class="small" text-anchor="middle">26.9</text>
+<rect x="400" y="140.8" width="140" height="48.6" class="yours"/>
+<text x="470" y="170.04166666666666" class="small" text-anchor="middle">J·a 11.7</text>
+<rect x="630" y="189.3" width="140" height="48.6" class="future"/>
+<text x="700" y="218.64583333333331" class="small" text-anchor="middle">− J·a</text>
+<text x="700" y="295.83333333333337" class="small" text-anchor="middle">gravity</text>
+</svg>

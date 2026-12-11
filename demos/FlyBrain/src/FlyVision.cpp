@@ -18,8 +18,8 @@ static constexpr double RAY_RIGHT_RAD = -0.55;
 static constexpr double NECK_X_M = 0.07;
 static constexpr double NECK_Z_M = 0.015;
 
-/// Where each beam leaves the head, in the head frame: the two eye meshes
-/// and the front of the head. Left is +y.
+//! Where each beam leaves the head, in the head frame: the two eye meshes
+//! and the front of the head. Left is +y.
 struct EyePoint
 {
     double x;
@@ -34,7 +34,7 @@ static constexpr EyePoint EYE_POINTS[3] = {
 };
 
 // -----------------------------------------------------------------------------
-/// Eye point from the head frame to the world: neck yaw, then body yaw.
+//! Eye point from the head frame to the world: neck yaw, then body yaw.
 static robotik::Vector3
 eyeOrigin(FlyPlant const& p_plant, EyePoint const& p_eye, double p_neck_yaw)
 {
@@ -53,8 +53,8 @@ eyeOrigin(FlyPlant const& p_plant, EyePoint const& p_eye, double p_neck_yaw)
 }
 
 // -----------------------------------------------------------------------------
-/// Slab method. Returns the entry distance, or past @p_range on a miss
-/// and when the box is entirely behind the eye.
+//! Slab method. Returns the entry distance, or past @p_range on a miss
+//! and when the box is entirely behind the eye.
 static double rayBox(robotik::Vector3 const& p_origin,
                      robotik::Vector3 const& p_direction,
                      double p_range,
@@ -103,7 +103,7 @@ static double rayBox(robotik::Vector3 const& p_origin,
 }
 
 // -----------------------------------------------------------------------------
-/// 1 at a contact, 0 at the end of the range or beyond it.
+//! 1 at a contact, 0 at the end of the range or beyond it.
 static float channel(double p_distance, double p_range)
 {
     if (p_distance > p_range)

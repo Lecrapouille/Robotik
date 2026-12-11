@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">The perception pipeline</title>
-<desc id="desc">The camera gives a CameraFrame. The PerceptionPipeline runs its detectors (color, AprilTag, depth) and gives detections. The detections update the WorldModel: the beliefs.</desc>
+<desc id="desc">The camera gives a CameraFrame. The PerceptionPipeline runs its detectors (color, AprilTag, depth) and gives detections. The detections update the Beliefs: the beliefs.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
 <style>
 text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
@@ -31,7 +31,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <rect x="634" y="70" width="120" height="60" rx="10" class="box"/>
 <text x="694.0" y="106.0" text-anchor="middle">Detections</text>
 <rect x="728" y="160" width="140" height="60" rx="10" class="box"/>
-<text x="798.0" y="196.0" text-anchor="middle">WorldModel</text>
+<text x="798.0" y="196.0" text-anchor="middle">Beliefs</text>
 <path d="M172 100 L201 100" class="arrow"/>
 <path d="M366 100 L395 100" class="arrow"/>
 <path d="M600 100 L629 100" class="arrow"/>

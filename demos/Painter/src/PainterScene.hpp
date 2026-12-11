@@ -5,13 +5,16 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file PainterScene.hpp
-/// Conventions of the painter demonstration.
-///
-/// The world file creates the easel, canvas and paint pots. Scenario
-/// trajectories define strokes relative to the easel. This file keeps their
-/// object ids, the brush direction over a pot, and paint colours. World
-/// coordinates use Z pointing up.
+// ****************************************************************************
+//! @file PainterScene.hpp
+//! Conventions of the painter demonstration.
+//!
+//! The world file creates the easel, canvas and paint pots. Scenario
+//! trajectories define strokes relative to the easel. This file keeps their
+//! object ids, the brush direction over a pot, and paint colours. World
+//! coordinates use Z pointing up.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
@@ -24,26 +27,26 @@
 namespace painter
 {
 
-/// World entity ids.
+//! World entity ids.
 inline constexpr char const* CANVAS = "canvas";
 inline constexpr char const* EASEL = "easel";
 
-/// Tool straight down, for dipping into a pot.
+//! Tool straight down, for dipping into a pot.
 inline robotik::Quaternion brushDown()
 {
     return { 0.0, 0.0, 1.0, 0.0 };
 }
 
-/// Shared with the scenario logic so a stroke can tint the canvas texture.
-/// @c brush and @c painted are the memory of the robot (it cannot see the
-/// paint): set by the gestures that succeed, read by the planner.
+//! Shared with the scenario logic so a stroke can tint the canvas texture.
+//! @c brush and @c painted are the memory of the robot (it cannot see the
+//! paint): set by the gestures that succeed, read by the planner.
 struct Stroke
 {
     std::string color = "red";
     bool painting = false;
-    /// Colour on the brush, empty when clean.
+    //! Colour on the brush, empty when clean.
     std::string brush;
-    /// Colours already laid on the canvas.
+    //! Colours already laid on the canvas.
     std::set<std::string, std::less<>> painted;
 };
 

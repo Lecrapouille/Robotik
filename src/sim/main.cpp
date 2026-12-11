@@ -20,7 +20,7 @@
 #include <vector>
 
 // -----------------------------------------------------------------------------
-/// The view named on the command line; the 3D scene for an unknown name.
+//! The view named on the command line; the 3D scene for an unknown name.
 static PanelKind viewNamed(std::string const& p_name)
 {
     return p_name == "camera"      ? PanelKind::Cameras
@@ -31,6 +31,7 @@ static PanelKind viewNamed(std::string const& p_name)
            : p_name == "graph"     ? PanelKind::Graph
            : p_name == "events"    ? PanelKind::Events
            : p_name == "inspector" ? PanelKind::Inspector
+           : p_name == "flowshop"  ? PanelKind::Flowshop
                                    : PanelKind::Scene;
 }
 

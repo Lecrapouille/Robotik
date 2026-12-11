@@ -1,0 +1,32 @@
+# S1: the arm does one part from start to end. It loads M1, waits in front
+# of it during the machining, moves the part to M2, waits during the
+# control, puts the part out, and goes back to the stock. One part every
+# 3 + 10 + 2 + 6 + 2 = 23 s: the critical circuit crosses the arm, M1 and
+# M2. robotik-run --flowshop graph.json prints it.
+scenario:
+  id: one_part
+  description: The arm does one part at a time. Cycle time 23 s.
+  world: worlds/tending.world.yaml
+
+  controller:
+    grafcet:
+      file: scenarios/one_part.grafcet.json
+
+  parameters:
+    u1: 10.0       # s, machining on M1
+    u2: 6.0        # s, control on M2
+    move: 1.0      # s, a move of the arm without part
+    handle: 2.0    # s, a move of the arm with a part
+
+  # The skills find the parts and the stations by their true place (no
+  # camera in this cell).
+  perception: { fidelity: truth }
+
+  timeout: 200
+
+  assertions:
+    - (>= tending.parts 8)
+    # Every part really went round: on the belt, then back in the stock.
+    - (>= tending.delivered 8)
+    - (>= tending.period 23)
+    - (< tending.period 23.5)

@@ -5,15 +5,18 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file RangeScanner.hpp
-/// Measures distances to obstacles around the robot with a set of light beams.
-/// This sensor is called a lidar.
-///
-/// Mobile robots use it to see walls and obstacles around them.
-///
-/// @par Contract
-/// - Promises: a beam that hits nothing reads the maximum range, without noise.
-/// - Expects: the scan plane is the XY plane of the mounted frame.
+// ****************************************************************************
+//! @file RangeScanner.hpp
+//! Measures distances to obstacles around the robot with a set of light beams.
+//! This sensor is called a lidar.
+//!
+//! Mobile robots use it to see walls and obstacles around them.
+//!
+//! @par Contract
+//! - Promises: a beam that hits nothing reads the maximum range, without noise.
+//! - Expects: the scan plane is the XY plane of the mounted frame.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Common/Random.hpp"
@@ -32,64 +35,64 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// Where the scanner is and how it samples.
-///
-/// @code
-/// robotik::RangeScannerDesc config;
-/// config.parent = "base_link";
-/// config.beams = 360;
-/// config.field_of_view = Radians(std::numbers::pi); // 180 deg in front
-/// config.noise.sigma = 0.01;                        // 1 cm
-/// @endcode
+//! Where the scanner is and how it samples.
+//!
+//! @code
+//! robotik::RangeScannerDesc config;
+//! config.parent = "base_link";
+//! config.beams = 360;
+//! config.field_of_view = Radians(std::numbers::pi); // 180 deg in front
+//! config.noise.sigma = 0.01;                        // 1 cm
+//! @endcode
 // ****************************************************************************
 struct RangeScannerDesc
 {
-    /// Link carrying the scanner; empty for the robot base.
+    //! Link carrying the scanner; empty for the robot base.
     std::string parent;
-    /// Scan plane: the XY plane of this frame, in the parent link frame.
+    //! Scan plane: the XY plane of this frame, in the parent link frame.
     Pose mount;
-    /// Number of beams, spread evenly over the field of view.
+    //! Number of beams, spread evenly over the field of view.
     std::uint32_t beams = 180;
-    /// Angular span, centered on +X.
+    //! Angular span, centered on +X.
     Radians field_of_view{ 2.0 * std::numbers::pi };
-    /// Beams longer than this see nothing.
+    //! Beams longer than this see nothing.
     Length max_range{ 10.0 };
-    /// Scan rate in Hz.
+    //! Scan rate in Hz.
     Frequency frequency{ 10.0 };
-    /// Delay between a scan and its delivery.
+    //! Delay between a scan and its delivery.
     Seconds latency{ 0.0 };
-    /// Range channel (SI: m), applied to hits only and saturated to
-    /// [0, max_range].
+    //! Range channel (SI: m), applied to hits only and saturated to
+    //! [0, max_range].
     NoiseModel<Length> noise;
 };
 
 // ****************************************************************************
-/// A planar lidar: it measures the distance to the first obstacle along
-/// each beam of a fan, to see walls and obstacles around a mobile robot.
-///
-/// How: in simulation it casts each beam in the physics
-/// (@ref PhysicsWorld::raycast) and against the objects of the world, then
-/// adds the noise.
-///
-/// @code
-/// auto& lidar = runtime.addSensor<robotik::RangeScanner>(
-///     "lidar", robotik::RangeScannerDesc{ .parent = "base_link" });
-/// robotik::RangeScanReading const& reading = lidar.getReading();
-/// Lengthf const front = reading.ranges[reading.ranges.size() / 2];
-/// @endcode
+//! A planar lidar: it measures the distance to the first obstacle along
+//! each beam of a fan, to see walls and obstacles around a mobile robot.
+//!
+//! How: in simulation it casts each beam in the physics
+//! (@ref PhysicsWorld::raycast) and against the objects of the world, then
+//! adds the noise.
+//!
+//! @code
+//! auto& lidar = runtime.addSensor<robotik::RangeScanner>(
+//!     "lidar", robotik::RangeScannerDesc{ .parent = "base_link" });
+//! robotik::RangeScanReading const& reading = lidar.getReading();
+//! Lengthf const front = reading.ranges[reading.ranges.size() / 2];
+//! @endcode
 // ****************************************************************************
 class RangeScanner final: public Sensor
 {
 public:
 
     // -------------------------------------------------------------------------
-    /// @param p_name Sensor name, also its resource name.
-    /// @param p_config Mount, beams, range, rate and noise.
+    //! @param p_name Sensor name, also its resource name.
+    //! @param p_config Mount, beams, range, rate and noise.
     // -------------------------------------------------------------------------
     RangeScanner(std::string p_name, RangeScannerDesc p_config = {});
 
     // -------------------------------------------------------------------------
-    /// Marks the current scan invalid: the resource of the sensor failed.
+    //! Marks the current scan invalid: the resource of the sensor failed.
     // -------------------------------------------------------------------------
     void invalidate() override
     {
@@ -97,9 +100,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// Restarts the noise generator (a new run): the same seed gives the
-    /// same noise.
-    /// @param p_seed Seed of the noise.
+    //! Restarts the noise generator (a new run): the same seed gives the
+    //! same noise.
+    //! @param p_seed Seed of the noise.
     // -------------------------------------------------------------------------
     void setSeed(Seed p_seed)
     {
@@ -107,7 +110,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return Last delivered scan. Check @c valid before use.
+    //! @return Last delivered scan. Check @c valid before use.
     // -------------------------------------------------------------------------
     [[nodiscard]] RangeScanReading const& getReading() const
     {
@@ -115,8 +118,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The configuration given at construction (mount, rate,
-    ///   latency, noise).
+    //! @return The configuration given at construction (mount, rate,
+    //!   latency, noise).
     // -------------------------------------------------------------------------
     [[nodiscard]] RangeScannerDesc const& getConfig() const
     {
@@ -125,27 +128,27 @@ public:
 
 protected:
 
-    /// Casts every beam and adds the noise.
+    //! Casts every beam and adds the noise.
     bool sample(RobotRuntime const& p_robot, Seconds p_now) override;
-    /// Clears the scans waiting for their latency.
+    //! Clears the scans waiting for their latency.
     void restart() override;
-    /// Publishes the scans whose latency has elapsed.
+    //! Publishes the scans whose latency has elapsed.
     void deliver(Seconds p_now) override;
 
 private:
 
-    /// Configuration given at construction.
+    //! Configuration given at construction.
     RangeScannerDesc m_config;
-    /// Scans waiting for their latency, and the current one.
+    //! Scans waiting for their latency, and the current one.
     LatencyBuffer<RangeScanReading> m_scans;
-    /// Link carrying the sensor, found at the first sample of an episode;
-    /// the delivered reading is attached to its entity.
+    //! Link carrying the sensor, found at the first sample of an episode;
+    //! the delivered reading is attached to its entity.
     LinkRef m_link;
-    /// Entity of the link, holding the published reading (empty headless).
+    //! Entity of the link, holding the published reading (empty headless).
     compages::world::Entity m_holder;
-    /// True once @ref m_link is found.
+    //! True once @ref m_link is found.
     bool m_resolved = false;
-    /// Noise generator.
+    //! Noise generator.
     Random m_random;
 };
 

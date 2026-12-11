@@ -23,35 +23,35 @@ namespace dual_arm
 
 using robotik::Status;
 
-/// Tool close enough to the end of a straight move (m).
+//! Tool close enough to the end of a straight move (m).
 static constexpr double PATH_TOLERANCE = 0.015;
-/// The tool first comes this high above the start of the path (m): clear
-/// of the glasses.
+//! The tool first comes this high above the start of the path (m): clear
+//! of the glasses.
 static constexpr double APPROACH_HEIGHT = 0.12;
-/// Close enough to the approach point to go down (m).
+//! Close enough to the approach point to go down (m).
 static constexpr double APPROACH_TOLERANCE = 0.02;
-/// On its way to the tray, the tool chases a point at most this far ahead
-/// of it: small steps for the inverse kinematics (m).
+//! On its way to the tray, the tool chases a point at most this far ahead
+//! of it: small steps for the inverse kinematics (m).
 static constexpr double APPROACH_STEP = 0.05;
-/// Vertical speed of the tool on its way down to the tray and back up (m/s).
+//! Vertical speed of the tool on its way down to the tray and back up (m/s).
 static constexpr double DESCENT_SPEED = 0.06;
-/// Slower when it looks for the contact, the last centimetres (m/s).
+//! Slower when it looks for the contact, the last centimetres (m/s).
 static constexpr double SEARCH_SPEED = 0.01;
-/// Height above the believed top where the search starts (m).
+//! Height above the believed top where the search starts (m).
 static constexpr double SEARCH_HEIGHT = 0.01;
-/// The tool touches when it feels this force (N).
+//! The tool touches when it feels this force (N).
 static constexpr double TOUCH_FORCE = 1.0;
-/// Speed of the tool per newton of force error, keeping the force (m/s/N).
+//! Speed of the tool per newton of force error, keeping the force (m/s/N).
 static constexpr double ADMITTANCE = 0.002;
-/// The tool does not go deeper than this under the believed top: no tray
-/// there (m).
+//! The tool does not go deeper than this under the believed top: no tray
+//! there (m).
 static constexpr double DEEPEST = 0.02;
 
 // -----------------------------------------------------------------------------
-/// Puts the tool of the robot of @p_context at @p_target (base
-/// frame): one inverse kinematics from the current joints, then each joint
-/// of the arm servoed to its solution. A tool joint (the spindle of a
-/// drill) is left to its own motor. False when there is no solution.
+//! Puts the tool of the robot of @p_context at @p_target (base
+//! frame): one inverse kinematics from the current joints, then each joint
+//! of the arm servoed to its solution. A tool joint (the spindle of a
+//! drill) is left to its own motor. False when there is no solution.
 static bool servo(robotik::RobotContext& p_context,
                   robotik::Pose const& p_target)
 {
@@ -75,8 +75,8 @@ static bool servo(robotik::RobotContext& p_context,
 }
 
 // -----------------------------------------------------------------------------
-/// Minimum-jerk profile: 0 at 0, 1 at 1, no speed nor acceleration
-/// at both ends.
+//! Minimum-jerk profile: 0 at 0, 1 at 1, no speed nor acceleration
+//! at both ends.
 static double minimumJerk(double p_s)
 {
     double const s = std::clamp(p_s, 0.0, 1.0);

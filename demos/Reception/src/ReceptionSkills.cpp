@@ -20,11 +20,11 @@
 namespace reception
 {
 
-/// A person not seen for longer is gone for the attention.
+//! A person not seen for longer is gone for the attention.
 static constexpr double FORGET_AFTER_S = 1.0;
-/// A person comes when faster than this toward the robot (m/s)...
+//! A person comes when faster than this toward the robot (m/s)...
 static constexpr double APPROACH_SPEED = 0.25;
-/// ... and nearer than this (m).
+//! ... and nearer than this (m).
 static constexpr double APPROACH_RANGE = 5.0;
 
 // -----------------------------------------------------------------------------
@@ -347,8 +347,8 @@ void CheckInSkill::cancel(robotik::RobotContext& p_context)
 
 // -----------------------------------------------------------------------------
 // ============================================================================
-/// Chooses the person to attend to (see AttentionScore).
-/// True when @p p_name said something to the robot that it did not answer.
+//! Chooses the person to attend to (see AttentionScore).
+//! True when @p p_name said something to the robot that it did not answer.
 static bool asked(robotik::Robot const& p_robot,
                   robotik::Beliefs const& p_beliefs,
                   std::string const& p_name)
@@ -433,7 +433,7 @@ static bt::Status attend(robotik::Robot const& p_robot,
 }
 
 // ****************************************************************************
-/// A final tree action that calls a function with the tree shared memory.
+//! A final tree action that calls a function with the tree shared memory.
 // ****************************************************************************
 class BoardLeaf final: public bt::CallbackLeaf
 {

@@ -22,7 +22,7 @@
 static constexpr std::size_t TRAIL = 240;
 
 // -----------------------------------------------------------------------------
-/// Converts a double vector to the float vector the scene stores.
+//! Converts a double vector to the float vector the scene stores.
 static compages::Vector3f toFloat(robotik::Vector3 const& p_v)
 {
     return { static_cast<float>(p_v.x),
@@ -31,7 +31,7 @@ static compages::Vector3f toFloat(robotik::Vector3 const& p_v)
 }
 
 // -----------------------------------------------------------------------------
-/// Converts a double quaternion to the float quaternion the scene stores.
+//! Converts a double quaternion to the float quaternion the scene stores.
 static compages::Quatf toFloat(robotik::Quaternion const& p_q)
 {
     return { static_cast<float>(p_q.w),
@@ -41,7 +41,7 @@ static compages::Quatf toFloat(robotik::Quaternion const& p_q)
 }
 
 // -----------------------------------------------------------------------------
-/// Writes a measured angle on a named joint when it exists.
+//! Writes a measured angle on a named joint when it exists.
 static void poseJoint(robotik::RobotIo& p_robot,
                       std::string const& p_name,
                       robotik::Radians p_angle)
@@ -56,7 +56,7 @@ static void poseJoint(robotik::RobotIo& p_robot,
 }
 
 // -----------------------------------------------------------------------------
-/// A colored box the fly scenario adds to the scene.
+//! A colored box the fly scenario adds to the scene.
 static robotik::ecs::Shape decoration(std::string p_name,
                                       robotik::Vector3 const& p_size,
                                       std::array<float, 3> const& p_color)

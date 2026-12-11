@@ -20,7 +20,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Copies a YAML node into the config tree the scenario keeps.
+//! Copies a YAML node into the config tree the scenario keeps.
 static ConfigNode copy(bt::YamlNode const& p_node)
 {
     ConfigNode result;
@@ -53,7 +53,7 @@ static ConfigNode copy(bt::YamlNode const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-/// Empty node returned when a queried key is missing.
+//! Empty node returned when a queried key is missing.
 static ConfigNode const& nullNode()
 {
     static ConfigNode const empty;
@@ -61,7 +61,7 @@ static ConfigNode const& nullNode()
 }
 
 // -----------------------------------------------------------------------------
-/// Parses a sequence index, or nothing when the text is not one.
+//! Parses a sequence index, or nothing when the text is not one.
 static std::optional<std::size_t> index(std::string_view p_text)
 {
     std::size_t value = 0;

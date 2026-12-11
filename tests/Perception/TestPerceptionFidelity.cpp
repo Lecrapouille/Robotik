@@ -19,7 +19,7 @@
 #include <string>
 
 // -----------------------------------------------------------------------------
-/// The pick-and-place scenario with some values changed before it is read.
+//! The pick-and-place scenario with some values changed before it is read.
 static robotik::Scenario
 pickAndPlace(char const* p_file,
              std::vector<std::pair<char const*, char const*>> const& p_changes)
@@ -33,7 +33,7 @@ pickAndPlace(char const* p_file,
 }
 
 // -----------------------------------------------------------------------------
-/// Steps until the run ends or @p_limit seconds.
+//! Steps until the run ends or @p_limit seconds.
 static void runFor(robotik::Simulation& p_simulation, double p_limit)
 {
     while (!p_simulation.finished() && p_simulation.time() < robotik::Seconds(p_limit))

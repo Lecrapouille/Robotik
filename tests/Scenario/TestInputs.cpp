@@ -15,7 +15,7 @@
 #include <map>
 #include <string>
 
-/// A robot, a desk placed by an input, and a visitor.
+//! A robot, a desk placed by an input, and a visitor.
 static char const* const WORLD = R"(
 world:
   id: desk
@@ -29,7 +29,7 @@ world:
       actor: { height: 1.8, walk_speed: 1.2 }
 )";
 
-/// The inputs of every test, with one of each kind.
+//! The inputs of every test, with one of each kind.
 static char const* const INPUTS = R"(
   inputs:
     says_first: { one_of: [nothing, name, all] }
@@ -41,7 +41,7 @@ static char const* const INPUTS = R"(
 )";
 
 // -----------------------------------------------------------------------------
-/// A scenario with these inputs and @p_body, read with these values.
+//! A scenario with these inputs and @p_body, read with these values.
 static robotik::Result<robotik::Scenario>
 scenarioWith(std::string const& p_body,
              std::map<std::string, std::string, std::less<>> p_given = {})
@@ -58,7 +58,7 @@ scenarioWith(std::string const& p_body,
 }
 
 // -----------------------------------------------------------------------------
-/// The error of a scenario that does not load, or empty.
+//! The error of a scenario that does not load, or empty.
 static std::string
 loadError(std::string const& p_body,
           std::map<std::string, std::string, std::less<>> p_given = {})

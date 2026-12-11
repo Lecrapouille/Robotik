@@ -17,8 +17,8 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// The agent drives and the reward judges: the behavior tree of the cell does
-/// not run.
+//! The agent drives and the reward judges: the behavior tree of the cell does
+//! not run.
 static MissionSpec forLearning(MissionSpec p_spec)
 {
     p_spec.controller.behavior_tree.clear();

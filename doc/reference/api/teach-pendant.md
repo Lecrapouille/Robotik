@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Headers: `RobotIK/Robot/TeachPendant.hpp`, `RobotIK/Robot/TrajectoryPlayer.hpp` and `RobotIK/Robot/Trajectory.hpp`. The teach pendant moves the robot by small steps (jog) and saves positions (waypoints) in a `JointTrajectory`. The trajectory player replays any `Trajectory`: a taught one, or one read from a file. The words are explained in [The teach pendant](../../concepts/07-teach-pendant.md) and [Waypoints and trajectories](../../concepts/08-waypoints-and-trajectories.md). Both classes write joint targets only; the arm moves when the runtime steps.
+Headers: `RobotIK/Robot/TeachPendant.hpp`, `RobotIK/Robot/TrajectoryPlayer.hpp` and `RobotIK/Robot/Trajectory.hpp`. The teach pendant moves the robot by small steps (jog) and saves positions (waypoints) in a `JointTrajectory`. The trajectory player replays any `Trajectory`: a taught one, or one read from a file. The words are explained in [The teach pendant](../../concepts/06-teach-pendant.md) and [Waypoints and trajectories](../../concepts/07-waypoints-and-trajectories.md). Both classes write joint targets only; the arm moves when the runtime steps.
 
 ```cpp
 robotik::TeachPendant pendant;

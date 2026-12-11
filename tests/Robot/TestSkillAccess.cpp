@@ -20,8 +20,8 @@
 
 #include <type_traits>
 
-/// The holder can give a camera another image source, noise seed, or
-/// forget its frame.
+//! The holder can give a camera another image source, noise seed, or
+//! forget its frame.
 template <class R>
 concept CanChangeCamera = requires(R& p_robot) {
     p_robot.getSensors().template findFirst<robotik::Camera>()->setSeed(
@@ -31,13 +31,13 @@ concept CanChangeCamera = requires(R& p_robot) {
     p_robot.getSensors().template findFirst<robotik::Camera>()->invalidate();
 };
 
-/// The holder can add an actuator.
+//! The holder can add an actuator.
 template <class R>
 concept CanAddActuator = requires(R& p_robot) {
     p_robot.getActuators().template add<robotik::JointGroup>("arm");
 };
 
-/// The holder can reach the ECS world, the drawn entities or the backend.
+//! The holder can reach the ECS world, the drawn entities or the backend.
 template <class R>
 concept CanReachWorld = requires(R& p_robot) { p_robot.getWorld(); } ||
                         requires(R& p_robot) { p_robot.getRoot(); } ||
@@ -45,7 +45,7 @@ concept CanReachWorld = requires(R& p_robot) { p_robot.getWorld(); } ||
                         requires(R& p_robot) { p_robot.getBackend(); } ||
                         requires(R& p_robot) { p_robot.getTrueBase(); };
 
-/// The joint set gives the entity of a joint.
+//! The joint set gives the entity of a joint.
 template <class J>
 concept JointsGiveEntity = requires(J& p_joints) {
     p_joints.getLink(robotik::JointId{ 0 });

@@ -19,15 +19,15 @@ namespace robotik
 {
 
 // ----------------------------------------------------------------------------
-/// Where a jog of @p_delta takes a joint: from its target (or from where it
-/// is, when it is not driven in position), inside its limits.
+//! Where a jog of @p_delta takes a joint: from its target (or from where it
+//! is, when it is not driven in position), inside its limits.
 // ----------------------------------------------------------------------------
 template <class Position>
 static Position jogged(JointSet const& p_joints,
                        JointHandle<Position> p_joint,
                        Position p_delta)
 {
-    Position const from(p_joints.getMode(p_joint.id) == JointMode::Position
+    Position const from(isPositionMode(p_joints.getMode(p_joint.id))
                             ? p_joints.getTarget(p_joint.id)
                             : p_joints.getPosition(p_joint.id));
     return detail::clampJoint(p_joints, p_joint, from + p_delta);

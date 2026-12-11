@@ -1,0 +1,40 @@
+# An arm tends two machines: it takes a part from the stock, loads M1
+# (machining), moves the part to M2 (control), then puts it out. The two
+# scenarios differ only by the order of the work of the arm (their GRAFCET).
+# robotik-run --flowshop graph.json gives the cycle time and the critical
+# circuit of a run.
+plugin:
+  id: robotik.machine_tending
+  name: Machine tending
+  version: 1.0.0
+  api_version: 1
+  category: Demo
+  description: One arm, two machines. The order of the work sets the cycle time (23 s or 15 s), the order of the parts the makespan (13 s or 12 s).
+
+library:
+  entrypoint: librobotik_machine_tending.so
+
+# The view (Y up) looks from behind the arm: the stock on the left, the two
+# machines in front, the output belt on the right.
+host:
+  view:
+    eye: [-0.35, 1.45, 0.45]
+    target: [0.3, 0.0, 0.0]
+
+resources:
+  packs:
+    - { id: robotik.robots.generic.arm6, version: "1.0" }
+
+scenarios:
+  directory: scenarios
+  entries:
+    - { id: one_part, name: One part at a time (S1), file: one_part.scenario.yaml, menu: GRAFCET }
+    - { id: two_parts, name: Reload M1 first (S2), file: two_parts.scenario.yaml, menu: GRAFCET }
+    - { id: wrong_order, name: "A GRAFCET that blocks", file: wrong_order.scenario.yaml, menu: GRAFCET }
+    - { id: johnson, name: "Three parts on two machines (flow shop)", file: johnson.scenario.yaml, menu: GRAFCET }
+
+experiments:
+  directory: experiments
+  entries:
+    - { id: what_if, name: Which machine to buy, file: what_if.experiment.yaml }
+    - { id: johnson, name: "Johnson rule", file: johnson.experiment.yaml }

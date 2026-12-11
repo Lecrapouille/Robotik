@@ -5,8 +5,10 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Browser.hpp
-/// What the web build does with a file the desktop would leave on disk.
+// ****************************************************************************
+//! @file Browser.hpp
+//! What the web build does with a file the desktop would leave on disk.
+// ****************************************************************************
 
 #pragma once
 
@@ -19,8 +21,8 @@
 namespace robotik
 {
 
-/// Web version: a file written lives in the memory of the page, so the
-/// browser downloads it. Nothing to do on a desktop or inside ExaequOS.
+//! Web version: a file written lives in the memory of the page, so the
+//! browser downloads it. Nothing to do on a desktop or inside ExaequOS.
 inline void download(std::string const& p_path)
 {
 #if defined(__EMSCRIPTEN__) && !defined(EXAEQUOS)

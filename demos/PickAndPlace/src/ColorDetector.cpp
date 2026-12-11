@@ -17,8 +17,8 @@
 
 // RGB [0,1] to HSV for hue-based segmentation.
 
-/// Colour, colour strength and brightness of one pixel, called hue, saturation
-/// and value.
+//! Colour, colour strength and brightness of one pixel, called hue, saturation
+//! and value.
 struct Hsv
 {
     float hue;
@@ -27,8 +27,8 @@ struct Hsv
 };
 
 // -----------------------------------------------------------------------------
-/// Convert a red-green-blue pixel to its colour, colour strength and
-/// brightness: hue, saturation and value.
+//! Convert a red-green-blue pixel to its colour, colour strength and
+//! brightness: hue, saturation and value.
 static Hsv hsv(float p_r, float p_g, float p_b)
 {
     float const high = std::max({ p_r, p_g, p_b });
@@ -56,7 +56,7 @@ static Hsv hsv(float p_r, float p_g, float p_b)
 }
 
 // -----------------------------------------------------------------------------
-/// Shortest distance between two hues on the color wheel.
+//! Shortest distance between two hues on the color wheel.
 static float hueDistance(float p_a, float p_b)
 {
     float const distance = std::abs(p_a - p_b);

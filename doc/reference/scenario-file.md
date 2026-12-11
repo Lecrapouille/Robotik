@@ -37,7 +37,7 @@ scenario:
 |-----|------|
 | `world` | The world file, relative to the package root (see below) |
 | `seed` | Master seed. The layout, the sensor noise and the random faults come from it |
-| `controller` | The default strategy: a `behavior_tree`, or a goal for the PDDL `planner` ([The PDDL planner: reference](pddl-planner.md)). Without it, the plugin scenario logic drives the robot |
+| `controller` | The default strategy: a `behavior_tree`, a goal for the PDDL `planner` ([The PDDL planner: reference](pddl-planner.md)), or a `grafcet` ([GRAFCET](#-grafcet)). One of them at most. Without it, the plugin scenario logic drives the robot |
 | `trajectories` | Named paths, one file each ([Trajectories](#-trajectories)) |
 | `perception` | Where the beliefs come from: `fidelity`, `blind`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)) |
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
@@ -66,6 +66,79 @@ scenario:
 ```
 
 A name may not leave the package. `..` and symbolic links are allowed, but the real file (its canonical path) must be inside the package folder; an absolute path is refused. Otherwise the load fails with the reason. So a package is a closed folder: you can copy or install it as a whole. A model of an asset pack is named by its id (`robotik.tools.vacuum`), not by a path.
+
+## 🏭 GRAFCET
+
+A [GRAFCET](glossary.md#-mission) can drive the skills in place of a behavior tree. Automation engineers write the sequence of an industrial cell in this form. Draw it with [TimedPetriNetEditor](https://github.com/Lecrapouille/TimedPetriNetEditor) and save it as `x.grafcet.json`, with the type GRAFCET. `demos/PickAndPlace/scenarios/pick_and_place_grafcet.scenario.yaml` uses it:
+
+```yaml
+  controller:
+    grafcet:
+      file: scenarios/pick_and_place.grafcet.json
+      success: X11              # the End step
+```
+
+| Key | Role |
+|-----|------|
+| `file` | The `.grafcet.json` file, from the package root (required). Another type of net is a load error |
+| `success` | A receptivity that ends the run with a success, as `X11` (step 11 is active) |
+| `failure` | A receptivity that ends the run with a failure, as `Safety:X2` |
+| `inputs` | Operator inputs at the start, over the values of the file: `{ Dcy: 1 }` |
+| `events` | Operator inputs changed during a run without a person: `{ at: 2.0, input: AU, value: 1 }`, or `{ at: 5.0, input: Rearm, pulse: true }` for a push button (1 during one cycle) |
+
+Without `success` and `failure`, the GRAFCET runs until `timeout`, and the assertions give the verdict.
+
+An action of a step names a skill. The skill is requested when the action starts, and cancelled when the action stops before the end of the run. A receptivity reads the beliefs only:
+
+| In a receptivity | True when |
+|------------------|-----------|
+| `done(S)` | the run of skill `S` that this GRAFCET requested succeeded, and the action is still on |
+| `failed(S)` | this run failed or was cancelled, and the action is still on |
+| `running(S)` | skill `S` waits, runs or stops |
+| `holding(red_cube)` | the observer `holding` of the planning domain says true ([observers](pddl-planner.md)) |
+| `500ms/X2` | step 2 has been active for 500 ms |
+| any other name | an operator input (a button of the simulator, or `inputs` and `events`) |
+
+An unknown skill in `done`, `failed` or `running`, or an action that is not a skill, is a load error. The metric `grafcet.firings` counts the transitions fired.
+
+### 🔒 Check that the GRAFCET cannot block
+
+`robotik-run x.scenario.yaml --check` loads the scenario, runs nothing, and looks for a situation where the GRAFCET blocks: the robot waits for a machine, and the machine waits for the robot. The button **Check liveness** of the Flowshop panel of `robotik-sim` does the same.
+
+```text
+$ robotik-run .../MachineTending/scenarios/wrong_order.scenario.yaml --check
+check: 7 situations
+  BLOCKED after:
+    start
+    Goto(stock) starts
+    Goto(stock) succeeds, Robot T0 (done(Goto(stock)))
+    Load starts
+    Load succeeds, Robot T1 (done(Load)), M1 T0 (done(Load))
+    Machine(m1) starts
+    Machine(m1) succeeds, M1 T1 (done(Machine(m1)))
+  Robot waits in X2 (Wait M2) for M2:X2
+  M1 waits in X2 (Finished) for done(Transfer)
+  M2 waits in X0 (Empty) for done(Transfer)
+  never fires: Robot T2 (M2:X2)
+  ...
+check: the GRAFCET can block
+```
+
+The check explores every situation the GRAFCET can reach (its reachability graph) with the rules of the GRAFCET: the transitions that can fire fire together. Between two situations, one thing happens: a requested skill gets its resources and starts, a running skill succeeds, or an input changes. A situation is a blocking when no skill runs, a step still waits, and no value of the inputs lets it go. The exit code is 2 when the GRAFCET can block, 0 when it cannot or when the scenario has no GRAFCET, and 1 when the scenario does not load.
+
+| The check… | Because |
+|------------|---------|
+| never finds two skills that block each other on resources | the scheduler gives a skill all its resources at once, or none |
+| finds the blockings of the parts: a machine full, the robot waiting for it | the steps of the GRAFCET of a machine say whether it is empty, works or holds a part |
+| assumes that every skill succeeds | a blocking after a failed skill is not found; `failed(S)` is never true |
+| gives any value to operator inputs, observers, and receptivities with a time or an edge (`3s/X2`) | it cannot know them before the run; they are listed as `inputs taken as free` |
+| lists the transitions that never fire | a branch for a failed skill, or a mistake |
+
+The capacity of a machine (how many parts it holds) is the GRAFCET of the machine: a machine with two places has two branches, or two graphs.
+
+### ⏱ Cycle time
+
+`robotik-run x.scenario.yaml --flowshop graph.json` runs the scenario, then measures how fast the cell repeats its work (the chronometer): the cycle time, the critical circuit (the loop of operations that sets it) and the resource that limits it. It writes the event graph for [TimedPetriNetEditor](https://github.com/Lecrapouille/TimedPetriNetEditor). A skill that loads or unloads a machine must reserve the resource of the machine: that is how the chronometer sees the parts go from one to the other. The Flowshop panel of `robotik-sim` shows the same measure (`include/RobotIK/Package/EventGraph.hpp`).
 
 ## 🎛 Inputs
 
@@ -221,7 +294,7 @@ Conditions have no arithmetic: write the hour in seconds, `(> time_of_day 36900)
 
 A run ends when:
 
-1. the controller (behavior tree or scenario logic) **succeeds** or **fails**;
+1. the controller (behavior tree, planner, GRAFCET or scenario logic) **succeeds** or **fails**;
 2. `stop_when` becomes true;
 3. `timeout` is reached;
 4. an assertion declared with `stop: true` fails.
@@ -343,6 +416,9 @@ A value is a number, a metric, or a query on the world:
 | `time` | Simulated time (s) |
 | `time_of_day` | The hour of the clock, as the seconds since midnight: 36000 at 10:00 ([Time of day](#-time-of-day)) |
 | `controller.success` | 1 if the controller succeeded |
+| `grafcet.firings` | Transitions fired by a GRAFCET controller ([GRAFCET](#-grafcet)) |
+| `motion.<robot>.max_acceleration`, `max_jerk` | Largest measured acceleration and jerk of any joint of the robot since the start, filtered over 20 ms, in the unit of each joint (rad or m per s², s³) ([Joint and linear moves](../concepts/08-joint-and-linear-moves.md)) |
+| `motion.<robot>.max_tracking_error` | Largest distance between the reference of a planned move and the measured joint (rad or m) |
 | `(input x)`, `(input x value)` | The value of an input of the scenario ([Inputs](#-inputs)) |
 | plugin metrics | Any name published by the plugin: `hello.ticks`, `laps`, `cross_track.max`… |
 | `(pose_error e)` | How far `e` moved since the start of the episode (m) |
@@ -389,7 +465,7 @@ trajectory:
     - { position: [0.06, 0.08, 0.16], rpy: [1.5707963267948966, 0.0, -1.5707963267948966] }
 ```
 
-A point is a waypoint: a target, with a name and a duration if you want. [Waypoints and trajectories](../concepts/08-waypoints-and-trajectories.md) explains the two kinds.
+A point is a waypoint: a target, with a name and a duration if you want. [Waypoints and trajectories](../concepts/07-waypoints-and-trajectories.md) explains the two kinds.
 
 | Key | Role |
 |-----|------|

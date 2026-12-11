@@ -14,7 +14,7 @@
 #include <algorithm>
 
 // -----------------------------------------------------------------------------
-/// Viscous brake after a lost IMU (JointGains::velocity_kp).
+//! Viscous brake after a lost IMU (JointGains::velocity_kp).
 static void damp(robotik::JointSet& p_joints,
                  std::vector<robotik::JointId> const& p_ids)
 {

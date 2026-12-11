@@ -10,7 +10,7 @@
 #include <algorithm>
 
 // -----------------------------------------------------------------------------
-/// A sample of the numeric arc calculation, returned with its units.
+//! A sample of the numeric arc calculation, returned with its units.
 static Track::Point point(double p_x, double p_y, double p_heading, double p_s)
 {
     return { robotik::Length(p_x),
