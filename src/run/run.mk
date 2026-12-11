@@ -4,11 +4,14 @@
 # This file is part of RobotIK. See LICENSING.md for details.
 #
 # Headless robot runtime (Pinocchio + MuJoCo + Compages). Paths are
-# relative to this directory.
+# relative to this directory. Desktop only: it needs robotik-host, which the
+# web page does not build.
 
-TARGETS += robotik-run
-robotik-run.DESCRIPTION := Headless robot runtime (Pinocchio + MuJoCo + Compages)
-robotik-run.SOURCES := main.cpp
-robotik-run.INCLUDES := .
-robotik-run.DEPENDS := robotik-core robotik-host
-robotik-run.LIBS := -ldl
+ifneq ($(TARGET_OS),Emscripten)
+    TARGETS += robotik-run
+    robotik-run.DESCRIPTION := Headless robot runtime (Pinocchio + MuJoCo + Compages)
+    robotik-run.SOURCES := main.cpp
+    robotik-run.INCLUDES := .
+    robotik-run.DEPENDS := robotik-core robotik-host
+    robotik-run.LIBS := -ldl
+endif
