@@ -221,7 +221,8 @@ from the skills. What is left:
 
 ## 🧩 Petri nets, GRAFCET and flowshop
 
-TimedPetriNetEditor (TPNE) is a library dependency (`tpne`, `tpne-viewer`
+TimedPetriNetEditor (TPNE) is a library dependency (`TimedPetriNet`,
+`TimedPetriIO`, `TimedPetriMaxPlus`, `TimedPetriAnalysis`, `TimedPetriViewer`
 for the simulator; `external/external.mk`). Rules: RobotIK uses the library,
 not the editor application; files are the JSON of TPNE with the right type of
 net; there is no general Petri runtime: a GRAFCET replaces the behavior tree

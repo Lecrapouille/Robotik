@@ -186,7 +186,7 @@ static Result<void> buildModel(Mission const& p_mission,
         for (std::size_t p = 0U; p < net.places().size(); ++p)
         {
             tpne::Place const& place = net.places()[p];
-            mirror.addPlace(place.id, place.caption, 0.0F, 0.0F, 0U);
+            mirror.addPlace(place.id, place.caption, 0U);
             Step step{ g,
                        place.id,
                        net.name + ":X" + std::to_string(place.id) + " (" +
@@ -220,13 +220,13 @@ static Result<void> buildModel(Mission const& p_mission,
             t.name = graphs[g].name + " T" + std::to_string(from.id) + " (" +
                      from.caption + ")";
             t.code = from.caption;
-            for (tpne::Arc const* arc : from.arcsIn)
+            for (tpne::Arc const& arc : graphs[g].arcsIn(from))
             {
-                t.up.push_back(p_model.step_of.at({ g, arc->from.id }));
+                t.up.push_back(p_model.step_of.at({ g, arc.from.id }));
             }
-            for (tpne::Arc const* arc : from.arcsOut)
+            for (tpne::Arc const& arc : graphs[g].arcsOut(from))
             {
-                t.down.push_back(p_model.step_of.at({ g, arc->to.id }));
+                t.down.push_back(p_model.step_of.at({ g, arc.to.id }));
             }
             bool supported = true;
             if (!t.code.empty())
