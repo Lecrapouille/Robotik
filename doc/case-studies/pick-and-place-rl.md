@@ -5,7 +5,7 @@
 The classic learning loop on the pick-and-place cell: `Environment`, parallel pool, reproducibility. Training a real PPO or SAC policy is **not** the goal here: it validates the infrastructure.
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-PickAndPlaceRL --policy converged --envs 16 --threads 8 --episodes 32 \
+./build/linux-gcc-debug/bin/robotik-demo-pick-and-place-rl --policy converged --envs 16 --threads 8 --episodes 32 \
     --log episodes.json
 ```
 

@@ -13,9 +13,9 @@ The brain knows neither MuJoCo, nor Compages, nor the URDF. Two brains share thi
 The body is the ×100 model (`drosophila_x100.urdf`, about 28 cm). Flight is plain kinematics: wings, legs and neck are a posture, not a wind tunnel. The flight model is the robot backend (`FlyBackend`), the brain is the agent the scenario logic runs. The eye beams and the trail are decorations: ignored by grasping, range sensors and ground truth.
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-Fly --brain reflex
-./build/linux-gcc-debug/bin/RobotIK-Fly --view
-./build/linux-gcc-debug/bin/RobotIK-Fly --headless --envs 8 --episodes 8 --seed 123456
+./build/linux-gcc-debug/bin/robotik-demo-fly --brain reflex
+./build/linux-gcc-debug/bin/robotik-demo-fly --view
+./build/linux-gcc-debug/bin/robotik-demo-fly --headless --envs 8 --episodes 8 --seed 123456
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/FlyBrain/scenarios/fly_obstacle_avoidance.scenario.yaml
 ```
 

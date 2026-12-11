@@ -269,10 +269,10 @@ pick_and_place_experiment: 12/12 runs passed
 Some demos also have their own program, for uses the two hosts do not cover:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-LineFollower --seed 4 --laps 1 --save map.png   # draws the path
-./build/linux-gcc-debug/bin/RobotIK-PickAndPlaceRL --policy converged --envs 16 --threads 8 --episodes 32
-./build/linux-gcc-debug/bin/RobotIK-Fly --brain reflex
-./build/linux-gcc-debug/bin/RobotIK-Fly --headless --envs 8 --episodes 8 --seed 123456
+./build/linux-gcc-debug/bin/robotik-demo-line-follower --seed 4 --laps 1 --save map.png   # draws the path
+./build/linux-gcc-debug/bin/robotik-demo-pick-and-place-rl --policy converged --envs 16 --threads 8 --episodes 32
+./build/linux-gcc-debug/bin/robotik-demo-fly --brain reflex
+./build/linux-gcc-debug/bin/robotik-demo-fly --headless --envs 8 --episodes 8 --seed 123456
 ```
 
 All demos are described in [Case studies: the demos](../case-studies/README.md).

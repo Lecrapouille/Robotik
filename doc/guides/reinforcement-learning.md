@@ -84,7 +84,7 @@ The three pick-and-place parts live in `demos/PickAndPlace/src/RlLogic.*` and ar
 `robotik::EnvironmentPool` runs N environments on threads, behind contiguous buffers ready for a learner. Episode `k` of environment `i` uses the seed `master.derive(i).derive(k)`: any episode can be replayed alone, and the result does not depend on the number of threads.
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-PickAndPlaceRL --policy converged --envs 16 --threads 8 --episodes 32 \
+./build/linux-gcc-debug/bin/robotik-demo-pick-and-place-rl --policy converged --envs 16 --threads 8 --episodes 32 \
     --log episodes.json
 ```
 
