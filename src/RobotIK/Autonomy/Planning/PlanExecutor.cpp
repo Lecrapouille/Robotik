@@ -477,7 +477,7 @@ Status PlanExecutor::tick(CellContext const& p_context)
             case bt::Status::FAILURE:
             {
                 std::string cause = m_check_failure.empty()
-                                        ? stepFailure(p_context)
+                                        ? stepFailure()
                                         : m_check_failure;
                 std::size_t const failed = failingStep();
                 if (failed < m_steps.size())
@@ -1069,7 +1069,7 @@ std::string PlanExecutor::goalReached(CellContext const& p_context) const
 }
 
 // ----------------------------------------------------------------------------
-std::string PlanExecutor::stepFailure(CellContext const& p_context) const
+std::string PlanExecutor::stepFailure() const
 {
     std::size_t const failed = failingStep();
     if (failed >= m_plan.size())

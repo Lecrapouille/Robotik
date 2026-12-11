@@ -458,7 +458,7 @@ private:
     //! Empty when the goal holds; else which goal literal is false.
     [[nodiscard]] std::string goalReached(CellContext const& p_context) const;
     //! Explains why the tree failed: the step and its failed skill.
-    [[nodiscard]] std::string stepFailure(CellContext const& p_context) const;
+    [[nodiscard]] std::string stepFailure() const;
     //! Entity ids of PDDL object names (unknown names are kept).
     [[nodiscard]] std::vector<std::string>
     ids(std::vector<std::string> const& p_names) const;

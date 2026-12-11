@@ -112,7 +112,9 @@ public:
     double const day = Clock::DAY_S;
     auto const total = static_cast<long>(
         std::fmod(std::fmod(std::round(p_time.value()), day) + day, day));
-    char text[16];
+    // Large enough for any long: the compiler cannot see that total is
+    // less than a day.
+    char text[64];
     long const seconds = total % 60L;
     if (seconds == 0L)
     {

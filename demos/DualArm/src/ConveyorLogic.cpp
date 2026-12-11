@@ -127,7 +127,6 @@ void ConveyorLogic::setup(robotik::Mission& p_mission,
 void ConveyorLogic::addArmSkills(robotik::Mission& p_mission,
                                  robotik::Robot const& p_robot)
 {
-    robotik::ResourceManager const& resources = p_robot.getResources();
     robotik::ActuatorSet const& actuators = p_robot.getActuators();
     std::vector<robotik::ResourceRequirement> arm;
     if (auto const* group = actuators.findFirst<robotik::JointGroup>())

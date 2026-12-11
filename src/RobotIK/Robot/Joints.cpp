@@ -344,12 +344,12 @@ void JointSet::control(Seconds p_dt)
                 break;
             }
             case JointMode::Track:
-                brakeIfStale(i, dt);
+                brakeIfStale(static_cast<JointId>(i), dt);
                 // Feedforward: the effort the planned accelerations of all
                 // the tracked joints need (mass matrix), so the PD only
                 // corrects what the model misses.
                 effort =
-                    feedforward(i) +
+                    feedforward(static_cast<JointId>(i)) +
                     gains.kp * (m_references[i] - m_positions[i]) +
                     gains.kd * (m_reference_velocities[i] - m_velocities[i]);
                 break;
