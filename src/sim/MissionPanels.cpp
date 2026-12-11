@@ -18,7 +18,7 @@
 #include <vector>
 
 // -----------------------------------------------------------------------------
-/// Root of the nested tree of a SubTree node, else null.
+//! Root of the nested tree of a SubTree node, else null.
 bt::Node const* subtreeRoot(bt::Node const& p_node)
 {
     auto const* subtree = dynamic_cast<bt::SubTreeNode const*>(&p_node);
@@ -30,7 +30,7 @@ bt::Node const* subtreeRoot(bt::Node const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-/// Names of the skills currently holding @p_id, exclusive or shared.
+//! Names of the skills currently holding @p_id, exclusive or shared.
 static std::vector<std::string>
 holdersOf(robotik::SkillScheduler const& p_skills,
           robotik::ResourceManager const& p_resources,
@@ -71,7 +71,7 @@ holdersOf(robotik::SkillScheduler const& p_skills,
 }
 
 // -----------------------------------------------------------------------------
-/// Skills that need @p_id, whether they run or not.
+//! Skills that need @p_id, whether they run or not.
 static std::vector<std::string>
 neededBy(robotik::SkillScheduler const& p_skills, robotik::ResourceId p_id)
 {
@@ -92,7 +92,7 @@ neededBy(robotik::SkillScheduler const& p_skills, robotik::ResourceId p_id)
 }
 
 // -----------------------------------------------------------------------------
-/// "a, b, c", or @p_none when empty.
+//! "a, b, c", or @p_none when empty.
 static std::string joined(std::vector<std::string> const& p_names,
                           char const* p_none)
 {
@@ -110,7 +110,7 @@ static std::string joined(std::vector<std::string> const& p_names,
 }
 
 // -----------------------------------------------------------------------------
-/// Short word for how a resource is held: free, shared, exclusive, fault.
+//! Short word for how a resource is held: free, shared, exclusive, fault.
 static char const* accessOf(robotik::ResourceManager const& p_resources,
                             robotik::ResourceId p_id)
 {
@@ -121,7 +121,7 @@ static char const* accessOf(robotik::ResourceManager const& p_resources,
 }
 
 // -----------------------------------------------------------------------------
-/// Color of a resource from its fault and its leases.
+//! Color of a resource from its fault and its leases.
 static ImVec4 colorOf(robotik::ResourceManager const& p_resources,
                       robotik::ResourceId p_id)
 {
@@ -132,7 +132,7 @@ static ImVec4 colorOf(robotik::ResourceManager const& p_resources,
 }
 
 // -----------------------------------------------------------------------------
-/// Restores the resources whose timed fault is over.
+//! Restores the resources whose timed fault is over.
 static void expireFaults(App& p_app)
 {
     double const now = p_app.simulation->time().value();
@@ -156,9 +156,9 @@ static void expireFaults(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// One table of the resources: who holds each one, who needs it, its
-/// fault; tick some, then inject a fault on them below. Nothing happens on
-/// a single click on a resource (it only selects it).
+//! One table of the resources: who holds each one, who needs it, its
+//! fault; tick some, then inject a fault on them below. Nothing happens on
+//! a single click on a resource (it only selects it).
 static void resourceTable(App& p_app)
 {
     robotik::Simulation& simulation = *p_app.simulation;
@@ -254,7 +254,7 @@ static void resourceTable(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Inject a fault on the ticked resources, for a time or until restored.
+//! Inject a fault on the ticked resources, for a time or until restored.
 static void faultForm(App& p_app)
 {
     robotik::Simulation& simulation = *p_app.simulation;
@@ -327,7 +327,7 @@ static void faultForm(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// The fault plan of the scenario: past entries greyed out.
+//! The fault plan of the scenario: past entries greyed out.
 static void scenarioFaults(App& p_app)
 {
     robotik::FaultInjector& injector = p_app.simulation->mission().faults();

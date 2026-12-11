@@ -21,7 +21,7 @@
 
 #include <sstream>
 
-/// Outcome of one planned episode: result, time, plans and causes.
+//! Outcome of one planned episode: result, time, plans and causes.
 struct PlannedRun
 {
     robotik::Simulation::Outcome outcome =
@@ -33,7 +33,7 @@ struct PlannedRun
 };
 
 // -----------------------------------------------------------------------------
-/// Resets, steps until the plan ends, and records the outcome.
+//! Resets, steps until the plan ends, and records the outcome.
 static PlannedRun
 run(robotik::Simulation& p_simulation, robotik::Seed p_seed, double p_limit)
 {
@@ -73,7 +73,7 @@ run(robotik::Simulation& p_simulation, robotik::Seed p_seed, double p_limit)
 }
 
 // -----------------------------------------------------------------------------
-/// Loads a scenario file from the repository.
+//! Loads a scenario file from the repository.
 static robotik::Scenario scenario(char const* p_file)
 {
     return robotik::loadScenario(repoFile(p_file), testAssets()).take();

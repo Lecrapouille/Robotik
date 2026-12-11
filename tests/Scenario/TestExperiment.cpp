@@ -18,7 +18,7 @@
 #include <sstream>
 
 // -----------------------------------------------------------------------------
-/// The experiment case with this id.
+//! The experiment case with this id.
 static robotik::ExperimentCase const&
 find(robotik::Experiment const& p_experiment, std::string const& p_id)
 {
@@ -33,7 +33,7 @@ find(robotik::Experiment const& p_experiment, std::string const& p_id)
 }
 
 // -----------------------------------------------------------------------------
-/// Writes @p_text in experiments/ of a throwaway package.
+//! Writes @p_text in experiments/ of a throwaway package.
 static std::filesystem::path write(std::string const& p_name,
                                    std::string const& p_text)
 {
@@ -109,7 +109,7 @@ TEST(Experiment, InvalidFilesAreRefused)
 }
 
 // -----------------------------------------------------------------------------
-/// An experiment of two cases with two seeds and a regressions file.
+//! An experiment of two cases with two seeds and a regressions file.
 static robotik::Experiment
 regressionExperiment(std::string const& p_regressions)
 {
@@ -236,8 +236,8 @@ TEST(Experiment, KeepsEachFailureOnce)
 }
 
 // -----------------------------------------------------------------------------
-/// An experiment of one case that generates its runs from a scenario with
-/// four inputs and a constraint.
+//! An experiment of one case that generates its runs from a scenario with
+//! four inputs and a constraint.
 static robotik::Result<robotik::Experiment>
 generatedExperiment(std::string const& p_case)
 {
@@ -528,8 +528,8 @@ TEST(RunReport, CoverageCountsEachAssertionInTheRunsThatHaveIt)
 }
 
 // -----------------------------------------------------------------------------
-/// The world uses the six-axis arm. Its model file identifies the unit of each
-/// joint.
+//! The world uses the six-axis arm. Its model file identifies the unit of each
+//! joint.
 static robotik::CellDesc armWorld()
 {
     robotik::CellDesc world;

@@ -5,13 +5,16 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file RunReport.hpp
-/// Saves how a run ended, its checks and measurements, and the information
-/// needed to repeat it.
-///
-/// @par Contract
-/// - Promises: a report tells how real the run was (physics and perception
-///   fidelity) next to its verdicts, and how to replay it (file, case, seed).
+// ****************************************************************************
+//! @file RunReport.hpp
+//! Saves how a run ended, its checks and measurements, and the information
+//! needed to repeat it.
+//!
+//! @par Contract
+//! - Promises: a report tells how real the run was (physics and perception
+//!   fidelity) next to its verdicts, and how to replay it (file, case, seed).
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Package/Scenario/Assertions.hpp"
@@ -30,163 +33,167 @@ namespace robotik
 class Simulation;
 
 // ****************************************************************************
-/// One plan of the PDDL planner in a run: when, why, what came out.
-///
-/// @code
-/// for (robotik::PlanSummary const& plan : record.planner.plans)
-///     std::cout << plan.time << " s (" << plan.cause << "): "
-///               << plan.result << ", " << plan.steps.size() << " steps\n";
-/// @endcode
+//! One plan of the PDDL planner in a run: when, why, what came out.
+//!
+//! @code
+//! for (robotik::PlanSummary const& plan : record.planner.plans)
+//!     std::cout << plan.time << " s (" << plan.cause << "): "
+//!               << plan.result << ", " << plan.steps.size() << " steps\n";
+//! @endcode
 // ****************************************************************************
 struct PlanSummary
 {
-    /// Simulated time of the search (s).
+    //! Simulated time of the search (s).
     Seconds time{ 0.0 };
-    /// "start", or what went wrong with the previous plan.
+    //! "start", or what went wrong with the previous plan.
     std::string cause;
-    /// Solved, Unsolvable, NoPlanFound, TimedOut or Invalid.
+    //! Solved, Unsolvable, NoPlanFound, TimedOut or Invalid.
     std::string result;
-    /// Ground actions, e.g. "(pick red_cube table)".
+    //! Ground actions, e.g. "(pick red_cube table)".
     std::vector<std::string> steps;
-    /// Number of states the search expanded.
+    //! Number of states the search expanded.
     std::size_t expanded = 0;
-    /// Time spent planning (wall clock).
+    //! Time spent planning (wall clock).
     Seconds elapsed{ 0.0 };
 };
 
 // ****************************************************************************
-/// What the planner did in a run. Empty without a planner.
-///
-/// @code
-/// if (record.planner.used && record.planner.replans > 0)
-///     std::cout << "replanned: " << record.planner.failure << '\n';
-/// @endcode
+//! What the planner did in a run. Empty without a planner.
+//!
+//! @code
+//! if (record.planner.used && record.planner.replans > 0)
+//!     std::cout << "replanned: " << record.planner.failure << '\n';
+//! @endcode
 // ****************************************************************************
 struct PlannerSummary
 {
-    /// True when the scenario plans.
+    //! True when the scenario plans.
     bool used = false;
-    /// Final state: Succeeded, Failed...
+    //! Final state: Succeeded, Failed...
     std::string state;
-    /// Number of plans after the first one.
+    //! Number of plans after the first one.
     unsigned replans = 0;
-    /// Why it failed, or why it last replanned.
+    //! Why it failed, or why it last replanned.
     std::string failure;
-    /// Every plan, in order.
+    //! Every plan, in order.
     std::vector<PlanSummary> plans;
 };
 
 // ****************************************************************************
-/// One run of one case with one seed.
-///
-/// @code
-/// robotik::RunRecord const record =
-///     robotik::captureRun(simulation, "nominal", { "time", "laps" });
-/// std::cout << record.case_id << ": " << (record.passed ? "pass" : "FAIL") <<
-/// '\n';
-/// @endcode
+//! One run of one case with one seed.
+//!
+//! @code
+//! robotik::RunRecord const record =
+//!     robotik::captureRun(simulation, "nominal", { "time", "laps" });
+//! std::cout << record.case_id << ": " << (record.passed ? "pass" : "FAIL") <<
+//! '\n';
+//! @endcode
 // ****************************************************************************
 struct RunRecord
 {
-    /// Case id in the experiment; empty for a single scenario.
+    //! Case id in the experiment; empty for a single scenario.
     std::string case_id;
-    /// Scenario id.
+    //! Scenario id.
     std::string scenario;
-    /// Seed of the run: replay with it.
+    //! Seed of the run: replay with it.
     std::uint64_t seed = 0;
-    /// Name and value of each input of the scenario: replay with them
-    /// (@c robotik-run @c --input name=value).
+    //! Name and value of each input of the scenario: replay with them
+    //! (@c robotik-run @c --input name=value).
     std::vector<std::pair<std::string, std::string>> inputs;
-    /// How the run ended (e.g. "controller succeeded", "timeout").
+    //! How the run ended (e.g. "controller succeeded", "timeout").
     std::string outcome;
-    /// Simulated time at the end (s).
+    //! Simulated time at the end (s).
     Seconds time{ 0.0 };
-    /// True when every assertion holds.
+    //! True when every assertion holds.
     bool passed = false;
-    /// The simulator gave the beliefs of a prop or more (see
-    /// @ref PerceptionFidelity).
+    //! The simulator gave the beliefs of a prop or more (see
+    //! @ref PerceptionFidelity).
     bool oracle = false;
-    /// Perception level of the props, e.g. "truth, red_cube: sensed" (see
-    /// @ref PerceptionFidelity).
+    //! Perception level of the props, e.g. "truth, red_cube: sensed" (see
+    //! @ref PerceptionFidelity).
     std::string perception;
-    /// Where the base the skills read comes from: "truth" (a mock) or
-    /// "plugin" (see @ref LocalizationFidelity).
+    //! Where the base the skills read comes from: "truth" (a mock) or
+    //! "plugin" (see @ref LocalizationFidelity).
     std::string localization;
-    /// What the microphones gave: "text", or "meaning" (a mock of the
-    /// understanding, see @ref HearingFidelity).
+    //! What the microphones gave: "text", or "meaning" (a mock of the
+    //! understanding, see @ref HearingFidelity).
     std::string hearing;
-    /// Physics fidelity, e.g. "abstract" or "abstract, red_cube: rigid":
-    /// never compare metrics of runs at different levels.
+    //! Physics fidelity, e.g. "abstract" or "abstract, red_cube: rigid":
+    //! never compare metrics of runs at different levels.
     std::string physics;
-    /// Verdict of each assertion.
+    //! Joints whose acceleration and jerk were estimated from their speed,
+    //! as @c robot.joint: the world file gave no @c joints: values for them
+    //! (see @ref limitsOf). Their moves are cautious, not real.
+    std::vector<std::string> estimated_limits;
+    //! Verdict of each assertion.
     std::vector<Check> checks;
-    /// Name and value; nothing when it could not be measured.
+    //! Name and value; nothing when it could not be measured.
     std::vector<std::pair<std::string, std::optional<double>>> metrics;
-    /// Plans and replans of the PDDL planner, if the scenario plans.
+    //! Plans and replans of the PDDL planner, if the scenario plans.
     PlannerSummary planner;
-    /// What the actors of the story did, one line each ("2.40 s arrive:
-    /// started"); empty without a story.
+    //! What the actors of the story did, one line each ("2.40 s arrive:
+    //! started"); empty without a story.
     std::vector<std::string> story;
-    /// Why the run could not be built or started, if it was not.
+    //! Why the run could not be built or started, if it was not.
     std::string error;
 };
 
 // ----------------------------------------------------------------------------
-/// Takes a snapshot of a concluded simulation.
-/// @param p_simulation Simulation whose run has ended.
-/// @param p_case Case id to record.
-/// @param p_metrics Names or queries of the values to measure now.
-/// @return The record.
+//! Takes a snapshot of a concluded simulation.
+//! @param p_simulation Simulation whose run has ended.
+//! @param p_case Case id to record.
+//! @param p_metrics Names or queries of the values to measure now.
+//! @return The record.
 // ----------------------------------------------------------------------------
 [[nodiscard]] RunRecord captureRun(Simulation const& p_simulation,
                                    std::string p_case,
                                    std::vector<std::string> const& p_metrics);
 
 // ****************************************************************************
-/// Every run of an experiment (or the single run of a scenario).
-///
-/// The report is what CI keeps: the seed of each run, its outcome, the
-/// verdict of each assertion, the metrics, the planner summary and the
-/// perception and physics levels used. A failed run can be run again alone
-/// from its seed. Headless prints it as text and writes it as JSON
-/// (@c --report); the exit code comes from @ref passed.
-///
-/// @code
-/// robotik::RunReport report;
-/// report.experiment = experiment.id;
-/// report.runs.push_back(record);
-/// robotik::writeText(report, std::cout);
-/// std::ofstream json("report.json");
-/// robotik::writeJson(report, json);
-/// return robotik::passed(report) ? 0 : 2;
-/// @endcode
+//! Every run of an experiment (or the single run of a scenario).
+//!
+//! The report is what CI keeps: the seed of each run, its outcome, the
+//! verdict of each assertion, the metrics, the planner summary and the
+//! perception and physics levels used. A failed run can be run again alone
+//! from its seed. Headless prints it as text and writes it as JSON
+//! (@c --report); the exit code comes from @ref passed.
+//!
+//! @code
+//! robotik::RunReport report;
+//! report.experiment = experiment.id;
+//! report.runs.push_back(record);
+//! robotik::writeText(report, std::cout);
+//! std::ofstream json("report.json");
+//! robotik::writeJson(report, json);
+//! return robotik::passed(report) ? 0 : 2;
+//! @endcode
 // ****************************************************************************
 struct RunReport
 {
-    /// Experiment id; empty for a single scenario.
+    //! Experiment id; empty for a single scenario.
     std::string experiment;
-    /// Every run, in the order they ran.
+    //! Every run, in the order they ran.
     std::vector<RunRecord> runs;
 };
 
 // ----------------------------------------------------------------------------
-/// @param p_report Report to read.
-/// @return True when every run passed.
+//! @param p_report Report to read.
+//! @return True when every run passed.
 // ----------------------------------------------------------------------------
 [[nodiscard]] bool passed(RunReport const& p_report);
 
 // ----------------------------------------------------------------------------
-/// Writes a summary for a human: one line per run, then the failed
-/// assertions.
-/// @param p_report Report to write.
-/// @param p_out Stream receiving the text.
+//! Writes a summary for a human: one line per run, then the failed
+//! assertions.
+//! @param p_report Report to write.
+//! @param p_out Stream receiving the text.
 // ----------------------------------------------------------------------------
 void writeText(RunReport const& p_report, std::ostream& p_out);
 
 // ----------------------------------------------------------------------------
-/// Writes the whole report as JSON (for scripts comparing runs).
-/// @param p_report Report to write.
-/// @param p_out Stream receiving the JSON.
+//! Writes the whole report as JSON (for scripts comparing runs).
+//! @param p_report Report to write.
+//! @param p_out Stream receiving the JSON.
 // ----------------------------------------------------------------------------
 void writeJson(RunReport const& p_report, std::ostream& p_out);
 

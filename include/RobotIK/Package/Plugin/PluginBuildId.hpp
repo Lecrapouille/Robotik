@@ -5,29 +5,32 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file PluginBuildId.hpp
-/// Identifies the RobotIK build used to compile a plugin. A program refuses
-/// plugins made with a different build.
-///
-/// The C table of PluginABI.h carries two C++ objects as @c void*: the
-/// @c robotik::Simulation of the run and the @c robotik::ScenarioLogic of
-/// the plugin. Both sides read them as C++ classes, so the plugin and the
-/// host must agree on their layout: same RobotIK version, same compiler,
-/// same standard library, same debug containers. The plugin exports this
-/// text (@c robotik_plugin_build_id, see @c ROBOTIK_EXPORT_PLUGIN); the host
-/// refuses a plugin whose text is not its own, before it calls anything.
-///
-/// @code
-/// // Host side (PluginManager.cpp):
-/// if (std::strcmp(build_id(), ROBOTIK_PLUGIN_BUILD_ID) != 0) { refuse(); }
-/// @endcode
-///
-/// @par Contract
-/// - Promises: two builds with the same RobotIK version, compiler version,
-///   standard library release and _GLIBCXX_DEBUG choice give the same text.
-/// - Limits: it does not see a change of compile options that keeps these
-///   (another -std, packing pragmas): build the plugins with the SDK build
-///   of the host, as the Makefiles of the repository do.
+// ****************************************************************************
+//! @file PluginBuildId.hpp
+//! Identifies the RobotIK build used to compile a plugin. A program refuses
+//! plugins made with a different build.
+//!
+//! The C table of PluginABI.h carries two C++ objects as @c void*: the
+//! @c robotik::Simulation of the run and the @c robotik::ScenarioLogic of
+//! the plugin. Both sides read them as C++ classes, so the plugin and the
+//! host must agree on their layout: same RobotIK version, same compiler,
+//! same standard library, same debug containers. The plugin exports this
+//! text (@c robotik_plugin_build_id, see @c ROBOTIK_EXPORT_PLUGIN); the host
+//! refuses a plugin whose text is not its own, before it calls anything.
+//!
+//! @code
+//! // Host side (PluginManager.cpp):
+//! if (std::strcmp(build_id(), ROBOTIK_PLUGIN_BUILD_ID) != 0) { refuse(); }
+//! @endcode
+//!
+//! @par Contract
+//! - Promises: two builds with the same RobotIK version, compiler version,
+//!   standard library release and _GLIBCXX_DEBUG choice give the same text.
+//! - Limits: it does not see a change of compile options that keeps these
+//!   (another -std, packing pragmas): build the plugins with the SDK build
+//!   of the host, as the Makefiles of the repository do.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Package/Plugin/PluginABI.h"
@@ -37,9 +40,9 @@
 // depends on the headers included before this one.
 #include <version>
 
-/// Text of a macro value.
+//! Text of a macro value.
 #define ROBOTIK_BUILD_ID_TEXT(p_value) ROBOTIK_BUILD_ID_TEXT2(p_value)
-/// Helper of ROBOTIK_BUILD_ID_TEXT.
+//! Helper of ROBOTIK_BUILD_ID_TEXT.
 #define ROBOTIK_BUILD_ID_TEXT2(p_value) #p_value
 
 #if defined(__GLIBCXX__)
@@ -58,7 +61,7 @@
 #    define ROBOTIK_BUILD_ID_DEBUG ""
 #endif
 
-/// The build of RobotIK this code is compiled with.
+//! The build of RobotIK this code is compiled with.
 #define ROBOTIK_PLUGIN_BUILD_ID                                    \
     "robotik " ROBOTIK_CORE_VERSION " abi " ROBOTIK_BUILD_ID_TEXT( \
         ROBOTIK_PLUGIN_ABI_VERSION) " compiler " __VERSION__       \

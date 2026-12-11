@@ -81,6 +81,8 @@ A line where every part visits the same machines in the same order is a **flowsh
 
 In max-plus algebra, the cycle time of the line is the largest mean of these circuits: the bottleneck. For `demos/FactoryLine` it is the welding cell, 3 s. The factory publishes it as `factory.cycle` (`cycleTime()` in `FactoryFile.hpp`). The run measures what it gave: 5 parts in 18.67 s. That is the first part after 3.5 s (2 s of loading, 1.5 s on the belt), then about one part every 3 s.
 
+The tutorial [Find the bottleneck of a cell](../tutorials/10-find-the-bottleneck.md) makes the belt of `FactoryLine` slow, then gives it one more place: a place of a belt costs much less than a machine.
+
 `writeFlowshop()` writes the same line as a table (`.flowshop`) that [TimedPetriNetEditor](https://github.com/Lecrapouille/TimedPetriNetEditor) opens. TimedPetriNetEditor then draws the Gantt chart and finds the critical circuit:
 
 ```text
@@ -89,6 +91,8 @@ load,2
 belt*2,1.5
 weld,3
 ```
+
+Inside one cell, nobody writes the cycle of each machine: the cell repeats skills, and the chronometer measures them. `robotik-run x.scenario.yaml --flowshop graph.json` builds the event graph of the run (one operation per skill, one circuit per resource, in the order the run used it) and gives its cycle time and critical circuit ([Cycle time](../reference/scenario-file.md#-cycle-time)). The Flowshop panel of the simulator shows the same measure. `robotik-run --check` looks for a blocking of the GRAFCET of a cell before any run.
 
 ## 🚧 Limits
 

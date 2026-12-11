@@ -21,7 +21,7 @@ namespace robotik
 
 using Op = ConditionNode::Op;
 
-/// Words of the notation, with what they compute.
+//! Words of the notation, with what they compute.
 static constexpr std::array<std::pair<std::string_view, Op>, 11> OPERATORS = { {
     { "and", Op::And },
     { "or", Op::Or },
@@ -36,11 +36,11 @@ static constexpr std::array<std::pair<std::string_view, Op>, 11> OPERATORS = { {
     { "!=", Op::NotEqual },
 } };
 
-/// Two values closer than this are equal for @c = and @c !=.
+//! Two values closer than this are equal for @c = and @c !=.
 static constexpr double EQUAL_TOLERANCE = 1e-9;
 
 // -----------------------------------------------------------------------------
-/// True for the comparisons (two numbers give a truth).
+//! True for the comparisons (two numbers give a truth).
 static bool comparison(Op p_op)
 {
     return p_op == Op::Less || p_op == Op::LessEqual || p_op == Op::Greater ||
@@ -48,7 +48,7 @@ static bool comparison(Op p_op)
 }
 
 // -----------------------------------------------------------------------------
-/// Prints a number the way a condition shows it.
+//! Prints a number the way a condition shows it.
 static std::string format(double p_value)
 {
     std::ostringstream stream;
@@ -57,7 +57,7 @@ static std::string format(double p_value)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads a whole word as a number, or nothing.
+//! Reads a whole word as a number, or nothing.
 static std::optional<double> numberOf(std::string_view p_word)
 {
     double value = 0.0;
@@ -79,15 +79,15 @@ static std::optional<double> numberOf(std::string_view p_word)
 namespace
 {
 
-/// Turns an S-expression into the flat nodes of a @ref Condition.
+//! Turns an S-expression into the flat nodes of a @ref Condition.
 class Compiler
 {
 public:
 
     // -----------------------------------------------------------------------------
-    /// @param p_source Text of the condition, for the messages.
-    /// @param p_vocabulary What the condition may name.
-    /// @param p_out Condition receiving the nodes.
+    //! @param p_source Text of the condition, for the messages.
+    //! @param p_vocabulary What the condition may name.
+    //! @param p_out Condition receiving the nodes.
     Compiler(std::string_view p_source,
              ConditionVocabulary const& p_vocabulary,
              Condition& p_out)
@@ -96,8 +96,8 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    /// Compiles @p_node and its children; returns the index of its node.
-    /// @return The index, or "column N: why".
+    //! Compiles @p_node and its children; returns the index of its node.
+    //! @return The index, or "column N: why".
     Result<std::uint32_t> compile(SExpression const& p_node)
     {
         std::uint32_t const index = add(p_node);
@@ -144,7 +144,7 @@ public:
 private:
 
     // -----------------------------------------------------------------------------
-    /// The error of a node.
+    //! The error of a node.
     static Failure fail(SExpression const& p_node, std::string const& p_why)
     {
         return failure("column " + std::to_string(p_node.begin + 1U) + ": " +
@@ -152,7 +152,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// " (did you mean 'x'?)", or empty.
+    //! " (did you mean 'x'?)", or empty.
     static std::string suggestion(std::string_view p_word,
                                   std::vector<std::string_view> const& p_known)
     {
@@ -162,7 +162,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// Appends the node of @p_node; returns its index.
+    //! Appends the node of @p_node; returns its index.
     std::uint32_t add(SExpression const& p_node)
     {
         ConditionNode node;
@@ -173,7 +173,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// The query named @p_name, or null.
+    //! The query named @p_name, or null.
     ConditionQuery const* findQuery(std::string_view p_name) const
     {
         for (ConditionQuery const& query : m_vocabulary.queries)
@@ -187,7 +187,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// A number or a metric name.
+    //! A number or a metric name.
     Result<void> atom(std::uint32_t p_index, SExpression const& p_node)
     {
         ConditionNode& node = m_out.nodes[p_index];
@@ -218,7 +218,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// @c and, @c or, @c not or a comparison, with its operands.
+    //! @c and, @c or, @c not or a comparison, with its operands.
     Result<void> operation(std::uint32_t p_index, Op p_op, SExpression const& p_node)
     {
         std::size_t const operands = p_node.items.size() - 1U;
@@ -253,7 +253,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// A query: checks its arguments and binds them.
+    //! A query: checks its arguments and binds them.
     Result<void> bind(std::uint32_t p_index,
               ConditionQuery const& p_query,
               SExpression const& p_node)
@@ -314,29 +314,29 @@ private:
         return success();
     }
 
-    /// Text of the condition.
+    //! Text of the condition.
     std::string_view m_source;
-    /// What the condition may name.
+    //! What the condition may name.
     ConditionVocabulary const& m_vocabulary;
-    /// Condition being built.
+    //! Condition being built.
     Condition& m_out;
 };
 
-/// Evaluates the nodes of a condition on the metrics of one step.
+//! Evaluates the nodes of a condition on the metrics of one step.
 class Evaluator
 {
 public:
 
     // -----------------------------------------------------------------------------
-    /// @param p_condition Compiled condition.
-    /// @param p_metrics Metrics of this step.
+    //! @param p_condition Compiled condition.
+    //! @param p_metrics Metrics of this step.
     Evaluator(Condition const& p_condition, Metrics const& p_metrics)
         : m_nodes(p_condition.nodes), m_metrics(p_metrics)
     {
     }
 
     // -----------------------------------------------------------------------------
-    /// Evaluation of node @p_index, with the text of the reports.
+    //! Evaluation of node @p_index, with the text of the reports.
     Evaluation evaluation(std::uint32_t p_index) const
     {
         ConditionNode const& node = m_nodes[p_index];
@@ -439,7 +439,7 @@ public:
 
 private:
 
-    /// A number, or why there is none.
+    //! A number, or why there is none.
     struct Value
     {
         bool known = false;
@@ -448,7 +448,7 @@ private:
     };
 
     // -----------------------------------------------------------------------------
-    /// The word of a comparison, for the messages.
+    //! The word of a comparison, for the messages.
     static std::string operatorWord(Op p_op)
     {
         for (auto const& [word, op] : OPERATORS)
@@ -462,7 +462,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// Compares two values under a comparison operator.
+    //! Compares two values under a comparison operator.
     static bool compare(Op p_op, double p_left, double p_right)
     {
         switch (p_op)
@@ -485,7 +485,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// Number of node @p_index; a truth counts 1 or 0.
+    //! Number of node @p_index; a truth counts 1 or 0.
     Value value(std::uint32_t p_index) const
     {
         ConditionNode const& node = m_nodes[p_index];
@@ -537,9 +537,9 @@ private:
         }
     }
 
-    /// Nodes of the condition.
+    //! Nodes of the condition.
     std::vector<ConditionNode> const& m_nodes;
-    /// Metrics of this step.
+    //! Metrics of this step.
     Metrics const& m_metrics;
 };
 

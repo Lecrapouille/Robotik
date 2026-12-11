@@ -41,7 +41,7 @@ RECEPTION_PACK_URLS := \
     asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
 
 # The eyes: three ONNX networks, downloaded once and checked by their SHA256
-# (doc/concepts/09-perceiving-people.md). YOLOX-Nano finds the people
+# (doc/concepts/08-perceiving-people.md). YOLOX-Nano finds the people
 # (Apache-2.0), YuNet the faces (MIT), SFace tells them apart (Apache-2.0).
 RECEPTION_MODELS_DIR := $(RECEPTION_DIR)/data/models
 RECEPTION_MODELS := yolox_nano.onnx face_detection_yunet_2023mar.onnx face_recognition_sface_2021dec.onnx

@@ -20,7 +20,7 @@ namespace painter
 {
 
 // -----------------------------------------------------------------------------
-/// Advances along a polyline, one MoveTCP step at a time.
+//! Advances along a polyline, one MoveTCP step at a time.
 static robotik::Status follow(std::vector<robotik::Pose> const& p_path,
                               std::size_t& p_index,
                               robotik::MoveTCPSkill& p_move,
@@ -55,7 +55,7 @@ static robotik::Status follow(std::vector<robotik::Pose> const& p_path,
     return robotik::Status::RUNNING;
 }
 
-/// One stroke of the painter: dip, mark or rinse.
+//! One stroke of the painter: dip, mark or rinse.
 enum class Gesture
 {
     Dip,
@@ -63,7 +63,7 @@ enum class Gesture
     Rinse,
 };
 
-/// Behavior-tree leaf that plays one painter gesture.
+//! Behavior-tree leaf that plays one painter gesture.
 class GestureNode final: public bt::CallbackLeaf
 {
 public:
@@ -145,7 +145,7 @@ private:
     robotik::SkillScheduler& m_scheduler;
     robotik::SkillId m_id = robotik::NO_SKILL;
     Gesture m_gesture = Gesture::Dip;
-    /// Ticket of the run this node asked for, or NO_RUN.
+    //! Ticket of the run this node asked for, or NO_RUN.
     robotik::RunId m_run{};
 };
 

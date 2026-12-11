@@ -13,14 +13,14 @@
 
 #include <algorithm>
 
-/// Gravity along the IMU z axis above which the robot lies down (upright: -1).
+//! Gravity along the IMU z axis above which the robot lies down (upright: -1).
 #define FALLEN_GRAVITY_Z -0.5
 
 // -----------------------------------------------------------------------------
-/// Apply a brake that increases with speed, without pulling the joints towards
-/// a fixed position. JointGains::velocity_kp uses kd. If the balance sensor is
-/// lost, the robot settles towards the ground instead of holding a stiff
-/// posture.
+//! Apply a brake that increases with speed, without pulling the joints towards
+//! a fixed position. JointGains::velocity_kp uses kd. If the balance sensor is
+//! lost, the robot settles towards the ground instead of holding a stiff
+//! posture.
 static void damp(robotik::JointSet& p_joints,
                  std::vector<robotik::JointId> const& p_ids)
 {

@@ -5,29 +5,32 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file StandaloneRobot.hpp
-/// Opens one robot and prepares it to move, without requiring the caller to
-/// create a simulated world or connect a physics engine.
-///
-/// In a function that returns a @c robotik::Result (a test writes
-/// @c robotik::require instead, see tests/Robot/TestStandaloneRobot.cpp):
-/// @code
-/// ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis"));
-/// robotik::JointSet& joints = arm.robot().getJoints();
-/// joints.moveTo(joints.requireRevolute("joint2"), robotik::Radians(0.3));
-/// for (int i = 0; i < 200; ++i)
-///     arm.runtime().step(robotik::Seconds(0.01)); // MuJoCo moves it
-/// @endcode
-///
-/// This is the Robot layer of RobotIK: one robot, its joints, sensors and
-/// physics. The layers above add other robots and objects (Cell), a job to
-/// do (Mission) and files to describe it (Package); nothing here needs them.
-///
-/// @par Contract
-/// - Promises: @c StandaloneRobot::open returns a @c Result: a missing model
-///   or a wrong URDF is a message, not an exception. The world lives longer
-///   than the robot, whatever the caller does: both are private.
-/// - Expects: a model id (@c pack.key) or a path to a URDF file.
+// ****************************************************************************
+//! @file StandaloneRobot.hpp
+//! Opens one robot and prepares it to move, without requiring the caller to
+//! create a simulated world or connect a physics engine.
+//!
+//! In a function that returns a @c robotik::Result (a test writes
+//! @c robotik::require instead, see tests/Robot/TestStandaloneRobot.cpp):
+//! @code
+//! ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis"));
+//! robotik::JointSet& joints = arm.robot().getJoints();
+//! joints.moveTo(joints.requireRevolute("joint2"), robotik::Radians(0.3));
+//! for (int i = 0; i < 200; ++i)
+//!     arm.runtime().step(robotik::Seconds(0.01)); // MuJoCo moves it
+//! @endcode
+//!
+//! This is the Robot layer of RobotIK: one robot, its joints, sensors and
+//! physics. The layers above add other robots and objects (Cell), a job to
+//! do (Mission) and files to describe it (Package); nothing here needs them.
+//!
+//! @par Contract
+//! - Promises: @c StandaloneRobot::open returns a @c Result: a missing model
+//!   or a wrong URDF is a message, not an exception. The world lives longer
+//!   than the robot, whatever the caller does: both are private.
+//! - Expects: a model id (@c pack.key) or a path to a URDF file.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
@@ -46,82 +49,82 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// One robot alone, with the ECS world it lives in: no cell, no other
-/// robot, no object. For a program that has its own control loop, a test,
-/// a benchmark.
-///
-/// Why a class: the runtime keeps a reference to the world, so the world
-/// must be destroyed after it. Both are private, the world is declared
-/// first (so destroyed last), and the class moves but is not assigned (an
-/// assignment would destroy the old world before the old robot).
-///
-/// @code
-/// using namespace robotik::literals;
-/// // A walking robot: a free base, a floor, MuJoCo with its defaults.
-/// auto legs = robotik::StandaloneRobot::open(
-///     "legs.urdf",
-///     { .physics = robotik::MujocoOptions{ .floating_base = true,
-///                                          .floor = true } });
-/// // An arm without physics: the joints move when the code places them.
-/// auto arm = robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis",
-///                                           { .physics = std::nullopt });
-/// // Another backend: a driver of real motors, a kinematic model.
-/// auto real = robotik::StandaloneRobot::open(
-///     "robotik.robots.generic.arm6.robot_6axis",
-///     { .backend = [](std::filesystem::path const&, robotik::ToolMount const&)
-///       { return std::make_unique<MyDriver>("/dev/ttyUSB0"); } });
-/// @endcode
+//! One robot alone, with the ECS world it lives in: no cell, no other
+//! robot, no object. For a program that has its own control loop, a test,
+//! a benchmark.
+//!
+//! Why a class: the runtime keeps a reference to the world, so the world
+//! must be destroyed after it. Both are private, the world is declared
+//! first (so destroyed last), and the class moves but is not assigned (an
+//! assignment would destroy the old world before the old robot).
+//!
+//! @code
+//! using namespace robotik::literals;
+//! // A walking robot: a free base, a floor, MuJoCo with its defaults.
+//! auto legs = robotik::StandaloneRobot::open(
+//!     "legs.urdf",
+//!     { .physics = robotik::MujocoOptions{ .floating_base = true,
+//!                                          .floor = true } });
+//! // An arm without physics: the joints move when the code places them.
+//! auto arm = robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis",
+//!                                           { .physics = std::nullopt });
+//! // Another backend: a driver of real motors, a kinematic model.
+//! auto real = robotik::StandaloneRobot::open(
+//!     "robotik.robots.generic.arm6.robot_6axis",
+//!     { .backend = [](std::filesystem::path const&, robotik::ToolMount const&)
+//!       { return std::make_unique<MyDriver>("/dev/ttyUSB0"); } });
+//! @endcode
 // ****************************************************************************
 class StandaloneRobot final
 {
 public:
 
     // ************************************************************************
-    /// How @ref open builds the robot. Every field has a default: an
-    /// empty setup gives a bolted robot, without tool, simulated by MuJoCo.
+    //! How @ref open builds the robot. Every field has a default: an
+    //! empty setup gives a bolted robot, without tool, simulated by MuJoCo.
     // ************************************************************************
     struct Setup
     {
-        /// Tool model file and mounting links. No tool is mounted by default,
-        /// as for a hexapod or a mobile base.
+        //! Tool model file and mounting links. No tool is mounted by default,
+        //! as for a hexapod or a mobile base.
         ToolMount tool{};
-        /// Position held at the start and at each reset; the joints not
-        /// named stay at zero.
+        //! Position held at the start and at each reset; the joints not
+        //! named stay at zero.
         JointPosture home{};
-        /// The MuJoCo physics (free base, floor, friction, time step...);
-        /// @c std::nullopt for none: the joints then move only when the
-        /// code places them (kinematics, tests of sensors).
+        //! The MuJoCo physics (free base, floor, friction, time step...);
+        //! @c std::nullopt for none: the joints then move only when the
+        //! code places them (kinematics, tests of sensors).
         std::optional<MujocoOptions> physics = MujocoOptions{};
-        /// Creates an alternative to MuJoCo, such as a motor driver or a
-        /// simpler movement model. It receives the robot model file and tool
-        /// settings. When provided, @ref physics is ignored. Empty by default.
+        //! Creates an alternative to MuJoCo, such as a motor driver or a
+        //! simpler movement model. It receives the robot model file and tool
+        //! settings. When provided, @ref physics is ignored. Empty by default.
         std::function<std::unique_ptr<RobotBackend>(
             std::filesystem::path const& p_urdf, ToolMount const& p_tool)>
             backend{};
     };
 
     // -------------------------------------------------------------------------
-    /// Load a robot, mount its tool and connect its physics or driver. Send
-    /// commands that hold its home position.
-    /// @param p_model URDF file, or a model name of an asset pack
-    ///   (@c robotik.robots.generic.arm6.robot_6axis, see @ref AssetResolver).
-    /// @param p_setup Tool, home position and physics.
-    /// @return The robot, or why it could not be loaded.
+    //! Load a robot, mount its tool and connect its physics or driver. Send
+    //! commands that hold its home position.
+    //! @param p_model URDF file, or a model name of an asset pack
+    //!   (@c robotik.robots.generic.arm6.robot_6axis, see @ref AssetResolver).
+    //! @param p_setup Tool, home position and physics.
+    //! @return The robot, or why it could not be loaded.
     // -------------------------------------------------------------------------
     [[nodiscard]] static Result<StandaloneRobot>
     open(std::string const& p_model, Setup const& p_setup);
 
     // -------------------------------------------------------------------------
-    /// @copydoc open(std::string const&, Setup const&)
-    /// With the default @ref Setup: a bolted robot, no tool, MuJoCo.
+    //! @copydoc open(std::string const&, Setup const&)
+    //! With the default @ref Setup: a bolted robot, no tool, MuJoCo.
     // -------------------------------------------------------------------------
     [[nodiscard]] static Result<StandaloneRobot>
     open(std::string const& p_model);
 
     // -------------------------------------------------------------------------
-    /// One control period: the physics moves the joints, then the sensors
-    /// read (see @ref RobotRuntime::step).
-    /// @param p_dt Duration of the step.
+    //! One control period: the physics moves the joints, then the sensors
+    //! read (see @ref RobotRuntime::step).
+    //! @param p_dt Duration of the step.
     // -------------------------------------------------------------------------
     void step(Seconds p_dt)
     {
@@ -135,8 +138,8 @@ public:
     ~StandaloneRobot();
 
     // -------------------------------------------------------------------------
-    /// @return The robot as its skills see it: joints, read-only sensors,
-    ///   actuators, kinematics.
+    //! @return The robot as its skills see it: joints, read-only sensors,
+    //!   actuators, kinematics.
     // -------------------------------------------------------------------------
     [[nodiscard]] Robot& robot()
     {
@@ -144,7 +147,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @copydoc robot()
+    //! @copydoc robot()
     // -------------------------------------------------------------------------
     [[nodiscard]] Robot const& robot() const
     {
@@ -152,8 +155,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return What runs the robot: @c step, @c reset, the devices to add,
-    ///   the truth (see @ref RobotRuntime).
+    //! @return What runs the robot: @c step, @c reset, the devices to add,
+    //!   the truth (see @ref RobotRuntime).
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotRuntime& runtime()
     {
@@ -161,7 +164,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @copydoc runtime()
+    //! @copydoc runtime()
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotRuntime const& runtime() const
     {
@@ -169,7 +172,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    /// @return The ECS world of the robot (its drawn links).
+    //! @return The ECS world of the robot (its drawn links).
     // -------------------------------------------------------------------------
     [[nodiscard]] compages::world::World& getWorld()
     {
@@ -180,9 +183,9 @@ private:
 
     StandaloneRobot();
 
-    /// ECS world holding the robot entities; declared first, destroyed last.
+    //! ECS world holding the robot entities; declared first, destroyed last.
     std::unique_ptr<compages::world::World> m_world;
-    /// The robot.
+    //! The robot.
     std::unique_ptr<RobotRuntime> m_runtime;
 };
 

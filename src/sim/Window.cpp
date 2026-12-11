@@ -27,8 +27,8 @@
 #endif
 
 // -----------------------------------------------------------------------------
-/// imgui.ini lives in the user configuration, not in the folder the
-/// simulator was started from.
+//! imgui.ini lives in the user configuration, not in the folder the
+//! simulator was started from.
 static std::string settingsFile()
 {
     std::filesystem::path base;
@@ -52,7 +52,7 @@ static std::string settingsFile()
 }
 
 // -----------------------------------------------------------------------------
-/// Loads the interface fonts when the font directory is present.
+//! Loads the interface fonts when the font directory is present.
 static void loadFonts()
 {
     ImGuiIO& io = ImGui::GetIO();
@@ -77,7 +77,7 @@ static void loadFonts()
 }
 
 // -----------------------------------------------------------------------------
-/// Color from 0xRRGGBB and an opacity.
+//! Color from 0xRRGGBB and an opacity.
 static ImVec4 rgb(unsigned p_hex, float p_alpha = 1.0F)
 {
     return ImVec4(static_cast<float>((p_hex >> 16U) & 0xFFU) / 255.0F,
@@ -87,8 +87,8 @@ static ImVec4 rgb(unsigned p_hex, float p_alpha = 1.0F)
 }
 
 // -----------------------------------------------------------------------------
-/// Dark theme: grey panels, one amber accent for what is chosen, few
-/// borders. The status colors are in Colors.hpp.
+//! Dark theme: grey panels, one amber accent for what is chosen, few
+//! borders. The status colors are in Colors.hpp.
 static void applyStyle()
 {
     ImGui::StyleColorsDark();

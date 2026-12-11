@@ -28,8 +28,8 @@
 #include <stdexcept>
 #include <vector>
 
-/// A robot at the origin, a desk, and two people far from it (headless: no
-/// model, a box stands in for the second one).
+//! A robot at the origin, a desk, and two people far from it (headless: no
+//! model, a box stands in for the second one).
 static char const* const HALL = R"(
 world:
   id: hall
@@ -49,7 +49,7 @@ world:
 )";
 
 // -----------------------------------------------------------------------------
-/// A scenario with this story and these assertions, read as a file would be.
+//! A scenario with this story and these assertions, read as a file would be.
 static robotik::Result<robotik::Scenario>
 scenarioWith(std::string const& p_body)
 {
@@ -62,8 +62,8 @@ scenarioWith(std::string const& p_body)
 }
 
 // -----------------------------------------------------------------------------
-/// The message of a scenario read without error but refused when its
-/// mission is built (with @p_logic, if any); empty when it is built.
+//! The message of a scenario read without error but refused when its
+//! mission is built (with @p_logic, if any); empty when it is built.
 static std::string buildError(std::string const& p_body,
                               robotik::ScenarioLogic* p_logic = nullptr)
 {
@@ -81,7 +81,7 @@ static std::string buildError(std::string const& p_body,
 }
 
 // -----------------------------------------------------------------------------
-/// Steps until the run ends or @p_limit.
+//! Steps until the run ends or @p_limit.
 static void runFor(robotik::Simulation& p_simulation, double p_limit)
 {
     while (!p_simulation.finished() &&
@@ -93,7 +93,7 @@ static void runFor(robotik::Simulation& p_simulation, double p_limit)
 }
 
 // -----------------------------------------------------------------------------
-/// The log of the story, one line each, for a failed expectation.
+//! The log of the story, one line each, for a failed expectation.
 static std::string logOf(robotik::Simulation const& p_simulation)
 {
     std::string text;
@@ -440,8 +440,8 @@ TEST(Story, EventsChainRepeatAndCancel)
 }
 
 // -----------------------------------------------------------------------------
-/// The log of a story played 4 s with these events, in this order, sorted:
-/// the lines of one step come in the order of the file.
+//! The log of a story played 4 s with these events, in this order, sorted:
+//! the lines of one step come in the order of the file.
 static std::vector<std::string>
 sortedLog(std::vector<std::string> const& p_events)
 {
@@ -737,8 +737,8 @@ TEST(Story, AnEventAddedDoesNotChangeTheDrawsOfTheOthers)
     EXPECT_EQ(endOfDrawn(drawn), endOfDrawn(std::string(extra) + drawn));
 }
 
-/// A scenario logic that adds the keyword 'ring': it rings for the time
-/// written under it, then ends. It counts its steps and runs.
+//! A scenario logic that adds the keyword 'ring': it rings for the time
+//! written under it, then ends. It counts its steps and runs.
 class RingLogic final: public robotik::ScenarioLogic
 {
 public:
@@ -844,7 +844,7 @@ TEST(Story, AScenarioLogicAddsAnAction)
         << "lists the added keywords: " << unknown;
 }
 
-/// Answers "hello" when its microphone hears "hi" from the visitor.
+//! Answers "hello" when its microphone hears "hi" from the visitor.
 class AnswerLogic final: public robotik::ScenarioLogic
 {
 public:
@@ -944,7 +944,7 @@ world:
     EXPECT_TRUE(ear->hasHeard("visitor", "thanks"));
 }
 
-/// Asks the name of whoever says "hi", and keeps what the microphone gave.
+//! Asks the name of whoever says "hi", and keeps what the microphone gave.
 class AskLogic final: public robotik::ScenarioLogic
 {
 public:
@@ -1425,7 +1425,7 @@ TEST(Story, ACallThatDoesNotFitIsALoadError)
 }
 
 // -----------------------------------------------------------------------------
-/// A package folder with this story file and this scenario, read from disk.
+//! A package folder with this story file and this scenario, read from disk.
 static robotik::Result<robotik::Scenario>
 withImport(std::string const& p_shared, std::string const& p_story)
 {
@@ -1560,8 +1560,8 @@ TEST(Story, ARaceEndsWithItsFirstBranch)
               std::string::npos);
 }
 
-/// A world where the actors are points and nothing is drawn: a story plays
-/// on it without a mission, as in a bridge to another simulator.
+//! A world where the actors are points and nothing is drawn: a story plays
+//! on it without a mission, as in a bridge to another simulator.
 class PointWorld final: public robotik::StoryWorld
 {
 public:

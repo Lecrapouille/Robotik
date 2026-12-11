@@ -4,19 +4,11 @@ A fly (URDF scaled ×100) flies toward a food source while avoiding obstacles. T
 
 ![Sensors, observation, brain, action, controller, body.](../../doc/case-studies/images/fly-brain-chain.svg)
 
-At startup, the simulator and `RobotIK-Fly` build the 13-neuron circuit
-(`FlyBrain::buildEmbedded`). The synapses (400, −650, 700, …) are written in
-the code. The simulator's "Fly network" panel switches to the FlyWire
-connectome. `RobotIK-Fly` does the same with `--edges` and `--binding`.
+At startup, the simulator and `RobotIK-Fly` build the 13-neuron circuit (`FlyBrain::buildEmbedded`). The synapses (400, −650, 700, …) are written in the code. The simulator's "Fly network" panel switches to the FlyWire connectome. `RobotIK-Fly` does the same with `--edges` and `--binding`.
 
-The neuron is the one from Shiu et al. 2024
-([Drosophila_brain_model](https://github.com/philshiu/Drosophila_brain_model)):
-the same equations as `model.py`, the same constants, Poisson activation, and
-silencing. The graph is FlyWire v783, extracted into `data/flywire/` (in the
-pack of the plugin) by the Makefile of the plugin. Those tables are not versioned.
+The neuron is the one from Shiu et al. 2024 ([Drosophila_brain_model](https://github.com/philshiu/Drosophila_brain_model)): the same equations as `model.py`, the same constants, Poisson activation, and silencing. The graph is FlyWire v783, extracted into `data/flywire/` (in the pack of the plugin) by the Makefile of the plugin. Those tables are not versioned.
 
-`--brain reflex` has no neurons. It is a formula, used to check the
-observation → action loop.
+`--brain reflex` has no neurons. It is a formula, used to check the observation → action loop.
 
 ## 🛤 From sensor to action
 
@@ -113,10 +105,7 @@ Reading output rates is not a third manipulation. It is the measurement, as in t
 
 The connectome is the FlyWire v783 synapse list: for each edge, the presynaptic index, the postsynaptic index, and "Excitatory x Connectivity". A neuron index is its row number in `Completeness_783.csv`, as in `model.py`.
 
-The repository is listed in `dependencies.thirdparties` of `demos/FlyBrain/plugin.yaml`. It is
-optional: without it, the plugin builds with the 13-neuron circuit only. With
-`FLYBRAIN_CONNECTOME=1`, `FlyBrain.mk` fetches it and extracts the tables
-(`prepare_edges.py`, which needs pandas and pyarrow):
+The repository is listed in `dependencies.thirdparties` of `demos/FlyBrain/plugin.yaml`. It is optional: without it, the plugin builds with the 13-neuron circuit only. With `FLYBRAIN_CONNECTOME=1`, `FlyBrain.mk` fetches it and extracts the tables (`prepare_edges.py`, which needs pandas and pyarrow):
 
 ```bash
 make FLYBRAIN_CONNECTOME=1 robotik_fly
@@ -139,58 +128,39 @@ A line `silence 50` removes neuron 50. Several such lines are allowed. A role ab
 
 ## ▶ Running
 
-With no option, the program is headless: one episode, the Shiu brain, the
-scenario seed (123456). The exit code is 0 if the food was reached. The seed
-fixes obstacle jitter, sensor noise, and the Poisson draws. Two runs with the
-same seed play the same episode.
+With no option, the program is headless: one episode, the Shiu brain, the scenario seed (123456). The exit code is 0 if the food was reached. The seed fixes obstacle jitter, sensor noise, and the Poisson draws. Two runs with the same seed play the same episode.
 
 ```bash
 ./build/linux-gcc-debug/bin/RobotIK-Fly --brain reflex
 ```
 
-Same headless episode, but the explicit rule replaces the neural network. Use
-it to check that the sensors → action → body loop reaches the food before
-blaming the model.
+Same headless episode, but the explicit rule replaces the neural network. Use it to check that the sensors → action → body loop reaches the food before blaming the model.
 
 ```bash
 ./build/linux-gcc-debug/bin/RobotIK-Fly --view
 ```
 
-Opens a window. The camera follows the thorax. Obstacles are brown, the food
-is the gold sphere, the white crumbs are the path. Escape closes the window.
-The brain stays Shiu, unless `--brain reflex` is added. Bottom left is the
-left eye; bottom right is the right eye.
+Opens a window. The camera follows the thorax. Obstacles are brown, the food is the gold sphere, the white crumbs are the path. Escape closes the window. The brain stays Shiu, unless `--brain reflex` is added. Bottom left is the left eye; bottom right is the right eye.
 
 ```bash
 ./build/linux-gcc-debug/bin/RobotIK-Fly --headless --envs 8 --episodes 8 --seed 123456
 ```
 
-Eight worlds in parallel, no window, seed fixed. The program stops when eight
-episodes have finished in total (not eight per world): as soon as one world
-finishes, it starts another. Each world has a seed derived from 123456, so
-the set is reproducible. The final line reports how many of those episodes
-reached the food.
+Eight worlds in parallel, no window, seed fixed. The program stops when eight episodes have finished in total (not eight per world): as soon as one world finishes, it starts another. Each world has a seed derived from 123456, so the set is reproducible. The final line reports how many of those episodes reached the food.
 
 ```bash
 ./build/linux-gcc-debug/bin/RobotIK-Fly --record fly_run.json
 ```
 
-Plays one headless episode and writes `fly_run.json`: the seed, the time
-step, then each observation (9 numbers) and the action that followed
-(`forward`, `turn`, `lift`).
+Plays one headless episode and writes `fly_run.json`: the seed, the time step, then each observation (9 numbers) and the action that followed (`forward`, `turn`, `lift`).
 
 ```bash
 ./build/linux-gcc-debug/bin/RobotIK-Fly --replay fly_run.json --view
 ```
 
-Replays that file instead of querying the brain: the recorded actions are
-applied in order, and the window shows the flight. One world. The file's seed
-puts the obstacles back in the same place, so the body repeats the same path.
+Replays that file instead of querying the brain: the recorded actions are applied in order, and the window shows the flight. One world. The file's seed puts the obstacles back in the same place, so the body repeats the same path.
 
-The graphical simulator shows the same scene, with orbit, pause, and
-step-by-step. It starts on the 13-neuron circuit. The "Fly network" panel
-switches to the connectome (`data/flywire/edges.csv` and `binding.txt`) and
-restarts the episode. Both eyes are in the "Robot camera" panel.
+The graphical simulator shows the same scene, with orbit, pause, and step-by-step. It starts on the 13-neuron circuit. The "Fly network" panel switches to the connectome (`data/flywire/edges.csv` and `binding.txt`) and restarts the episode. Both eyes are in the "Robot camera" panel.
 
 ```bash
 ./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/FlyBrain/scenarios/fly_obstacle_avoidance.scenario.yaml
@@ -198,9 +168,7 @@ restarts the episode. Both eyes are in the "Robot camera" panel.
 
 ## 🌈 Colored rays
 
-Three horizontal rays start at the head, not at the center of the thorax.
-Each one is 4 m long. The value sent to the brain is 1 if an obstacle touches
-the eye, 0 if the ray reaches its end without a hit.
+Three horizontal rays start at the head, not at the center of the thorax. Each one is 4 m long. The value sent to the brain is 1 if an obstacle touches the eye, 0 if the ray reaches its end without a hit.
 
 | Color  | Eye    | Direction                                      |
 |--------|--------|------------------------------------------------|
@@ -208,16 +176,8 @@ the eye, 0 if the ray reaches its end without a hit.
 | Red    | front  | straight ahead, between the two eyes           |
 | Blue   | right  | 0.55 rad right of the heading                  |
 
-The sphere is the start, sitting on the eye. The cone tip is the end: the
-contact point on the obstacle, or the end of the 4 m if nothing is hit.
-The closer the eye sees something, the thicker the cone and the larger the
-end sphere.
+The sphere is the start, sitting on the eye. The cone tip is the end: the contact point on the obstacle, or the end of the 4 m if nothing is hit. The closer the eye sees something, the thicker the cone and the larger the end sphere.
 
 ## 👁 Eye cameras
 
-`eye_L` and `eye_R` in the URDF have local +x as their optical axis (already
-yawed outward by the joint). A camera is parented to each of those links,
-4 cm in front of the eye, with a 70° vertical field of view. It follows the
-head when the neck turns. In `--view`, the images are the two insets at the
-bottom of the window. In the simulator, the "Robot camera" panel stacks them:
-left eye, then right eye.
+`eye_L` and `eye_R` in the URDF have local +x as their optical axis (already yawed outward by the joint). A camera is parented to each of those links, 4 cm in front of the eye, with a 70° vertical field of view. It follows the head when the neck turns. In `--view`, the images are the two insets at the bottom of the window. In the simulator, the "Robot camera" panel stacks them: left eye, then right eye.

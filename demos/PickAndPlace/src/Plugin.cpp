@@ -18,7 +18,7 @@
 #include <sstream>
 #include <string>
 
-/// Loads the pick-and-place scenario logic chosen by the scenario.
+//! Loads the pick-and-place scenario logic chosen by the scenario.
 class PickPlacePlugin final: public robotik::ScenarioPlugin
 {
 public:
@@ -39,6 +39,10 @@ public:
                   robotik::logic<PickPlaceLogic>(true, true) },
                 { "pick_and_place_pddl_faults",
                   robotik::logic<PickPlaceLogic>(true, true) },
+                // The observers of the planning domain feed the
+                // receptivities of the GRAFCET (holding(red_cube)).
+                { "pick_and_place_grafcet",
+                  robotik::logic<PickPlaceLogic>(true, true) },
                 { "pick_and_place_pabt",
                   robotik::logic<PickPlaceLogic>(true, true) },
                 { "pick_and_place_rl", robotik::logic<RlLogic>() } })
@@ -58,8 +62,8 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    /// The RL scenario owns the clock (plugin.yaml): one policy action per
-    /// update. The behavior tree scenarios are stepped by the simulation.
+    //! The RL scenario owns the clock (plugin.yaml): one policy action per
+    //! update. The behavior tree scenarios are stepped by the simulation.
     void update(robotik::Host& p_host, robotik::Seconds p_dt) override
     {
         RlLogic* rl = logic<RlLogic>();
@@ -73,7 +77,7 @@ public:
 private:
 
     // -----------------------------------------------------------------------------
-    /// The policy, its switches and the score of the episode.
+    //! The policy, its switches and the score of the episode.
     void draw(robotik::Canvas const& p_canvas)
     {
         RlLogic* rl = logic<RlLogic>();
@@ -145,7 +149,7 @@ private:
         }
     }
 
-    /// Kept to start a new episode from the panel.
+    //! Kept to start a new episode from the panel.
     robotik::Host m_host;
 };
 

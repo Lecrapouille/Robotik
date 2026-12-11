@@ -10,6 +10,7 @@
 //
 // The brain never calls this. The chase camera follows the thorax. Each eye
 // link carries a camera, drawn in a corner of the window.
+
 #pragma once
 
 #include "FlyEnvironment.hpp"
@@ -17,20 +18,20 @@
 #include <memory>
 
 // ****************************************************************************
-/// Shows the fly model, arena, eye sensor beams and eye camera images in one
-/// window.
+//! Shows the fly model, arena, eye sensor beams and eye camera images in one
+//! window.
 // ****************************************************************************
 class FlyView
 {
 public:
 
     // ------------------------------------------------------------------------
-    /// Keeps the scenario. The window opens in @ref open.
+    //! Keeps the scenario. The window opens in @ref open.
     // ------------------------------------------------------------------------
     explicit FlyView(FlyScenario const& p_scenario);
 
     // ------------------------------------------------------------------------
-    /// Closes the window if @ref open succeeded.
+    //! Closes the window if @ref open succeeded.
     // ------------------------------------------------------------------------
     ~FlyView();
 
@@ -38,24 +39,24 @@ public:
     FlyView& operator=(FlyView const&) = delete;
 
     // ------------------------------------------------------------------------
-    /// Create the graphics window, fly model and eye cameras.
-    /// @return false when the window could not be opened.
+    //! Create the graphics window, fly model and eye cameras.
+    //! @return false when the window could not be opened.
     // ------------------------------------------------------------------------
     bool open();
 
     // ------------------------------------------------------------------------
-    /// Update the fly model, sensor beams and cameras, then draw one image.
-    /// @return false when the user has closed the window or pressed Escape.
+    //! Update the fly model, sensor beams and cameras, then draw one image.
+    //! @return false when the user has closed the window or pressed Escape.
     // ------------------------------------------------------------------------
     bool frame(FlyEnvironment const& p_environment);
 
 private:
 
-    /// GPU objects. Defined in the cpp so this header stays free of GLFW.
+    //! GPU objects. Defined in the cpp so this header stays free of GLFW.
     struct Gpu;
 
-    /// Scenario the meshes were built from.
+    //! Scenario the meshes were built from.
     FlyScenario m_scenario;
-    /// Empty until @ref open.
+    //! Empty until @ref open.
     std::unique_ptr<Gpu> m_gpu;
 };

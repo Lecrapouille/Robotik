@@ -16,10 +16,10 @@ namespace robotik
 {
 
 // ****************************************************************************
-/// Request a separate run ticket for this tree node, then follow only that run.
-/// Other callers of the same skill have their own tickets. At the end, save
-/// "<skill>.state" and "<skill>.reason" in the tree shared memory. The tree can
-/// then distinguish failure, cancellation and lost devices.
+//! Request a separate run ticket for this tree node, then follow only that run.
+//! Other callers of the same skill have their own tickets. At the end, save
+//! "<skill>.state" and "<skill>.reason" in the tree shared memory. The tree can
+//! then distinguish failure, cancellation and lost devices.
 // ****************************************************************************
 class SkillLeaf final: public bt::CallbackLeaf
 {
@@ -44,7 +44,7 @@ public:
 private:
 
     // -----------------------------------------------------------------------------
-    /// Asks for the run, then answers its state.
+    //! Asks for the run, then answers its state.
     bt::Status onTick()
     {
         if (m_run == NO_RUN)
@@ -72,7 +72,7 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// The tree moves on: cancels this node's run only.
+    //! The tree moves on: cancels this node's run only.
     void onHalt()
     {
         if (m_run != NO_RUN)
@@ -83,9 +83,9 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    /// Save the run state, stop reason and skill failure code in the tree
-    /// shared memory. The code is empty unless the skill itself reported
-    /// failure.
+    //! Save the run state, stop reason and skill failure code in the tree
+    //! shared memory. The code is empty unless the skill itself reported
+    //! failure.
     void tell(SkillState p_state,
               SkillReason p_reason,
               SkillFailure const& p_failure) const
@@ -103,13 +103,13 @@ private:
 
     SkillScheduler& m_scheduler;
     SkillId m_id;
-    /// Ticket of the run this node asked for, or NO_RUN.
+    //! Ticket of the run this node asked for, or NO_RUN.
     RunId m_run{};
 };
 
 // -----------------------------------------------------------------------------
-/// The text with each @c ${key} replaced by @p p_value of the key; nothing
-/// when a key has no value.
+//! The text with each @c ${key} replaced by @p p_value of the key; nothing
+//! when a key has no value.
 template <typename Lookup>
 static std::optional<std::string> substitute(std::string const& p_text,
                                              Lookup const& p_value)
@@ -143,15 +143,15 @@ static std::optional<std::string> substitute(std::string const& p_text,
 }
 
 // ****************************************************************************
-/// A condition node reads its question from text. Read and prepare the text
-/// again only when a value in the tree shared memory changes. Check the
-/// prepared condition at each update.
+//! A condition node reads its question from text. Read and prepare the text
+//! again only when a value in the tree shared memory changes. Check the
+//! prepared condition at each update.
 // ****************************************************************************
 class TextCondition final: public bt::CallbackLeaf
 {
 public:
 
-    /// What every node of the same text shares.
+    //! What every node of the same text shares.
     struct Shared
     {
         std::string text;
@@ -207,7 +207,7 @@ private:
     }
 
     std::shared_ptr<Shared const> m_shared;
-    /// The text compiled for each value of its keys.
+    //! The text compiled for each value of its keys.
     std::map<std::string, Condition, std::less<>> m_compiled;
 };
 

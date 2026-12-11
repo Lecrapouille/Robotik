@@ -15,14 +15,14 @@
 namespace robotik
 {
 
-/// Each role, its main extension, then the spelling also accepted (.yml).
+//! Each role, its main extension, then the spelling also accepted (.yml).
 struct Spelling
 {
     FileRole role;
     std::string_view extension;
 };
 
-static constexpr std::array<Spelling, 21> SPELLINGS{ {
+static constexpr std::array<Spelling, 22> SPELLINGS{ {
     { FileRole::World, ".world.yaml" },
     { FileRole::Scenario, ".scenario.yaml" },
     { FileRole::Rl, ".rl.yaml" },
@@ -34,6 +34,7 @@ static constexpr std::array<Spelling, 21> SPELLINGS{ {
     { FileRole::Robot, ".robot.yaml" },
     { FileRole::Factory, ".factory.yaml" },
     { FileRole::Regressions, ".regressions.yaml" },
+    { FileRole::Grafcet, ".grafcet.json" },
     { FileRole::World, ".world.yml" },
     { FileRole::Scenario, ".scenario.yml" },
     { FileRole::Rl, ".rl.yml" },
@@ -47,7 +48,7 @@ static constexpr std::array<Spelling, 21> SPELLINGS{ {
 } };
 
 // -----------------------------------------------------------------------------
-/// True when the file name ends with .yaml or .yml.
+//! True when the file name ends with .yaml or .yml.
 static bool yaml(std::string_view p_name)
 {
     return p_name.ends_with(".yaml") || p_name.ends_with(".yml");
@@ -122,6 +123,7 @@ bool runnableRole(std::filesystem::path const& p_file)
         case FileRole::Robot:
         case FileRole::Factory: // robotik-run only: several cells at once.
         case FileRole::Regressions: // read by an experiment.
+        case FileRole::Grafcet:     // read by a scenario.
             break;
     }
     return false;

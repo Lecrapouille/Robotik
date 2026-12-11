@@ -13,13 +13,14 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Write world / scenario / experiment YAML, assertions | `robotik-scenario` | doc/reference/scenario-file.md, world-file.md, ROADMAP-SCENARIOS.md (families of runs) |
 | Make people (actors) move and talk in a scenario | `robotik-scenario` | doc/reference/story-file.md, ROADMAP-HRI.md |
 | Write a skill, a behavior tree, handle faults | `robotik-skill` | doc/concepts/04-skills-and-behavior-trees.md |
+| Arm motion: trajectories, IK, collisions, path planning | — | ROADMAP-MOTION.md |
 | Plan from a PDDL goal (domain, observers, bindings) | `robotik-skill` | doc/concepts/05-pddl-planner.md |
 | Change the simulator interface (panels, layouts, scenario editor) | `robotik-simulator` | doc/tutorials/01-getting-started.md |
 | Edit the documentation | `robotik-docs` | doc/README.md |
 | Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-three-programs.md |
 | Find a class or method | — | doc/reference/api/README.md |
 | A word you do not know | — | doc/reference/glossary.md |
-| Change the core | — | doc/concepts/architecture/README.md |
+| Change the core | — | doc/architecture/README.md |
 
 ## Layout
 
@@ -53,6 +54,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
   Robot/    one robot: Robot, RobotRuntime, StandaloneRobot (StandaloneRobot::open; Setup::backend for
             another backend than MuJoCo), JointSet (SoA), LinkRef,
             Devices, Resources, Actuators, TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
+            Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer;
+            only src/RobotIK/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio), SceneView, Assets/ (packs, resolver),
             Components/ (ECS data on entities)
   Cell/     several robots and objects: CellDesc (data: entities, physics
@@ -111,6 +114,8 @@ make check-valgrind          # = make memcheck: tests under valgrind (values rea
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/<Name>/scenarios/<s>.scenario.yaml [--seed N] [--trace] [--report r.json] [--real-time [factor]]
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/FactoryLine/factories/line.factory.yaml   # a factory: no --seed, no --report
 ./build/linux-gcc-debug/bin/robotik-sim --headless <same arguments as robotik-run>   # same run, same exit code
+./build/linux-gcc-debug/bin/robotik-run <s>.scenario.yaml --check            # GRAFCET: can it block? (no run; exit 2 if it can)
+./build/linux-gcc-debug/bin/robotik-run <s>.scenario.yaml --flowshop g.json  # cycle time, critical circuit, event graph
 ```
 
 Headless exit code: 0 pass, 2 a run failed, 1 load error. `make` copies
@@ -151,8 +156,8 @@ sources. At run time the hosts find the built packages with
   never by a skill.
 - File names carry their role: `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
   `x.rl.yaml`, `x.bt.yaml`, `x.domain.pddl`, `x.trajectory.yaml`,
-  `x.story.yaml`, `x.experiment.yaml`, `x.factory.yaml`, `x.regressions.yaml`
-  (doc/concepts/02-worlds-scenarios-experiments.md).
+  `x.story.yaml`, `x.experiment.yaml`, `x.factory.yaml`, `x.regressions.yaml`,
+  `x.grafcet.json` (doc/concepts/02-worlds-scenarios-experiments.md).
   id = name without `.yaml` and `.scenario`, other dots → `_`
   (`pick.rl.yaml` → `pick_rl`).
 - Paths in world/scenario/experiment YAML start at the package root (folder
@@ -268,7 +273,7 @@ sources. At run time the hosts find the built packages with
   `Simulation::ended`), not polling.
 - Hot loops use handles found once (`JointId`, `LinkRef`, `ResourceId`),
   never a name. Measure before changing a storage
-  (doc/concepts/architecture/02-robot.md, "Fast data").
+  (doc/architecture/13-fast-data.md, "Fast data").
 - Only `Autonomy/Skills/SkillNodes.hpp` includes BlackThorn; other public
   headers name tree types with `TreeTypes.hpp` and answer `robotik::Status`
   (checked by the compiler in `tests/Common/TestHiddenBlackThorn.cpp`).
@@ -308,11 +313,14 @@ instead of marking it ✅.
 - Order of the public part of a class: types, constants and constructors
   first, then the methods from the most used to the least used (the main
   actions, then the rare ones), then the getters and setters last.
-- Doxygen `///` comments (`///<` on the same line); class banners `// ****...`, method banners `// ----...`. File-local functions are `static`, with a `///` comment.
+- Doxygen `//!` comments (`//!<` on the same line); class banners `// ****...`, method banners `// ----...`. File-local functions are `static`, with a `//!` comment.
 - A public class answers why / when / how / guarantees / limits / why this
   choice, with an `@code` example from a test or a demo; docs follow the
   writing rules of the `robotik-docs` skill (Diátaxis kinds, ASD-STE100
   rules, no signs of machine writing).
+- Frame each `//! @file` comment block with `// ` followed by 76 asterisks,
+  immediately before and after the block. Leave one blank line between
+  the closing banner and `#pragma once`.
 - A header starts with `@file`: what it is for, in everyday words, then
   `@par Contract` (promises, expects, errors). Define a technical word or
   link doc/reference/glossary.md.

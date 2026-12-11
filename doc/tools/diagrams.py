@@ -24,6 +24,7 @@ from svgkit import Svg  # noqa: E402
 R = str(pathlib.Path(__file__).resolve().parents[2])
 G = f"{R}/doc/guides/images"
 C = f"{R}/doc/concepts/images"
+A = f"{R}/doc/architecture/images"
 F = f"{R}/doc/reference/images"
 T = f"{R}/doc/tutorials/images"
 K = f"{R}/doc/case-studies/images"
@@ -233,7 +234,7 @@ for t, l, k in libs:
     s.box(x, 340, 194, 64, t, [l], k, center=True)
     x += 214
 s.legend(["lib", "future"])
-s.save(f"{C}/robotik-backends.svg")
+s.save(f"{A}/robotik-backends.svg")
 
 # Concept 06: the layers (a diamond: Cell and Autonomy side by side)
 s = Svg(900, 700, "The layers of RobotIK",
@@ -267,7 +268,7 @@ for i, (title, sub, line) in enumerate(lower):
     if i < len(lower) - 1:
         s.arrow([(450, y + 70), (450, y + 86)])
     y += 86
-s.save(f"{C}/layers.svg")
+s.save(f"{A}/layers.svg")
 
 # Concept 06: backends of a session
 s = Svg(900, 340, "The backend of a robot session",
@@ -280,7 +281,7 @@ s.arrow([(450, 195), (450, 215), (230, 215), (230, 235)])
 s.arrow([(450, 215), (670, 215), (670, 235)])
 s.box(110, 240, 240, 70, "MujocoBackend", ["qpos / qvel"], "box", center=True)
 s.box(550, 240, 240, 70, "HardwareBackend", ["servo / bus · planned"], "future", center=True)
-s.save(f"{C}/robot-backends.svg")
+s.save(f"{A}/robot-backends.svg")
 
 # Concept 06: perception pipeline
 s = Svg(900, 330, "The perception pipeline",
@@ -322,7 +323,7 @@ s.box(32, 80, 220, 60, "RobotIK", [], "box", center=True)
 s.box(340, 80, 220, 60, "SceneView", ["null when headless"], "box", center=True)
 s.box(648, 80, 220, 60, "Compages", ["3D rendering"], "lib", center=True)
 s.arrow([(252, 110), (335, 110)]); s.arrow([(560, 110), (643, 110)])
-s.save(f"{C}/rendering.svg")
+s.save(f"{A}/rendering.svg")
 
 # Concept 06: hosts and plugins
 s = Svg(900, 355, "Hosts and plugins",
@@ -341,7 +342,7 @@ s.text(465, 256, "bindLogic", "small")
 s.box(270, 275, 360, 56, "Simulation + ScenarioLogic", [], "box", center=True)
 s.text(650, 308, "librobotik-core", "note")
 s.legend(["yours"])
-s.save(f"{C}/hosts-and-plugins.svg")
+s.save(f"{A}/hosts-and-plugins.svg")
 
 
 # ---- group 3 ----
@@ -418,7 +419,7 @@ s.box(32, 500, 836, 50, None, [], "box"); s.text(52, 531, "end of run?"); s.text
 s.box(32, 566, 836, 50, None, [], "box"); s.text(52, 597, "AssertionEngine::update"); s.text(300, 597, "verdicts, on the ground truth", "small")
 s.arrow([(450, 484), (450, 497)]); s.arrow([(450, 550), (450, 563)])
 s.legend(["yours"])
-s.save(f"{C}/simulation-step.svg")
+s.save(f"{A}/simulation-step.svg")
 
 # Reference: one seed, many streams
 s = Svg(900, 300, "One seed feeds every random draw",
@@ -577,3 +578,330 @@ s.path(f"M{bx0 + bw + 6} {fy - 0.04 * kz - 4}H{bx0 + bw / 2 + 24}", "dashed")
 s.text(bx0 - 10, fy + 22, "5 mm floor", "note")
 s.text(32, 410, "A position is the centre of the object. All distances are in metres.", "note")
 s.save(f"{R}/doc/tutorials/images/cube-box-scene.svg")
+
+
+# ---- group 5: joint and linear moves, motor sizing ----
+
+# Concept 08: the joint loop of the track mode
+s = Svg(900, 470, "The joint loop of the track mode",
+        "The table of the planned move gives the reference position, speed and acceleration of the joint. The proportional and derivative terms push on the errors. The mass matrix times the planned accelerations and the gravity and Coriolis effort are added before any error. The sum is clamped to the effort limit and sent to the motor. The backend measures the position and the speed, the mass matrix and the gravity effort.",
+        "One joint in track mode, at each physics step")
+s.box(32, 70, 230, 76, "planned move", ["q_ref, v_ref, a_ref"], "box", center=True)
+s.box(330, 62, 250, 44, None, [], "box"); s.text(345, 90, "kp × (q_ref − q)")
+s.box(330, 116, 250, 44, None, [], "box"); s.text(345, 144, "kd × (v_ref − v)")
+s.box(330, 170, 250, 44, None, [], "box"); s.text(345, 198, "M(q) × a_ref")
+s.box(330, 224, 250, 44, None, [], "box"); s.text(345, 252, "b(q, v)")
+s.text(652, 198, "feedforward", "note"); s.text(652, 252, "gravity, Coriolis", "note")
+s.arrow([(262, 92), (325, 84)]); s.arrow([(262, 108), (325, 138)]); s.arrow([(262, 124), (325, 192)])
+s.circle(640, 300, 18); s.text(631, 306, "+")
+for y in (84, 138, 192, 246):
+    s.path(f"M580 {y}H640", "line")
+s.arrow([(640, 84), (640, 277)])
+s.box(700, 274, 168, 52, "clamp", ["effort limit"], "box", center=True)
+s.arrow([(658, 300), (695, 300)])
+s.box(700, 370, 168, 64, "motor", ["MuJoCo or a drive"], "lib", center=True)
+s.arrow([(784, 326), (784, 365)])
+s.box(330, 370, 250, 64, "backend measures", ["q, v, M(q), b(q, v)"], "box", center=True)
+s.arrow([(700, 402), (585, 402)])
+s.arrow([(330, 402), (300, 402), (300, 140), (325, 140)], "darrow")
+s.text(40, 300, "The PD part corrects", "note"); s.text(40, 322, "what the model misses.", "note")
+s.text(40, 370, "MujocoOptions::", "note"); s.text(40, 392, "gravity_compensation", "note"); s.text(40, 414, "= false sets b to zero.", "note")
+s.save(f"{C}/joint-loop-track.svg")
+
+
+def double_s(distance, v, a, j, dt=0.001):
+    """Samples a rest-to-rest double S profile that reaches v and a."""
+    tj = a / j
+    ta = v / a + tj
+    tv = distance / v - ta
+    phases = [(tj, j), (ta - 2 * tj, 0.0), (tj, -j), (tv, 0.0), (tj, -j), (ta - 2 * tj, 0.0), (tj, j)]
+    t = p = vel = acc = 0.0
+    out = [(0.0, 0.0, 0.0, 0.0, phases[0][1])]
+    for length, jerk in phases:
+        steps = int(round(length / dt))
+        for _ in range(steps):
+            acc += jerk * dt; vel += acc * dt; p += vel * dt; t += dt
+            out.append((t, p, vel, acc, jerk))
+    return out
+
+
+# Concept 08: a double S profile (joint2 of arm6, estimated limits)
+samples = double_s(1.5, 1.8, 4.5, 11.25)
+s = Svg(900, 620, "A double S time law",
+        "A move of 1.5 rad of joint2 of the arm6 robot, with a speed limit of 1.8 rad/s, an acceleration limit of 4.5 rad/s² and a jerk limit of 11.25 rad/s³. The jerk is a series of steps. The acceleration is a series of ramps: the move is too short for a flat part. The speed is an S that reaches its limit and holds it for a short time. The position goes from 0 to 1.5 rad in 1.63 s.",
+        "Position, speed, acceleration and jerk of one move")
+total = samples[-1][0]
+x0, x1 = 170, 860
+rows = [("position", "rad", 1, 1.5, 0.0), ("speed", "rad/s", 2, 1.8, 0.0),
+        ("acceleration", "rad/s²", 3, 4.5, -4.5), ("jerk", "rad/s³", 4, 11.25, -11.25)]
+for i, (name, unit, col, top, bottom) in enumerate(rows):
+    y0, h = 70 + i * 135, 105
+    s.text(32, y0 + 48, name); s.text(32, y0 + 70, unit, "small")
+    zero = y0 + h * top / (top - bottom)
+    s.path(f"M{x0} {zero:.1f}H{x1}", "dashed")
+    s.path(f"M{x0} {y0}V{y0 + h}", "line")
+    s.text(x0 - 8, y0 + 12, f"{top:g}", "small", "end")
+    if bottom < 0:
+        s.text(x0 - 8, y0 + h, f"{bottom:g}", "small", "end")
+    pts = []
+    for k in range(0, len(samples), 8):
+        t, *values = samples[k]
+        value = values[col - 1]
+        pts.append(f"{x0 + (x1 - x0) * t / total:.1f} {y0 + h * (top - value) / (top - bottom):.1f}")
+    s.path("M" + " L".join(pts), "line")
+s.text(x0, 610, "0 s", "small"); s.text(x1, 610, f"{total:.2f} s", "small", "end")
+s.text(400, 610, "speed limit reached, then held", "note")
+s.save(f"{C}/double-s-profile.svg")
+
+# Guide: torque of joint2 over one cycle, against the motor ratings
+phases = [("accelerate", 0.4, 50.2), ("cruise", 0.6, 38.6), ("brake", 0.4, 26.9), ("hold", 2.6, 38.6)]
+s = Svg(900, 430, "The torque of a joint over one cycle",
+        "An illustration, not a real move: joint2 of the arm6 robot, arm kept horizontal, with a payload of 1 kg. The torque is 50.2 N·m while it accelerates for 0.4 s, 38.6 N·m while it cruises for 0.6 s, 26.9 N·m while it brakes for 0.4 s and 38.6 N·m while it holds for 2.6 s. The root mean square over the cycle is 38.9 N·m. The motor must give the peak torque for a short time and the root mean square torque all the time.",
+        "Peak torque and RMS torque of a cycle")
+x0, y0, h, kx, top = 110, 80, 280, 750 / 4.0, 60.0
+s.path(f"M{x0} {y0}V{y0 + h}H{x0 + 760}", "line")
+for value in (0, 15, 30, 45, 60):
+    y = y0 + h * (1 - value / top)
+    s.text(x0 - 10, y + 5, str(value), "small", "end")
+s.text(32, 60, "N·m at the joint", "note")
+t = 0.0
+for name, length, torque in phases:
+    y = y0 + h * (1 - torque / top)
+    s.parts.append(f'<rect x="{x0 + kx * t:.1f}" y="{y:.1f}" width="{kx * length:.1f}" height="{y0 + h - y:.1f}" class="box"/>')
+    s.text(x0 + kx * (t + length / 2), y - 8, f"{torque:g}", "small", "middle")
+    s.text(x0 + kx * (t + length / 2), y0 + h + 22, name, "small", "middle")
+    t += length
+rms = y0 + h * (1 - 38.9 / top)
+s.path(f"M{x0} {rms:.1f}H{x0 + 760}", "dashed")
+s.text(x0 + 560, rms - 8, "RMS = 38.9 N·m", "small")
+s.text(x0, y0 + h + 50, "0 s", "small"); s.text(x0 + 750, y0 + h + 50, "4 s", "small", "end")
+s.save(f"{G}/joint-torque-cycle.svg")
+
+# Concept 08: two straight lines blended by an arc (same geometry as
+# planLinearMove: an arc tangent to the motion, then a line to the goal)
+import math  # noqa: E402
+
+s = Svg(900, 560, "Two straight lines blended by an arc",
+        "The tool goes along the first line toward the corner A. It enters the zone of A, a circle of 30 mm, at the point P, still moving. The second line starts there: an arc of a circle tangent to the motion of the tool turns it, then a straight line goes to the goal B. The tool does not stop and does not pass through A.",
+        "Line, arc, line: the tool does not stop at the corner")
+k, ox, oy = 3.0, 70, 440          # px per mm, origin of the drawing
+def px(x, y):
+    return ox + k * x, oy - k * y
+start, corner, goal, zone = (0.0, 0.0), (100.0, 0.0), (100.0, 100.0), 30.0
+p0, radius = (corner[0] - zone, 0.0), 20.0
+cx, cy = p0[0], p0[1] + radius                     # centre: to the left of +x
+g1, g2 = -(goal[1] - cy), goal[0] - cx            # goal in (e1 = -n, e2 = d)
+far, phi = math.hypot(g1, g2), math.atan2(g2, g1)
+angle = min(a % (2 * math.pi) for a in (phi - math.acos(radius / far), phi + math.acos(radius / far))
+            if (g1 - radius * math.cos(a)) * -math.sin(a) + (g2 - radius * math.sin(a)) * math.cos(a) > 0)
+arc = [(cx + radius * math.sin(t), cy - radius * math.cos(t)) for t in [angle * i / 40 for i in range(41)]]
+end = arc[-1]
+x, y = px(*corner)
+s.parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{k * zone:.1f}" class="future"/>')
+s.path("M{:.1f} {:.1f}L{:.1f} {:.1f}".format(*px(*start), *px(*corner)), "dashed")
+s.path("M{:.1f} {:.1f}L{:.1f} {:.1f}".format(*px(*corner), *px(*goal)), "dashed")
+s.path("M{:.1f} {:.1f}L{:.1f} {:.1f}".format(*px(*start), *px(*p0)), "line")
+s.path("M" + " L".join("{:.1f} {:.1f}".format(*px(*q)) for q in arc), "line")
+s.arrow([px(*end), px(*goal)])
+for name, q, dx, dy in (("A (corner)", corner, 12, 22), ("B (goal)", goal, 12, 0), ("P", p0, -8, 26), ("start", start, -10, 26)):
+    x, y = px(*q)
+    s.circle(x, y, 5)
+    s.text(x + dx, y + dy, name, "small")
+s.text(px(*corner)[0] + 70, px(*corner)[1] + 80, "zone of A (30 mm)", "note")
+s.text(px(*end)[0] - 130, px(*end)[1] - 4, "end of the arc", "note")
+s.text(ox, 80, "first line, then the arc tangent to it, then a line to B", "note")
+s.text(ox, 104, "dashed: the two lines with an exact stop at A", "note")
+s.save(f"{C}/line-blend-arc.svg")
+
+# Guide: gravity torque of a horizontal arm
+s = Svg(900, 400, "The torque of gravity on a joint",
+        "An arm stretched horizontally from the axis of joint2. Each body has its weight at its centre of mass: the upper arm at the distance d1, the forearm at d2, the payload at L. The torque on the joint is the sum of each weight times its horizontal distance to the axis.",
+        "Gravity torque: weight times horizontal distance")
+ax, ay = 120, 170
+s.path(f"M{ax} {ay}H{ax + 640}", "line")
+s.parts.append(f'<rect x="{ax}" y="{ay - 14}" width="330" height="28" class="lib"/>')
+s.parts.append(f'<rect x="{ax + 330}" y="{ay - 11}" width="300" height="22" class="lib"/>')
+s.circle(ax, ay, 18)
+s.text(ax, ay - 30, "joint2 axis", "small", "middle")
+for x, name in ((ax + 160, "m1 g"), (ax + 480, "m2 g"), (ax + 650, "mp g")):
+    s.circle(x, ay, 6, fill="#20334b")
+    s.arrow([(x, ay + 10), (x, ay + 80)])
+    s.text(x + 8, ay + 70, name, "small")
+s.parts.append(f'<rect x="{ax + 630}" y="{ay - 25}" width="40" height="50" class="yours"/>')
+s.text(ax + 650, ay - 35, "payload", "small", "middle")
+for x, y, name in ((ax + 160, 290, "d1"), (ax + 480, 320, "d2"), (ax + 650, 350, "L")):
+    s.path(f"M{ax} {y}H{x}", "dashed")
+    s.path(f"M{x} {y - 8}V{y + 8}", "line")
+    s.text(ax + (x - ax) / 2, y - 6, name, "small", "middle")
+s.path(f"M{ax} 255V360", "line")
+s.save(f"{G}/arm-gravity-torque.svg")
+
+# Guide: motor, gearbox, joint
+s = Svg(900, 290, "A motor drives a joint through a gearbox",
+        "The motor turns N times faster than the joint. The joint receives the motor torque times N and the efficiency. Seen from the joint, the rotor of the motor is N squared times heavier.",
+        "What a gearbox of ratio N changes")
+s.box(40, 90, 220, 100, "motor", ["speed N·ω", "torque τ / (N·η)", "rotor J_rotor"], "box")
+s.box(340, 90, 220, 100, "gearbox", ["ratio N", "efficiency η"], "lib", center=True)
+s.box(640, 90, 220, 100, "joint and arm", ["speed ω", "torque τ", "inertia J"], "yours")
+s.arrow([(260, 140), (340, 140)])
+s.arrow([(560, 140), (640, 140)])
+s.text(450, 235, "rotor seen from the joint: N² · J_rotor", "note", "middle")
+s.save(f"{G}/motor-gearbox-joint.svg")
+
+# Guide: torque-speed zones of a motor
+s = Svg(900, 450, "The torque and speed zones of a servo motor",
+        "Motor B of the example. Below its continuous torque of 1.27 N·m, the motor can work all the time. Up to its peak torque of 3.82 N·m, it can work for a short time only. The RMS torque of the cycle, 0.56 N·m, sits in the continuous zone; the peak of the cycle, 0.73 N·m at 180 rad/s, too.",
+        "Continuous zone and peak zone of motor B")
+x0, y0, h, w, tmax, vmax = 110, 95, 280, 700, 4.0, 350.0
+X = lambda v: x0 + w * v / vmax
+Y = lambda t: y0 + h * (1 - t / tmax)
+s.parts.append(f'<rect x="{x0}" y="{Y(3.82):.1f}" width="{X(314) - x0:.1f}" height="{Y(1.27) - Y(3.82):.1f}" class="future"/>')
+s.parts.append(f'<rect x="{x0}" y="{Y(1.27):.1f}" width="{X(314) - x0:.1f}" height="{y0 + h - Y(1.27):.1f}" class="ok"/>')
+s.path(f"M{x0} {y0}V{y0 + h}H{x0 + w}", "line")
+for t in (0, 1, 2, 3, 4):
+    s.text(x0 - 10, Y(t) + 5, str(t), "small", "end")
+for v in (0, 100, 200, 314):
+    s.text(X(v), y0 + h + 22, str(v), "small", "middle")
+s.text(32, 75, "torque of the motor, N·m", "note")
+s.text(x0 + w, y0 + h + 50, "speed of the motor, rad/s", "note", "end")
+s.text(X(157), Y(2.6), "peak zone: a short time only", "small", "middle")
+s.text(X(260), Y(0.2), "continuous zone", "small", "middle")
+s.circle(X(180), Y(0.73), 6, fill="#b5345a")
+s.text(X(180) + 12, Y(0.73) - 6, "peak of the cycle 0.73", "small")
+s.path(f"M{x0} {Y(0.56):.1f}H{X(314):.1f}", "dashed")
+s.text(X(20), Y(0.56) - 6, "RMS 0.56", "small")
+s.save(f"{G}/motor-torque-speed.svg")
+
+# Guide step 2: parallel axis theorem
+s = Svg(900, 250, "The inertia a joint sees",
+        "A body at the perpendicular distance r from the axis of the joint. The joint sees the inertia of the body about a parallel axis through its centre of mass, J_i, plus its mass times r squared.",
+        None)
+ax, ay, bx = 180, 130, 600
+s.circle(ax, ay, 18)
+s.text(ax, ay - 36, "axis of the joint", "small", "middle")
+s.parts.append(f'<ellipse cx="{bx}" cy="{ay}" rx="110" ry="60" class="lib"/>')
+s.circle(bx, ay, 6, fill="#20334b")
+s.text(bx, ay - 74, "body i, mass m_i", "small", "middle")
+s.path(f"M{bx} {ay - 40}V{ay + 40}", "dashed")
+s.text(bx, ay + 82, "J_i: about the parallel axis through the centre of mass", "small", "middle")
+s.path(f"M{ax + 18} {ay}H{bx - 6}", "dashed")
+s.text((ax + bx) / 2, ay - 8, "r (perpendicular distance)", "small", "middle")
+s.save(f"{G}/parallel-axis-inertia.svg")
+
+# Guide step 3: speed and acceleration of the example move
+v, a, j, D = 1.8, 4.5, 11.25, 1.5
+tr = a / j; tv = v / a + a / j; tc = D / v - tv; Tm = 2 * tv + tc
+def acc(t):
+    if t < tr: return j * t
+    if t < tv: return a - j * (t - tr)
+    if t < tv + tc: return 0.0
+    return -acc(t - tv - tc)
+ts = [i * Tm / 400 for i in range(401)]
+sp, vel = [], 0.0
+for k, t in enumerate(ts):
+    if k: vel += acc(t) * (Tm / 400)
+    sp.append(vel)
+s = Svg(900, 470, "Speed and acceleration of the move of joint2",
+        "A move of 1.5 rad under the limits 1.8 rad/s, 4.5 rad/s² and 11.25 rad/s³. The acceleration rises to 4.5 in 0.4 s then falls to zero in 0.4 s: the joint reaches 1.8 rad/s at 0.8 s. It cruises for 0.03 s, then brakes the same way. The move lasts 1.63 s.",
+        "The example move: 0.8 s to reach the speed, 1.63 s in all")
+x0, w = 110, 720
+X = lambda t: x0 + w * t / 1.7
+def curve(vals, y0, h, top, cls, zero):
+    s.path("M" + " L".join(f"{X(t):.1f} {zero - h * v_ / top:.1f}" for t, v_ in zip(ts, vals)), cls)
+for y0, h, top, label, vals, zero in ((70, 160, 2.0, "speed, rad/s", sp, 230), (270, 160, 10.0, "acceleration, rad/s²", [acc(t) for t in ts], 350)):
+    s.path(f"M{x0} {y0}V{y0 + h}M{x0} {zero}H{x0 + w}", "line")
+    s.text(x0 + 8, y0 + 4, label, "note")
+    curve(vals, y0, h, top, "line", zero)
+s.path(f"M{X(tv):.1f} 70V430", "dashed")
+s.text(X(tv) + 6, 200, "1.8 rad/s at 0.8 s", "small")
+s.path(f"M{X(Tm):.1f} 70V430", "dashed")
+s.text(X(Tm) - 6, 200, "end 1.63 s", "small", "end")
+s.text(X(0.4), 300, "4.5", "small", "middle")
+s.save(f"{G}/joint-move-profile.svg")
+
+# Guide step 4: parts of the peak torque
+s = Svg(900, 400, "The parts of the torque of joint2",
+        "Arm horizontal with a payload of 1 kg. Gravity needs 38.6 N·m. When the joint accelerates upward, inertia times acceleration adds 11.7 N·m: 50.2 N·m. When it brakes, the same 11.7 N·m is removed: 26.9 N·m.",
+        "Gravity plus or minus inertia times acceleration")
+y0, h, top = 100, 250, 60.0
+Y = lambda t: y0 + h * (1 - t / top)
+s.path(f"M110 {y0}V{y0 + h}H800", "line")
+for t in (0, 20, 40, 60):
+    s.text(100, Y(t) + 5, str(t), "small", "end")
+s.text(32, 75, "N·m at the joint", "note")
+def bar(x, lo, hi, cls, label):
+    s.parts.append(f'<rect x="{x}" y="{Y(hi):.1f}" width="140" height="{Y(lo) - Y(hi):.1f}" class="{cls}"/>')
+    s.text(x + 70, (Y(lo) + Y(hi)) / 2 + 5, label, "small", "middle")
+for x, name, total in ((170, "hold", 38.56), (400, "accelerate up", 50.22), (630, "brake", 26.89)):
+    bar(x, 0, min(total, 38.56), "box", "gravity 38.6" if total >= 38.56 else "")
+    s.text(x + 70, y0 + h + 24, name, "small", "middle")
+    s.text(x + 70, Y(total) - 8, f"{total:.1f}", "small", "middle")
+bar(400, 38.56, 50.22, "yours", "J·a 11.7")
+s.parts.append(f'<rect x="630" y="{Y(38.56):.1f}" width="140" height="{Y(26.89) - Y(38.56):.1f}" class="future"/>')
+s.text(700, (Y(26.89) + Y(38.56)) / 2 + 5, "− J·a", "small", "middle")
+s.text(700, Y(13), "gravity", "small", "middle")
+s.save(f"{G}/joint-torque-parts.svg")
+
+# Guide step 6: motor A and motor B against the rules
+s = Svg(900, 380, "Motor A and motor B against the sizing rules",
+        "Continuous margin: motor A 1.15, motor B 2.3; the rule asks 1.5 to 2. Inertia ratio: motor A 15, motor B 7.6; the rule asks below about 10. Motor A fails both rules, motor B passes both.",
+        "Which motor passes the two rules")
+def panel(x0, title, vals, limit, top, ok_below, rule):
+    y0, h = 90, 210
+    Y = lambda t: y0 + h * (1 - t / top)
+    s.text(x0 + 160, 70, title, "small", "middle")
+    s.path(f"M{x0} {y0}V{y0 + h}H{x0 + 320}", "line")
+    for i, (name, v_) in enumerate(vals):
+        good = (v_ < limit) if ok_below else (v_ >= limit)
+        x = x0 + 40 + i * 150
+        s.parts.append(f'<rect x="{x}" y="{Y(v_):.1f}" width="100" height="{Y(0) - Y(v_):.1f}" class="{"ok" if good else "fail"}"/>')
+        s.text(x + 50, Y(v_) - 8, f"{v_:g}", "small", "middle")
+        s.text(x + 50, y0 + h + 24, name, "small", "middle")
+    s.path(f"M{x0} {Y(limit):.1f}H{x0 + 320}", "dashed")
+    s.text(x0 + 320, Y(limit) - 6, rule, "small", "end")
+panel(80, "continuous margin", (("motor A", 1.15), ("motor B", 2.3)), 1.5, 3.0, False, "≥ 1.5")
+panel(500, "inertia ratio", (("motor A", 15), ("motor B", 7.6)), 10, 20.0, True, "≤ 10")
+s.save(f"{G}/motor-choice.svg")
+
+# Guide step 5: RMS of a torque that changes all the time
+J2, tg = 2.592, 38.56
+ts5 = [i * 4.0 / 800 for i in range(801)]
+tau = [tg + J2 * (acc(t) if t <= Tm else 0.0) for t in ts5]
+rms5 = (sum(x * x for x in tau) / len(tau)) ** 0.5
+s = Svg(900, 440, "The RMS of a torque that changes all the time",
+        f"The torque of joint2 over a cycle of 4 s: the move of step 3 from 0 to 1.63 s, then a hold. The torque rises above gravity while the joint accelerates and falls below it while the joint brakes. The RMS is the square root of the mean of the squared torque: {rms5:.1f} N·m.",
+        "RMS of the torque over one cycle")
+x0, y0, h, w, top = 110, 100, 260, 750, 60.0
+X = lambda t: x0 + w * t / 4.0
+Y = lambda v_: y0 + h * (1 - v_ / top)
+s.path(f"M{x0} {y0}V{y0 + h}H{x0 + w + 10}", "line")
+for v_ in (0, 20, 40, 60):
+    s.text(x0 - 10, Y(v_) + 5, str(v_), "small", "end")
+s.text(32, 80, "N·m at the joint", "note")
+s.path("M" + " L".join(f"{X(t):.1f} {Y(v_):.1f}" for t, v_ in zip(ts5, tau)), "line")
+s.path(f"M{x0} {Y(rms5):.1f}H{x0 + w}", "dashed")
+s.text(X(3.2), Y(rms5) - 10, f"RMS = {rms5:.1f} N·m", "small", "middle")
+s.text(X(0.4), Y(50.5) - 10, "accelerate", "small", "middle")
+s.text(X(1.45), Y(26.5) + 22, "brake", "small", "middle")
+s.text(X(2.8), Y(tg) + 22, "hold", "small", "middle")
+for t in (0, 1, 2, 3, 4):
+    s.text(X(t), y0 + h + 22, f"{t} s", "small", "middle")
+s.save(f"{G}/joint-torque-rms.svg")
+
+# Guide step 7: where each value goes, then what to read
+s = Svg(900, 470, "Give the sizing to RobotIK and check it",
+        "Four values go in four places: the speed and effort limits in the URDF, the acceleration and jerk in the world file, the rotor inertia in MujocoOptions armature, the payload as an entity with a mass in the world file. The scenario runs. Then read three results: the tracking error metric, the Joint plots panel with the effort, and the CSV for the RMS torque.",
+        "From the sizing to a checked run")
+s.box(30, 70, 195, 90, "URDF", ["velocity, effort"], "file")
+s.box(245, 70, 195, 90, "world file", ["acceleration, jerk"], "file")
+s.box(460, 70, 195, 90, "MujocoOptions", ["armature N²·J_rotor"], "yours")
+s.box(675, 70, 195, 90, "world file", ["payload mass"], "file")
+for x in (127, 342, 557, 772):
+    s.arrow([(x, 160), (x, 205), (450, 205), (450, 232)])
+s.box(330, 235, 240, 70, "run the scenario", [], "box", center=True)
+s.box(30, 360, 260, 80, "metric", ["max_tracking_error"], "ok")
+s.box(320, 360, 260, 80, "Joint plots panel", ["effort inside the limits"], "ok")
+s.box(610, 360, 260, 80, "CSV", ["RMS of <joint>.effort"], "ok")
+for x in (160, 450, 740):
+    s.arrow([(450, 305), (450, 330), (x, 330), (x, 358)])
+s.save(f"{G}/sizing-to-robotik.svg")

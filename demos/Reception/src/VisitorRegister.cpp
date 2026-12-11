@@ -16,7 +16,7 @@ namespace reception
 {
 
 // -----------------------------------------------------------------------------
-/// Refuses empty or non-text fields instead of treating them as defaults.
+//! Refuses empty or non-text fields instead of treating them as defaults.
 static robotik::Result<std::string> readText(robotik::ConfigNode const& p_node,
                                              std::string_view p_key)
 {

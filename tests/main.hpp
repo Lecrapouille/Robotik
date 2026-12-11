@@ -22,7 +22,7 @@
 
 using namespace ::testing;
 
-/// Repository file, whether tests run from the root or from tests/.
+//! Repository file, whether tests run from the root or from tests/.
 inline std::filesystem::path repoFile(std::filesystem::path const& p_file)
 {
     for (char const* root : { ".", ".." })
@@ -37,8 +37,8 @@ inline std::filesystem::path repoFile(std::filesystem::path const& p_file)
     return p_file;
 }
 
-/// Asset packs of the repository: data/packs and the plugins' own (the
-/// demos and the tutorial plugin).
+//! Asset packs of the repository: data/packs and the plugins' own (the
+//! demos and the tutorial plugin).
 inline robotik::AssetResolver const& testAssets()
 {
     static robotik::AssetResolver const assets = []()
@@ -55,15 +55,15 @@ inline robotik::AssetResolver const& testAssets()
     return assets;
 }
 
-/// File of the model @p_id of the repository packs.
+//! File of the model @p_id of the repository packs.
 inline std::filesystem::path assetFile(std::string_view p_id)
 {
     return testAssets().resolveModel(p_id).take();
 }
 
-/// Value of a metric or a query, read in condition notation on a
-/// simulation (@c "(on canvas easel)"); nothing when it has no value or does
-/// not compile. A test shortcut: C++ code asks @c requireQuery(name, args).
+//! Value of a metric or a query, read in condition notation on a
+//! simulation (@c "(on canvas easel)"); nothing when it has no value or does
+//! not compile. A test shortcut: C++ code asks @c requireQuery(name, args).
 template <class Simulation>
 std::optional<double> query(Simulation const& p_simulation,
                             std::string_view p_term)

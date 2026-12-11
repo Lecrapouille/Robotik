@@ -43,13 +43,25 @@ world:
 
 | Type | What it is | Physics |
 |------|------------|---------|
-| `robot` | A robot you control (one or more, see [Several robots](#-several-robots)). Keys: `home`, `sensors`, `actuators` | Its chain, fixed at its `pose` |
+| `robot` | A robot you control (one or more, see [Several robots](#-several-robots)). Keys: `home`, `joints`, `sensors`, `actuators` | Its chain, fixed at its `pose` |
 | `tool` | A tool. It keeps its identity once mounted and brings its own actuators and sensors | Hangs on the flange |
 | `body` | A simulated rigid body: a URDF model (`physics: free` or `fixed`) or a box (`free`, with `mass`) | Yes: gravity, contacts, friction |
 | `prop` | A kinematic object: it does not move, unless the robot grasps it. Shape `box` or `container` (open box) | No |
 | `actor` | A person or a vehicle that the [story](story-file.md) of the scenario moves. A glTF `model` with clips, a `box`, both or neither ([Actors](#-actors)) | No |
 
 `home` gives the position held at each reset, joint by joint, in SI units: radians for a joint that turns, metres for a joint that slides. The reader takes the kind of each joint from the URDF of the `model`; a joint that the model does not have is a load error.
+
+`joints` gives the largest acceleration and jerk of some joints, for the planner of the moves ([Joint and linear moves](../concepts/08-joint-and-linear-moves.md#-the-time-law-speed-acceleration-and-jerk)). A URDF file gives the speed of a joint, but not these two values. Take them from the data sheet of the motor, or compute them ([Size the motors of an arm](../guides/size-arm-motors.md)). The unit is the unit of the joint: rad/s² and rad/s³ for a joint that turns, m/s² and m/s³ for a joint that slides.
+
+```yaml
+- id: robot
+  use: robotik.robots.generic.arm6.arm_6axis
+  joints:
+    joint1: { acceleration: 5.0, jerk: 50.0 }
+    joint2: { acceleration: 4.0 }            # jerk derived: 4.0 / 0.4 = 10 rad/s³
+```
+
+A joint not named, or a value not given, keeps a cautious estimate: the acceleration is the speed divided by 0.4 s, and the jerk is the acceleration divided by 0.4 s. The run report lists these joints (`estimated_limits` in `--report`, and a line `estimated acceleration and jerk:` in the console). A value that is not positive, a key other than `acceleration` and `jerk`, or a joint that the model does not have is a load error.
 
 Use a `prop` when you want a simple, exact scene. Use a `body` when physics matters: "does the easel slide when the brush pushes it?".
 
@@ -89,13 +101,13 @@ robots:
         wrist_camera: { noise: 0.0 }         # the other camera keys keep the robot file
 ```
 
-A robot of a robot file has the keys `model` or `use`, then `home`, `sensors` and `actuators`. The `type` of the entity is `robot`; you can omit it. The entity cannot give a `model`: it comes from the robot.
+A robot of a robot file has the keys `model` or `use`, then `home`, `joints`, `sensors` and `actuators`. The `type` of the entity is `robot`; you can omit it. The entity cannot give a `model`: it comes from the robot.
 
 A robot is written over the robot it uses, and the entity over the result, with these rules:
 
 | In the entity (or the robot that uses) | Result |
 |---------------|--------|
-| A map (`home`, `sensors`, one sensor) | Merged key by key with the map below |
+| A map (`home`, `joints`, `sensors`, one sensor) | Merged key by key with the map below |
 | A value or a list | Replaces the value below |
 | `~` (null) | Removes the key: `sensors: { wrist_camera: ~ }` removes the camera |
 | A key that the robot below does not have | Added, for example a second sensor |

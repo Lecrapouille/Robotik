@@ -27,7 +27,7 @@
 #include <vector>
 
 // -----------------------------------------------------------------------------
-/// Color of a plan state.
+//! Color of a plan state.
 static ImVec4 colorOf(robotik::PlanState p_state)
 {
     switch (p_state)
@@ -46,7 +46,7 @@ static ImVec4 colorOf(robotik::PlanState p_state)
 }
 
 // -----------------------------------------------------------------------------
-/// Color of a truth value.
+//! Color of a truth value.
 static ImVec4 colorOf(robotik::Truth p_truth)
 {
     switch (p_truth)
@@ -62,7 +62,7 @@ static ImVec4 colorOf(robotik::Truth p_truth)
 }
 
 // -----------------------------------------------------------------------------
-/// Writes the texts of every plan of the run in @p_folder.
+//! Writes the texts of every plan of the run in @p_folder.
 static std::string save(robotik::PlanExecutor const& p_executor,
                         std::filesystem::path const& p_folder)
 {
@@ -94,14 +94,14 @@ static std::string save(robotik::PlanExecutor const& p_executor,
 }
 
 // -----------------------------------------------------------------------------
-/// The planner of the loaded run, or null.
+//! The planner of the loaded run, or null.
 static robotik::PlanExecutor* plannerOf(App& p_app)
 {
     return p_app.simulation ? p_app.simulation->mission().planner() : nullptr;
 }
 
 // -----------------------------------------------------------------------------
-/// Folder where Save PDDL writes the texts of the run.
+//! Folder where Save PDDL writes the texts of the run.
 static std::filesystem::path saveFolder(App const& p_app)
 {
     return std::filesystem::current_path() / "planner" /
@@ -109,8 +109,8 @@ static std::filesystem::path saveFolder(App const& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Index of the plan whose texts are shown: the one picked in
-/// History, else the last one. History must not be empty.
+//! Index of the plan whose texts are shown: the one picked in
+//! History, else the last one. History must not be empty.
 static std::size_t shownRecord(App& p_app,
                                robotik::PlanExecutor const& p_executor)
 {
@@ -124,7 +124,7 @@ static std::size_t shownRecord(App& p_app,
 }
 
 // -----------------------------------------------------------------------------
-/// Placeholder when the scenario has no PDDL planner.
+//! Placeholder when the scenario has no PDDL planner.
 static void noPlanner()
 {
     emptyState("This scenario has no planner.\nA scenario with "
@@ -133,8 +133,8 @@ static void noPlanner()
 }
 
 // -----------------------------------------------------------------------------
-/// Goal and state. The goal stays on top: it is the order given to
-/// the robot (one day written by a language model from a sentence).
+//! Goal and state. The goal stays on top: it is the order given to
+//! the robot (one day written by a language model from a sentence).
 static void goalHeader(App& p_app, robotik::PlanExecutor& p_executor)
 {
     std::string goal = p_executor.spec().goal_pddl;
@@ -187,8 +187,8 @@ static void goalHeader(App& p_app, robotik::PlanExecutor& p_executor)
 }
 
 // -----------------------------------------------------------------------------
-/// Every plan of the run. A click picks the plan whose texts
-/// Files > Planner shows.
+//! Every plan of the run. A click picks the plan whose texts
+//! Files > Planner shows.
 static void historyTable(App& p_app, robotik::PlanExecutor const& p_executor)
 {
     std::vector<robotik::PlanningRecord> const& history = p_executor.history();

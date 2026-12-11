@@ -13,6 +13,7 @@
 
 #include "StoryReader.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <sstream>
@@ -22,7 +23,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// @p_result, its error prefixed with @p_where.
+//! @p_result, its error prefixed with @p_where.
 template <typename T>
 static Result<T> prefixed(std::string const& p_where, Result<T> p_result)
 {
@@ -34,7 +35,7 @@ static Result<T> prefixed(std::string const& p_where, Result<T> p_result)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the faults a scenario injects on resources.
+//! Reads the faults a scenario injects on resources.
 static Result<void> readFaults(Scenario& p_scenario, ConfigNode const& p_node)
 {
     for (ConfigNode const& fault : p_node.items())
@@ -69,7 +70,7 @@ static Result<void> readFaults(Scenario& p_scenario, ConfigNode const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads planner literals such as (in a b).
+//! Reads planner literals such as (in a b).
 static Result<std::vector<Literal>> readLiterals(ConfigNode const& p_node,
                                                  std::string const& p_key)
 {
@@ -90,7 +91,7 @@ static Result<std::vector<Literal>> readLiterals(ConfigNode const& p_node,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the planner block: domain file, goal and replan limits.
+//! Reads the planner block: domain file, goal and replan limits.
 static Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
                                        ConfigNode const& p_node)
 {
@@ -160,6 +161,52 @@ static Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
 }
 
 // -----------------------------------------------------------------------------
+//! Reads the grafcet block: file, end conditions, operator inputs, events.
+static Result<GrafcetSpec> readGrafcet(std::filesystem::path const& p_root,
+                                       ConfigNode const& p_node)
+{
+    ROBOTIK_TRY(p_node.checkKeys(
+        { "file", "success", "failure", "inputs", "events" }, "grafcet"));
+    GrafcetSpec spec;
+    ROBOTIK_TRY_ASSIGN(spec.file, packageFile(p_root, p_node.text("file")));
+    if (spec.file.empty())
+    {
+        return failure(
+            "grafcet.file is required (a .grafcet.json file of the package)");
+    }
+    spec.success = p_node.text("success");
+    spec.failure = p_node.text("failure");
+    for (auto const& [name, value] : p_node.at("inputs").entries())
+    {
+        double number = 0.0;
+        ROBOTIK_TRY_ASSIGN(number, p_node.at("inputs").number(name, 0.0));
+        spec.inputs[name] = static_cast<int>(number);
+    }
+    for (ConfigNode const& item : p_node.at("events").items())
+    {
+        ROBOTIK_TRY(item.checkKeys({ "at", "input", "value", "pulse" },
+                                   "grafcet.events"));
+        GrafcetSpec::Event event;
+        double at = 0.0;
+        ROBOTIK_TRY_ASSIGN(at, item.number("at", 0.0));
+        event.at = Seconds(at);
+        event.input = item.text("input");
+        if (event.input.empty())
+        {
+            return failure("grafcet.events: an event needs an input");
+        }
+        double value = 1.0;
+        ROBOTIK_TRY_ASSIGN(value, item.number("value", 1.0));
+        event.value = static_cast<int>(value);
+        ROBOTIK_TRY_ASSIGN(event.pulse, item.flag("pulse", false));
+        spec.events.push_back(std::move(event));
+    }
+    std::ranges::stable_sort(spec.events, {}, [](GrafcetSpec::Event const& e)
+                             { return e.at.value(); });
+    return spec;
+}
+
+// -----------------------------------------------------------------------------
 Result<ScenarioSource>
 loadScenarioSource(std::filesystem::path const& p_scenario)
 {
@@ -212,7 +259,7 @@ Result<void> overrideValue(ScenarioSource& p_source,
 }
 
 // -----------------------------------------------------------------------------
-/// Maps the words abstract and rigid onto the fidelity enum.
+//! Maps the words abstract and rigid onto the fidelity enum.
 static Result<PhysicsFidelity> readFidelity(std::string const& p_text,
                                             std::string const& p_where)
 {
@@ -233,8 +280,8 @@ static Result<PhysicsFidelity> readFidelity(std::string const& p_text,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the backend, the fidelity and the per-entity overrides under
-/// physics.
+//! Reads the backend, the fidelity and the per-entity overrides under
+//! physics.
 static Result<void> readPhysics(Scenario& p_scenario, ConfigNode const& p_node)
 {
     if (!p_node.isMap())
@@ -301,10 +348,10 @@ static Result<void> readPhysics(Scenario& p_scenario, ConfigNode const& p_node)
 }
 
 // ----------------------------------------------------------------------------
-/// Reads a perception level name.
-/// @param p_text "sensed", "noisy_truth" or "truth".
-/// @param p_where Field, for the error message.
-/// @return The level, or why the word is not one.
+//! Reads a perception level name.
+//! @param p_text "sensed", "noisy_truth" or "truth".
+//! @param p_where Field, for the error message.
+//! @return The level, or why the word is not one.
 // ----------------------------------------------------------------------------
 static Result<PerceptionFidelity>
 readPerceptionLevel(std::string const& p_text, std::string const& p_where)
@@ -326,10 +373,10 @@ readPerceptionLevel(std::string const& p_text, std::string const& p_where)
 }
 
 // ----------------------------------------------------------------------------
-/// Reads the @c perception: section. The older @c oracle: key still works:
-/// @c always is @c fidelity: truth, @c when_blind is @c blind: truth.
-/// @param p_scenario Scenario to fill.
-/// @param p_node The @c perception: node (may be null).
+//! Reads the @c perception: section. The older @c oracle: key still works:
+//! @c always is @c fidelity: truth, @c when_blind is @c blind: truth.
+//! @param p_scenario Scenario to fill.
+//! @param p_node The @c perception: node (may be null).
 // ----------------------------------------------------------------------------
 static Result<void> readPerception(Scenario& p_scenario,
                                    ConfigNode const& p_node)
@@ -392,7 +439,7 @@ static Result<void> readPerception(Scenario& p_scenario,
 }
 
 // -----------------------------------------------------------------------------
-/// Loads the files of @c story.imports: x.story.yaml files of the package.
+//! Loads the files of @c story.imports: x.story.yaml files of the package.
 static Result<std::vector<StoryImport>>
 storyImports(std::filesystem::path const& p_root, ConfigNode const& p_node)
 {
@@ -418,7 +465,7 @@ storyImports(std::filesystem::path const& p_root, ConfigNode const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the scenario section itself (not its world).
+//! Reads the scenario section itself (not its world).
 static Result<void> readScenarioSection(Scenario& p_scenario,
                                         ConfigNode const& p_node,
                                         std::filesystem::path const& p_root)
@@ -456,7 +503,8 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     scenario.mission.seed = static_cast<std::uint64_t>(seed);
     ConfigNode const& controller = node.at("controller");
     ROBOTIK_TRY(
-        controller.checkKeys({ "behavior_tree", "planner" }, "controller"));
+        controller.checkKeys({ "behavior_tree", "planner", "grafcet" },
+                             "controller"));
     ROBOTIK_TRY_ASSIGN(scenario.mission.controller.behavior_tree,
                        packageFile(p_root, controller.text("behavior_tree")));
     if (controller.has("planner"))
@@ -468,6 +516,17 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
         }
         ROBOTIK_TRY_ASSIGN(scenario.mission.controller.planner,
                            readPlanner(p_root, controller.at("planner")));
+    }
+    if (controller.has("grafcet"))
+    {
+        if (!scenario.mission.controller.behavior_tree.empty() ||
+            scenario.mission.controller.planner)
+        {
+            return failure("controller: give one of behavior_tree, planner "
+                           "or grafcet");
+        }
+        ROBOTIK_TRY_ASSIGN(scenario.mission.controller.grafcet,
+                           readGrafcet(p_root, controller.at("grafcet")));
     }
     for (auto const& [name, file] : node.at("trajectories").entries())
     {
@@ -536,7 +595,7 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
 }
 
 // -----------------------------------------------------------------------------
-/// A number as a file writes it: @c 0.1, @c 1200.
+//! A number as a file writes it: @c 0.1, @c 1200.
 static std::string formatNumber(double p_value)
 {
     std::ostringstream text;
@@ -545,7 +604,7 @@ static std::string formatNumber(double p_value)
 }
 
 // -----------------------------------------------------------------------------
-/// True when @p_name can follow @c input. in a file and stand in a condition.
+//! True when @p_name can follow @c input. in a file and stand in a condition.
 static bool isInputName(std::string const& p_name)
 {
     return !p_name.empty() &&
@@ -560,7 +619,7 @@ static bool isInputName(std::string const& p_name)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads two numbers @c [a, b] with a <= b.
+//! Reads two numbers @c [a, b] with a <= b.
 static Result<std::pair<double, double>> readBounds(ConfigNode const& p_node,
                                                     std::string const& p_where)
 {
@@ -579,7 +638,7 @@ static Result<std::pair<double, double>> readBounds(ConfigNode const& p_node,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the declaration of one input.
+//! Reads the declaration of one input.
 static Result<ScenarioInput> readInput(std::string const& p_name,
                                        ConfigNode const& p_node)
 {
@@ -663,7 +722,7 @@ static Result<ScenarioInput> readInput(std::string const& p_name,
 }
 
 // -----------------------------------------------------------------------------
-/// The value of @p_input for @p_text, or why the input cannot take it.
+//! The value of @p_input for @p_text, or why the input cannot take it.
 static Result<InputValue> inputValue(ScenarioInput const& p_input,
                                      std::string const& p_text)
 {
@@ -809,8 +868,8 @@ Result<void> checkConstraints(std::vector<std::string> const& p_constraints,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the inputs and the constraints, chooses the value of each input
-/// (given in @p_given, else its default) and checks the constraints.
+//! Reads the inputs and the constraints, chooses the value of each input
+//! (given in @p_given, else its default) and checks the constraints.
 static Result<void>
 readInputs(Scenario& p_scenario,
            ConfigNode const& p_node,
@@ -828,8 +887,8 @@ readInputs(Scenario& p_scenario,
 }
 
 // -----------------------------------------------------------------------------
-/// Copy of @p_root where each @c ${input.x} is the value of the input @c x.
-/// Other @c ${name} stay: they are the arguments of story behaviors.
+//! Copy of @p_root where each @c ${input.x} is the value of the input @c x.
+//! Other @c ${name} stay: they are the arguments of story behaviors.
 static Result<ConfigNode> withInputs(ConfigNode const& p_root,
                                      InputValues const& p_inputs)
 {

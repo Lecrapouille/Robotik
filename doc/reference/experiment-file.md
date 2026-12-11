@@ -71,7 +71,7 @@ hello_experiment: 6/6 runs passed
 
 A case is a **variant**, not a change of the previous case: each run reads its files again and rebuilds its world. Several seeds of one case start from the same world, reset.
 
-The JSON report has, for each run: case, scenario, seed, outcome, time, perception mode, metrics, and every assertion with its verdict, value, bound and time.
+The JSON report has, for each run: case, scenario, seed, outcome, time, perception mode, metrics, and every assertion with its verdict, value, bound and time. `estimated_limits` lists the joints (`robot.joint`) whose acceleration and jerk were estimated from their speed, because the world file gives no [`joints:` values](world-file.md#-entities) for them; the console prints the same list after the result of the run.
 
 ## 🧮 Generated cases
 

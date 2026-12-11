@@ -15,7 +15,7 @@
 #include <stdexcept>
 
 // -----------------------------------------------------------------------------
-/// The 6-axis arm and a free cube 1 m above the floor, rigid physics.
+//! The 6-axis arm and a free cube 1 m above the floor, rigid physics.
 static robotik::CellDesc fallingCube()
 {
     robotik::EntityDesc arm;

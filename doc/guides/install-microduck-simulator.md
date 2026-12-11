@@ -2,25 +2,15 @@
 
 [⏫ Guides](README.md)
 
-Run the official MicroDuck services against a body in MuJoCo before connecting them to RobotIK.
-Pollen's `robotd` runs the policies and accepts the same commands as the real robot.
-The Python process `duck-body` provides the simulated body.
-See [Pollen's simulation guide](https://github.com/pollen-robotics/microduck/blob/main/docs/robot/simulation.md) for the upstream commands.
+This guide installs Pollen's MicroDuck simulator and checks that it runs alone, before RobotIK drives it. The simulator has two programs. `robotd` is Pollen's robot service: it runs the walking policies and accepts the same commands as the real robot. `duck-body` is a Python program that replaces the real body with a body simulated in MuJoCo. See [Pollen's simulation guide](https://github.com/pollen-robotics/microduck/blob/main/docs/robot/simulation.md) for the upstream commands.
 
-The original scenarios of the [RobotIK MicroDuck demo](../../demos/MicroDuck/README.md) run their controller inside RobotIK.
-The `pollen_drive` and `pollen_walk_forward` scenarios use these external services.
-You can install the Pollen simulator before building the demo.
+The original scenarios of the [RobotIK MicroDuck demo](../../demos/MicroDuck/README.md) run their controller inside RobotIK. The `pollen_drive` and `pollen_walk_forward` scenarios use these external services. You can install the Pollen simulator before building the demo.
 
 ## 📦 Requirements
 
-Use Linux with Git, curl, a C/C++ compiler, `make`, and Python 3.
-For the window, use a graphical session with an OpenGL driver.
-The first installation needs access to GitHub, PyPI, the Rust servers, and Hugging Face.
+Use Linux with Git, curl, a C/C++ compiler, `make`, and Python 3. For the window, use a graphical session with an OpenGL driver. The first installation needs access to GitHub, PyPI, the Rust servers, and Hugging Face.
 
-These steps install Rust, `uv`, and Python 3.12 inside the project.
-`uv` manages Python environments and installs Python packages.
-The system Python and the shell configuration stay unchanged.
-Docker and administrator access are not required.
+These steps install Rust, `uv`, and Python 3.12 inside the project. `uv` manages Python environments and installs Python packages. The system Python and the shell configuration stay unchanged. Docker and administrator access are not required.
 
 The installation was checked on Fedora 44 with these versions:
 
@@ -57,8 +47,7 @@ git clone https://github.com/pollen-robotics/microduck.git external/microduck
 git -C external/microduck checkout 600d1236da80cde78352cdf07cb6efb3da3f2020
 ```
 
-RobotIK may already provide `external/microduck_rl` through its build system. Keep that checkout if it exists.
-If it is absent, run:
+RobotIK may already provide `external/microduck_rl` through its build system. Keep that checkout if it exists. If it is absent, run:
 
 ```bash
 git clone --branch develop https://github.com/pollen-robotics/microduck_rl.git external/microduck_rl
@@ -93,8 +82,7 @@ sh "$DUCK_ENV/downloads/rustup-init.sh" -y --no-modify-path \
 UV_UNMANAGED_INSTALL="$DUCK_ENV/bin" sh "$DUCK_ENV/downloads/uv-install.sh"
 ```
 
-This procedure expects a new virtual environment, a folder with its own Python and packages.
-If `.venv` already exists, inspect it before changing its packages.
+This procedure expects a new virtual environment, a folder with its own Python and packages. If `.venv` already exists, inspect it before changing its packages.
 
 ```bash
 uv venv --python 3.12 external/microduck_rl/.venv
@@ -109,8 +97,7 @@ uv pip install --python external/microduck_rl/.venv/bin/python \
     --no-deps --editable external/microduck_rl
 ```
 
-`--no-deps` limits this installation to simulation. It omits the reinforcement learning tools, PyTorch, and the CUDA packages.
-For training, follow the [microduck_rl instructions](https://github.com/pollen-robotics/microduck_rl) in a separate environment.
+`--no-deps` limits this installation to simulation. It omits the reinforcement learning tools, PyTorch, and the CUDA packages. For training, follow the [microduck_rl instructions](https://github.com/pollen-robotics/microduck_rl) in a separate environment.
 
 Check that Python can load the simulator:
 
@@ -126,9 +113,7 @@ cargo build --locked --manifest-path external/microduck/Cargo.toml \
 sh external/microduck/scripts/seed-policies.sh "$DUCK_ENV/state/policies"
 ```
 
-The services stay in `external/microduck/target/debug/`.
-The policies are the trained networks that make the duck stand and walk.
-The seed script fetches the official set from Hugging Face.
+The services stay in `external/microduck/target/debug/`. The policies are the trained networks that make the duck stand and walk. The seed script fetches the official set from Hugging Face.
 
 ## ▶ 4. Create a launcher
 
@@ -152,9 +137,7 @@ SH
 chmod +x "$DUCK_ENV/duck-sim"
 ```
 
-The launcher and the service files live under `.cache/`, which Git ignores.
-The project path must be short enough for Unix sockets: their paths must fit within about 108 bytes.
-If necessary, set `DUCK_SIM_STATE` to a shorter private directory before starting the simulator.
+The launcher and the service files live under `.cache/`, which Git ignores. The project path must be short enough for Unix sockets: their paths must fit within about 108 bytes. If necessary, set `DUCK_SIM_STATE` to a shorter private directory before starting the simulator.
 
 ## ✅ 5. Start and check the duck
 
@@ -164,16 +147,14 @@ If necessary, set `DUCK_SIM_STATE` to a shorter private directory before startin
 .cache/microduck-env/duck-sim realtime
 ```
 
-A MuJoCo window opens. The duck starts seated, then stands through the official policies.
-The verified run reported:
+A MuJoCo window opens. The duck starts seated, then stands through the official policies. The verified run reported:
 
 ```text
 robot     healthy
   loop      50.0 of 50.0 Hz · 988 ticks · 0 missed · last 13 ms ago
 ```
 
-The trunk height was 0.116 m, and the simulation ran at 1.00 times real time.
-The tick count and the height vary between runs.
+The trunk height was 0.116 m, and the simulation ran at 1.00 times real time. The tick count and the height vary between runs.
 
 Read the complete health report with:
 
@@ -181,8 +162,7 @@ Read the complete health report with:
 .cache/microduck-env/duck-sim ctl health
 ```
 
-The `units` section can say `stopped`: this mode runs plain processes rather than systemd services.
-Check `robot healthy` and the loop frequency to judge the running controller.
+The `units` section can say `stopped`: this mode runs plain processes rather than systemd services. Check `robot healthy` and the loop frequency to judge the running controller.
 
 Stop the simulator with:
 
@@ -206,23 +186,14 @@ If Git rewrites GitHub HTTPS addresses to SSH and cloning fails, use HTTPS for t
 export GIT_CONFIG_GLOBAL=/dev/null
 ```
 
-This bypasses the global Git configuration. Keep `CARGO_NET_GIT_FETCH_WITH_CLI=true` so Cargo uses the same setting.
-If later starts need to fetch dependencies, export both settings before running the launcher.
+This bypasses the global Git configuration. Keep `CARGO_NET_GIT_FETCH_WITH_CLI=true` so Cargo uses the same setting. If later starts need to fetch dependencies, export both settings before running the launcher.
 
-If the body does not start, read `.cache/microduck-env/state/body.log`.
-The controller log is `.cache/microduck-env/state/duck-a.log`.
-If the world cannot keep real time, stop it and try `DUCK_SIM_VIEWER=0`.
+If the body does not start, read `.cache/microduck-env/state/body.log`. The controller log is `.cache/microduck-env/state/duck-a.log`. If the world cannot keep real time, stop it and try `DUCK_SIM_VIEWER=0`.
 
-An execution sandbox may refuse TCP or Unix sockets with `Operation not permitted`.
-Run the launcher from a local terminal with access to the graphical session and local sockets.
+An execution sandbox may refuse TCP or Unix sockets with `Operation not permitted`. Run the launcher from a local terminal with access to the graphical session and local sockets.
 
 ## 🔗 Control it from RobotIK
 
-The body listens on TCP port 7801 by default.
-The controller accepts JSON-RPC requests on `.cache/microduck-env/state/duck-a.sock`.
-The launcher directs `robotctl` to that socket through its `ctl` command.
-Camera streaming and remote account access are outside this installation.
+The body listens on TCP port 7801 by default. The controller accepts JSON-RPC requests on `.cache/microduck-env/state/duck-a.sock`. The launcher directs `robotctl` to that socket through its `ctl` command. Camera streaming and remote account access are outside this installation.
 
-The MicroDuck plugin provides `pollen_drive` for panel control and `pollen_walk_forward` for a finite run with assertions.
-Follow [Control the official Pollen simulator](../../demos/MicroDuck/README.md#-control-the-official-pollen-simulator) to build and run them.
-The adapter sends commands through `robotd` and feeds the body measurements to RobotIK's `external` backend.
+The MicroDuck plugin provides `pollen_drive` for panel control and `pollen_walk_forward` for a finite run with assertions. Follow [Control the official Pollen simulator](../../demos/MicroDuck/README.md#-control-the-official-pollen-simulator) to build and run them. The adapter sends commands through `robotd` and feeds the body measurements to RobotIK's `external` backend.

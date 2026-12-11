@@ -16,7 +16,7 @@
 #include <type_traits>
 #include <utility>
 
-/// True when the expression type, references and pointers removed, is const.
+//! True when the expression type, references and pointers removed, is const.
 template <typename T>
 inline constexpr bool CONST_RESULT =
     std::is_const_v<std::remove_pointer_t<std::remove_reference_t<T>>>;
@@ -83,7 +83,7 @@ static_assert(requires(robotik::RobotRuntime& p_robot,
     p_robot.measureHolding(p_cup, true);
 });
 
-/// True when a cup lets anyone write its measured vacuum.
+//! True when a cup lets anyone write its measured vacuum.
 template <typename C>
 concept CupWritesVacuum = requires(C& p_cup) { p_cup.measureHolding(true); };
 static_assert(!CupWritesVacuum<robotik::VacuumGripper>);

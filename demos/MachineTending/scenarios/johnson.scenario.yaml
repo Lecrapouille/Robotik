@@ -1,0 +1,30 @@
+# A flow shop: three parts go through M1, then M2, in the same order on
+# both machines. The arm stays at home. Durations of the course (s):
+#        J1  J2  J3
+#   M1    3   5   1
+#   M2    6   2   2
+# In the order J1 J2 J3, the last part leaves M2 at 13 s. Johnson's rule
+# gives J3 J1 J2 and 12 s: experiments/johnson.experiment.yaml.
+scenario:
+  id: johnson
+  description: Three parts through two machines, in the order J1 J2 J3. Makespan 13 s.
+  world: worlds/tending.world.yaml
+
+  controller:
+    grafcet:
+      file: scenarios/johnson_given.grafcet.json
+      success: M2:X6     # the End step of M2: the last part is out
+
+  parameters:
+    j1_m1: 3.0
+    j2_m1: 5.0
+    j3_m1: 1.0
+    j1_m2: 6.0
+    j2_m2: 2.0
+    j3_m2: 2.0
+
+  timeout: 60
+
+  assertions:
+    - (>= tending.makespan 12.99)
+    - (< tending.makespan 13.01)

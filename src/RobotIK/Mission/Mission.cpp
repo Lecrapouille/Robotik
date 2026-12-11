@@ -32,26 +32,26 @@
 #define SKILL_PRIORITY 100
 #define STOP_PRIORITY 1000
 #define WORLD_MODEL_GATE_M 0.10
-/// Height of the words of a robot above its base (m).
+//! Height of the words of a robot above its base (m).
 #define ROBOT_SPEECH_HEIGHT_M 1.0
-/// A voice is the person of the beliefs within this distance (m).
+//! A voice is the person of the beliefs within this distance (m).
 #define SPEAKER_MATCH_M 1.0
 
 namespace robotik
 {
 
 // ****************************************************************************
-/// The world of the story of a mission: the actors are entities of its cell,
-/// drawn by its view when it has one.
+//! The world of the story of a mission: the actors are entities of its cell,
+//! drawn by its view when it has one.
 // ****************************************************************************
 class MissionStoryWorld final: public StoryWorld
 {
 public:
 
     // ------------------------------------------------------------------------
-    /// A view on the mission for one call of the story; cheap to build.
-    /// @param p_mission The mission: its clock, its metrics, its cell.
-    /// @param p_view What draws the actors, or null (headless).
+    //! A view on the mission for one call of the story; cheap to build.
+    //! @param p_mission The mission: its clock, its metrics, its cell.
+    //! @param p_view What draws the actors, or null (headless).
     // ------------------------------------------------------------------------
     MissionStoryWorld(Mission& p_mission, SceneView* p_view)
         : m_mission(p_mission), m_view(p_view)
@@ -59,7 +59,7 @@ public:
     }
 
     // ------------------------------------------------------------------------
-    /// @return The clock of the mission.
+    //! @return The clock of the mission.
     // ------------------------------------------------------------------------
     [[nodiscard]] Seconds getTime() const override
     {
@@ -67,7 +67,7 @@ public:
     }
 
     // ------------------------------------------------------------------------
-    /// @return The metrics of the mission, plugin metrics included.
+    //! @return The metrics of the mission, plugin metrics included.
     // ------------------------------------------------------------------------
     [[nodiscard]] Metrics getMetrics() const override
     {
@@ -75,7 +75,7 @@ public:
     }
 
     // ------------------------------------------------------------------------
-    /// @return The true pose of an entity or a frame of the cell.
+    //! @return The true pose of an entity or a frame of the cell.
     // ------------------------------------------------------------------------
     [[nodiscard]] Pose requirePose(std::string_view p_id) const override
     {
@@ -83,7 +83,7 @@ public:
     }
 
     // ------------------------------------------------------------------------
-    /// Moves the entity of the actor in the cell.
+    //! Moves the entity of the actor in the cell.
     // ------------------------------------------------------------------------
     void placeActor(std::string_view p_id,
                     Vector3 const& p_at,
@@ -101,7 +101,7 @@ public:
     }
 
     // ------------------------------------------------------------------------
-    /// Plays the clip in the view, if any.
+    //! Plays the clip in the view, if any.
     // ------------------------------------------------------------------------
     void animateActor(std::string_view p_id,
                       std::string const& p_clip,
@@ -120,7 +120,7 @@ public:
     }
 
     // ------------------------------------------------------------------------
-    /// Shows the sentence in the view, if any.
+    //! Shows the sentence in the view, if any.
     // ------------------------------------------------------------------------
     void showSpeech(std::string_view p_id,
                     std::string const& p_text,
@@ -133,7 +133,7 @@ public:
     }
 
     // ------------------------------------------------------------------------
-    /// Shows the face expression in the view, if any.
+    //! Shows the face expression in the view, if any.
     // ------------------------------------------------------------------------
     void setExpression(std::string_view p_id,
                        std::string const& p_name,
@@ -147,7 +147,7 @@ public:
     }
 
     // ------------------------------------------------------------------------
-    /// Shows or hides the actor in the view, if any.
+    //! Shows or hides the actor in the view, if any.
     // ------------------------------------------------------------------------
     void setShown(std::string_view p_id, bool p_shown) override
     {
@@ -159,15 +159,15 @@ public:
 
 private:
 
-    /// The mission whose story plays.
+    //! The mission whose story plays.
     Mission& m_mission;
-    /// What draws the actors, or null.
+    //! What draws the actors, or null.
     SceneView* m_view;
 };
 
 // -----------------------------------------------------------------------------
-/// The world, once the mission is checked against it: a story that names
-/// what the world does not have stops the build before any robot.
+//! The world, once the mission is checked against it: a story that names
+//! what the world does not have stops the build before any robot.
 static CellDesc checked(CellDesc p_desc, MissionSpec const& p_spec)
 {
     robotik::require(validate(p_desc, p_spec));
@@ -240,6 +240,16 @@ Mission::Mission(compages::world::World& p_world,
     if (m_spec.controller.planner)
     {
         achieve(*m_spec.controller.planner);
+    }
+    if (m_spec.controller.grafcet)
+    {
+        auto loaded = GrafcetController::load(
+            *m_spec.controller.grafcet, *m_scheduler, m_planning);
+        if (!loaded)
+        {
+            throw std::runtime_error("GRAFCET: " + loaded.error());
+        }
+        m_grafcet = loaded.take();
     }
     // After the scenario logic: the story may name its metrics and queries.
     bool const actors = std::ranges::any_of(
@@ -375,6 +385,10 @@ void Mission::reset(Seed p_seed)
     {
         m_executor->reset(p_seed);
     }
+    if (m_grafcet)
+    {
+        m_grafcet->reset();
+    }
     if (m_logic != nullptr)
     {
         m_logic->reset(*this, p_seed);
@@ -416,6 +430,10 @@ void Mission::step(Seconds p_dt)
         {
             m_status = toStatus(m_tree->tick());
         }
+        else if (m_grafcet && !m_controller_stopped)
+        {
+            m_status = m_grafcet->tick(m_cell_context);
+        }
         m_scheduler->update(m_cell_context, m_contexts);
     }
 
@@ -450,7 +468,7 @@ void Mission::step(Seconds p_dt)
         }
         m_logic->simulate(m_cell, p_dt);
         m_logic->observe(std::as_const(*this), p_dt);
-        if (m_tree == nullptr && m_executor == nullptr)
+        if (m_tree == nullptr && m_executor == nullptr && m_grafcet == nullptr)
         {
             // A failure of one robot ends the run; a success needs all.
             std::size_t successes = 0U;
@@ -474,8 +492,8 @@ void Mission::step(Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-/// True when something can still see: no sensor at all, or one of some
-/// robot works.
+//! True when something can still see: no sensor at all, or one of some
+//! robot works.
 static bool canSee(RoboticCell& p_cell, bool p_without_sensor)
 {
     bool any = false;
@@ -858,6 +876,11 @@ void Mission::achieve(PlannerSpec p_spec)
                                  "give a tree or a goal, "
                                  "not both");
     }
+    if (m_grafcet)
+    {
+        throw std::runtime_error("achieve: the controller is a GRAFCET; "
+                                 "give a GRAFCET or a goal, not both");
+    }
     std::vector<PlanningEntity> entities;
     for (EntityDesc const& entity : m_cell.getDesc().entities)
     {
@@ -874,8 +897,8 @@ void Mission::achieve(PlannerSpec p_spec)
     m_controller_stopped = false;
 }
 // -----------------------------------------------------------------------------
-/// A run has a limit >= 0 and steps of dt > 0, both finite: otherwise the
-/// clock never reaches the end and the loop never stops.
+//! A run has a limit >= 0 and steps of dt > 0, both finite: otherwise the
+//! clock never reaches the end and the loop never stops.
 static void checkRun(Seconds p_limit, Seconds p_dt)
 {
     if (!(p_limit.value() >= 0.0) || !std::isfinite(p_limit.value()) ||
@@ -1009,8 +1032,8 @@ RobotContext& Mission::requireContext(std::string_view p_id)
                                 "'");
 }
 // -----------------------------------------------------------------------------
-/// Adds to @p p_texts the name of each @c Condition of a tree written as a
-/// condition text: it starts with a parenthesis.
+//! Adds to @p p_texts the name of each @c Condition of a tree written as a
+//! condition text: it starts with a parenthesis.
 static void collectConditionTexts(ConfigNode const& p_node,
                                   std::vector<std::string>& p_texts)
 {
@@ -1154,6 +1177,18 @@ Metrics Mission::metrics() const
     metrics.set("time", m_cell.time().value());
     metrics.set("time_of_day", m_cell.getTimeOfDay().value());
     metrics.set("controller.success", m_status == Status::SUCCESS ? 1.0 : 0.0);
+    for (RobotRuntime const* runtime : m_cell.runtimes())
+    {
+        if (runtime->robot().getJoints().countJoints() == 0U)
+        {
+            continue;
+        }
+        MotionMeter const& meter = runtime->getMotionMeter();
+        std::string const prefix = "motion." + runtime->robot().getId() + ".";
+        metrics.set(prefix + "max_acceleration", meter.getMaxAcceleration());
+        metrics.set(prefix + "max_jerk", meter.getMaxJerk());
+        metrics.set(prefix + "max_tracking_error", meter.getMaxTrackingError());
+    }
     if (m_executor)
     {
         metrics.set("planner.plans",
@@ -1163,6 +1198,11 @@ Metrics Mission::metrics() const
         metrics.set("planner.steps",
                     static_cast<double>(m_executor->plan().size()));
         metrics.set("planner.done", static_cast<double>(m_executor->done()));
+    }
+    if (m_grafcet)
+    {
+        metrics.set("grafcet.firings",
+                    static_cast<double>(m_grafcet->countFirings()));
     }
     if (m_logic != nullptr)
     {

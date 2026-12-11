@@ -5,16 +5,20 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file Headless.cpp
-/// Runs a scenario, every case of an experiment, or a factory (several
-/// cells joined by buffers), without a window. With --external, another
-/// simulator plays the scenario, or the runs of the experiment one after the
-/// other, through a TCP port (doc/reference/external-simulator.md).
-///
-/// Exit code: 0 when every run passed its assertions, 2 when one failed, 1
-/// when a file or a plugin could not be loaded.
+// ****************************************************************************
+//! @file Headless.cpp
+//! Runs a scenario, every case of an experiment, or a factory (several
+//! cells joined by buffers), without a window. With --external, another
+//! simulator plays the scenario, or the runs of the experiment one after the
+//! other, through a TCP port (doc/reference/external-simulator.md).
+//!
+//! Exit code: 0 when every run passed its assertions, 2 when one failed, 1
+//! when a file or a plugin could not be loaded.
+// ****************************************************************************
 
+#include "RobotIK/Package/EventGraph.hpp"
 #include "RobotIK/Package/ExternalRuns.hpp"
+#include "RobotIK/Package/Liveness.hpp"
 #include "RobotIK/Package/Factory.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/Scenario/FileRole.hpp"
@@ -34,6 +38,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <cmath>
+#include <cstdio>
 #include <iostream>
 #include <map>
 #include <optional>
@@ -42,36 +48,41 @@
 #include <vector>
 
 #define HEADLESS_DT_S 0.01
-/// Safety net for scenarios without a timeout of their own.
+//! Safety net for scenarios without a timeout of their own.
 #define HEADLESS_TIMEOUT_S 600.0
 
-/// Command line of robotik-run.
+//! Command line of robotik-run.
 struct Options
 {
     std::filesystem::path file;
     std::optional<std::uint64_t> seed;
     std::filesystem::path report;
     bool trace = false;
-    /// How fast the runs go: as fast as possible by default; --real-time
-    /// follows the wall clock (hardware in the loop, a demo to watch).
+    //! How fast the runs go: as fast as possible by default; --real-time
+    //! follows the wall clock (hardware in the loop, a demo to watch).
     robotik::Pacer pace;
-    /// --external: the TCP port on which another simulator plays the
-    /// scenario or the runs of the experiment (0: one the system chooses).
+    //! --external: the TCP port on which another simulator plays the
+    //! scenario or the runs of the experiment (0: one the system chooses).
     std::optional<unsigned short> external;
-    /// --input name=value: the values of inputs of the scenario.
+    //! --input name=value: the values of inputs of the scenario.
     std::map<std::string, std::string, std::less<>> inputs;
-    /// --only-failed report.json: play again the failed runs of a report.
+    //! --only-failed report.json: play again the failed runs of a report.
     std::filesystem::path only_failed;
-    /// --keep-failures: add the failed runs to the regressions file.
+    //! --keep-failures: add the failed runs to the regressions file.
     bool keep_failures = false;
+    //! --flowshop out.json: measure the cycle time of the run and write
+    //! its event graph for TimedPetriNetEditor.
+    std::filesystem::path flowshop;
+    //! --check: look for a blocking of the GRAFCET instead of a run.
+    bool check = false;
 };
 
 // -----------------------------------------------------------------------------
-/// Program name in the messages: robotik-run, or robotik-sim --headless.
+//! Program name in the messages: robotik-run, or robotik-sim --headless.
 static char const* s_program = "robotik-run";
 
 // -----------------------------------------------------------------------------
-/// Prints the command line on the error stream.
+//! Prints the command line on the error stream.
 static void usage()
 {
     std::cerr << "usage: " << s_program
@@ -82,11 +93,13 @@ static void usage()
                  "        [--input name=value]...\n"
                  "        [--only-failed report.json] "
                  "[--keep-failures]\n"
-                 "        [--external port]\n";
+                 "        [--external port] [--flowshop graph.json]\n"
+                 "   or: "
+              << s_program << " <x.scenario.yaml> --check\n";
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the scenario path and the optional flags.
+//! Reads the scenario path and the optional flags.
 static std::optional<Options> parse(int argc, char** argv)
 {
     Options options;
@@ -100,6 +113,14 @@ static std::optional<Options> parse(int argc, char** argv)
         else if (argument == "--report" && i + 1 < argc)
         {
             options.report = argv[++i];
+        }
+        else if (argument == "--check")
+        {
+            options.check = true;
+        }
+        else if (argument == "--flowshop" && i + 1 < argc)
+        {
+            options.flowshop = argv[++i];
         }
         else if (argument == "--external" && i + 1 < argc)
         {
@@ -168,7 +189,7 @@ static std::optional<Options> parse(int argc, char** argv)
 }
 
 // -----------------------------------------------------------------------------
-/// Prints each skill run of the finished simulation.
+//! Prints each skill run of the finished simulation.
 static void printTrace(robotik::Simulation const& p_simulation)
 {
     if (robotik::Story const* story = p_simulation.mission().story())
@@ -228,15 +249,97 @@ static void printTrace(robotik::Simulation const& p_simulation)
 }
 
 // ----------------------------------------------------------------------------
-/// Plays runs with another simulator, one after the other, until it quits or
-/// leaves; prints each run when it is recorded.
-/// @return The record of each run; nothing when the port cannot be opened.
+//! A duration measured by the chronometer, to the hundredth of a second: the
+//! steps of the simulation leave errors of 1e-12 s.
+static std::string seconds(robotik::Seconds p_duration)
+{
+    char text[32];
+    std::snprintf(text, sizeof(text), "%.2f s", p_duration.value());
+    return text;
+}
+
+// ----------------------------------------------------------------------------
+//! The chronometer: builds the event graph of the finished run, prints its
+//! cycle time and critical circuit, and writes it to @p p_file.
+// ----------------------------------------------------------------------------
+static void chronometer(robotik::Simulation const& p_simulation,
+                        std::filesystem::path const& p_file)
+{
+    robotik::CellTiming const timing = robotik::measureCell(p_simulation.mission());
+    std::vector<robotik::TimedRun> const& runs = timing.runs;
+    robotik::EventGraph const& graph = timing.graph;
+    robotik::CycleAnalysis const& cycle = timing.analysis;
+    std::cout << "flowshop: " << graph.operations.size() << " operations, "
+              << graph.places.size() << " places, from " << runs.size()
+              << " runs\n";
+    for (robotik::EventGraph::Operation const& op : graph.operations)
+    {
+        std::cout << "  " << op.name << "  " << seconds(op.duration) << " (+/- "
+                  << seconds(op.deviation) << ", " << op.runs << " runs)\n";
+    }
+    if (!cycle.blocked.empty())
+    {
+        std::cout << "  blocked: a circuit without token:";
+        for (std::size_t const op : cycle.blocked)
+        {
+            std::cout << ' ' << graph.operations[op].name;
+        }
+        std::cout << '\n';
+    }
+    else if (cycle.cycle)
+    {
+        std::cout << "  cycle " << seconds(*cycle.cycle) << " ("
+                  << std::lround(3600.0 / cycle.cycle->value()) << " parts per hour)\n";
+        std::cout << "  critical circuit:";
+        for (std::size_t const place : cycle.critical)
+        {
+            robotik::EventGraph::Place const& p = graph.places[place];
+            std::cout << ' ' << graph.operations[p.from].name << " -["
+                      << p.resource << "]->";
+        }
+        if (!cycle.critical.empty())
+        {
+            std::cout << ' '
+                      << graph.operations[graph.places[cycle.critical.front()].from].name;
+        }
+        std::cout << "\n  resources on it:";
+        for (std::string const& resource : cycle.critical_resources)
+        {
+            std::cout << ' ' << resource;
+        }
+        std::cout << '\n';
+        std::cout << "  bottleneck: "
+                  << (cycle.bottleneck.empty()
+                          ? "no resource alone: the order of the work"
+                          : cycle.bottleneck)
+                  << '\n';
+    }
+    else
+    {
+        std::cout << "  no cycle: nothing repeats in this run\n";
+    }
+    if (robotik::Result<void> written = robotik::writeEventGraph(graph, p_file);
+        !written)
+    {
+        std::cerr << s_program << ": " << written.error() << '\n';
+        return;
+    }
+    std::cout << "flowshop: " << p_file.string() << '\n';
+}
+
+// ----------------------------------------------------------------------------
+//! Plays runs with another simulator, one after the other, until it quits or
+//! leaves; prints each run when it is recorded.
+//! @param p_flowshop Not empty: the event graph of each run recorded is
+//!   written there (--flowshop).
+//! @return The record of each run; nothing when the port cannot be opened.
 // ----------------------------------------------------------------------------
 static std::optional<std::vector<robotik::RunRecord>>
 playExternal(std::vector<robotik::ExternalRun> p_runs,
              std::vector<std::string> p_metrics,
              bool p_trace,
-             unsigned short p_port)
+             unsigned short p_port,
+             std::filesystem::path const& p_flowshop = {})
 {
     robotik::ExternalServer server;
     if (robotik::Result<void> listened = server.listen(p_port); !listened)
@@ -247,12 +350,16 @@ playExternal(std::vector<robotik::ExternalRun> p_runs,
     robotik::ExternalRuns runs(
         std::move(p_runs),
         std::move(p_metrics),
-        [p_trace](robotik::RunRecord const& p_record,
-                  robotik::Simulation const* p_simulation)
+        [p_trace, &p_flowshop](robotik::RunRecord const& p_record,
+                               robotik::Simulation const* p_simulation)
         {
             if (p_trace && p_simulation != nullptr)
             {
                 printTrace(*p_simulation);
+            }
+            if (!p_flowshop.empty() && p_simulation != nullptr)
+            {
+                chronometer(*p_simulation, p_flowshop);
             }
             if (!p_record.error.empty())
             {
@@ -283,16 +390,19 @@ playExternal(std::vector<robotik::ExternalRun> p_runs,
             {
                 break;
             }
-            server.send(answer);
+            if (!answer.empty())
+            {
+                server.send(answer);
+            }
         }
     }
     return runs.records();
 }
 
 // ----------------------------------------------------------------------------
-/// One run of an opened simulation (its plugin, its world, its scenario): it
-/// goes until the scenario says it ends. @p_opened failed: the record says
-/// why.
+//! One run of an opened simulation (its plugin, its world, its scenario): it
+//! goes until the scenario says it ends. @p_opened failed: the record says
+//! why.
 // ----------------------------------------------------------------------------
 static robotik::RunRecord
 run(robotik::Result<robotik::StandaloneSimulation> p_opened,
@@ -301,7 +411,8 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
     std::optional<std::uint64_t> p_seed,
     std::vector<std::string> const& p_metrics,
     bool p_trace,
-    robotik::Pacer const& p_pace)
+    robotik::Pacer const& p_pace,
+    std::filesystem::path const& p_flowshop = {})
 {
     if (!p_opened)
     {
@@ -354,12 +465,16 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
     {
         printTrace(simulation);
     }
+    if (!p_flowshop.empty())
+    {
+        chronometer(simulation, p_flowshop);
+    }
     return robotik::captureRun(simulation, p_case, p_metrics);
 }
 
 // -----------------------------------------------------------------------------
-/// Runs a factory until its job is done, its timeout or the safety net.
-/// @return The exit code: 0 passed, 2 failed, 1 a load error.
+//! Runs a factory until its job is done, its timeout or the safety net.
+//! @return The exit code: 0 passed, 2 failed, 1 a load error.
 static int runFactory(Options const& p_options)
 {
     if (p_options.seed || !p_options.report.empty())
@@ -417,6 +532,64 @@ static int runFactory(Options const& p_options)
 }
 
 // -----------------------------------------------------------------------------
+//! --check: loads the scenario without running it and looks for a
+//! situation where its GRAFCET blocks.
+//! @return 0 when it cannot block, 2 when it can, 1 when it does not load.
+static int checkScenario(Options const& p_options)
+{
+    auto opened = robotik::StandaloneSimulation::openPlugin(p_options.file);
+    if (!opened)
+    {
+        std::cerr << opened.error() << '\n';
+        return 1;
+    }
+    robotik::Result<robotik::LivenessReport> checked =
+        robotik::checkLiveness(opened.value().simulation().mission());
+    if (!checked)
+    {
+        std::cout << "check: " << checked.error() << '\n';
+        return 0;
+    }
+    robotik::LivenessReport const& report = checked.value();
+    std::cout << "check: " << report.situations << " situations"
+              << (report.complete ? "" : " (stopped at the limit)") << '\n';
+    if (!report.free_inputs.empty())
+    {
+        std::cout << "  inputs taken as free:";
+        for (std::string const& input : report.free_inputs)
+        {
+            std::cout << ' ' << input;
+        }
+        std::cout << '\n';
+    }
+    for (robotik::LivenessReport::Blocking const& blocking : report.blockings)
+    {
+        std::cout << "  BLOCKED after:\n";
+        for (std::string const& event : blocking.trace)
+        {
+            std::cout << "    " << event << '\n';
+        }
+        for (std::string const& wait : blocking.waits)
+        {
+            std::cout << "  " << wait << '\n';
+        }
+    }
+    for (std::string const& transition : report.never_fired)
+    {
+        std::cout << "  never fires: " << transition << '\n';
+    }
+    if (!report.blockings.empty())
+    {
+        std::cout << "check: the GRAFCET can block\n";
+        return 2;
+    }
+    std::cout << "check: no blocking"
+              << (report.complete ? "" : " among the situations explored")
+              << '\n';
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
 int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
 {
     s_program = p_program;
@@ -450,6 +623,16 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
             std::cerr << s_program << ": --input gives the inputs of one "
                          "scenario, not of an experiment nor a factory\n";
             return 1;
+        }
+        if (options->check)
+        {
+            if (factory || robotik::isExperiment(options->file))
+            {
+                std::cerr << s_program << ": --check reads one scenario, not "
+                             "an experiment nor a factory\n";
+                return 1;
+            }
+            return checkScenario(*options);
         }
         if (factory)
         {
@@ -604,7 +787,8 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
                                                          openScenario } },
                                  { "time" },
                                  true,
-                                 *options->external);
+                                 *options->external,
+                                 options->flowshop);
                 if (!records)
                 {
                     return 1;
@@ -628,7 +812,8 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
                                           options->seed,
                                           { "time" },
                                           true,
-                                          options->pace));
+                                          options->pace,
+                                          options->flowshop));
             }
             for (robotik::Check const& check : report.runs.back().checks)
             {

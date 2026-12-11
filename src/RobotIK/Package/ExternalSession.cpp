@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -25,7 +26,7 @@ namespace robotik
 {
 
 // ----------------------------------------------------------------------------
-/// A string as a JSON string, quotes included.
+//! A string as a JSON string, quotes included.
 static std::string quoted(std::string const& p_text)
 {
     std::string out = "\"";
@@ -68,7 +69,7 @@ static std::string quoted(std::string const& p_text)
 }
 
 // ----------------------------------------------------------------------------
-/// A finite number as JSON, with ten significant digits.
+//! A finite number as JSON, with ten significant digits.
 static std::string number(double p_value)
 {
     std::ostringstream out;
@@ -78,8 +79,8 @@ static std::string number(double p_value)
 }
 
 // ----------------------------------------------------------------------------
-/// @return True for the term of a query that @p p_queries names:
-///   "(skill_succeeded CheckIn)" for skill_succeeded.
+//! @return True for the term of a query that @p p_queries names:
+//!   "(skill_succeeded CheckIn)" for skill_succeeded.
 static bool isTermOf(std::string const& p_name,
                      std::vector<std::string> const& p_queries)
 {
@@ -110,61 +111,120 @@ ExternalSession::ExternalSession(Simulation& p_simulation,
     }
 }
 
+// ----------------------------------------------------------------------------
+std::string jsonRpcId(ConfigNode const& p_request)
+{
+    ConfigNode const& id = p_request.at("id");
+    if (!id.isScalar())
+    {
+        return "null";
+    }
+    std::string const& text = id.scalar();
+    char* end = nullptr;
+    (void)std::strtod(text.c_str(), &end);
+    bool const numeric = !text.empty() && end == text.c_str() + text.size();
+    return numeric ? text : quoted(text);
+}
+
+// ----------------------------------------------------------------------------
+std::string jsonRpcResult(std::string const& p_id, std::string const& p_result)
+{
+    return "{\"jsonrpc\": \"2.0\", \"id\": " + p_id + ", \"result\": " +
+           p_result + "}";
+}
+
+// ----------------------------------------------------------------------------
+std::string jsonRpcError(std::string const& p_id,
+                         int p_code,
+                         std::string const& p_message)
+{
+    return "{\"jsonrpc\": \"2.0\", \"id\": " + p_id +
+           ", \"error\": {\"code\": " + std::to_string(p_code) +
+           ", \"message\": " + quoted(p_message) + "}}";
+}
+
 // -----------------------------------------------------------------------------
 std::string ExternalSession::handle(std::string const& p_line)
 {
     Result<ConfigNode> const parsed = ConfigNode::parse(p_line);
-    Result<void> played = success();
-    if (!parsed || !parsed.value().isMap())
+    if (!parsed)
     {
-        played = failure("not a JSON object" +
-                         (parsed ? std::string() : ": " + parsed.error()));
+        return jsonRpcError("null", PARSE_ERROR, "parse error: " + parsed.error());
+    }
+    ConfigNode const& request = parsed.value();
+    if (!request.isMap() || request.text("jsonrpc") != "2.0" ||
+        request.text("method").empty())
+    {
+        return jsonRpcError(
+            "null",
+            INVALID_REQUEST,
+            "invalid request: a JSON object with \"jsonrpc\": \"2.0\" and a "
+            "\"method\"");
+    }
+    // A request without id is a notification: it gets no answer.
+    bool const notification = !request.has("id");
+    std::string const id = jsonRpcId(request);
+    std::string const method = request.text("method");
+    if (method != "reset" && method != "step" && method != "conclude" &&
+        method != "quit")
+    {
+        return notification
+                   ? std::string()
+                   : jsonRpcError(id,
+                                 METHOD_NOT_FOUND,
+                                 "unknown method '" + method +
+                                     "' (known: reset, step, conclude, quit)");
+    }
+    ConfigNode const& params = request.at("params");
+    Result<void> played = success();
+    if (!params.isNull() && !params.isMap())
+    {
+        played = failure("params must be an object");
     }
     else
     {
         // The cell throws std::invalid_argument for what it refuses (a
-        // speaker the robot does not have): the message is refused, the
+        // speaker the robot does not have): the request is refused, the
         // session goes on.
         try
         {
-            played = play(parsed.value());
+            played = play(method, params);
         }
         catch (std::invalid_argument const& p_error)
         {
             played = failure(p_error.what());
         }
     }
+    if (notification || !m_running)
+    {
+        return std::string();
+    }
     if (!played)
     {
-        return "{\"error\": " + quoted(played.error()) + "}";
+        return jsonRpcError(id, INVALID_PARAMS, played.error());
     }
-    return m_running ? answer() : std::string();
+    return jsonRpcResult(id, answer());
 }
 
 // -----------------------------------------------------------------------------
-Result<void> ExternalSession::play(ConfigNode const& p_message)
+Result<void> ExternalSession::play(std::string const& p_method,
+                                   ConfigNode const& p_params)
 {
-    std::string const op = p_message.text("op");
-    if (op == "reset")
+    if (p_method == "reset")
     {
-        return reset(p_message);
+        return reset(p_params);
     }
-    if (op == "step")
+    if (p_method == "step")
     {
-        return step(p_message);
+        return step(p_params);
     }
-    if (op == "conclude")
+    if (p_method == "conclude")
     {
         m_simulation.conclude();
         return success();
     }
-    if (op == "quit")
-    {
-        m_running = false;
-        return success();
-    }
-    return failure("unknown op '" + op +
-                   "' (known: reset, step, conclude, quit)");
+    m_running = false; // quit
+    return success();
 }
 
 // -----------------------------------------------------------------------------

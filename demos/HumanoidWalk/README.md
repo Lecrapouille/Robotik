@@ -1,10 +1,6 @@
 # 🚶 HumanoidWalk
 
-A LimX HU_D04_01 humanoid (31 joints) walks in a circle with the walking
-policy trained by LimX. No training is needed: the policy (`policy.onnx`)
-comes with [humanoid-rl-deploy-cpp](https://github.com/limxdynamics/humanoid-rl-deploy-cpp),
-the robot with [humanoid-description](https://github.com/limxdynamics/humanoid-description)
-(both Apache-2.0).
+A LimX HU_D04_01 humanoid (31 joints) walks in a circle with the walking policy trained by LimX. No training is needed: the policy (`policy.onnx`) comes with [humanoid-rl-deploy-cpp](https://github.com/limxdynamics/humanoid-rl-deploy-cpp), the robot with [humanoid-description](https://github.com/limxdynamics/humanoid-description) (both Apache-2.0).
 
 ## 🔨 Build
 
@@ -21,10 +17,7 @@ Two scenarios:
   Stop) and shows the path radius, the turns and the pelvis height.
 - `walk_circle` (test): 25 s on a circle of 1 m, judged by assertions.
 
-`prepare_assets.py` writes `data/hu_d04/` (gitignored): the serial URDF
-without its floating joint, the meshes, `walk.onnx` and its contract
-`walk.yaml` (joint order, PD gains, default posture, scales, armature).
-Without ONNX Runtime or this folder, `make` skips the plugin.
+`prepare_assets.py` writes `data/hu_d04/` (gitignored): the serial URDF without its floating joint, the meshes, `walk.onnx` and its contract `walk.yaml` (joint order, PD gains, default posture, scales, armature). Without ONNX Runtime or this folder, `make` skips the plugin.
 
 ## ⚙ How it works
 
@@ -48,5 +41,4 @@ Without ONNX Runtime or this folder, `make` skips the plugin.
 - The command (`vx`, `vy`, `yaw_rate`) is in the scenario parameters. The
   circle radius is `vx / yaw_rate`.
 
-Metrics: `humanoid.height_min`, `humanoid.distance`, `humanoid.turns`,
-`humanoid.radius`, `humanoid.commanded_radius`.
+Metrics: `humanoid.height_min`, `humanoid.distance`, `humanoid.turns`, `humanoid.radius`, `humanoid.commanded_radius`.

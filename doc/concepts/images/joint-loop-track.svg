@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">The joint loop of the track mode</title>
+<desc id="desc">The table of the planned move gives the reference position, speed and acceleration of the joint. The proportional and derivative terms push on the errors. The mass matrix times the planned accelerations and the gravity and Coriolis effort are added before any error. The sum is clamped to the effort limit and sent to the motor. The backend measures the position and the speed, the mass matrix and the gravity effort.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #eef4ea; stroke: #5f8f4e; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+</style>
+<rect width="900" height="470" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">One joint in track mode, at each physics step</text>
+<rect x="32" y="70" width="230" height="76" rx="10" class="box"/>
+<text x="147.0" y="103.0" text-anchor="middle">planned move</text>
+<text x="147.0" y="127.0" class="small" text-anchor="middle">q_ref, v_ref, a_ref</text>
+<rect x="330" y="62" width="250" height="44" rx="10" class="box"/>
+<text x="345" y="90">kp × (q_ref − q)</text>
+<rect x="330" y="116" width="250" height="44" rx="10" class="box"/>
+<text x="345" y="144">kd × (v_ref − v)</text>
+<rect x="330" y="170" width="250" height="44" rx="10" class="box"/>
+<text x="345" y="198">M(q) × a_ref</text>
+<rect x="330" y="224" width="250" height="44" rx="10" class="box"/>
+<text x="345" y="252">b(q, v)</text>
+<text x="652" y="198" class="note">feedforward</text>
+<text x="652" y="252" class="note">gravity, Coriolis</text>
+<path d="M262 92 L325 84" class="arrow"/>
+<path d="M262 108 L325 138" class="arrow"/>
+<path d="M262 124 L325 192" class="arrow"/>
+<circle cx="640" cy="300" r="18" fill="#fff" stroke="#20334b" stroke-width="3"/>
+<text x="631" y="306">+</text>
+<path d="M580 84H640" class="line"/>
+<path d="M580 138H640" class="line"/>
+<path d="M580 192H640" class="line"/>
+<path d="M580 246H640" class="line"/>
+<path d="M640 84 L640 277" class="arrow"/>
+<rect x="700" y="274" width="168" height="52" rx="10" class="box"/>
+<text x="784.0" y="295.0" text-anchor="middle">clamp</text>
+<text x="784.0" y="319.0" class="small" text-anchor="middle">effort limit</text>
+<path d="M658 300 L695 300" class="arrow"/>
+<rect x="700" y="370" width="168" height="64" rx="10" class="lib"/>
+<text x="784.0" y="397.0" text-anchor="middle">motor</text>
+<text x="784.0" y="421.0" class="small" text-anchor="middle">MuJoCo or a drive</text>
+<path d="M784 326 L784 365" class="arrow"/>
+<rect x="330" y="370" width="250" height="64" rx="10" class="box"/>
+<text x="455.0" y="397.0" text-anchor="middle">backend measures</text>
+<text x="455.0" y="421.0" class="small" text-anchor="middle">q, v, M(q), b(q, v)</text>
+<path d="M700 402 L585 402" class="arrow"/>
+<path d="M330 402 L300 402 L300 140 L325 140" class="darrow"/>
+<text x="40" y="300" class="note">The PD part corrects</text>
+<text x="40" y="322" class="note">what the model misses.</text>
+<text x="40" y="370" class="note">MujocoOptions::</text>
+<text x="40" y="392" class="note">gravity_compensation</text>
+<text x="40" y="414" class="note">= false sets b to zero.</text>
+</svg>

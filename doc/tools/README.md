@@ -16,7 +16,7 @@ To change a diagram, edit its function in `diagrams.py`, then run:
 
 ```bash
 python3 doc/tools/diagrams.py
-magick doc/concepts/images/layers.svg /tmp/layers.png   # look at the result
+magick doc/architecture/images/layers.svg /tmp/layers.png   # look at the result
 ```
 
 The script needs Python 3 only. It writes every diagram again: compare the result with `git diff`. A few drawings are written by hand (the docstring of `diagrams.py` lists them): edit those SVG files directly, in the same style.

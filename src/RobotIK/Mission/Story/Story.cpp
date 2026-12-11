@@ -21,38 +21,38 @@
 namespace robotik
 {
 
-/// The slowest an actor goes while it turns, as a part of its speed: never
-/// zero, or the legs stop and the body slides round.
+//! The slowest an actor goes while it turns, as a part of its speed: never
+//! zero, or the legs stop and the body slides round.
 static constexpr double SLOWEST = 0.45;
-/// Close enough to a point of a path (m).
+//! Close enough to a point of a path (m).
 static constexpr double PATH_TOLERANCE = 0.15;
-/// Where walk_to stops near a place or a point (m), without a distance.
+//! Where walk_to stops near a place or a point (m), without a distance.
 static constexpr double PLACE_STOP = 0.1;
-/// A follower beside its target walks again when this far from its spot (m).
+//! A follower beside its target walks again when this far from its spot (m).
 static constexpr double BESIDE_MARGIN_M = 0.3;
-/// Where walk_to stops near an entity (m), without a distance: a polite
-/// distance from a person or a robot.
+//! Where walk_to stops near an entity (m), without a distance: a polite
+//! distance from a person or a robot.
 static constexpr double ENTITY_STOP = 0.8;
-/// Facing a heading, within this angle (rad).
+//! Facing a heading, within this angle (rad).
 static constexpr double FACING = 0.03;
-/// Words said in one second, for a say without a duration.
+//! Words said in one second, for a say without a duration.
 static constexpr double WORDS_PER_SECOND = 2.5;
-/// A play without a duration lasts this long (s).
+//! A play without a duration lasts this long (s).
 static constexpr double PLAY_LENGTH = 2.0;
-/// Most actions one event may end in one step: a story of instant actions
-/// that loops cannot hang the run.
+//! Most actions one event may end in one step: a story of instant actions
+//! that loops cannot hang the run.
 static constexpr int MOST_ACTIONS_PER_STEP = 64;
 
 // -----------------------------------------------------------------------------
-/// An angle in [-pi, pi].
+//! An angle in [-pi, pi].
 static double wrap(double p_angle)
 {
     return std::remainder(p_angle, 2.0 * std::numbers::pi);
 }
 
 // -----------------------------------------------------------------------------
-/// Horizontal distance between two points.
-/// Heading (rad) of a rotation about the vertical.
+//! Horizontal distance between two points.
+//! Heading (rad) of a rotation about the vertical.
 static double yawOf(Quaternion const& p_rotation)
 {
     return std::atan2(
@@ -68,7 +68,7 @@ static double flat(Vector3 const& p_a, Vector3 const& p_b)
 }
 
 // -----------------------------------------------------------------------------
-/// Number of words of a sentence.
+//! Number of words of a sentence.
 static std::size_t words(std::string const& p_text)
 {
     std::istringstream stream(p_text);
@@ -78,7 +78,7 @@ static std::size_t words(std::string const& p_text)
 }
 
 // ----------------------------------------------------------------------------
-/// The keywords a story may use: the built-in ones, then the custom ones.
+//! The keywords a story may use: the built-in ones, then the custom ones.
 static std::string knownKeywords(std::vector<CustomStoryAction> const& p_custom)
 {
     std::string known;
@@ -175,17 +175,17 @@ Story::Story(
 }
 
 // ----------------------------------------------------------------------------
-/// What an action of an actor uses: two branches of a parallel cannot use
-/// the same channel.
+//! What an action of an actor uses: two branches of a parallel cannot use
+//! the same channel.
 enum Channel : unsigned
 {
-    BODY = 1U,  ///< moves, turns, clips, teleport, show
-    VOICE = 2U, ///< say
-    FACE = 4U,  ///< expression
+    BODY = 1U,  //!< moves, turns, clips, teleport, show
+    VOICE = 2U, //!< say
+    FACE = 4U,  //!< expression
 };
 
 // -----------------------------------------------------------------------------
-/// The channels named in a message.
+//! The channels named in a message.
 static std::string channelNames(unsigned p_channels)
 {
     std::string names;

@@ -13,14 +13,14 @@
 #include <cmath>
 #include <numbers>
 
-/// Time between two points of the speed curves (s).
+//! Time between two points of the speed curves (s).
 #define SPEED_PERIOD_S 0.1
-/// Priority of the activities: above Walk, so they preempt it.
+//! Priority of the activities: above Walk, so they preempt it.
 #define ACTIVITY_PRIORITY_BOOST 50
 
 // ****************************************************************************
-/// Plays the moves of an activity: writes the command of each move, then
-/// ticks the walk skill of the duck that follows it.
+//! Plays the moves of an activity: writes the command of each move, then
+//! ticks the walk skill of the duck that follows it.
 // ****************************************************************************
 class ActivitySkill final: public robotik::Skill
 {

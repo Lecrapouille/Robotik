@@ -17,7 +17,7 @@
 using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
-/// The 6-axis arm and a free cube 1 m above the floor, rigid physics.
+//! The 6-axis arm and a free cube 1 m above the floor, rigid physics.
 static robotik::CellDesc armAndCube()
 {
     robotik::EntityDesc arm;
@@ -64,7 +64,7 @@ TEST(StandaloneCell, ABrokenWorldIsAMessage)
     EXPECT_NE(opened.error().find("robot"), std::string::npos);
 }
 
-/// A driver without hardware: the joints reach their targets at once.
+//! A driver without hardware: the joints reach their targets at once.
 class InstantDriver final: public robotik::RobotBackend
 {
 public:

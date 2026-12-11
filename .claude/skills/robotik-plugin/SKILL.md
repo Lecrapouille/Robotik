@@ -161,6 +161,14 @@ Tests touching plugins: `tests/Plugin/TestPlugin.cpp` (HelloWorld ids,
 panel text `updates=N keys=N homes=N`, scenario names). Update them if you
 change HelloWorld.
 
+## C++ comments and headers
+
+Use `//!` for Doxygen comments and `//!<` for trailing member comments.
+Keep ordinary comments and separator banners as `//`.
+Frame each `//! @file` comment block with `// ` followed by 76 asterisks,
+immediately before and after the block.
+Leave one blank line between the closing banner and `#pragma once`.
+
 ## C++ function separators
 
 In `.cpp` files, put `// ` followed by 77 dashes before each named function

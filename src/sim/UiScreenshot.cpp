@@ -5,9 +5,11 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file UiScreenshot.cpp
-/// --screenshot-ui: a PNG of the whole window, panels included, to check
-/// the interface without a person in front of it.
+// ****************************************************************************
+//! @file UiScreenshot.cpp
+//! --screenshot-ui: a PNG of the whole window, panels included, to check
+//! the interface without a person in front of it.
+// ****************************************************************************
 
 #include "MainLoop.hpp"
 
@@ -33,7 +35,7 @@
 #include <stb_image_write.h>
 #pragma GCC diagnostic pop
 
-/// glReadPixels, found through GLFW: the simulator does not link OpenGL.
+//! glReadPixels, found through GLFW: the simulator does not link OpenGL.
 using ReadPixels = void (*)(int, int, int, int, unsigned, unsigned, void*);
 
 // -----------------------------------------------------------------------------

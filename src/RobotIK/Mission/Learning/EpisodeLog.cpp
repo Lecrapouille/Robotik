@@ -19,7 +19,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Escapes a string as a JSON string.
+//! Escapes a string as a JSON string.
 static std::string quoted(std::string_view p_text)
 {
     std::string result = "\"";
@@ -35,7 +35,7 @@ static std::string quoted(std::string_view p_text)
 }
 
 // -----------------------------------------------------------------------------
-/// Prints a finite number at full precision, or null.
+//! Prints a finite number at full precision, or null.
 static std::string number(double p_value)
 {
     if (!std::isfinite(p_value))
@@ -48,7 +48,7 @@ static std::string number(double p_value)
 }
 
 // -----------------------------------------------------------------------------
-/// Writes one observation or action space as a JSON array.
+//! Writes one observation or action space as a JSON array.
 static void writeSpace(std::ostream& p_out, Space const& p_space)
 {
     p_out << '[';

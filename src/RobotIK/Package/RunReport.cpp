@@ -10,6 +10,8 @@
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 #include "RobotIK/Mission/Story/Story.hpp"
 #include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Robot/Motion/MotionLimits.hpp"
+#include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -23,7 +25,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Escapes a string as a JSON string.
+//! Escapes a string as a JSON string.
 static std::string quoted(std::string_view p_text)
 {
     std::string result = "\"";
@@ -61,7 +63,7 @@ static std::string quoted(std::string_view p_text)
 }
 
 // -----------------------------------------------------------------------------
-/// Prints a finite number, or null when it is not.
+//! Prints a finite number, or null when it is not.
 static std::string number(double p_value)
 {
     if (!std::isfinite(p_value))
@@ -71,6 +73,31 @@ static std::string number(double p_value)
     std::ostringstream stream;
     stream << std::setprecision(10) << p_value;
     return stream.str();
+}
+
+// -----------------------------------------------------------------------------
+//! One line for the joints of estimated limits, grouped by robot:
+//! "robot: joint1, joint2; left: joint1".
+static std::string estimatedSummary(std::vector<std::string> const& p_joints)
+{
+    std::string text;
+    std::string robot;
+    for (std::string const& full : p_joints)
+    {
+        std::size_t const dot = full.find('.');
+        std::string const owner = full.substr(0, dot);
+        std::string const joint = full.substr(dot + 1);
+        if (owner != robot)
+        {
+            text += (text.empty() ? "" : "; ") + owner + ": " + joint;
+            robot = owner;
+        }
+        else
+        {
+            text += ", " + joint;
+        }
+    }
+    return text;
 }
 
 // -----------------------------------------------------------------------------
@@ -99,6 +126,15 @@ RunRecord captureRun(Simulation const& p_simulation,
     for (auto const& [id, level] : physics.overrides)
     {
         record.physics += ", " + id + ": " + toString(level);
+    }
+    for (RobotRuntime const* runtime : p_simulation.cell().runtimes())
+    {
+        JointSet const& joints = runtime->robot().getJoints();
+        for (JointId const id : limitsOf(joints).estimated)
+        {
+            record.estimated_limits.push_back(runtime->robot().getId() + "." +
+                                              joints.getName(id));
+        }
     }
     record.checks = p_simulation.checks();
     if (PlanExecutor const* planner = p_simulation.mission().planner())
@@ -148,9 +184,9 @@ bool passed(RunReport const& p_report)
 }
 
 // -----------------------------------------------------------------------------
-/// Writes which values of each input the runs played, with the failed runs
-/// of each value, and the assertions that did not apply: where the failures
-/// gather, and what the runs did not test.
+//! Writes which values of each input the runs played, with the failed runs
+//! of each value, and the assertions that did not apply: where the failures
+//! gather, and what the runs did not test.
 static void writeCoverage(RunReport const& p_report, std::ostream& p_out)
 {
     struct Played
@@ -289,6 +325,11 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
             }
         }
         p_out << '\n';
+        if (!run.estimated_limits.empty())
+        {
+            p_out << "         estimated acceleration and jerk: "
+                  << estimatedSummary(run.estimated_limits) << '\n';
+        }
         if (run.planner.used)
         {
             p_out << "         planner " << run.planner.state << ": "
@@ -343,7 +384,13 @@ void writeJson(RunReport const& p_report, std::ostream& p_out)
               << "      \"perception\": " << quoted(run.perception) << ",\n"
               << "      \"physics\": " << quoted(run.physics) << ",\n"
               << "      \"localization\": " << quoted(run.localization) << ",\n"
-              << "      \"hearing\": " << quoted(run.hearing) << ",\n";
+              << "      \"hearing\": " << quoted(run.hearing) << ",\n"
+              << "      \"estimated_limits\": [";
+        for (std::size_t k = 0; k < run.estimated_limits.size(); ++k)
+        {
+            p_out << (k == 0 ? "" : ", ") << quoted(run.estimated_limits[k]);
+        }
+        p_out << "],\n";
         if (!run.error.empty())
         {
             p_out << "      \"error\": " << quoted(run.error) << ",\n";

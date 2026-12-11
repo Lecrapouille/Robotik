@@ -14,7 +14,7 @@
 #include <unordered_set>
 
 // -----------------------------------------------------------------------------
-/// Says whether beliefs are filled from the ground truth.
+//! Says whether beliefs are filled from the ground truth.
 static void oracleLine(robotik::Simulation const& p_simulation)
 {
     if (robotik::hasOracle(p_simulation.mission()))

@@ -5,9 +5,12 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-/// @file TrayLogic.hpp
-/// One arm supports a tray of glasses. The other drills a path on the tray.
-/// This file connects their skills to the timed planning actions.
+// ****************************************************************************
+//! @file TrayLogic.hpp
+//! One arm supports a tray of glasses. The other drills a path on the tray.
+//! This file connects their skills to the timed planning actions.
+// ****************************************************************************
+
 #pragma once
 
 #include "RobotIK/Robot/Robot.hpp"
@@ -21,9 +24,9 @@ namespace dual_arm
 {
 
 // ****************************************************************************
-/// ScenarioLogic of the tray scenario. Publishes @c dual_arm.overlap
-/// (seconds during which both arms ran a skill) and @c dual_arm.contact
-/// (seconds during which a tool touched one of the entities it works on).
+//! ScenarioLogic of the tray scenario. Publishes @c dual_arm.overlap
+//! (seconds during which both arms ran a skill) and @c dual_arm.contact
+//! (seconds during which a tool touched one of the entities it works on).
 // ****************************************************************************
 class TrayLogic final: public robotik::ScenarioLogic
 {
@@ -49,10 +52,10 @@ private:
 
     std::vector<std::string> m_trays;
     std::vector<std::string> m_pads;
-    /// Trays the drill followed its path on (its skill succeeded).
+    //! Trays the drill followed its path on (its skill succeeded).
     std::set<std::string, std::less<>> m_drilled;
-    /// Arguments of (touching tool workpiece), for each tool and what it
-    /// works on.
+    //! Arguments of (touching tool workpiece), for each tool and what it
+    //! works on.
     std::vector<std::vector<std::string>> m_touches;
     double m_overlap = 0.0;
     double m_contact = 0.0;

@@ -20,7 +20,7 @@
 #include <numbers>
 
 // -----------------------------------------------------------------------------
-/// Camera 1 m above the base origin, looking down.
+//! Camera 1 m above the base origin, looking down.
 static robotik::Pose downward()
 {
     return { { 0.0, 0.0, 1.0 },
@@ -28,7 +28,7 @@ static robotik::Pose downward()
                  robotik::Radians(std::numbers::pi), { 1.0, 0.0, 0.0 }) };
 }
 
-/// Gray image of the right size, counts captures.
+//! Gray image of the right size, counts captures.
 class FlatSource final: public robotik::FrameSource
 {
 public:
@@ -51,7 +51,7 @@ public:
     int captures = 0;
 };
 
-/// Reports one object at a fixed pixel.
+//! Reports one object at a fixed pixel.
 class FixedDetector final: public robotik::CameraDetector
 {
 public:
@@ -253,8 +253,8 @@ TEST(Beliefs, APersonHasASmoothedVelocity)
 }
 
 // -----------------------------------------------------------------------------
-/// A frame of people seen at @p p_points (optical frame = frame of the
-/// beliefs), each with confidence @p p_confidence.
+//! A frame of people seen at @p p_points (optical frame = frame of the
+//! beliefs), each with confidence @p p_confidence.
 static robotik::Detections
 peopleAt(double p_time,
          std::vector<robotik::Vector3> const& p_points,

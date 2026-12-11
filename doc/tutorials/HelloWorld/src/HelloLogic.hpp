@@ -10,11 +10,11 @@
 #include "RobotIK/Mission/ScenarioLogic.hpp"
 
 // ****************************************************************************
-/// Lesson 1: the smallest scenario logic.
-///
-/// It counts the simulation steps, publishes the count as the metric
-/// "hello.ticks", and succeeds after two seconds. The scenario file asserts
-/// on that metric.
+//! Lesson 1: the smallest scenario logic.
+//!
+//! It counts the simulation steps, publishes the count as the metric
+//! "hello.ticks", and succeeds after two seconds. The scenario file asserts
+//! on that metric.
 // ****************************************************************************
 class HelloLogic final: public robotik::ScenarioLogic
 {

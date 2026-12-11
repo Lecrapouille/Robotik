@@ -17,7 +17,7 @@
 #include <sstream>
 #include <string>
 
-/// Loads the fly scenario logic and its view.
+//! Loads the fly scenario logic and its view.
 class FlyPlugin final: public robotik::ScenarioPlugin
 {
 public:
@@ -105,7 +105,7 @@ public:
 private:
 
     // -----------------------------------------------------------------------------
-    /// Installs a brain loaded in the background, once it is ready.
+    //! Installs a brain loaded in the background, once it is ready.
     void poll()
     {
         if (!m_loading.valid() || m_loading.wait_for(std::chrono::seconds(0)) !=

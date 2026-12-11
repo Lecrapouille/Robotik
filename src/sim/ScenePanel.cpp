@@ -20,9 +20,9 @@
 static constexpr char const* STOP = "Stop";
 
 // -----------------------------------------------------------------------------
-/// The robot or the object that entity @p_id belongs to: the first of its
-/// ancestors that is an object (a shape, not a decoration) or the root of
-/// a robot. Nothing for the floor or a decoration.
+//! The robot or the object that entity @p_id belongs to: the first of its
+//! ancestors that is an object (a shape, not a decoration) or the root of
+//! a robot. Nothing for the floor or a decoration.
 static Selection ownerOf(App& p_app, compages::world::EntityId p_id)
 {
     compages::world::Entity entity = p_app.world->entity(p_id);
@@ -47,8 +47,8 @@ static Selection ownerOf(App& p_app, compages::world::EntityId p_id)
 }
 
 // -----------------------------------------------------------------------------
-/// A click without drag in the view selects what is under the mouse, or
-/// nothing. @p_at and @p_size: the view on the screen.
+//! A click without drag in the view selects what is under the mouse, or
+//! nothing. @p_at and @p_size: the view on the screen.
 static void pickInView(App& p_app, ImVec2 p_at, ImVec2 p_size)
 {
     ImGuiIO const& io = ImGui::GetIO();
@@ -70,8 +70,8 @@ static void pickInView(App& p_app, ImVec2 p_at, ImVec2 p_size)
 }
 
 // -----------------------------------------------------------------------------
-/// The selected object in the 3D view: a light box where it is, an amber
-/// one where the robot believes it is. Drawn at the next render only.
+//! The selected object in the 3D view: a light box where it is, an amber
+//! one where the robot believes it is. Drawn at the next render only.
 static void markSelection(App& p_app)
 {
     Selection const& chosen = p_app.ui.selection;
@@ -121,7 +121,7 @@ static void markSelection(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Colored frame around the view: the state of the run at a glance.
+//! Colored frame around the view: the state of the run at a glance.
 static void runFrame(App const& p_app, ImVec2 p_at, ImVec2 p_size)
 {
     ImVec4 color;
@@ -259,6 +259,7 @@ void sceneView(App& p_app, bool p_compact)
     p_app.view_hovered = ImGui::IsItemHovered() || ImGui::IsItemActive();
     pickInView(p_app, at, size);
     markSelection(p_app);
+    markCritical(p_app);
     if (p_app.view.valid())
     {
         // The device puts the first row at the bottom.

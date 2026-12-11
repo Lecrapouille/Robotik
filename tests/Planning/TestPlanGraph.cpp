@@ -10,7 +10,7 @@
 #include "RobotIK/Autonomy/Planning/PlanGraph.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
 
-/// Arms that pick and place; one hand each.
+//! Arms that pick and place; one hand each.
 static char const* const ARMS = R"(
 (define (domain arms)
   (:requirements :typing :negative-preconditions)
@@ -25,8 +25,8 @@ static char const* const ARMS = R"(
     :effect (and (at ?p ?b) (free ?r) (not (holding ?r ?p)))))
 )";
 
-/// One arm carries a tray while the other one visits the glasses on it:
-/// visit needs the tray held all along (required concurrency).
+//! One arm carries a tray while the other one visits the glasses on it:
+//! visit needs the tray held all along (required concurrency).
 static char const* const TRAY = R"(
 (define (domain tray)
   (:requirements :typing :durative-actions)
@@ -44,7 +44,7 @@ static char const* const TRAY = R"(
 )";
 
 // -----------------------------------------------------------------------------
-/// Footprints of @p_steps in @p_domain.
+//! Footprints of @p_steps in @p_domain.
 static std::vector<robotik::StepFootprint>
 prints(char const* p_domain, std::vector<robotik::GroundAction> const& p_steps)
 {
@@ -59,7 +59,7 @@ prints(char const* p_domain, std::vector<robotik::GroundAction> const& p_steps)
 }
 
 // -----------------------------------------------------------------------------
-/// A step of a sequential plan, at position @p_at.
+//! A step of a sequential plan, at position @p_at.
 static robotik::GroundAction
 at(std::size_t p_at, std::string p_name, std::vector<std::string> p_args)
 {
@@ -69,7 +69,7 @@ at(std::size_t p_at, std::string p_name, std::vector<std::string> p_args)
 }
 
 // -----------------------------------------------------------------------------
-/// End of step @p_step.
+//! End of step @p_step.
 static robotik::PlanEvent end(std::size_t p_step)
 {
     return { p_step, true };

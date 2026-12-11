@@ -19,7 +19,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// Reads one entry of @c cells:.
+//! Reads one entry of @c cells:.
 static Result<FactoryDesc::Cell> readCell(std::filesystem::path const& p_root,
                                           ConfigNode const& p_node)
 {
@@ -38,7 +38,7 @@ static Result<FactoryDesc::Cell> readCell(std::filesystem::path const& p_root,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads one entry of @c buffers:.
+//! Reads one entry of @c buffers:.
 static Result<FactoryDesc::Buffer> readBuffer(ConfigNode const& p_node)
 {
     FactoryDesc::Buffer buffer;
@@ -56,7 +56,7 @@ static Result<FactoryDesc::Buffer> readBuffer(ConfigNode const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the @c factory: section of @p p_document.
+//! Reads the @c factory: section of @p p_document.
 static Result<void> readFactory(FactoryDesc& p_factory,
                                 ConfigNode const& p_document)
 {
@@ -125,7 +125,7 @@ Result<FactoryDesc> loadFactory(std::filesystem::path const& p_path)
 }
 
 // -----------------------------------------------------------------------------
-/// Index of cell @p p_id, or the number of cells when there is none.
+//! Index of cell @p p_id, or the number of cells when there is none.
 static std::size_t cellIndex(FactoryDesc const& p_factory,
                              std::string_view p_id)
 {
@@ -268,7 +268,7 @@ std::vector<std::size_t> lineOf(FactoryDesc const& p_factory)
 }
 
 // -----------------------------------------------------------------------------
-/// The buffer after cell @p p_cell, or null for the last cell.
+//! The buffer after cell @p p_cell, or null for the last cell.
 static FactoryDesc::Buffer const* outputOf(FactoryDesc const& p_factory,
                                            std::string_view p_cell)
 {
@@ -278,8 +278,8 @@ static FactoryDesc::Buffer const* outputOf(FactoryDesc const& p_factory,
 }
 
 // -----------------------------------------------------------------------------
-/// Parts in the line at once: the pallets, else one per cell and the room
-/// of every buffer.
+//! Parts in the line at once: the pallets, else one per cell and the room
+//! of every buffer.
 static std::size_t palletsOf(FactoryDesc const& p_factory)
 {
     if (p_factory.pallets > 0U)
@@ -328,7 +328,7 @@ std::optional<Seconds> cycleTime(FactoryDesc const& p_factory)
 }
 
 // -----------------------------------------------------------------------------
-Result<void> writeFlowshop(FactoryDesc const& p_factory, std::ostream& p_output)
+Result<FlowshopTable> flowshopOf(FactoryDesc const& p_factory)
 {
     std::vector<std::size_t> const line = lineOf(p_factory);
     if (line.empty())
@@ -336,29 +336,44 @@ Result<void> writeFlowshop(FactoryDesc const& p_factory, std::ostream& p_output)
         return failure("factory '" + p_factory.id +
                        "' is not one line: no flowshop");
     }
+    FlowshopTable table;
+    table.pallets = palletsOf(p_factory);
     for (std::size_t const index : line)
     {
-        if (!(p_factory.cells[index].cycle.value() > 0.0))
+        FactoryDesc::Cell const& cell = p_factory.cells[index];
+        if (!(cell.cycle.value() > 0.0))
         {
-            return failure("cell '" + p_factory.cells[index].id +
-                           "' has no cycle: no flowshop");
+            return failure("cell '" + cell.id + "' has no cycle: no flowshop");
+        }
+        table.rows.push_back({ cell.id, false, 1U, cell.cycle });
+        if (FactoryDesc::Buffer const* buffer = outputOf(p_factory, cell.id))
+        {
+            table.rows.push_back(
+                { buffer->id, true, buffer->capacity, buffer->transit });
         }
     }
+    return table;
+}
+
+// -----------------------------------------------------------------------------
+Result<void> writeFlowshop(FactoryDesc const& p_factory, std::ostream& p_output)
+{
+    FlowshopTable table;
+    ROBOTIK_TRY_ASSIGN(table, flowshopOf(p_factory));
     p_output << "# Flowshop of the factory '" << p_factory.id
              << "' (RobotIK " << p_factory.file.filename().string() << ").\n"
              << "# Rows: the machines (cells and buffers, Name*n: n units).\n"
              << "# Column: the pallets that carry the parts.\n"
              << "# Cells: the time each machine works on a part (s).\n"
-             << "machine\\pallet,parts*" << palletsOf(p_factory) << '\n';
-    for (std::size_t const index : line)
+             << "machine\\pallet,parts*" << table.pallets << '\n';
+    for (FlowshopTable::Row const& row : table.rows)
     {
-        FactoryDesc::Cell const& cell = p_factory.cells[index];
-        p_output << cell.id << ',' << cell.cycle.value() << '\n';
-        if (FactoryDesc::Buffer const* buffer = outputOf(p_factory, cell.id))
+        p_output << row.machine;
+        if (row.buffer)
         {
-            p_output << buffer->id << '*' << buffer->capacity << ','
-                     << buffer->transit.value() << '\n';
+            p_output << '*' << row.units;
         }
+        p_output << ',' << row.time.value() << '\n';
     }
     return success();
 }

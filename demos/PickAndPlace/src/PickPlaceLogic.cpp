@@ -15,6 +15,9 @@
 #include "RobotIK/Mission/Mission.hpp"
 
 static constexpr double APPROACH_CLEARANCE = 0.10;
+//! The lift after a grasp ends this close to its goal, without a stop: the
+//! carry to the box cuts the corner (blending).
+static constexpr double LIFT_ZONE = 0.03;
 static constexpr double TRANSIT_CLEARANCE = 0.22;
 static constexpr int SKILL_PRIORITY = 100;
 
@@ -108,7 +111,9 @@ void PickPlaceLogic::setup(robotik::Mission& p_mission,
             name,
             robotik::Length(APPROACH_CLEARANCE),
             std::string{},
-            container);
+            container,
+            robotik::ApproachSkill::Path::Auto,
+            robotik::Length(LIFT_ZONE));
         skills.add<robotik::ApproachSkill>(describe("Reach(" + name + ")", arm),
                                            name,
                                            robotik::Length{},

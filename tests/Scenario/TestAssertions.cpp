@@ -17,7 +17,7 @@
 
 using Verdict = robotik::Check::Verdict;
 
-/// Conditions are names of a table of values the test changes over time.
+//! Conditions are names of a table of values the test changes over time.
 struct Board
 {
     std::map<std::string, double, std::less<>> values;
@@ -38,14 +38,14 @@ struct Board
 };
 
 // -----------------------------------------------------------------------------
-/// Parses one assertion from a YAML snippet.
+//! Parses one assertion from a YAML snippet.
 static robotik::Result<robotik::AssertionSpec> read(std::string const& p_yaml)
 {
     return robotik::readAssertion(robotik::ConfigNode::parse(p_yaml).take());
 }
 
 // -----------------------------------------------------------------------------
-/// Reads an assertion that is valid.
+//! Reads an assertion that is valid.
 static robotik::AssertionSpec spec(std::string const& p_yaml)
 {
     return read(p_yaml).take();

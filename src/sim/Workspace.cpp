@@ -20,16 +20,16 @@
 #include <string_view>
 #include <vector>
 
-/// Bump it when a default layout or default editors change: the layouts and
-/// the open editors saved in simulator.ini are then rebuilt once.
-static constexpr unsigned LAYOUT_VERSION = 24U;
+//! Bump it when a default layout or default editors change: the layouts and
+//! the open editors saved in simulator.ini are then rebuilt once.
+static constexpr unsigned LAYOUT_VERSION = 25U;
 
-/// Title, shortcut and hint of one workspace.
+//! Title, shortcut and hint of one workspace.
 struct WorkspaceInfo
 {
     char const* name;
     char const* shortcut;
-    /// A panel of the column where the plugin panels go.
+    //! A panel of the column where the plugin panels go.
     char const* anchor;
     char const* hint;
 };
@@ -59,7 +59,7 @@ static std::array<WorkspaceInfo, WORKSPACE_COUNT> const WORKSPACES{ {
 } };
 
 // -----------------------------------------------------------------------------
-/// Title, shortcut and hint of one workspace.
+//! Title, shortcut and hint of one workspace.
 static WorkspaceInfo const& infoOf(Workspace p_workspace)
 {
     return WORKSPACES[static_cast<std::size_t>(p_workspace)];
@@ -75,7 +75,7 @@ void selectWorkspace(App& p_app, Workspace p_workspace)
 
 // --- Optional windows --------------------------------------------------------
 
-/// One editor, with a stable name and its drawing function.
+//! One editor, with a stable name and its drawing function.
 struct PanelInfo
 {
     char const* name;
@@ -101,6 +101,7 @@ static std::array<PanelInfo, PANEL_COUNT> const PANELS{ {
     { "Planner", plannerPanel },
     { "World model", beliefsPanel },
     { "Perception", perceptionPanel },
+    { "Flowshop", flowshopPanel },
 } };
 
 // -----------------------------------------------------------------------------
@@ -153,7 +154,7 @@ PanelVisibility defaultPanels(Workspace p_workspace)
 }
 
 // -----------------------------------------------------------------------------
-/// Rebuild positions; only an explicit restore reopens default editors.
+//! Rebuild positions; only an explicit restore reopens default editors.
 static void arrangeWorkspace(App& p_app, bool p_defaults)
 {
     p_app.ui.reset_layout = true;
@@ -167,7 +168,7 @@ static void arrangeWorkspace(App& p_app, bool p_defaults)
 }
 
 // -----------------------------------------------------------------------------
-/// Opening an editor always focuses its existing window.
+//! Opening an editor always focuses its existing window.
 void showPanel(App& p_app, PanelKind p_panel)
 {
     std::size_t const index = static_cast<std::size_t>(p_panel);
@@ -180,7 +181,7 @@ void showPanel(App& p_app, PanelKind p_panel)
 }
 
 // -----------------------------------------------------------------------------
-/// Unified editor list: opening an existing editor never creates a copy.
+//! Unified editor list: opening an existing editor never creates a copy.
 static void panelMenu(App& p_app)
 {
     for (std::size_t i = 0; i < PANEL_COUNT; ++i)
@@ -211,7 +212,7 @@ void toggleMaximized(App& p_app, std::string const& p_window)
 }
 
 // -----------------------------------------------------------------------------
-/// True when the requested editor still exists and is open.
+//! True when the requested editor still exists and is open.
 static bool editorOpen(App const& p_app, std::string const& p_title)
 {
     for (std::size_t i = 0; i < PANEL_COUNT; ++i)
@@ -230,9 +231,9 @@ static bool editorOpen(App const& p_app, std::string const& p_title)
 static void applyMaximized(App& p_app);
 
 // -----------------------------------------------------------------------------
-/// Applies a dock layout kept as ini text: positions, docks and tab order.
-/// What the text also holds of the editors (open ones, workspace, plugin
-/// panels, the editors of each workspace) stays as it is now.
+//! Applies a dock layout kept as ini text: positions, docks and tab order.
+//! What the text also holds of the editors (open ones, workspace, plugin
+//! panels, the editors of each workspace) stays as it is now.
 static void loadLayout(UiState& p_ui, std::string const& p_layout)
 {
     Workspace const workspace = p_ui.workspace;
@@ -247,9 +248,9 @@ static void loadLayout(UiState& p_ui, std::string const& p_layout)
 }
 
 // -----------------------------------------------------------------------------
-/// Leaves the current workspace for @p_workspace: the one left keeps its
-/// editors and layout, the other gets back what it had, or its defaults
-/// the first time. Choosing the current one again restores its defaults.
+//! Leaves the current workspace for @p_workspace: the one left keeps its
+//! editors and layout, the other gets back what it had, or its defaults
+//! the first time. Choosing the current one again restores its defaults.
 static void switchWorkspace(App& p_app, Workspace p_workspace)
 {
     UiState& ui = p_app.ui;
@@ -303,7 +304,7 @@ void updatePanelLayout(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Expands the editor asked for, or brings the layout back.
+//! Expands the editor asked for, or brings the layout back.
 static void applyMaximized(App& p_app)
 {
     UiState& ui = p_app.ui;
@@ -330,9 +331,9 @@ static void applyMaximized(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Expand or restore icon in the top-right corner of the current editor.
-/// It is tested before the content, so it wins the mouse over a 3D view,
-/// and drawn after it by drawCorners, so it stays on top.
+//! Expand or restore icon in the top-right corner of the current editor.
+//! It is tested before the content, so it wins the mouse over a 3D view,
+//! and drawn after it by drawCorners, so it stays on top.
 static void cornerButton(App& p_app, char const* p_title, bool p_expanded)
 {
     ImGuiWindow* window = ImGui::GetCurrentWindow();
@@ -355,7 +356,7 @@ static void cornerButton(App& p_app, char const* p_title, bool p_expanded)
 }
 
 // -----------------------------------------------------------------------------
-/// Draws the corner buttons over the content of their editors.
+//! Draws the corner buttons over the content of their editors.
 static void drawCorners(App& p_app)
 {
     for (UiState::Corner const& corner : p_app.ui.corners)
@@ -526,7 +527,7 @@ void shutdownPanelSettings(App& p_app)
 // --- Layouts ----------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// Splits @p_node; the first returned id is the new side.
+//! Splits @p_node; the first returned id is the new side.
 static ImGuiID split(ImGuiID& p_node, ImGuiDir p_dir, float p_ratio)
 {
     return ImGui::DockBuilderSplitNode(
@@ -534,25 +535,25 @@ static ImGuiID split(ImGuiID& p_node, ImGuiDir p_dir, float p_ratio)
 }
 
 // -----------------------------------------------------------------------------
-/// Docks a window on a dock-builder node.
+//! Docks a window on a dock-builder node.
 static void dock(std::string const& p_window, ImGuiID p_node)
 {
     ImGui::DockBuilderDockWindow(p_window.c_str(), p_node);
 }
 
 // -----------------------------------------------------------------------------
-/// Asks for @p_window to be the visible tab of its group once the layout
-/// is built (ImGui would show the last one docked); see frontTabs.
+//! Asks for @p_window to be the visible tab of its group once the layout
+//! is built (ImGui would show the last one docked); see frontTabs.
 static void front(std::vector<std::string>& p_front, char const* p_window)
 {
     p_front.emplace_back(p_window);
 }
 
 // -----------------------------------------------------------------------------
-/// Place windows that the workspace has not placed yet. Put the 3D scene in
-/// @p_scene and wide panels in @p_wide. Put package panels in @p_package and
-/// other panels in @p_side. The caller already placed @p_placed windows. Closed
-/// windows take no space.
+//! Place windows that the workspace has not placed yet. Put the 3D scene in
+//! @p_scene and wide panels in @p_wide. Put package panels in @p_package and
+//! other panels in @p_side. The caller already placed @p_placed windows. Closed
+//! windows take no space.
 static void dockRest(ImGuiID p_scene,
                      ImGuiID p_side,
                      ImGuiID p_wide,
@@ -568,7 +569,7 @@ static void dockRest(ImGuiID p_scene,
         if (kind == PanelKind::Scene || kind == PanelKind::Graph)
             dock(name, p_scene);
         else if (kind == PanelKind::Timeline || kind == PanelKind::Events ||
-                 kind == PanelKind::Plots)
+                 kind == PanelKind::Plots || kind == PanelKind::Flowshop)
             dock(name, p_wide);
         else if (kind == PanelKind::Files || kind == PanelKind::Plugin ||
                  kind == PanelKind::PackageView || kind == PanelKind::Assets)
@@ -579,8 +580,8 @@ static void dockRest(ImGuiID p_scene,
 }
 
 // -----------------------------------------------------------------------------
-/// Builds the dock layout of one workspace. @p_graph: the scenario has a
-/// behavior tree or a plan to draw. @p_front receives the tabs to show.
+//! Builds the dock layout of one workspace. @p_graph: the scenario has a
+//! behavior tree or a plan to draw. @p_front receives the tabs to show.
 static void layout(Workspace p_workspace,
                    ImGuiID p_dock,
                    bool p_graph,
@@ -678,7 +679,7 @@ static void layout(Workspace p_workspace,
 // --- Commands ---------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// Loads the current scenario again.
+//! Loads the current scenario again.
 static void reload(App& p_app)
 {
     if (!p_app.scenario_path.empty())
@@ -688,7 +689,7 @@ static void reload(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Asks the window to close.
+//! Asks the window to close.
 static void quit()
 {
     if (GLFWwindow* window = glfwGetCurrentContext())
@@ -698,7 +699,7 @@ static void quit()
 }
 
 // -----------------------------------------------------------------------------
-/// Keyboard shortcuts that are not ImGui menu chords.
+//! Keyboard shortcuts that are not ImGui menu chords.
 static void shortcuts(App& p_app)
 {
     ImGuiIO const& io = ImGui::GetIO();
@@ -771,10 +772,10 @@ static void shortcuts(App& p_app)
 // --- Menu bar ---------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// Why a workspace tab is drawn in red, one reason per line; empty
-/// when all is well. Plugin: the scenario did not load, or a package of the
-/// catalog is broken. Mission: the run failed, the robot is stopped, or a
-/// resource is in fault.
+//! Why a workspace tab is drawn in red, one reason per line; empty
+//! when all is well. Plugin: the scenario did not load, or a package of the
+//! catalog is broken. Mission: the run failed, the robot is stopped, or a
+//! resource is in fault.
 static std::string alertOf(App const& p_app, Workspace p_workspace)
 {
     std::string alert;
@@ -838,7 +839,7 @@ static std::string alertOf(App const& p_app, Workspace p_workspace)
 }
 
 // -----------------------------------------------------------------------------
-/// The four workspace tabs, centred in the menu bar.
+//! The four workspace tabs, centred in the menu bar.
 static void workspaceTabs(App& p_app)
 {
     // Centred in the free part of the menu bar.
@@ -885,7 +886,7 @@ static void workspaceTabs(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// File, workspace and help menus.
+//! File, workspace and help menus.
 static void mainMenu(App& p_app)
 {
     if (!ImGui::BeginMainMenuBar())
@@ -956,7 +957,7 @@ static void mainMenu(App& p_app)
 
 // --- Status bar -------------------------------------------------------------
 
-/// Status-bar label and its color.
+//! Status-bar label and its color.
 struct Outcome
 {
     char const* text;
@@ -964,7 +965,7 @@ struct Outcome
 };
 
 // -----------------------------------------------------------------------------
-/// Status-bar text and color for the current run.
+//! Status-bar text and color for the current run.
 static Outcome outcomeOf(App const& p_app)
 {
     if (!p_app.simulation)
@@ -999,7 +1000,7 @@ static Outcome outcomeOf(App const& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Opens a diagnostic without changing the current layout preset.
+//! Opens a diagnostic without changing the current layout preset.
 static void showInMission(App& p_app, std::string p_window)
 {
     for (std::size_t i = 0; i < PANEL_COUNT; ++i)
@@ -1011,7 +1012,7 @@ static void showInMission(App& p_app, std::string p_window)
 }
 
 // -----------------------------------------------------------------------------
-/// Clickable text in @p_color in a menu bar; true when clicked.
+//! Clickable text in @p_color in a menu bar; true when clicked.
 static bool barLink(char const* p_text, ImVec4 const& p_color)
 {
     ImGui::PushStyleColor(ImGuiCol_Text, p_color);
@@ -1022,8 +1023,8 @@ static bool barLink(char const* p_text, ImVec4 const& p_color)
 }
 
 // -----------------------------------------------------------------------------
-/// Bottom bar: scenario, seed, verdict, faults, selection; time and speed
-/// on the right. Every count is a link to where it is explained.
+//! Bottom bar: scenario, seed, verdict, faults, selection; time and speed
+//! on the right. Every count is a link to where it is explained.
 static void statusBar(App& p_app)
 {
     float const height = ImGui::GetFrameHeight() + 4.0F;
@@ -1143,8 +1144,8 @@ static void statusBar(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Run bar under the menu, in every workspace: play, step, the clock, the
-/// outcome, replay and the seed, the speed; the emergency stop on the right.
+//! Run bar under the menu, in every workspace: play, step, the clock, the
+//! outcome, replay and the seed, the speed; the emergency stop on the right.
 static void runBar(App& p_app)
 {
     float const height = ImGui::GetFrameHeight() + 14.0F;
@@ -1306,7 +1307,7 @@ static void runBar(App& p_app)
 // --- Dialogs ----------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// Modal that asks for a scenario path.
+//! Modal that asks for a scenario path.
 static void openDialog(App& p_app)
 {
     if (p_app.ui.show_open)
@@ -1346,7 +1347,7 @@ static void openDialog(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Lists the keyboard shortcuts.
+//! Lists the keyboard shortcuts.
 static void shortcutsWindow(App& p_app)
 {
     if (!p_app.ui.show_shortcuts)
@@ -1401,9 +1402,9 @@ static void shortcutsWindow(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
-/// Bring the chosen layout tabs to the front. ImGui creates windows over
-/// several frames and selects each new tab. Repeat the selection for about one
-/// second so the requested tabs stay visible. Stop at the first user click.
+//! Bring the chosen layout tabs to the front. ImGui creates windows over
+//! several frames and selects each new tab. Repeat the selection for about one
+//! second so the requested tabs stay visible. Stop at the first user click.
 static void frontTabs(UiState& p_ui)
 {
     if (p_ui.front_tabs.empty())
@@ -1432,8 +1433,8 @@ static void frontTabs(UiState& p_ui)
 }
 
 // -----------------------------------------------------------------------------
-/// With --external: the verdict of a finished run, over the editors, until it
-/// is dismissed; the window stays open for the run to be looked at.
+//! With --external: the verdict of a finished run, over the editors, until it
+//! is dismissed; the window stays open for the run to be looked at.
 static void endNotice(App& p_app)
 {
     if (!p_app.external_session || !p_app.simulation ||
@@ -1530,14 +1531,19 @@ void drawPanels(App& p_app)
     {
         bool const graph = p_app.simulation &&
                            (p_app.simulation->mission().planner() != nullptr ||
+                            p_app.simulation->mission().grafcet() != nullptr ||
                             (p_app.simulation->mission().tree() != nullptr &&
                              p_app.simulation->mission().tree()->hasRoot()));
-        // Mission follows the scenario: the Planner when it plans (the
-        // Windows menu opens the others).
+        // Mission follows the scenario: the Planner when it plans, the
+        // Flowshop when a GRAFCET repeats the work of a cell (the Windows
+        // menu opens the others).
         if (workspace == Workspace::Mission && p_app.simulation)
         {
             if (p_app.simulation->mission().planner() != nullptr)
                 p_app.ui.panels[static_cast<std::size_t>(PanelKind::Planner)] =
+                    true;
+            if (p_app.simulation->mission().grafcet() != nullptr)
+                p_app.ui.panels[static_cast<std::size_t>(PanelKind::Flowshop)] =
                     true;
         }
         p_app.ui.front_tabs.clear();

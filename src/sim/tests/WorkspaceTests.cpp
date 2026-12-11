@@ -3,15 +3,17 @@
 //
 // This file is part of RobotIK. See LICENSING.md for details.
 
-/// @file WorkspaceTests.cpp
-/// Checks editor identity, expansion and saved layouts without a GPU.
+// ****************************************************************************
+//! @file WorkspaceTests.cpp
+//! Checks editor identity, expansion and saved layouts without a GPU.
+// ****************************************************************************
 
 #include "Ui.hpp"
 #include <gtest/gtest.h>
 #include <imgui_internal.h>
 
 // -----------------------------------------------------------------------------
-/// Draws one frame without a renderer or a loaded scenario.
+//! Draws one frame without a renderer or a loaded scenario.
 static void frame(App& p_app)
 {
     updatePanelLayout(p_app);
@@ -101,7 +103,7 @@ TEST(SimulatorEditors, PreserveIdentityAndLayout)
             "Package details", "Assets",          "Inspector", "Joints",
             "Joint plots",     "Teach Pendant",   "Cameras",   "Assertions",
             "Timeline",        "Events",          "Resources", "Planner",
-            "World model",     "Perception"
+            "World model",     "Perception",      "Flowshop"
         };
         for (std::size_t i = 0; i < PANEL_COUNT; ++i)
         {

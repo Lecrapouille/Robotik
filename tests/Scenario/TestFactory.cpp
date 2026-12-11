@@ -21,9 +21,9 @@
 
 using namespace robotik::literals;
 
-/// A cell that follows the protocol of the factory: it takes a part when
-/// one waits and there is room after it, works on it for a while, then
-/// puts it out. It reads the beliefs only.
+//! A cell that follows the protocol of the factory: it takes a part when
+//! one waits and there is room after it, works on it for a while, then
+//! puts it out. It reads the beliefs only.
 class WorkerLogic final: public robotik::ScenarioLogic
 {
 public:
@@ -69,7 +69,7 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-/// The hello scenario of the tutorial, without its own verdict: a cell.
+//! The hello scenario of the tutorial, without its own verdict: a cell.
 static robotik::Scenario cellScenario()
 {
     robotik::Scenario scenario =
@@ -83,7 +83,7 @@ static robotik::Scenario cellScenario()
 }
 
 // -----------------------------------------------------------------------------
-/// load (0.5 s a part) -> belt (one part, 0.3 s) -> weld (1 s a part).
+//! load (0.5 s a part) -> belt (one part, 0.3 s) -> weld (1 s a part).
 static robotik::FactoryDesc line()
 {
     robotik::FactoryDesc desc;
@@ -110,6 +110,14 @@ TEST(Factory, CheckedAndSeenAsAFlowshop)
     desc.pallets = 1U;
     EXPECT_DOUBLE_EQ(robotik::cycleTime(desc)->value(), 1.8);
     desc.pallets = 0U;
+
+    // The rows of the flowshop: the cells, and the belt between them.
+    robotik::FlowshopTable const rows = robotik::require(robotik::flowshopOf(desc));
+    ASSERT_EQ(rows.rows.size(), 3U);
+    EXPECT_EQ(rows.rows[1].machine, "belt");
+    EXPECT_TRUE(rows.rows[1].buffer);
+    EXPECT_DOUBLE_EQ(rows.rows[2].time.value(), 1.0);
+    EXPECT_EQ(rows.pallets, 3U);
 
     // The table that TimedPetriNetEditor opens.
     std::ostringstream table;

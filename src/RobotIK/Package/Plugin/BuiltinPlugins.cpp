@@ -13,8 +13,8 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// The table. A function-local static: the plugins register from their own
-/// static objects, whose order against the ones of this file is not known.
+//! The table. A function-local static: the plugins register from their own
+//! static objects, whose order against the ones of this file is not known.
 static std::vector<BuiltinPlugin>& table()
 {
     static std::vector<BuiltinPlugin> plugins;

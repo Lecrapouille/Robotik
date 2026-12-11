@@ -17,7 +17,7 @@
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 
-/// True when the type is complete (its definition was included).
+//! True when the type is complete (its definition was included).
 template <typename T>
 concept Complete = requires { sizeof(T); };
 

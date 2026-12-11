@@ -25,8 +25,8 @@ using robotik::SkillReason;
 using robotik::SkillState;
 using robotik::Status;
 
-/// Runs for a fixed number of ticks, records cancellations. A countdown that
-/// ends in failure says so with the code @c countdown_over.
+//! Runs for a fixed number of ticks, records cancellations. A countdown that
+//! ends in failure says so with the code @c countdown_over.
 class CountdownSkill final: public robotik::Skill
 {
 public:
@@ -74,7 +74,7 @@ private:
     int m_left = 0;
 };
 
-/// Runs until cancelled, then needs @p p_ticks updates to be safe.
+//! Runs until cancelled, then needs @p p_ticks updates to be safe.
 class SlowStopSkill final: public robotik::Skill
 {
 public:
@@ -109,7 +109,7 @@ private:
     int m_left = 0;
 };
 
-/// Fixture that drives a scheduler with countdown skills.
+//! Fixture that drives a scheduler with countdown skills.
 class SchedulerTest: public ::testing::Test
 {
 protected:
@@ -687,7 +687,7 @@ TEST_F(SchedulerTest, EachRunKeepsWhatTheSkillSaidWhenItFailed)
 // -----------------------------------------------------------------------------
 TEST_F(SchedulerTest, ACompositeSkillPassesOnTheFailureOfItsChild)
 {
-    /// Moves to a joint that the robot does not have, as a child.
+    //! Moves to a joint that the robot does not have, as a child.
     class Outer final: public robotik::Skill
     {
     public:
@@ -713,7 +713,7 @@ TEST_F(SchedulerTest, ACompositeSkillPassesOnTheFailureOfItsChild)
     EXPECT_EQ(skills.failure(run).why, "no joint no_such_joint");
 }
 
-/// Moves joint 0 at each tick, to check that writes follow the leases.
+//! Moves joint 0 at each tick, to check that writes follow the leases.
 class PushJointSkill final: public robotik::Skill
 {
 public:
@@ -726,7 +726,7 @@ public:
     }
 };
 
-/// A robot whose joints are guarded by the joint group "body".
+//! A robot whose joints are guarded by the joint group "body".
 class GuardedJoints: public ::testing::Test
 {
 protected:

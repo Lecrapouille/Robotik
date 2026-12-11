@@ -1,0 +1,101 @@
+# A machine tending cell, seen from above. The arm stands in the middle;
+# its base turns from one station to the next, all 0.45 m from it:
+#
+#              stock (6 raw parts)
+#                 |
+#   arm (0, 0) ---+--- M1 (machining, orange)
+#                 +--- M2 (control, blue)
+#                 |
+#              output place --> belt --> back to the stock
+#
+# A part goes: stock -> M1 -> M2 -> output place. The arm carries it with
+# its suction cup. A machine has an open chamber in front and a body
+# behind; while it works, its door slides out of the body and closes the
+# chamber. The belt carries the finished part away; at its end an
+# operator puts it back in the stock (the scenario logic does it), so the
+# cell never runs out of parts.
+#
+# Units: metres, radians; z points up. A container is an open box: its
+# size is the outside, its walls are 5 mm thick.
+world:
+  id: tending
+
+  entities:
+    # The arm of the pack (data/packs/robotik.robots.generic.arm6): its
+    # tool points down at the start.
+    - id: arm
+      use: robotik.robots.generic.arm6.arm_6axis
+    # The suction cup on the flange: it holds a part when it touches its
+    # top and the vacuum is on.
+    - id: cup
+      type: tool
+      model: robotik.tools.vacuum
+      attach: { parent: arm.flange, frame: tool_mount }
+      actuators:
+        gripper: { type: vacuum }
+
+    # The stock: a tray of raw parts, 1.2 rad to the left of the front.
+    - id: stock
+      type: prop
+      kind: station
+      shape: { type: container, size: [0.22, 0.15, 0.03] }
+      color: [0.35, 0.35, 0.38]
+      pose: { position: [0.163, 0.419, 0.015] }
+    # The parts: 4 cm red cubes, in the six places of the tray.
+    - { id: p1, type: prop, kind: part, shape: { type: box, size: [0.04, 0.04, 0.04] }, color: [0.85, 0.15, 0.15], pose: { position: [0.098, 0.384, 0.025] } }
+    - { id: p2, type: prop, kind: part, shape: { type: box, size: [0.04, 0.04, 0.04] }, color: [0.85, 0.15, 0.15], pose: { position: [0.163, 0.384, 0.025] } }
+    - { id: p3, type: prop, kind: part, shape: { type: box, size: [0.04, 0.04, 0.04] }, color: [0.85, 0.15, 0.15], pose: { position: [0.228, 0.384, 0.025] } }
+    - { id: p4, type: prop, kind: part, shape: { type: box, size: [0.04, 0.04, 0.04] }, color: [0.85, 0.15, 0.15], pose: { position: [0.098, 0.454, 0.025] } }
+    - { id: p5, type: prop, kind: part, shape: { type: box, size: [0.04, 0.04, 0.04] }, color: [0.85, 0.15, 0.15], pose: { position: [0.163, 0.454, 0.025] } }
+    - { id: p6, type: prop, kind: part, shape: { type: box, size: [0.04, 0.04, 0.04] }, color: [0.85, 0.15, 0.15], pose: { position: [0.228, 0.454, 0.025] } }
+
+    # M1, the machining machine, 0.4 rad to the left: its chamber (where the
+    # arm puts the part), its body behind, and its door, open in the body.
+    - id: m1
+      type: prop
+      kind: station
+      shape: { type: container, size: [0.16, 0.16, 0.10] }
+      color: [0.90, 0.50, 0.10]
+      pose: { position: [0.414, 0.175, 0.05] }
+    - id: m1_body
+      type: prop
+      shape: { type: box, size: [0.18, 0.22, 0.30] }
+      color: [0.60, 0.32, 0.08]
+      pose: { position: [0.590, 0.175, 0.15] }
+    - id: m1_door
+      type: prop
+      shape: { type: box, size: [0.17, 0.17, 0.008] }
+      color: [0.85, 0.85, 0.88]
+      pose: { position: [0.590, 0.175, 0.106] }
+
+    # M2, the control machine, 0.4 rad to the right: the same shape, blue.
+    - id: m2
+      type: prop
+      kind: station
+      shape: { type: container, size: [0.16, 0.16, 0.10] }
+      color: [0.20, 0.50, 0.90]
+      pose: { position: [0.414, -0.175, 0.05] }
+    - id: m2_body
+      type: prop
+      shape: { type: box, size: [0.18, 0.22, 0.30] }
+      color: [0.10, 0.28, 0.55]
+      pose: { position: [0.590, -0.175, 0.15] }
+    - id: m2_door
+      type: prop
+      shape: { type: box, size: [0.17, 0.17, 0.008] }
+      color: [0.85, 0.85, 0.88]
+      pose: { position: [0.590, -0.175, 0.106] }
+
+    # The output place, 1.2 rad to the right, at the start of the belt. The
+    # belt runs away from the arm, along -y.
+    - id: output
+      type: prop
+      kind: station
+      shape: { type: container, size: [0.10, 0.10, 0.01] }
+      color: [0.30, 0.75, 0.30]
+      pose: { position: [0.163, -0.419, 0.035] }
+    - id: belt
+      type: prop
+      shape: { type: box, size: [0.12, 0.60, 0.03] }
+      color: [0.20, 0.20, 0.22]
+      pose: { position: [0.163, -0.669, 0.015] }

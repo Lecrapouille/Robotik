@@ -28,7 +28,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-/// A PDDL name: a letter, then letters, digits, '_' or '-'.
+//! A PDDL name: a letter, then letters, digits, '_' or '-'.
 static bool pddlName(std::string_view p_name)
 {
     if (p_name.empty() ||
@@ -46,7 +46,7 @@ static bool pddlName(std::string_view p_name)
 }
 
 // -----------------------------------------------------------------------------
-/// A YAML text value enclosed in double quotes.
+//! A YAML text value enclosed in double quotes.
 static std::string yamlQuoted(std::string_view p_text)
 {
     std::string result = "\"";
@@ -62,7 +62,7 @@ static std::string yamlQuoted(std::string_view p_text)
 }
 
 // -----------------------------------------------------------------------------
-/// Reads a whole file, or throws when it cannot be opened.
+//! Reads a whole file, or throws when it cannot be opened.
 static std::string readFile(std::filesystem::path const& p_file)
 {
     std::ifstream in(p_file);
@@ -77,7 +77,7 @@ static std::string readFile(std::filesystem::path const& p_file)
 }
 
 // -----------------------------------------------------------------------------
-/// "(pick red_cube)" for a step.
+//! "(pick red_cube)" for a step.
 static std::string label(GroundAction const& p_step)
 {
     return toPddl(p_step);
@@ -1305,10 +1305,10 @@ bt::Status PlanExecutor::condition(std::size_t p_condition,
 // ----------------------------------------------------------------------------
 bool PlanExecutor::grow(CellContext const& p_context)
 {
-    /// Most actions put under one condition: the ones that need the fewest
-    /// changes first.
+    //! Most actions put under one condition: the ones that need the fewest
+    //! changes first.
     static constexpr std::size_t MAX_ACHIEVERS = 16U;
-    /// Most actions in the whole tree.
+    //! Most actions in the whole tree.
     static constexpr std::size_t MAX_ACTIONS = 512U;
 
     auto holds = [&](Literal const& p_literal)

@@ -18,11 +18,11 @@
 namespace robotik
 {
 
-/// Kind of each joint of the robots and tools of a world, by name.
+//! Kind of each joint of the robots and tools of a world, by name.
 using JointKinds = std::unordered_map<std::string, JointType>;
 
 // -----------------------------------------------------------------------------
-/// Reads a YAML sequence of numbers.
+//! Reads a YAML sequence of numbers.
 static Result<std::vector<double>> numbers(ConfigNode const& p_node)
 {
     std::vector<double> result;
@@ -39,8 +39,8 @@ static Result<std::vector<double>> numbers(ConfigNode const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-/// The joints of every robot and tool of @p_world. A name used by two models
-/// with two kinds is left out, so using it is an error.
+//! The joints of every robot and tool of @p_world. A name used by two models
+//! with two kinds is left out, so using it is an error.
 static Result<JointKinds> jointKinds(CellDesc const& p_world)
 {
     JointKinds kinds;
@@ -76,7 +76,7 @@ static Result<JointKinds> jointKinds(CellDesc const& p_world)
 }
 
 // -----------------------------------------------------------------------------
-/// Puts one joint value in a posture, in the unit of the joint.
+//! Puts one joint value in a posture, in the unit of the joint.
 static Result<void> setJoint(JointPosture& p_posture,
                              JointKinds const& p_kinds,
                              std::string const& p_name,
@@ -101,7 +101,7 @@ static Result<void> setJoint(JointPosture& p_posture,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads a map of joint values (`{ joint1: 0.5 }`).
+//! Reads a map of joint values (`{ joint1: 0.5 }`).
 static Result<JointPosture> posture(ConfigNode const& p_node,
                                     JointKinds const& p_kinds)
 {
@@ -119,7 +119,7 @@ static Result<JointPosture> posture(ConfigNode const& p_node,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads an optional duration; @p_default when the key is missing.
+//! Reads an optional duration; @p_default when the key is missing.
 static Result<std::optional<Seconds>> duration(ConfigNode const& p_node,
                                                std::optional<Seconds> p_default)
 {
@@ -137,7 +137,7 @@ static Result<std::optional<Seconds>> duration(ConfigNode const& p_node,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads a cartesian trajectory.
+//! Reads a cartesian trajectory.
 static Result<CartesianTrajectory> cartesian(ConfigNode const& p_node,
                                              JointKinds const& p_kinds,
                                              std::optional<Seconds> p_duration)
@@ -196,7 +196,7 @@ static Result<CartesianTrajectory> cartesian(ConfigNode const& p_node,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads a joint trajectory.
+//! Reads a joint trajectory.
 static Result<JointTrajectory> joint(ConfigNode const& p_node,
                                      JointKinds const& p_kinds,
                                      std::optional<Seconds> p_duration)
@@ -242,7 +242,7 @@ static Result<JointTrajectory> joint(ConfigNode const& p_node,
 }
 
 // -----------------------------------------------------------------------------
-/// Reads the trajectory section; errors are prefixed by the caller.
+//! Reads the trajectory section; errors are prefixed by the caller.
 static Result<Trajectory> readTrajectory(std::filesystem::path const& p_file,
                                          CellDesc const& p_world)
 {
@@ -302,7 +302,7 @@ Result<Trajectory> loadTrajectory(std::filesystem::path const& p_path,
 // --- Writing ----------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-/// A text between double quotes, for YAML.
+//! A text between double quotes, for YAML.
 static std::string quoted(std::string const& p_text)
 {
     std::string result = "\"";
@@ -318,7 +318,7 @@ static std::string quoted(std::string const& p_text)
 }
 
 // -----------------------------------------------------------------------------
-/// `{ joint1: 0.1, joint2: 0.2 }`, names in alphabetical order.
+//! `{ joint1: 0.1, joint2: 0.2 }`, names in alphabetical order.
 static std::string postureText(JointPosture const& p_posture)
 {
     std::map<std::string, double> sorted;
@@ -343,7 +343,7 @@ static std::string postureText(JointPosture const& p_posture)
 }
 
 // -----------------------------------------------------------------------------
-/// `label: "a", ` and `duration: 2, ` when they are set.
+//! `label: "a", ` and `duration: 2, ` when they are set.
 static std::string commonText(std::string const& p_label,
                               std::optional<Seconds> p_duration)
 {
