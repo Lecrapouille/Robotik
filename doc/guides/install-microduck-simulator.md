@@ -40,18 +40,10 @@ export CARGO_NET_GIT_FETCH_WITH_CLI=true
 mkdir -p "$DUCK_ENV/downloads"
 ```
 
-If `external/microduck` is absent, clone it and select the checked revision:
+`make MicroDuck` fetches both repositories at their checked revisions, `external/microduck` (the simulator) and `external/microduck_rl` (the body and the policies):
 
 ```bash
-git clone https://github.com/pollen-robotics/microduck.git external/microduck
-git -C external/microduck checkout 600d1236da80cde78352cdf07cb6efb3da3f2020
-```
-
-RobotIK may already provide `external/microduck_rl` through its build system. Keep that checkout if it exists. If it is absent, run:
-
-```bash
-git clone --branch develop https://github.com/pollen-robotics/microduck_rl.git external/microduck_rl
-git -C external/microduck_rl checkout e3b30dda70177647781a87e5b37ee48e658cc756
+make MicroDuck
 ```
 
 Check the revisions of both repositories:

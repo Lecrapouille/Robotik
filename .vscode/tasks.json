@@ -180,7 +180,7 @@
         },
         {
             "label": "Install Pinocchio and MuJoCo",
-            "detail": "From conda-forge in external/forge (make forge)",
+            "detail": "From conda-forge in external/forge (make forge), faster than the sources",
             "type": "shell",
             "command": "make forge",
             "problemMatcher": []

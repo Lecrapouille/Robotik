@@ -66,6 +66,10 @@ $(RECEPTION_CLIPS):
 robotik_reception.STAGE_DEPENDS := $(RECEPTION_SOLDIER) $(RECEPTION_PEOPLE) \
     $(addprefix $(RECEPTION_MODELS_DIR)/,$(RECEPTION_MODELS))
 
+# make veryclean removes what is downloaded again. Not the people made by
+# make reception-people with Blender: long to make again.
+robotik_reception.CLEAN := data/people/Soldier.glb data/people/Xbot.glb data/models
+
 $(RECEPTION_MODELS_DIR)/%.onnx:
 	@mkdir -p $(dir $@)
 	curl -fsSL -o $@ $($(notdir $@).URL)

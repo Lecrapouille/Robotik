@@ -14,9 +14,46 @@ cd RobotIK
 make
 ```
 
-The first `make` fetches the third parties with [MyMakefile](https://github.com/Lecrapouille/MyMakefile): Compages, BlackThorn, Dear ImGui, Kairos and the libraries of the plugins. It takes them at the commits written in `external/versions.lock`.
+The first `make` fetches the third parties with [MyMakefile](https://github.com/Lecrapouille/MyMakefile): Compages, BlackThorn, Dear ImGui, Kairos, MuJoCo, Pinocchio and the libraries of the plugins. It takes them at the commits written in `external/versions.lock`. It compiles MuJoCo and Pinocchio from their sources (`external/cmake/`), which takes a long time once.
 
-The `PLUGINS` variable of the root `Makefile` lists the plugins that `make` builds. MicroDuck and HumanoidWalk download their models and ONNX Runtime on the first build, so this build takes longer. To build fewer plugins, give the list:
+If you want a faster first build, install MuJoCo and Pinocchio from conda-forge before `make`:
+
+```bash
+make forge
+make
+```
+
+`make forge` puts them in `external/forge/` (no `sudo`). While this folder exists, `make` uses it in place of the sources. Remove the folder to build from the sources again. The versions of conda-forge are not the ones locked in `external/versions.lock`.
+
+Use `make forge` when:
+
+- the computer has little memory (less than 16 GB) or few cores, and the build from the sources is too slow;
+- you want to try RobotIK quickly, without building MuJoCo and Pinocchio.
+
+Keep the sources (the default) when:
+
+- you need the exact versions of `external/versions.lock` (continuous integration, a bug to reproduce);
+- you build the web page: it always uses the sources;
+- you change MuJoCo or Pinocchio;
+- the computer has no access to conda-forge.
+
+Each `make` tells in color where MuJoCo and Pinocchio come from. When they come from the sources, the message also tells you that `make forge` exists.
+
+You can change the origin at any time. For example, if you type `make`, then `make forge`, then `make`:
+
+1. The first `make` compiles MuJoCo and Pinocchio from their sources, then RobotIK.
+2. `make forge` installs MuJoCo and Pinocchio in `external/forge/`. It compiles nothing.
+3. The second `make` sees `external/forge/` and uses it. It removes the object files of RobotIK and compiles RobotIK again, because the headers of Pinocchio are not the same. It does not use the MuJoCo and Pinocchio compiled from the sources, and it does not remove them.
+
+If you remove `external/forge/`, the next `make` uses the sources again and compiles RobotIK again.
+
+The compilation of one Pinocchio file can use up to 3 GB of memory. If too many jobs run at the same time, the computer swaps and stops responding. For this reason, `make` without `JOBS` finds the number of jobs itself: one job for each 2 GiB of memory, and never more jobs than there are cores. Pinocchio uses one job for each 3 GB of memory (`external/cmake/CMakeLists.txt`). For example, a computer with 16 cores and 16 GB of memory runs 7 jobs, and 4 jobs for Pinocchio. You do not need to give a number. Give one only if the computer still stops responding, or if you want to keep cores free:
+
+```bash
+make JOBS=4     # or make -j4
+```
+
+The `PLUGINS` variable of the root `Makefile` lists the plugins that `make` builds. MicroDuck and HumanoidWalk download their models and ONNX Runtime on the first build, so this build takes longer. To build only some plugins, give their list. `make` then builds only these plugins:
 
 ```bash
 make PLUGINS="HelloWorld PickAndPlace"
@@ -47,7 +84,7 @@ The CI also publishes the simulator as a web page: [robotik-sim.html](https://le
 emmake make robotik-sim
 ```
 
-The first build compiles MuJoCo, Pinocchio, Boost and Kairos for the browser (`external/web/`). It takes some minutes.
+The first build compiles MuJoCo, Pinocchio, Boost and Kairos for the browser (`external/cmake/`, the same recipe as the desktop). It takes some minutes.
 
 Unit tests, for developers:
 

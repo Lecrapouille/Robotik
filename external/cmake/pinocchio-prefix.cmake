@@ -3,19 +3,22 @@
 #
 # This file is part of RobotIK. See LICENSING.md for details.
 #
-# Read by the CMake of Pinocchio before its own file (CMAKE_PROJECT_INCLUDE)
-# in the web build.
+# Read by the CMake of Pinocchio after its project() (CMAKE_PROJECT_INCLUDE):
+# what Pinocchio needs to find the libraries of the prefix.
 
-include(${CMAKE_CURRENT_LIST_DIR}/static-only.cmake)
+if(EMSCRIPTEN)
+    include(${CMAKE_CURRENT_LIST_DIR}/static-only.cmake)
 
-# Pinocchio sets Boost_USE_STATIC_LIBS to OFF, but Emscripten has only
-# static libraries: Boost would then refuse them. Turn it back on each time.
-function(robotik_static_boost p_variable p_access p_value)
-    if(p_access STREQUAL "MODIFIED_ACCESS" AND NOT p_value)
-        set(Boost_USE_STATIC_LIBS ON PARENT_SCOPE)
-    endif()
-endfunction()
-variable_watch(Boost_USE_STATIC_LIBS robotik_static_boost)
+    # Pinocchio sets Boost_USE_STATIC_LIBS to OFF, but the prefix of the page
+    # has only static libraries: Boost would then refuse them. Turn it back
+    # on each time.
+    function(robotik_static_boost p_variable p_access p_value)
+        if(p_access STREQUAL "MODIFIED_ACCESS" AND NOT p_value)
+            set(Boost_USE_STATIC_LIBS ON PARENT_SCOPE)
+        endif()
+    endfunction()
+    variable_watch(Boost_USE_STATIC_LIBS robotik_static_boost)
+endif()
 
 # The static package of urdfdom names console_bridge and tinyxml2 without
 # finding them.

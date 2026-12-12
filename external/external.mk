@@ -9,17 +9,25 @@
 # their libraries and third parties. For a local copy of one of them:
 #   make CompagesProject.PATH=$$HOME/MyGithub/Compages
 #   make TimedPetriNetEditor.PATH=$$HOME/MyGithub/TimedPetriNetEditor
+#
+# MuJoCo and Pinocchio are built from their sources (target physics), for the
+# desktop as for the web page. On the desktop, 'make forge' installs them from
+# conda-forge in external/forge instead: faster, and then used in place of
+# the sources.
 
-TARGETS += CompagesProject BlackThorn imgui implot
-
+################################################################################
 ### Compages: the GPU, world and renderer layers. License: GPL-3.0
+TARGETS += CompagesProject
 CompagesProject.GIT := https://github.com/Lecrapouille/Compages.git
 CompagesProject.MAKEFILES := Compages.mk external/external.mk
 
+################################################################################
 ### BlackThorn: behavior trees (with rapidyaml). License: GPL-3.0
+TARGETS += BlackThorn
 BlackThorn.GIT := https://github.com/Lecrapouille/BlackThorn.git
 BlackThorn.MAKEFILES := BlackThorn.mk external/external.mk
 
+################################################################################
 ### TimedPetriNetEditor: its libraries (Petri nets, GRAFCET, (max,+)
 ### algebra, analyses, viewer), not its editor. License: GPL-3.0
 TARGETS += TimedPetriNetEditor
@@ -27,8 +35,10 @@ TimedPetriNetEditor.GIT := https://github.com/Lecrapouille/TimedPetriNetEditor.g
 TimedPetriNetEditor.VERSION := master
 TimedPetriNetEditor.MAKEFILES := TimedPetriNet.mk external/external.mk
 
+################################################################################
 ### Dear ImGui, with the GLFW and OpenGL 3 backends: the one of the
 ### simulator, also used by BlackThorn. License: MIT
+TARGETS += imgui
 imgui.GIT := https://github.com/ocornut/imgui.git
 imgui.VERSION := docking
 imgui.TYPE := static
@@ -43,13 +53,16 @@ else
     imgui.PKG_CONFIG := glfw3
 endif
 
+################################################################################
 ### Immediate Mode Plotting. License: MIT
+TARGETS += implot
 implot.GIT := https://github.com/epezent/implot.git
 implot.TYPE := static
 implot.SOURCES := implot.cpp implot_items.cpp
 implot.PUBLIC_INCLUDES := .
 implot.DEPENDS := imgui
 
+################################################################################
 ### Ruckig: time law of a move under velocity, acceleration and jerk
 ### limits (community version). Only src/RobotIK/Robot/Motion/Ruckig/
 ### includes it. License: MIT
@@ -62,95 +75,125 @@ ruckig.SOURCES := src/ruckig/brake.cpp src/ruckig/position_*.cpp src/ruckig/velo
 ruckig.PUBLIC_INCLUDES := include
 ruckig.CXXFLAGS := -w
 
+################################################################################
 ### Kairos: task planning. License: Apache-2.0
 TARGETS += kairos
 kairos.GIT := https://github.com/PlanSys2/kairos.git
 kairos.VERSION := 1.0.0
 kairos.TYPE := cmake
-
 ifeq ($(TARGET_OS),Emscripten)
-    ### Eigen, header only: pkg-config of Emscripten does not see the one of
-    ### the system. License: MPL-2.0
-    TARGETS += eigen
-    eigen.GIT := https://gitlab.com/libeigen/eigen.git
-    eigen.VERSION := 3.4.0
-    eigen.PUBLIC_INCLUDES := .
-
     # The page has no shared library: Kairos is its static libraries.
     kairos.CMAKE_ARGS := -DKAIROS_BUILD_TESTS=OFF -DKAIROS_BUILD_CLI=OFF -DKAIROS_SHARED=OFF
     kairos.LIBRARIES := kairos kairos_orchestrator kairos_validate kairos_temporal kairos_plan \
         kairos_search kairos_heuristics kairos_sas kairos_normalize kairos_ground kairos_lift \
         kairos_state kairos_semantic kairos_pddl kairos_core
-
-    ### MuJoCo and Pinocchio of the web page, built by external/web/CMakeLists.txt
-    ### (the desktop takes them from conda-forge). Their sources are fetched
-    ### here; the targets below are only these sources.
-    ### MuJoCo: physics. License: Apache-2.0
-    TARGETS += mujoco-src
-    mujoco-src.GIT := https://github.com/google-deepmind/mujoco.git
-    mujoco-src.VERSION := 3.16.0
-    ### Pinocchio: kinematics. License: BSD-2-Clause
-    TARGETS += pinocchio-src
-    pinocchio-src.GIT := https://github.com/stack-of-tasks/pinocchio.git
-    pinocchio-src.VERSION := v4.1.0
-    pinocchio-src.SUBMODULES := 1
-    ### urdfdom: URDF reader of Pinocchio. License: BSD-3-Clause
-    TARGETS += urdfdom-src urdfdom_headers-src console_bridge-src
-    urdfdom-src.GIT := https://github.com/ros/urdfdom.git
-    urdfdom-src.VERSION := 6.0.2
-    urdfdom_headers-src.GIT := https://github.com/ros/urdfdom_headers.git
-    urdfdom_headers-src.VERSION := 3.0.1
-    console_bridge-src.GIT := https://github.com/ros/console_bridge.git
-    console_bridge-src.VERSION := 1.0.2
-    ### Boost: used by Pinocchio. License: BSL-1.0
-    TARGETS += boost-src
-    boost-src.URL := https://github.com/boostorg/boost/releases/download/boost-1.90.0/boost-1.90.0-cmake.tar.xz
-    boost-src.SHA256 := aca59f889f0f32028ad88ba6764582b63c916ce5f77b31289ad19421a96c555f
-    boost-src.SUBDIR := boost-1.90.0
-
-    TARGETS += webphysics
-    webphysics.TYPE := cmake
-    webphysics.PATH := web
-    # = and not :=, the folders are known once the sources are fetched.
-    # The checksum of external/web/ builds again when its files change.
-    WEB_PHYSICS_SUM := $(firstword $(shell cat $(sort $(wildcard $(HERE)web/*)) | cksum))
-    webphysics.CMAKE_ARGS = -DROBOTIK_WEB_FILES=$(WEB_PHYSICS_SUM) -DMUJOCO_SOURCE=$(abspath $(mujoco-src.DIR)) \
-        -DPINOCCHIO_SOURCE=$(abspath $(pinocchio-src.DIR)) -DEIGEN_SOURCE=$(abspath $(eigen.DIR)) \
-        -DURDFDOM_SOURCE=$(abspath $(urdfdom-src.DIR)) -DURDFDOM_HEADERS_SOURCE=$(abspath $(urdfdom_headers-src.DIR)) \
-        -DCONSOLE_BRIDGE_SOURCE=$(abspath $(console_bridge-src.DIR)) -DBOOST_SOURCE=$(abspath $(boost-src.DIR))
-    webphysics.PUBLIC_INCLUDES := include include/urdfdom_headers
-    webphysics.LIBRARIES := pinocchio_parsers pinocchio_default urdfdom_model console_bridge \
-        boost_filesystem boost_serialization boost_atomic \
-        mujoco ccd qhullstatic_r tinyobjloader miniz tinyxml2
-    webphysics.PUBLIC_DEFINES := PINOCCHIO_ENABLE_TEMPLATE_INSTANTIATION PINOCCHIO_WITH_URDFDOM \
-        PINOCCHIO_URDFDOM_HEADERS_MAJOR_VERSION=3 PINOCCHIO_URDFDOM_HEADERS_MINOR_VERSION=0 \
-        PINOCCHIO_URDFDOM_HEADERS_PATCH_VERSION=1 BOOST_FUSION_INVOKE_MAX_ARITY=12
 else
     kairos.CMAKE_ARGS := -DKAIROS_BUILD_TESTS=OFF -DKAIROS_BUILD_CLI=ON -DKAIROS_SHARED=ON
     kairos.LIBRARIES := libkairos.so
+endif
 
-    ### Pinocchio and MuJoCo, from conda-forge in external/forge ('make forge').
-    ### Eigen from external/forge, else from the system.
-    ifneq ($(wildcard $(HERE)forge/include/pinocchio/parsers/urdf.hpp),)
-        TARGETS += forge
-        forge.PATH := forge
-        forge.PUBLIC_INCLUDES := include include/eigen3
-        # What the CMake package of Pinocchio gives its users: without them,
-        # Boost cannot hold its 25 joint types in one variant.
-        forge.PUBLIC_DEFINES := BOOST_MPL_LIMIT_LIST_SIZE=30 BOOST_MPL_LIMIT_VECTOR_SIZE=30 \
-            BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS BOOST_FUSION_INVOKE_MAX_ARITY=12 \
-            PINOCCHIO_ENABLE_TEMPLATE_INSTANTIATION
-        # Under AddressSanitizer Eigen aligns its heap blocks by hand, but
-        # the Pinocchio of conda was built without it: a matrix allocated in
-        # libpinocchio and freed in our code would free a wrong address.
-        ifneq ($(filter address,$(subst $(COMMA), ,$(SANITIZER))),)
-            forge.PUBLIC_DEFINES += EIGEN_MALLOC_ALREADY_ALIGNED=1
-        endif
-        # The libraries of conda need its libstdc++, newer than the one of an
-        # older system. A DT_RPATH (--disable-new-dtags) is searched before
-        # LD_LIBRARY_PATH, a DT_RUNPATH after it: a LD_LIBRARY_PATH that names
-        # the system folder would load the old libstdc++ first.
-        forge.LIBS := -L$(abspath $(HERE)forge/lib) -Wl,-rpath,$(abspath $(HERE)forge/lib) \
-            -Wl,--disable-new-dtags -lpinocchio_parsers -lpinocchio_default -lmujoco
-    endif
+# conda-forge on the desktop when 'make forge' made external/forge, else the
+# sources (always on the web page).
+ifeq ($(TARGET_OS),Emscripten)
+    ROBOTIK_FORGE :=
+else
+    ROBOTIK_FORGE := $(wildcard $(HERE)forge/include/pinocchio/parsers/urdf.hpp)
+endif
+
+ifeq ($(ROBOTIK_FORGE),)
+
+################################################################################
+### Eigen: linear algebra, header only. License: MPL-2.0
+TARGETS += eigen
+eigen.GIT := https://gitlab.com/libeigen/eigen.git
+eigen.VERSION := 3.4.0
+eigen.PUBLIC_INCLUDES := .
+
+################################################################################
+### MuJoCo: physics. License: Apache-2.0
+TARGETS += mujoco-src
+mujoco-src.GIT := https://github.com/google-deepmind/mujoco.git
+mujoco-src.VERSION := 3.16.0
+
+################################################################################
+### Pinocchio: kinematics. License: BSD-2-Clause
+TARGETS += pinocchio-src
+pinocchio-src.GIT := https://github.com/stack-of-tasks/pinocchio.git
+pinocchio-src.VERSION := v4.1.0
+pinocchio-src.SUBMODULES := 1
+
+################################################################################
+### urdfdom: URDF reader of Pinocchio. License: BSD-3-Clause
+TARGETS += urdfdom-src urdfdom_headers-src console_bridge-src
+urdfdom-src.GIT := https://github.com/ros/urdfdom.git
+urdfdom-src.VERSION := 6.0.2
+urdfdom_headers-src.GIT := https://github.com/ros/urdfdom_headers.git
+urdfdom_headers-src.VERSION := 3.0.1
+console_bridge-src.GIT := https://github.com/ros/console_bridge.git
+console_bridge-src.VERSION := 1.0.2
+
+################################################################################
+### Boost: used by Pinocchio. License: BSL-1.0
+TARGETS += boost-src
+boost-src.URL := https://github.com/boostorg/boost/releases/download/boost-1.90.0/boost-1.90.0-cmake.tar.xz
+boost-src.SHA256 := aca59f889f0f32028ad88ba6764582b63c916ce5f77b31289ad19421a96c555f
+boost-src.SUBDIR := boost-1.90.0
+
+################################################################################
+### physics: MuJoCo, Pinocchio and the libraries above, built in order by
+### external/cmake/CMakeLists.txt in one prefix (static libraries for the
+### page, shared ones on the desktop). The targets above are only their
+### sources.
+TARGETS += physics
+physics.TYPE := cmake
+physics.PATH := cmake
+# = and not :=, the folders are known once the sources are fetched.
+# The checksum of external/cmake/ builds again when its files change.
+PHYSICS_SUM := $(firstword $(shell cat $(sort $(wildcard $(HERE)cmake/*)) | cksum))
+physics.CMAKE_ARGS = -DROBOTIK_PHYSICS_FILES=$(PHYSICS_SUM) -DMUJOCO_SOURCE=$(abspath $(mujoco-src.DIR)) \
+    -DPINOCCHIO_SOURCE=$(abspath $(pinocchio-src.DIR)) -DEIGEN_SOURCE=$(abspath $(eigen.DIR)) \
+    -DURDFDOM_SOURCE=$(abspath $(urdfdom-src.DIR)) -DURDFDOM_HEADERS_SOURCE=$(abspath $(urdfdom_headers-src.DIR)) \
+    -DCONSOLE_BRIDGE_SOURCE=$(abspath $(console_bridge-src.DIR)) -DBOOST_SOURCE=$(abspath $(boost-src.DIR))
+physics.PUBLIC_INCLUDES := include include/urdfdom_headers
+ifeq ($(TARGET_OS),Emscripten)
+    # Static libraries: every one, in the order of the link.
+    physics.LIBRARIES := pinocchio_parsers pinocchio_default urdfdom_model console_bridge \
+        boost_filesystem boost_serialization boost_atomic \
+        mujoco ccd qhullstatic_r tinyobjloader miniz tinyxml2
+else
+    # Shared libraries: they bring the ones they need.
+    physics.LIBRARIES := libpinocchio_parsers.so libpinocchio_default.so libmujoco.so
+endif
+physics.PUBLIC_DEFINES := PINOCCHIO_ENABLE_TEMPLATE_INSTANTIATION PINOCCHIO_WITH_URDFDOM \
+    PINOCCHIO_URDFDOM_HEADERS_MAJOR_VERSION=3 PINOCCHIO_URDFDOM_HEADERS_MINOR_VERSION=0 \
+    PINOCCHIO_URDFDOM_HEADERS_PATCH_VERSION=1 BOOST_FUSION_INVOKE_MAX_ARITY=12
+
+else
+
+################################################################################
+### forge: Pinocchio, MuJoCo and Eigen from conda-forge in external/forge
+### ('make forge'), in place of the sources. License: those of the packages
+TARGETS += forge
+forge.PATH := forge
+forge.PUBLIC_INCLUDES := include include/eigen3
+# What the CMake package of Pinocchio gives its users: without them,
+# Boost cannot hold its 25 joint types in one variant.
+forge.PUBLIC_DEFINES := BOOST_MPL_LIMIT_LIST_SIZE=30 BOOST_MPL_LIMIT_VECTOR_SIZE=30 \
+    BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS BOOST_FUSION_INVOKE_MAX_ARITY=12 \
+    PINOCCHIO_ENABLE_TEMPLATE_INSTANTIATION
+# The libraries of conda need its libstdc++, newer than the one of an
+# older system. A DT_RPATH (--disable-new-dtags) is searched before
+# LD_LIBRARY_PATH, a DT_RUNPATH after it: a LD_LIBRARY_PATH that names
+# the system folder would load the old libstdc++ first.
+forge.LIBS := -L$(abspath $(HERE)forge/lib) -Wl,-rpath,$(abspath $(HERE)forge/lib) \
+    -Wl,--disable-new-dtags -lpinocchio_parsers -lpinocchio_default -lmujoco
+
+endif
+
+################################################################################
+### Under AddressSanitizer Eigen aligns its heap blocks by hand, but Pinocchio
+### was built without it: a matrix allocated in Pinocchio and freed in our
+### code would free a wrong address.
+ifneq ($(filter address,$(subst $(COMMA), ,$(SANITIZER))),)
+    $(if $(ROBOTIK_FORGE),forge,physics).PUBLIC_DEFINES += EIGEN_MALLOC_ALREADY_ALIGNED=1
 endif

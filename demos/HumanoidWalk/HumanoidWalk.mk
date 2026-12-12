@@ -26,3 +26,6 @@ HU_D04_DIR := $(HERE)
 robotik_humanoid_walk.STAGE_DEPENDS := $(abspath $(HERE)data/hu_d04)/walk.onnx
 $(abspath $(HERE)data/hu_d04)/walk.onnx: | humanoid-description humanoid-rl-deploy-cpp
 	python3 -I $(HU_D04_DIR)prepare_assets.py $(humanoid-description.DIR) $(humanoid-rl-deploy-cpp.DIR) $(HU_D04_DIR)data
+
+# make veryclean removes the pack made above.
+robotik_humanoid_walk.CLEAN := data/hu_d04 data/pack.yaml
