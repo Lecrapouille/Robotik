@@ -15,7 +15,8 @@ robotik-core.SOURCES := $(patsubst $(HERE)%,%,$(call rwildcard,$(patsubst %/,%,$
 # core, for the core, its tests and its hosts.
 robotik-core.INCLUDES := ..
 robotik-core.PUBLIC_INCLUDES := ../../include
-robotik-core.DEPENDS := Compages-World blackthorn pugixml kairos TimedPetriNet TimedPetriIO TimedPetriMaxPlus TimedPetriAnalysis ruckig $(if $(filter forge,$(TARGETS)),forge)
+robotik-core.DEPENDS := Compages-World blackthorn pugixml kairos TimedPetriNet TimedPetriIO TimedPetriMaxPlus TimedPetriAnalysis ruckig \
+    $(if $(filter forge,$(TARGETS)),forge,eigen physics)
 robotik-core.CXXFLAGS := -Wno-switch-enum -Wno-old-style-cast -Wno-sign-conversion \
     -Wno-duplicated-branches -Wno-useless-cast -Wno-ctor-dtor-privacy -Wno-float-equal
 # GCC 11 crashes (internal compiler error) on the Eigen headers of Pinocchio
@@ -23,13 +24,8 @@ robotik-core.CXXFLAGS := -Wno-switch-enum -Wno-old-style-cast -Wno-sign-conversi
 robotik-core.CXXFLAGS += $(if $(call gcc-ge,12),,-Wno-mismatched-tags)
 ifneq ($(TARGET_OS),Emscripten)
     robotik-core.LIBS := -ldl
-    ifeq ($(filter forge,$(TARGETS)),)
-        robotik-core.PKG_CONFIG := eigen3
-    endif
 else
     robotik-core.CXXFLAGS += -Wno-unknown-warning-option -Wno-unused-command-line-argument
-    # MuJoCo and Pinocchio built for the page (external/web).
-    robotik-core.DEPENDS += eigen webphysics
 endif
 robotik-core.PROJECT_INFO := 1
 # The executables of BUILD/bin find the asset packs in ../share/robotik/packs,

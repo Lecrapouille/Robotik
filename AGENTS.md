@@ -88,7 +88,8 @@ doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
 tests/       GoogleTest; tests/Plugin uses doc/tutorials/HelloWorld as fixture
 external/    third-party sources (do not edit)      build/  outputs (generated)
-external/web/  CMake superbuild of MuJoCo + Pinocchio (+Boost, urdfdom) for Emscripten
+external/cmake/  CMake superbuild of MuJoCo + Pinocchio (+Eigen, Boost, urdfdom), desktop and Emscripten;
+             `make forge` takes them from conda-forge in external/forge instead (faster, used when present)
 ```
 
 Plugins: HelloWorld (tutorial + test fixture), PickAndPlace (reference: BT,

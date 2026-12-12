@@ -23,7 +23,7 @@ concurrency:
 jobs:
   # A page opened alone in a browser needs the plain Emscripten build. The
   # ExaequOS build only runs inside the ExaequOS desktop (see build_exaequos).
-  # The page holds MuJoCo, Pinocchio and Kairos (built by external/web) and
+  # The page holds MuJoCo, Pinocchio and Kairos (built by external/cmake) and
   # the light plugins, linked into it (the others say EXCLUDE_OS := Emscripten).
   build_html5:
     name: Build the web version

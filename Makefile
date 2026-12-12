@@ -55,6 +55,15 @@ SUBMAKEFILES := external/external.mk src/RobotIK/robotik.mk src/sim/sim.mk \
     $(foreach p,$(PLUGINS),$(call plugin-dir,$p)$p.mk $(wildcard $(call plugin-dir,$p)app/app.mk)) \
     tests/tests.mk
 
+# One job per 2 GiB of RAM, at most one per core: with one job per core,
+# a machine with little memory swaps and stops answering. JOBS=n or -jn wins.
+ifeq ($(origin JOBS),undefined)
+    ROBOTIK_MEM_GIB := $(shell awk '/^MemTotal:/ { print int($$2 / 1048576) }' /proc/meminfo 2>/dev/null)
+    ROBOTIK_CORES := $(shell getconf _NPROCESSORS_ONLN 2>/dev/null)
+    JOBS := $(shell n=$$(( $(or $(ROBOTIK_MEM_GIB),2) / 2 )); c=$(or $(ROBOTIK_CORES),1); \
+        [ $$n -lt 1 ] && n=1; [ $$n -gt $$c ] && n=$$c; echo $$n)
+endif
+
 # MyMakefile reads SUBMAKEFILES and makes the rules of every target.
 M ?= .makefile
 include $(M)/MyMakefile.mk
@@ -63,12 +72,55 @@ include $(M)/MyMakefile.mk
 # Third parties from conda-forge.
 ###############################################################################
 
-# Pinocchio and MuJoCo are installed with micromamba in external/forge: no
-# sudo, nothing outside external/. Native builds only.
+# By default MuJoCo and Pinocchio are built from their sources
+# (external/cmake). 'make forge' installs them with micromamba in
+# external/forge instead, faster: no sudo, nothing outside external/. The next
+# builds then use external/forge; remove it to go back to the sources.
+# Native builds only.
 FORGE_DIR := external/forge
 MAMBA_ROOT := external/.micromamba
 
-#? Install Pinocchio and MuJoCo from conda-forge in external/forge.
+# The objects of the sources and of the forge use other headers and defines
+# of Pinocchio. When the origin changes (make forge, or external/forge
+# removed), remove the objects of RobotIK (core, hosts, plugins, tests), not
+# those of the third parties: make compiles them again with the new origin.
+PHYSICS_ORIGIN_STAMP := $(BUILD)/physics-origin
+PHYSICS_ORIGIN := $(if $(ROBOTIK_FORGE),forge,sources)
+ifneq ($(MAKECMDGOALS),forge)
+ifneq ($(call read-stamp,$(PHYSICS_ORIGIN_STAMP)),$(PHYSICS_ORIGIN))
+    ifneq ($(wildcard $(BUILD)/obj),)
+        $(call print-warning,MuJoCo and Pinocchio now come from the $(PHYSICS_ORIGIN): compile RobotIK again)
+        $(shell find $(wildcard $(BUILD)/obj/robotik* $(BUILD)/obj/RobotIK*) -name '*.o' -delete)
+    endif
+    $(call write-stamp,$(PHYSICS_ORIGIN_STAMP),$(PHYSICS_ORIGIN))
+endif
+endif
+
+# Say where MuJoCo and Pinocchio come from, once, when make builds something.
+ifeq ($(MAKELEVEL)$(PROGRESS_COUNTING),0)
+ifneq ($(filter-out $(PASSIVE_GOALS) forge,$(or $(MAKECMDGOALS),all)),)
+    ifneq ($(ROBOTIK_FORGE),)
+        $(call print-info,MuJoCo and Pinocchio: conda-forge (external/forge). Remove external/forge to build them from their sources)
+    else ifeq ($(TARGET_OS),Emscripten)
+        $(call print-info,MuJoCo and Pinocchio: built from their sources (external/cmake))
+    else
+        $(call print-info,MuJoCo and Pinocchio: built from their sources (external/cmake). For a faster build with less memory: make forge)
+    endif
+endif
+endif
+
+#? Remove the MuJoCo and Pinocchio of conda-forge: the next make builds them from their sources.
+.PHONY: clean-forge remove-forge
+clean-forge: remove-forge
+remove-forge:
+	$(call print-simple,Cleaning,forge,$(SPACE)$(FORGE_DIR) $(MAMBA_ROOT))
+	$(Q)$(call remove-dir,$(FORGE_DIR))
+	$(Q)$(call remove-dir,$(MAMBA_ROOT))
+
+# veryclean removes the third parties: those of conda-forge too.
+CLEAN_FILES += $(FORGE_DIR) $(MAMBA_ROOT)
+
+#? Install Pinocchio and MuJoCo from conda-forge in external/forge (faster than the sources).
 .PHONY: forge
 forge:
 	$(Q)mkdir -p $(MAMBA_ROOT)

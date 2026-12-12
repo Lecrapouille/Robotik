@@ -3,21 +3,34 @@
 #
 # This file is part of RobotIK. See LICENSING.md for details.
 #
-# The physics and kinematics of the web page, built with Emscripten: MuJoCo,
-# Pinocchio and what Pinocchio needs (Boost, console_bridge, urdfdom).
-# MyMakefile fetches the sources (external/external.mk, target webphysics)
-# and gives their folders here; this project builds them in order and
-# installs them, as static libraries, in one prefix.
+# The physics and kinematics of RobotIK, for the desktop and for the web page
+# (Emscripten): MuJoCo, Pinocchio and what Pinocchio needs (Eigen, Boost,
+# console_bridge, urdfdom). MyMakefile fetches the sources
+# (external/external.mk, target physics) and gives their folders here; this
+# project builds them in order and installs them, as static libraries, in
+# one prefix: static libraries for the page (it links no shared library),
+# shared ones on the desktop (MuJoCo and urdfdom make only shared ones
+# there). On the desktop, 'make forge' takes them from conda-forge instead:
+# faster, but not the versions locked here.
 #
 # Why a project of its own: each library finds the ones before it with
 # find_package, so they must share a prefix, and MuJoCo has no install rules
-# with Emscripten. On the desktop these libraries come from conda-forge
-# (make forge), not from here.
+# with Emscripten.
 
 cmake_minimum_required(VERSION 3.16)
-project(RobotIKWebPhysics NONE)
+project(RobotIKPhysics NONE)
 
 include(ExternalProject)
+
+# Jobs of the Pinocchio build: one per 3 GB of RAM, at most one per core.
+cmake_host_system_information(RESULT ROBOTIK_MEM_MB QUERY TOTAL_PHYSICAL_MEMORY)
+cmake_host_system_information(RESULT ROBOTIK_CORES QUERY NUMBER_OF_LOGICAL_CORES)
+math(EXPR PINOCCHIO_JOBS "${ROBOTIK_MEM_MB} / 3072")
+if(PINOCCHIO_JOBS LESS 1)
+    set(PINOCCHIO_JOBS 1)
+elseif(PINOCCHIO_JOBS GREATER ROBOTIK_CORES)
+    set(PINOCCHIO_JOBS ${ROBOTIK_CORES})
+endif()
 
 foreach(source BOOST_SOURCE CONSOLE_BRIDGE_SOURCE URDFDOM_HEADERS_SOURCE
                URDFDOM_SOURCE PINOCCHIO_SOURCE MUJOCO_SOURCE EIGEN_SOURCE)
@@ -27,9 +40,16 @@ foreach(source BOOST_SOURCE CONSOLE_BRIDGE_SOURCE URDFDOM_HEADERS_SOURCE
 endforeach()
 
 set(PREFIX "${CMAKE_INSTALL_PREFIX}")
-# Emscripten has no threads in the page: Boost would then take its Windows
-# mutex. Its pthread stubs are enough.
-set(WEB_CXX_FLAGS "-DBOOST_HAS_PTHREADS")
+set(PHYSICS_CXX_FLAGS "")
+set(PHYSICS_SHARED ON)
+set(PHYSICS_INCLUDE "")
+if(CMAKE_TOOLCHAIN_FILE MATCHES "Emscripten")
+    # Emscripten has no threads in the page: Boost would then take its
+    # Windows mutex. Its pthread stubs are enough.
+    set(PHYSICS_CXX_FLAGS "-DBOOST_HAS_PTHREADS")
+    set(PHYSICS_SHARED OFF)
+    set(PHYSICS_INCLUDE -DCMAKE_PROJECT_INCLUDE=${CMAKE_CURRENT_SOURCE_DIR}/static-only.cmake)
+endif()
 set(COMMON_ARGS
     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
     -DCMAKE_CROSSCOMPILING_EMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}
@@ -39,13 +59,18 @@ set(COMMON_ARGS
     -DCMAKE_PREFIX_PATH=${PREFIX}
     -DCMAKE_FIND_ROOT_PATH=${PREFIX}
     -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-    -DBUILD_SHARED_LIBS=OFF
-    -DCMAKE_PROJECT_INCLUDE=${CMAKE_CURRENT_SOURCE_DIR}/static-only.cmake
+    -DBUILD_SHARED_LIBS=${PHYSICS_SHARED}
+    # The static libraries of MuJoCo (tinyxml2...) go into shared ones.
+    -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+    # The libraries find each other in the prefix once installed.
+    -DCMAKE_INSTALL_RPATH=${PREFIX}/lib
+    ${PHYSICS_INCLUDE}
     -DBUILD_TESTING=OFF
-    "-DCMAKE_CXX_FLAGS=${WEB_CXX_FLAGS}")
+    "-DCMAKE_CXX_FLAGS=${PHYSICS_CXX_FLAGS}")
 
 ### MuJoCo: only the library and the static libraries it fetches. Its wasm
-### bindings (TypeScript) are not built, and it has no install rules here.
+### bindings (TypeScript) are not built; install-mujoco.cmake copies it, as
+### it has no install rules with Emscripten.
 ExternalProject_Add(mujoco
     SOURCE_DIR ${MUJOCO_SOURCE}
     CMAKE_ARGS ${COMMON_ARGS}
@@ -94,9 +119,12 @@ ExternalProject_Add(urdfdom
 ExternalProject_Add(pinocchio
     SOURCE_DIR ${PINOCCHIO_SOURCE}
     CMAKE_ARGS ${COMMON_ARGS}
-        -DCMAKE_PROJECT_INCLUDE=${CMAKE_CURRENT_SOURCE_DIR}/pinocchio-web.cmake
+        -DCMAKE_PROJECT_INCLUDE=${CMAKE_CURRENT_SOURCE_DIR}/pinocchio-prefix.cmake
         -DBUILD_PYTHON_INTERFACE=OFF -DBUILD_WITH_URDF_SUPPORT=ON
         -DBUILD_WITH_COLLISION_SUPPORT=OFF -DBUILD_EXAMPLES=OFF
         -DBUILD_BENCHMARK=OFF -DBUILD_UTILS=OFF -DPINOCCHIO_BUILD_VISUALIZERS=OFF
         -DINSTALL_DOCUMENTATION=OFF -DBUILD_DOCUMENTATION=OFF
+    # One file of Pinocchio takes up to 3 GB to compile: one job per 3 GB
+    # of RAM, else the machine swaps.
+    BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> -j ${PINOCCHIO_JOBS}
     DEPENDS eigen boost urdfdom)

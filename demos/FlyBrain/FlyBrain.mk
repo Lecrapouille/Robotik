@@ -42,3 +42,6 @@ $(FLY_DATA)/edges.csv: | Drosophila_brain_model
 	    $(Drosophila_brain_model.DIR)Completeness_783.csv $@
 	cp -f $(Drosophila_brain_model.DIR)Completeness_783.csv $(FLY_DATA)/completeness.csv
 endif
+
+# make veryclean removes the edges made with FLYBRAIN_CONNECTOME=1.
+robotik_fly.CLEAN := data/flywire/edges.csv data/flywire/completeness.csv

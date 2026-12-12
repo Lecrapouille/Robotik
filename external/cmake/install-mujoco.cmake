@@ -3,13 +3,13 @@
 #
 # This file is part of RobotIK. See LICENSING.md for details.
 #
-# Installs MuJoCo built with Emscripten, which has no install rules there:
-# its headers, its static library and the ones it fetched (ccd, qhull,
+# Installs MuJoCo (it has no install rules with Emscripten):
+# its headers, its library and the static ones it fetched (ccd, qhull,
 # tinyxml2...), with the header of tinyxml2 for urdfdom.
 # cmake -DSOURCE=<mujoco> -DBINARY=<build> -DPREFIX=<prefix> -P install-mujoco.cmake
 
 file(COPY ${SOURCE}/include/mujoco DESTINATION ${PREFIX}/include)
-file(GLOB libraries ${BINARY}/lib/*.a)
+file(GLOB libraries ${BINARY}/lib/*.a ${BINARY}/lib/*.so*)
 if(NOT libraries)
     message(FATAL_ERROR "no MuJoCo library in ${BINARY}/lib")
 endif()
