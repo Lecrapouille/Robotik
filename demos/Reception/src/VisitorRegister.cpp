@@ -90,7 +90,7 @@ VisitorRegister::Reply VisitorRegister::checkIn(Request const& p_request,
     {
         if (appointment.visitor != p_request.visitor ||
             appointment.host != p_request.host ||
-            appointment.time != p_request.time)
+            (!p_request.time.empty() && appointment.time != p_request.time))
         {
             continue;
         }

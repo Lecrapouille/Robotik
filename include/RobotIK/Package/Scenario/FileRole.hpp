@@ -67,6 +67,8 @@ enum class FileRole
     Factory,     //!< @c x.factory.yaml: cells joined by buffers.
     Regressions, //!< @c x.regressions.yaml: runs an experiment plays first.
     Grafcet,     //!< @c x.grafcet.json: a GRAFCET of TimedPetriNetEditor.
+    Llm,         //!< @c x.llm.yaml: a language model a dialog talks to.
+    DialogScript, //!< @c x.dialog_script.yaml: replies of a scripted model.
     //! No known double extension.
     Unknown,
 };

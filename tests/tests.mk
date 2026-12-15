@@ -21,8 +21,10 @@ RobotIK-tests.SOURCES := **/*.cpp \
     ../demos/FlyBrain/src/FlyTrace.cpp ../demos/FlyBrain/src/FlyLogic.cpp
 # ../src: the tests also check the private headers of the core.
 RobotIK-tests.INCLUDES := . ../src ../demos/Reception/src ../demos/PickAndPlace/src ../demos/FlyBrain/src ../demos/Painter/src
-RobotIK-tests.DEPENDS := robotik-core Compages
-RobotIK-tests.PKG_CONFIG := gtest gmock glfw3 glew gl
+RobotIK-tests.DEPENDS := robotik-core Compages robotik-llm-http cpp-httplib
+# tests/Llm: a fake HTTP server, with the cpp-httplib of robotik-llm-http (same macro).
+RobotIK-tests.DEFINES := CPPHTTPLIB_OPENSSL_SUPPORT
+RobotIK-tests.PKG_CONFIG := gtest gmock glfw3 glew gl openssl
 RobotIK-tests.CXXFLAGS := -Wno-old-style-cast -Wno-sign-conversion -Wno-duplicated-branches \
     -Wno-useless-cast -Wno-ctor-dtor-privacy -Wno-float-equal -Wno-switch-enum -Wno-null-dereference
 RobotIK-tests.LIBS := -ldl

@@ -1,0 +1,9 @@
+# Claude, from Anthropic. The key is read from the environment variable
+# named here, never from a file: export ANTHROPIC_API_KEY=...
+llm:
+  provider: anthropic
+  url: https://api.anthropic.com/v1
+  model: claude-opus-5-5
+  api_key_env: ANTHROPIC_API_KEY
+  max_tokens: 1024
+  timeout: 60

@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Mission/MissionDialog.hpp"
 
 #include "RobotIK/Autonomy/BeliefQueries.hpp"
 
@@ -223,6 +224,10 @@ Mission::Mission(compages::world::World& p_world,
         m_any_sensed = m_any_sensed || level == PerceptionFidelity::Sensed;
     }
 
+    if (m_spec.dialog)
+    {
+        m_dialog = std::make_unique<MissionDialog>(*m_spec.dialog);
+    }
     // The scenario logic adds its skills, detectors and dressing; it may also
     // tune the physics or plug its own backend, built just after.
     if (m_logic != nullptr)
@@ -237,7 +242,10 @@ Mission::Mission(compages::world::World& p_world,
 
     addSkills();
     registerSkills(*m_factory, *m_scheduler);
-    if (m_spec.controller.planner)
+    // With a dialog, a planner without goal waits for the first request.
+    if (m_spec.controller.planner &&
+        (!m_spec.controller.planner->goal.empty() ||
+         !m_spec.controller.planner->goal_pddl.empty()))
     {
         achieve(*m_spec.controller.planner);
     }
@@ -250,6 +258,16 @@ Mission::Mission(compages::world::World& p_world,
             throw std::runtime_error("GRAFCET: " + loaded.error());
         }
         m_grafcet = loaded.take();
+    }
+    if (m_dialog)
+    {
+        m_dialog->start(*this);
+        if (!m_dialog->m_spec.goals.empty() &&
+            !m_spec.controller.behavior_tree.empty())
+        {
+            throw std::runtime_error("dialog: goals: needs a planner, not a "
+                                     "behavior tree");
+        }
     }
     // After the scenario logic: the story may name its metrics and queries.
     bool const actors = std::ranges::any_of(
@@ -269,6 +287,41 @@ Mission::Mission(compages::world::World& p_world,
 }
 
 Mission::~Mission() = default;
+
+// -----------------------------------------------------------------------------
+MissionDialog& Mission::dialog()
+{
+    if (!m_dialog)
+    {
+        throw std::logic_error("Mission::dialog: the scenario has no "
+                               "dialog: section");
+    }
+    return *m_dialog;
+}
+
+// -----------------------------------------------------------------------------
+void Mission::sayAs(std::string_view p_actor, std::string p_text)
+{
+    if (!m_story || !m_story->isActor(p_actor))
+    {
+        throw std::invalid_argument("Mission::sayAs: no actor '" +
+                                    std::string(p_actor) + "' in the story");
+    }
+    // Numbered: (said actor typed_2) names each sentence.
+    std::size_t count = 1U;
+    for (Utterance const& said : m_story->utterances())
+    {
+        count += said.speaker == p_actor && said.id.starts_with("typed_") ? 1U
+                                                                          : 0U;
+    }
+    m_story->addUtterance(Utterance{ m_cell.time(),
+                                     std::string(p_actor),
+                                     "typed_" + std::to_string(count),
+                                     std::move(p_text),
+                                     {},
+                                     {},
+                                     {} });
+}
 
 // -----------------------------------------------------------------------------
 void Mission::addStoryAction(CustomStoryAction p_action)
@@ -381,6 +434,24 @@ void Mission::reset(Seed p_seed)
     m_heard = 0U;
 
     loadTree();
+    if (m_dialog)
+    {
+        // Back to the planner of the scenario: no request yet.
+        m_dialog->reset();
+        if (m_dialog->m_start)
+        {
+            PlannerSpec const& start = *m_dialog->m_start;
+            if (start.goal.empty() && start.goal_pddl.empty())
+            {
+                m_executor.reset();
+                m_spec.controller.planner = start;
+            }
+            else
+            {
+                achieve(start);
+            }
+        }
+    }
     if (m_executor)
     {
         m_executor->reset(p_seed);
@@ -425,6 +496,14 @@ void Mission::step(Seconds p_dt)
         if (m_executor && !m_controller_stopped)
         {
             m_status = m_executor->tick(m_cell_context);
+            if (m_dialog &&
+                (m_status == Status::SUCCESS || m_status == Status::FAILURE))
+            {
+                // A request ended; the robot waits for the next one.
+                Status const ended = std::exchange(m_status, Status::RUNNING);
+                m_executor.reset();
+                m_dialog->ended(*this, ended);
+            }
         }
         else if (m_tree && !m_controller_stopped)
         {
@@ -456,6 +535,10 @@ void Mission::step(Seconds p_dt)
         m_story->step(world, p_dt);
     }
     hear();
+    if (m_dialog)
+    {
+        m_dialog->step(*this);
+    }
     if (m_logic != nullptr)
     {
         // The robot side sees the time after the physics step, like status,
@@ -468,7 +551,8 @@ void Mission::step(Seconds p_dt)
         }
         m_logic->simulate(m_cell, p_dt);
         m_logic->observe(std::as_const(*this), p_dt);
-        if (m_tree == nullptr && m_executor == nullptr && m_grafcet == nullptr)
+        if (m_tree == nullptr && m_executor == nullptr &&
+            m_grafcet == nullptr && m_dialog == nullptr)
         {
             // A failure of one robot ends the run; a success needs all.
             std::size_t successes = 0U;

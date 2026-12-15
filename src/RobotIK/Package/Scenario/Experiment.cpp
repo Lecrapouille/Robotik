@@ -669,11 +669,13 @@ Result<Experiment> loadExperiment(std::filesystem::path const& p_path)
 // -----------------------------------------------------------------------------
 Result<Scenario> scenarioOf(Experiment const& p_experiment,
                             ExperimentCase const& p_case,
-                            AssetResolver const& p_assets)
+                            AssetResolver const& p_assets,
+                            std::string_view p_llm)
 {
     ScenarioSource source;
     ROBOTIK_TRY_ASSIGN(source, loadScenarioSource(p_case.scenario));
     source.inputs = p_case.inputs;
+    source.llm = std::string(p_llm);
     if (!p_experiment.world.empty())
     {
         ROBOTIK_TRY_ASSIGN(source.world, ConfigNode::load(p_experiment.world));

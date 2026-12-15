@@ -11,6 +11,13 @@ story:
         - call: come_to_counter
         - say: { id: hello, to: robot, text: { one_of: [ "Hello.", "Good morning." ] } }
 
+    # Says she has a meeting, nothing more: the robot asks the rest
+    # (check_in_llm: a language model understands the words).
+    introduce_meeting:
+      actions:
+        - call: come_to_counter
+        - say: { id: hello, to: robot, text: { one_of: [ "Hello, I have a meeting.", "Good morning, I have an appointment." ] } }
+
     # Gives the name only.
     introduce_name:
       actions:

@@ -16,5 +16,6 @@ The pages are numbered in reading order. Each page uses the words of the pages b
 8. [Joint and linear moves](08-joint-and-linear-moves.md): the two paths of an arm (MoveJ, MoveL), the time law under speed, acceleration and jerk, why the whole move is planned before the arm moves, and blending.
 9. [Perceiving people](09-perceiving-people.md): from the camera images to beliefs about people: find them, measure how far they are, follow them, tell who they are, and hear them.
 10. [Cells and factories](10-cells-and-factories.md): the context of a cell without a robot, the devices fixed to a cell, and a factory of cells joined by buffers, with its cycle time (a flowshop).
+11. [Talking to the robot](11-talking-to-the-robot.md): a language model fills a form from what a person says, the robot asks for what is missing, and the skills and the planner do the work.
 
 The inside of RobotIK (layers, backends, resources, who owns which state) is explained in its own folder: [Architecture](../architecture/README.md).

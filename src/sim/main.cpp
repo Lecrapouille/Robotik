@@ -13,6 +13,9 @@
 #ifdef ROBOTIK_HAS_HOST
 #    include "Headless.hpp"
 #endif
+#ifdef ROBOTIK_HAS_LLM_HTTP
+#    include "HttpLanguageModels.hpp"
+#endif
 
 #include <filesystem>
 #include <iostream>
@@ -38,6 +41,11 @@ static PanelKind viewNamed(std::string const& p_name)
 // -----------------------------------------------------------------------------
 int main(int argc, char** argv)
 {
+#ifdef ROBOTIK_HAS_LLM_HTTP
+    // The x.llm.yaml of the providers openai and anthropic; the web page
+    // keeps the scripted model.
+    robotik::addHttpLanguageModels();
+#endif
 #ifdef ROBOTIK_HAS_HOST
     // robotik-sim --headless <file> [options of robotik-run]: the same run
     // as robotik-run, without a window (CI, a machine without a screen).
@@ -75,7 +83,7 @@ int main(int argc, char** argv)
     // file.png] [--at seconds] [--workspace plugin|robot|mission|autonomy]
     // [--select skill:<name>|resource:<name>|robot:<id>|object:<name>]
     // [--maximize <view>] [--view <view>] [--external port]
-    // [--exit-with-client], view: scene|camera|timeline|plots|tree|planner|
+    // [--exit-with-client] [--llm name], view: scene|camera|timeline|plots|tree|planner|
     // graph|events (--view opens and focuses the editor; --external: another
     // simulator plays the scenario; --exit-with-client: exit when it ends its
     // session, with 0 when every assertion passed, 2 otherwise)
@@ -133,6 +141,12 @@ int main(int argc, char** argv)
                 return 1;
             }
             app.external_port = static_cast<unsigned short>(port);
+        }
+        else if (argument == "--llm" && i + 1 < argc)
+        {
+            // The language model of every dialog, as the Model list of the
+            // Conversation panel.
+            app.llm = argv[++i];
         }
         else if (argument == "--exit-with-client")
         {

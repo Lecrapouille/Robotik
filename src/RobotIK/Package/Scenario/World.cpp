@@ -516,10 +516,12 @@ static Result<void> readEntity(EntityDesc& p_spec,
                                    "sensors",
                                    "actuators",
                                    "touches",
+                                   "words",
                                    "actor" },
                                  where));
     ROBOTIK_TRY_ASSIGN(spec.type, entityType(where, p_node.text("type")));
     spec.kind = lowerCase(p_node.text("kind"));
+    spec.words = p_node.strings("words");
     spec.model_ref = p_node.text("model");
     if (!spec.model_ref.empty())
     {

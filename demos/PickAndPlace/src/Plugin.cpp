@@ -45,6 +45,8 @@ public:
                   robotik::logic<PickPlaceLogic>(true, true) },
                 { "pick_and_place_pabt",
                   robotik::logic<PickPlaceLogic>(true, true) },
+                // A person asks in words; the planner does it.
+                { "chat_pick", robotik::logic<PickPlaceLogic>(true, true) },
                 { "pick_and_place_rl", robotik::logic<RlLogic>() } })
     {
     }

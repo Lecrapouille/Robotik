@@ -65,6 +65,7 @@ namespace robotik
 {
 
 class Story;
+class MissionDialog;
 
 // ****************************************************************************
 //! Robots of a cell doing a job together, replayable from a seed.
@@ -313,6 +314,17 @@ public:
     [[nodiscard]] bt::NodeFactory& factory();
 
     // -------------------------------------------------------------------------
+    //! Makes a person of the story say words now, as a @c say: of the story
+    //! does: the microphones within range hear them at the next step. The
+    //! simulator calls it when an operator types for a person.
+    //! @param p_actor An actor of the world.
+    //! @param p_text The words.
+    //! @throws std::invalid_argument when @p_actor is not an actor of the
+    //!   story.
+    // -------------------------------------------------------------------------
+    void sayAs(std::string_view p_actor, std::string p_text);
+
+    // -------------------------------------------------------------------------
     //! Adds a keyword to the actions a story may use: a door that opens, a
     //! belt that jams. Call it in @ref ScenarioLogic::setup, as
     //! @ref RoboticCell::addQuery; the story is built just after it, and
@@ -325,6 +337,19 @@ public:
     void addStoryAction(CustomStoryAction p_action);
 
     //! @return The faults of the scenario, to inject or clear by hand.
+    // -------------------------------------------------------------------------
+    //! The conversation with the people (section @c dialog: of the scenario):
+    //! bind its C++ tools in @c ScenarioLogic::setup.
+    //! @throws std::logic_error when the scenario has no @c dialog: section.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] MissionDialog& dialog();
+
+    //! @return The conversation, or null without @c dialog: section.
+    [[nodiscard]] MissionDialog const* findDialog() const
+    {
+        return m_dialog.get();
+    }
+
     [[nodiscard]] FaultInjector& faults()
     {
         return m_faults;
@@ -336,6 +361,12 @@ public:
     //!   scenario controller is a @c planner (see @ref PlanningDomain).
     // -------------------------------------------------------------------------
     [[nodiscard]] PlanningDomain& planning()
+    {
+        return m_planning;
+    }
+
+    //! @copydoc planning()
+    [[nodiscard]] PlanningDomain const& planning() const
     {
         return m_planning;
     }
@@ -632,6 +663,8 @@ private:
     std::unique_ptr<Story> m_story;
     //! Sentences of the story already given to the microphones.
     std::size_t m_heard = 0U;
+    //! The conversation with the people; null without @c dialog: section.
+    std::unique_ptr<MissionDialog> m_dialog;
 };
 
 // ----------------------------------------------------------------------------

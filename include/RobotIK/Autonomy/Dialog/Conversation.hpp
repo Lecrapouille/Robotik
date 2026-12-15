@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+// ****************************************************************************
+//! @file Conversation.hpp
+//! The dialogue with one person that fills the arguments of a tool before
+//! the robot calls it: the robot asks for what is missing and does not ask
+//! again what the person does not know.
+//!
+//! One step at a time and without input or output of its own: the caller
+//! gives the sentences heard (@c hear) and does what each step says (ask,
+//! say, call). A language model reads the words; the C++ checks the values.
+//!
+//! @par Contract
+//! - Promises: a tool is called only when every required argument is said
+//!   and valid, or waived for a tool that accepts it; a question is not
+//!   asked again after the person said they do not know; at most
+//!   @c max_questions questions per request.
+//! - Expects: @c update is called at each step of the robot, with what the
+//!   robot believes now (never the truth).
+//! - Errors: a model error ends the request with @c GiveUp "model_error".
+// ****************************************************************************
+
+#pragma once
+
+#include "RobotIK/Autonomy/Dialog/LanguageModel.hpp"
+#include "RobotIK/Autonomy/Dialog/Tools.hpp"
+
+#include <deque>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+namespace robotik
+{
+
+// ****************************************************************************
+//! Fills the arguments of a tool by talking with one person.
+//!
+//! Why: a person rarely says everything at once ("take the cube" when there
+//! are two); the robot must ask, but not ask what it already knows nor what
+//! the person cannot tell. When: one per person the robot talks to, driven
+//! by a skill that hears and speaks (@c ConverseSkill). How: the loop of the
+//! Python decorator @c llm_form_fill, one step at a time:
+//! 1. a sentence that holds a keyword of a tool calls it at once;
+//! 2. otherwise the model reads the exchange and calls a tool with what it
+//!    found (every argument optional), or answers in words;
+//! 3. the C++ checks the values (@ref DialogTools::check); a wrong value or a
+//!    missing required one makes the robot ask, naming the choices;
+//! 4. the reply to a question is first classified by the model: "I do not
+//!    know" waives the argument and it is not asked again;
+//! 5. with every argument said, the step is @ref Call.
+//!
+//! Limits: one request at a time; a new tool named in the middle of a
+//! request replaces it.
+//!
+//! @code
+//! robotik::Conversation talk(tools, model, {});
+//! talk.hear("operator", "Prends un cube");
+//! robotik::Conversation::Step step = talk.update(context, objects);
+//! if (auto const* ask = std::get_if<robotik::Conversation::Ask>(&step))
+//!     speaker.say(ask->question);
+//! @endcode
+// ****************************************************************************
+class Conversation
+{
+public:
+
+    // ************************************************************************
+    //! Settings of the conversation.
+    // ************************************************************************
+    struct Settings
+    {
+        //! Who the robot is and how it talks, first words of the prompt.
+        std::string role = "You are a robot that helps people. Answer in "
+                           "one or two short sentences.";
+        //! Language of what the robot says ("fr", "en"); empty: the
+        //! language of the person.
+        std::string language{};
+        //! Tools the person may ask for; empty: every tool bound.
+        std::vector<std::string> tools{};
+        //! Questions at most for one request; then the robot gives up.
+        std::uint32_t max_questions = 6U;
+        //! Messages of the exchange given to the model, the last ones.
+        std::uint32_t max_messages = 20U;
+    };
+
+    //! Nothing to do: no sentence to read.
+    struct Idle
+    {
+    };
+
+    //! The model thinks; call @ref update again at the next step.
+    struct Thinking
+    {
+    };
+
+    //! Ask the person for an argument.
+    struct Ask
+    {
+        std::string tool;                 //!< Tool being filled.
+        std::string param;                //!< Argument asked for.
+        std::string question;             //!< Words to say.
+        std::vector<std::string> choices; //!< Values the person may choose.
+    };
+
+    //! Say words: an answer, a greeting, a description.
+    struct Say
+    {
+        std::string text; //!< Words to say.
+    };
+
+    //! Call a tool: every argument is said or waived.
+    struct Call
+    {
+        std::string tool; //!< Tool to call.
+        ToolArgs args;    //!< Values said.
+        std::vector<std::string>
+            waived;          //!< Arguments the person does not know.
+        std::string speaker; //!< Who asked.
+    };
+
+    //! The request ends without a call.
+    struct GiveUp
+    {
+        //! @c not_understood, @c cannot_fill, @c too_many_questions,
+        //! @c model_error.
+        std::string code;
+        std::string why; //!< Words for the person.
+    };
+
+    //! What the caller must do now.
+    using Step = std::variant<Idle, Thinking, Ask, Say, Call, GiveUp>;
+
+    // -------------------------------------------------------------------------
+    //! @param p_tools The tools; they must outlive the conversation.
+    //! @param p_model The model; it must outlive the conversation.
+    //! @param p_settings Settings.
+    //! @throws std::logic_error when @c p_settings.tools names an unknown tool.
+    // -------------------------------------------------------------------------
+    Conversation(DialogTools const& p_tools,
+                 LanguageModel& p_model,
+                 Settings p_settings);
+
+    // -------------------------------------------------------------------------
+    //! Gives a sentence the person said. It is read at the next
+    //! @ref update that is not waiting for the model.
+    //! @param p_speaker Who said it, as the robot knows them.
+    //! @param p_text The words.
+    // -------------------------------------------------------------------------
+    void hear(std::string_view p_speaker, std::string_view p_text);
+
+    // -------------------------------------------------------------------------
+    //! Advances the conversation by one step.
+    //! @param p_context What the robot knows now, in words (the beliefs, the
+    //!   activity, the hour): see @c describe.
+    //! @param p_objects The objects the robot knows, by PDDL type.
+    //! @return What to do now. @ref Ask and @ref Say are already written in
+    //!   the exchange as said by the robot.
+    // -------------------------------------------------------------------------
+    Step update(std::string_view p_context, ObjectsByType const& p_objects);
+
+    // -------------------------------------------------------------------------
+    //! Forgets the exchange and the request in progress (a new run).
+    // -------------------------------------------------------------------------
+    void reset();
+
+    // -------------------------------------------------------------------------
+    //! @return True while the model thinks.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isThinking() const
+    {
+        return m_pending != Pending::None;
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The tool being filled, or empty.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::string const& getTool() const
+    {
+        return m_tool;
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The exchange, oldest first (user and assistant messages).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<LanguageModel::Message> const& getMessages() const
+    {
+        return m_messages;
+    }
+
+private:
+
+    // -------------------------------------------------------------------------
+    //! Sends the extraction request.
+    // -------------------------------------------------------------------------
+    void extract(std::string_view p_context, ObjectsByType const& p_objects);
+
+    // -------------------------------------------------------------------------
+    //! Sends the classification of the reply to the last question.
+    // -------------------------------------------------------------------------
+    void classify(std::string_view p_reply);
+
+    // -------------------------------------------------------------------------
+    //! Reads the reply of the extraction.
+    // -------------------------------------------------------------------------
+    Step onExtracted(LanguageModel::Reply const& p_reply,
+                     ObjectsByType const& p_objects);
+
+    // -------------------------------------------------------------------------
+    //! Reads the reply of the classification.
+    // -------------------------------------------------------------------------
+    Step onClassified(LanguageModel::Reply const& p_reply,
+                      std::string_view p_context,
+                      ObjectsByType const& p_objects);
+
+    // -------------------------------------------------------------------------
+    //! Asks, calls or gives up from the arguments known now.
+    // -------------------------------------------------------------------------
+    Step decide(std::string_view p_hint, ObjectsByType const& p_objects);
+
+    // -------------------------------------------------------------------------
+    //! Ends the request.
+    // -------------------------------------------------------------------------
+    void endRequest();
+
+    // -------------------------------------------------------------------------
+    //! Writes what the robot says in the exchange.
+    // -------------------------------------------------------------------------
+    void said(std::string const& p_text);
+
+    // -------------------------------------------------------------------------
+    //! @return True when the tool is offered to the person.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isOffered(std::string_view p_tool) const;
+
+private:
+
+    //! What the model is asked now.
+    enum class Pending : std::uint8_t
+    {
+        None,     //!< Nothing.
+        Extract,  //!< Which tool and which values.
+        Classify, //!< Whether a reply means "I do not know".
+    };
+
+    DialogTools const& m_tools; //!< The tools.
+    LanguageModel& m_model;     //!< The model.
+    Settings m_settings;        //!< Settings.
+
+    std::vector<LanguageModel::Message> m_messages; //!< The exchange.
+    std::deque<std::pair<std::string, std::string>>
+        m_inbox;                       //!< Heard, not read.
+    std::string m_speaker;             //!< Who asks the request in progress.
+    std::string m_tool;                //!< Tool being filled.
+    ToolArgs m_args;                   //!< Values said.
+    std::vector<std::string> m_waived; //!< Arguments the person does not know.
+    std::string m_asked;               //!< Argument asked last, or empty.
+    std::string m_question;            //!< The words of that question.
+    std::string m_reply;               //!< The reply being classified.
+    std::uint32_t m_questions = 0U;    //!< Questions asked for this request.
+    Pending m_pending = Pending::None; //!< What the model is asked now.
+    LanguageModel::Ticket m_ticket = 0U; //!< Its ticket.
+};
+
+} // namespace robotik

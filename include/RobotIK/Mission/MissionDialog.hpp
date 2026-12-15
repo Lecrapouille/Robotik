@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+// ****************************************************************************
+//! @file MissionDialog.hpp
+//! A person talks to the robot during a mission. What the microphone of the
+//! robot hears goes to a @ref robotik::Conversation; its questions and
+//! answers go to the speaker of the robot; a complete request starts a skill
+//! or a goal of the planner.
+//!
+//! @par Contract
+//! - Promises: the language model sees the beliefs only
+//!   (@ref robotik::describe), never the truth. With the scripted model the
+//!   same scenario and seed give the same run.
+//! - Expects: a scenario with a @c dialog: section (@ref robotik::DialogSpec),
+//!   a robot with a microphone and a speaker. The scenario logic binds its
+//!   C++ tools in @c ScenarioLogic::setup (@ref robotik::Mission::dialog).
+//! - Errors: an offered tool that is not bound, an unknown predicate, a goal
+//!   with a behavior tree, or a model that cannot be made (a provider the
+//!   program does not offer, no key) throw @c std::runtime_error when the
+//!   mission is built.
+//! - The model: the one the logic gave (@ref robotik::MissionDialog::useModel),
+//!   else the script for the provider @c scripted, else the provider the
+//!   program offers (@ref robotik::openLanguageModel). A plugin does not
+//!   choose the transport: the host links robotik-llm-http.
+// ****************************************************************************
+
+#pragma once
+
+#include "RobotIK/Autonomy/Dialog/Conversation.hpp"
+#include "RobotIK/Autonomy/Dialog/LanguageModel.hpp"
+#include "RobotIK/Autonomy/Dialog/Tools.hpp"
+#include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
+#include "RobotIK/Common/Status.hpp"
+#include "RobotIK/Mission/MissionSpec.hpp"
+
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace robotik
+{
+
+class Mission;
+class Microphone;
+class Speaker;
+
+//! Name of the skill that runs while the language model thinks: its delay
+//! shows in the timeline and the events, as the time of any skill.
+inline constexpr std::string_view THINK_SKILL = "Think";
+
+// ****************************************************************************
+//! The conversation of a mission with the people around its robot.
+//!
+//! Why: a request said in words ("prends le cube rouge") becomes a skill or a
+//! goal only when all its arguments are known; this class runs the
+//! @ref Conversation step by step with the clock of the mission.
+//!
+//! How: each step it reads the new sentences of the microphone, gives the
+//! model the beliefs as text, says the questions, and starts what a tool
+//! returns (@ref Launch): a skill (@ref SkillScheduler::request, or a memory
+//! fact @c tool_<skill> for a behavior tree), a goal (@ref Mission::achieve),
+//! or words.
+//!
+//! Limits: one robot listens; one request at a time (@ref DialogSpec::on_busy).
+//! A finished goal does not end the run: the robot waits for the next
+//! request, so a dialog scenario ends with @c stop_when or its timeout.
+//!
+//! @code
+//! void setup(robotik::Mission& p_mission, robotik::SceneView*) override
+//! {
+//!     using robotik::Param;
+//!     p_mission.dialog().tools().bind("home", "Go back to the rest pose.",
+//!         [] { return robotik::Launch::skill("Home"); });
+//! }
+//! @endcode
+// ****************************************************************************
+class MissionDialog
+{
+    // The mission starts it once its logic is set up, then steps it.
+    friend class Mission;
+
+public:
+
+    // -------------------------------------------------------------------------
+    //! @param p_spec The @c dialog: section of the scenario.
+    // -------------------------------------------------------------------------
+    explicit MissionDialog(DialogSpec p_spec);
+    ~MissionDialog();
+    MissionDialog(MissionDialog const&) = delete;
+    MissionDialog& operator=(MissionDialog const&) = delete;
+
+    // -------------------------------------------------------------------------
+    //! @return The tools: bind the C++ ones in @c ScenarioLogic::setup.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] DialogTools& tools()
+    {
+        return m_tools;
+    }
+
+    //! @copydoc tools()
+    [[nodiscard]] DialogTools const& tools() const
+    {
+        return m_tools;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Gives the model to talk to, in place of the one of the spec: a model
+    //! of the plugin itself (a test double, a model in the process). Not
+    //! needed for an HTTP model: the dialog asks the provider the program
+    //! offers. Call it in @c ScenarioLogic::setup.
+    //! @param p_model The model; not null.
+    // -------------------------------------------------------------------------
+    void useModel(std::unique_ptr<LanguageModel> p_model);
+
+    // -------------------------------------------------------------------------
+    //! The beliefs as text, as the model reads them at this step.
+    //! @param p_mission The mission of this dialog.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::string describe(Mission const& p_mission) const;
+
+    // -------------------------------------------------------------------------
+    //! The tools offered to the person, as the model receives them
+    //! (@c robotik-run @c --tools prints them).
+    //! @param p_mission The mission of this dialog.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<ToolSpec>
+    getOfferedTools(Mission const& p_mission) const;
+
+    // -------------------------------------------------------------------------
+    //! @return True while the model thinks: the skill @ref THINK_SKILL runs,
+    //!   and the world goes on (the time never stops for the model).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isThinking() const;
+
+    // -------------------------------------------------------------------------
+    //! @return True while a model that runs outside the mission thinks (a
+    //!   server, the network): its delay is wall time, whatever the clock of
+    //!   the mission does. On a robot the clock is the wall clock, and there
+    //!   is nothing to do. A simulation host that runs faster or slower than
+    //!   the wall clock (robotik-run, a speed of the simulator) follows the
+    //!   wall clock at x1 meanwhile: the run then shows the true delay of the
+    //!   model, neither shorter nor longer. False for the scripted model,
+    //!   which answers at once (a mock, as @c perception: @c truth).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isThinkingInWallTime() const;
+
+    // -------------------------------------------------------------------------
+    //! @return False while the model loads (@ref LanguageModel::isReady). A
+    //!   host waits for it before the first step, as a robot waits for its
+    //!   model when it boots: the load is not part of the job.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isReady() const;
+
+    // -------------------------------------------------------------------------
+    //! @return The exchange with the model; null before the mission starts.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Conversation const* getConversation() const
+    {
+        return m_conversation.get();
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The model; null before the mission starts.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] LanguageModel const* getModel() const
+    {
+        return m_model.get();
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The @c dialog: section.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] DialogSpec const& getSpec() const
+    {
+        return m_spec;
+    }
+
+private:
+
+    //! Binds the goal tools, chooses the model, starts the conversation.
+    void start(Mission& p_mission);
+    //! Reads, thinks, speaks, starts.
+    void step(Mission& p_mission);
+    //! Forgets the exchange (a new run).
+    void reset();
+    //! A goal of a request ended.
+    void ended(Mission& p_mission, Status p_status);
+    //! Starts what a tool returned.
+    void launch(Mission& p_mission, Launch const& p_launch);
+    //! The robot says words, to the person who asked.
+    void say(Mission& p_mission, std::string p_id, std::string p_text,
+             std::vector<std::string> p_asks = {});
+    //! Objects the robot knows, by PDDL type.
+    [[nodiscard]] ObjectsByType objects(Mission const& p_mission) const;
+
+    DialogSpec m_spec;
+    DialogTools m_tools;
+    std::unique_ptr<LanguageModel> m_model;
+    std::unique_ptr<Conversation> m_conversation;
+    //! The planner of the scenario as written: restored by a reset.
+    std::optional<PlannerSpec> m_start;
+    //! The planner of the scenario, without goal: each request adds its own.
+    std::optional<PlannerSpec> m_base;
+    //! The planning domain, when the scenario has a planner.
+    std::optional<DomainSchema> m_domain;
+    //! Comment of each predicate.
+    std::map<std::string, std::string, std::less<>> m_comments;
+    //! Words by entity id.
+    std::map<std::string, std::vector<std::string>, std::less<>> m_words;
+    //! Names of the tools offered; empty: every tool bound.
+    std::vector<std::string> m_offered;
+    //! Each entity id and its kind.
+    std::vector<std::pair<std::string, std::string>> m_entities;
+    //! The robot that listens and speaks.
+    std::string m_robot;
+    //! Sentences of the microphone already read.
+    std::size_t m_heard = 0U;
+    //! Who asked the request in progress.
+    std::string m_speaker;
+    //! A goal of a request runs.
+    bool m_busy = false;
+    //! The skill Think, added at the start.
+    SkillId m_think{};
+    //! The model thinks (what the skill Think reads).
+    bool m_thinking = false;
+    //! Why the last request to the model failed; empty: it did not.
+    std::string m_model_error;
+};
+
+} // namespace robotik

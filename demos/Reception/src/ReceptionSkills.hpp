@@ -33,6 +33,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -159,9 +160,12 @@ public:
     //! expects them later.
     static constexpr robotik::Seconds EARLY{ 300.0 };
 
+    //! @param p_said A request filled by the dialog (tool check_in),
+    //!   used in place of the tells of the microphone; null: the tells.
     CheckInSkill(Attention const& p_attention,
                  VisitorRegister& p_visitors,
-                 Visit* p_visit = nullptr);
+                 Visit* p_visit = nullptr,
+                 std::optional<VisitorRegister::Request>* p_said = nullptr);
 
     void reset() override;
     robotik::Status tick(robotik::RobotContext& p_context,
@@ -178,6 +182,8 @@ private:
     Attention const& m_attention;
     VisitorRegister& m_visitors;
     Visit* m_visit;
+    //! The request of the dialog, taken once; null without dialog.
+    std::optional<VisitorRegister::Request>* m_said;
     //! The slot asked last, or empty.
     std::string m_asked;
     //! When it was asked.

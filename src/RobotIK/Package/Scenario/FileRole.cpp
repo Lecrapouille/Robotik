@@ -22,7 +22,7 @@ struct Spelling
     std::string_view extension;
 };
 
-static constexpr std::array<Spelling, 22> SPELLINGS{ {
+static constexpr std::array<Spelling, 26> SPELLINGS{ {
     { FileRole::World, ".world.yaml" },
     { FileRole::Scenario, ".scenario.yaml" },
     { FileRole::Rl, ".rl.yaml" },
@@ -35,6 +35,8 @@ static constexpr std::array<Spelling, 22> SPELLINGS{ {
     { FileRole::Factory, ".factory.yaml" },
     { FileRole::Regressions, ".regressions.yaml" },
     { FileRole::Grafcet, ".grafcet.json" },
+    { FileRole::Llm, ".llm.yaml" },
+    { FileRole::DialogScript, ".dialog_script.yaml" },
     { FileRole::World, ".world.yml" },
     { FileRole::Scenario, ".scenario.yml" },
     { FileRole::Rl, ".rl.yml" },
@@ -45,6 +47,8 @@ static constexpr std::array<Spelling, 22> SPELLINGS{ {
     { FileRole::Robot, ".robot.yml" },
     { FileRole::Factory, ".factory.yml" },
     { FileRole::Regressions, ".regressions.yml" },
+    { FileRole::Llm, ".llm.yml" },
+    { FileRole::DialogScript, ".dialog_script.yml" },
 } };
 
 // -----------------------------------------------------------------------------
@@ -124,6 +128,8 @@ bool runnableRole(std::filesystem::path const& p_file)
         case FileRole::Factory: // robotik-run only: several cells at once.
         case FileRole::Regressions: // read by an experiment.
         case FileRole::Grafcet:     // read by a scenario.
+        case FileRole::Llm:         // read by a scenario (dialog).
+        case FileRole::DialogScript: // read by a scenario (dialog).
             break;
     }
     return false;

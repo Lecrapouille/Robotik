@@ -1,0 +1,12 @@
+# What the scripted model answers in chat.scenario.yaml. Each line: the
+# sentence heard, then a tool to call with its values, or words to say.
+exchanges:
+  - heard: "Hello robot!"
+    call: greet                  # no name yet: the robot asks for it
+  - heard: "My name is Ada."
+    call: greet
+    args: { name: Ada }
+  - heard: "What can you do?"
+    say: "I can greet you and go back to my rest position."
+  - heard: "Please go back to your rest position."
+    call: home

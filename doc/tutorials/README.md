@@ -14,6 +14,7 @@ A tutorial teaches by doing. Follow the steps in order: each one gives a result 
 8. [A planned pick and place](08-a-planned-pick-and-place.md): give a goal instead of a behavior tree, read the PDDL domain, and watch the planner plan again after a fault.
 9. [See and grasp](09-see-and-grasp.md): from the camera to the grasp. Add noise to the beliefs, and find the error that makes the grasp fail.
 10. [Find the bottleneck of a cell](10-find-the-bottleneck.md): measure the cycle time of a cell, see which machine limits it and which one to buy, why a conveyor must not be the limit, and check that a GRAFCET cannot block.
+11. [A robot that talks](11-a-robot-that-talks.md): a language model answers a visitor, asks for a missing name and sends the arm home. First with a script, then with a model on your computer or Claude.
 
 Tutorials 4 to 6 read the HelloWorld plugin, one lesson each. Tutorial 7 uses all of them to write a new plugin.
 

@@ -75,6 +75,7 @@ enum class PanelKind : std::uint8_t
     Beliefs,
     Perception,
     Flowshop,
+    Conversation,
     Count
 };
 
@@ -367,6 +368,9 @@ struct UiState
     bool show_open = false;
     //! Scenario to load at the start of the next frame.
     std::filesystem::path pending_scenario;
+    //! The scenario shown loads again at the start of the next frame (a
+    //! language model chosen in the Conversation panel).
+    bool pending_reload = false;
     std::string open_path;
     //! Package panel: the files of the package, read once per package.
     std::filesystem::path package_root;
@@ -455,6 +459,10 @@ struct UiState
     //! the scenario that runs for an estimate; opaque here so that only
     //! FlowshopView.cpp sees TimedPetriNetEditor. Dropped at each load.
     std::shared_ptr<struct FlowshopState> flowshop;
+    //! Conversation: the person the operator speaks for, and the words
+    //! being typed.
+    std::string chat_actor;
+    std::string chat_text;
     //! Execution graph: the selection it last brought into sight.
     std::string graph_seen;
     //! Scene: a robot camera over its corner, and which one.
@@ -589,6 +597,10 @@ struct App
     bool tool_override = false;
     std::string tool_override_name;
     std::string tool_override_robot;
+    //! The language model of every dialog, chosen in the Model list of the Conversation panel or with
+    //! --llm (a name of robotik::findLlmFiles); empty: the model of each
+    //! scenario. Kept from one scenario to the next.
+    std::string llm;
 
     //! Stops the plugin before the simulation it listens to is freed.
     ~App();

@@ -1,0 +1,20 @@
+# Tutorial package: a robot that talks. doc/tutorials/11-a-robot-that-talks.md
+plugin:
+  id: robotik.chatbot
+  name: Chatbot
+  version: 1.0.0
+  api_version: 1
+  category: Tutorial
+  description: Tutorial. Talk to an arm; a language model answers, asks your name and sends the arm home.
+
+library:
+  entrypoint: librobotik_chatbot.so
+
+resources:
+  packs:
+    - { id: robotik.robots.generic.arm6, version: "1.0" }
+
+scenarios:
+  directory: scenarios
+  entries:
+    - { id: chat, name: Talk to the robot, file: chat.scenario.yaml }

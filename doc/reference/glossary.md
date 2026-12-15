@@ -131,6 +131,17 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 - **Track**: one person followed from image to image by the tracker, with a position, a speed and an id; its belief is `person_<id>`. See [Perceiving people](../concepts/09-perceiving-people.md#-the-same-person-from-image-to-image-the-tracker).
 - **Writer**: who sends the commands now: the skill that the scheduler ticks, or a command outside the skills. An actuator refuses a command from a writer that does not hold its resource.
 
+## 💬 Dialog
+
+- **Dialog**: people talk to a robot and a language model chooses what the robot does, in the `dialog:` block of a scenario. See [Talking to the robot](../concepts/11-talking-to-the-robot.md).
+- **Dialog tool**: a C++ function that the language model may call (`DialogTools::bind`). Its parameters are the values the robot asks for; it returns a `Launch`. Not the tool of an arm (end effector).
+- **Language model (LLM)**: a program that reads and writes text and calls functions. RobotIK speaks to Claude, OpenAI and local models (Qwen through Ollama). Its settings are in `x.llm.yaml`, in `data/llms/` or `~/.config/robotik/llms/`.
+- **Launch**: what a dialog tool asks the mission to do: run a skill, give a goal to the planner, say words, or refuse.
+- **Prompt**: the text sent to the language model: the role of the robot, the rules, the beliefs in words, the conversation.
+- **Scripted model**: a language model that plays the replies of a file (`x.dialog_script.yaml`): the same at each run, without network. The tests use it.
+- **Think**: the skill of a robot that runs while its language model thinks. The time goes on meanwhile; the skill fails with `model_error` when the model does not answer.
+- **Token**: the unit of text of a language model, about three quarters of a word. `max_tokens` limits a reply.
+
 ## 🧠 Planning
 
 - **Action (PDDL)**: a step the planner may choose, with its parameters, preconditions and effects.

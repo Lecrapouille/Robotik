@@ -1,0 +1,21 @@
+# A 6-axis arm with an ear and a voice, and a visitor in front of it.
+world:
+  id: chat
+  entities:
+    - id: robot
+      type: robot
+      model: robotik.robots.generic.arm6.robot_6axis
+      home: { joint1: 0.0, joint2: 0.3, joint3: 1.3, joint4: 0.0, joint5: 1.54, joint6: 0.0 }
+      sensors:
+        # Hears what is said within 4 m.
+        ear: { type: microphone, range: 4.0 }
+      actuators:
+        arm: { type: joint_group }
+        # Says the words of the robot.
+        voice: { type: speaker }
+
+    # The person who talks to the robot (played by the story).
+    - id: visitor
+      type: actor
+      pose: { position: [1.5, 0.0, 0.0], rpy: [0.0, 0.0, 3.14159] }
+      actor: { height: 1.75 }

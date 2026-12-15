@@ -24,6 +24,7 @@
 #include "RobotIK/Package/Scenario/FileRole.hpp"
 #include "RobotIK/Package/RunReport.hpp"
 #include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Mission/Story/Story.hpp"
 #include "RobotIK/Package/Scenario/Experiment.hpp"
 
@@ -75,6 +76,11 @@ struct Options
     std::filesystem::path flowshop;
     //! --check: look for a blocking of the GRAFCET instead of a run.
     bool check = false;
+    //! --tools: print the tools of the dialog instead of a run.
+    bool tools = false;
+    //! --llm name: the language model of every dialog (qwen.llm.yaml of
+    //! ~/.config/robotik/llms or data/llms), instead of the scenario's.
+    std::string llm;
 };
 
 // -----------------------------------------------------------------------------
@@ -90,12 +96,13 @@ static void usage()
                  "x.experiment.yaml | x.factory.yaml> [--seed N]\n"
                  "        [--report report.json] [--trace]\n"
                  "        [--real-time [factor]]\n"
-                 "        [--input name=value]...\n"
+                 "        [--input name=value]... [--llm name]\n"
                  "        [--only-failed report.json] "
                  "[--keep-failures]\n"
                  "        [--external port] [--flowshop graph.json]\n"
                  "   or: "
-              << s_program << " <x.scenario.yaml> --check\n";
+              << s_program << " <x.scenario.yaml> --check\n"
+              << "   or: " << s_program << " <x.scenario.yaml> --tools\n";
 }
 
 // -----------------------------------------------------------------------------
@@ -118,6 +125,10 @@ static std::optional<Options> parse(int argc, char** argv)
         {
             options.check = true;
         }
+        else if (argument == "--tools")
+        {
+            options.tools = true;
+        }
         else if (argument == "--flowshop" && i + 1 < argc)
         {
             options.flowshop = argv[++i];
@@ -130,6 +141,10 @@ static std::optional<Options> parse(int argc, char** argv)
                 return std::nullopt;
             }
             options.external = static_cast<unsigned short>(port);
+        }
+        else if (argument == "--llm" && i + 1 < argc)
+        {
+            options.llm = argv[++i];
         }
         else if (argument == "--input" && i + 1 < argc)
         {
@@ -439,20 +454,60 @@ run(robotik::Result<robotik::StandaloneSimulation> p_opened,
     double host = 0.0;
     robotik::Seconds last = simulation.time();
     // The pace: the next step waits until the wall clock allows it.
-    auto const start = std::chrono::steady_clock::now();
+    using Clock = std::chrono::steady_clock;
+    auto const wallSince = [](Clock::time_point p_from)
+    { return std::chrono::duration<double>(Clock::now() - p_from).count(); };
+    // While a real language model thinks, its delay is wall time: the run
+    // follows the wall clock at x1 (neither faster nor slower), and that
+    // time is left out of the pace of the rest of the run.
+    robotik::MissionDialog const* const dialog =
+        simulation.mission().findDialog();
+    // A robot loads its language model when it boots, before its job: the
+    // clock starts when the model is ready (LlmSpec::warm_up).
+    if (dialog != nullptr && !dialog->isReady())
+    {
+        std::cout << "Loading the language model "
+                  << dialog->getModel()->getName() << "..." << std::endl;
+        while (!dialog->isReady())
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+    }
+    auto const start = Clock::now();
+    std::optional<Clock::time_point> thinking;
+    double thinking_host = 0.0;
+    double thought_wall = 0.0;
+    double thought_host = 0.0;
     while (!simulation.finished() && simulated < limit &&
            host < HEADLESS_TIMEOUT_S)
     {
-        for (;;)
+        if (dialog != nullptr && dialog->isThinkingInWallTime())
         {
-            std::chrono::duration<double> const wall =
-                std::chrono::steady_clock::now() - start;
-            if (robotik::allowedTime(p_pace, robotik::Seconds(wall.count()))
-                    .value() >= host + HEADLESS_DT_S)
+            if (!thinking)
             {
-                break;
+                thinking = Clock::now();
+                thinking_host = host;
             }
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            while (wallSince(*thinking) < host - thinking_host + HEADLESS_DT_S)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+        }
+        else
+        {
+            if (thinking)
+            {
+                thought_wall += wallSince(*thinking);
+                thought_host += host - thinking_host;
+                thinking.reset();
+            }
+            while (robotik::allowedTime(
+                       p_pace,
+                       robotik::Seconds(wallSince(start) - thought_wall))
+                       .value() < host - thought_host + HEADLESS_DT_S)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
         }
         opened.step(dt);
         robotik::Seconds const now = simulation.time();
@@ -590,6 +645,96 @@ static int checkScenario(Options const& p_options)
 }
 
 // -----------------------------------------------------------------------------
+//! What reads the scenario: its files with the inputs and the language model
+//! of the command line; the plugin's reading when neither is given.
+static robotik::StandaloneSimulation::PluginSetup
+scenarioSetup(Options const& p_options)
+{
+    robotik::StandaloneSimulation::PluginSetup setup;
+    if (p_options.inputs.empty() && p_options.llm.empty())
+    {
+        return setup;
+    }
+    setup.scenario = [file = p_options.file,
+                      inputs = p_options.inputs,
+                      llm = p_options.llm](robotik::AssetResolver const& p_assets)
+        -> robotik::Result<robotik::Scenario>
+    {
+        robotik::ScenarioSource source;
+        ROBOTIK_TRY_ASSIGN(source, robotik::loadScenarioSource(file));
+        source.inputs = inputs;
+        source.llm = llm;
+        return robotik::readScenario(source, p_assets);
+    };
+    return setup;
+}
+
+// -----------------------------------------------------------------------------
+//! --tools: loads the scenario without running it and prints the tools of
+//! its dialog, as the language model receives them.
+//! @return 0, or 1 when it does not load or has no dialog.
+static int printTools(Options const& p_options)
+{
+    auto opened = robotik::StandaloneSimulation::openPlugin(
+        p_options.file, scenarioSetup(p_options));
+    if (!opened)
+    {
+        std::cerr << opened.error() << '\n';
+        return 1;
+    }
+    robotik::Mission const& mission = opened.value().simulation().mission();
+    robotik::MissionDialog const* dialog = mission.findDialog();
+    if (dialog == nullptr)
+    {
+        std::cerr << p_options.file.string() << ": no dialog: section\n";
+        return 1;
+    }
+    for (robotik::ToolSpec const& tool : dialog->getOfferedTools(mission))
+    {
+        std::cout << tool.name << ": " << tool.description << '\n';
+        for (robotik::ParamSpec const& param : tool.params)
+        {
+            std::cout << "  " << param.name << " ("
+                      << robotik::toString(param.type);
+            if (!param.unit.empty())
+            {
+                std::cout << ", " << param.unit;
+            }
+            if (!param.kind.empty())
+            {
+                std::cout << ", " << param.kind;
+            }
+            std::cout << (param.required ? "" : ", optional") << ')';
+            if (param.fallback)
+            {
+                std::cout << " = " << *param.fallback;
+            }
+            if (!param.description.empty())
+            {
+                std::cout << ": " << param.description;
+            }
+            std::cout << '\n';
+            if (!param.choices.empty())
+            {
+                std::cout << "    one of:";
+                for (std::string const& choice : param.choices)
+                {
+                    std::cout << ' ' << choice;
+                }
+                std::cout << '\n';
+            }
+            if (!param.question.empty())
+            {
+                std::cout << "    asks: " << param.question << '\n';
+            }
+        }
+    }
+    std::cout << "\nWhat the model knows now:\n"
+              << dialog->describe(mission) << '\n';
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
 int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
 {
     s_program = p_program;
@@ -623,6 +768,22 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
             std::cerr << s_program << ": --input gives the inputs of one "
                          "scenario, not of an experiment nor a factory\n";
             return 1;
+        }
+        if (!options->llm.empty() && factory)
+        {
+            std::cerr << s_program << ": --llm chooses the model of a "
+                         "scenario or an experiment, not of a factory\n";
+            return 1;
+        }
+        if (options->tools)
+        {
+            if (factory || robotik::isExperiment(options->file))
+            {
+                std::cerr << s_program << ": --tools reads one scenario, not "
+                             "an experiment nor a factory\n";
+                return 1;
+            }
+            return printTools(*options);
         }
         if (options->check)
         {
@@ -684,13 +845,19 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
             // Each run loads its plugin and reads its files again: a case
             // never inherits the world nor the plugin state of the previous
             // one.
-            auto const openCase = [&experiment](robotik::ExperimentCase item)
+            auto const openCase =
+                [&experiment, &options](robotik::ExperimentCase item)
             {
                 robotik::StandaloneSimulation::PluginSetup setup;
                 std::filesystem::path const file = item.scenario;
-                setup.scenario = [&experiment, item = std::move(item)](
+                setup.scenario = [&experiment,
+                                  llm = options->llm,
+                                  item = std::move(item)](
                                      robotik::AssetResolver const& p_assets)
-                { return robotik::scenarioOf(experiment, item, p_assets); };
+                {
+                    return robotik::scenarioOf(
+                        experiment, item, p_assets, llm);
+                };
                 return robotik::StandaloneSimulation::openPlugin(
                     file, std::move(setup));
             };
@@ -756,25 +923,11 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
         }
         else
         {
-            // The inputs given on the command line, read with the files.
+            // The inputs and the model given on the command line.
             auto const openScenario = [&options]()
             {
-                robotik::StandaloneSimulation::PluginSetup setup;
-                if (!options->inputs.empty())
-                {
-                    setup.scenario =
-                        [&options](robotik::AssetResolver const& p_assets)
-                        -> robotik::Result<robotik::Scenario>
-                    {
-                        robotik::ScenarioSource source;
-                        ROBOTIK_TRY_ASSIGN(
-                            source, robotik::loadScenarioSource(options->file));
-                        source.inputs = options->inputs;
-                        return robotik::readScenario(source, p_assets);
-                    };
-                }
                 return robotik::StandaloneSimulation::openPlugin(
-                    options->file, std::move(setup));
+                    options->file, scenarioSetup(*options));
             };
             std::string const scenario = options->file.stem().string();
             if (options->external)

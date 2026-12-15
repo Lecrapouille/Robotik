@@ -17,9 +17,12 @@
 // ****************************************************************************
 
 #include "Headless.hpp"
+#include "HttpLanguageModels.hpp"
 
 // -----------------------------------------------------------------------------
 int main(int argc, char** argv)
 {
+    // The x.llm.yaml of the providers openai and anthropic.
+    robotik::addHttpLanguageModels();
     return robotik::host::runHeadless(argc, argv, "robotik-run");
 }

@@ -59,6 +59,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -198,11 +199,14 @@ struct Experiment
 //! @param p_experiment Experiment the case belongs to.
 //! @param p_case Case of this experiment.
 //! @param p_assets Resolves the models named by the files.
+//! @param p_llm The language model of every dialog (@c ScenarioSource::llm);
+//!   empty: the model of each scenario.
 //! @return The scenario ready to run, or why it cannot be built.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<Scenario> scenarioOf(Experiment const& p_experiment,
                                           ExperimentCase const& p_case,
-                                          AssetResolver const& p_assets);
+                                          AssetResolver const& p_assets,
+                                          std::string_view p_llm = {});
 
 // ----------------------------------------------------------------------------
 //! The runs of an experiment, in the order to play them: the regressions

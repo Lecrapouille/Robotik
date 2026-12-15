@@ -321,6 +321,9 @@ void beliefsView(App& p_app);
 
 void beliefsPanel(App& p_app);
 void perceptionPanel(App& p_app);
+//! People and robot talking: the sentences of the run as bubbles, what the
+//! language model reads and its tools; the operator may speak for a person.
+void conversationPanel(App& p_app);
 
 // --- Plugin UI (PluginUi.cpp) -----------------------------------------------
 
@@ -328,9 +331,11 @@ void perceptionPanel(App& p_app);
 //! of one: menus and panels may still be reading the catalog and the old run.
 void requestScenario(App& p_app, std::filesystem::path const& p_file);
 
-//! The Tutorials menu (packages of category Tutorial) and the Demos menu
-//! (the other packages), each with its packages and their scenarios.
+//! The Demos menu: the packages that are not tutorials, with their
+//! scenarios.
 void drawDemosMenu(App& p_app);
+//! The Tutorials menu (packages of category Tutorial), a submenu of Help.
+void drawTutorialsMenu(App& p_app);
 //! Menus added by the loaded plugin.
 void drawPluginMenus(App& p_app);
 //! Stable, namespaced title of a plugin editor, independent of its handle.

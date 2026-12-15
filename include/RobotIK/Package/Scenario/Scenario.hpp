@@ -119,6 +119,11 @@ struct ScenarioSource
     //! (@c robotik-run @c --input, an experiment). An input not given here
     //! takes its default.
     std::map<std::string, std::string, std::less<>> inputs;
+    //! The language model chosen by the person who runs it (@c robotik-run
+    //! @c --llm, the Model list of the Conversation panel): a name of
+    //! @ref findLlmFiles that replaces @c dialog.model. Empty: the model of
+    //! the scenario. A scenario without @c dialog: ignores it.
+    std::string llm;
 };
 
 // ****************************************************************************

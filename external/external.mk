@@ -76,6 +76,16 @@ ruckig.PUBLIC_INCLUDES := include
 ruckig.CXXFLAGS := -w
 
 ################################################################################
+### cpp-httplib: HTTP client of the language models, header only, with
+### OpenSSL for https. Only src/llm/ (robotik-llm-http) includes it. Desktop
+### only. License: MIT
+ifneq ($(TARGET_OS),Emscripten)
+TARGETS += cpp-httplib
+cpp-httplib.GIT := https://github.com/yhirose/cpp-httplib.git
+cpp-httplib.PUBLIC_INCLUDES := .
+endif
+
+################################################################################
 ### Kairos: task planning. License: Apache-2.0
 TARGETS += kairos
 kairos.GIT := https://github.com/PlanSys2/kairos.git

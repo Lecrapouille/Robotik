@@ -10,6 +10,7 @@ src/RobotIK/              implementation and private headers, same folders (one 
 src/sim/                  robotik-sim (ImGui window, panels; --headless runs as robotik-run)
 src/run/                  robotik-run (a main of one line: the headless run of src/host/)
 src/host/                 robotik-host, shared by the hosts: the headless run (CLI, reports) and the TCP socket of another simulator (--external)
+src/llm/                  robotik-llm-http, linked by the hosts: the language models over HTTP (OpenAI chat format, Anthropic Messages)
 demos/<Name>/             one plugin each; demos/plugin.mk is the shared build recipe
 data/packs/<id>/          shared asset packs (robots, tools)
 tests/                    unit tests (GoogleTest)

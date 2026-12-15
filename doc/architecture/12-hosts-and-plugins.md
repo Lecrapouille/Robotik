@@ -20,6 +20,10 @@ The host reads the manifest `plugin.yaml` without loading the library of the plu
 
 The border between the host and the plugin is a C interface (a C ABI, in `include/RobotIK/Package/Plugin/PluginABI.h`). No C++ class, container or exception crosses it. `PluginAPI.hpp` wraps it in C++ for the authors of plugins. Because the table of the border carries the `Simulation` as an opaque pointer, a plugin loads only in the RobotIK build that made it: the build id is checked. Details in [Your first plugin](../tutorials/04-your-first-plugin.md).
 
+## 💬 Language models: an option of the program
+
+A dialog talks to a language model. The core knows only the interface (`LanguageModel`) and the scripted model. The program says which providers it offers with `addLanguageModelProvider`. The two hosts link the library `robotik-llm-http` (`src/llm/`) and call `addHttpLanguageModels()` in their `main`: the providers `openai` and `anthropic`. cpp-httplib, OpenSSL and the threads stay in this library. A plugin does not choose the transport. The same plugin thus runs with the script, with Ollama or with Claude, as the `x.llm.yaml` and the host choose. A plugin must not add a provider: when the host unloads the library of the plugin, the provider would point into freed code.
+
 ## 🌐 A third way in: another simulator
 
 The hosts can also let another simulator play a scenario, through a TCP socket (`--external`). The code is shared by the two hosts in `src/host/`. See [Another simulator](../reference/external-simulator.md) and [Backends](07-backends.md).

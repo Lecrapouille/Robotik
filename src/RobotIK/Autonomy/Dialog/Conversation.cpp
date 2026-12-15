@@ -1,0 +1,448 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+#include "RobotIK/Autonomy/Dialog/Conversation.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <stdexcept>
+
+namespace robotik
+{
+
+//! Rules of the extraction, after the role (the stable part of the prompt).
+static constexpr char const* EXTRACTION_RULES =
+    "You help a person ask the robot for something. Read the whole "
+    "exchange, including the first sentence of the person.\n"
+    "- When the person asks for something one of your tools does, call that "
+    "tool at once. Give each value the person said anywhere in the "
+    "exchange; give \"unknown\" for a value nobody said: never guess it. "
+    "The robot then asks the person for it: never ask yourself, never refuse "
+    "because a value is missing.\n"
+    "- For an argument with a list of values, use only these values: map the "
+    "words of the person to them (\"le cube rouge\" is red_cube).\n"
+    "- Write an hour as HH:MM, from the hour given below when the person "
+    "says \"now\" or \"in ten minutes\".\n"
+    "- When the person only talks or asks a question, answer in words from "
+    "what you know below, and call no tool.";
+
+//! The value a model gives for an argument nobody said. Small models fill
+//! every argument of a list: this value lets them call the tool anyway.
+static constexpr std::string_view UNKNOWN_VALUE = "unknown";
+
+//! Rules of the classification of a reply.
+static constexpr char const* CLASSIFY_RULES =
+    "You classify the reply of a person to one question of the robot. "
+    "does_not_know is true only when the person says they cannot tell or do "
+    "not know the answer (\"I don't know\", \"je ne sais pas\", \"no idea\"). "
+    "A vague, empty or off-topic reply is false. value is the answer the "
+    "reply gives, if any. Answer by calling classify_reply.";
+
+// -----------------------------------------------------------------------------
+//! @return "a=1, b=2" for the prompt.
+static std::string listed(ToolArgs const& p_args)
+{
+    std::string out;
+    for (auto const& [name, value] : p_args)
+    {
+        out += (out.empty() ? "" : ", ") + name + "=" + value;
+    }
+    return out.empty() ? "none" : out;
+}
+
+// -----------------------------------------------------------------------------
+//! @return The words joined: "a, b or c".
+static std::string joined(std::vector<std::string> const& p_words)
+{
+    std::string out;
+    for (std::size_t i = 0U; i < p_words.size(); ++i)
+    {
+        if (i > 0U)
+        {
+            out += (i + 1U == p_words.size()) ? " or " : ", ";
+        }
+        out += p_words[i];
+    }
+    return out;
+}
+
+// -----------------------------------------------------------------------------
+Conversation::Conversation(DialogTools const& p_tools,
+                           LanguageModel& p_model,
+                           Settings p_settings)
+    : m_tools(p_tools), m_model(p_model), m_settings(std::move(p_settings))
+{
+    for (std::string const& tool : m_settings.tools)
+    {
+        if (m_tools.findSpec(tool) == nullptr)
+        {
+            throw std::logic_error("Conversation: no tool named '" + tool +
+                                   "'");
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Conversation::hear(std::string_view p_speaker, std::string_view p_text)
+{
+    m_inbox.emplace_back(std::string(p_speaker), std::string(p_text));
+}
+
+// -----------------------------------------------------------------------------
+void Conversation::reset()
+{
+    m_messages.clear();
+    m_inbox.clear();
+    m_speaker.clear();
+    if (m_pending != Pending::None)
+    {
+        // Its reply belongs to the run that ends: the model forgets it.
+        m_model.cancel(m_ticket);
+    }
+    m_pending = Pending::None;
+    endRequest();
+}
+
+// -----------------------------------------------------------------------------
+void Conversation::endRequest()
+{
+    m_tool.clear();
+    m_args.clear();
+    m_waived.clear();
+    m_asked.clear();
+    m_question.clear();
+    m_reply.clear();
+    m_questions = 0U;
+}
+
+// -----------------------------------------------------------------------------
+void Conversation::said(std::string const& p_text)
+{
+    if (!p_text.empty())
+    {
+        m_messages.push_back({ LanguageModel::Message::Role::Assistant, p_text });
+    }
+}
+
+// -----------------------------------------------------------------------------
+bool Conversation::isOffered(std::string_view p_tool) const
+{
+    if (m_tools.findSpec(p_tool) == nullptr)
+    {
+        return false;
+    }
+    return m_settings.tools.empty() ||
+           std::find(m_settings.tools.begin(), m_settings.tools.end(), p_tool) !=
+               m_settings.tools.end();
+}
+
+// -----------------------------------------------------------------------------
+Conversation::Step Conversation::update(std::string_view p_context,
+                                        ObjectsByType const& p_objects)
+{
+    if (m_pending != Pending::None)
+    {
+        std::optional<Result<LanguageModel::Reply>> reply = m_model.poll(m_ticket);
+        if (!reply)
+        {
+            return Thinking{};
+        }
+        Pending const pending = m_pending;
+        m_pending = Pending::None;
+        if (!*reply)
+        {
+            std::string const why = "the language model failed: " + reply->error();
+            endRequest();
+            return GiveUp{ "model_error", why };
+        }
+        if (pending == Pending::Classify)
+        {
+            return onClassified(reply->value(), p_context, p_objects);
+        }
+        return onExtracted(reply->value(), p_objects);
+    }
+    if (m_inbox.empty())
+    {
+        return Idle{};
+    }
+    auto [speaker, text] = std::move(m_inbox.front());
+    m_inbox.pop_front();
+    m_messages.push_back({ LanguageModel::Message::Role::User, text });
+
+    // A keyword (stop) wins over everything, without the model.
+    std::string const keyword = m_tools.matchKeyword(text);
+    if (!keyword.empty() && isOffered(keyword))
+    {
+        endRequest();
+        return Call{ keyword, {}, {}, std::move(speaker) };
+    }
+    if (m_tool.empty())
+    {
+        m_speaker = speaker;
+    }
+    if (!m_asked.empty())
+    {
+        m_reply = text;
+        classify(text);
+    }
+    else
+    {
+        extract(p_context, p_objects);
+    }
+    // A model that answers at once (a script) gives its reply in this step.
+    return update(p_context, p_objects);
+}
+
+// -----------------------------------------------------------------------------
+void Conversation::extract(std::string_view p_context,
+                           ObjectsByType const& p_objects)
+{
+    LanguageModel::Request request;
+    std::string rules = m_settings.role + "\n" + EXTRACTION_RULES;
+    if (!m_settings.language.empty())
+    {
+        rules += "\nAlways answer in the language '" + m_settings.language + "'.";
+    }
+    request.messages.push_back({ LanguageModel::Message::Role::System, rules });
+
+    std::string now = "What you know now:\n" + std::string(p_context);
+    if (!m_tool.empty())
+    {
+        now += "\nA request is in progress: " + m_tool +
+               ". Values known: " + listed(m_args) + ". Call " + m_tool +
+               " again with every value known so far and the new ones.";
+    }
+    if (!m_question.empty())
+    {
+        now += "\nThe robot asked the person: \"" + m_question + "\" (" +
+               m_asked + ").";
+    }
+    if (!m_waived.empty())
+    {
+        now += "\nThe person does not know: " + joined(m_waived) +
+               ". Leave them out; do not guess them.";
+    }
+    request.messages.push_back({ LanguageModel::Message::Role::System, now });
+
+    std::size_t const first =
+        m_messages.size() > m_settings.max_messages
+            ? m_messages.size() - m_settings.max_messages
+            : 0U;
+    request.messages.insert(request.messages.end(),
+                            m_messages.begin() + static_cast<std::ptrdiff_t>(first),
+                            m_messages.end());
+
+    // Every argument optional: the model gives what it found, the C++ asks
+    // for the rest.
+    for (ToolSpec& spec : m_tools.getSpecs(p_objects))
+    {
+        if (!isOffered(spec.name))
+        {
+            continue;
+        }
+        for (ParamSpec& param : spec.params)
+        {
+            param.required = false;
+            if (!param.choices.empty())
+            {
+                param.choices.emplace_back(UNKNOWN_VALUE);
+            }
+            param.description += std::string(param.description.empty() ? "" : " ") +
+                                 "(\"" + std::string(UNKNOWN_VALUE) +
+                                 "\" when nobody said it)";
+        }
+        request.tools.push_back(std::move(spec));
+    }
+    m_ticket = m_model.submit(std::move(request));
+    m_pending = Pending::Extract;
+}
+
+// -----------------------------------------------------------------------------
+void Conversation::classify(std::string_view p_reply)
+{
+    LanguageModel::Request request;
+    request.messages.push_back(
+        { LanguageModel::Message::Role::System,
+          std::string(CLASSIFY_RULES) + "\nThe question was: \"" + m_question +
+              "\"" });
+    request.messages.push_back(
+        { LanguageModel::Message::Role::User, std::string(p_reply) });
+    request.answer_shape = ToolSpec{
+        CLASSIFY_REPLY_TOOL,
+        "Tells whether the person knows the answer.",
+        { ParamSpec{ .name = "does_not_know",
+                     .description = "True when the person does not know",
+                     .type = ParamType::Boolean },
+          ParamSpec{ .name = "value",
+                     .description = "The answer given, if any",
+                     .type = ParamType::Text,
+                     .required = false } }
+    };
+    m_ticket = m_model.submit(std::move(request));
+    m_pending = Pending::Classify;
+}
+
+// -----------------------------------------------------------------------------
+Conversation::Step Conversation::onClassified(LanguageModel::Reply const& p_reply,
+                                              std::string_view p_context,
+                                              ObjectsByType const& p_objects)
+{
+    bool unknown = false;
+    for (LanguageModel::ToolCall const& call : p_reply.calls)
+    {
+        auto const found = call.args.find("does_not_know");
+        if (call.name == CLASSIFY_REPLY_TOOL && found != call.args.end())
+        {
+            Result<bool> const value = detail::parseBoolean(found->second);
+            unknown = value && value.value();
+        }
+    }
+    if (unknown)
+    {
+        m_waived.push_back(m_asked);
+        m_asked.clear();
+        m_question.clear();
+        return decide({}, p_objects);
+    }
+    extract(p_context, p_objects);
+    return update(p_context, p_objects);
+}
+
+// -----------------------------------------------------------------------------
+Conversation::Step Conversation::onExtracted(LanguageModel::Reply const& p_reply,
+                                             ObjectsByType const& p_objects)
+{
+    LanguageModel::ToolCall const* call = nullptr;
+    for (LanguageModel::ToolCall const& candidate : p_reply.calls)
+    {
+        if (isOffered(candidate.name))
+        {
+            call = &candidate;
+            break;
+        }
+    }
+    if (call == nullptr)
+    {
+        if (!p_reply.text.empty())
+        {
+            // An answer in words: the request in progress, if any, waits
+            // for the next sentence.
+            said(p_reply.text);
+            return Say{ p_reply.text };
+        }
+        if (!m_tool.empty())
+        {
+            return decide({}, p_objects);
+        }
+        std::string const why = "Sorry, I did not understand.";
+        said(why);
+        return GiveUp{ "not_understood", why };
+    }
+    if (call->name != m_tool)
+    {
+        std::string const speaker = m_speaker;
+        endRequest();
+        m_speaker = speaker;
+        m_tool = call->name;
+    }
+    ToolSpec const& spec = *m_tools.findSpec(m_tool);
+    for (auto const& [name, value] : call->args)
+    {
+        bool const known = std::any_of(spec.params.begin(),
+                                       spec.params.end(),
+                                       [&name](ParamSpec const& p_param)
+                                       { return p_param.name == name; });
+        std::string_view const text = detail::trim(value);
+        bool const unknown =
+            text.size() == UNKNOWN_VALUE.size() &&
+            std::equal(text.begin(), text.end(), UNKNOWN_VALUE.begin(),
+                       [](char p_a, char p_b)
+                       { return std::tolower(static_cast<unsigned char>(p_a)) == p_b; });
+        if (known && !text.empty() && !unknown)
+        {
+            m_args[name] = value;
+        }
+    }
+    return decide(p_reply.text, p_objects);
+}
+
+// -----------------------------------------------------------------------------
+Conversation::Step Conversation::decide(std::string_view p_hint,
+                                        ObjectsByType const& p_objects)
+{
+    ToolSpec const& spec = *m_tools.findSpec(m_tool);
+    std::vector<ToolProblem> const problems =
+        m_tools.check(m_tool, m_args, p_objects, m_waived);
+    if (problems.empty())
+    {
+        for (ParamSpec const& param : spec.params)
+        {
+            bool const waived =
+                std::find(m_waived.begin(), m_waived.end(), param.name) !=
+                m_waived.end();
+            if (waived && param.required && !param.fallback &&
+                !spec.accepts_waived)
+            {
+                std::string const why =
+                    "I cannot do it without the " + param.name + ".";
+                endRequest();
+                said(why);
+                return GiveUp{ "cannot_fill", why };
+            }
+        }
+        Call call{ m_tool, m_args, m_waived, m_speaker };
+        endRequest();
+        return call;
+    }
+    ToolProblem const& problem = problems.front();
+    if (m_questions >= m_settings.max_questions)
+    {
+        std::string const why = "Sorry, I cannot get the " + problem.param + ".";
+        endRequest();
+        said(why);
+        return GiveUp{ "too_many_questions", why };
+    }
+    ParamSpec const& param = *std::find_if(
+        spec.params.begin(),
+        spec.params.end(),
+        [&problem](ParamSpec const& p_param)
+        { return p_param.name == problem.param; });
+
+    std::string question;
+    if (problem.kind == ToolProblem::Kind::Invalid)
+    {
+        m_args.erase(problem.param);
+        question = problem.why + ". ";
+    }
+    if (!param.question.empty())
+    {
+        question += param.question;
+    }
+    else if (problem.kind == ToolProblem::Kind::Missing &&
+             p_hint.find('?') != std::string_view::npos)
+    {
+        // The model phrased the question in the language of the person.
+        question += std::string(detail::trim(p_hint));
+    }
+    else
+    {
+        question += "Which " + param.name + "?";
+    }
+    if (!problem.choices.empty() && problem.kind == ToolProblem::Kind::Missing &&
+        param.question.empty() && p_hint.find('?') == std::string_view::npos)
+    {
+        question.pop_back();
+        question += ": " + joined(problem.choices) + "?";
+    }
+    m_asked = problem.param;
+    m_question = question;
+    ++m_questions;
+    said(question);
+    return Ask{ m_tool, problem.param, question, problem.choices };
+}
+
+} // namespace robotik

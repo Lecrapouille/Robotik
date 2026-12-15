@@ -32,6 +32,7 @@ scenarios:
     - { id: escort, name: Accompany a visitor, file: escort.scenario.yaml }
     - { id: welcome, name: Welcome three visitors, file: welcome.scenario.yaml }
     - { id: check_in, name: Check in a visitor, file: check_in.scenario.yaml }
+    - { id: check_in_llm, name: Check in a visitor (language model), file: check_in_llm.scenario.yaml }
 
 # The view (Y-up: x, z up, -y) looks at the hall from behind the door.
 host:

@@ -1,0 +1,22 @@
+# Qwen 3 on this computer, served by Ollama: ollama pull qwen3:4b, then
+# ollama serve. Choose it with robotik-run --llm qwen, or the Model list of
+# the Conversation panel (simulator). Another name of the model (a model
+# you made with Ollama): copy this file to
+# ~/.config/robotik/llms/qwen.llm.yaml and change model:.
+llm:
+  provider: openai              # the OpenAI chat format, spoken by Ollama
+  url: http://localhost:11434/v1
+  model: qwen3:4b
+  api_key_env: ""               # no key for a local model
+  # No temperature: Qwen 3 thinks badly with greedy decoding (0).
+  # Qwen 3 4B thinks before each answer: often 500 to 4000 tokens, about
+  # 50 per second on a laptop GPU. The time goes on meanwhile (skill Think).
+  max_tokens: 8192
+  timeout: 240
+  # Ollama loads the weights at the first request (tens of seconds): the
+  # run sends a request of one token first, and starts when the model is
+  # loaded, as a robot loads its model when it boots. Default: true.
+  warm_up: true
+  # Writes each exchange as a script the scripted model plays again (a path
+  # relative to this file, or absolute):
+  # record: /tmp/session.dialog_script.yaml

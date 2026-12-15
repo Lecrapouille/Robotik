@@ -15,6 +15,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Write a skill, a behavior tree, handle faults | `robotik-skill` | doc/concepts/04-skills-and-behavior-trees.md |
 | Arm motion: trajectories, IK, collisions, path planning | — | ROADMAP-MOTION.md |
 | Plan from a PDDL goal (domain, observers, bindings) | `robotik-skill` | doc/concepts/05-pddl-planner.md |
+| People talk to the robot: language model, dialog tools, `dialog:` | `robotik-scenario` | doc/concepts/11-talking-to-the-robot.md |
 | Change the simulator interface (panels, layouts, scenario editor) | `robotik-simulator` | doc/tutorials/01-getting-started.md |
 | Edit the documentation | `robotik-docs` | doc/README.md |
 | Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-three-programs.md |
@@ -68,7 +69,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Perception/ (CameraDetector, PersonTracker), Planning/ (Pddl,
             PlannerSpec, PlanningDomain, PlanExecutor, PlanTypes; private in
             src/: PlanningEngine, PlanGraph, Backchaining, Kairos/), Agents/
-            (Agent, AgentAction, AgentObservation)
+            (Agent, AgentAction, AgentObservation), Dialog/ (DialogTools,
+            Conversation, LanguageModel: a person talks, a model fills a form)
   Mission/  a job in C++: MissionSpec (data: controller, faults, perception,
             story, parameters), Mission (step loop, controllers, scheduler,
             beliefs, perception fidelity; owns its RoboticCell: `cell()`),
@@ -83,6 +85,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             PluginAPI.hpp, catalog, session)
 src/sim/  robotik-sim (ImGui host; --headless = robotik-run)  src/run/  robotik-run (CLI host)
 src/host/  robotik-host, shared by the hosts: headless run, TCP socket of another simulator (--external)
+src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
+             hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
@@ -92,7 +96,9 @@ external/cmake/  CMake superbuild of MuJoCo + Pinocchio (+Eigen, Boost, urdfdom)
              `make forge` takes them from conda-forge in external/forge instead (faster, used when present)
 ```
 
-Plugins: HelloWorld (tutorial + test fixture), PickAndPlace (reference: BT,
+Plugins: HelloWorld (tutorial + test fixture), Chatbot (tutorial: a
+language model answers and calls dialog tools; HTTP models in
+src/llm/, linked by the hosts), PickAndPlace (reference: BT,
 faults, RL scenario), Painter, LineFollower, FlyBrain, HumanoidWalk (ONNX policy),
 DualArm (two robots, parallel and temporal PDDL plans), MicroDuck (a small
 walking robot pushing a box in a room, ONNX policy), Reception (people
@@ -158,7 +164,9 @@ sources. At run time the hosts find the built packages with
 - File names carry their role: `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
   `x.rl.yaml`, `x.bt.yaml`, `x.domain.pddl`, `x.trajectory.yaml`,
   `x.story.yaml`, `x.experiment.yaml`, `x.factory.yaml`, `x.regressions.yaml`,
-  `x.grafcet.json` (doc/concepts/02-worlds-scenarios-experiments.md).
+  `x.grafcet.json`, `x.llm.yaml` (in data/llms/ or ~/.config/robotik/llms/, chosen by name:
+  `dialog.model`, `--llm`, Model list of the Conversation panel), `x.dialog_script.yaml`
+  (doc/concepts/02-worlds-scenarios-experiments.md).
   id = name without `.yaml` and `.scenario`, other dots → `_`
   (`pick.rl.yaml` → `pick_rl`).
 - Paths in world/scenario/experiment YAML start at the package root (folder

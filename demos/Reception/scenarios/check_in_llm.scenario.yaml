@@ -1,0 +1,126 @@
+# A visitor checks in at the desk, and a language model reads her words:
+# the microphone gives the words only (hearing: text), never their meaning.
+# The robot asks only for what is missing, and never asks again what she
+# does not know. The verdicts are those of check_in.scenario.yaml.
+#
+# In the tests the model is scripted (check_in_llm.dialog_script.yaml); a
+# real one: robotik-run --llm qwen (Ollama) or --llm claude, or the Dialog
+# menu of the simulator (data/llms/).
+scenario:
+  id: check_in_llm
+  description: A visitor checks in; a language model understands what she says.
+  world: worlds/hall.world.yaml
+  controller:
+    behavior_tree: scenarios/reception_llm.bt.yaml
+  seed: 1
+  perception: { blind: truth }
+  hearing: { fidelity: text }
+  inputs:
+    arrival:    { range: [-1200, 1800], step: 600 }  # s from the meeting (10:00)
+    says_first: { one_of: [meeting, all] }
+    host:       { one_of: [Martin, Durand] }        # the agenda knows Ms Martin only
+    answers:    { one_of: ["true", dont_know] }     # she does not know whom she sees
+  constraints:
+    - (implies (input says_first all) (input answers true))
+  clock: { time_of_day: "10:00", offset: "${input.arrival}" }
+  timeout: 60
+  stop_when: (or (event_done to_meeting) (event_done leave))
+
+  # The tools are C++ (Plugin.cpp, bindTools): check_in(name, host, time).
+  dialog:
+    script: scenarios/check_in_llm.dialog_script.yaml
+    tools: [check_in]
+    role: >-
+      You are the reception robot of a company. You welcome visitors and
+      register their arrival. Answer in one or two short sentences.
+    language: en
+    acknowledge: "One moment, please."
+
+  story:
+    imports: [ scenarios/hall.story.yaml, scenarios/visitor.story.yaml ]
+    actors:
+      woman:
+        knows:
+          name: Alice Dupont
+          host: "Ms ${input.host}"
+          time: "10:00"
+          say_name: [ "I am Alice Dupont.", "My name is Alice Dupont." ]
+          say_host: [ "I come to see Ms ${input.host}.", "Ms ${input.host}, please." ]
+          say_time: [ "At ten." ]
+    events:
+      - id: arrive
+        actor: woman
+        start: (> time 1)
+        actions:
+          - call: "introduce_${input.says_first}"
+
+      - id: answer_name
+        actor: woman
+        start: (asked robot name)
+        actions:
+          - call: { behavior: answer, args: { slot: name } }
+      - id: answer_host
+        actor: woman
+        start: (and (input answers true) (asked robot host))
+        actions:
+          - call: { behavior: answer, args: { slot: host } }
+      - id: forgot_host
+        actor: woman
+        start: (and (input answers dont_know) (asked robot host))
+        actions:
+          - say: { id: tell_host, to: robot, text: { one_of: [ "I don't know.", "Sorry, I don't know." ] } }
+
+      - id: answered
+        after: arrive
+        actions:
+          - wait_until:
+              condition: (or (said robot registered) (said robot no_appointment) (said robot too_late) (said robot cannot_fill))
+              timeout: 40
+
+      - id: to_meeting
+        actor: woman
+        start: (and (event_done answered) (said robot registered))
+        actions: [ { walk_to: meeting_room }, { hide: true } ]
+
+      - id: leave
+        actor: woman
+        start: (and (event_done answered) (not (said robot registered)))
+        actions: [ { walk_to: door }, { hide: true } ]
+
+  parameters:
+    reception:
+      appointments:
+        - { id: alice_martin_10, visitor: Alice Dupont, host: Ms Martin, time: "10:00", room: meeting room A }
+    sentences:
+      hello: "Hello, welcome!"
+
+  assertions:
+    - name: the robot greets before she speaks
+      sequence: [ (said robot hello), (said woman hello) ]
+    - { condition: (not (event_failed answered)), phase: always }
+    - { condition: (<= reception.registered 1), phase: always }
+    # The robot asks only for what it misses, never the time (the agenda
+    # knows it), and never twice what she does not know.
+    - { condition: (not (asked robot time)), phase: always }
+    - for_each: { slot: [name, host] }
+      condition: (not (asked robot ${slot}))
+      phase: always
+      when: (input says_first all)
+    - condition: (said robot ask_name)
+      eventually: true
+      when: (input says_first meeting)
+    # The verdict, by case. Later than 15 min (900 s): not registered.
+    - condition: (= reception.registered 1)
+      when: (and (input host Martin) (input answers true) (<= (input arrival) 900))
+    - condition: (said robot too_late)
+      eventually: true
+      when: (and (input host Martin) (input answers true) (> (input arrival) 900))
+    - condition: (said robot no_appointment)
+      eventually: true
+      when: (and (input host Durand) (input answers true))
+    - condition: (said robot cannot_fill)
+      eventually: true
+      when: (input answers dont_know)
+    - condition: (= reception.registered 0)
+      phase: always
+      when: (or (input host Durand) (input answers dont_know) (> (input arrival) 900))

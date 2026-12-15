@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "RobotIK/Autonomy/Dialog/LanguageModel.hpp"
 #include "RobotIK/Autonomy/Grafcet/GrafcetSpec.hpp"
 #include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
 #include "RobotIK/Cell/CellDesc.hpp"
@@ -176,6 +177,50 @@ struct PerceptionSpec
                                             bool p_blind);
 
 // ****************************************************************************
+//! Section @c dialog: of a scenario: a person talks to the robot, a language
+//! model chooses a tool and its arguments, the mission runs it.
+//!
+//! @code{.yaml}
+//! dialog:
+//!   model: qwen                        # data/llms/qwen.llm.yaml; none: the script
+//!   tools: [put, home, stop, describe] # C++ tools offered (bound by the logic)
+//!   goals: [holding]                   # goals made from the PDDL domain
+//!   script: scenarios/chat.dialog_script.yaml   # the scripted model (CI)
+//! @endcode
+// ****************************************************************************
+struct DialogSpec
+{
+    //! What the robot does when it is asked something while a goal runs.
+    enum class OnBusy : std::uint8_t
+    {
+        Refuse,  //!< Says it is busy; the request is dropped.
+        Replace, //!< Drops the goal in progress and takes the new one.
+    };
+
+    //! The robot that listens and speaks; empty: the only robot.
+    std::string robot{};
+    //! The language model: @c model: of the scenario, or the one the host
+    //! chose (@c robotik-run @c --llm, the Model list of the Conversation panel); the script without.
+    LlmSpec llm{};
+    //! Replies of the scripted model.
+    std::vector<ScriptedLanguageModel::Exchange> script{};
+    //! C++ tools offered to the person; empty: every tool bound.
+    std::vector<std::string> tools{};
+    //! Predicates of the planning domain offered as goals.
+    std::vector<std::string> goals{};
+    //! Who the robot is, first words of the prompt; empty: a default.
+    std::string role{};
+    //! Language of what the robot says ("fr"); empty: the person's.
+    std::string language{};
+    //! Says each step of a plan as it starts, and how a goal ends.
+    bool narrate = false;
+    //! A request while a goal runs.
+    OnBusy on_busy = OnBusy::Refuse;
+    //! What the robot says when it starts a request.
+    std::string acknowledge = "OK.";
+};
+
+// ****************************************************************************
 //! Section @c physics: of a scenario.
 //!
 //! @code{.yaml}
@@ -215,6 +260,8 @@ struct MissionSpec
     ConfigNode parameters;
     //! The inputs of the scenario, with their value for this run.
     InputValues inputs;
+    //! A person talks to the robot (see DialogSpec); none when unset.
+    std::optional<DialogSpec> dialog;
 };
 
 // ----------------------------------------------------------------------------

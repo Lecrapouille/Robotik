@@ -12,6 +12,11 @@ experiment:
       scenario: scenarios/check_in.scenario.yaml
       generate: { strategy: pairwise }
 
+    # The same visitor, understood by a language model (scripted here).
+    - id: check_in_llm
+      scenario: scenarios/check_in_llm.scenario.yaml
+      generate: { strategy: all }
+
     # Pairwise covers pairs, not triples: the report showed that no run
     # judged (said robot no_appointment). This case fixes the three values
     # that make it apply, and plays every value of says_first.

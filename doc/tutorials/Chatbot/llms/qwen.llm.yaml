@@ -1,0 +1,14 @@
+# Qwen on this computer, served by Ollama (ollama serve; model qwenlocal).
+# Copy it to ~/.config/robotik/llms/, then: robotik-run ... --llm qwen
+llm:
+  provider: openai              # the OpenAI chat format, spoken by Ollama
+  url: http://localhost:11434/v1
+  model: qwenlocal
+  api_key_env: ""               # no key for a local model
+  # No temperature: Qwen3 thinks badly with greedy decoding (0).
+  # Qwen3 4B thinks before each answer: often 500 to 4000 tokens, about
+  # 50 per second on a laptop GPU. The simulated time waits for it.
+  max_tokens: 8192
+  timeout: 240
+  # Writes each exchange as a script the scripted model plays again:
+  # record: ../scenarios/chat.recorded.dialog_script.yaml

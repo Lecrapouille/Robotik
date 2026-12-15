@@ -196,7 +196,7 @@ void requestScenario(App& p_app, std::filesystem::path const& p_file)
     p_app.ui.pending_scenario = p_file;
 }
 
-//! Category of the packages shown in the Tutorials menu.
+//! Category of the packages shown in Help > Tutorials.
 static constexpr std::string_view TUTORIAL = "Tutorial";
 
 // -----------------------------------------------------------------------------
@@ -264,8 +264,13 @@ static void drawPackagesMenu(App& p_app, char const* p_title, bool p_tutorials)
 // -----------------------------------------------------------------------------
 void drawDemosMenu(App& p_app)
 {
-    drawPackagesMenu(p_app, "Tutorials", true);
     drawPackagesMenu(p_app, "Demos", false);
+}
+
+// -----------------------------------------------------------------------------
+void drawTutorialsMenu(App& p_app)
+{
+    drawPackagesMenu(p_app, "Tutorials", true);
 }
 
 // -----------------------------------------------------------------------------

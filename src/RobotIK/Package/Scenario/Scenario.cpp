@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Package/Scenario/DialogFile.hpp"
 
 #include "RobotIK/Hal/Clock.hpp"
 #include "RobotIK/Package/Scenario/FileRole.hpp"
@@ -126,7 +127,8 @@ static Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
     ROBOTIK_TRY_ASSIGN(spec.facts, readLiterals(p_node, "facts"));
     ROBOTIK_TRY_ASSIGN(spec.goal, readLiterals(p_node, "goal"));
     spec.goal_pddl = p_node.text("goal_pddl");
-    if (spec.goal.empty() == spec.goal_pddl.empty())
+    // Neither goal: allowed with a dialog only (readScenarioSection).
+    if (!spec.goal.empty() && !spec.goal_pddl.empty())
     {
         return failure(
             "planner: give a goal (list of literals) or a goal_pddl");
@@ -482,6 +484,7 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
                                  "perception",
                                  "localization",
                                  "hearing",
+                                 "dialog",
                                  "clock",
                                  "physics",
                                  "timeout",
@@ -516,6 +519,18 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
         }
         ROBOTIK_TRY_ASSIGN(scenario.mission.controller.planner,
                            readPlanner(p_root, controller.at("planner")));
+        PlannerSpec const& planner = *scenario.mission.controller.planner;
+        if (planner.goal.empty() && planner.goal_pddl.empty() &&
+            !node.has("dialog"))
+        {
+            return failure("planner: give a goal (list of literals) or a "
+                           "goal_pddl, or a dialog: that asks for goals");
+        }
+    }
+    if (node.has("dialog"))
+    {
+        ROBOTIK_TRY_ASSIGN(scenario.mission.dialog,
+                           readDialog(p_root, node.at("dialog")));
     }
     if (controller.has("grafcet"))
     {
@@ -933,6 +948,12 @@ Result<Scenario> readScenario(ScenarioSource const& p_source,
         scenario_root,
         prefixed(where,
                  withInputs(p_source.scenario, scenario.mission.inputs)));
+    // The model chosen by the host replaces the one of the dialog.
+    if (!p_source.llm.empty() && scenario_root.at("scenario").has("dialog"))
+    {
+        ROBOTIK_TRY(scenario_root.set("scenario.dialog.model",
+                                      ConfigNode(p_source.llm)));
+    }
     ConfigNode world_root;
     ROBOTIK_TRY_ASSIGN(
         world_root,

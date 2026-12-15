@@ -1,0 +1,11 @@
+# A model of OpenAI. The key is read from the environment variable named
+# here, never from a file: export OPENAI_API_KEY=...
+# Choose it with robotik-run --llm openai, or the Model list of the Conversation panel.
+llm:
+  provider: openai
+  url: https://api.openai.com/v1
+  model: gpt-5
+  api_key_env: OPENAI_API_KEY
+  max_tokens: 1024
+  timeout: 60
+  warm_up: false                # a model in the cloud is always loaded

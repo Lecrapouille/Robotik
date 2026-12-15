@@ -1,0 +1,52 @@
+# The pick-and-place cell where a person tells the robot what to do. The
+# robot has a microphone and a speaker; an operator stands in front of the
+# table. Two cubes: "take a cube" needs a question. The words of each entity
+# are the names a person uses for it, given to the language model.
+world:
+  id: chat_pick_cell
+
+  entities:
+    # The arm and its wrist camera, plus an ear and a voice.
+    - id: robot
+      use: robotik.robots.generic.arm6.arm_6axis_camera
+      sensors:
+        ear: { type: microphone, range: 4.0 }
+      actuators:
+        voice: { type: speaker }
+
+    - id: vacuum
+      type: tool
+      model: robotik.tools.vacuum
+      attach: { parent: robot.flange, frame: tool_mount }
+      actuators:
+        gripper: { type: vacuum }
+
+    - id: red_cube
+      type: prop
+      kind: cube
+      words: [le cube rouge, le rouge, red cube]
+      shape: { type: box, size: [0.04, 0.04, 0.04] }
+      color: [0.9, 0.1, 0.1]
+      mass: 0.05
+      pose: { position: [0.40, 0.20, 0.02] }
+    - id: green_cube
+      type: prop
+      kind: cube
+      words: [le cube vert, le vert, green cube]
+      shape: { type: box, size: [0.04, 0.04, 0.04] }
+      color: [0.1, 0.8, 0.1]
+      mass: 0.05
+      pose: { position: [0.30, 0.30, 0.02] }
+    - id: box
+      type: prop
+      kind: bin
+      words: [le bac, la boîte, the bin, the box]
+      shape: { type: container, size: [0.16, 0.16, 0.08] }
+      color: [0.2, 0.4, 0.9]
+      pose: { position: [0.40, -0.20, 0.04] }
+
+    # The person who talks to the robot (moved by the story).
+    - id: operator
+      type: actor
+      pose: { position: [1.2, 0.0, 0.0], rpy: [0.0, 0.0, 3.14159] }
+      actor: { height: 1.75 }

@@ -1,0 +1,3 @@
+# No model: the replies come from the script of the scenario (dialog.script).
+llm:
+  provider: scripted

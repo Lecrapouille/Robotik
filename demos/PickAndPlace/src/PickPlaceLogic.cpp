@@ -13,6 +13,7 @@
 #include "PickPlaceSkills.hpp"
 #include "RobotIK/Robot/Components/Objects.hpp"
 #include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Mission/MissionDialog.hpp"
 
 static constexpr double APPROACH_CLEARANCE = 0.10;
 //! The lift after a grasp ends this close to its goal, without a stop: the
@@ -146,4 +147,40 @@ void PickPlaceLogic::setup(robotik::Mission& p_mission,
     {
         registerPlanning(p_mission.planning());
     }
+    if (p_mission.findDialog() != nullptr)
+    {
+        robotik::MissionDialog& dialog = p_mission.dialog();
+        bindTools(dialog.tools());
+    }
+}
+
+// -----------------------------------------------------------------------------
+// What a person may ask in words (scenario chat_pick). The signature of each
+// function gives the arguments; the scenario chooses which tools it offers.
+void PickPlaceLogic::bindTools(robotik::DialogTools& p_tools)
+{
+    using robotik::Param;
+    // A goal with a default bin: the robot never asks for it.
+    p_tools.bind(
+        "put",
+        "Put an object into a bin.",
+        [](robotik::Entity<"graspable"> p_object, robotik::Entity<"bin"> p_bin)
+        {
+            return robotik::Launch::achieve({ robotik::Literal{
+                robotik::Atom{ "in", { p_object.id, p_bin.id } } } });
+        },
+        Param{ .name = "object",
+               .description = "The object to move",
+               .question = "Quel objet ?" },
+        Param{ .name = "bin",
+               .description = "Where to put it",
+               .fallback = "box" });
+    p_tools.bind("home",
+                 "Go back to the rest pose.",
+                 [] { return robotik::Launch::skill("Home"); });
+    // Stop never waits for the model.
+    p_tools.bind("stop",
+                 "Stop at once.",
+                 [] { return robotik::Launch::skill("Stop"); });
+    p_tools.keywords("stop", { "stop", "arrête", "stoppe" });
 }

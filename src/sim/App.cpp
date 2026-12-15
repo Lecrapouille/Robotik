@@ -10,6 +10,7 @@
 #include "SimulatorDisplay.hpp"
 
 #include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Mission/MissionDialog.hpp"
 
 #include "Compages/World/Components/Camera.hpp"
 #include "Compages/World/Controllers/Controls.hpp"
@@ -284,6 +285,7 @@ void App::load(bool p_keep_tool)
     ui.grafcet_views.reset();
     ui.grafcet_file.reset();
     ui.flowshop.reset();
+    ui.chat_text.clear();
     // Names of another scenario mean nothing here.
     ui.selection = {};
     ui.pinned = {};
@@ -348,8 +350,18 @@ void App::load(bool p_keep_tool)
                                             : plugins.error();
             return;
         }
+        // The files, with the language model chosen in the Model list of the Conversation panel.
+        robotik::Result<robotik::ScenarioSource> source =
+            robotik::loadScenarioSource(scenario_path);
+        if (!source)
+        {
+            error = source.error();
+            plugins.release();
+            return;
+        }
+        source.value().llm = llm;
         robotik::Result<robotik::Scenario> loaded =
-            robotik::loadScenario(scenario_path, plugins.assets());
+            robotik::readScenario(source.value(), plugins.assets());
         if (!loaded)
         {
             error = loaded.error();
@@ -357,8 +369,7 @@ void App::load(bool p_keep_tool)
             return;
         }
         robotik::Scenario scenario = loaded.take();
-        world_path =
-            robotik::loadScenarioSource(scenario_path).value().world_file;
+        world_path = source.value().world_file;
         world_text = readText(world_path);
         tree_text = readText(scenario.mission.controller.behavior_tree);
         if (scenario.mission.controller.grafcet)
@@ -400,6 +411,11 @@ void App::load(bool p_keep_tool)
         simulation.reset();
         plugins.release();
         return;
+    }
+    // A scenario where people talk to the robot opens the conversation.
+    if (simulation->mission().findDialog() != nullptr)
+    {
+        ui.panels[static_cast<std::size_t>(PanelKind::Conversation)] = true;
     }
     // The panels of one robot show the first one of the file until the
     // operator chooses another (Joints panel).
@@ -721,8 +737,22 @@ void App::step(robotik::Seconds p_elapsed)
     plugins.setPaused(false);
     // Manual mode runs at the wall speed, whatever the speed of the run.
     robotik::Pacer const manual{ robotik::Pacer::Mode::RealTime, 1.0 };
-    m_lag += robotik::allowedTime(playing ? pace() : manual,
-                                  robotik::Seconds(p_elapsed));
+    // A real language model thinks: its delay is wall time, so the run
+    // follows the wall clock at x1 meanwhile, whatever the speed chosen.
+    robotik::MissionDialog const* const dialog =
+        simulation->mission().findDialog();
+    // The robot loads its language model before its job: the clock starts
+    // when the model is ready (LlmSpec::warm_up).
+    if (dialog != nullptr && !dialog->isReady())
+    {
+        m_lag = robotik::Seconds(0.0);
+        return;
+    }
+    bool const wall_time =
+        playing && dialog != nullptr && dialog->isThinkingInWallTime();
+    m_lag += wall_time ? robotik::Seconds(p_elapsed)
+                       : robotik::allowedTime(playing ? pace() : manual,
+                                              robotik::Seconds(p_elapsed));
     int steps = 0;
     while (m_lag >= robotik::Seconds(SIMULATOR_DT_S) &&
            steps < SIMULATOR_MAX_STEPS_PER_FRAME)

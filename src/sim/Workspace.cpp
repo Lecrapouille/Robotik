@@ -22,7 +22,7 @@
 
 //! Bump it when a default layout or default editors change: the layouts and
 //! the open editors saved in simulator.ini are then rebuilt once.
-static constexpr unsigned LAYOUT_VERSION = 25U;
+static constexpr unsigned LAYOUT_VERSION = 26U;
 
 //! Title, shortcut and hint of one workspace.
 struct WorkspaceInfo
@@ -102,6 +102,7 @@ static std::array<PanelInfo, PANEL_COUNT> const PANELS{ {
     { "World model", beliefsPanel },
     { "Perception", perceptionPanel },
     { "Flowshop", flowshopPanel },
+    { "Conversation", conversationPanel },
 } };
 
 // -----------------------------------------------------------------------------
@@ -946,6 +947,7 @@ static void mainMenu(App& p_app)
         {
             p_app.ui.show_shortcuts = true;
         }
+        drawTutorialsMenu(p_app);
         ImGui::Separator();
         ImGui::TextDisabled("Documentation: doc/README.md");
         ImGui::TextDisabled("Tutorial: doc/tutorials/04-your-first-plugin.md");
@@ -1511,6 +1513,12 @@ void drawPanels(App& p_app)
         p_app.ui.pending_scenario.clear();
         p_app.load();
     }
+    // Another language model (Conversation panel): the same scenario again.
+    if (p_app.ui.pending_reload)
+    {
+        p_app.ui.pending_reload = false;
+        reload(p_app);
+    }
     openClickedAsset(p_app);
     shortcuts(p_app);
     mainMenu(p_app);
@@ -1552,6 +1560,10 @@ void drawPanels(App& p_app)
         if (workspace == Workspace::Mission && p_app.simulation &&
             p_app.simulation->mission().planner() != nullptr)
             front(p_app.ui.front_tabs, "Planner");
+        // People talk to the robot: what they say comes first.
+        if (p_app.simulation && p_app.simulation->mission().findDialog() &&
+            p_app.ui.panels[static_cast<std::size_t>(PanelKind::Conversation)])
+            front(p_app.ui.front_tabs, "Conversation");
         // An editor asked for (Windows menu, a link) wins over the defaults:
         // the last one named in a tab group is shown.
         p_app.ui.front_tabs.insert(p_app.ui.front_tabs.end(),

@@ -173,8 +173,12 @@ void SaySkill::cancel(robotik::RobotContext& p_context)
 // ============================================================================
 CheckInSkill::CheckInSkill(Attention const& p_attention,
                            VisitorRegister& p_visitors,
-                           Visit* p_visit)
-    : m_attention(p_attention), m_visitors(p_visitors), m_visit(p_visit)
+                           Visit* p_visit,
+                           std::optional<VisitorRegister::Request>* p_said)
+    : m_attention(p_attention),
+      m_visitors(p_visitors),
+      m_visit(p_visit),
+      m_said(p_said)
 {
 }
 
@@ -202,6 +206,14 @@ robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
     if (m_done)
     {
         return robotik::Status::SUCCESS;
+    }
+    // The dialog filled the request in words: no question left.
+    if (m_said != nullptr && m_said->has_value())
+    {
+        answer(p_context, *voice, **m_said);
+        m_said->reset();
+        m_done = true;
+        return robotik::Status::RUNNING;
     }
     // What the person told the robot, in every sentence heard: a later
     // sentence corrects an earlier one.

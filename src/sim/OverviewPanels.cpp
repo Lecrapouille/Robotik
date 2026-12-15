@@ -398,6 +398,8 @@ static FileTab kindOf(std::filesystem::path const& p_path,
         case robotik::FileRole::Robot:
         case robotik::FileRole::Factory:
         case robotik::FileRole::Regressions:
+        case robotik::FileRole::Llm:
+        case robotik::FileRole::DialogScript:
             return FileTab::Other;
         case robotik::FileRole::Unknown:
             break;

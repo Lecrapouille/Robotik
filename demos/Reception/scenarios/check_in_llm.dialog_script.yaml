@@ -1,0 +1,23 @@
+# What the scripted model answers in check_in_llm.scenario.yaml, for every
+# sentence the visitor may say (visitor.story.yaml and the knows: of the
+# scenario). A real model: robotik-run --llm qwen.
+exchanges:
+  # Everything at once.
+  - heard: "Hello, I am Alice Dupont. I have a meeting with Ms Martin at 10:00."
+    call: check_in
+    args: { name: Alice Dupont, host: Ms Martin, time: "10:00" }
+  - heard: "Hello, I am Alice Dupont. I have a meeting with Ms Durand at 10:00."
+    call: check_in
+    args: { name: Alice Dupont, host: Ms Durand, time: "10:00" }
+  # A meeting, nothing more: the robot asks the name, then the host.
+  - { heard: "Hello, I have a meeting.", call: check_in }
+  - { heard: "Good morning, I have an appointment.", call: check_in }
+  - { heard: "I am Alice Dupont.", call: check_in, args: { name: Alice Dupont } }
+  - { heard: "My name is Alice Dupont.", call: check_in, args: { name: Alice Dupont } }
+  - { heard: "I come to see Ms Martin.", call: check_in, args: { host: Ms Martin } }
+  - { heard: "Ms Martin, please.", call: check_in, args: { host: Ms Martin } }
+  - { heard: "I come to see Ms Durand.", call: check_in, args: { host: Ms Durand } }
+  - { heard: "Ms Durand, please.", call: check_in, args: { host: Ms Durand } }
+  # She does not know: the robot does not ask again.
+  - { heard: "I don't know.", does_not_know: true }
+  - { heard: "Sorry, I don't know.", does_not_know: true }

@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "RobotIK/Autonomy/Dialog/Tools.hpp"
 #include "RobotIK/Mission/ScenarioLogic.hpp"
 
 class ColorDetector;
@@ -33,6 +34,9 @@ public:
     }
 
 private:
+
+    // The tools a person may ask for in words (a scenario with dialog:).
+    void bindTools(robotik::DialogTools& p_tools);
 
     bool m_skills = true;
     bool m_planner = false;

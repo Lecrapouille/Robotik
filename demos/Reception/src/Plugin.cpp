@@ -14,9 +14,12 @@
 #include "RobotIK/Robot/Robot.hpp"
 
 #include <cmath>
+#include <cstdio>
+#include <optional>
 #include <numbers>
 
 #include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Mission/ScenarioLogic.hpp"
 #include "RobotIK/Package/Plugin/PluginAPI.hpp"
 
@@ -61,8 +64,16 @@ public:
         check_in.priority = 10;
         auto const& escort = p_mission.getSpec().parameters.at("escort");
         bool const mobile = !escort.isNull();
-        skills.add<reception::CheckInSkill>(
-            check_in, m_attention, m_visitors, mobile ? &m_visit : nullptr);
+        bool const dialog = p_mission.findDialog() != nullptr;
+        skills.add<reception::CheckInSkill>(check_in,
+                                            m_attention,
+                                            m_visitors,
+                                            mobile ? &m_visit : nullptr,
+                                            dialog ? &m_said : nullptr);
+        if (dialog)
+        {
+            bindTools(p_mission.dialog());
+        }
         if (mobile)
         {
             m_escort_settings =
@@ -103,9 +114,54 @@ public:
     }
 
     // -----------------------------------------------------------------------------
+    //! What a visitor may ask in words (scenario check_in_llm). The arguments
+    //! come from the signature; the CheckIn skill reads the request filled.
+    void bindTools(robotik::MissionDialog& p_dialog)
+    {
+        using robotik::Param;
+        p_dialog.tools().bind(
+            "check_in",
+            "Register the arrival of a visitor who has a meeting.",
+            [this](std::string p_name,
+                   std::string p_host,
+                   std::optional<robotik::TimeOfDay> p_time)
+            {
+                m_said = reception::VisitorRegister::Request{
+                    std::move(p_name), std::move(p_host),
+                    p_time ? hourOf(*p_time) : std::string{}
+                };
+                return robotik::Launch::skill("CheckIn");
+            },
+            Param{ .name = "name",
+                   .description = "Full name of the visitor",
+                   .question = "May I have your name, please?",
+                   .examples = { "Alice Dupont" } },
+            Param{ .name = "host",
+                   .description = "Employee the visitor comes to see, with Ms "
+                                  "or Mr",
+                   .question = "Whom do you come to see?",
+                   .examples = { "Ms Martin" } },
+            Param{ .name = "time",
+                   .description = "Time of the meeting; the agenda knows it" });
+    }
+
+    // -----------------------------------------------------------------------------
+    //! "10:00" for 36000 s after midnight, as the agenda writes an hour.
+    static std::string hourOf(robotik::TimeOfDay p_time)
+    {
+        auto const minutes =
+            static_cast<int>(std::lround(p_time.since_midnight.value() / 60.0));
+        char text[8];
+        std::snprintf(text, sizeof(text), "%02d:%02d",
+                      (minutes / 60) % 24, minutes % 60);
+        return text;
+    }
+
+    // -----------------------------------------------------------------------------
     //! A new run: nobody attended to.
     void reset(robotik::Mission& /*p_mission*/, robotik::Seed /*p_seed*/) override
     {
+        m_said.reset();
         m_attention = {};
         m_visitors.reset();
         m_visit = {};
@@ -180,6 +236,8 @@ public:
 private:
 
     reception::Visit m_visit;
+    //! The request the dialog filled (tool check_in), read by CheckIn.
+    std::optional<reception::VisitorRegister::Request> m_said;
     reception::EscortSkill::Settings m_escort_settings;
     reception::EscortSkill* m_guide = nullptr;
     //! The agenda and arrivals of this run, kept inside the plugin.
@@ -210,6 +268,7 @@ public:
     ReceptionPlugin()
         : ScenarioPlugin({ { "welcome", robotik::logic<ReceptionLogic>() },
                            { "check_in", robotik::logic<ReceptionLogic>() },
+                           { "check_in_llm", robotik::logic<ReceptionLogic>() },
                            { "escort", robotik::logic<ReceptionLogic>() } })
     {
     }

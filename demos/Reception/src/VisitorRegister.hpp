@@ -61,6 +61,7 @@ public:
     {
         std::string visitor;
         std::string host;
+        //! "10:00"; empty: the visitor does not know, the agenda says it.
         std::string time;
     };
 

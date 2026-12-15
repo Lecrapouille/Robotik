@@ -120,7 +120,7 @@ plugin:
   name: Robotic painter            # shown in the Demos menu
   version: 1.0.0                   # major.minor.patch
   api_version: 1                   # C ABI version the library was built for
-  category: Manipulation         # Tutorial puts the package in the Tutorials menu
+  category: Manipulation         # Tutorial puts the package in Help > Tutorials
   description: A robot arm paints colored strokes on an easel.   # optional
 
 library:

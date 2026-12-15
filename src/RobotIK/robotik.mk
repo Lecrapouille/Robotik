@@ -28,7 +28,9 @@ else
     robotik-core.CXXFLAGS += -Wno-unknown-warning-option -Wno-unused-command-line-argument
 endif
 robotik-core.PROJECT_INFO := 1
-# The executables of BUILD/bin find the asset packs in ../share/robotik/packs,
-# as once installed: a link to data/packs.
+# The executables of BUILD/bin find the asset packs in ../share/robotik/packs
+# and the language models in ../share/robotik/llms, as once installed: links
+# to data/packs and data/llms.
 ROBOTIK_PACKS := $(abspath $(HERE)../../data/packs)
-robotik-core.POST_BUILD := mkdir -p $$(BUILD)/share/robotik && ln -sfn $(ROBOTIK_PACKS) $$(BUILD)/share/robotik/packs
+ROBOTIK_LLMS := $(abspath $(HERE)../../data/llms)
+robotik-core.POST_BUILD := mkdir -p $$(BUILD)/share/robotik && ln -sfn $(ROBOTIK_PACKS) $$(BUILD)/share/robotik/packs && ln -sfn $(ROBOTIK_LLMS) $$(BUILD)/share/robotik/llms
