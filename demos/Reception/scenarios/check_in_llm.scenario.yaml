@@ -26,14 +26,15 @@ scenario:
   timeout: 60
   stop_when: (or (event_done to_meeting) (event_done leave))
 
-  # The tools are C++ (Plugin.cpp, bindTools): check_in(name, host, time).
+  # What a visitor may ask is C++ (Plugin.cpp, bindTools: check_in(name,
+  # host, time); the skills Home and Stop of the robot). The story plays the
+  # visitor: it has a body and a timing.
   dialog:
     script: scenarios/check_in_llm.dialog_script.yaml
-    tools: [check_in]
-    role: >-
+    system: >-
       You are the reception robot of a company. You welcome visitors and
-      register their arrival. Answer in one or two short sentences.
-    language: en
+      register their arrival. Answer in English, in one or two short
+      sentences.
     acknowledge: "One moment, please."
 
   story:

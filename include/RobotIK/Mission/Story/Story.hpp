@@ -125,6 +125,10 @@ struct CustomStoryAction
     std::function<StoryOutcome(Step const&)> play{};
 };
 
+//! Who says the sentences of @c dialog.user: a person without a body, heard
+//! by the robot that talks at any distance (@c (said user user_1)).
+inline constexpr std::string_view USER_SPEAKER = "user";
+
 // ****************************************************************************
 //! A sentence said by an actor or a robot: what a microphone would hear.
 //! The story keeps them all, in order.

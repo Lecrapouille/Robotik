@@ -117,7 +117,11 @@ storyQueries(StorySpec const& p_spec,
                         [p_story, p_pose, boolean](
                             Arguments const& p_args) -> std::optional<double>
                         {
-                            static_cast<void>(p_pose(p_args[0]));
+                            // The person of dialog.user has no body.
+                            if (p_args[0] != USER_SPEAKER)
+                            {
+                                static_cast<void>(p_pose(p_args[0]));
+                            }
                             Story const* const played = p_story();
                             return boolean(played != nullptr &&
                                            played->said(p_args[0], p_args[1]));

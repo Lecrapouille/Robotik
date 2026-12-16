@@ -182,11 +182,19 @@ struct PerceptionSpec
 //!
 //! @code{.yaml}
 //! dialog:
-//!   model: qwen                        # data/llms/qwen.llm.yaml; none: the script
-//!   tools: [put, home, stop, describe] # C++ tools offered (bound by the logic)
-//!   goals: [holding]                   # goals made from the PDDL domain
+//!   system: You are a robot arm in a workshop. Answer in French.
+//!   user:                              # what the person says, in turns
+//!     - "Prends un cube et mets-le dans le bac."
+//!     - "Le rouge."                    # said when the robot asks or is idle
+//!   defaults: { in: { bin: box } }     # "the bin" is box: never asked
+//!   model: local                       # data/llms/local.llm.yaml; none: the script
 //!   script: scenarios/chat.dialog_script.yaml   # the scripted model (CI)
 //! @endcode
+//!
+//! What the person may ask is decided in C++, never here: every skill with
+//! a description (@ref SkillSpec::description), every predicate the logic
+//! offers (@ref PlanningDomain::offer) and every tool it binds
+//! (@ref MissionDialog::tools).
 // ****************************************************************************
 struct DialogSpec
 {
@@ -204,14 +212,18 @@ struct DialogSpec
     LlmSpec llm{};
     //! Replies of the scripted model.
     std::vector<ScriptedLanguageModel::Exchange> script{};
-    //! C++ tools offered to the person; empty: every tool bound.
-    std::vector<std::string> tools{};
-    //! Predicates of the planning domain offered as goals.
-    std::vector<std::string> goals{};
-    //! Who the robot is, first words of the prompt; empty: a default.
-    std::string role{};
-    //! Language of what the robot says ("fr"); empty: the person's.
-    std::string language{};
+    //! Who the robot is, how and in which language it talks: the first
+    //! words of the prompt; empty: a default.
+    std::string system{};
+    //! What a person says, in order, without a body or a story: the first
+    //! sentence at the start, each next one when the robot asks a question
+    //! or is idle. The run ends when the last one is done (@c DialogDone).
+    std::vector<std::string> user{};
+    //! Values never asked, by tool, then by argument: @c in (the goal
+    //! @c achieve_in) or the name of a C++ tool.
+    std::map<std::string, std::map<std::string, std::string, std::less<>>,
+             std::less<>>
+        defaults{};
     //! Says each step of a plan as it starts, and how a goal ends.
     bool narrate = false;
     //! A request while a goal runs.

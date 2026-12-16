@@ -30,6 +30,21 @@ void PlanningDomain::bind(
 }
 
 // -----------------------------------------------------------------------------
+void PlanningDomain::offer(std::string p_predicate)
+{
+    std::string name = lowerCase(p_predicate);
+    for (std::string const& offered : m_offered)
+    {
+        if (offered == name)
+        {
+            throw std::logic_error("PlanningDomain::offer: the goal '" +
+                                   name + "' is already offered");
+        }
+    }
+    m_offered.push_back(std::move(name));
+}
+
+// -----------------------------------------------------------------------------
 Observer const* PlanningDomain::observer(std::string_view p_predicate) const
 {
     auto const found = m_observers.find(p_predicate);

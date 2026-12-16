@@ -594,8 +594,14 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
         return failure("hearing.fidelity must be text or meaning, not '" +
                        level + "'");
     }
+    // A dialog played by user: lines ends by itself (DialogDone); a safety
+    // timeout still stops a robot that never becomes idle.
+    double const fallback = (scenario.mission.dialog &&
+                             !scenario.mission.dialog->user.empty())
+                                ? DIALOG_TIMEOUT_S
+                                : 0.0;
     double timeout = 0.0;
-    ROBOTIK_TRY_ASSIGN(timeout, node.number("timeout", 0.0));
+    ROBOTIK_TRY_ASSIGN(timeout, node.number("timeout", fallback));
     scenario.timeout = Seconds(timeout);
     scenario.stop_when = node.text("stop_when");
     std::vector<StoryImport> imports;

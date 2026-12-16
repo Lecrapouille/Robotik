@@ -7,12 +7,13 @@
 
 // ****************************************************************************
 //! @file DomainTools.hpp
-//! Tools made from the PDDL domain, without C++: each predicate a scenario
-//! offers becomes a goal a person can ask for ("put the red cube in the box"
-//! is @c (in red_cube box)).
+//! Tools made from the PDDL domain: each predicate the scenario logic
+//! offers (@ref robotik::PlanningDomain::offer) becomes a goal a person can
+//! ask for ("put the red cube in the box" is @c (in red_cube box)).
 //!
 //! The arguments and their types come from the predicate, the description
-//! from the comment written after it in the domain file. The objects the
+//! from the comment written after it in the domain file (read by
+//! @ref robotik::parseDomain). The objects the
 //! robot may name come from the entities of the world and the types of the
 //! domain (a cube is also a graspable and an object).
 //!
@@ -56,28 +57,24 @@ objectsByType(DomainSchema const& p_domain,
               std::span<std::pair<std::string, std::string> const> p_entities);
 
 // ----------------------------------------------------------------------------
-//! @param p_text The text of a domain file.
-//! @return The comment written after each predicate of the
-//!   @c :predicates section, by predicate name: "resting inside the bin".
-// ----------------------------------------------------------------------------
-[[nodiscard]] std::map<std::string, std::string, std::less<>>
-predicateComments(std::string_view p_text);
-
-// ----------------------------------------------------------------------------
 //! Binds a goal tool for each predicate: @c achieve_in for @c in. Its
 //! arguments are named after their type (@c graspable, @c bin), with a
 //! number when a type comes twice.
 //!
+//! @code
+//! robotik::DomainSchema const domain = robotik::parseDomain(text).take();
+//! robotik::require(robotik::bindGoals(tools, domain, std::vector<std::string>{ "in" }));
+//! // tools has achieve_in(graspable, bin): "Make (in ...) true: resting inside the bin."
+//! @endcode
 //! @param p_tools Where to bind them.
-//! @param p_domain The parsed domain.
-//! @param p_comments Descriptions by predicate (@ref predicateComments).
+//! @param p_domain The parsed domain; the comment of each predicate
+//!   (@ref PredicateSchema::comment) describes its goal.
 //! @param p_predicates Predicates offered to a person.
 //! @return A failure naming a predicate that is unknown or derived.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<void>
 bindGoals(DialogTools& p_tools,
           DomainSchema const& p_domain,
-          std::map<std::string, std::string, std::less<>> const& p_comments,
           std::span<std::string const> p_predicates);
 
 //! Prefix of the name of a goal tool: @c achieve_in.

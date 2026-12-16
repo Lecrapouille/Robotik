@@ -26,6 +26,8 @@ char const* toString(Simulation::Outcome p_outcome)
             return "controller failed";
         case Simulation::Outcome::StopCondition:
             return "stop condition";
+        case Simulation::Outcome::DialogDone:
+            return "dialog done";
         case Simulation::Outcome::Timeout:
             return "timeout";
         case Simulation::Outcome::AssertionFailed:
@@ -117,6 +119,10 @@ void Simulation::settle()
              robotik::evaluate(m_stop_when, metrics).holds)
     {
         finish(Outcome::StopCondition);
+    }
+    else if (m_mission.isDialogDone())
+    {
+        finish(Outcome::DialogDone);
     }
     else if (m_scenario.timeout.value() > 0.0 && time() >= m_scenario.timeout)
     {

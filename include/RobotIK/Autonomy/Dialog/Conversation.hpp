@@ -61,7 +61,7 @@ namespace robotik
 //!
 //! @code
 //! robotik::Conversation talk(tools, model, {});
-//! talk.hear("operator", "Prends un cube");
+//! talk.hear("operator", "Take a cube");
 //! robotik::Conversation::Step step = talk.update(context, objects);
 //! if (auto const* ask = std::get_if<robotik::Conversation::Ask>(&step))
 //!     speaker.say(ask->question);
@@ -76,12 +76,10 @@ public:
     // ************************************************************************
     struct Settings
     {
-        //! Who the robot is and how it talks, first words of the prompt.
-        std::string role = "You are a robot that helps people. Answer in "
-                           "one or two short sentences.";
-        //! Language of what the robot says ("fr", "en"); empty: the
-        //! language of the person.
-        std::string language{};
+        //! Who the robot is, how and in which language it talks: the first
+        //! words of the prompt, before the rules of the extraction.
+        std::string system = "You are a robot that helps people. Answer in "
+                             "one or two short sentences.";
         //! Tools the person may ask for; empty: every tool bound.
         std::vector<std::string> tools{};
         //! Questions at most for one request; then the robot gives up.
@@ -176,6 +174,23 @@ public:
     [[nodiscard]] bool isThinking() const
     {
         return m_pending != Pending::None;
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return True when the robot asked the person a question and waits
+    //!   for the reply.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isWaitingForAnswer() const
+    {
+        return !m_asked.empty();
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return True when a sentence was heard and not read yet.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool hasUnread() const
+    {
+        return !m_inbox.empty();
     }
 
     // -------------------------------------------------------------------------

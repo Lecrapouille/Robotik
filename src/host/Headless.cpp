@@ -78,7 +78,7 @@ struct Options
     bool check = false;
     //! --tools: print the tools of the dialog instead of a run.
     bool tools = false;
-    //! --llm name: the language model of every dialog (qwen.llm.yaml of
+    //! --llm name: the language model of every dialog (local.llm.yaml of
     //! ~/.config/robotik/llms or data/llms), instead of the scenario's.
     std::string llm;
 };

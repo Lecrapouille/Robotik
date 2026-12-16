@@ -46,7 +46,6 @@ TEST(Describe, BeliefsFactsAndWordsWithoutCoordinates)
         { "red_cube", "cube" }, { "box", "bin" }
     };
     robotik::ObjectsByType const objects = robotik::objectsByType(domain, entities);
-    auto const comments = robotik::predicateComments(text_domain);
 
     robotik::PlanningDomain planning;
     planning.observe("seen",
@@ -66,8 +65,7 @@ TEST(Describe, BeliefsFactsAndWordsWithoutCoordinates)
                                         .words = &words,
                                         .objects = &objects,
                                         .planning = &planning,
-                                        .domain = &domain,
-                                        .comments = &comments };
+                                        .domain = &domain };
     std::string const text = robotik::describe(input);
 
     EXPECT_THAT(text, HasSubstr("Hour: 10:00"));

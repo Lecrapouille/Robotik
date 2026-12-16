@@ -63,7 +63,7 @@ static std::string where(Vector3 const& p_position, bool p_base_frame)
 }
 
 // -----------------------------------------------------------------------------
-//! @return "cube, called le cube rouge or red cube" for an entity.
+//! @return "cube, called the red cube or red one" for an entity.
 static std::string named(DescribeInput const& p_input, std::string const& p_id)
 {
     std::string out;
@@ -194,10 +194,9 @@ static void facts(DescribeInput const& p_input, std::string& p_out)
             continue;
         }
         std::vector<std::size_t> index(choices.size(), 0U);
-        std::string const comment =
-            (p_input.comments != nullptr && p_input.comments->contains(name))
-                ? ": " + p_input.comments->find(name)->second
-                : "";
+        std::string const comment = predicate->second.comment.empty()
+                                        ? ""
+                                        : ": " + predicate->second.comment;
         while (lines.size() <= p_input.max_facts)
         {
             std::vector<std::string> args;

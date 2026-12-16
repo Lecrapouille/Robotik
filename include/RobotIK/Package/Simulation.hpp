@@ -79,6 +79,8 @@ public:
         ControllerSucceeded, //!< The tree, the planner or the scenario logic succeeded.
         ControllerFailed, //!< The tree, the planner or the scenario logic failed.
         StopCondition,    //!< The @c stop_when condition holds.
+        //! The person of @c dialog.user said everything and the robot is done.
+        DialogDone,
         Timeout,          //!< The @c timeout elapsed.
         AssertionFailed, //!< An assertion marked @c stop failed.
         //! The host ended the run (@ref conclude).

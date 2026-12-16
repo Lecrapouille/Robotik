@@ -255,7 +255,7 @@ struct EntityDesc
     //! Type of the entity for the planner (a type of the PDDL domain), or
     //! empty: the planner does not see it.
     std::string kind;
-    //! Words a person uses for it ("le cube rouge", "red cube"), given to a
+    //! Words a person uses for it ("the red cube", "red one"), given to a
     //! language model with the beliefs; empty: its id only.
     std::vector<std::string> words;
     //! Asset id or path, as written.

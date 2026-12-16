@@ -812,6 +812,7 @@ static std::string alertOf(App const& p_app, Workspace p_workspace)
                 break;
             case robotik::Simulation::Outcome::ControllerSucceeded:
             case robotik::Simulation::Outcome::StopCondition:
+            case robotik::Simulation::Outcome::DialogDone:
                 if (!simulation.passed())
                 {
                     line("The run ended without passing its assertions.");
@@ -987,6 +988,7 @@ static Outcome outcomeOf(App const& p_app)
                      p_app.playing ? ORANGE : BLUE };
         case robotik::Simulation::Outcome::ControllerSucceeded:
         case robotik::Simulation::Outcome::StopCondition:
+        case robotik::Simulation::Outcome::DialogDone:
             return { simulation.passed() ? "SUCCEEDED" : "ENDED",
                      simulation.passed() ? GREEN : RED };
         case robotik::Simulation::Outcome::ControllerFailed:

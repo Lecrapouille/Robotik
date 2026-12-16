@@ -1,0 +1,38 @@
+# Tell the robot what to do. A language model chooses what a person may
+# ask (the goal achieve_in of the domain, the skills home and stop) and asks
+# for what is missing; the planner then does it. What may be asked is
+# decided in C++ (PickPlacePlanning.cpp: offer("in"); Home and Stop have a
+# description). In the tests the model is scripted
+# (pick_and_place_chat.dialog_script.yaml); robotik-run --llm qwen, or the
+# Model list of the Conversation panel of the simulator, talks to a local
+# model instead (data/llms/).
+scenario:
+  id: pick_and_place_chat
+  description: Ask the robot to put a cube in the bin; it asks which cube.
+  world: worlds/pick_place_chat_cell.world.yaml
+  seed: 42
+
+  # No goal: the planner waits for the requests of the dialog.
+  controller:
+    planner:
+      domain: scenarios/pick_and_place.domain.pddl
+
+  dialog:
+    system: You are a robot arm in a workshop. Answer in French, in one sentence.
+    user:                             # each one when the robot asks or is done
+      - "Prends un cube et mets-le dans le bac."
+      - "Le rouge."
+    defaults: { in: { bin: box } }    # "le bac" is box: never asked
+    script: scenarios/pick_and_place_chat.dialog_script.yaml
+    narrate: true
+    acknowledge: "D'accord."
+
+  perception: { blind: truth }        # true poses when no camera has an image
+  hearing: { fidelity: text }         # words only: the model finds the meaning
+
+  assertions:
+    - { condition: (said robot ask_graspable), eventually: true }
+    - (inside red_cube box)
+    - (not (inside green_cube box))
+    - { condition: (== (collision_count robot) 0), phase: always }
+    - (< time 40)

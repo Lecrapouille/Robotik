@@ -162,6 +162,7 @@ bool runColor(App const& p_app, ImVec4& p_color)
             return true;
         case robotik::Simulation::Outcome::ControllerSucceeded:
         case robotik::Simulation::Outcome::StopCondition:
+        case robotik::Simulation::Outcome::DialogDone:
             p_color = simulation.passed() ? GREEN : RED;
             return true;
         case robotik::Simulation::Outcome::ControllerFailed:

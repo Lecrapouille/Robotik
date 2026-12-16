@@ -23,6 +23,8 @@ struct Sexpr
     std::string atom;
     std::vector<Sexpr> list;
     bool is_list = false;
+    //! Offset of its first character in the text.
+    std::size_t begin = 0U;
 
     // -----------------------------------------------------------------------------
     [[nodiscard]] bool isAtom(std::string_view p_text) const
@@ -113,6 +115,7 @@ private:
             return failure("PDDL: missing ')' at the end");
         }
         Sexpr result;
+        result.begin = m_at;
         if (m_text[m_at] == '(')
         {
             result.is_list = true;
@@ -625,6 +628,24 @@ bool isA(DomainSchema const& p_schema, std::string_view p_type, std::string_view
 }
 
 // ----------------------------------------------------------------------------
+//! @return The comment after @p p_begin on its line, without @c ; and the
+//!   spaces around it: "resting inside the bin". Empty without.
+static std::string lineComment(std::string_view p_text, std::size_t p_begin)
+{
+    std::size_t end = p_text.find('\n', p_begin);
+    if (end == std::string_view::npos)
+    {
+        end = p_text.size();
+    }
+    std::size_t const semicolon = p_text.find(';', p_begin);
+    if (semicolon == std::string_view::npos || semicolon >= end)
+    {
+        return {};
+    }
+    return trim(p_text.substr(semicolon + 1U, end - semicolon - 1U));
+}
+
+// ----------------------------------------------------------------------------
 Result<DomainSchema> parseDomain(std::string_view p_text)
 {
     Sexpr root;
@@ -666,6 +687,7 @@ Result<DomainSchema> parseDomain(std::string_view p_text)
                     }
                     PredicateSchema predicate;
                     predicate.name = std::string(item.head());
+                    predicate.comment = lineComment(p_text, item.begin);
                     for (Parameter const& parameter : typedList(item.list, 1U))
                     {
                         predicate.types.push_back(parameter.type);

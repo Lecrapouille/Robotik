@@ -301,16 +301,18 @@ void DialogTools::bindGoal(std::string p_name,
                 return success();
             });
     }
-    ToolSpec spec{ std::move(p_name), std::move(p_description), p_params, true };
+    ToolSpec spec{ std::move(p_name), std::move(p_description),
+                   std::move(p_params), true };
     Invoker invoker =
-        [predicate = std::move(p_predicate), params = std::move(p_params)](
+        [predicate = std::move(p_predicate)](
+            std::span<ParamSpec const> p_specs,
             ToolArgs const& p_args,
             ObjectsByType const& p_objects,
             std::span<std::string const> p_waived) -> Result<Launch>
     {
         Atom atom{ predicate, {} };
         std::string variables;
-        for (ParamSpec const& param : params)
+        for (ParamSpec const& param : p_specs)
         {
             bool const waived =
                 std::find(p_waived.begin(), p_waived.end(), param.name) !=
@@ -496,7 +498,49 @@ Result<Launch> DialogTools::call(std::string_view p_tool,
         return failure("the robot has no tool named '" + std::string(p_tool) +
                        "'");
     }
-    return require(p_tool).invoke(p_args, p_objects, p_waived);
+    Entry const& entry = require(p_tool);
+    return entry.invoke(entry.spec.params, p_args, p_objects, p_waived);
+}
+
+// -----------------------------------------------------------------------------
+Result<void> DialogTools::setFallback(std::string_view p_tool,
+                                      std::string_view p_param,
+                                      std::string p_value,
+                                      ObjectsByType const& p_objects)
+{
+    for (Entry& entry : m_tools)
+    {
+        if (entry.spec.name != p_tool)
+        {
+            continue;
+        }
+        for (std::size_t i = 0U; i < entry.spec.params.size(); ++i)
+        {
+            ParamSpec& param = entry.spec.params[i];
+            if (param.name != p_param)
+            {
+                continue;
+            }
+            Result<void> const valid = entry.checkers[i](p_value, p_objects);
+            if (!valid)
+            {
+                return failure("the default of '" + std::string(p_param) +
+                               "' of '" + std::string(p_tool) +
+                               "': " + valid.error());
+            }
+            param.fallback = std::move(p_value);
+            return success();
+        }
+        std::string names;
+        for (ParamSpec const& param : entry.spec.params)
+        {
+            names += (names.empty() ? "" : ", ") + param.name;
+        }
+        return failure("the tool '" + std::string(p_tool) +
+                       "' has no argument '" + std::string(p_param) +
+                       "' (it has: " + names + ")");
+    }
+    return failure("no tool named '" + std::string(p_tool) + "'");
 }
 
 // -----------------------------------------------------------------------------

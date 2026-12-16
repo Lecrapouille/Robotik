@@ -123,6 +123,49 @@ TEST(DialogTools, CallsWithCheckedValuesAndFallback)
 }
 
 // -----------------------------------------------------------------------------
+TEST(DialogTools, AFallbackSetAfterTheBindIsUsed)
+{
+    // dialog.defaults: the scenario gives the value after the C++ bind.
+    robotik::DialogTools tools;
+    tools.bindGoal("achieve_in", "Make (in ...) true.", "in",
+                   { robotik::ParamSpec{ .name = "graspable", .kind = "graspable" },
+                     robotik::ParamSpec{ .name = "bin", .kind = "bin" } });
+    ASSERT_TRUE(tools.setFallback("achieve_in", "bin", "box", pickObjects()));
+    EXPECT_TRUE(tools.check("achieve_in", { { "graspable", "red_cube" } },
+                            pickObjects())
+                    .empty());
+    robotik::Result<robotik::Launch> launch = tools.call(
+        "achieve_in", { { "graspable", "red_cube" } }, pickObjects());
+    ASSERT_TRUE(launch) << launch.error();
+    ASSERT_EQ(launch.value().goal.size(), 1U);
+    EXPECT_EQ(robotik::toPddl(launch.value().goal[0]), "(in red_cube box)");
+
+    // A C++ tool reads the fallback set later too.
+    bindPut(tools);
+    ASSERT_TRUE(tools.setFallback("put", "object", "blue_cube", pickObjects()));
+    launch = tools.call("put", {}, pickObjects());
+    ASSERT_TRUE(launch) << launch.error();
+    EXPECT_EQ(robotik::toPddl(launch.value().goal[0]), "(in blue_cube box)");
+
+    // Wrong names and values are errors for the scenario, never a throw.
+    auto const error = [&tools](std::string_view p_tool,
+                                std::string_view p_param,
+                                std::string p_value)
+    {
+        robotik::Result<void> set =
+            tools.setFallback(p_tool, p_param, std::move(p_value), pickObjects());
+        return set ? std::string{} : set.error();
+    };
+    EXPECT_NE(error("fly", "bin", "box").find("fly"), std::string::npos);
+    EXPECT_NE(error("put", "colour", "red").find("object, bin"),
+              std::string::npos)
+        << "lists the arguments of the tool";
+    EXPECT_NE(error("put", "bin", "red_cube").find("red_cube"),
+              std::string::npos)
+        << "a cube is not a bin";
+}
+
+// -----------------------------------------------------------------------------
 TEST(DialogTools, RefusesAnObjectOfAnotherType)
 {
     robotik::DialogTools tools;

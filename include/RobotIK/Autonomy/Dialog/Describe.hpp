@@ -45,7 +45,46 @@ class SkillScheduler;
 
 // ****************************************************************************
 //! What @ref describe reads. Only @c context is needed; each other part adds
-//! its section when it is given.
+//! its section when it is given. The pointers are not owned: they must live
+//! during the call only.
+//!
+//! The smallest input gives the hour and the objects of the beliefs:
+//! @code
+//! robotik::DescribeInput const input{ .context = mission.getCellContext() };
+//! robotik::describe(input);
+//! // Hour: 10:00 (12.0 s since the start).
+//! // Objects:
+//! // - red_cube: seen 2.0 s ago, 0.45 m away, to the left
+//! @endcode
+//!
+//! With the world and the planner, the objects get their kind and their
+//! words, and the facts and the activity are added (as
+//! @c MissionDialog::describe does):
+//! @code
+//! std::vector<std::pair<std::string, std::string>> const entities{
+//!     { "red_cube", "cube" }, { "box", "bin" } };              // id, PDDL type
+//! std::map<std::string, std::vector<std::string>, std::less<>> const words{
+//!     { "red_cube", { "the red cube" } } };                     // world file
+//! robotik::DomainSchema const domain = robotik::parseDomain(text).take();
+//! robotik::ObjectsByType const objects = robotik::objectsByType(domain, entities);
+//!
+//! robotik::DescribeInput input{ .context = mission.getCellContext() };
+//! input.entities = entities;
+//! input.words = &words;
+//! input.objects = &objects;              // the arguments of the facts
+//! input.planning = &mission.planning();  // the observers say which facts hold
+//! input.domain = &domain;                // types, and comments of the predicates
+//! input.skills = &mission.skills();
+//! input.planner = mission.planner();
+//! robotik::describe(input);
+//! // Hour: 10:00 (12.0 s since the start).
+//! // Objects:
+//! // - red_cube (cube, called "the red cube"): seen 2.0 s ago, 0.45 m away, to the left
+//! // Facts:
+//! // - (in red_cube box): resting inside the bin
+//! // Activity:
+//! // - running: Pick(red_cube)
+//! @endcode
 // ****************************************************************************
 struct DescribeInput
 {
@@ -53,17 +92,16 @@ struct DescribeInput
     CellContext const& context;
     //! Each entity id and its kind (PDDL type), as in the world file.
     std::span<std::pair<std::string, std::string> const> entities{};
-    //! Words a person uses for an entity ("le cube rouge"), by entity id.
+    //! Words a person uses for an entity ("the red cube"), by entity id.
     std::map<std::string, std::vector<std::string>, std::less<>> const* words =
         nullptr;
     //! Objects by PDDL type: the arguments of the facts.
     ObjectsByType const* objects = nullptr;
     //! Observers of the planner: the facts.
     PlanningDomain const* planning = nullptr;
-    //! The domain: the types of the arguments of each predicate.
+    //! The domain: the types of the arguments of each predicate, and its
+    //! comment, the words of the fact in the text.
     DomainSchema const* domain = nullptr;
-    //! Comment of each predicate, its words in the text.
-    std::map<std::string, std::string, std::less<>> const* comments = nullptr;
     //! The skills: what runs, what ended.
     SkillScheduler const* skills = nullptr;
     //! The planner: the goal and the steps.

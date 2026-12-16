@@ -14,6 +14,8 @@
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <iterator>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -26,13 +28,13 @@ namespace
 {
 
 // ****************************************************************************
-//! The skill Think: runs while the language model thinks. The delay of the
+//! The skill Reply: runs while the language model thinks. The delay of the
 //! model is then a skill like the others (timeline, events, execution
 //! graph), and the world goes on meanwhile. It reserves nothing: the robot
 //! may move while it thinks. It reads what the dialog wrote, never the
 //! truth: whether the model thinks, and why its last request failed.
 // ****************************************************************************
-class ThinkSkill final: public Skill
+class ReplySkill final: public Skill
 {
 public:
 
@@ -40,7 +42,7 @@ public:
     //! @param p_thinking True while the model thinks.
     //! @param p_error Why the last request failed; empty: it did not.
     // -------------------------------------------------------------------------
-    ThinkSkill(bool const& p_thinking, std::string const& p_error)
+    ReplySkill(bool const& p_thinking, std::string const& p_error)
         : m_thinking(p_thinking), m_error(p_error)
     {
     }
@@ -151,46 +153,52 @@ void MissionDialog::start(Mission& p_mission)
             throw std::runtime_error("dialog: " + schema.error());
         }
         m_domain = schema.take();
-        m_comments = predicateComments(text);
     }
-    if (!m_spec.goals.empty())
+    // --- What a person may ask: decided in C++, never in the scenario. -----
+    std::vector<std::string> const& goals = p_mission.planning().getOffered();
+    if (!goals.empty())
     {
         if (!m_domain)
         {
-            throw std::runtime_error("dialog: goals: needs a planner "
-                                     "(controller: planner:)");
+            throw std::runtime_error(
+                "dialog: the scenario logic offers goals "
+                "(PlanningDomain::offer) but the scenario has no planner "
+                "(controller: planner:)");
         }
-        Result<void> bound =
-            bindGoals(m_tools, *m_domain, m_comments, m_spec.goals);
+        Result<void> bound = bindGoals(m_tools, *m_domain, goals);
         if (!bound)
         {
             throw std::runtime_error("dialog: " + bound.error());
         }
     }
-
-    // --- The tools offered: the C++ ones named, then the goals. -------------
-    std::vector<std::string> offered;
-    for (std::string const& tool : m_spec.tools)
-    {
-        if (m_tools.findSpec(tool) == nullptr)
-        {
-            throw std::runtime_error(
-                "dialog: no tool '" + tool +
-                "' (the scenario logic binds it in setup)");
-        }
-        offered.push_back(tool);
-    }
-    if (!offered.empty())
-    {
-        for (std::string const& goal : m_spec.goals)
-        {
-            offered.push_back(std::string(GOAL_TOOL_PREFIX) + goal);
-        }
-    }
+    bindSkills(p_mission.skills());
     if (m_tools.countTools() == 0U)
     {
-        throw std::runtime_error("dialog: no tool to offer: bind one in the "
-                                 "scenario logic or list goals:");
+        throw std::runtime_error(
+            "dialog: nothing a person may ask: give a skill a description "
+            "(SkillSpec::description), offer a goal (PlanningDomain::offer) "
+            "or bind a tool (MissionDialog::tools)");
+    }
+
+    // --- Values never asked (defaults:). -------------------------------------
+    ObjectsByType const known = objects(p_mission);
+    for (auto const& [tool, values] : m_spec.defaults)
+    {
+        std::string name = std::string(GOAL_TOOL_PREFIX) + tool;
+        if (m_tools.findSpec(name) == nullptr)
+        {
+            name = tool;
+        }
+        for (auto const& [param, value] : values)
+        {
+            Result<void> const set =
+                m_tools.setFallback(name, param, value, known);
+            if (!set)
+            {
+                throw std::runtime_error("dialog.defaults." + tool + ": " +
+                                         set.error());
+            }
+        }
     }
 
     // --- The model. ----------------------------------------------------------
@@ -215,27 +223,151 @@ void MissionDialog::start(Mission& p_mission)
     }
 
     Conversation::Settings settings;
-    if (!m_spec.role.empty())
+    if (!m_spec.system.empty())
     {
-        settings.role = m_spec.role;
+        settings.system = m_spec.system;
     }
-    settings.language = m_spec.language;
-    m_offered = offered;
-    settings.tools = std::move(offered);
     m_conversation =
         std::make_unique<Conversation>(m_tools, *m_model, std::move(settings));
 
-    // --- The skill Think: the delay of the model, as a skill. ---------------
+    // --- The skill Reply: the delay of the model, as a skill. ---------------
     m_think = p_mission.skills().add(
-        SkillSpec{ .name = std::string(THINK_SKILL),
+        SkillSpec{ .name = std::string(REPLY_SKILL),
                    .wait = false,
                    .robot = m_robot },
-        std::make_unique<ThinkSkill>(m_thinking, m_model_error));
+        std::make_unique<ReplySkill>(m_thinking, m_model_error));
+}
+
+// -----------------------------------------------------------------------------
+//! The name of a skill without the robot that drives it: @c Home for
+//! @c left.Home.
+static std::string_view shortName(SkillSpec const& p_spec)
+{
+    std::string_view name = p_spec.name;
+    if (!p_spec.robot.empty() && name.size() > p_spec.robot.size() &&
+        name.starts_with(p_spec.robot) && name[p_spec.robot.size()] == '.')
+    {
+        name.remove_prefix(p_spec.robot.size() + 1U);
+    }
+    return name;
+}
+
+// -----------------------------------------------------------------------------
+//! The name a model calls for a skill: @c home for @c Home, or empty when
+//! the name holds a sign a tool name cannot hold (@c Transit(red_cube)).
+static std::string toolName(std::string_view p_skill)
+{
+    std::string name;
+    for (char const c : p_skill)
+    {
+        auto const u = static_cast<unsigned char>(c);
+        if (std::isalnum(u) == 0 && c != '_')
+        {
+            return {};
+        }
+        name += static_cast<char>(std::tolower(u));
+    }
+    return name;
+}
+
+// -----------------------------------------------------------------------------
+void MissionDialog::bindSkills(SkillScheduler const& p_skills)
+{
+    // One tool per short name: with several robots, "home" runs Home on
+    // each robot that has it (MissionDialog::launch).
+    struct Offer
+    {
+        std::string skill;
+        std::string description;
+        std::vector<std::string> keywords;
+    };
+    std::vector<std::pair<std::string, Offer>> offers;
+    for (SkillId id = 0; id < p_skills.size(); ++id)
+    {
+        SkillSpec const& spec = p_skills.description(id);
+        if (spec.description.empty())
+        {
+            if (!spec.keywords.empty())
+            {
+                throw std::logic_error("SkillSpec: the skill '" + spec.name +
+                                       "' has keywords but no description");
+            }
+            continue;
+        }
+        std::string_view const skill = shortName(spec);
+        std::string const tool = toolName(skill);
+        if (tool.empty())
+        {
+            throw std::logic_error(
+                "SkillSpec: the skill '" + spec.name +
+                "' has a description, but a person cannot ask for a skill "
+                "whose name holds arguments: bind a tool instead");
+        }
+        auto found = std::ranges::find_if(
+            offers, [&tool](auto const& p_offer) { return p_offer.first == tool; });
+        if (found == offers.end())
+        {
+            offers.emplace_back(
+                tool, Offer{ std::string(skill), spec.description, {} });
+            found = std::prev(offers.end());
+        }
+        for (std::string const& word : spec.keywords)
+        {
+            found->second.keywords.push_back(word);
+        }
+    }
+    for (auto& [tool, offer] : offers)
+    {
+        if (m_tools.findSpec(tool) != nullptr)
+        {
+            throw std::runtime_error(
+                "dialog: the skill '" + offer.skill +
+                "' has a description and a tool '" + tool +
+                "' is bound too: keep one of them");
+        }
+        m_tools.bind(tool,
+                     offer.description,
+                     [skill = offer.skill] { return Launch::skill(skill); });
+        if (!offer.keywords.empty())
+        {
+            m_tools.keywords(tool, std::move(offer.keywords));
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+bool MissionDialog::isIdle(Mission const& p_mission) const
+{
+    if (m_conversation == nullptr || m_conversation->isThinking() ||
+        m_conversation->hasUnread() || m_conversation->isWaitingForAnswer() ||
+        m_busy)
+    {
+        return false;
+    }
+    SkillScheduler const& skills = p_mission.skills();
+    return std::ranges::none_of(
+        m_launched,
+        [&skills](SkillId p_id)
+        {
+            SkillState const state = skills.state(p_id);
+            return state == SkillState::Waiting ||
+                   state == SkillState::Running ||
+                   state == SkillState::Stopping;
+        });
+}
+
+// -----------------------------------------------------------------------------
+bool MissionDialog::isWaitingForAnswer() const
+{
+    return m_conversation != nullptr && !m_conversation->isThinking() &&
+           !m_conversation->hasUnread() &&
+           m_conversation->isWaitingForAnswer();
 }
 
 // -----------------------------------------------------------------------------
 void MissionDialog::reset()
 {
+    m_launched.clear();
     m_heard = 0U;
     m_speaker.clear();
     m_busy = false;
@@ -288,15 +420,7 @@ ObjectsByType MissionDialog::objects(Mission const& /*p_mission*/) const
 std::vector<ToolSpec>
 MissionDialog::getOfferedTools(Mission const& p_mission) const
 {
-    std::vector<ToolSpec> specs = m_tools.getSpecs(objects(p_mission));
-    if (!m_offered.empty())
-    {
-        std::erase_if(specs,
-                      [this](ToolSpec const& p_spec)
-                      { return std::ranges::find(m_offered, p_spec.name) ==
-                               m_offered.end(); });
-    }
-    return specs;
+    return m_tools.getSpecs(objects(p_mission));
 }
 
 // -----------------------------------------------------------------------------
@@ -309,7 +433,6 @@ std::string MissionDialog::describe(Mission const& p_mission) const
     input.objects = &known;
     input.planning = &p_mission.planning();
     input.domain = m_domain ? &*m_domain : nullptr;
-    input.comments = &m_comments;
     input.skills = &p_mission.skills();
     input.planner = p_mission.planner();
     return robotik::describe(input);
@@ -364,7 +487,7 @@ void MissionDialog::step(Mission& p_mission)
     ObjectsByType const known = objects(p_mission);
     Conversation::Step const next =
         m_conversation->update(describe(p_mission), known);
-    // The model starts to think: the skill Think runs until it answers.
+    // The model starts to think: the skill Reply runs until it answers.
     bool const thinking = m_conversation->isThinking();
     if (thinking && !m_thinking)
     {
@@ -384,7 +507,7 @@ void MissionDialog::step(Mission& p_mission)
     {
         if (stop->code == "model_error")
         {
-            m_model_error = stop->why; // Think fails with it.
+            m_model_error = stop->why; // Reply fails with it.
         }
         say(p_mission, stop->code, stop->why);
     }
@@ -422,15 +545,41 @@ void MissionDialog::launch(Mission& p_mission, Launch const& p_launch)
             }
             else
             {
-                SkillId const id = p_mission.skills().find(p_launch.name);
-                if (id == NO_SKILL)
+                // The skill of that name, else the skill of that short
+                // name on each robot that has it (left.Home, right.Home).
+                std::vector<SkillId> ids;
+                SkillScheduler& skills = p_mission.skills();
+                if (SkillId const id = skills.find(p_launch.name);
+                    id != NO_SKILL)
+                {
+                    ids.push_back(id);
+                }
+                else
+                {
+                    for (SkillId other = 0; other < skills.size(); ++other)
+                    {
+                        if (shortName(skills.description(other)) ==
+                            p_launch.name)
+                        {
+                            ids.push_back(other);
+                        }
+                    }
+                }
+                if (ids.empty())
                 {
                     say(p_mission,
                         "refuse",
                         "I have no skill '" + p_launch.name + "'.");
                     return;
                 }
-                (void)p_mission.skills().request(id);
+                for (SkillId const id : ids)
+                {
+                    (void)skills.request(id);
+                    if (std::ranges::find(m_launched, id) == m_launched.end())
+                    {
+                        m_launched.push_back(id);
+                    }
+                }
             }
             say(p_mission, "acknowledge", m_spec.acknowledge);
             return;

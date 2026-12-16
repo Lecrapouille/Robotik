@@ -8,6 +8,7 @@
 #include "main.hpp"
 
 #include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Package/Scenario/DialogFile.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
@@ -16,6 +17,7 @@
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -82,7 +84,8 @@ world:
 )";
 
 // -----------------------------------------------------------------------------
-//! Binds two tools: @c home (a skill) and @c point (asks which object).
+//! Binds the tool @c point (asks which object). The tools @c home and
+//! @c stop are the generic skills Home and Stop, which have a description.
 class ChatLogic final: public robotik::ScenarioLogic
 {
 public:
@@ -91,9 +94,6 @@ public:
     void setup(robotik::Mission& p_mission, robotik::SceneView*) override
     {
         robotik::DialogTools& tools = p_mission.dialog().tools();
-        tools.bind("home",
-                   "Go back to the rest pose.",
-                   [] { return robotik::Launch::skill("Home"); });
         tools.bind(
             "point",
             "Point at an object.",
@@ -162,7 +162,9 @@ private:
 //! Reads the scenario of the hall with this story, in a package that holds
 //! the script; the model is the script unless the host chooses another.
 robotik::Result<robotik::Scenario> chat(std::string const& p_body,
-                                        std::string const& p_llm = {})
+                                        std::string const& p_llm = {},
+                                        std::string const& p_timeout =
+                                            "  timeout: 10\n")
 {
     std::filesystem::path const root = package(
         "robotik_dialog_chat", { { "scenarios/chat.dialog_script.yaml", SCRIPT } });
@@ -171,7 +173,7 @@ robotik::Result<robotik::Scenario> chat(std::string const& p_body,
     source.scenario = robotik::ConfigNode::parse(R"(
 scenario:
   id: chat
-  timeout: 10
+)" + p_timeout + R"(
   perception: { fidelity: truth }   # the voice is named after a belief
   dialog:
     script: scenarios/chat.dialog_script.yaml
@@ -198,8 +200,9 @@ TEST(DialogFile, ReadsTheModelAndTheScript)
     robotik::ConfigNode const node = robotik::ConfigNode::parse(R"(
 model: qwen
 script: scenarios/chat.dialog_script.yaml
-tools: [home, point]
-goals: [in]
+system: You are a robot. Answer in French.
+user: [ "Go home", "The desk" ]
+defaults: { in: { bin: box } }
 narrate: true
 on_busy: replace
 )")
@@ -216,7 +219,9 @@ on_busy: replace
     ASSERT_EQ(spec.script.size(), 4U);
     EXPECT_EQ(spec.script[2].args.at("target"), "desk");
     EXPECT_TRUE(spec.script[3].does_not_know);
-    EXPECT_EQ(spec.tools, (std::vector<std::string>{ "home", "point" }));
+    EXPECT_EQ(spec.system, "You are a robot. Answer in French.");
+    EXPECT_EQ(spec.user, (std::vector<std::string>{ "Go home", "The desk" }));
+    EXPECT_EQ(spec.defaults.at("in").at("bin"), "box");
     EXPECT_EQ(spec.on_busy, robotik::DialogSpec::OnBusy::Replace);
     EXPECT_TRUE(spec.narrate);
 
@@ -231,7 +236,7 @@ on_busy: replace
     EXPECT_FALSE(claude.value().warm_up);
 
     // Without model: the script, no network.
-    read = robotik::readDialog(root, robotik::ConfigNode::parse("tools: [home]").take());
+    read = robotik::readDialog(root, robotik::ConfigNode::parse("narrate: false").take());
     ASSERT_TRUE(read) << read.error();
     EXPECT_EQ(read.value().llm.provider, "scripted");
 }
@@ -266,6 +271,15 @@ TEST(DialogFile, RefusesWrongFiles)
     EXPECT_NE(error("model: warm").find("warm_up"), std::string::npos);
     EXPECT_NE(error("on_busy: queue").find("on_busy"), std::string::npos);
     EXPECT_NE(error("tool: [home]").find("tool"), std::string::npos);
+    EXPECT_NE(error("user: Hello").find("list"), std::string::npos);
+    EXPECT_NE(error("defaults: { in: box }").find("defaults.in"),
+              std::string::npos);
+    // The keys of an older dialog: section say what replaces them.
+    EXPECT_NE(error("tools: [home]").find("offered"), std::string::npos);
+    EXPECT_NE(error("goals: [in]").find("PlanningDomain::offer"),
+              std::string::npos);
+    EXPECT_NE(error("role: A robot.").find("system:"), std::string::npos);
+    EXPECT_NE(error("language: fr").find("system:"), std::string::npos);
     EXPECT_NE(error("model: llms/qwen.llm.yaml"), "") << "a name, not a path";
 }
 
@@ -279,12 +293,12 @@ TEST(DialogFile, TheHostChoosesTheModel)
                     " model: tiny }\n" } });
     LlmFolder const folder(config);
     // robotik-run --llm local, the Model list of the Conversation panel: replaces dialog.model.
-    auto read = chat("    tools: [home]\n", "local");
+    auto read = chat("", "local");
     ASSERT_TRUE(read) << read.error();
     ASSERT_TRUE(read.value().mission.dialog);
     EXPECT_EQ(read.value().mission.dialog->llm.model, "tiny");
     // A name that no folder has is a load error.
-    read = chat("    tools: [home]\n", "nothere");
+    read = chat("", "nothere");
     ASSERT_FALSE(read);
     EXPECT_NE(read.error().find("nothere"), std::string::npos);
 }
@@ -338,7 +352,7 @@ TEST(MissionDialog, ARequestStartsASkill)
     ASSERT_NE(home, robotik::NO_SKILL);
     EXPECT_NE(skills.state(home), robotik::SkillState::Idle);
     // The time of the model is a skill: it never fails with the script.
-    robotik::SkillId const think = skills.find(robotik::THINK_SKILL);
+    robotik::SkillId const think = skills.find(robotik::REPLY_SKILL);
     ASSERT_NE(think, robotik::NO_SKILL);
     EXPECT_NE(skills.state(think), robotik::SkillState::Failed);
     robotik::MissionDialog const* const dialog = simulation.mission().findDialog();
@@ -386,14 +400,239 @@ TEST(MissionDialog, TheRobotAsksForAMissingArgument)
 }
 
 // -----------------------------------------------------------------------------
-TEST(MissionDialog, AnUnknownToolIsALoadError)
+TEST(MissionDialog, AWrongDefaultIsALoadError)
 {
-    auto read = chat("    tools: [home, dance]\n");
+    for (auto const& [body, word] :
+         std::vector<std::pair<std::string, std::string>>{
+             { "    defaults: { dance: { speed: 1 } }\n", "dance" },
+             { "    defaults: { point: { colour: red } }\n", "colour" },
+             { "    defaults: { point: { target: visitor } }\n", "visitor" } })
+    {
+        auto read = chat(body);
+        ASSERT_TRUE(read) << read.error();
+        ChatLogic logic;
+        auto opened = robotik::StandaloneSimulation::open(read.value(), &logic);
+        ASSERT_FALSE(opened) << body;
+        EXPECT_NE(opened.error().find(word), std::string::npos)
+            << opened.error();
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionDialog, SkillsWithADescriptionAreOffered)
+{
+    auto read = chat("    defaults: { point: { target: desk } }\n");
     ASSERT_TRUE(read) << read.error();
     ChatLogic logic;
+    auto opened = robotik::require(
+        robotik::StandaloneSimulation::open(read.value(), &logic));
+    robotik::Mission const& mission = opened.simulation().mission();
+    std::vector<std::string> names;
+    for (robotik::ToolSpec const& tool :
+         mission.findDialog()->getOfferedTools(mission))
+    {
+        names.push_back(tool.name);
+        if (tool.name == "point")
+        {
+            ASSERT_EQ(tool.params.size(), 1U);
+            EXPECT_EQ(tool.params[0].fallback, std::optional<std::string>("desk"))
+                << "dialog.defaults";
+        }
+    }
+    // Home and Stop have a description; Reply has none: it stays inside.
+    EXPECT_EQ(names, (std::vector<std::string>{ "point", "home", "stop" }));
+}
+
+// -----------------------------------------------------------------------------
+//! Runs a scenario until it ends by itself.
+static robotik::Simulation& runToTheEnd(robotik::StandaloneSimulation& p_opened)
+{
+    robotik::Simulation& simulation = p_opened.simulation();
+    simulation.reset(robotik::Seed{ 1U });
+    while (!simulation.finished() && simulation.time() < robotik::Seconds(10.0))
+    {
+        simulation.step(robotik::Seconds(0.01));
+    }
+    simulation.conclude();
+    return simulation;
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionDialog, UserLinesFollowTheTurnsOfTheRobot)
+{
+    // No story, no actor speaking, no stop_when: the run ends after the last
+    // sentence, when the robot is done.
+    auto read = chat(R"(
+    user:
+      - "Point at something"   # the robot asks which one
+      - "The desk"             # said after the question
+      - "Go home"              # said once the robot is idle
+  assertions:
+    - { condition: (said robot ask_target), eventually: true }
+    - { condition: (said user user_3), eventually: true }
+)");
+    ASSERT_TRUE(read) << read.error();
+    ChatLogic logic;
+    auto opened = robotik::require(
+        robotik::StandaloneSimulation::open(read.value(), &logic));
+    robotik::Simulation& simulation = runToTheEnd(opened);
+    EXPECT_EQ(simulation.outcome(), robotik::Simulation::Outcome::DialogDone)
+        << saidBy(simulation);
+    EXPECT_TRUE(simulation.passed()) << saidBy(simulation);
+    EXPECT_EQ(logic.pointed, "desk");
+    robotik::SkillScheduler const& skills = simulation.mission().skills();
+    EXPECT_EQ(skills.state(skills.find("Home")),
+              robotik::SkillState::Succeeded);
+
+    // The order of the exchange: each sentence after the answer.
+    std::string const log = saidBy(simulation);
+    std::size_t const point = log.find("user says 'Point at something'");
+    std::size_t const asks = log.find("robot says", point);
+    std::size_t const desk = log.find("user says 'The desk'");
+    std::size_t const home = log.find("user says 'Go home'");
+    ASSERT_NE(home, std::string::npos) << log;
+    EXPECT_LT(point, asks);
+    EXPECT_LT(asks, desk);
+    EXPECT_LT(desk, home);
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionDialog, AKeywordStopsWithoutTheModel)
+{
+    // The script has no "Stop, please!": only the keyword of Stop answers.
+    auto read = chat("    user: [ \"Stop, please!\" ]\n");
+    ASSERT_TRUE(read) << read.error();
+    ChatLogic logic;
+    auto opened = robotik::require(
+        robotik::StandaloneSimulation::open(read.value(), &logic));
+    robotik::Simulation& simulation = runToTheEnd(opened);
+    robotik::SkillScheduler const& skills = simulation.mission().skills();
+    EXPECT_NE(skills.state(skills.find("Stop")), robotik::SkillState::Idle);
+    EXPECT_EQ(skills.state(skills.find(robotik::REPLY_SKILL)),
+              robotik::SkillState::Idle)
+        << "the model was never asked";
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionDialog, UserLinesHaveASafetyTimeout)
+{
+    auto read = chat("    user: [ \"Go home\" ]\n", {}, "");
+    ASSERT_TRUE(read) << read.error();
+    EXPECT_DOUBLE_EQ(read.value().timeout.value(), robotik::DIALOG_TIMEOUT_S);
+    read = chat("", {}, "");
+    ASSERT_TRUE(read) << read.error();
+    EXPECT_DOUBLE_EQ(read.value().timeout.value(), 0.0) << "no user: lines";
+}
+
+// -----------------------------------------------------------------------------
+//! A small domain: going near a piece of furniture.
+static char const* const HALL_DOMAIN = R"(
+(define (domain hall)
+  (:requirements :strips :typing)
+  (:types furniture)
+  (:predicates
+    (near ?f - furniture)   ; standing next to the furniture
+    (lit))                  ; the light is on
+  (:action go
+    :parameters (?f - furniture)
+    :precondition (lit)
+    :effect (near ?f)))
+)";
+
+namespace
+{
+// ****************************************************************************
+//! Offers goals of the domain, as a scenario logic does in its setup.
+// ****************************************************************************
+class GoalLogic final: public robotik::ScenarioLogic
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    explicit GoalLogic(std::vector<std::string> p_goals)
+        : m_goals(std::move(p_goals))
+    {
+    }
+
+    // -----------------------------------------------------------------------------
+    void setup(robotik::Mission& p_mission, robotik::SceneView*) override
+    {
+        for (std::string const& goal : m_goals)
+        {
+            p_mission.planning().offer(goal);
+        }
+    }
+
+private:
+
+    std::vector<std::string> m_goals;
+};
+} // namespace
+
+// -----------------------------------------------------------------------------
+//! The hall with a planner, its domain and this dialog.
+static robotik::Result<robotik::Scenario> planned(std::string const& p_dialog)
+{
+    robotik::ScenarioSource source;
+    source.scenario = robotik::ConfigNode::parse(R"(
+scenario:
+  id: chat
+  controller:
+    planner: { domain: scenarios/hall.domain.pddl }
+  dialog:
+    script: scenarios/chat.dialog_script.yaml
+)" + p_dialog)
+                          .take();
+    source.world = robotik::ConfigNode::parse(HALL).take();
+    source.package = package("robotik_dialog_goals",
+                             { { "scenarios/hall.domain.pddl", HALL_DOMAIN },
+                               { "scenarios/chat.dialog_script.yaml", SCRIPT } });
+    return robotik::readScenario(source, testAssets());
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionDialog, TheLogicOffersTheGoals)
+{
+    robotik::PlanningDomain domain;
+    domain.offer("near");
+    EXPECT_THROW(domain.offer("near"), std::logic_error) << "offered once";
+
+    auto read = planned("    defaults: { near: { furniture: desk } }\n");
+    ASSERT_TRUE(read) << read.error();
+    GoalLogic logic({ "near" });
+    auto opened = robotik::require(
+        robotik::StandaloneSimulation::open(read.value(), &logic));
+    robotik::Mission const& mission = opened.simulation().mission();
+    std::vector<robotik::ToolSpec> const tools =
+        mission.findDialog()->getOfferedTools(mission);
+    auto const near = std::ranges::find_if(
+        tools, [](auto const& p_tool) { return p_tool.name == "achieve_near"; });
+    ASSERT_NE(near, tools.end());
+    EXPECT_NE(near->description.find("standing next to"), std::string::npos)
+        << "the comment of the predicate";
+    EXPECT_EQ(near->params[0].fallback, std::optional<std::string>("desk"));
+    EXPECT_TRUE(std::ranges::none_of(
+        tools, [](auto const& p_tool) { return p_tool.name == "achieve_lit"; }))
+        << "a predicate not offered stays inside";
+
+    // A predicate the domain does not have is a load error.
+    read = planned("");
+    ASSERT_TRUE(read) << read.error();
+    GoalLogic fly({ "fly" });
+    auto failed = robotik::StandaloneSimulation::open(read.value(), &fly);
+    ASSERT_FALSE(failed);
+    EXPECT_NE(failed.error().find("fly"), std::string::npos) << failed.error();
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionDialog, AnOfferedGoalNeedsAPlanner)
+{
+    auto read = chat("");
+    ASSERT_TRUE(read) << read.error();
+    GoalLogic logic({ "near" });
     auto opened = robotik::StandaloneSimulation::open(read.value(), &logic);
     ASSERT_FALSE(opened);
-    EXPECT_NE(opened.error().find("dance"), std::string::npos)
+    EXPECT_NE(opened.error().find("planner"), std::string::npos)
         << opened.error();
 }
 
@@ -408,7 +647,7 @@ TEST(MissionDialog, AProviderTheProgramDoesNotOfferIsALoadError)
                     "llm: { provider: gemini, url: http://localhost:1/v1,"
                     " model: tiny }\n" } });
     LlmFolder const folder(config);
-    auto read = chat("    tools: [home]\n", "gemini");
+    auto read = chat("", "gemini");
     ASSERT_TRUE(read) << read.error();
     ChatLogic logic;
     auto opened = robotik::StandaloneSimulation::open(read.value(), &logic);
@@ -449,7 +688,7 @@ TEST(MissionDialog, TheProgramGivesTheModelNotThePlugin)
                 { { "robotik/llms/echo.llm.yaml",
                     "llm: { provider: test-echo, model: tiny }\n" } });
     LlmFolder const folder(config);
-    auto read = chat("    tools: [home]\n", "echo");
+    auto read = chat("", "echo");
     ASSERT_TRUE(read) << read.error();
     ChatLogic logic;
     auto opened = robotik::require(

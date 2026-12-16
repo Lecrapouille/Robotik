@@ -235,8 +235,8 @@ public:
 //!
 //! @code
 //! robotik::ScriptedLanguageModel model({
-//!     { .heard = "Prends le cube rouge", .call = "put", .args = { { "object", "red_cube" } } },
-//!     { .heard = "Je ne sais pas", .does_not_know = true } });
+//!     { .heard = "Take the red cube", .call = "put", .args = { { "object", "red_cube" } } },
+//!     { .heard = "I do not know", .does_not_know = true } });
 //! @endcode
 // ****************************************************************************
 class ScriptedLanguageModel final: public LanguageModel

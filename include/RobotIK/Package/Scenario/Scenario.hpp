@@ -171,6 +171,10 @@ struct ScenarioInput
     std::string fallback;
 };
 
+//! Time limit of a scenario with @c dialog.user lines and no @c timeout:,
+//! in simulated seconds.
+inline constexpr double DIALOG_TIMEOUT_S = 120.0;
+
 // ****************************************************************************
 //! Interpreted scenario: a @ref CellDesc (what exists) and a
 //! @ref MissionSpec (what the robots must do), plus how the run is judged
@@ -201,7 +205,9 @@ struct Scenario
     std::string description;
     //! File the scenario was read from.
     std::filesystem::path file;
-    //! Simulated time limit; zero means none.
+    //! Simulated time limit; zero means none. Not written with
+    //! @c dialog.user lines: @ref DIALOG_TIMEOUT_S, a safety limit, since
+    //! such a run ends by itself when the last sentence is done.
     Seconds timeout{};
     //! Condition ending the run as soon as it holds; empty for none.
     std::string stop_when;

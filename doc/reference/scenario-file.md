@@ -279,17 +279,21 @@ The report gives the level: `hearing` in `--report`, and `microphones: perfect t
 
 ## 💬 Dialog
 
-A `dialog` block lets people talk to a robot: a language model reads what the microphone of the robot hears and calls the dialog tools that the scenario logic binds in C++ ([Talking to the robot](../concepts/11-talking-to-the-robot.md)). The robot needs a `microphone` and a `speaker`.
+A `dialog` block lets people talk to a robot: a language model reads what the microphone of the robot hears and calls a dialog tool ([Talking to the robot](../concepts/11-talking-to-the-robot.md)). The robot needs a `microphone` and a `speaker`.
+
+The C++ decides what a person may ask, never the scenario. The model receives every skill with a description (`SkillSpec::description`: the generic skills `Home` and `Stop` have one), every predicate that the scenario logic offers with `PlanningDomain::offer("in")` (the dialog tool `achieve_in`), and every dialog tool that it binds. A scenario cannot hide one of them.
 
 ```yaml
 controller:
   planner:
     domain: scenarios/pick_and_place.domain.pddl   # no goal: it waits for the requests
 dialog:
-  script: scenarios/chat_pick.dialog_script.yaml
-  tools: [put, home, stop]
-  goals: [holding]
-  language: fr
+  system: You are a robot arm in a workshop. Answer in French, in one sentence.
+  user:
+    - "Prends un cube et mets-le dans le bac."
+    - "Le rouge."
+  defaults: { in: { bin: box } }
+  script: scenarios/pick_and_place_chat.dialog_script.yaml
   narrate: true
   acknowledge: "D'accord."
 hearing: { fidelity: text }
@@ -297,24 +301,33 @@ hearing: { fidelity: text }
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `model` | `scripted` | The language model, by its name: `qwen` is the file `qwen.llm.yaml` of the folders of models ([The model file](#-the-model-file)). `scripted` plays the `script`. Leave it out: the person who runs the scenario chooses the model |
+| `system` | a default | Who the robot is, how and in which language it talks: the first words of the prompt |
+| `user` | none | What a person says, in order ([The sentences of the user](#-the-sentences-of-the-user)) |
+| `defaults` | none | Values that the robot never asks for, by dialog tool then by argument. `in` is the goal `achieve_in`; another name is a dialog tool of C++. An unknown dialog tool or argument, or an object of another type, is a load error |
+| `model` | `scripted` | The language model, by its name: `local` is the file `local.llm.yaml` of the folders of models ([The model file](#-the-model-file)). `scripted` plays the `script`. Leave it out: the person who runs the scenario chooses the model |
 | `script` | none | The replies of the scripted model: a file `x.dialog_script.yaml` |
-| `tools` | every dialog tool bound | The dialog tools of the scenario logic offered to the model. An unknown name is a load error |
-| `goals` | none | Predicates of the PDDL domain offered as goals: `holding` gives the dialog tool `achieve_holding`. Needs a planner |
 | `robot` | the only robot | The robot that listens and speaks |
-| `role` | a default | Who the robot is: the first words of the prompt |
-| `language` | the language of the person | The language of the robot (`fr`) |
 | `narrate` | `false` | Says each step of a plan as it starts, and how the goal ends |
 | `on_busy` | `refuse` | A request while a goal runs: `refuse` (the robot says it is busy) or `replace` (the new goal replaces the old one) |
 | `acknowledge` | `OK.` | What the robot says when a skill or a goal starts |
 
-While a real model thinks, the skill `Think` of the robot runs and the hosts follow the wall clock at x1; the scripted model answers at once ([The time of the model](../concepts/11-talking-to-the-robot.md#-the-time-of-the-model)). With a `dialog`, the planner may have no `goal`: it waits for a request. The end of a goal does not end the run; `stop_when` or `timeout` ends it. A dialog that offers `goals` cannot run with a behavior tree; with a tree, a `Launch::skill` writes `(memory tool_<skill>)` and the tree starts the skill.
+The keys `tools`, `goals`, `role` and `language` of older scenarios are load errors that name what replaces them.
+
+While a real model thinks, the skill `Reply` of the robot runs and the hosts follow the wall clock at x1; the scripted model answers at once ([The time of the model](../concepts/11-talking-to-the-robot.md#-the-time-of-the-model)). With a `dialog`, the planner may have no `goal`: it waits for a request. The end of a goal does not end the run. With a behavior tree, a `Launch::skill` writes `(memory tool_<skill>)` and the tree starts the skill. A goal offered by the scenario logic needs a planner.
+
+### 🗣 The sentences of the user
+
+Each sentence of `user` comes from a person without a body: `user`. The microphone of the robot hears it at any distance, and `(said user user_1)` is true after the first sentence. The first sentence comes at the start. Each next sentence comes when the robot asks a question, or when the robot has nothing left to do: the model does not think, and no goal and no skill of a request runs.
+
+The run ends when the last sentence is done in the same way (outcome `dialog done`), or when the robot asks a question that nobody will answer. The assertions then give the verdict. Without `timeout`, a scenario with `user` sentences stops after 120 s of simulated time, for safety.
+
+To stop a motion while it runs ("stop!"), or to play several people with precise times, write a [story](story-file.md) instead.
 
 What the robot says has an id that the conditions read with `(said robot id)`:
 
 | Id | The robot |
 |----|-----------|
-| `ask_<param>` | asks for a value (`ask_object`); `(asked robot object)` is true |
+| `ask_<param>` | asks for a value (`ask_graspable`); `(asked robot graspable)` is true |
 | `say` | answers with words (of the model or of `Launch::say`) |
 | `refuse` | says why it does not do a request |
 | `acknowledge` | starts a skill or a goal (the words of `acknowledge`) |
@@ -327,17 +340,17 @@ What the robot says has an id that the conditions read with `(said robot id)`:
 A model depends on the computer (what is installed, which keys exist), not on the package. Its file `<name>.llm.yaml` is in one of these folders, the first that has the name wins:
 
 1. `~/.config/robotik/llms/` (or `$XDG_CONFIG_HOME/robotik/llms/`): the models of your computer;
-2. `share/robotik/llms/` of the install, a link to `data/llms/` in a build folder: the models that come with RobotIK (`qwen`, `claude`, `openai`).
+2. `share/robotik/llms/` of the install, a link to `data/llms/` in a build folder: the models that come with RobotIK (`local`, `claude`, `openai`, `mistral`).
 
-To use another name of a model (a model made with Ollama), copy `data/llms/qwen.llm.yaml` to `~/.config/robotik/llms/qwen.llm.yaml` and change `model:`.
+To use another name of a model (a model made with Ollama), copy `data/llms/local.llm.yaml` to `~/.config/robotik/llms/local.llm.yaml` and change `model:`.
 
 The person who runs the scenario chooses the model of every dialog, as an experiment changes the physics fidelity of a case:
 
 | Where | How |
 |-------|-----|
-| `robotik-run`, `robotik-sim` | `--llm qwen` |
+| `robotik-run`, `robotik-sim` | `--llm local` |
 | The simulator | the **Model** list of the **Conversation** tab: the models found, the script, or what the scenario says. A model whose key is not in the environment cannot be chosen |
-| An experiment case | `overrides: { scenario.dialog.model: qwen }` |
+| An experiment case | `overrides: { scenario.dialog.model: local }` |
 
 A scenario without `dialog:` ignores the choice. A name that no folder has is a load error that lists the names found.
 
@@ -356,7 +369,7 @@ llm:
 |-----|---------|---------|
 | `provider` | `scripted` | `openai` (OpenAI, Ollama, llama.cpp: the OpenAI chat format), `anthropic` (Claude), `scripted` (the `script` of the dialog, no network) |
 | `url` | none | Address of the API: `http://localhost:11434/v1` for Ollama |
-| `model` | none | Name of the model: `qwenlocal`, `claude-opus-5-5` |
+| `model` | none | Name of the model: `qwen3:4b-instruct`, `claude-opus-5-5` |
 | `api_key_env` | none | The **name** of the environment variable that holds the key; empty for a local model. A key written in the file (`api_key`) is a load error |
 | `temperature` | the default of the model | Randomness of the replies; the Anthropic API ignores it |
 | `max_tokens` | `1024` | Longest reply, in tokens. A model that thinks first (Qwen 3) needs several thousand |
@@ -373,11 +386,11 @@ The program offers the providers, not the plugin. `robotik-run` and `robotik-sim
 ```yaml
 exchanges:
   - heard: "Prends un cube et mets-le dans le bac."
-    call: put
-    args: { bin: box }           # no object: the robot asks for it
+    call: achieve_in             # no cube: the robot asks for it
+    say: "Quel cube ?"           # the words of the question
   - heard: "Le rouge."
-    call: put
-    args: { object: red_cube }
+    call: achieve_in
+    args: { graspable: red_cube }
   - heard: "What can you do?"
     say: "I can greet you and go back to my rest position."
   - heard: "I do not know."
@@ -389,7 +402,7 @@ exchanges:
 | `heard` | The sentence of the person |
 | `call` | The dialog tool to call; none: no call |
 | `args` | The values of the call |
-| `say` | The words of the reply when there is no call |
+| `say` | The words of the reply when there is no call; with a call, the question the robot asks for a missing value |
 | `does_not_know` | When the robot classifies this sentence as an answer: `true` for "I do not know" |
 
 A sentence that no line matches gives an empty reply: the robot says that it did not understand (`not_understood`).

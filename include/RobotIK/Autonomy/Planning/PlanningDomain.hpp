@@ -118,6 +118,20 @@ public:
          std::vector<std::pair<std::string, std::string>> p_parameters = {});
 
     // -------------------------------------------------------------------------
+    //! Offers a predicate as a goal a person may ask for in words: the
+    //! dialog makes the tool @c achieve_<predicate>, described by the
+    //! comment after the predicate in the domain file. A predicate not
+    //! offered stays internal (@c seen, @c hand_empty).
+    //! @code
+    //! p_domain.offer("in"); // "put the red cube in the box"
+    //! @endcode
+    //! @param p_predicate PDDL predicate name; the dialog checks it against
+    //!   the domain when the mission starts.
+    //! @throws std::logic_error when the predicate is already offered.
+    // -------------------------------------------------------------------------
+    void offer(std::string p_predicate);
+
+    // -------------------------------------------------------------------------
     //! @param p_predicate PDDL predicate name.
     //! @return Its observer, or null.
     // -------------------------------------------------------------------------
@@ -148,12 +162,21 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Forgets every observer and binding.
+    //! @return The predicates offered to a person, in the order offered.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<std::string> const& getOffered() const
+    {
+        return m_offered;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Forgets every observer, binding and offered goal.
     // -------------------------------------------------------------------------
     void clear()
     {
         m_observers.clear();
         m_bindings.clear();
+        m_offered.clear();
     }
 
 private:
@@ -162,6 +185,8 @@ private:
     std::map<std::string, Observer, std::less<>> m_observers;
     //! Bindings by action name.
     std::map<std::string, ActionBinding, std::less<>> m_bindings;
+    //! Predicates offered to a person as goals.
+    std::vector<std::string> m_offered;
 };
 
 // ----------------------------------------------------------------------------

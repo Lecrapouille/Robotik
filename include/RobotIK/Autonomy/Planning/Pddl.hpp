@@ -184,8 +184,11 @@ struct Parameter
 //! A predicate declared in @c :predicates.
 //!
 //! @code
+//! // (:predicates
+//! //   (in ?o - block ?c - container)   ; resting inside the container
 //! auto const& in = domain.predicates.at("in");
-//! in.types; // { "block", "container" }
+//! in.types;   // { "block", "container" }
+//! in.comment; // "resting inside the container"
 //! @endcode
 // ****************************************************************************
 struct PredicateSchema
@@ -194,6 +197,10 @@ struct PredicateSchema
     std::string name;
     //! Type of each argument.
     std::vector<std::string> types;
+    //! The comment after the predicate, on its line of @c :predicates; empty
+    //! without. Its meaning in words, for a language model (the text of the
+    //! beliefs, the description of a goal a person may ask).
+    std::string comment;
     //! Defined by a @c :derived rule: the planner computes it.
     bool derived = false;
 };

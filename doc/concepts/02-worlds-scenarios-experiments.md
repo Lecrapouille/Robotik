@@ -61,8 +61,8 @@ The name of a file says its role: `<name>.<role>.yaml`. You see what a file is w
 | `.experiment.yaml` | experiment | `experiments/hello.experiment.yaml` |
 | `.regressions.yaml` | runs that failed once, played first by an experiment ([Play the failures again](../reference/experiment-file.md#-play-the-failures-again)) | `experiments/hello.regressions.yaml` |
 | `.grafcet.json` | a GRAFCET drawn in TimedPetriNetEditor, the controller of a scenario ([GRAFCET](../reference/scenario-file.md#-grafcet)) | `scenarios/two_parts.grafcet.json` |
-| `.llm.yaml` | a language model: provider, address, model, the name of the variable of its key ([The model file](../reference/scenario-file.md#-the-model-file)) | `data/llms/qwen.llm.yaml` |
-| `.dialog_script.yaml` | the replies of the scripted language model, for the tests ([The script](../reference/scenario-file.md#-the-script-of-the-scripted-model)) | `scenarios/chat_pick.dialog_script.yaml` |
+| `.llm.yaml` | a language model: provider, address, model, the name of the variable of its key ([The model file](../reference/scenario-file.md#-the-model-file)) | `data/llms/local.llm.yaml` |
+| `.dialog_script.yaml` | the replies of the scripted language model, for the tests ([The script](../reference/scenario-file.md#-the-script-of-the-scripted-model)) | `scenarios/pick_and_place_chat.dialog_script.yaml` |
 
 Rules:
 

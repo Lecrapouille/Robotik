@@ -91,4 +91,9 @@ void registerPlanning(robotik::PlanningDomain& p_domain)
         "pick",
         { "Approach({0})", "Reach({0})", "Grasp({0})", "Approach({0})" });
     p_domain.bind("place", { "Transit({1})", "Approach({1})", "Release" });
+
+    // --- What a person may ask in words (scenario pick_and_place_chat) -----
+    // "Put the red cube in the bin" is the goal (in red_cube box); seen,
+    // holding and hand_empty stay inner facts of the plan.
+    p_domain.offer("in");
 }

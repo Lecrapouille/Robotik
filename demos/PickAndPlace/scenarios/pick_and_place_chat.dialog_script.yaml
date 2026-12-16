@@ -1,0 +1,10 @@
+# What the scripted model answers in pick_and_place_chat.scenario.yaml: the same
+# replies at each run, without network. Record a real session with
+# record: in an x.llm.yaml to make another one.
+exchanges:
+  - heard: "Prends un cube et mets-le dans le bac."
+    call: achieve_in                  # the bin comes from dialog.defaults
+    say: "Quel cube ?"
+  - heard: "Le rouge."
+    call: achieve_in
+    args: { graspable: red_cube }

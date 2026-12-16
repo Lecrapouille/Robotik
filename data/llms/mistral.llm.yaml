@@ -1,0 +1,12 @@
+# A model of Mistral AI, in the OpenAI chat format. The key is read from the
+# environment variable named here, never from a file: export MISTRAL_API_KEY=...
+# A key of the free plan (console.mistral.ai) is enough to try it.
+# Choose it with robotik-run --llm mistral, or the Model list of the Conversation panel.
+llm:
+  provider: openai              # Mistral speaks the OpenAI chat format
+  url: https://api.mistral.ai/v1
+  model: mistral-small-latest   # cheap and fast; mistral-large-latest is better
+  api_key_env: MISTRAL_API_KEY
+  max_tokens: 512
+  timeout: 60
+  warm_up: false                # a model in the cloud is always loaded

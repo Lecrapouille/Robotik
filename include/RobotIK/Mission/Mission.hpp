@@ -403,6 +403,13 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] bt::Tree const* tree() const;
 
+    // -------------------------------------------------------------------------
+    //! @return True when the person of @c dialog.user said every sentence
+    //!   and the robot has nothing left to do for them (or asked a question
+    //!   nobody will answer). False without @c user: lines.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isDialogDone() const;
+
     //! @return Controller status (behavior tree, planner, or scenario logic
     //!   without one); @c IDLE before the first tick.
     [[nodiscard]] Status status() const
@@ -579,6 +586,10 @@ private:
     void speak();
     //! Gives the microphones the sentences said in their range.
     void hear();
+    //! Says the next sentence of @c dialog.user when its turn comes.
+    void playUser();
+    //! Gives a sentence of @c dialog.user to the robot that talks.
+    void hearUser(Utterance const& p_sentence);
     //! Adds the generic skills (@c Home, @c Stop...) to the scheduler.
     void addSkills();
     //! Builds the behavior tree of the scenario, if it has one.
@@ -663,6 +674,8 @@ private:
     std::unique_ptr<Story> m_story;
     //! Sentences of the story already given to the microphones.
     std::size_t m_heard = 0U;
+    //! Sentences of @c dialog.user already said.
+    std::size_t m_user_said = 0U;
     //! The conversation with the people; null without @c dialog: section.
     std::unique_ptr<MissionDialog> m_dialog;
 };

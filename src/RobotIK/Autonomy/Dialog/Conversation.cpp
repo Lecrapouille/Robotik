@@ -14,7 +14,8 @@
 namespace robotik
 {
 
-//! Rules of the extraction, after the role (the stable part of the prompt).
+//! Rules of the extraction, after the system text (the stable part of the
+//! prompt).
 static constexpr char const* EXTRACTION_RULES =
     "You help a person ask the robot for something. Read the whole "
     "exchange, including the first sentence of the person.\n"
@@ -24,11 +25,12 @@ static constexpr char const* EXTRACTION_RULES =
     "The robot then asks the person for it: never ask yourself, never refuse "
     "because a value is missing.\n"
     "- For an argument with a list of values, use only these values: map the "
-    "words of the person to them (\"le cube rouge\" is red_cube).\n"
+    "words of the person to them (\"the red one\" is red_cube).\n"
     "- Write an hour as HH:MM, from the hour given below when the person "
     "says \"now\" or \"in ten minutes\".\n"
     "- When the person only talks or asks a question, answer in words from "
-    "what you know below, and call no tool.";
+    "what you know below, and call no tool.\n"
+    "- Write plain text, as spoken words: no Markdown, no LaTeX.";
 
 //! The value a model gives for an argument nobody said. Small models fill
 //! every argument of a list: this value lets them call the tool anyway.
@@ -202,11 +204,7 @@ void Conversation::extract(std::string_view p_context,
                            ObjectsByType const& p_objects)
 {
     LanguageModel::Request request;
-    std::string rules = m_settings.role + "\n" + EXTRACTION_RULES;
-    if (!m_settings.language.empty())
-    {
-        rules += "\nAlways answer in the language '" + m_settings.language + "'.";
-    }
+    std::string const rules = m_settings.system + "\n" + EXTRACTION_RULES;
     request.messages.push_back({ LanguageModel::Message::Role::System, rules });
 
     std::string now = "What you know now:\n" + std::string(p_context);

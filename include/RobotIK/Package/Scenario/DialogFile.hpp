@@ -20,11 +20,12 @@
 //! Conversation panel), as an experiment replaces @c scenario.dialog.model.
 //!
 //! @code{.yaml}
-//! # scenarios/chat_pick.scenario.yaml
+//! # scenarios/pick_and_place_chat.scenario.yaml
 //! dialog:
-//!   tools: [put, home, stop]             # C++ tools of the scenario logic
-//!   goals: [holding]                     # predicates of the domain
-//!   script: scenarios/chat_pick.dialog_script.yaml
+//!   system: You are a robot arm. Answer in French.   # first words of the prompt
+//!   user: [ "Prends un cube et mets-le dans le bac.", "Le rouge." ]
+//!   defaults: { in: { bin: box } }       # never asked
+//!   script: scenarios/pick_and_place_chat.dialog_script.yaml
 //!   narrate: true
 //!   on_busy: refuse                      # refuse | replace
 //!
@@ -37,16 +38,20 @@
 //!   max_tokens: 8192
 //!   timeout: 240
 //!
-//! # scenarios/chat_pick.dialog_script.yaml
+//! # scenarios/chat.dialog_script.yaml
 //! exchanges:
-//!   - heard: "Prends le cube rouge et mets-le dans le bac."
-//!     call: put
-//!     args: { object: red_cube }
-//!   - { heard: "je ne sais pas", does_not_know: true }
+//!   - heard: "Take the red cube and put it in the bin."
+//!     call: achieve_in
+//!     args: { graspable: red_cube }
+//!   - { heard: "I do not know", does_not_know: true }
 //! @endcode
 //!
+//! The scenario never lists what a person may ask: the C++ decides it
+//! (@ref robotik::MissionDialog). The keys @c tools, @c goals, @c role and
+//! @c language of older files are load errors that name what replaces them.
+//!
 //! @par Contract
-//! - Promises: an unknown key, a provider that is not known, a model name
+//! - Promises: an unknown key, an empty provider, a model name
 //!   that no folder has, a script out of the package give a @c Result
 //!   failure, never an exception. A file never holds a key: @c api_key_env
 //!   names an environment variable.

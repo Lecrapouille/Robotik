@@ -149,7 +149,8 @@ static ToolArgs argsOf(Json const& p_input)
 
 // ----------------------------------------------------------------------------
 //! Removes the thinking of a model that writes it in its text
-//! (<think>...</think>), and spaces at both ends.
+//! (<think>...</think>), and spaces at both ends. The rest of the text is
+//! kept as the model wrote it, so a bad answer shows as it is.
 static std::string withoutThinking(std::string p_text)
 {
     std::size_t const end = p_text.rfind("</think>");
@@ -457,7 +458,7 @@ public:
 //!
 //! Why a thread: a reply takes from one second (Claude) to a minute (a
 //! thinking model on a laptop); the mission keeps stepping meanwhile (the
-//! skill Think runs). The destructor stops a request in progress, then
+//! skill Reply runs). The destructor stops a request in progress, then
 //! joins the thread.
 // ****************************************************************************
 class HttpLanguageModel final: public LanguageModel

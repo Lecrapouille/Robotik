@@ -14,9 +14,11 @@
 #include <imgui_stdlib.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -29,8 +31,41 @@ static bool isRobot(robotik::Simulation const& p_simulation,
 }
 
 // -----------------------------------------------------------------------------
-//! One sentence as a bubble: people on the left, robots on the right.
-static void bubble(robotik::Utterance const& p_said, bool p_robot)
+//! One line of the chat as plain text, to copy: "speaker (12.3 s): text".
+static std::string asText(robotik::Utterance const& p_said)
+{
+    char time[32];
+    std::snprintf(time, sizeof(time), "%.1f s", p_said.time.value());
+    return p_said.speaker + " (" + time + "): " + p_said.text;
+}
+
+// -----------------------------------------------------------------------------
+//! The items of the right-click menu of a bubble: copy its sentence, or the
+//! whole chat (@p p_all), one line per sentence.
+static void copyMenu(robotik::Utterance const& p_said,
+                     std::span<robotik::Utterance const> p_all)
+{
+    if (ImGui::MenuItem("Copy the sentence"))
+    {
+        ImGui::SetClipboardText(p_said.text.c_str());
+    }
+    if (ImGui::MenuItem("Copy the whole chat"))
+    {
+        std::string all;
+        for (robotik::Utterance const& said : p_all)
+        {
+            all += asText(said) + "\n";
+        }
+        ImGui::SetClipboardText(all.c_str());
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! One sentence as a bubble: people on the left, robots on the right. A
+//! right click copies the sentence, or the whole chat (@p p_all).
+static void bubble(robotik::Utterance const& p_said,
+                   bool p_robot,
+                   std::span<robotik::Utterance const> p_all)
 {
     float const width = ImGui::GetContentRegionAvail().x;
     float const bubble_width = width * 0.75F;
@@ -58,9 +93,28 @@ static void bubble(robotik::Utterance const& p_said, bool p_robot)
             ImGui::SameLine();
             ImGui::TextDisabled("to %s", p_said.to.c_str());
         }
-        ImGui::PushTextWrapPos(0.0F);
-        ImGui::TextUnformatted(p_said.text.c_str());
-        ImGui::PopTextWrapPos();
+        // A read-only text field: the mouse selects words, Ctrl+C copies
+        // them. Without a frame, it looks like plain text.
+        float const text_width = ImGui::GetContentRegionAvail().x;
+        float const text_height =
+            ImGui::CalcTextSize(p_said.text.c_str(), nullptr, false,
+                                text_width - ImGui::GetStyle().FramePadding.x * 2.0F)
+                .y +
+            ImGui::GetStyle().FramePadding.y * 2.0F;
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0F, 0.0F, 0.0F, 0.0F));
+        std::string text = p_said.text;
+        ImGui::InputTextMultiline("##text",
+                                  &text,
+                                  ImVec2(text_width, text_height),
+                                  ImGuiInputTextFlags_ReadOnly |
+                                      ImGuiInputTextFlags_WordWrap |
+                                      ImGuiInputTextFlags_NoHorizontalScroll);
+        ImGui::PopStyleColor();
+        if (ImGui::BeginPopupContextItem("##copy"))
+        {
+            copyMenu(p_said, p_all);
+            ImGui::EndPopup();
+        }
         if (!p_said.asks.empty())
         {
             std::string asks = "asks:";
@@ -69,6 +123,11 @@ static void bubble(robotik::Utterance const& p_said, bool p_robot)
                 asks += " " + slot;
             }
             ImGui::TextDisabled("%s", asks.c_str());
+        }
+        if (ImGui::BeginPopupContextWindow("##copy_bubble"))
+        {
+            copyMenu(p_said, p_all);
+            ImGui::EndPopup();
         }
     }
     ImGui::EndChild();
@@ -97,7 +156,7 @@ static void chatView(App& p_app)
         {
             for (robotik::Utterance const& said : story->utterances())
             {
-                bubble(said, isRobot(simulation, said.speaker));
+                bubble(said, isRobot(simulation, said.speaker), story->utterances());
             }
         }
         if (dialog != nullptr && !dialog->isReady())
@@ -231,6 +290,23 @@ static void chooseLlm(App& p_app, std::string p_name)
 }
 
 // -----------------------------------------------------------------------------
+//! Where a model runs, from its URL: "this computer" for localhost, else
+//! the host (api.mistral.ai). The provider (openai) names only the format
+//! of the messages, which Ollama and Mistral share: it misleads in a list.
+static std::string whereItRuns(std::string const& p_url)
+{
+    std::size_t start = p_url.find("://");
+    start = start == std::string::npos ? 0U : start + 3U;
+    std::size_t const end = p_url.find_first_of(":/", start);
+    std::string const host = p_url.substr(start, end - start);
+    if (host == "localhost" || host == "127.0.0.1")
+    {
+        return "this computer";
+    }
+    return host;
+}
+
+// -----------------------------------------------------------------------------
 //! The language model: the script, what the scenario says, or a model of
 //! ~/.config/robotik/llms and data/llms. A model whose key is not in the
 //! environment, or whose provider the simulator does not offer, cannot be
@@ -274,7 +350,7 @@ static void modelChooser(App& p_app, robotik::MissionDialog const& p_dialog)
         else
         {
             label += "  " + spec.value().model + " (" +
-                     spec.value().provider + ")";
+                     whereItRuns(spec.value().url) + ")";
             std::string const& key = spec.value().api_key_env;
             char const* value =
                 key.empty() ? nullptr : std::getenv(key.c_str());

@@ -178,6 +178,33 @@ enum class ParamType : std::uint8_t
 // ****************************************************************************
 //! One argument of a tool as a model sees it: the type from C++ and the
 //! words from @ref Param.
+//!
+//! Nobody writes it by hand for a C++ tool: @ref DialogTools::bind makes one
+//! per argument of the function. A goal made from the domain
+//! (@ref bindGoals) writes them from the types of its predicate.
+//!
+//! @code
+//! tools.bind("put", "Put an object into a bin.",
+//!     [](robotik::Entity<"graspable"> p_object, std::optional<robotik::Length> p_height)
+//!     { ... },
+//!     robotik::Param{ .name = "object", .description = "The object to move",
+//!                     .question = "Which object?" },
+//!     robotik::Param{ .name = "height", .description = "Height of the drop" });
+//!
+//! robotik::ToolSpec const& put = *tools.findSpec("put");
+//! robotik::ParamSpec const& object = put.params[0];
+//! object.type;     // ParamType::Entity
+//! object.kind;     // "graspable": the model chooses among these entities
+//! object.required; // true: the robot asks "Which object?" when it is missing
+//! robotik::ParamSpec const& height = put.params[1];
+//! height.type;     // ParamType::Number
+//! height.unit;     // "m": the model gives meters
+//! height.required; // false: a std::optional, never asked
+//! @endcode
+//!
+//! The choices of an entity are the objects the robot knows now: they are
+//! filled when the tools are given to the model
+//! (@ref DialogTools::getSpecs), not when the tool is bound.
 // ****************************************************************************
 struct ParamSpec
 {
@@ -194,7 +221,17 @@ struct ParamSpec
 };
 
 // ****************************************************************************
-//! A tool as a model sees it: its name, what it does, its arguments.
+//! A tool as a model sees it: its name, what it does, its arguments. The
+//! HTTP models write it as a JSON schema; @c robotik-run @c --tools prints
+//! them.
+//!
+//! @code
+//! for (robotik::ToolSpec const& tool : tools.getSpecs(objects))
+//!     std::cout << tool.name << ": " << tool.description << " ("
+//!               << tool.params.size() << " arguments)\n";
+//! // put: Put an object into a bin. (2 arguments)
+//! // achieve_in: Make (in ...) true: resting inside the bin. (2 arguments)
+//! @endcode
 // ****************************************************************************
 struct ToolSpec
 {
@@ -472,7 +509,7 @@ Result<T> read(ParamSpec const& p_spec,
 //! Reads every argument, then calls the function; the first error wins.
 template <typename Fn, typename Arguments, std::size_t... I>
 Result<Launch> invoke(Fn& p_fn,
-                      std::vector<ParamSpec> const& p_params,
+                      std::span<ParamSpec const> p_params,
                       ToolArgs const& p_args,
                       ObjectsByType const& p_objects,
                       std::index_sequence<I...>)
@@ -546,9 +583,12 @@ class DialogTools
 {
 public:
 
-    //! The type-erased call of one tool.
-    using Invoker = std::function<Result<Launch>(
-        ToolArgs const&, ObjectsByType const&, std::span<std::string const>)>;
+    //! The type-erased call of one tool: its arguments as bound now (with
+    //! the fallbacks set later), the values said, the objects, the waived.
+    using Invoker = std::function<Result<Launch>(std::span<ParamSpec const>,
+                                                 ToolArgs const&,
+                                                 ObjectsByType const&,
+                                                 std::span<std::string const>)>;
     //! The type-erased check of one argument.
     using Checker = std::function<Result<void>(std::string_view, ObjectsByType const&)>;
 
@@ -604,13 +644,13 @@ public:
                 ...);
         }(std::make_index_sequence<N>{});
         Invoker invoker =
-            [fn = std::move(p_fn), params = spec.params](
-                ToolArgs const& p_args,
-                ObjectsByType const& p_objects,
-                std::span<std::string const>) mutable
+            [fn = std::move(p_fn)](std::span<ParamSpec const> p_specs,
+                                   ToolArgs const& p_args,
+                                   ObjectsByType const& p_objects,
+                                   std::span<std::string const>) mutable
         {
             return detail::invoke<std::decay_t<Fn>, Arguments>(
-                fn, params, p_args, p_objects, std::make_index_sequence<N>{});
+                fn, p_specs, p_args, p_objects, std::make_index_sequence<N>{});
         };
         add(std::move(spec), std::move(invoker), std::move(checkers));
     }
@@ -635,7 +675,23 @@ public:
                   std::vector<ParamSpec> p_params);
 
     // -------------------------------------------------------------------------
-    //! Words that call a tool at once, without the model: "stop", "arrête".
+    //! Gives an argument a value used when nobody says one: the robot never
+    //! asks for it ("the bin" is always @c box). Replaces the fallback given
+    //! at @ref bind.
+    //! @param p_tool A bound tool.
+    //! @param p_param One of its arguments.
+    //! @param p_value The value, checked against the type of the argument.
+    //! @param p_objects Objects the robot knows, to check an entity.
+    //! @return A failure naming an unknown tool or argument, or a value that
+    //!   is not of its type.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> setFallback(std::string_view p_tool,
+                                           std::string_view p_param,
+                                           std::string p_value,
+                                           ObjectsByType const& p_objects);
+
+    // -------------------------------------------------------------------------
+    //! Words that call a tool at once, without the model: "stop", "halt".
     //! The tool must take no required argument. A word matches a sentence
     //! that holds it as a whole word, whatever the case.
     //! @param p_tool A bound tool.

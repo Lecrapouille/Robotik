@@ -17,12 +17,16 @@
 //!   (@ref robotik::describe), never the truth. With the scripted model the
 //!   same scenario and seed give the same run.
 //! - Expects: a scenario with a @c dialog: section (@ref robotik::DialogSpec),
-//!   a robot with a microphone and a speaker. The scenario logic binds its
-//!   C++ tools in @c ScenarioLogic::setup (@ref robotik::Mission::dialog).
-//! - Errors: an offered tool that is not bound, an unknown predicate, a goal
-//!   with a behavior tree, or a model that cannot be made (a provider the
-//!   program does not offer, no key) throw @c std::runtime_error when the
-//!   mission is built.
+//!   a robot with a microphone and a speaker. What a person may ask is
+//!   decided in C++, in @c ScenarioLogic::setup: every skill with a
+//!   @ref robotik::SkillSpec::description, every goal the logic offers
+//!   (@ref robotik::PlanningDomain::offer) and every tool it binds
+//!   (@ref robotik::MissionDialog::tools). The scenario cannot hide one.
+//! - Errors: nothing to offer, an offered predicate unknown to the domain or
+//!   without a planner, a default of an unknown tool, argument or object, a
+//!   skill and a tool with the same name, or a model that cannot be made (a
+//!   provider the program does not offer, no key) throw
+//!   @c std::runtime_error when the mission is built.
 //! - The model: the one the logic gave (@ref robotik::MissionDialog::useModel),
 //!   else the script for the provider @c scripted, else the provider the
 //!   program offers (@ref robotik::openLanguageModel). A plugin does not
@@ -55,12 +59,12 @@ class Speaker;
 
 //! Name of the skill that runs while the language model thinks: its delay
 //! shows in the timeline and the events, as the time of any skill.
-inline constexpr std::string_view THINK_SKILL = "Think";
+inline constexpr std::string_view REPLY_SKILL = "Reply";
 
 // ****************************************************************************
 //! The conversation of a mission with the people around its robot.
 //!
-//! Why: a request said in words ("prends le cube rouge") becomes a skill or a
+//! Why: a request said in words ("take the red cube") becomes a skill or a
 //! goal only when all its arguments are known; this class runs the
 //! @ref Conversation step by step with the clock of the mission.
 //!
@@ -72,15 +76,21 @@ inline constexpr std::string_view THINK_SKILL = "Think";
 //!
 //! Limits: one robot listens; one request at a time (@ref DialogSpec::on_busy).
 //! A finished goal does not end the run: the robot waits for the next
-//! request, so a dialog scenario ends with @c stop_when or its timeout.
+//! request. A scenario with @c user: lines ends when the last one is done
+//! (@ref isIdle); else with @c stop_when or its timeout. With several
+//! robots, a skill offered by its short name (@c Home) runs on each robot
+//! that has it.
 //!
 //! @code
-//! void setup(robotik::Mission& p_mission, robotik::SceneView*) override
-//! {
-//!     using robotik::Param;
-//!     p_mission.dialog().tools().bind("home", "Go back to the rest pose.",
-//!         [] { return robotik::Launch::skill("Home"); });
-//! }
+//! // A skill with a description is offered: the tool "home".
+//! skills.add<HomeSkill>(robotik::SkillSpec{
+//!     .name = "Home", .description = "Go back to the rest pose." });
+//! // A goal of the domain: the tool "achieve_in".
+//! p_mission.planning().offer("in");
+//! // A business function, with its arguments.
+//! p_mission.dialog().tools().bind("check_in", "Register a visitor.",
+//!     [](std::string p_name) { return robotik::Launch::skill("CheckIn"); },
+//!     robotik::Param{ .name = "name", .description = "Full name" });
 //! @endcode
 // ****************************************************************************
 class MissionDialog
@@ -128,7 +138,8 @@ public:
     [[nodiscard]] std::string describe(Mission const& p_mission) const;
 
     // -------------------------------------------------------------------------
-    //! The tools offered to the person, as the model receives them
+    //! The tools offered to the person (every tool bound), as the model
+    //! receives them
     //! (@c robotik-run @c --tools prints them).
     //! @param p_mission The mission of this dialog.
     // -------------------------------------------------------------------------
@@ -136,7 +147,7 @@ public:
     getOfferedTools(Mission const& p_mission) const;
 
     // -------------------------------------------------------------------------
-    //! @return True while the model thinks: the skill @ref THINK_SKILL runs,
+    //! @return True while the model thinks: the skill @ref REPLY_SKILL runs,
     //!   and the world goes on (the time never stops for the model).
     // -------------------------------------------------------------------------
     [[nodiscard]] bool isThinking() const;
@@ -159,6 +170,20 @@ public:
     //!   model when it boots: the load is not part of the job.
     // -------------------------------------------------------------------------
     [[nodiscard]] bool isReady() const;
+
+    // -------------------------------------------------------------------------
+    //! @param p_mission The mission of this dialog.
+    //! @return True when the robot has nothing in progress for a person: the
+    //!   model does not think, no sentence waits, no question waits for its
+    //!   reply, no goal and no skill of a request runs.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isIdle(Mission const& p_mission) const;
+
+    // -------------------------------------------------------------------------
+    //! @return True when the robot asked a question and waits for the reply
+    //!   (the model does not think, every sentence heard is read).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isWaitingForAnswer() const;
 
     // -------------------------------------------------------------------------
     //! @return The exchange with the model; null before the mission starts.
@@ -192,6 +217,8 @@ private:
     void step(Mission& p_mission);
     //! Forgets the exchange (a new run).
     void reset();
+    //! Binds a tool for each skill with a description.
+    void bindSkills(SkillScheduler const& p_skills);
     //! A goal of a request ended.
     void ended(Mission& p_mission, Status p_status);
     //! Starts what a tool returned.
@@ -212,12 +239,10 @@ private:
     std::optional<PlannerSpec> m_base;
     //! The planning domain, when the scenario has a planner.
     std::optional<DomainSchema> m_domain;
-    //! Comment of each predicate.
-    std::map<std::string, std::string, std::less<>> m_comments;
     //! Words by entity id.
     std::map<std::string, std::vector<std::string>, std::less<>> m_words;
-    //! Names of the tools offered; empty: every tool bound.
-    std::vector<std::string> m_offered;
+    //! Skills a request started: the robot is idle when none runs.
+    std::vector<SkillId> m_launched;
     //! Each entity id and its kind.
     std::vector<std::pair<std::string, std::string>> m_entities;
     //! The robot that listens and speaks.
@@ -228,9 +253,9 @@ private:
     std::string m_speaker;
     //! A goal of a request runs.
     bool m_busy = false;
-    //! The skill Think, added at the start.
+    //! The skill Reply, added at the start.
     SkillId m_think{};
-    //! The model thinks (what the skill Think reads).
+    //! The model thinks (what the skill Reply reads).
     bool m_thinking = false;
     //! Why the last request to the model failed; empty: it did not.
     std::string m_model_error;

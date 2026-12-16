@@ -262,19 +262,14 @@ Mission::Mission(compages::world::World& p_world,
     if (m_dialog)
     {
         m_dialog->start(*this);
-        if (!m_dialog->m_spec.goals.empty() &&
-            !m_spec.controller.behavior_tree.empty())
-        {
-            throw std::runtime_error("dialog: goals: needs a planner, not a "
-                                     "behavior tree");
-        }
     }
     // After the scenario logic: the story may name its metrics and queries.
     bool const actors = std::ranges::any_of(
         m_cell.getDesc().entities,
         [](EntityDesc const& p_entity) noexcept
         { return p_entity.type == EntityDesc::Type::Actor; });
-    if (actors || !m_spec.story.events.empty())
+    bool const user = m_dialog && !m_dialog->getSpec().user.empty();
+    if (actors || user || !m_spec.story.events.empty())
     {
         m_story = std::make_unique<Story>(
             m_spec.story,
@@ -432,6 +427,7 @@ void Mission::reset(Seed p_seed)
         m_story->reset(world, p_seed);
     }
     m_heard = 0U;
+    m_user_said = 0U;
 
     loadTree();
     if (m_dialog)
@@ -534,6 +530,7 @@ void Mission::step(Seconds p_dt)
         MissionStoryWorld world(*this, m_view);
         m_story->step(world, p_dt);
     }
+    playUser();
     hear();
     if (m_dialog)
     {
@@ -667,6 +664,11 @@ void Mission::hear()
     for (; m_heard < said.size(); ++m_heard)
     {
         Utterance const& sentence = said[m_heard];
+        if (sentence.speaker == USER_SPEAKER)
+        {
+            hearUser(sentence);
+            continue;
+        }
         if (m_story->isActor(sentence.speaker) &&
             m_story->requireSpeaking(sentence.speaker))
         {
@@ -717,6 +719,70 @@ void Mission::hear()
             }
         }
     }
+}
+
+// -----------------------------------------------------------------------------
+void Mission::hearUser(Utterance const& p_sentence)
+{
+    // The person of dialog.user has no body: the microphones of the robot
+    // that talks hear every word, at any distance.
+    RobotRuntime& runtime = m_cell.requireRuntime(m_dialog->m_robot);
+    SensorSet& sensors = runtime.getSensors();
+    for (std::size_t i = 0; i < sensors.countDevices(); ++i)
+    {
+        auto* ear = dynamic_cast<Microphone*>(&sensors[i]);
+        if (ear != nullptr && sensors.isAvailable(i))
+        {
+            ear->hear(Microphone::Heard{ p_sentence.time,
+                                         std::string(USER_SPEAKER),
+                                         p_sentence.id,
+                                         p_sentence.text,
+                                         p_sentence.to,
+                                         {},
+                                         {} });
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Mission::playUser()
+{
+    if (!m_dialog || m_story == nullptr)
+    {
+        return;
+    }
+    std::vector<std::string> const& lines = m_dialog->getSpec().user;
+    if (m_user_said >= lines.size())
+    {
+        return;
+    }
+    // The first sentence at the start; each next one when the robot asked
+    // a question, or when it has nothing left to do for the last one.
+    if (m_user_said > 0U && !m_dialog->isWaitingForAnswer() &&
+        !m_dialog->isIdle(*this))
+    {
+        return;
+    }
+    m_story->addUtterance(Utterance{ m_cell.time(),
+                                     std::string(USER_SPEAKER),
+                                     "user_" + std::to_string(m_user_said + 1U),
+                                     lines[m_user_said],
+                                     m_dialog->m_robot,
+                                     {},
+                                     {} });
+    ++m_user_said;
+}
+
+// -----------------------------------------------------------------------------
+bool Mission::isDialogDone() const
+{
+    if (!m_dialog || m_dialog->getSpec().user.empty() ||
+        m_user_said < m_dialog->getSpec().user.size())
+    {
+        return false;
+    }
+    // A question nobody will answer ends the run as well.
+    return m_dialog->isIdle(*this) || m_dialog->isWaitingForAnswer();
 }
 
 // -----------------------------------------------------------------------------
@@ -1060,6 +1126,7 @@ void Mission::addSkills()
         {
             SkillSpec home = describe(scope + "Home", arm);
             home.robot = robot->robot().getId();
+            home.description = "Go back to the rest pose.";
             skills.add<HomeSkill>(std::move(home));
         }
         if (!everything.empty())
@@ -1068,6 +1135,9 @@ void Mission::addSkills()
             stop.priority = STOP_PRIORITY;
             stop.urgent = true;
             stop.robot = robot->robot().getId();
+            // A person who says "stop" never waits for the language model.
+            stop.description = "Stop at once.";
+            stop.keywords = { "stop", "halt", "arrête", "stoppe" };
             skills.add<StopSkill>(std::move(stop));
         }
     }

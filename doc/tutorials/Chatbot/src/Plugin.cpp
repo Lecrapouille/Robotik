@@ -19,13 +19,16 @@
 //! fills from what the person says; a missing one makes the robot ask the
 //! question of its @c Param. The function returns what to do: words to say
 //! (@c Launch::say) or a skill to run (@c Launch::skill).
+//!
+//! A skill with a description is offered without a tool: the generic skills
+//! Home ("go back to the rest pose") and Stop come with one.
 // ****************************************************************************
 class ChatLogic final: public robotik::ScenarioLogic
 {
 public:
 
     // -------------------------------------------------------------------------
-    //! Binds the tools, then opens the model of the x.llm.yaml file.
+    //! Binds the tool greet. The tool home is the generic skill Home.
     // -------------------------------------------------------------------------
     void setup(robotik::Mission& p_mission, robotik::SceneView* /*p_view*/) override
     {
@@ -41,12 +44,6 @@ public:
             robotik::Param{ .name = "name",
                             .description = "First name of the person",
                             .question = "What is your name?" });
-
-        // No argument: the generic Home skill moves the arm to its rest pose.
-        tools.bind("home",
-                   "Go back to the rest position.",
-                   [] { return robotik::Launch::skill("Home"); });
-
     }
 };
 

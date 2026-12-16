@@ -1,0 +1,22 @@
+# A fast model on this computer, served by Ollama: Qwen 3 4B without the
+# thinking step, so it answers in a few seconds. Install it once:
+#   ollama pull qwen3:4b-instruct
+# Keep it in memory between runs: OLLAMA_KEEP_ALIVE=-1 (setting of the
+# Ollama service). Choose it with robotik-run --llm local, or the Model list
+# of the Conversation panel. Another model (a model you made with Ollama,
+# or qwen3:4b, which thinks before it answers: better at choosing a tool,
+# but 10 to 40 s a reply; then give it max_tokens: 8192, timeout: 240):
+# copy this file to ~/.config/robotik/llms/local.llm.yaml and change model:.
+llm:
+  provider: openai              # the OpenAI chat format, spoken by Ollama
+  url: http://localhost:11434/v1
+  model: qwen3:4b-instruct
+  api_key_env: ""               # no key for a local model
+  max_tokens: 512               # no thinking: a reply is a few sentences
+  timeout: 30
+  # Ollama loads the weights at the first request: the run waits for the
+  # model before it starts, as a robot loads its model when it boots.
+  warm_up: true
+  # Writes each exchange as a script the scripted model plays again (a path
+  # relative to this file, or absolute):
+  # record: /tmp/session.dialog_script.yaml

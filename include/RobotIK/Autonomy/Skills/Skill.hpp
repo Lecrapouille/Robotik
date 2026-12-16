@@ -136,6 +136,15 @@ struct SkillSpec
     //! (the scheduler throws when there are several), or no robot for a
     //! skill of the cell (@ref CellSkill), which must leave it empty.
     std::string robot{};
+    //! What the skill does, for a person: "Go back to the rest pose." A
+    //! skill with a description is offered to the language model of a
+    //! dialog (the tool @c home for @c Home); empty: a person cannot ask for
+    //! it (an inner step such as @c Transit(red_cube)).
+    std::string description{};
+    //! Words that run the skill at once, without the language model
+    //! ("stop", "arrête"); needs a @ref description. A word matches a
+    //! sentence that holds it as a whole word, whatever the case.
+    std::vector<std::string> keywords{};
 };
 
 // ****************************************************************************

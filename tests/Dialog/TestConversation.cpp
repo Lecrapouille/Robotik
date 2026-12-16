@@ -344,13 +344,14 @@ TEST(DomainTools, GoalsComeFromThePredicates)
     EXPECT_THAT(objects.at("object"), ElementsAre("red_cube", "blue_cube", "box"));
     EXPECT_FALSE(objects.contains(""));
 
-    auto const comments = robotik::predicateComments(text);
-    EXPECT_EQ(comments.at("in"), "resting inside the bin");
-    EXPECT_EQ(comments.at("holding"), "held by the vacuum cup");
+    // The PDDL reader keeps the comment of each predicate, even after the
+    // parenthesis that closes :predicates.
+    EXPECT_EQ(domain.predicates.at("in").comment, "resting inside the bin");
+    EXPECT_EQ(domain.predicates.at("holding").comment, "held by the vacuum cup");
 
     robotik::DialogTools tools;
     std::vector<std::string> const offered{ "in", "holding" };
-    ASSERT_TRUE(robotik::bindGoals(tools, domain, comments, offered));
+    ASSERT_TRUE(robotik::bindGoals(tools, domain, offered));
     robotik::ToolSpec const* in = tools.findSpec("achieve_in");
     ASSERT_NE(in, nullptr);
     EXPECT_EQ(in->description, "Make (in ...) true: resting inside the bin.");
@@ -372,7 +373,7 @@ TEST(DomainTools, GoalsComeFromThePredicates)
 
     std::vector<std::string> const unknown{ "flying" };
     robotik::Result<void> const refused =
-        robotik::bindGoals(tools, domain, comments, unknown);
+        robotik::bindGoals(tools, domain, unknown);
     ASSERT_FALSE(refused);
     EXPECT_THAT(refused.error(), HasSubstr("no predicate 'flying'"));
 }

@@ -199,40 +199,77 @@ readDialogScript(std::filesystem::path const& p_file)
 }
 
 // -----------------------------------------------------------------------------
-//! Reads a list of names (@c tools:, @c goals:).
-static Result<std::vector<std::string>> names(ConfigNode const& p_node,
-                                              std::string_view p_key)
-{
-    ConfigNode const& list = p_node.at(p_key);
-    if (!list.isNull() && !list.isSequence())
-    {
-        return failure("dialog." + std::string(p_key) +
-                       " must be a list of names");
-    }
-    return p_node.strings(p_key);
-}
+//! The keys of an older dialog: section, and what replaces each one.
+static constexpr std::pair<std::string_view, std::string_view> OLD_KEYS[] = {
+    { "tools", "every tool bound in C++ is offered: remove tools:" },
+    { "goals",
+      "the scenario logic offers its goals (PlanningDomain::offer): remove "
+      "goals:, and give fixed values in defaults:" },
+    { "role", "role: and language: are now one text, system:" },
+    { "language", "role: and language: are now one text, system:" },
+};
 
 // -----------------------------------------------------------------------------
 Result<DialogSpec> readDialog(std::filesystem::path const& p_root,
                               ConfigNode const& p_node)
 {
+    for (auto const& [key, why] : OLD_KEYS)
+    {
+        if (p_node.has(key))
+        {
+            return failure("dialog." + std::string(key) + ": " +
+                           std::string(why));
+        }
+    }
     ROBOTIK_TRY(p_node.checkKeys({ "robot",
                                    "model",
-                                   "tools",
-                                   "goals",
+                                   "system",
+                                   "user",
+                                   "defaults",
                                    "script",
-                                   "role",
-                                   "language",
                                    "narrate",
                                    "on_busy",
                                    "acknowledge" },
                                  "dialog"));
     DialogSpec spec;
     spec.robot = p_node.text("robot");
-    ROBOTIK_TRY_ASSIGN(spec.tools, names(p_node, "tools"));
-    ROBOTIK_TRY_ASSIGN(spec.goals, names(p_node, "goals"));
-    spec.role = p_node.text("role");
-    spec.language = p_node.text("language");
+    spec.system = p_node.text("system");
+    if (ConfigNode const& user = p_node.at("user");
+        !user.isNull() && !user.isSequence())
+    {
+        return failure("dialog.user must be a list of sentences");
+    }
+    spec.user = p_node.strings("user");
+    for (std::string const& sentence : spec.user)
+    {
+        if (sentence.empty())
+        {
+            return failure("dialog.user: a sentence is empty");
+        }
+    }
+    ConfigNode const& defaults = p_node.at("defaults");
+    if (!defaults.isNull() && !defaults.isMap())
+    {
+        return failure("dialog.defaults must map a tool to its values: "
+                       "{ in: { bin: box } }");
+    }
+    for (auto const& [tool, values] : defaults.entries())
+    {
+        if (!values.isMap())
+        {
+            return failure("dialog.defaults." + tool +
+                           " must map an argument to a value: { bin: box }");
+        }
+        for (auto const& [name, value] : values.entries())
+        {
+            if (!value.isScalar())
+            {
+                return failure("dialog.defaults." + tool + "." + name +
+                               " must be a value");
+            }
+            spec.defaults[tool][name] = value.scalar();
+        }
+    }
     ROBOTIK_TRY_ASSIGN(spec.narrate, p_node.flag("narrate", spec.narrate));
     if (std::string const busy = p_node.text("on_busy", "refuse");
         busy == "replace")

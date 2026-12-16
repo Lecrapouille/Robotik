@@ -1,8 +1,9 @@
 # A visitor talks to the robot. A language model reads each sentence and
-# calls a tool of src/Plugin.cpp (greet, home), or answers with words.
-# Here the model is a script (chat.dialog_script.yaml): the same replies at
-# each run, without network. --llm qwen (robotik-run, robotik-sim) or the
-# Model list of the Conversation panel uses a real one (data/llms/).
+# calls a tool (greet, in src/Plugin.cpp; home and stop, the generic skills
+# Home and Stop), or answers with words. Here the model is a script
+# (chat.dialog_script.yaml): the same replies at each run, without network.
+# --llm local (robotik-run, robotik-sim) or the Model list of the
+# Conversation panel uses a real one (data/llms/).
 scenario:
   id: chat
   description: Say hello to the robot, tell it your name, ask what it can do, send it home.
@@ -10,37 +11,18 @@ scenario:
   seed: 1
 
   dialog:
+    system: You are a friendly robot arm in a workshop. Answer in one short sentence.
+    # What the visitor says. Each sentence waits for the robot: until it
+    # asks a question, or until it has nothing left to do. The run ends
+    # after the last one.
+    user:
+      - "Hello robot!"
+      - "My name is Ada."
+      - "What can you do?"
+      - "Please go back to your rest position."
     script: scenarios/chat.dialog_script.yaml
-    tools: [greet, home]
-    role: You are a friendly robot arm in a workshop. Answer in one short sentence.
 
   hearing: { fidelity: text }       # the words only: the model finds the meaning
-
-  timeout: 60
-  stop_when: (skill_succeeded Home)
-
-  story:
-    events:
-      - id: hello
-        actor: visitor
-        start: (> time 0.5)
-        actions: [ { say: { id: hello, text: "Hello robot!", to: robot } } ]
-      # After the answer of the robot, whatever it is: it may greet, or ask
-      # the name for greet. The time goes on while the model thinks (skill Think).
-      - id: name
-        actor: visitor
-        start: (or (said robot ask_name) (said robot say))
-        actions: [ { say: { id: name, text: "My name is Ada.", to: robot } } ]
-      - id: question
-        actor: visitor
-        after: name
-        delay: 2.0
-        actions: [ { say: { id: question, text: "What can you do?", to: robot } } ]
-      - id: rest
-        actor: visitor
-        after: question
-        delay: 3.0
-        actions: [ { say: { id: rest, text: "Please go back to your rest position.", to: robot } } ]
 
   assertions:
     - (said robot say)              # the robot answered
