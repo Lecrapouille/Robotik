@@ -68,7 +68,7 @@ bool itemLink(App& p_app, SelectionKind p_kind, std::string const& p_name)
     if (clicked)
     {
         selectItem(p_app, p_kind, p_name);
-        // Only workspace Mission opens the Inspector at first: elsewhere
+        // Only workspace SimulatedMission opens the Inspector at first: elsewhere
         // the first click opens it, later ones leave the focus alone.
         if (!p_app.ui.panels[static_cast<std::size_t>(PanelKind::Inspector)])
         {
@@ -80,7 +80,7 @@ bool itemLink(App& p_app, SelectionKind p_kind, std::string const& p_name)
 
 // -----------------------------------------------------------------------------
 //! Robot a skill drives: its description, else the first robot.
-static std::string robotOf(robotik::Mission const& p_mission,
+static std::string robotOf(robotik::SimulatedMission const& p_mission,
                            robotik::SkillId p_id)
 {
     std::string const& robot = p_mission.skills().description(p_id).robot;
@@ -240,7 +240,7 @@ holders(robotik::SkillScheduler const& p_skills,
 static void skillView(App& p_app, robotik::SkillId p_id)
 {
     robotik::Simulation const& simulation = *p_app.simulation;
-    robotik::Mission const& mission = simulation.mission();
+    robotik::SimulatedMission const& mission = simulation.mission();
     robotik::SkillScheduler const& skills = mission.skills();
     robotik::ResourceManager const& resources = mission.cell().getResources();
     robotik::SkillSpec const& description = skills.description(p_id);
@@ -461,7 +461,7 @@ static void skillLinks(App& p_app, std::vector<robotik::SkillId> const& p_ids)
 //! needs it, its faults.
 static void resourceView(App& p_app, robotik::ResourceId p_id)
 {
-    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SimulatedMission const& mission = p_app.simulation->mission();
     robotik::SkillScheduler const& skills = mission.skills();
     robotik::ResourceManager const& resources = mission.cell().getResources();
 
@@ -559,7 +559,7 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
 //! Everything about one robot: who drives it, its joints, its skills.
 static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
 {
-    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SimulatedMission const& mission = p_app.simulation->mission();
     robotik::SkillScheduler const& skills = mission.skills();
 
     bool const manual = p_app.teach.manual;
@@ -711,7 +711,7 @@ static bool inWorld(App& p_app, std::string const& p_name)
 //! What the robot believes of an object, against the truth.
 static void objectView(App& p_app, std::string const& p_name)
 {
-    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SimulatedMission const& mission = p_app.simulation->mission();
     robotik::WorldObject const* belief = mission.getBeliefs().find(p_name);
     bool const real = inWorld(p_app, p_name);
 
@@ -814,7 +814,7 @@ static void objectView(App& p_app, std::string const& p_name)
 //! The run in a few lines: what runs, what waits, what is in fault.
 static void overview(App& p_app)
 {
-    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SimulatedMission const& mission = p_app.simulation->mission();
     robotik::SkillScheduler const& skills = mission.skills();
     robotik::ResourceManager const& resources = mission.cell().getResources();
     header(p_app,
@@ -941,7 +941,7 @@ void inspectorPanel(App& p_app, char const* p_key)
     bool const pinned = ui.pinned.kind != SelectionKind::None;
     Selection const shown = pinned ? ui.pinned : ui.selection;
 
-    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SimulatedMission const& mission = p_app.simulation->mission();
     ImGui::PushID(static_cast<int>(shown.kind));
     ImGui::PushID(shown.name.c_str());
     switch (shown.kind)

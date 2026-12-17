@@ -9,10 +9,10 @@
 
 #include "RobotIK/Package/StandaloneSimulation.hpp"
 
-#include "RobotIK/Sim/Config.hpp"
-#include "RobotIK/Mission/Story/Story.hpp"
-#include "RobotIK/Mission/Story/StoryWorld.hpp"
 #include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Package/Story/Story.hpp"
+#include "RobotIK/Package/Story/StoryWorld.hpp"
+#include "RobotIK/Sim/Config.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -744,7 +744,7 @@ class RingLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::Mission& p_mission,
+    void setup(robotik::SimulatedMission& p_mission,
                robotik::SceneView* /*p_view*/) override
     {
         p_mission.addStoryAction(
@@ -1115,7 +1115,7 @@ TEST(Story, AFollowerWalksBesideItsTarget)
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 7.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
-    robotik::Mission const& mission = simulation.mission();
+    robotik::SimulatedMission const& mission = simulation.mission();
     double const child = mission.cell().requirePose("child").position.y;
     double const visitor = mission.cell().requirePose("visitor").position.y;
     EXPECT_NEAR(child - visitor, 0.6, 0.15) << "at her right, not behind her";

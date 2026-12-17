@@ -9,10 +9,10 @@
 
 The allowed dependencies are listed in LAYERS below. The layers follow the
 three libraries: Common < Hal < Robot is librobotik-rt (what runs on the
-robot); Autonomy, on Robot, is librobotik-core; Backends, Sim (scenes,
-files), Cell, Mission and Package are librobotik-simulation. Cell and
-Autonomy use Robot independently; Mission combines Cell and Autonomy;
-Package adds files and plugins.
+robot); Autonomy and Mission form librobotik-core. Backends, Sim (scenes,
+files), Cell and Package form librobotik-simulation. Cell and Autonomy
+use Robot independently. Package combines Cell and Mission and adds
+files and plugins.
 
 Common contains shared helpers. Hal defines the interfaces for motor drivers
 and physics engines. Backends implements those interfaces. Robot runs one
@@ -45,14 +45,14 @@ LAYERS = {
     "Common": ["Common"],
     "Hal": ["Common", "Hal"],
     "Robot": ["Common", "Hal", "Robot"],
-    # librobotik-core: what decides.
+    # librobotik-core: what decides, on real robots as in a simulation.
     "Autonomy": ["Common", "Hal", "Robot", "Autonomy"],
-    # librobotik-simulation: engines, scenes, files, cells, missions.
+    "Mission": ["Common", "Hal", "Robot", "Autonomy", "Mission"],
+    # librobotik-simulation: engines, scenes, cells, simulated missions,
+    # files.
     "Backends": ["Common", "Hal", "Backends"],
     "Sim": ["Common", "Hal", "Backends", "Robot", "Sim"],
     "Cell": ["Common", "Hal", "Backends", "Robot", "Sim", "Cell"],
-    "Mission": ["Common", "Hal", "Backends", "Robot", "Sim", "Cell",
-                "Autonomy", "Mission"],
     "Package": ["Common", "Hal", "Backends", "Robot", "Sim", "Cell",
                 "Autonomy", "Mission", "Package"],
 }

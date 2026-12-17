@@ -2,18 +2,18 @@
 
 [⏫ API reference](README.md)
 
-Header: `RobotIK/Mission/ScenarioLogic.hpp`. What your plugin adds to a generic simulation. All methods are optional.
+Header: `RobotIK/Package/ScenarioLogic.hpp`. What your plugin adds to a generic simulation. All methods are optional.
 
 `ScenarioLogic` is a base class: derive your class from it and override only the methods you need. The order is in `Mission::step` (`src/RobotIK/Mission/Mission.cpp`) and `Simulation::step` (`src/RobotIK/Package/Simulation.cpp`). [The order inside one step](../../architecture/03-one-step.md#-the-order-inside-one-step) shows the rest of the step.
 
 | Method | Called | Typical use |
 |--------|--------|-------------|
-| `setup(Mission&, SceneView* view)` | Once, after the world is built and before its physics, before the first reset. `view` is null in headless | Add skills, detectors, decorations, story keywords (`addStoryAction`, [story file](../story-file.md#-actions-of-a-plugin)); tune `cell().physicsOptions()`; maybe your own backend |
-| `reset(Mission&, Seed)` | Each episode start, after the robot and objects are reset | Clear state; derive random streams from the seed |
+| `setup(SimulatedMission&, SceneView* view)` | Once, after the world is built and before its physics, before the first reset. `view` is null in headless | Add skills, detectors, decorations, story keywords (`addStoryAction`, [story file](../story-file.md#-actions-of-a-plugin)); tune `cell().physicsOptions()`; maybe your own backend |
+| `reset(SimulatedMission&, Seed)` | Each episode start, after the robot and objects are reset | Clear state; derive random streams from the seed |
 | `act(RobotContext&, Seconds dt)` | After each robot step | Command the robot from what it measures and believes; no ground truth |
 | `simulate(RoboticCell&, Seconds dt)` | After `act`, in simulation only | What the world does by itself: a conveyor, ink on a canvas; it gets the cell only, no skill nor belief |
-| `observe(Mission const&, Seconds dt)` | After `simulate` | Read the truth on `cell()` and count for the metrics; a const mission commands nothing |
-| `measure(Mission const&, Metrics&) const` | When assertions or reports need values | `metrics.set("name", value)` |
+| `observe(SimulatedMission const&, Seconds dt)` | After `simulate` | Read the truth on `cell()` and count for the metrics; a const mission commands nothing |
+| `measure(SimulatedMission const&, Metrics&) const` | When assertions or reports need values | `metrics.set("name", value)` |
 | `Status status(RobotContext const&) const` | After each step, **only without behavior tree** | `SUCCESS` / `FAILURE` end the run; `RUNNING` / `IDLE` continue |
 
 ## 🔁 The loop of one run
@@ -22,13 +22,13 @@ The mission calls `setup` once, then `reset` at each episode, then the step meth
 
 ```mermaid
 flowchart TD
-    setup["setup(Mission&, view)<br/>once, in the Mission constructor"] --> reset["reset(Mission&, seed)<br/>each episode"]
+    setup["setup(SimulatedMission&, view)<br/>once, in the Mission constructor"] --> reset["reset(SimulatedMission&, seed)<br/>each episode"]
     reset --> physics["Mission::step: controller tick,<br/>RoboticCell::step (physics), story, dialog"]
     physics --> act["act(RobotContext&, dt)<br/>once per robot"]
     act --> simulate["simulate(RoboticCell&, dt)"]
-    simulate --> observe["observe(Mission const&, dt)"]
+    simulate --> observe["observe(SimulatedMission const&, dt)"]
     observe --> status{"status(RobotContext const&)<br/>only without tree, planner,<br/>GRAFCET nor dialog"}
-    status --> measure["measure(Mission const&, Metrics&)<br/>assertions read the metrics"]
+    status --> measure["measure(SimulatedMission const&, Metrics&)<br/>assertions read the metrics"]
     measure --> ended{"run ended?"}
     ended -- no --> physics
     ended -- "yes, next episode" --> reset
@@ -80,17 +80,17 @@ class CountSteps final: public robotik::ScenarioLogic
 {
 public:
 
-    void reset(robotik::Mission&, robotik::Seed) override
+    void reset(robotik::SimulatedMission&, robotik::Seed) override
     {
         m_steps = 0;
     }
 
-    void observe(robotik::Mission const&, robotik::Seconds) override
+    void observe(robotik::SimulatedMission const&, robotik::Seconds) override
     {
         ++m_steps;
     }
 
-    void measure(robotik::Mission const&,
+    void measure(robotik::SimulatedMission const&,
                  robotik::Metrics& p_metrics) const override
     {
         p_metrics.set("steps", double(m_steps));

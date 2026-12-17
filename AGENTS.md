@@ -30,23 +30,27 @@ compiles every file alone where only the layers it depends on exist, so an
 include upwards is "file not found"). Cell and Autonomy sit side by side on
 Robot and do not see each other: Autonomy (skills, beliefs, plans) is
 compiled without `Cell/`, `Backends/`, `Sim/` and `Robot/RobotRuntime.hpp`, so it
-cannot call the truth nor reach the simulator. Robot and Backends do not
-see each other either. Three shared libraries follow the layers
-(`src/RobotIK/robotik.mk`, linked with `--no-undefined`): librobotik-rt
-(Common, Hal, Robot: what runs on the robot; needs Pinocchio, no MuJoCo, no
-Compages World, no YAML), librobotik-core (Autonomy) and
-librobotik-simulation (Backends, Sim, Cell, Mission, Package), which the
-hosts, the plugins and the tests link. `make rt-witness` links a small
-program with librobotik-rt alone. Words: doc/reference/glossary.md.
+cannot call the truth nor reach the simulator. Mission (the job of a
+`RobotTeam`) sees Robot and Autonomy, never Cell, Sim nor Backends: it runs
+the same on real robots; `SimulatedMission` (Package) derives from it and
+adds the cell, the story, the faults and the scenario logic. Robot and
+Backends do not see each other either. Three shared libraries follow the
+layers (`src/RobotIK/robotik.mk`, linked with `--no-undefined`):
+librobotik-rt (Common, Hal, Robot: what runs on the robot; needs Pinocchio,
+no MuJoCo, no Compages World, no YAML), librobotik-core (Autonomy, Mission)
+and librobotik-simulation (Backends, Sim, Cell, Package), which the hosts,
+the plugins and the tests link. `make rt-witness` links a small program
+with librobotik-rt alone, and a mission with librobotik-core and
+librobotik-rt. Words: doc/reference/glossary.md.
 
 ```text
                 Package
-                   |
-               Mission
                 /    \
-            Cell    Autonomy          core = Autonomy
+            Cell    Mission           core = Mission, Autonomy
               |        |
-             Sim       |              simulation = Package, Mission, Cell, Sim, Backends
+              |     Autonomy
+              |        |
+             Sim       |              simulation = Package, Cell, Sim, Backends
             /   \      |
      Backends    Robot                rt = Robot, Hal, Common
             \    /
@@ -87,13 +91,17 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             src/: PlanningEngine, PlanGraph, Backchaining, Kairos/), Agents/
             (Agent, AgentAction, AgentObservation), Dialog/ (DialogTools,
             Conversation, LanguageModel: a person talks, a model fills a form)
-  Mission/  a job in C++: MissionSpec (data: controller, faults, perception,
-            story, parameters), Mission (step loop, controllers, scheduler,
-            beliefs, perception fidelity; owns its RoboticCell: `cell()`),
-            StandaloneMission (StandaloneMission::open),
+  Mission/  the job of a team, on real robots or simulated: MissionSpec (data:
+            controller, perception, dialog), Mission (on a RobotTeam&: step
+            loop, start(), controllers, scheduler, beliefs, cameras; hooks a
+            simulation overrides), MissionDialog (microphone, model, speaker)
+  Package/  the simulation of a job, files and plugins: SimulatedMission
+            (: Mission; owns its RoboticCell `cell()`, perception fidelity,
+            story, faults; SimulatedMissionSpec = MissionSpec + faults, story,
+            parameters), StandaloneMission (StandaloneMission::open),
             ScenarioLogic, Faults, Learning/ (RL environments),
-            Story/ (actors moved by the story: events, actions, queries)
-  Package/  files and plugins: Simulation (scenario = cell + verdict),
+            Story/ (actors moved by the story: events, actions, queries),
+            Simulation (scenario = simulated mission + verdict),
             StandaloneSimulation (StandaloneSimulation::open, headless),
             RunReport, Factory (cells joined by buffers, one clock),
             Scenario/ (World, Scenario, Experiment, FactoryFile, Assertions,
@@ -133,7 +141,7 @@ make                         # core, hosts, the plugins of PLUGINS
 make <target>                # one plugin; stages build/linux-gcc-debug/lib/robotik/plugins/<Name>/
 make check                   # builds and runs build/linux-gcc-debug/bin/RobotIK-tests
 make check-layers            # compiler: no include upwards; Autonomy sees neither Cell, Backends, Sim nor RobotRuntime.hpp
-make rt-witness              # a motor program linked with librobotik-rt alone; 0 allocation per step without sensors
+make rt-witness              # a motor program linked with librobotik-rt alone (0 allocation per step, sensors too); a mission with core + rt
 make check-links             # every relative link of the Markdown files resolves
 make check-asan              # tests with ASan (+UBSan if it links: SANITIZER=auto), then in a random order
 make check-valgrind          # = make memcheck: tests under valgrind (values read before written)
@@ -184,7 +192,7 @@ sources. At run time the hosts find the built packages with
   `Robot::getBase()` is the estimated base (`localization: truth` copies the
   true one, a mock); sensors and truth queries use `getTrueBase()`. A scenario may choose to feed beliefs from the
   truth (`perception.fidelity: truth | noisy_truth`, per object): it is a
-  mock of the detectors, done by the `Mission` and written in the run report,
+  mock of the detectors, done by the `SimulatedMission` and written in the run report,
   never by a skill.
 - File names carry their role: `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
   `x.rl.yaml`, `x.bt.yaml`, `x.domain.pddl`, `x.trajectory.yaml`,
@@ -213,9 +221,10 @@ sources. At run time the hosts find the built packages with
 - A step of the scenario logic has three sides, kept apart by the types: `act(RobotContext&)`
   commands from the robot and its beliefs (no truth), `simulate(RoboticCell&)` is
   what the world does by itself (sim only, no skill nor belief there),
-  `observe(Mission const&)` reads the truth for metrics on `cell()` (a const
+  `observe(SimulatedMission const&)` reads the truth for metrics on `cell()` (a const
   mission commands nothing: `skills()`, `cell().robot()`, `cell().runtime()`
-  are read only). `setup(Mission&)` and `reset(Mission&)` build. `cell().robot()`
+  are read only). `setup(SimulatedMission&)` and `reset(SimulatedMission&)` build;
+  the scenario parameters are `getParameters()`. `cell().robot()`
   is what a skill sees, `cell().runtime()` what runs it (true base, backend,
   entities).
 - `ScenarioLogic::status` ends a run only when the scenario has no behavior tree

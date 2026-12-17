@@ -7,10 +7,11 @@
 
 #include "ReachLogic.hpp"
 
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 
 // -----------------------------------------------------------------------------
-void ReachLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
+void ReachLogic::reset(robotik::SimulatedMission& p_mission,
+                       robotik::Seed /*p_seed*/)
 {
     robotik::Robot& robot = p_mission.cell().robot();
 
@@ -37,7 +38,7 @@ void ReachLogic::act(robotik::RobotContext& p_context,
 }
 
 // -----------------------------------------------------------------------------
-void ReachLogic::measure(robotik::Mission const& /*p_mission*/,
+void ReachLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
                          robotik::Metrics& p_metrics) const
 {
     p_metrics.set("reach.error", m_error.value());

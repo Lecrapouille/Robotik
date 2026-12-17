@@ -108,20 +108,20 @@ void MissionDialog::useModel(std::unique_ptr<LanguageModel> p_model)
 void MissionDialog::start(Mission& p_mission)
 {
     MissionSpec const& spec = p_mission.getSpec();
-    RoboticCell& cell = p_mission.cell();
+    RobotTeam& team = p_mission.team();
 
     // --- The robot that listens and speaks. ---------------------------------
     m_robot = m_spec.robot;
     if (m_robot.empty())
     {
-        if (cell.robots().size() != 1U)
+        if (team.robots().size() != 1U)
         {
             throw std::runtime_error("dialog: the world has several robots; "
                                      "name the one that talks (robot:)");
         }
-        m_robot = cell.robots().front()->getId();
+        m_robot = team.robots().front()->getId();
     }
-    Robot& robot = cell.requireRobot(m_robot);
+    Robot& robot = team.requireRobot(m_robot);
     if (robot.getSensors().findFirst<Microphone>() == nullptr ||
         robot.getActuators().findFirst<Speaker>() == nullptr)
     {
@@ -130,7 +130,7 @@ void MissionDialog::start(Mission& p_mission)
     }
 
     // --- What the robot knows of the world: ids, kinds, words. --------------
-    for (EntityDesc const& entity : cell.getDesc().entities)
+    for (PlanningEntity const& entity : p_mission.getEntities())
     {
         m_entities.emplace_back(entity.id, entity.kind);
         if (!entity.words.empty())
@@ -448,11 +448,11 @@ void MissionDialog::say(Mission& p_mission,
     {
         return;
     }
-    auto* voice = p_mission.cell()
+    auto* voice = p_mission.team()
                       .requireRobot(m_robot)
                       .getActuators()
                       .findFirst<Speaker>();
-    voice->say(Speaker::Sentence{ p_mission.cell().time(),
+    voice->say(Speaker::Sentence{ p_mission.team().time(),
                                   std::move(p_id),
                                   std::move(p_text),
                                   m_speaker,
@@ -464,7 +464,7 @@ void MissionDialog::say(Mission& p_mission,
 void MissionDialog::step(Mission& p_mission)
 {
     // --- New sentences of the microphone. ------------------------------------
-    auto const* ear = std::as_const(p_mission.cell())
+    auto const* ear = std::as_const(p_mission.team())
                           .requireRobot(m_robot)
                           .getSensors()
                           .findFirst<Microphone>();

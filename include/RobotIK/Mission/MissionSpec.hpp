@@ -8,19 +8,15 @@
 // ****************************************************************************
 //! @file MissionSpec.hpp
 //! Describes the job for the robots: how they decide, their saved paths,
-//! possible failures, information sources, story and other settings.
+//! where their beliefs come from, the dialog and other settings.
 //!
-//! Plain data next to a @ref robotik::CellDesc (what exists): a program
-//! fills it in a few lines, or the Package layer reads it from a scenario
-//! file.
+//! Plain data: a program fills it in a few lines, or the Package layer reads
+//! it from a scenario file (with what only a simulation has: faults, story,
+//! parameters, in @c SimulatedMissionSpec).
 //!
 //! @par Contract
 //! - Promises: plain data and free functions; nothing here reads a file.
-//! - Expects: a robot named by a skill or a fault exists in the cell.
-//! - Errors: @c validate returns a @c Result. The YAML readers and
-//!   @c StandaloneMission::open call it, so a wrong description is a message,
-//!   not an abort; building a @ref robotik::RoboticCell from it directly
-//!   throws that message.
+//! - Expects: a robot named by a skill exists in the team.
 // ****************************************************************************
 
 #pragma once
@@ -28,13 +24,9 @@
 #include "RobotIK/Autonomy/Dialog/LanguageModel.hpp"
 #include "RobotIK/Autonomy/Grafcet/GrafcetSpec.hpp"
 #include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
-#include "RobotIK/Cell/CellDesc.hpp"
 #include "RobotIK/Common/Condition.hpp"
-#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Mission/Faults.hpp"
-#include "RobotIK/Mission/Story/StorySpec.hpp"
 #include "RobotIK/Robot/Fidelity.hpp"
 #include "RobotIK/Robot/Trajectory.hpp"
 
@@ -252,10 +244,6 @@ struct MissionSpec
     ControllerSpec controller;
     //! Paths the scenario logic can follow, by name.
     std::map<std::string, Trajectory, std::less<>> trajectories;
-    //! Faults at fixed times.
-    std::vector<Fault> faults;
-    //! Faults drawn at random.
-    std::vector<RandomFault> random_faults;
     //! Where the beliefs about each object come from.
     PerceptionSpec perception;
     //! Where the base pose the skills read comes from (every robot).
@@ -266,41 +254,10 @@ struct MissionSpec
     //! The hour at the start of each run of the simulated clock, as the
     //! time since midnight (@c clock: @c { time_of_day: "09:40" }).
     Seconds start_of_day{ 0.0 };
-    //! What the actors of the world do (see StorySpec.hpp).
-    StorySpec story;
-    //! Values the scenario logic reads (gains, model choices...).
-    ConfigNode parameters;
     //! The inputs of the scenario, with their value for this run.
     InputValues inputs;
     //! A person talks to the robot (see DialogSpec); none when unset.
     std::optional<DialogSpec> dialog;
 };
-
-// ----------------------------------------------------------------------------
-//! Checks the rules a world must follow before robots are built from it.
-//!
-//! A world file and a description written in C++ follow the same rules, so
-//! both paths call this function: one robot at least; entity ids not empty,
-//! without '.', not repeated; a model for a robot or a tool; a box for a
-//! primitive body; a prop is a shape without physics; sensors and a home
-//! posture only on robots and tools; an attachment names another entity
-//! (a tool lands its tool_mount on the flange of a robot, one tool per
-//! robot, two levels of nesting at most); a tool touches other entities;
-//! device names are unique on their robot (resource @c <robot>.<device>).
-//!
-//! @code
-//! robotik::CellDesc world;   // no entity
-//! robotik::Result<void> const checked = robotik::validate(world);
-//! // checked.error() == "world: a robot, or a device of the cell (cell:), is required"
-//! @endcode
-//!
-//! This check does not open robot model files. A missing file is reported when
-//! the robot is built. A world id is optional here; the file reader requires
-//! one.
-//! @param p_world The world to check.
-//! @return Fails with the first broken rule, named by world and entity.
-// ----------------------------------------------------------------------------
-[[nodiscard]] Result<void> validate(CellDesc const& p_cell,
-                                    MissionSpec const& p_mission);
 
 } // namespace robotik

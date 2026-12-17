@@ -32,7 +32,7 @@ In the simulator, choose **Tutorials → Hello world → 2. Move a joint** to se
 The scenario logic is in `src/WaveLogic.cpp`. `reset` finds the joint once, by its name in the robot model:
 
 ```cpp
-void WaveLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
+void WaveLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed /*p_seed*/)
 {
     // Find the joint once: act() runs at each step and uses the handle.
     // A typed handle: its angle is in radians, the compiler checks it.
@@ -112,7 +112,7 @@ reach: 1/1 runs passed
 `src/ReachLogic.cpp` computes the target and the angles in `reset`, once:
 
 ```cpp
-void ReachLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
+void ReachLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed /*p_seed*/)
 {
     robotik::Robot& robot = p_mission.cell().robot();
 

@@ -10,11 +10,11 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Sim/Config.hpp"
-#include "RobotIK/Mission/StandaloneMission.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Package/StandaloneMission.hpp"
 #include "RobotIK/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Sim/Config.hpp"
 
 // -----------------------------------------------------------------------------
 //! An arm on the external backend, and a prop.
@@ -55,7 +55,7 @@ TEST(ExternalBackend, TheRobotIsWhereTheOtherSimulatorPutsIt)
 {
     auto opened = robotik::StandaloneMission::open(externalCell());
     ASSERT_TRUE(opened) << opened.error();
-    robotik::Mission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = opened.value().mission();
     robotik::RoboticCell& cell = mission.cell();
     robotik::ExternalWorld& world = *cell.external();
 
@@ -174,7 +174,7 @@ TEST(ExternalBackend, PropsActorsAndRobotsStartWhereTheOtherSimulatorPutsThem)
     description.entities.push_back(visitor);
     auto opened = robotik::StandaloneMission::open(std::move(description));
     ASSERT_TRUE(opened) << opened.error();
-    robotik::Mission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = opened.value().mission();
     robotik::RoboticCell& cell = mission.cell();
     robotik::ExternalWorld& world = *cell.external();
 
@@ -211,7 +211,7 @@ TEST(ExternalBackend, AModelBodyIsWhereTheOtherSimulatorPutsIt)
     description.entities.push_back(easel);
     auto opened = robotik::StandaloneMission::open(std::move(description));
     ASSERT_TRUE(opened) << opened.error();
-    robotik::Mission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = opened.value().mission();
     robotik::RoboticCell& cell = mission.cell();
     robotik::ExternalWorld& world = *cell.external();
 

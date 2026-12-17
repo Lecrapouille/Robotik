@@ -11,7 +11,7 @@
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Cell/RoboticCell.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Sim/Components/Objects.hpp"
 
@@ -88,10 +88,10 @@ static void moveDoors(robotik::RoboticCell& p_cell,
 }
 
 // -----------------------------------------------------------------------------
-void TendingLogic::setup(robotik::Mission& p_mission,
+void TendingLogic::setup(robotik::SimulatedMission& p_mission,
                          robotik::SceneView* /*p_view*/)
 {
-    robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
+    robotik::ConfigNode const& parameters = p_mission.getParameters();
     robotik::Seconds const u1 = robotik::require(parameters.quantity("u1", 10.0_s));
     robotik::Seconds const u2 = robotik::require(parameters.quantity("u2", 6.0_s));
     robotik::Seconds const move = robotik::require(parameters.quantity("move", 1.0_s));
@@ -228,7 +228,8 @@ void TendingLogic::runBelt(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void TendingLogic::reset(robotik::Mission& /*p_mission*/, robotik::Seed /*p_seed*/)
+void TendingLogic::reset(robotik::SimulatedMission& /*p_mission*/,
+                         robotik::Seed /*p_seed*/)
 {
     m_outputs.clear();
     m_read = 0U;
@@ -241,7 +242,8 @@ void TendingLogic::reset(robotik::Mission& /*p_mission*/, robotik::Seed /*p_seed
 }
 
 // -----------------------------------------------------------------------------
-void TendingLogic::observe(robotik::Mission const& p_mission, robotik::Seconds)
+void TendingLogic::observe(robotik::SimulatedMission const& p_mission,
+                           robotik::Seconds)
 {
     robotik::SkillScheduler const& skills = p_mission.skills();
     robotik::SkillId const unload = skills.find("Unload");
@@ -258,7 +260,7 @@ void TendingLogic::observe(robotik::Mission const& p_mission, robotik::Seconds)
 }
 
 // -----------------------------------------------------------------------------
-void TendingLogic::measure(robotik::Mission const& /*p_mission*/,
+void TendingLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
                            robotik::Metrics& p_metrics) const
 {
     p_metrics.set("tending.parts", static_cast<double>(m_outputs.size()));
@@ -272,9 +274,10 @@ void TendingLogic::measure(robotik::Mission const& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void JobsLogic::setup(robotik::Mission& p_mission, robotik::SceneView* /*p_view*/)
+void JobsLogic::setup(robotik::SimulatedMission& p_mission,
+                      robotik::SceneView* /*p_view*/)
 {
-    robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
+    robotik::ConfigNode const& parameters = p_mission.getParameters();
     robotik::ResourceManager& resources = p_mission.cell().getResources();
     robotik::SkillScheduler& skills = p_mission.skills();
     m_machines = doorsOf(p_mission.cell());
@@ -304,7 +307,7 @@ void JobsLogic::simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void JobsLogic::measure(robotik::Mission const& p_mission,
+void JobsLogic::measure(robotik::SimulatedMission const& p_mission,
                         robotik::Metrics& p_metrics) const
 {
     // The trace dates a run by its last update: the machine is free one

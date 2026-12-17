@@ -7,13 +7,14 @@
 
 #include "WaveLogic.hpp"
 
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 
 #include <algorithm>
 #include <cmath>
 
 // -----------------------------------------------------------------------------
-void WaveLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
+void WaveLogic::reset(robotik::SimulatedMission& p_mission,
+                      robotik::Seed /*p_seed*/)
 {
     // Find the joint once: act() runs at each step and uses the handle.
     // A typed handle: its angle is in radians, the compiler checks it.
@@ -41,7 +42,7 @@ void WaveLogic::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/)
 }
 
 // -----------------------------------------------------------------------------
-void WaveLogic::measure(robotik::Mission const& /*p_mission*/,
+void WaveLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
                         robotik::Metrics& p_metrics) const
 {
     p_metrics.set("wave.swing", m_swing);

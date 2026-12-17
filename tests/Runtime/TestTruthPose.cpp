@@ -9,7 +9,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Mission/StandaloneMission.hpp"
+#include "RobotIK/Package/StandaloneMission.hpp"
 
 // -----------------------------------------------------------------------------
 TEST(TruthPose, APropTurnedInTheWorldReportsItsRotation)
@@ -56,13 +56,13 @@ TEST(TruthPose, ATruthBeliefIsTheBodyOfThisStep)
     description.floor = true;
     description.entities = { arm, cube };
     description.physics.fidelity = robotik::PhysicsFidelity::Rigid;
-    robotik::MissionSpec spec;
+    robotik::SimulatedMissionSpec spec;
     spec.perception.fidelity = robotik::PerceptionFidelity::Truth;
 
     auto opened =
         robotik::StandaloneMission::open(std::move(description), std::move(spec));
     ASSERT_TRUE(opened) << opened.error();
-    robotik::Mission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = opened.value().mission();
     for (int i = 0; i < 20; ++i)
     {
         mission.step(robotik::Seconds(0.01));

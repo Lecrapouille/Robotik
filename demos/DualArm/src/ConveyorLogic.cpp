@@ -9,11 +9,11 @@
 
 #include "ArmSkills.hpp"
 
-#include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Autonomy/Beliefs.hpp"
-#include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
+#include "RobotIK/Common/Metrics.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -49,7 +49,7 @@ describe(std::string p_name,
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::setup(robotik::Mission& p_mission,
+void ConveyorLogic::setup(robotik::SimulatedMission& p_mission,
                           robotik::SceneView* /*p_view*/)
 {
     for (robotik::EntityDesc const& entity :
@@ -124,7 +124,7 @@ void ConveyorLogic::setup(robotik::Mission& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::addArmSkills(robotik::Mission& p_mission,
+void ConveyorLogic::addArmSkills(robotik::SimulatedMission& p_mission,
                                  robotik::Robot const& p_robot)
 {
     robotik::ActuatorSet const& actuators = p_robot.getActuators();
@@ -215,7 +215,7 @@ static robotik::Truth resting(robotik::CellContext const& p_context,
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::addPlanning(robotik::Mission& p_mission)
+void ConveyorLogic::addPlanning(robotik::SimulatedMission& p_mission)
 {
     using robotik::Args;
     using robotik::CellContext;
@@ -276,7 +276,7 @@ void ConveyorLogic::addPlanning(robotik::Mission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::reset(robotik::Mission& /*p_mission*/,
+void ConveyorLogic::reset(robotik::SimulatedMission& /*p_mission*/,
                           robotik::Seed /*p_seed*/)
 {
     m_conveyor.reset();
@@ -291,7 +291,7 @@ void ConveyorLogic::simulate(robotik::RoboticCell& p_cell,
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::observe(robotik::Mission const& p_mission,
+void ConveyorLogic::observe(robotik::SimulatedMission const& p_mission,
                             robotik::Seconds p_dt)
 {
     // Both arms busy: a skill of each robot is running.
@@ -314,7 +314,7 @@ void ConveyorLogic::observe(robotik::Mission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::measure(robotik::Mission const& /*p_mission*/,
+void ConveyorLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
                             robotik::Metrics& p_metrics) const
 {
     p_metrics.set("dual_arm.overlap", m_overlap);

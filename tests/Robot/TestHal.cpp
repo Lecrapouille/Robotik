@@ -10,7 +10,7 @@
 #include "RobotIK/Hal/Clock.hpp"
 #include "RobotIK/Hal/Pacer.hpp"
 #include "RobotIK/Hal/RobotIo.hpp"
-#include "RobotIK/Mission/StandaloneMission.hpp"
+#include "RobotIK/Package/StandaloneMission.hpp"
 
 #include <array>
 #include <cmath>
@@ -156,7 +156,7 @@ TEST(Clock, TheCellReadsOneClockForTheMission)
     desc.entities = { arm };
     robotik::StandaloneMission opened =
         robotik::require(robotik::StandaloneMission::open(std::move(desc)));
-    robotik::Mission& mission = opened.mission();
+    robotik::SimulatedMission& mission = opened.mission();
 
     // By default: the time of the physics.
     mission.step(0.01_s);

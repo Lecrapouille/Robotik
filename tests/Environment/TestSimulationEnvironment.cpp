@@ -9,8 +9,8 @@
 
 #include "PickPlaceControl.hpp"
 
-#include "RobotIK/Mission/Learning/EpisodeLog.hpp"
-#include "RobotIK/Mission/Learning/SimulationEnvironment.hpp"
+#include "RobotIK/Package/Learning/EpisodeLog.hpp"
+#include "RobotIK/Package/Learning/SimulationEnvironment.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 
 #include <sstream>
@@ -49,7 +49,7 @@ public:
 
     // -----------------------------------------------------------------------------
     void apply(std::span<float const> /*p_action*/,
-               robotik::Mission& /*p_mission*/) override
+               robotik::SimulatedMission& /*p_mission*/) override
     {
         if (++m_calls == 3)
         {

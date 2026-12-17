@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+// A mission on real robots: a team with a driver, without physics, ECS
+// world, story nor scenario. The skills run, the beliefs stay empty of
+// truth, and a person talks to the robot through its microphone.
+
+#include "main.hpp"
+
+#include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
+#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Mission/MissionDialog.hpp"
+#include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/Sensors/Microphone.hpp"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace robotik::literals;
+
+// ****************************************************************************
+//! A driver without hardware: each joint reaches its target at once, as a
+//! perfect servo. What a real driver measures, in a test.
+// ****************************************************************************
+class ServoDriver final: public robotik::RobotBackend
+{
+public:
+
+    // -------------------------------------------------------------------------
+    void attach(robotik::RobotIo&) override {}
+
+    // -------------------------------------------------------------------------
+    void reset(robotik::RobotIo&) override {}
+
+    // -------------------------------------------------------------------------
+    void write(robotik::RobotIo&, robotik::Seconds) override {}
+
+    // -------------------------------------------------------------------------
+    void read(robotik::RobotIo& p_io) override
+    {
+        for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
+        {
+            if (!p_io.isPrismatic(id) &&
+                p_io.getMode(id) != robotik::JointMode::Disabled)
+            {
+                p_io.measureJoint(robotik::Revolute{ id },
+                                  robotik::Radians(p_io.getTarget(id)),
+                                  robotik::AngularVelocity(0.0));
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Health getHealth() const override
+    {
+        return Health{};
+    }
+};
+
+// -----------------------------------------------------------------------------
+//! A team of one arm, with a driver and a joint group.
+static robotik::RobotRuntime& addArm(robotik::RobotTeam& p_team)
+{
+    robotik::RobotRuntime& arm = p_team.addRobot(
+        "arm", repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+    arm.addActuator<robotik::JointGroup>("joints");
+    return arm;
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, ASkillRunsOnARobotWithoutPhysics)
+{
+    robotik::RobotTeam team;
+    robotik::RobotRuntime& arm = addArm(team);
+    arm.connect(std::make_unique<ServoDriver>());
+    ASSERT_EQ(arm.getPhysics(), nullptr) << "a driver is not a simulator";
+
+    robotik::MissionSpec spec;
+    spec.id = "bench";
+    robotik::Mission mission(team, spec);
+    robotik::SkillId const raise =
+        mission.skills().add<robotik::MoveJointSkill>(
+            { .name = "Raise" }, "revolute_joint", 0.5_rad);
+    mission.start();
+
+    EXPECT_EQ(mission.run(raise, 5.0_s), robotik::SkillState::Succeeded);
+    robotik::Revolute const joint =
+        arm.robot().getJoints().requireRevolute("revolute_joint");
+    EXPECT_NEAR(arm.robot().getJoints().getPosition(joint).value(), 0.5, 0.02);
+    EXPECT_EQ(mission.requireQuery("skill_succeeded", { "Raise" }), 1.0);
+    // Home and Stop are there, as in a simulation.
+    EXPECT_NE(mission.skills().find("Home"), robotik::NO_SKILL);
+    EXPECT_NE(mission.skills().find("Stop"), robotik::NO_SKILL);
+    // Nothing put the truth into the beliefs.
+    EXPECT_TRUE(mission.getBeliefs().objects().empty());
+    EXPECT_THROW((void)mission.requireQuery("inside", { "a", "b" }),
+                 std::invalid_argument)
+        << "the truth queries belong to the simulated cell";
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
+{
+    robotik::RobotTeam team;
+    robotik::RobotRuntime& arm = addArm(team);
+    robotik::Microphone& ear =
+        arm.addSensor<robotik::Microphone>("ear", robotik::MicrophoneDesc{});
+    arm.addActuator<robotik::Speaker>("voice");
+    arm.connect(std::make_unique<ServoDriver>());
+
+    robotik::MissionSpec spec;
+    spec.id = "hall";
+    spec.dialog = robotik::DialogSpec{};
+    spec.dialog->script = { { .heard = "Go home", .call = "home" } };
+    robotik::Mission mission(team, spec);
+    mission.start();
+    EXPECT_EQ(mission.dialog().getRobot(), "arm");
+
+    // A speech recognizer gives the words to the microphone (here, the
+    // test); the dialog hears them and launches the skill Home.
+    ear.hear(robotik::Microphone::Heard{ .time = team.time(),
+                                         .speaker = "visitor",
+                                         .id = "s1",
+                                         .text = "Go home",
+                                         .to = {},
+                                         .tells = {},
+                                         .asks = {} });
+    auto* voice = arm.robot().getActuators().findFirst<robotik::Speaker>();
+    ASSERT_NE(voice, nullptr);
+    std::vector<std::string> said;
+    for (int i = 0; i < 200 && said.empty(); ++i)
+    {
+        mission.step(0.01_s);
+        for (robotik::Speaker::Sentence const& sentence : voice->takeSaid())
+        {
+            said.push_back(sentence.text);
+        }
+    }
+    ASSERT_FALSE(said.empty()) << "the robot answered nothing";
+    for (int i = 0; i < 10; ++i)
+    {
+        mission.step(0.01_s);
+    }
+    EXPECT_EQ(mission.requireQuery("skill_started", { "Home" }), 1.0)
+        << said.front();
+}

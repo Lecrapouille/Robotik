@@ -209,6 +209,15 @@ public:
         return m_spec;
     }
 
+    // -------------------------------------------------------------------------
+    //! @return The id of the robot that listens and speaks, known once the
+    //!   mission started.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::string const& getRobot() const
+    {
+        return m_robot;
+    }
+
 private:
 
     //! Binds the goal tools, chooses the model, starts the conversation.

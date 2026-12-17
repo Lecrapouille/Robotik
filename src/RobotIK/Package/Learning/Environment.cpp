@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Mission/Learning/Environment.hpp"
+#include "RobotIK/Package/Learning/Environment.hpp"
 
 #include <algorithm>
 #include <stdexcept>

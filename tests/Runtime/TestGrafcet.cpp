@@ -107,7 +107,7 @@ TEST(Grafcet, StepsRequestSkillsAndRetry)
     auto opened =
         robotik::require(robotik::StandaloneSimulation::open(emptyCell()));
     robotik::Simulation& simulation = opened.simulation();
-    robotik::Mission& mission = simulation.mission();
+    robotik::SimulatedMission& mission = simulation.mission();
 
     using robotik::Status;
     auto work = std::make_unique<SequenceSkill>(
@@ -153,7 +153,7 @@ TEST(Grafcet, LoadRefusesUnknownNames)
 {
     auto opened =
         robotik::require(robotik::StandaloneSimulation::open(emptyCell()));
-    robotik::Mission& mission = opened.simulation().mission();
+    robotik::SimulatedMission& mission = opened.simulation().mission();
 
     robotik::GrafcetSpec spec;
     spec.file = writeTemp("robotik_test_unknown.grafcet.json", LOOP);

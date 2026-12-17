@@ -223,7 +223,7 @@ void inspectorPanel(App& p_app, char const* p_key);
 //! Opens and focuses the shared Inspector.
 void showInspector(App& p_app);
 
-// --- Mission workspace (MissionPanels.cpp, TimelinePanel.cpp, GraphView.cpp)
+// --- SimulatedMission workspace (MissionPanels.cpp, TimelinePanel.cpp, GraphView.cpp)
 
 //! Root of the nested tree of a SubTree node, else null.
 bt::Node const* subtreeRoot(bt::Node const& p_node);

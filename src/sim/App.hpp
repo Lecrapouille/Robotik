@@ -12,11 +12,11 @@
 #include "SimulatorView.hpp"
 
 #include "RobotIK/Hal/Pacer.hpp"
-#include "RobotIK/Mission/ScenarioLogic.hpp"
 #include "RobotIK/Package/ExternalRuns.hpp"
 #include "RobotIK/Package/ExternalSession.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Package/Scenario/Experiment.hpp"
+#include "RobotIK/Package/ScenarioLogic.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Robot/TeachPendant.hpp"
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"
@@ -43,10 +43,10 @@
 // ****************************************************************************
 enum class Workspace : std::uint8_t
 {
-    Plugin,   //!< What is loaded: package, scenarios, world, assertions, files.
-    Robot,    //!< Joints, limits, plots, teach pendant, cameras.
-    Mission,  //!< Execution, planning, timeline, resources.
-    Autonomy, //!< Beliefs against truth, perception.
+    Plugin, //!< What is loaded: package, scenarios, world, assertions, files.
+    Robot,  //!< Joints, limits, plots, teach pendant, cameras.
+    SimulatedMission, //!< Execution, planning, timeline, resources.
+    Autonomy,         //!< Beliefs against truth, perception.
 };
 
 inline constexpr std::size_t WORKSPACE_COUNT = 4U;
@@ -340,11 +340,11 @@ struct EventsView
 // ****************************************************************************
 struct UiState
 {
-    Workspace workspace = Workspace::Mission;
+    Workspace workspace = Workspace::SimulatedMission;
     //! Rebuild the dock layout of the current workspace.
     bool reset_layout = false;
     //! One visibility and identity per editor, shared by all layout presets.
-    PanelVisibility panels = defaultPanels(Workspace::Mission);
+    PanelVisibility panels = defaultPanels(Workspace::SimulatedMission);
     bool layout_checked = false;
     //! Workspace to show from the next frame (a click mid-frame).
     std::optional<Workspace> pending_workspace;

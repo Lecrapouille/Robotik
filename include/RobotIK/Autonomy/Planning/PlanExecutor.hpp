@@ -87,6 +87,8 @@ struct PlanningEntity
     //! Its kind: a PDDL type of the domain; empty for an entity the planner
     //! does not name.
     std::string kind;
+    //! Words people use for it ("the bin"), for the dialog; may be empty.
+    std::vector<std::string> words{};
 };
 
 // ****************************************************************************

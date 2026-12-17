@@ -32,7 +32,7 @@
 
 #include "TendingSkills.hpp"
 
-#include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Package/ScenarioLogic.hpp"
 
 #include <array>
 #include <string>
@@ -45,11 +45,14 @@ class TendingLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::Mission& p_mission, robotik::SceneView* p_view) override;
-    void reset(robotik::Mission& p_mission, robotik::Seed p_seed) override;
+    void setup(robotik::SimulatedMission& p_mission,
+               robotik::SceneView* p_view) override;
+    void reset(robotik::SimulatedMission& p_mission,
+               robotik::Seed p_seed) override;
     void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
-    void observe(robotik::Mission const& p_mission, robotik::Seconds p_dt) override;
-    void measure(robotik::Mission const& p_mission,
+    void observe(robotik::SimulatedMission const& p_mission,
+                 robotik::Seconds p_dt) override;
+    void measure(robotik::SimulatedMission const& p_mission,
                  robotik::Metrics& p_metrics) const override;
 
 private:
@@ -80,9 +83,10 @@ class JobsLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::Mission& p_mission, robotik::SceneView* p_view) override;
+    void setup(robotik::SimulatedMission& p_mission,
+               robotik::SceneView* p_view) override;
     void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
-    void measure(robotik::Mission const& p_mission,
+    void measure(robotik::SimulatedMission const& p_mission,
                  robotik::Metrics& p_metrics) const override;
 
 private:

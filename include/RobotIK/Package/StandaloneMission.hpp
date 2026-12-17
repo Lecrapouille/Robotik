@@ -10,7 +10,7 @@
 //! Opens a mission and its robot work area in one call. The caller does not
 //! need to create the simulated world.
 //!
-//! A @ref robotik::Mission and its cell live in an ECS world (Compages) that the
+//! A @ref robotik::SimulatedMission and its cell live in an ECS world (Compages) that the
 //! simulator shares with its rendering. A program that only wants robots,
 //! objects and skills should not have to know it: @ref robotik::StandaloneMission::open
 //! creates the world and keeps it with the mission.
@@ -24,7 +24,7 @@
 //! cell_desc.entities = { arm };
 //! // In a function that returns a robotik::Result
 //! ROBOTIK_TRY_LET(opened, robotik::StandaloneMission::open(std::move(cell_desc)));
-//! robotik::Mission& mission = opened.mission();
+//! robotik::SimulatedMission& mission = opened.mission();
 //! auto const raise = mission.skills().add<robotik::MoveJointSkill>(
 //!     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
 //! mission.run(raise, robotik::Seconds(10.0));
@@ -48,7 +48,7 @@
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -86,12 +86,12 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] static Result<StandaloneMission>
     open(CellDesc p_desc,
-         MissionSpec p_spec = {},
+         SimulatedMissionSpec p_spec = {},
          ScenarioLogic* p_logic = nullptr);
 
     // -------------------------------------------------------------------------
     //! One step of the mission: the controller, the physics, the sensors,
-    //! the scenario logic (see @ref Mission::step).
+    //! the scenario logic (see @ref SimulatedMission::step).
     // -------------------------------------------------------------------------
     void step(Seconds p_dt)
     {
@@ -105,13 +105,13 @@ public:
     ~StandaloneMission();
 
     //! @return The mission: controller, skills, beliefs, and its cell.
-    [[nodiscard]] Mission& mission()
+    [[nodiscard]] SimulatedMission& mission()
     {
         return *m_mission;
     }
 
     //! @copydoc mission()
-    [[nodiscard]] Mission const& mission() const
+    [[nodiscard]] SimulatedMission const& mission() const
     {
         return *m_mission;
     }
@@ -135,7 +135,7 @@ private:
     //! ECS world holding the entities; declared first, destroyed last.
     std::unique_ptr<compages::world::World> m_world;
     //! The mission and its cell.
-    std::unique_ptr<Mission> m_mission;
+    std::unique_ptr<SimulatedMission> m_mission;
 };
 
 } // namespace robotik

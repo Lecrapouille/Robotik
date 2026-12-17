@@ -27,8 +27,8 @@
 
 #pragma once
 
-#include "RobotIK/Mission/Learning/Space.hpp"
 #include "RobotIK/Common/Random.hpp"
+#include "RobotIK/Package/Learning/Space.hpp"
 
 #include <condition_variable>
 #include <cstdint>

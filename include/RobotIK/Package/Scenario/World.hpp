@@ -69,11 +69,11 @@
 
 #pragma once
 
-#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Package/SimulatedMissionSpec.hpp"
 #include "RobotIK/Sim/Assets/AssetResolver.hpp"
-#include "RobotIK/Mission/MissionSpec.hpp"
+#include "RobotIK/Sim/Config.hpp"
 
 #include <filesystem>
 

@@ -7,7 +7,7 @@
 
 #include "RobotIK/Package/Plugin/PluginHost.hpp"
 
-#include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Package/ScenarioLogic.hpp"
 
 #include <algorithm>
 #include <iostream>

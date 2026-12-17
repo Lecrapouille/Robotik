@@ -80,7 +80,7 @@ static void markSelection(App& p_app)
     {
         return;
     }
-    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SimulatedMission const& mission = p_app.simulation->mission();
     compages::renderer::DebugDraw& debug = p_app.scene->debug();
     compages::Vector3f half(0.02F, 0.02F, 0.02F);
     p_app.world->each<robotik::ecs::Shape>(

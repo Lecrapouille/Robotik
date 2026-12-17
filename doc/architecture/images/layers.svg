@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 700" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">The layers of RobotIK</title>
-<desc id="desc">From the top, in librobotik-simulation: Package (files and plugins, Simulation, RunReport, assertions, plugin ABI), Mission (a job: Mission, MissionSpec, ScenarioLogic, faults, story, learning), Cell (robots and objects in one physics: CellDesc, RoboticCell, grasps, ground truth), Sim (what simulates one robot: RobotScene, StandaloneRobot, asset packs, YAML Config) and Backends (MuJoCo, another simulator). Beside Cell, in librobotik-core: Autonomy (what decides: skills, scheduler, beliefs, perception, planning). At the bottom, in librobotik-rt: Robot (one robot and the team of robots: Robot, RobotRuntime, RobotTeam, joints, sensors, actuators, kinematics, motion), Hal (RobotBackend, RobotIo, PhysicsWorld, Clock, Pacer) and Common (units, poses, Result, Signal, conditions). Each layer uses only the layers below it; Cell and Autonomy do not see each other, Robot and Backends neither.</desc>
+<desc id="desc">From the top, in librobotik-simulation: Package (the simulation of a job and the files: SimulatedMission with its cell, story and faults, Simulation, RunReport, assertions, plugin ABI). Under it, side by side: Cell (robots and objects in one physics: CellDesc, RoboticCell, grasps, ground truth), in librobotik-simulation, and Mission (the job of a team of robots, on real robots or simulated: Mission, MissionSpec, MissionDialog), in librobotik-core. Under Cell: Sim (what simulates one robot: RobotScene, StandaloneRobot, asset packs, YAML Config) and Backends (MuJoCo, another simulator). Under Mission, in librobotik-core: Autonomy (what decides: skills, scheduler, beliefs, perception, planning). At the bottom, in librobotik-rt: Robot (one robot and the team of robots: Robot, RobotRuntime, RobotTeam, joints, sensors, actuators, kinematics, motion), Hal (RobotBackend, RobotIo, PhysicsWorld, Clock, Pacer) and Common (units, poses, Result, Signal, conditions). Each layer uses only the layers below it; Cell and Mission do not see each other, Robot and Backends neither.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
 <style>
 text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
@@ -20,52 +20,52 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="700" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="600" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Each layer uses only the layers below it</text>
 <rect x="32" y="64" width="836" height="70" rx="10" class="box"/>
 <text x="52" y="92">Package</text>
-<text x="165" y="92" class="note">files, plugins · simulation</text>
-<text x="52" y="116" class="small">Simulation (scenario = mission + verdict), RunReport, YAML files, assertions, plugin ABI</text>
-<path d="M450 134 L450 150" class="arrow"/>
-<rect x="32" y="150" width="836" height="70" rx="10" class="box"/>
-<text x="52" y="178">Mission</text>
-<text x="165" y="178" class="note">a job · simulation</text>
-<text x="52" y="202" class="small">Mission (controller, scheduler, beliefs), MissionSpec, ScenarioLogic, faults, story, learning</text>
+<text x="165" y="92" class="note">simulation of a job, files, plugins · simulation</text>
+<text x="52" y="116" class="small">SimulatedMission (Mission + cell, story, faults), Simulation (+ verdict), YAML files, plugin ABI</text>
+<path d="M236 134 L236 150" class="arrow"/>
+<path d="M664 134 L664 150" class="arrow"/>
+<rect x="32" y="150" width="408" height="70" rx="10" class="box"/>
+<text x="52" y="178">Cell</text>
+<text x="126" y="178" class="note">what exists · simulation</text>
+<text x="52" y="202" class="small">RoboticCell, CellDesc, grasps, truth</text>
+<rect x="460" y="150" width="408" height="70" rx="10" class="box"/>
+<text x="480" y="178">Mission</text>
+<text x="593" y="178" class="note">a job of a team · core</text>
+<text x="480" y="202" class="small">Mission on a RobotTeam, dialog (no truth)</text>
 <path d="M236 220 L236 236" class="arrow"/>
 <path d="M664 220 L664 236" class="arrow"/>
 <rect x="32" y="236" width="408" height="70" rx="10" class="box"/>
-<text x="52" y="264">Cell</text>
-<text x="126" y="264" class="note">what exists · simulation</text>
-<text x="52" y="288" class="small">RoboticCell, CellDesc, grasps, truth</text>
+<text x="52" y="264">Sim</text>
+<text x="113" y="264" class="note">one simulated robot · simulation</text>
+<text x="52" y="288" class="small">RobotScene, StandaloneRobot, assets, Config</text>
 <rect x="460" y="236" width="408" height="70" rx="10" class="box"/>
 <text x="480" y="264">Autonomy</text>
 <text x="606" y="264" class="note">what decides · core</text>
 <text x="480" y="288" class="small">skills, scheduler, beliefs, planning (no truth)</text>
 <path d="M236 306 L236 322" class="arrow"/>
-<path d="M664 306 L664 408" class="arrow"/>
+<path d="M400 306 L400 314 L560 314 L560 322" class="arrow"/>
+<path d="M664 306 L664 322" class="arrow"/>
 <rect x="32" y="322" width="408" height="70" rx="10" class="box"/>
-<text x="52" y="350">Sim</text>
-<text x="113" y="350" class="note">one simulated robot · simulation</text>
-<text x="52" y="374" class="small">RobotScene, StandaloneRobot, assets, Config</text>
+<text x="52" y="350">Backends</text>
+<text x="178" y="350" class="note">engines · simulation</text>
+<text x="52" y="374" class="small">MujocoBackend, ExternalWorld; no robot class</text>
+<rect x="460" y="322" width="408" height="70" rx="10" class="box"/>
+<text x="480" y="350">Robot</text>
+<text x="567" y="350" class="note">the robots · rt</text>
+<text x="480" y="374" class="small">Robot, RobotRuntime, RobotTeam, sensors, motion</text>
 <path d="M236 392 L236 408" class="arrow"/>
-<path d="M440 372 L560 408" class="arrow"/>
-<rect x="32" y="408" width="408" height="70" rx="10" class="box"/>
-<text x="52" y="436">Backends</text>
-<text x="178" y="436" class="note">engines · simulation</text>
-<text x="52" y="460" class="small">MujocoBackend, ExternalWorld; no robot class</text>
-<rect x="460" y="408" width="408" height="70" rx="10" class="box"/>
-<text x="480" y="436">Robot</text>
-<text x="567" y="436" class="note">the robots · rt</text>
-<text x="480" y="460" class="small">Robot, RobotRuntime, RobotTeam, sensors, motion</text>
-<path d="M236 478 L236 494" class="arrow"/>
-<path d="M664 478 L664 494" class="arrow"/>
+<path d="M664 392 L664 408" class="arrow"/>
+<rect x="32" y="408" width="836" height="70" rx="10" class="box"/>
+<text x="52" y="436">Hal</text>
+<text x="113" y="436" class="note">what a backend sees · rt</text>
+<text x="52" y="460" class="small">RobotBackend, RobotIo, PhysicsWorld, JointTypes, Measurements, Clock, Pacer</text>
+<path d="M450 478 L450 494" class="arrow"/>
 <rect x="32" y="494" width="836" height="70" rx="10" class="box"/>
-<text x="52" y="522">Hal</text>
-<text x="113" y="522" class="note">what a backend sees · rt</text>
-<text x="52" y="546" class="small">RobotBackend, RobotIo, PhysicsWorld, JointTypes, Measurements, Clock, Pacer</text>
-<path d="M450 564 L450 580" class="arrow"/>
-<rect x="32" y="580" width="836" height="70" rx="10" class="box"/>
-<text x="52" y="608">Common</text>
-<text x="152" y="608" class="note">small tools · rt</text>
-<text x="52" y="632" class="small">units and poses (from Compages), Result, Signal, Random, Condition, Metrics</text>
+<text x="52" y="522">Common</text>
+<text x="152" y="522" class="note">small tools · rt</text>
+<text x="52" y="546" class="small">units and poses (from Compages), Result, Signal, Random, Condition, Metrics</text>
 </svg>

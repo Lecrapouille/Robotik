@@ -9,7 +9,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Mission/StandaloneMission.hpp"
+#include "RobotIK/Package/StandaloneMission.hpp"
 
 #include <limits>
 #include <stdexcept>
@@ -40,7 +40,7 @@ TEST(StepTime, AStepThatDoesNotMoveTheClockIsRefused)
 {
     auto opened = robotik::StandaloneMission::open(fallingCube());
     ASSERT_TRUE(opened) << opened.error();
-    robotik::Mission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = opened.value().mission();
     double const nan = std::numeric_limits<double>::quiet_NaN();
     EXPECT_THROW(mission.step(robotik::Seconds(0.0)), std::invalid_argument);
     EXPECT_THROW(mission.step(robotik::Seconds(-0.01)), std::invalid_argument);

@@ -60,9 +60,9 @@
 
 #pragma once
 
-#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Mission/MissionSpec.hpp"
+#include "RobotIK/Package/SimulatedMissionSpec.hpp"
+#include "RobotIK/Sim/Config.hpp"
 
 #include <filesystem>
 #include <functional>

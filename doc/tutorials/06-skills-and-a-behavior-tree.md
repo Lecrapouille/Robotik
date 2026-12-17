@@ -104,7 +104,7 @@ void WaveSkill::cancel(robotik::RobotContext& p_context)
 A skill exists for the scheduler only after you register it. The scenario logic of this lesson, `SkillsLogic`, does it in `setup`:
 
 ```cpp
-void SkillsLogic::setup(robotik::Mission& p_mission,
+void SkillsLogic::setup(robotik::SimulatedMission& p_mission,
                         robotik::SceneView* /*p_view*/)
 {
     // The skill reserves the actuator "arm" while it runs: no other skill

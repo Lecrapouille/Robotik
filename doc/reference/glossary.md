@@ -8,8 +8,8 @@ The words of RobotIK, in simple English. The comments of the headers use them; e
 
 | Layer | In one sentence | Folder |
 |-------|-----------------|--------|
-| **Package** | The files that describe a job (YAML, plugins) and the verdict of a run. | `include/RobotIK/Package/` |
-| **Mission** | A job for the robots of a cell: a controller, the skills, the beliefs, the faults. | `include/RobotIK/Mission/` |
+| **Package** | The simulation of a job (simulated mission, story, faults), the files that describe it (YAML, plugins) and the verdict of a run. | `include/RobotIK/Package/` |
+| **Mission** | A job for a team of robots, real or simulated: a controller, the skills, the beliefs, the dialog. No truth. | `include/RobotIK/Mission/` |
 | **Cell** | Robots and objects in one physics, and the true state of this world. | `include/RobotIK/Cell/` |
 | **Autonomy** | What decides: skills, scheduler, beliefs, perception, planner. It never sees the truth. | `include/RobotIK/Autonomy/` |
 | **Robot** | One robot: its joints, sensors, actuators and kinematics. | `include/RobotIK/Robot/` |
@@ -117,7 +117,8 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 - **Ground truth**: the real state of the simulated world. Metrics, assertions and RL rewards may read it. Skills, observers and scenario logics read beliefs instead, unless the scenario asks for a truth fidelity.
 - **Localization**: where the base pose a skill reads comes from. `truth`: the true base, copied (a mock). `plugin`: an algorithm of the plugin estimates it. Sensors and truth queries always use the true base. See [Localization](scenario-file.md#-localization).
 - **Memory (of the robot)**: the facts the robot wrote about what it did (`greeted_person_2 = 1`), read by the condition `(memory k)`. They are beliefs, not truth.
-- **Mission**: a job for the robots of a cell: a controller, the scheduler of the skills, the beliefs, the faults, the story. The `Mission` class runs it and owns its cell.
+- **Mission**: a job for a team of robots: a controller, the scheduler of the skills, the beliefs, the dialog. The `Mission` class runs it on a `RobotTeam`, on real robots or in the simulator; it reads no truth.
+- **Simulated mission** (`SimulatedMission`): a mission that owns its cell, in the simulator. It adds what only a simulation has: the physics and the truth, the story of the people, the faults it injects, the beliefs it may copy from the truth, and the scenario logic.
 - **Perception fidelity**: where beliefs come from. `truth`: the simulator writes the true pose (a mock, as when a car simulator gives the lane marks instead of an image). `noisy_truth`: the true pose with noise, delay and misses. `sensed`: real detectors on the images. The run report says which one was used.
 - **Preemption**: a request of higher priority takes the resources of a running skill. The scheduler preempts all the holders of a request or none. A preempted skill that may wait starts again later.
 - **Robotic cell (cell)**: the place where robots work, as in a factory: robots, objects, one physics, and the true state of this world. The `RoboticCell` class holds it; it decides nothing. Its part that also exists on real robots is the **robot team**.

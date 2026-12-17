@@ -7,15 +7,15 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Sim/Config.hpp"
-#include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Package/Scenario/DialogFile.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
+#include "RobotIK/Sim/Config.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -91,7 +91,8 @@ class ChatLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::Mission& p_mission, robotik::SceneView*) override
+    void setup(robotik::SimulatedMission& p_mission,
+               robotik::SceneView*) override
     {
         robotik::DialogTools& tools = p_mission.dialog().tools();
         tools.bind(
@@ -426,7 +427,7 @@ TEST(MissionDialog, SkillsWithADescriptionAreOffered)
     ChatLogic logic;
     auto opened = robotik::require(
         robotik::StandaloneSimulation::open(read.value(), &logic));
-    robotik::Mission const& mission = opened.simulation().mission();
+    robotik::SimulatedMission const& mission = opened.simulation().mission();
     std::vector<std::string> names;
     for (robotik::ToolSpec const& tool :
          mission.findDialog()->getOfferedTools(mission))
@@ -555,7 +556,8 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::Mission& p_mission, robotik::SceneView*) override
+    void setup(robotik::SimulatedMission& p_mission,
+               robotik::SceneView*) override
     {
         for (std::string const& goal : m_goals)
         {
@@ -602,7 +604,7 @@ TEST(MissionDialog, TheLogicOffersTheGoals)
     GoalLogic logic({ "near" });
     auto opened = robotik::require(
         robotik::StandaloneSimulation::open(read.value(), &logic));
-    robotik::Mission const& mission = opened.simulation().mission();
+    robotik::SimulatedMission const& mission = opened.simulation().mission();
     std::vector<robotik::ToolSpec> const tools =
         mission.findDialog()->getOfferedTools(mission);
     auto const near = std::ranges::find_if(

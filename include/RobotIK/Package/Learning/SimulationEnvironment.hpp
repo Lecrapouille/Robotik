@@ -46,11 +46,10 @@
 
 #pragma once
 
-#include "RobotIK/Mission/Learning/Environment.hpp"
-#include "RobotIK/Mission/MissionSpec.hpp"
-#include "RobotIK/Mission/ScenarioLogic.hpp"
-#include "RobotIK/Mission/StandaloneMission.hpp"
-
+#include "RobotIK/Package/Learning/Environment.hpp"
+#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Package/SimulatedMissionSpec.hpp"
+#include "RobotIK/Package/StandaloneMission.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -61,7 +60,7 @@
 namespace robotik
 {
 
-class Mission;
+class SimulatedMission;
 
 // ****************************************************************************
 //! Progress of the running episode, as the parts see it.
@@ -92,7 +91,7 @@ struct EpisodeClock
 //!         return robotik::Space().add("q0", -3.2f, 3.2f, "rad").add("q1",
 //!         -3.2f, 3.2f, "rad");
 //!     }
-//!     void observe(robotik::Mission const& p_mission, robotik::EpisodeClock
+//!     void observe(robotik::SimulatedMission const& p_mission, robotik::EpisodeClock
 //!     const&,
 //!                  std::span<float> p_obs) override
 //!     {
@@ -113,13 +112,13 @@ public:
     [[nodiscard]] virtual Space space() const = 0;
 
     //! Called once, after the simulation is built.
-    virtual void setup(Mission& /*p_mission*/)
+    virtual void setup(SimulatedMission& /*p_mission*/)
     {
         // Nothing to do by default.
     }
 
     //! Called at each episode start, after the world is reset.
-    virtual void reset(Mission& /*p_mission*/)
+    virtual void reset(SimulatedMission& /*p_mission*/)
     {
         // Nothing to do by default.
     }
@@ -130,7 +129,7 @@ public:
     //! @param p_clock Progress of the episode.
     //! @param p_observation Buffer of @c space().size() floats to fill.
     // -------------------------------------------------------------------------
-    virtual void observe(Mission const& p_mission,
+    virtual void observe(SimulatedMission const& p_mission,
                          EpisodeClock const& p_clock,
                          std::span<float> p_observation) = 0;
 };
@@ -148,7 +147,7 @@ public:
 //!         return robotik::Space::unnamed("q", 2);
 //!     }
 //!     void apply(std::span<float const> p_action,
-//!                robotik::Mission& p_mission) override
+//!                robotik::SimulatedMission& p_mission) override
 //!     {
 //!         auto& joints = p_mission.robot().getJoints();
 //!         joints.moveTo(0, p_action[0]);
@@ -167,13 +166,13 @@ public:
     [[nodiscard]] virtual Space space() const = 0;
 
     //! Called once, after the simulation is built (e.g. a ready posture).
-    virtual void setup(Mission& /*p_mission*/)
+    virtual void setup(SimulatedMission& /*p_mission*/)
     {
         // Nothing to do by default.
     }
 
     //! Called at each episode start, after the world is reset.
-    virtual void reset(Mission& /*p_mission*/)
+    virtual void reset(SimulatedMission& /*p_mission*/)
     {
         // Nothing to do by default.
     }
@@ -184,7 +183,7 @@ public:
     //! @param p_mission The running simulation.
     // -------------------------------------------------------------------------
     virtual void apply(std::span<float const> p_action,
-                       Mission& p_mission) = 0;
+                       SimulatedMission& p_mission) = 0;
 };
 
 // ****************************************************************************
@@ -196,7 +195,7 @@ public:
 //! part of what the agent sees.
 //!
 //! @code
-//! robotik::StepResult Reach::evaluate(robotik::Mission const& p_mission)
+//! robotik::StepResult Reach::evaluate(robotik::SimulatedMission const& p_mission)
 //! {
 //!     double const d = distanceToTarget(p_mission);
 //!     if (d < 0.01)
@@ -212,12 +211,12 @@ public:
     virtual ~RewardEvaluator() = default;
 
     //! Called once, after the simulation is built.
-    virtual void setup(Mission const& /*p_mission*/)
+    virtual void setup(SimulatedMission const& /*p_mission*/)
     {
         // Nothing to do by default.
     }
     //! Called at each episode start, after the world is reset.
-    virtual void reset(Mission const& /*p_mission*/)
+    virtual void reset(SimulatedMission const& /*p_mission*/)
     {
         // Nothing to do by default.
     }
@@ -227,7 +226,8 @@ public:
     //! @param p_mission The running simulation.
     //! @return The reward, and the end of the task if it is over.
     // -------------------------------------------------------------------------
-    [[nodiscard]] virtual StepResult evaluate(Mission const& p_mission) = 0;
+    [[nodiscard]] virtual StepResult
+    evaluate(SimulatedMission const& p_mission) = 0;
 };
 
 // ****************************************************************************
@@ -286,7 +286,7 @@ public:
     //!   period is not a positive multiple of the physics step.
     // -------------------------------------------------------------------------
     SimulationEnvironment(CellDesc p_desc,
-                          MissionSpec p_spec,
+                          SimulatedMissionSpec p_spec,
                           Parts p_parts,
                           EnvironmentTiming p_timing);
     ~SimulationEnvironment() override;
@@ -331,7 +331,7 @@ public:
                     std::span<float> p_observation) override;
 
     //! @return The simulation, e.g. to render one environment of a pool.
-    [[nodiscard]] Mission& simulation()
+    [[nodiscard]] SimulatedMission& simulation()
     {
         return m_cell->mission();
     }

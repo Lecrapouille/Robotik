@@ -9,10 +9,10 @@
 #include "DuckSkills.hpp"
 
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
-#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 #include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Sim/Config.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -28,7 +28,7 @@
 //! up a lag the simulation never catches up.
 #define MAX_LAG_S 0.05
 // ----------------------------------------------------------------------------
-void DuckLogic::setup(robotik::Mission& p_mission,
+void DuckLogic::setup(robotik::SimulatedMission& p_mission,
                       robotik::SceneView* /*p_view*/)
 {
     robotik::CellDesc const& cell = p_mission.cell().getDesc();
@@ -70,7 +70,7 @@ void DuckLogic::setup(robotik::Mission& p_mission,
         body.joints.push_back(id);
     }
 
-    robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
+    robotik::ConfigNode const& parameters = p_mission.getParameters();
     readHead(parameters);
     m_head_yaw = joints.require("head_yaw");
     m_command = { robotik::require(
@@ -127,7 +127,8 @@ void DuckLogic::setup(robotik::Mission& p_mission,
 }
 
 // ----------------------------------------------------------------------------
-void DuckLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
+void DuckLogic::reset(robotik::SimulatedMission& p_mission,
+                      robotik::Seed /*p_seed*/)
 {
     m_policy->reset();
     m_lag = 0.0;
@@ -143,7 +144,7 @@ void DuckLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 }
 
 // ----------------------------------------------------------------------------
-void DuckLogic::observe(robotik::Mission const& p_mission,
+void DuckLogic::observe(robotik::SimulatedMission const& p_mission,
                         robotik::Seconds /*p_dt*/)
 {
     robotik::Pose const base = p_mission.cell().requirePose(m_base);
@@ -160,7 +161,7 @@ void DuckLogic::observe(robotik::Mission const& p_mission,
 }
 
 // ----------------------------------------------------------------------------
-void DuckLogic::measure(robotik::Mission const& /*p_mission*/,
+void DuckLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
                         robotik::Metrics& p_metrics) const
 {
     p_metrics.set("duck.height_min", m_height_min);

@@ -9,8 +9,8 @@
 
 #include "PickPlaceControl.hpp"
 
+#include "RobotIK/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Mission/Mission.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -18,7 +18,7 @@
 #define RL_PAUSE_AFTER_S 1.2
 
 // -----------------------------------------------------------------------------
-void RlLogic::reset(robotik::Mission& p_mission, robotik::Seed p_seed)
+void RlLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed)
 {
     steps = 0;
     episode_return = 0.0F;
@@ -61,7 +61,7 @@ RlLogic::status(robotik::RobotContext const& /*p_context*/) const
 }
 
 // -----------------------------------------------------------------------------
-void RlLogic::playPolicy(robotik::Mission& p_mission, double p_dt)
+void RlLogic::playPolicy(robotik::SimulatedMission& p_mission, double p_dt)
 {
     if (!ready)
     {

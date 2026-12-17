@@ -7,8 +7,8 @@
 #include "Ui.hpp"
 
 #include "RobotIK/Mission/MissionDialog.hpp"
-#include "RobotIK/Mission/Story/Story.hpp"
 #include "RobotIK/Package/Scenario/DialogFile.hpp"
+#include "RobotIK/Package/Story/Story.hpp"
 
 #include <imgui.h>
 #include <imgui_stdlib.h>
@@ -141,7 +141,7 @@ static void bubble(robotik::Utterance const& p_said,
 static void chatView(App& p_app)
 {
     robotik::Simulation& simulation = *p_app.simulation;
-    robotik::Mission& mission = simulation.mission();
+    robotik::SimulatedMission& mission = simulation.mission();
     robotik::Story const* story = mission.story();
     robotik::MissionDialog const* dialog = mission.findDialog();
 
@@ -244,7 +244,7 @@ static void chatView(App& p_app)
 //! The tools offered, as the model receives them.
 static void toolsView(App& p_app, robotik::MissionDialog const& p_dialog)
 {
-    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SimulatedMission const& mission = p_app.simulation->mission();
     for (robotik::ToolSpec const& tool : p_dialog.getOfferedTools(mission))
     {
         if (!ImGui::TreeNodeEx(tool.name.c_str(),

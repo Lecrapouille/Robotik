@@ -6,9 +6,9 @@
 #include "DuckDriver.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Sim/Config.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 #include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Sim/Config.hpp"
 
 #include <cmath>
 #include <numbers>

@@ -18,7 +18,7 @@
 
 #include "RobotIK/Common/Math.hpp"
 
-#include "RobotIK/Mission/Learning/Environment.hpp"
+#include "RobotIK/Package/Learning/Environment.hpp"
 
 #include <cstdint>
 #include <iosfwd>

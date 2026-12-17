@@ -5,7 +5,7 @@
 Header: `RobotIK/Common/Metrics.hpp`.
 
 ```cpp
-void measure(robotik::Mission const&, robotik::Metrics& p_metrics) const override
+void measure(robotik::SimulatedMission const&, robotik::Metrics& p_metrics) const override
 {
     p_metrics.set("laps", m_laps);
     p_metrics.set("cross_track.max", m_max_error);

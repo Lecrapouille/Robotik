@@ -122,10 +122,11 @@ int main(int argc, char** argv)
         else if (argument == "--workspace" && i + 1 < argc)
         {
             std::string const name = argv[++i];
-            app.ui.workspace = name == "plugin"     ? Workspace::Plugin
-                               : name == "robot"    ? Workspace::Robot
-                               : name == "autonomy" ? Workspace::Autonomy
-                                                    : Workspace::Mission;
+            app.ui.workspace = name == "plugin"  ? Workspace::Plugin
+                               : name == "robot" ? Workspace::Robot
+                               : name == "autonomy"
+                                   ? Workspace::Autonomy
+                                   : Workspace::SimulatedMission;
             preset = app.ui.workspace;
         }
         else if (argument == "--at" && i + 1 < argc)

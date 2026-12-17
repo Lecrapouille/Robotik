@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Headers in `RobotIK/Mission/Learning/`. See [Build reinforcement learning environments](../../guides/reinforcement-learning.md).
+Headers in `RobotIK/Package/Learning/`. See [Build reinforcement learning environments](../../guides/reinforcement-learning.md).
 
 | Class | Role |
 |-------|------|

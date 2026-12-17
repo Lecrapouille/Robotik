@@ -248,7 +248,7 @@ TEST(PlannerScenario, BeliefAssertionsSeeAWrongLabelWhenItHappens)
     auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario(
             "demos/PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"), &logic));
     robotik::Simulation& simulation = opened.simulation();
-    robotik::Mission& mission = simulation.mission();
+    robotik::SimulatedMission& mission = simulation.mission();
     robotik::Condition const agrees =
         robotik::compileCondition("(= (believed (holding red_cube)) "
                      "(holding gripper red_cube))", mission.vocabulary())

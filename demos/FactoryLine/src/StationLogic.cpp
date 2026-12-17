@@ -8,15 +8,16 @@
 #include "StationLogic.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
-#include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Package/Factory.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 
 #include <algorithm>
 
 // -----------------------------------------------------------------------------
-void StationLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
+void StationLogic::reset(robotik::SimulatedMission& p_mission,
+                         robotik::Seed /*p_seed*/)
 {
-    robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
+    robotik::ConfigNode const& parameters = p_mission.getParameters();
     m_work = robotik::require(parameters.quantity("work", m_work));
     m_swing = robotik::require(parameters.quantity("swing", m_swing));
     m_base = p_mission.cell().robot().getJoints().requireRevolute("joint1");
@@ -74,7 +75,7 @@ void StationLogic::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt
 }
 
 // -----------------------------------------------------------------------------
-void StationLogic::measure(robotik::Mission const& /*p_mission*/,
+void StationLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
                            robotik::Metrics& p_metrics) const
 {
     p_metrics.set(robotik::Factory::PARTS_IN, m_parts_in);

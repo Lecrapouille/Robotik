@@ -142,10 +142,11 @@ check-layers:
 
 #? Build the witness of the real-time core (one robot, a fake driver) with
 #? only Common, Hal, Robot and the libraries allowed there; list what else
-#? it needs (ROADMAP-TEMPS-REEL.md, P0). A report: 'check-rt-deps' (P4)
-#? will run it with --strict.
+#? it needs, count the allocations of its cycle; then link a mission with
+#? librobotik-core and librobotik-rt alone (ROADMAP-TEMPS-REEL.md, P0-P7).
+#? A report: 'check-rt-deps' will run it with --strict.
 .PHONY: rt-witness
-rt-witness: robotik-rt
+rt-witness: robotik-core
 	@python3 tests/scripts/check_rt_witness.py .
 
 #? Check that the relative links of the Markdown files resolve.

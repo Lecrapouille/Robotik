@@ -7,12 +7,12 @@
 
 #include "FlyLogic.hpp"
 
-#include "RobotIK/Sim/Assets/AssetResolver.hpp"
-#include "RobotIK/Sim/SceneView.hpp"
-#include "RobotIK/Sim/Components/Objects.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
+#include "RobotIK/Sim/SceneView.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -171,7 +171,8 @@ void FlyBackend::pose(robotik::RobotIo& p_robot) const
 // --- ScenarioLogic ----------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-void FlyLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
+void FlyLogic::setup(robotik::SimulatedMission& p_mission,
+                     robotik::SceneView* p_view)
 {
     m_simulation = &p_mission;
     // The FlyWire tables sit in the pack of the fly body (the plugin's own).
@@ -180,7 +181,8 @@ void FlyLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
     {
         m_tables = pack->root / "flywire";
     }
-    FlyScenario scenario = FlyScenario::from(p_mission.cell().getDesc(), p_mission.getSpec());
+    FlyScenario scenario = FlyScenario::from(p_mission.cell().getDesc(),
+                                             p_mission.getSimulatedSpec());
     m_dt = scenario.dt;
     m_kind = scenario.agent == "reflex" ? FlyBrain::Kind::Reflex
                                         : FlyBrain::Kind::Shiu;
@@ -231,7 +233,7 @@ void FlyLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
 }
 
 // -----------------------------------------------------------------------------
-void FlyLogic::reset(robotik::Mission& p_mission, robotik::Seed p_seed)
+void FlyLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed)
 {
     m_seed = p_seed;
     m_collided = false;
@@ -285,7 +287,7 @@ void FlyLogic::simulate(robotik::RoboticCell& /*p_cell*/,
 }
 
 // -----------------------------------------------------------------------------
-void FlyLogic::observe(robotik::Mission const& /*p_mission*/,
+void FlyLogic::observe(robotik::SimulatedMission const& /*p_mission*/,
                        robotik::Seconds /*p_dt*/)
 {
     m_collided = m_collided || m_environment->snapshot().collided;
@@ -349,7 +351,7 @@ void FlyLogic::drawBeamsAndTrail()
 }
 
 // -----------------------------------------------------------------------------
-void FlyLogic::measure(robotik::Mission const& /*p_mission*/,
+void FlyLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
                        robotik::Metrics& p_metrics) const
 {
     FlySnapshot const& snapshot = m_environment->snapshot();

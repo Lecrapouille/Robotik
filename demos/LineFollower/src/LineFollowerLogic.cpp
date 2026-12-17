@@ -11,7 +11,7 @@
 
 #include "RobotIK/Autonomy/Perception/Localization.hpp"
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
@@ -53,7 +53,7 @@ void LineFollowerLogic::placeTags()
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::bindCamera(robotik::Mission& p_mission)
+void LineFollowerLogic::bindCamera(robotik::SimulatedMission& p_mission)
 {
     // The camera of the world file (worlds/line_track.world.yaml): the
     // runtime gives it writable, to set its mount and its picture source.
@@ -92,7 +92,7 @@ void LineFollowerLogic::bindCamera(robotik::Mission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::setup(robotik::Mission& p_mission,
+void LineFollowerLogic::setup(robotik::SimulatedMission& p_mission,
                               robotik::SceneView* p_view)
 {
     auto backend = std::make_unique<DiffDriveBackend>("left_wheel_joint",
@@ -150,7 +150,8 @@ void LineFollowerLogic::setup(robotik::Mission& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::reset(robotik::Mission& p_mission, robotik::Seed p_seed)
+void LineFollowerLogic::reset(robotik::SimulatedMission& p_mission,
+                              robotik::Seed p_seed)
 {
     robotik::Random start(p_seed.derive("start"));
     Track::Point const near = m_track.at(
@@ -203,7 +204,7 @@ void LineFollowerLogic::act(robotik::RobotContext& /*p_context*/,
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::observe(robotik::Mission const& p_mission,
+void LineFollowerLogic::observe(robotik::SimulatedMission const& p_mission,
                                 robotik::Seconds p_dt)
 {
     if (m_left == nullptr || m_navigation == nullptr)
@@ -253,7 +254,7 @@ void LineFollowerLogic::observe(robotik::Mission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::measure(robotik::Mission const& /*p_mission*/,
+void LineFollowerLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
                                 robotik::Metrics& p_metrics) const
 {
     p_metrics.set("laps", followProgress() / m_track.getPerimeter().value());

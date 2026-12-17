@@ -83,7 +83,7 @@ void FlyAction::write(std::span<float> p_values) const
 
 // -----------------------------------------------------------------------------
 FlyScenario FlyScenario::from(robotik::CellDesc const& p_cell,
-                              robotik::MissionSpec const& p_spec)
+                              robotik::SimulatedMissionSpec const& p_spec)
 {
     FlyScenario scenario;
     scenario.name = p_spec.id;

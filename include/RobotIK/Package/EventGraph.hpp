@@ -56,7 +56,7 @@ class Net;
 namespace robotik
 {
 
-class Mission;
+class SimulatedMission;
 
 // ****************************************************************************
 //! A timed event graph: operations joined by places that carry a duration
@@ -158,7 +158,8 @@ struct CycleAnalysis
 //! they held: what @ref measureEventGraph reads.
 //! @param p_mission A mission that ran.
 // ----------------------------------------------------------------------------
-[[nodiscard]] std::vector<TimedRun> timedRuns(Mission const& p_mission);
+[[nodiscard]] std::vector<TimedRun>
+timedRuns(SimulatedMission const& p_mission);
 
 // ----------------------------------------------------------------------------
 //! Cycle time, critical circuit and blocking circuit of an event graph.
@@ -192,7 +193,7 @@ struct CellTiming
 //! @endcode
 //! @param p_mission A mission that ran several cycles.
 // ----------------------------------------------------------------------------
-[[nodiscard]] CellTiming measureCell(Mission const& p_mission);
+[[nodiscard]] CellTiming measureCell(SimulatedMission const& p_mission);
 
 // ----------------------------------------------------------------------------
 //! The graph as a timed event graph of TimedPetriNetEditor, to draw it:

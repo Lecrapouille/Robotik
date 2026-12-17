@@ -7,9 +7,9 @@
 
 #include "WaveSkill.hpp"
 
-#include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
+#include "RobotIK/Robot/Robot.hpp"
 
 // -----------------------------------------------------------------------------
 void WaveSkill::reset()
@@ -39,7 +39,7 @@ void WaveSkill::cancel(robotik::RobotContext& p_context)
 }
 
 // -----------------------------------------------------------------------------
-void SkillsLogic::setup(robotik::Mission& p_mission,
+void SkillsLogic::setup(robotik::SimulatedMission& p_mission,
                         robotik::SceneView* /*p_view*/)
 {
     // The skill reserves the actuator "arm" while it runs: no other skill

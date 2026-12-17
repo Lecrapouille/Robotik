@@ -13,10 +13,10 @@
 #include "FlyTrace.hpp"
 #include "FlyView.hpp"
 
-#include "RobotIK/Sim/Assets/AssetResolver.hpp"
-#include "RobotIK/Mission/Learning/Environment.hpp"
+#include "RobotIK/Package/Learning/Environment.hpp"
 #include "RobotIK/Package/Scenario/PackagePath.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
 
 #include <stdexcept>
 #include <algorithm>

@@ -7,7 +7,7 @@
 
 // ****************************************************************************
 //! @file ScenarioLogic.hpp
-//! Adds the C++ behavior of a project to a Mission: its skills, image
+//! Adds the C++ behavior of a project to a SimulatedMission: its skills, image
 //! readers, measurements and actions at each update.
 //!
 //! A scenario logic does not judge the run: it publishes numbers, and the
@@ -21,7 +21,7 @@
 //! - Expects: @c act decides from the robot and its beliefs only (it gets a
 //!   @ref robotik::RobotContext); @c simulate changes the world only (it gets
 //!   the @ref robotik::RoboticCell, no skill nor belief); @c observe reads the
-//!   truth and commands nothing (it gets a const @ref robotik::Mission). The
+//!   truth and commands nothing (it gets a const @ref robotik::SimulatedMission). The
 //!   scenario logic does not keep entities between calls.
 // ****************************************************************************
 
@@ -39,7 +39,7 @@ namespace robotik
 
 class SceneView;
 class RoboticCell;
-class Mission;
+class SimulatedMission;
 
 // ****************************************************************************
 //! The C++ code of one scenario: what a YAML file cannot describe (its
@@ -47,7 +47,7 @@ class Mission;
 //!
 //! A scenario file describes the world, the controller and the verdict, but
 //! it cannot say how a robot paints a stroke or what "a lap" is. The
-//! scenario logic brings this code to a generic @ref Mission, so that the
+//! scenario logic brings this code to a generic @ref SimulatedMission, so that the
 //! core keeps no demo object. Write one per scenario of a plugin (the table
 //! of @c ScenarioPlugin), or give one to
 //! @ref robotik::StandaloneMission::open from a C++ program. A program that
@@ -62,7 +62,7 @@ class Mission;
 //! - @ref act commands the robot through @ref RobotContext, with the same
 //!   measurements and estimates as a skill. It cannot read actual simulated
 //!   object positions.
-//! - @ref observe receives a const @ref Mission. It reads actual positions
+//! - @ref observe receives a const @ref SimulatedMission. It reads actual positions
 //!   and skill states for measurements, but cannot send commands.
 //! - @ref simulate changes the surrounding world, such as a conveyor or
 //!   paint. It receives only @ref RoboticCell, without skills or estimates.
@@ -84,12 +84,12 @@ class Mission;
 //!     {
 //!         m_policy.drive(p_context.robot);      // what the robot measures
 //!     }
-//!     void observe(robotik::Mission const& p_mission, robotik::Seconds) override
+//!     void observe(robotik::SimulatedMission const& p_mission, robotik::Seconds) override
 //!     {
 //!         m_lowest = std::min(m_lowest,
 //!                             p_mission.cell().requirePose("base").position.z);
 //!     }
-//!     void measure(robotik::Mission const&,
+//!     void measure(robotik::SimulatedMission const&,
 //!                  robotik::Metrics& p_metrics) const override
 //!     {
 //!         p_metrics.set("walk.height_min", m_lowest);
@@ -111,7 +111,7 @@ public:
     //! @param p_mission The mission running the scenario logic.
     //! @param p_view Rendering hooks; null for a headless run.
     // -------------------------------------------------------------------------
-    virtual void setup(Mission& /*p_mission*/, SceneView* /*p_view*/)
+    virtual void setup(SimulatedMission& /*p_mission*/, SceneView* /*p_view*/)
     {
         // Nothing to do by default.
     }
@@ -122,7 +122,7 @@ public:
     //! @param p_mission The mission running the scenario logic.
     //! @param p_seed Seed of the episode; derive random streams from it.
     // -------------------------------------------------------------------------
-    virtual void reset(Mission& /*p_mission*/, Seed /*p_seed*/)
+    virtual void reset(SimulatedMission& /*p_mission*/, Seed /*p_seed*/)
     {
         // Nothing to do by default.
     }
@@ -161,7 +161,8 @@ public:
     //!   truth is on @c p_mission.cell().
     //! @param p_dt Duration of the step.
     // -------------------------------------------------------------------------
-    virtual void observe(Mission const& /*p_mission*/, Seconds /*p_dt*/)
+    virtual void observe(SimulatedMission const& /*p_mission*/,
+                         Seconds /*p_dt*/)
     {
         // Nothing to do by default.
     }
@@ -172,7 +173,7 @@ public:
     //! @param p_mission The mission running the scenario logic, read only.
     //! @param p_metrics Table receiving the values.
     // -------------------------------------------------------------------------
-    virtual void measure(Mission const& /*p_mission*/,
+    virtual void measure(SimulatedMission const& /*p_mission*/,
                          Metrics& /*p_metrics*/) const
     {
         // Nothing to do by default.

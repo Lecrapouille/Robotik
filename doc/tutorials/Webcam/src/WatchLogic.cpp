@@ -9,7 +9,7 @@
 #include "FaceDetector.hpp"
 #include "UsbCamera.hpp"
 
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 
 #include <iostream>
 #include <stdexcept>
@@ -26,10 +26,10 @@ WatchLogic::WatchLogic() = default;
 WatchLogic::~WatchLogic() = default;
 
 // -----------------------------------------------------------------------------
-void WatchLogic::setup(robotik::Mission& p_mission,
-                      robotik::SceneView* /*p_view*/)
+void WatchLogic::setup(robotik::SimulatedMission& p_mission,
+                       robotik::SceneView* /*p_view*/)
 {
-    robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
+    robotik::ConfigNode const& parameters = p_mission.getParameters();
     std::string const device = parameters.text("device", "/dev/video0");
     m_duration = robotik::require(
         parameters.quantity("duration", robotik::Seconds(120.0)));
@@ -81,7 +81,8 @@ void WatchLogic::setup(robotik::Mission& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void WatchLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
+void WatchLogic::reset(robotik::SimulatedMission& p_mission,
+                       robotik::Seed /*p_seed*/)
 {
     // The belief the detector updates: a prior 1 m in front, never seen.
     // Its size is unknown (zero): the height is free, a face is no box on a
@@ -93,7 +94,7 @@ void WatchLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 }
 
 // -----------------------------------------------------------------------------
-void WatchLogic::measure(robotik::Mission const& p_mission,
+void WatchLogic::measure(robotik::SimulatedMission const& p_mission,
                          robotik::Metrics& p_metrics) const
 {
     p_metrics.set("webcam.frames",

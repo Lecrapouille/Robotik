@@ -38,7 +38,7 @@
 #include "RobotIK/Package/Plugin/BuiltinPlugins.hpp"
 #include "RobotIK/Package/Plugin/PluginABI.h"
 #include "RobotIK/Package/Plugin/PluginBuildId.hpp"
-#include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Package/ScenarioLogic.hpp"
 
 #include <cstddef>
 #include <cstdint>

@@ -67,7 +67,7 @@ using compages::success; //!< A Result<void> that worked.
 //!
 //! @code
 //! double const vx =
-//!     robotik::require(p_mission.getSpec().parameters.number("vx", 0.3));
+//!     robotik::require(p_mission.getParameters().number("vx", 0.3));
 //! @endcode
 //! @param p_result A Result met in code that may throw.
 //! @return Its value.

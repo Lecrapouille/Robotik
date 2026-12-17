@@ -9,11 +9,11 @@
 #include "WalkSkills.hpp"
 
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
-#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Mission/Mission.hpp"
-#include "RobotIK/Sim/SceneView.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
+#include "RobotIK/Sim/Config.hpp"
+#include "RobotIK/Sim/SceneView.hpp"
 
 #include <cmath>
 #include <limits>
@@ -40,7 +40,8 @@ robotik::Seconds WalkLogic::physicsStep()
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
+void WalkLogic::setup(robotik::SimulatedMission& p_mission,
+                      robotik::SceneView* p_view)
 {
     robotik::CellDesc const& cell = p_mission.cell().getDesc();
     m_base = robotik::onlyRobot(cell).id + "." + BASE_LINK;
@@ -80,7 +81,7 @@ void WalkLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
         body.joints.push_back(id);
     }
 
-    robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
+    robotik::ConfigNode const& parameters = p_mission.getParameters();
     m_command = { robotik::require(
                       parameters.quantity("vx", robotik::LinearVelocity(0.3))),
                   robotik::require(
@@ -139,7 +140,8 @@ void WalkLogic::paintGround(robotik::SceneView& p_view)
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
+void WalkLogic::reset(robotik::SimulatedMission& p_mission,
+                      robotik::Seed /*p_seed*/)
 {
     m_policy->reset();
     robotik::Pose const base = p_mission.cell().requirePose(m_base);
@@ -154,7 +156,7 @@ void WalkLogic::reset(robotik::Mission& p_mission, robotik::Seed /*p_seed*/)
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::observe(robotik::Mission const& p_mission,
+void WalkLogic::observe(robotik::SimulatedMission const& p_mission,
                         robotik::Seconds /*p_dt*/)
 {
     robotik::Pose const base = p_mission.cell().requirePose(m_base);
@@ -224,7 +226,7 @@ double WalkLogic::commandedRadius() const
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::measure(robotik::Mission const& /*p_mission*/,
+void WalkLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
                         robotik::Metrics& p_metrics) const
 {
     p_metrics.set("humanoid.height_min", m_height_min);

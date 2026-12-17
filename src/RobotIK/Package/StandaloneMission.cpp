@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Mission/StandaloneMission.hpp"
+#include "RobotIK/Package/StandaloneMission.hpp"
 
 #include <stdexcept>
 
@@ -26,10 +26,9 @@ StandaloneMission::~StandaloneMission()
 }
 
 // ----------------------------------------------------------------------------
-Result<StandaloneMission>
-StandaloneMission::open(CellDesc p_desc,
-                     MissionSpec p_spec,
-                     ScenarioLogic* p_logic)
+Result<StandaloneMission> StandaloneMission::open(CellDesc p_desc,
+                                                  SimulatedMissionSpec p_spec,
+                                                  ScenarioLogic* p_logic)
 {
     // A wrong description is a message, before anything is built.
     ROBOTIK_TRY(validate(p_desc, p_spec));
@@ -37,12 +36,11 @@ StandaloneMission::open(CellDesc p_desc,
     try
     {
         StandaloneMission opened;
-        opened.m_mission = std::make_unique<Mission>(
-            *opened.m_world,
-            std::move(p_desc),
-            std::move(p_spec),
-            nullptr,
-            p_logic);
+        opened.m_mission = std::make_unique<SimulatedMission>(*opened.m_world,
+                                                              std::move(p_desc),
+                                                              std::move(p_spec),
+                                                              nullptr,
+                                                              p_logic);
         return opened;
     }
     catch (std::exception const& error)

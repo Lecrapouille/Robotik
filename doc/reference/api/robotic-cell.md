@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-A `RoboticCell` contains the robots, the objects and their shared physics. It gives access to ground truth: where objects really are and what the grippers hold. A `Mission` owns a cell and runs the robot decisions: skills, a controller and beliefs about the world. A `Simulation` owns a mission and evaluates a scenario: assertions, time limit and stop conditions.
+A `RoboticCell` contains the robots, the objects and their shared physics. It gives access to ground truth: where objects really are and what the grippers hold. A `Mission` runs the robot decisions on a team of robots: skills, a controller, beliefs about the world and the dialog. It reads no truth, so it runs the same on real robots. A `SimulatedMission` is a mission that owns a cell, and adds what only a simulation has: the story of the people, the faults it injects and the scenario logic. A `Simulation` owns a simulated mission and evaluates a scenario: assertions, time limit and stop conditions.
 
 ## 🧭 Choose the layer
 
@@ -10,15 +10,17 @@ A `RoboticCell` contains the robots, the objects and their shared physics. It gi
 |--------------|-----|-------------|
 | Move one robot, with your own control loop | [`StandaloneRobot`](robot.md#-get-a-robot-in-one-call) | A model and its setup |
 | Move robots and objects together, with your own control loop | `StandaloneCell` | `CellDesc`: entities, devices, physics fidelity and assets |
-| Run skills, a behavior tree or a plan | `StandaloneMission` | `CellDesc` and `MissionSpec`: controller, perception, faults, story and parameters |
+| Run skills, a behavior tree or a plan on real robots | `Mission` | a `RobotTeam` with its drivers, and a `MissionSpec`: controller, perception, dialog |
+| Run skills, a behavior tree or a plan in the simulator | `StandaloneMission` | `CellDesc` and `SimulatedMissionSpec`: the `MissionSpec`, plus faults, story and parameters |
 | Run a scenario and obtain an assertion verdict | `StandaloneSimulation` | `Scenario`: a cell description, a mission specification and the conditions that judge the run |
 
-The standalone classes create a private ECS world (the entities managed by Compages) and run without a window. If your application already owns a world, construct `RoboticCell`, `Mission` or `Simulation` with that world. The world must outlive the object that uses it.
+The standalone classes create a private ECS world (the entities managed by Compages) and run without a window. If your application already owns a world, construct `RoboticCell`, `SimulatedMission` or `Simulation` with that world. The world must outlive the object that uses it.
 
 | Class | Header |
 |-------|--------|
 | `RoboticCell`, `StandaloneCell` | `RobotIK/Cell/RoboticCell.hpp`, `RobotIK/Cell/StandaloneCell.hpp` |
-| `Mission`, `StandaloneMission` | `RobotIK/Mission/Mission.hpp`, `RobotIK/Mission/StandaloneMission.hpp` |
+| `Mission` | `RobotIK/Mission/Mission.hpp` (librobotik-core) |
+| `SimulatedMission`, `StandaloneMission` | `RobotIK/Package/SimulatedMission.hpp`, `RobotIK/Package/StandaloneMission.hpp` |
 | `Simulation`, `StandaloneSimulation` | `RobotIK/Package/Simulation.hpp`, `RobotIK/Package/StandaloneSimulation.hpp` |
 
 See [Four programs, one per layer](../../tutorials/02-three-programs.md) for complete examples. For every method and its contract, run `make doc`, then open `doc/doxygen/html/index.html`.
@@ -27,20 +29,32 @@ See [Four programs, one per layer](../../tutorials/02-three-programs.md) for com
 
 | Method | Returns |
 |--------|---------|
-| `cell()` | `RoboticCell&`: the robots, the objects, the physics and the truth |
+| `team()` | `RobotTeam&`: the robots, their devices and their clock (the cell, in a simulation) |
 | `skills()` | `SkillScheduler&` |
 | `getBeliefs()` | `Beliefs&`: beliefs shared by the robots |
 | `perception()` | `PerceptionPipeline&`: add detectors here |
-| `faults()` | `FaultInjector&` |
 | `requireContext(id)`, `requireContext()` | `RobotContext&` (the cell context plus the robot): the context passed to the skills of robot `id`; without id, the robot of a cell that has one (several robots: throws); an unknown id throws |
 | `getCellContext()` | `CellContext const&`: what the planner, the tree conditions, the observers and the skills of the cell read: the shared beliefs, the time, the robots (`team`, read only) and the devices of the cell; it names no robot |
 | `getDetectionCamera()` | `Camera const*`: the camera whose frame gave the last detections (a robot's or the cell's), or null |
 | `factory()` | `bt::NodeFactory&`: register custom tree nodes (include `RobotIK/Autonomy/Skills/SkillNodes.hpp`) |
-| `getSpec()` | `MissionSpec const&` (controller, trajectories, parameters, …) |
+| `getSpec()` | `MissionSpec const&` (controller, trajectories, perception, dialog, …) |
 | `planning()` | `PlanningDomain&`: observers and bindings for the PDDL planner ([The PDDL planner: reference](../pddl-planner.md)) |
 | `planner()` | `PlanExecutor*`: the planner controller, or null |
+| `dialog()` | `MissionDialog&`: the conversation; bind its tools before `start()` |
+| `start()` | Activates the robots, adds `Home` and `Stop`, builds the controller, starts the dialog, resets. The first `step` calls it |
 
-Some questions about a mission are free functions in the same header, because they only read the public parts of the mission:
+A `SimulatedMission` adds what only a simulation has:
+
+| Method | Returns |
+|--------|---------|
+| `cell()` | `RoboticCell&`: the robots, the objects, the physics and the truth |
+| `faults()` | `FaultInjector&` |
+| `story()` | `Story const*`: what the actors do, or null |
+| `getParameters()` | `ConfigNode const&`: the `parameters:` section of the scenario |
+| `requireTrajectory(name, robot)` | A trajectory of the scenario, in the base frame of the robot |
+| `observe()` | Copies the true positions of the props into the beliefs (a mock of the perception, for the RL overlay) |
+
+Some questions about a mission are free functions, because they only read the public parts of the mission. `beliefFrame` is in `Mission.hpp`, the others in `SimulatedMission.hpp`:
 
 | Function | Returns |
 |----------|---------|
@@ -48,9 +62,30 @@ Some questions about a mission are free functions in the same header, because th
 | `perceptionOf(mission, "id")`, `perceptionSummary(mission)` | Perception fidelity for one object (`truth`, `noisy_truth`, `sensed`), or a summary for the run report |
 | `hasOracle(mission)` | True when the simulator feeds the beliefs of one object or more |
 
+## 🤖 A mission on real robots
+
+A `Mission` needs a `RobotTeam` only: robots with their drivers (a `RobotBackend` each), no physics, no ECS world, no story. It is in librobotik-core, so a program on the robot links librobotik-core and librobotik-rt, not librobotik-simulation (`make rt-witness` checks it). From `tests/Mission/TestMissionWithoutSimulation.cpp`:
+
+```cpp
+robotik::RobotTeam team;
+robotik::RobotRuntime& arm = team.addRobot("arm", urdf);
+arm.addActuator<robotik::JointGroup>("joints");
+arm.connect(std::make_unique<ServoDriver>());   // the driver of the robot
+
+robotik::MissionSpec spec;
+spec.id = "bench";
+robotik::Mission mission(team, spec);
+robotik::SkillId const raise = mission.skills().add<robotik::MoveJointSkill>(
+    { .name = "Raise" }, "revolute_joint", 0.5_rad);
+mission.start();
+mission.run(raise, 5.0_s);                       // SkillState::Succeeded
+```
+
+A person talks to the robot as in the simulator: the robot needs a `Microphone` and a `Speaker`, and the scenario a `dialog` (`MissionSpec::dialog`). A speech recognizer gives the words to the microphone with `Microphone::hear`; the dialog answers on the speaker, where a speech synthesizer reads them (`Speaker::takeSaid`).
+
 ## ⏱ Time and execution
 
-These methods belong to `Mission`. A mission has no scenario time limit or assertion verdict. Use `Simulation::step` to evaluate those conditions as the mission advances. With a plugin, use `StandaloneSimulation::step` so that the plugin also receives its update.
+These methods belong to `Mission`, so a simulated mission has them too. A mission has no scenario time limit or assertion verdict. Use `Simulation::step` to evaluate those conditions as the mission advances. With a plugin, use `StandaloneSimulation::step` so that the plugin also receives its update.
 
 | Method | Behaviour |
 |--------|-----------|
@@ -80,10 +115,10 @@ The cell supplies one clock for the mission, its contexts, its trees and its pla
 
 | Method | Returns |
 |--------|---------|
-| `requireQuery("skill_succeeded", { "Pick" })` | `std::optional<double>`: a mission or cell query, by name and arguments, without parsing a condition string |
-| `metrics()` | `time`, `controller.success`, the planner counters and the plugin metrics |
+| `requireQuery("skill_succeeded", { "Pick" })` | `std::optional<double>`: a query of the mission by name and arguments, without parsing a condition string. A simulated mission also answers the queries of its story and of its cell (the truth) |
+| `metrics()` | `time`, `controller.success`, the motion and planner counters; a simulated mission adds the plugin metrics |
 | `vocabulary()` | The metrics and the queries a condition may use: compile a condition once with `robotik::compileCondition("(inside a b)", mission.vocabulary())`, then evaluate it with `robotik::evaluate(condition, mission.metrics())` |
-| `requireTrajectory("name")`, `requireTrajectory("name", robot)` | A trajectory of the scenario; the poses of a cartesian one are moved into the base frame of the robot ([Waypoints and trajectories](../../concepts/07-waypoints-and-trajectories.md)) |
+| `requireTrajectory("name")`, `requireTrajectory("name", robot)` | On a simulated mission: a trajectory of the scenario; the poses of a cartesian one are moved into the base frame of the robot ([Waypoints and trajectories](../../concepts/07-waypoints-and-trajectories.md)) |
 
 ## 🏭 `RoboticCell`: what exists
 
@@ -132,7 +167,7 @@ Use these classes in programs without a window, such as tests, the headless host
 |-------|-------|------|----------------|
 | [`StandaloneRobot`](robot.md#-get-a-robot-in-one-call) | Robot | the world and one `RobotRuntime` | none |
 | `StandaloneCell` | Cell | the world and a `RoboticCell` (physics built, first episode started) | none: no job, the program moves the robots |
-| `StandaloneMission` | Mission | the world and a `Mission` (with its `RoboticCell`) | supplied in C++; owned by the caller |
+| `StandaloneMission` | Package | the world and a `SimulatedMission` (with its `RoboticCell`) | supplied in C++; owned by the caller |
 | `StandaloneSimulation` | Package | the world, a `Simulation`, and the plugin library when there is one | supplied in C++ and owned by the caller (`open`), or created and owned by the plugin (`openPlugin`) |
 
 ```mermaid
@@ -145,7 +180,7 @@ classDiagram
     }
     class StandaloneMission {
         +open(desc, spec, logic)$ Result
-        +mission() Mission&
+        +mission() SimulatedMission&
         +cell() RoboticCell&
         +step(dt)
     }
@@ -159,73 +194,77 @@ classDiagram
     StandaloneCell *-- World : destroyed last
     StandaloneCell *-- RoboticCell
     StandaloneMission *-- World : destroyed last
-    StandaloneMission *-- Mission
-    Mission *-- RoboticCell
+    StandaloneMission *-- SimulatedMission
+    SimulatedMission --|> Mission
+    SimulatedMission *-- RoboticCell
+    Mission ..> RobotTeam : runs on
+    RoboticCell --|> RobotTeam
     StandaloneSimulation *-- World : destroyed last
     StandaloneSimulation *-- PluginSession : openPlugin only
     StandaloneSimulation *-- Simulation : destroyed first
-    Simulation *-- Mission
+    Simulation *-- SimulatedMission
     PluginSession ..> ScenarioLogic : creates, frees
     Simulation ..> ScenarioLogic : calls
 ```
 
 ## 🏗 Creation and reset
 
-`StandaloneMission::open` and `Simulation` both build a `Mission`. The mission builds its cell first, lets the scenario logic set it up, and only then connects the backend and starts the first episode. The creation of each robot in the cell is in [How a robot is created](robot.md#-how-a-robot-is-created).
+`StandaloneMission::open` and `Simulation` both build a `SimulatedMission`. It builds its cell first, then the `Mission` part on that cell, lets the scenario logic set it up, and only then connects the backend and starts the mission. The creation of each robot in the cell is in [How a robot is created](robot.md#-how-a-robot-is-created).
 
 ```mermaid
 sequenceDiagram
     participant App as Your program
     participant SM as StandaloneMission
-    participant M as Mission
+    participant M as SimulatedMission
     participant Cell as RoboticCell
     participant Logic as ScenarioLogic
     App->>SM: open(desc, spec, &logic)
     SM->>SM: validate(desc, spec)
-    SM->>M: Mission(world, desc, spec, nullptr, logic)
+    SM->>M: SimulatedMission(world, desc, spec, nullptr, logic)
     M->>Cell: RoboticCell(world, desc, view)
     Note over Cell: one RobotRuntime per robot, devices, records
-    M->>M: scheduler, faults, localization, one RobotContext per robot
-    M->>M: connect the cameras to the perception
+    M->>M: Mission(cell, spec): scheduler, localization, one RobotContext per robot, cameras to the perception
+    M->>M: faults, perception fidelity of each prop
     M->>Logic: setup(mission, view)
     Note over Logic: adds skills, detectors; may set physicsOptions() or a backend
     M->>Cell: connect()
     Note over Cell: MuJoCo backend if none, hold(home)
-    M->>M: skills of the spec, tree nodes
+    M->>M: start(): Home and Stop, tree nodes
     opt spec.controller.planner
         M->>M: achieve(planner)
     end
     opt actors or story events
-        M->>M: create the Story
+        M->>M: started(): create the Story
     end
     M->>M: reset()
     M-->>SM: mission
     SM-->>App: Result#lt;StandaloneMission#gt;
 ```
 
-`Mission::reset(seed)` starts an episode, at the end of the constructor and each time a program calls it:
+`SimulatedMission::reset(seed)` starts an episode, at the end of `start()` and each time a program calls it. The steps in the middle are those of `Mission::reset`:
 
 ```mermaid
 sequenceDiagram
-    participant M as Mission
+    participant M as SimulatedMission
     participant Sched as SkillScheduler
     participant Cell as RoboticCell
     participant WM as Beliefs
     participant Story
     participant Exec as PlanExecutor
     participant Logic as ScenarioLogic
+    M->>M: faults and perception random from the seed
     M->>Cell: getResources().restoreAll()
     M->>Sched: reset()
-    M->>M: faults and perception random from the seed
-    M->>Cell: reset(seed)
+    M->>Cell: reset(seed) (resetRobots)
     Note over Cell: release grasps, seed the sensors, randomize the true poses
-    M->>WM: clear(), add each prop at its described pose
-    opt a story
-        M->>Story: reset(world of the mission, seed)
-    end
+    M->>WM: clear()
     M->>M: loadTree()
     opt a planner
         M->>Exec: reset(seed)
+    end
+    M->>WM: add each prop at its described pose
+    opt a story
+        M->>Story: reset(world of the mission, seed)
     end
     M->>Logic: reset(mission, seed)
 ```
@@ -238,7 +277,7 @@ sequenceDiagram
     participant SS as StandaloneSimulation
     participant PS as PluginSession
     participant Sim as Simulation
-    participant M as Mission
+    participant M as SimulatedMission
     App->>SS: openPlugin(file, setup)
     SS->>PS: setHeadless(true), scan(setup.plugins)
     SS->>PS: prepare(file)
@@ -246,7 +285,7 @@ sequenceDiagram
     PS-->>SS: Ready, or an error
     SS->>SS: loadScenario(file, assets) or setup.scenario(assets)
     SS->>Sim: Simulation(world, scenario, nullptr, plugin.logic())
-    Sim->>M: Mission(world, cell, mission, view, logic)
+    Sim->>M: SimulatedMission(world, cell, mission, view, logic)
     Sim->>Sim: compile the assertions and stop_when
     Note over Sim: a typo is a load error
     SS->>PS: attach(simulation)
@@ -258,13 +297,13 @@ sequenceDiagram
 
 ## 🧳 `StandaloneMission`
 
-`StandaloneMission::open(desc, spec = {}, logic = nullptr)` builds a cell and its mission without a scenario file. The empty `MissionSpec` leaves the program in control of which skills to request.
+`StandaloneMission::open(desc, spec = {}, logic = nullptr)` builds a cell and its mission without a scenario file. The empty `SimulatedMissionSpec` leaves the program in control of which skills to request.
 
 The following excerpt uses the robot and cube from `LayerExamples.TaskRunsOneSkill` in `tests/Examples/TestLayerExamples.cpp`. Run it from the repository root so that the model path resolves.
 
 ```cpp
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
-#include "RobotIK/Mission/StandaloneMission.hpp"
+#include "RobotIK/Package/StandaloneMission.hpp"
 
 // Inside a function that returns a robotik::Result.
 robotik::EntityDesc arm;
@@ -279,7 +318,7 @@ robotik::CellDesc description;
 description.entities = { arm, cube };
 
 ROBOTIK_TRY_LET(opened, robotik::StandaloneMission::open(std::move(description)));
-robotik::Mission& mission = opened.mission();
+robotik::SimulatedMission& mission = opened.mission();
 auto const raise = mission.skills().add<robotik::MoveJointSkill>(
     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
 robotik::SkillState const state = mission.run(raise, robotik::Seconds(10.0));
@@ -291,10 +330,10 @@ The callbacks have different access rights:
 
 | Callback | Receives | Use |
 |----------|----------|-----|
-| `setup`, `reset` | `Mission&` | Register skills and detectors, configure the cell, initialize the episode |
+| `setup`, `reset` | `SimulatedMission&` | Register skills and detectors, configure the cell, initialize the episode |
 | `act` | `RobotContext&` | Command from measurements and beliefs |
 | `simulate` | `RoboticCell&` | Simulate what the world does by itself |
-| `observe`, `measure` | `Mission const&` | Read the truth and publish metrics |
+| `observe`, `measure` | `SimulatedMission const&` | Read the truth and publish metrics |
 
 See [`ScenarioLogic`](scenario-logic.md) for the callback signatures. Plugin loading belongs to the Package layer: use `StandaloneSimulation::openPlugin` to load a plugin library.
 

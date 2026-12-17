@@ -21,9 +21,9 @@
 
 #pragma once
 
-#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Mission/Story/StorySpec.hpp"
+#include "RobotIK/Package/Story/StorySpec.hpp"
+#include "RobotIK/Sim/Config.hpp"
 
 #include <string>
 #include <vector>

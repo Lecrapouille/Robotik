@@ -9,7 +9,7 @@
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Backends/External/ExternalWorld.hpp"
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 
@@ -130,7 +130,8 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-void PollenLogic::setup(robotik::Mission& p_mission, robotik::SceneView*)
+void PollenLogic::setup(robotik::SimulatedMission& p_mission,
+                        robotik::SceneView*)
 {
     if (p_mission.cell().getDesc().physics.backend !=
         robotik::PhysicsSpec::Backend::External)
@@ -151,7 +152,7 @@ void PollenLogic::setup(robotik::Mission& p_mission, robotik::SceneView*)
         }
     }
     runtime.addActuator<PollenDrive>("pollen_drive");
-    auto const& parameters = p_mission.getSpec().parameters;
+    auto const& parameters = p_mission.getParameters();
     m_socket = parameters.text("robot_socket",
                                ".cache/microduck-env/state/duck-a.sock");
     m_launcher = parameters.text("launcher", ".cache/microduck-env/duck-sim");
@@ -192,7 +193,7 @@ void PollenLogic::setup(robotik::Mission& p_mission, robotik::SceneView*)
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::reset(robotik::Mission& p_mission, robotik::Seed)
+void PollenLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed)
 {
     auto& world = *p_mission.cell().external();
     world.clear();
@@ -234,7 +235,7 @@ void PollenLogic::reset(robotik::Mission& p_mission, robotik::Seed)
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::receive(robotik::Mission& p_mission,
+void PollenLogic::receive(robotik::SimulatedMission& p_mission,
                           PollenLink::Sample const& p_sample)
 {
     auto& world = *p_mission.cell().external();
@@ -342,7 +343,8 @@ void PollenLogic::stop() noexcept
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::observe(robotik::Mission const& p_mission, robotik::Seconds)
+void PollenLogic::observe(robotik::SimulatedMission const& p_mission,
+                          robotik::Seconds)
 {
     if (!m_link.isOpen())
     {
@@ -357,7 +359,7 @@ void PollenLogic::observe(robotik::Mission const& p_mission, robotik::Seconds)
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::measure(robotik::Mission const&,
+void PollenLogic::measure(robotik::SimulatedMission const&,
                           robotik::Metrics& p_metrics) const
 {
     p_metrics.set("duck.height_min", m_min_height.value());

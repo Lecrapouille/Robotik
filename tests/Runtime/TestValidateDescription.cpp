@@ -10,8 +10,8 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Mission/ScenarioLogic.hpp"
-#include "RobotIK/Mission/StandaloneMission.hpp"
+#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Package/StandaloneMission.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 
 #include <stdexcept>
@@ -82,7 +82,7 @@ TEST(ValidateDescription, ACellOfDevicesNeedsNoRobot)
     CountingLogic logic;
     auto opened = robotik::StandaloneMission::open(description, {}, &logic);
     ASSERT_TRUE(opened) << opened.error();
-    robotik::Mission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = opened.value().mission();
     EXPECT_TRUE(mission.cell().runtimes().empty());
     EXPECT_TRUE(mission.getCellContext().team.empty());
     EXPECT_NE(mission.cell().getDevices().getSensors().find<robotik::Camera>(

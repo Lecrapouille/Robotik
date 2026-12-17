@@ -31,7 +31,7 @@ public:
     //! Does all of WatchLogic::setup, then reads the parameters lost_after
     //! and smoothing.
     // -------------------------------------------------------------------------
-    void setup(robotik::Mission& p_mission,
+    void setup(robotik::SimulatedMission& p_mission,
                robotik::SceneView* p_view) override;
 
     // -------------------------------------------------------------------------
@@ -40,7 +40,8 @@ public:
     //! limits of the wrist, and starts the smoothed targets at home.
     //! @throws std::invalid_argument when the robot lacks one of these joints.
     // -------------------------------------------------------------------------
-    void reset(robotik::Mission& p_mission, robotik::Seed p_seed) override;
+    void reset(robotik::SimulatedMission& p_mission,
+               robotik::Seed p_seed) override;
 
     // -------------------------------------------------------------------------
     //! When the belief @c face was seen less than lost_after ago: aims
@@ -56,7 +57,7 @@ public:
     //! Publishes the metrics of WatchLogic, plus @c webcam.yaw and
     //! @c webcam.pitch: the smoothed targets from home (rad, left positive).
     // -------------------------------------------------------------------------
-    void measure(robotik::Mission const& p_mission,
+    void measure(robotik::SimulatedMission const& p_mission,
                  robotik::Metrics& p_metrics) const override;
 
 private:

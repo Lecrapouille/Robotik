@@ -5,10 +5,10 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Mission/Story/StoryQueries.hpp"
+#include "RobotIK/Package/Story/StoryQueries.hpp"
 
 #include "RobotIK/Cell/CellDesc.hpp"
-#include "RobotIK/Mission/Story/Story.hpp"
+#include "RobotIK/Package/Story/Story.hpp"
 
 #include <algorithm>
 #include <cmath>

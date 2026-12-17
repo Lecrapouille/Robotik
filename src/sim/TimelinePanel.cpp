@@ -117,7 +117,7 @@ static std::string formatTime(double p_t, double p_step)
 
 // -----------------------------------------------------------------------------
 //! Robot a skill drives: its description, else the first robot.
-static std::string const& robotOf(robotik::Mission const& p_mission,
+static std::string const& robotOf(robotik::SimulatedMission const& p_mission,
                                   robotik::SkillId p_id)
 {
     static std::string const none;
@@ -365,7 +365,7 @@ static void timeWindow(TimelineView const& p_view,
 //! Rows to draw, from the skills, the robots and the resources.
 static std::vector<Row> rowsOf(App const& p_app)
 {
-    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SimulatedMission const& mission = p_app.simulation->mission();
     robotik::SkillScheduler const& skills = mission.skills();
     robotik::ResourceManager const& resources = mission.cell().getResources();
     TimelineView const& view = p_app.ui.timeline;
@@ -887,7 +887,7 @@ void timelineView(App& p_app)
         return;
     }
     robotik::Simulation const& simulation = *p_app.simulation;
-    robotik::Mission const& mission = simulation.mission();
+    robotik::SimulatedMission const& mission = simulation.mission();
     robotik::SkillScheduler const& skills = mission.skills();
     robotik::ResourceManager const& resources = mission.cell().getResources();
     std::span<robotik::SkillRun const> const trace = skills.trace();

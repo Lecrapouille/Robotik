@@ -9,7 +9,7 @@
 
 #include "RobotIK/Autonomy/Grafcet/GrafcetController.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 
 // Only this file and EventGraph.cpp of Package include TimedPetriNetEditor.
 #include "PetriNet/Grafcet.hpp"
@@ -170,7 +170,7 @@ static std::string argumentOf(std::string const& p_name, std::string_view p_word
 
 // -----------------------------------------------------------------------------
 //! Reads the graphs of the controller and the resources of their skills.
-static Result<void> buildModel(Mission const& p_mission,
+static Result<void> buildModel(SimulatedMission const& p_mission,
                                GrafcetController const& p_grafcet,
                                Model& p_model)
 {
@@ -562,7 +562,8 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-Result<LivenessReport> checkLiveness(Mission const& p_mission, std::size_t p_limit)
+Result<LivenessReport> checkLiveness(SimulatedMission const& p_mission,
+                                     std::size_t p_limit)
 {
     GrafcetController const* grafcet = p_mission.grafcet();
     if (grafcet == nullptr)

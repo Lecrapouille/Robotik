@@ -10,7 +10,7 @@ If the words *observation*, *action*, *reward*, *episode* are new, read [Reinfor
 
 ![The policy sends an action, the simulation returns an observation and a reward.](images/rl-loop.svg)
 
-`robotik::Environment` (`include/RobotIK/Mission/Learning/Environment.hpp`):
+`robotik::Environment` (`include/RobotIK/Package/Learning/Environment.hpp`):
 
 | Operation | Does |
 |-----------|------|
@@ -46,7 +46,7 @@ A **privileged** dimension comes from the simulator ground truth: a real robot c
 
 ## 🎬 An environment from a scenario
 
-`robotik::SimulationEnvironment` turns a robot cell into an environment (a scenario file, or a `CellDesc` and a `MissionSpec` written in C++), from three swappable parts:
+`robotik::SimulationEnvironment` turns a robot cell into an environment (a scenario file, or a `CellDesc` and a `SimulatedMissionSpec` written in C++), from three swappable parts:
 
 ![Inside an environment: ActionAdapter, Mission, ObservationBuilder, RewardEvaluator.](images/rl-environment.svg)
 

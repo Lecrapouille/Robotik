@@ -9,10 +9,11 @@
 #
 #   robotik-rt          Common, Hal, Robot: what runs on the robot. No
 #                       physics engine, no 3D world, no YAML.
-#   robotik-core        Autonomy: what decides (skills, beliefs, trees,
-#                       planner, dialog). Uses robotik-rt.
-#   robotik-simulation  Backends, Sim, Cell, Mission, Package: engines,
-#                       scenes, files, cells, missions, plugins. Uses
+#   robotik-core        Autonomy, Mission: what decides (skills, beliefs,
+#                       trees, planner, dialog, the mission of a team).
+#                       Uses robotik-rt.
+#   robotik-simulation  Backends, Sim, Cell, Package: engines, scenes,
+#                       cells, simulated missions, files, plugins. Uses
 #                       robotik-core. The hosts and the plugins link it.
 #
 # Shared, so that the simulator and the plugins it loads share one copy of
@@ -52,12 +53,12 @@ robotik-rt.SOURCES := $(call robotik-sources,Common Hal Robot)
 robotik-rt.PUBLIC_INCLUDES := ../../include
 robotik-rt.DEPENDS := Compages pugixml ruckig $(ROBOTIK_PHYSICS)
 
-robotik-core.DESCRIPTION := RobotIK decisions: skills, beliefs, behavior trees, planner, dialog
-robotik-core.SOURCES := $(call robotik-sources,Autonomy)
+robotik-core.DESCRIPTION := RobotIK decisions: skills, beliefs, behavior trees, planner, dialog, missions
+robotik-core.SOURCES := $(call robotik-sources,Autonomy Mission)
 robotik-core.DEPENDS := robotik-rt blackthorn kairos TimedPetriNet TimedPetriIO
 
-robotik-simulation.DESCRIPTION := RobotIK simulation: physics, scenes, cells, missions, scenarios, plugins
-robotik-simulation.SOURCES := $(call robotik-sources,Backends Sim Cell Mission Package)
+robotik-simulation.DESCRIPTION := RobotIK simulation: physics, scenes, cells, simulated missions, scenarios, plugins
+robotik-simulation.SOURCES := $(call robotik-sources,Backends Sim Cell Package)
 robotik-simulation.DEPENDS := robotik-core Compages-World pugixml TimedPetriMaxPlus TimedPetriAnalysis
 ifneq ($(TARGET_OS),Emscripten)
     robotik-simulation.LIBS := -ldl

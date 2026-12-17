@@ -236,10 +236,10 @@ for t, l, k in libs:
 s.legend(["lib", "future"])
 s.save(f"{A}/robotik-backends.svg")
 
-# Concept 06: the layers (a diamond: Cell and Autonomy side by side), and
+# Concept 06: the layers (a diamond: Cell and Mission side by side), and
 # the library of each one
-s = Svg(900, 700, "The layers of RobotIK",
-        "From the top, in librobotik-simulation: Package (files and plugins, Simulation, RunReport, assertions, plugin ABI), Mission (a job: Mission, MissionSpec, ScenarioLogic, faults, story, learning), Cell (robots and objects in one physics: CellDesc, RoboticCell, grasps, ground truth), Sim (what simulates one robot: RobotScene, StandaloneRobot, asset packs, YAML Config) and Backends (MuJoCo, another simulator). Beside Cell, in librobotik-core: Autonomy (what decides: skills, scheduler, beliefs, perception, planning). At the bottom, in librobotik-rt: Robot (one robot and the team of robots: Robot, RobotRuntime, RobotTeam, joints, sensors, actuators, kinematics, motion), Hal (RobotBackend, RobotIo, PhysicsWorld, Clock, Pacer) and Common (units, poses, Result, Signal, conditions). Each layer uses only the layers below it; Cell and Autonomy do not see each other, Robot and Backends neither.",
+s = Svg(900, 600, "The layers of RobotIK",
+        "From the top, in librobotik-simulation: Package (the simulation of a job and the files: SimulatedMission with its cell, story and faults, Simulation, RunReport, assertions, plugin ABI). Under it, side by side: Cell (robots and objects in one physics: CellDesc, RoboticCell, grasps, ground truth), in librobotik-simulation, and Mission (the job of a team of robots, on real robots or simulated: Mission, MissionSpec, MissionDialog), in librobotik-core. Under Cell: Sim (what simulates one robot: RobotScene, StandaloneRobot, asset packs, YAML Config) and Backends (MuJoCo, another simulator). Under Mission, in librobotik-core: Autonomy (what decides: skills, scheduler, beliefs, perception, planning). At the bottom, in librobotik-rt: Robot (one robot and the team of robots: Robot, RobotRuntime, RobotTeam, joints, sensors, actuators, kinematics, motion), Hal (RobotBackend, RobotIo, PhysicsWorld, Clock, Pacer) and Common (units, poses, Result, Signal, conditions). Each layer uses only the layers below it; Cell and Mission do not see each other, Robot and Backends neither.",
         "Each layer uses only the layers below it")
 
 def layer(x, y, w, title, sub, line):
@@ -249,21 +249,20 @@ def layer(x, y, w, title, sub, line):
     s.text(x + 20, y + 52, line, "small")
 
 y = 64
-layer(32, y, 836, "Package", "files, plugins · simulation", "Simulation (scenario = mission + verdict), RunReport, YAML files, assertions, plugin ABI")
-s.arrow([(450, y + 70), (450, y + 86)])
-y += 86
-layer(32, y, 836, "Mission", "a job · simulation", "Mission (controller, scheduler, beliefs), MissionSpec, ScenarioLogic, faults, story, learning")
+layer(32, y, 836, "Package", "simulation of a job, files, plugins · simulation", "SimulatedMission (Mission + cell, story, faults), Simulation (+ verdict), YAML files, plugin ABI")
 s.arrow([(236, y + 70), (236, y + 86)])
 s.arrow([(664, y + 70), (664, y + 86)])
 y += 86
 layer(32, y, 408, "Cell", "what exists · simulation", "RoboticCell, CellDesc, grasps, truth")
-layer(460, y, 408, "Autonomy", "what decides · core", "skills, scheduler, beliefs, planning (no truth)")
+layer(460, y, 408, "Mission", "a job of a team · core", "Mission on a RobotTeam, dialog (no truth)")
 s.arrow([(236, y + 70), (236, y + 86)])
-s.arrow([(664, y + 70), (664, y + 172)])
+s.arrow([(664, y + 70), (664, y + 86)])
 y += 86
 layer(32, y, 408, "Sim", "one simulated robot · simulation", "RobotScene, StandaloneRobot, assets, Config")
+layer(460, y, 408, "Autonomy", "what decides · core", "skills, scheduler, beliefs, planning (no truth)")
 s.arrow([(236, y + 70), (236, y + 86)])
-s.arrow([(440, y + 50), (560, y + 86)])
+s.arrow([(400, y + 70), (400, y + 78), (560, y + 78), (560, y + 86)])
+s.arrow([(664, y + 70), (664, y + 86)])
 y += 86
 layer(32, y, 408, "Backends", "engines · simulation", "MujocoBackend, ExternalWorld; no robot class")
 layer(460, y, 408, "Robot", "the robots · rt", "Robot, RobotRuntime, RobotTeam, sensors, motion")

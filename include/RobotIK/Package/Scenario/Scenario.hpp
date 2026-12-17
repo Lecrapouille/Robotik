@@ -68,15 +68,15 @@
 
 #pragma once
 
-#include "RobotIK/Sim/Config.hpp"
+#include "RobotIK/Autonomy/Planning/Pddl.hpp"
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Package/Faults.hpp"
 #include "RobotIK/Package/Scenario/Assertions.hpp"
 #include "RobotIK/Package/Scenario/Trajectory.hpp"
 #include "RobotIK/Package/Scenario/World.hpp"
+#include "RobotIK/Package/SimulatedMissionSpec.hpp"
 #include "RobotIK/Sim/Assets/AssetResolver.hpp"
-#include "RobotIK/Mission/Faults.hpp"
-#include "RobotIK/Autonomy/Planning/Pddl.hpp"
-#include "RobotIK/Mission/MissionSpec.hpp"
+#include "RobotIK/Sim/Config.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -177,7 +177,7 @@ inline constexpr double DIALOG_TIMEOUT_S = 120.0;
 
 // ****************************************************************************
 //! Interpreted scenario: a @ref CellDesc (what exists) and a
-//! @ref MissionSpec (what the robots must do), plus how the run is judged
+//! @ref SimulatedMissionSpec (what the robots must do), plus how the run is judged
 //! (time limit, stop condition, assertions).
 //!
 //! A scenario keeps the same descriptions used by a C++ program. A test can
@@ -200,7 +200,7 @@ struct Scenario
     //! What exists: robots, objects, physics fidelity (the world file).
     CellDesc cell;
     //! What the robots must do: controller, faults, beliefs, story.
-    MissionSpec mission;
+    SimulatedMissionSpec mission;
     //! Free text for the user.
     std::string description;
     //! File the scenario was read from.

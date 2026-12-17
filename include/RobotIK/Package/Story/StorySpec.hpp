@@ -19,7 +19,7 @@
 //! - Expects: ids of events are unique; an action that moves names an actor
 //!   of type @c actor in the world (checked when the cell is built). A
 //!   keyword that is not built in is a @ref StoryAction::Type::Custom action:
-//!   a scenario logic adds it (@ref robotik::Mission::addStoryAction), else
+//!   a scenario logic adds it (@ref robotik::SimulatedMission::addStoryAction), else
 //!   the mission refuses it when it is built.
 //! - Errors: none here; the reader and @ref robotik::Story return a message.
 // ****************************************************************************

@@ -11,7 +11,7 @@
 //! whether an event finished or someone spoke.
 //! @c (said visitor hello), @c (story_var registered), @c (at visitor desk)...
 //!
-//! The @ref Mission adds them to its vocabulary; another program that plays a
+//! The @ref SimulatedMission adds them to its vocabulary; another program that plays a
 //! story on its own @ref StoryWorld adds them to the vocabulary it compiles
 //! the story with (doc/reference/story-file.md, "Queries of the story").
 //!

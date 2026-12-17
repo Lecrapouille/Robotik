@@ -14,7 +14,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Mission/MissionSpec.hpp"
+#include "RobotIK/Package/SimulatedMissionSpec.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -200,7 +200,8 @@ struct FlyScenario
     //! @throws std::runtime_error when the world has no food.
     // ------------------------------------------------------------------------
     [[nodiscard]] static FlyScenario
-    from(robotik::CellDesc const& p_cell, robotik::MissionSpec const& p_spec);
+    from(robotik::CellDesc const& p_cell,
+         robotik::SimulatedMissionSpec const& p_spec);
 };
 
 //! Names used for the six legs in the robot model: front to back, left then

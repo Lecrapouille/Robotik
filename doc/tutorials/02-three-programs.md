@@ -106,7 +106,7 @@ Use this layer if your program has its own control loop and needs objects, a flo
 
 ![Mission layer: register Raise, then run the mission until the skill succeeds or the time limit is reached.](images/task-skill-run.svg)
 
-The third program describes a robot and a cube in C++. An `EntityDesc` is the data of one item of the world. `CellDesc` collects the items: it describes what exists. What the robots must do (a behavior tree, faults) would go in a `MissionSpec`; this program needs none. At this point, nothing is built.
+The third program describes a robot and a cube in C++. An `EntityDesc` is the data of one item of the world. `CellDesc` collects the items: it describes what exists. What the robots must do (a behavior tree, faults) would go in a `SimulatedMissionSpec`; this program needs none. At this point, nothing is built.
 
 ```cpp
 // Define a 6-axis robot arm
@@ -133,7 +133,7 @@ Then the program opens a mission on this world, adds a skill and runs it:
 ```cpp
 // Build the cell from its description.
 robotik::StandaloneMission opened = robotik::require(robotik::StandaloneMission::open(std::move(description)));
-robotik::Mission& mission = opened.mission();
+robotik::SimulatedMission& mission = opened.mission();
 
 // Register Raise and run it with a ten-second limit.
 auto const raise = mission.skills().add<robotik::MoveJointSkill>({ .name = "Raise" }, "joint2", robotik::Radians(0.5));

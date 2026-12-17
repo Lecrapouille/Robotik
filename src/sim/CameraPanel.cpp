@@ -273,7 +273,7 @@ void cameraInset(App& p_app, ImVec2 p_view_at, ImVec2 p_view_size)
     {
         return;
     }
-    // A small scene (beside the graph in Mission) keeps all its room, and
+    // A small scene (beside the graph in SimulatedMission) keeps all its room, and
     // the Cameras panel, when shown, already has the pictures.
     if (p_view_size.x < 560.0F)
     {

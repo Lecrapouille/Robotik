@@ -10,11 +10,11 @@
 #include "ArmSkills.hpp"
 #include "TraySkills.hpp"
 
-#include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Autonomy/Beliefs.hpp"
-#include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
+#include "RobotIK/Common/Metrics.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -66,7 +66,7 @@ describe(std::string p_name,
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::setup(robotik::Mission& p_mission,
+void TrayLogic::setup(robotik::SimulatedMission& p_mission,
                       robotik::SceneView* /*p_view*/)
 {
     for (robotik::EntityDesc const& entity :
@@ -109,7 +109,7 @@ void TrayLogic::setup(robotik::Mission& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::addCarrierSkills(robotik::Mission& p_mission,
+void TrayLogic::addCarrierSkills(robotik::SimulatedMission& p_mission,
                                  robotik::Robot const& p_robot)
 {
     robotik::ActuatorSet const& actuators = p_robot.getActuators();
@@ -161,7 +161,7 @@ void TrayLogic::addCarrierSkills(robotik::Mission& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::addDrillSkills(robotik::Mission& p_mission,
+void TrayLogic::addDrillSkills(robotik::SimulatedMission& p_mission,
                                robotik::Robot const& p_robot)
 {
     std::vector<robotik::ResourceRequirement> arm;
@@ -222,7 +222,7 @@ static bool heldByAnyone(robotik::CellContext const& p_context,
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::addPlanning(robotik::Mission& p_mission)
+void TrayLogic::addPlanning(robotik::SimulatedMission& p_mission)
 {
     using robotik::Args;
     using robotik::CellContext;
@@ -306,7 +306,7 @@ void TrayLogic::addPlanning(robotik::Mission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::reset(robotik::Mission& /*p_mission*/,
+void TrayLogic::reset(robotik::SimulatedMission& /*p_mission*/,
                       robotik::Seed /*p_seed*/)
 {
     m_drilled.clear();
@@ -315,7 +315,7 @@ void TrayLogic::reset(robotik::Mission& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::observe(robotik::Mission const& p_mission,
+void TrayLogic::observe(robotik::SimulatedMission const& p_mission,
                         robotik::Seconds p_dt)
 {
     // A tray is drilled once the drill followed its whole path on it.
@@ -364,7 +364,7 @@ void TrayLogic::observe(robotik::Mission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::measure(robotik::Mission const& /*p_mission*/,
+void TrayLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
                         robotik::Metrics& p_metrics) const
 {
     p_metrics.set("dual_arm.overlap", m_overlap);

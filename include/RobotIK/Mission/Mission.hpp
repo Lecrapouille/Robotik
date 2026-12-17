@@ -7,109 +7,98 @@
 
 // ****************************************************************************
 //! @file Mission.hpp
-//! Runs a job in a robot work area. It chooses skills, shares devices, updates
-//! the robot estimates, applies faults and plays the story.
+//! Runs a job with a team of robots: it chooses the skills, shares the
+//! devices, updates what the robots believe and talks with the people. It
+//! works the same on real robots and in the simulator.
 //!
-//! The cell is what exists (robots, objects, physics, truth); the mission is
-//! what the robots do in it. A C++ program builds one from a
-//! @ref robotik::CellDesc and a @ref robotik::MissionSpec (or calls
-//! @ref robotik::StandaloneMission::open); the Package layer builds one from
-//! a scenario file. Headless unless a @ref robotik::SceneView is given.
+//! The team is what moves (@ref robotik::RobotTeam: robots, devices,
+//! clock); the mission is what the robots do. On real robots a program
+//! builds one on its team; in the simulator the Package layer builds a
+//! @c SimulatedMission, which adds the cell (physics, truth), the story of
+//! the people and the faults around this class.
 //!
 //! @par Contract
-//! - Promises: same descriptions and same seed, same run. The beliefs
-//!   (@ref robotik::Mission::getBeliefs) are kept apart from the truth, which
-//!   is read on the cell (@ref robotik::Mission::cell): the skills and the
-//!   planner are compiled without the Cell layer (@c make @c check-layers).
-//! - Expects: one @ref robotik::Mission::step per control period.
-//! - Errors: descriptions that cannot be built throw @c std::runtime_error
-//!   in the constructor (@ref robotik::StandaloneMission::open turns it into
-//!   a @c Result); a name written in C++ that the world does not have throws
+//! - Promises: the mission reads no truth: its beliefs come from the
+//!   cameras (@ref robotik::Mission::perception) and from what the skills
+//!   write; it is compiled without the Cell, Sim and Backends layers
+//!   (@c make @c check-layers) and links with librobotik-core.
+//! - Expects: the skills are added, then @ref robotik::Mission::start is
+//!   called once (the first @ref robotik::Mission::step calls it), then one
+//!   @ref robotik::Mission::step per control period.
+//! - Errors: descriptions that cannot be built (a behavior tree, a GRAFCET,
+//!   a domain) throw @c std::runtime_error in @ref robotik::Mission::start;
+//!   a name written in C++ that the team does not have throws
 //!   @c std::invalid_argument (methods that start with @c require).
 // ****************************************************************************
 
 #pragma once
 
-#include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
 #include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Grafcet/GrafcetController.hpp"
+#include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
-#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Common/Status.hpp"
-#include "RobotIK/Common/TreeTypes.hpp"
-#include "RobotIK/Cell/RoboticCell.hpp"
 #include "RobotIK/Common/Condition.hpp"
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Mission/Faults.hpp"
+#include "RobotIK/Common/Status.hpp"
+#include "RobotIK/Common/TreeTypes.hpp"
 #include "RobotIK/Mission/MissionSpec.hpp"
-#include "RobotIK/Mission/ScenarioLogic.hpp"
-#include "RobotIK/Mission/Story/Story.hpp"
+#include "RobotIK/Robot/RobotTeam.hpp"
 
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
-namespace compages::world
-{
-class World;
-}
-
 namespace robotik
 {
 
-class Story;
 class MissionDialog;
 
 // ****************************************************************************
-//! Robots of a cell doing a job together, replayable from a seed.
+//! Robots of a team doing a job together, replayable from a seed.
 //!
-//! The cell stores the actual world but makes no decisions. A mission adds the
-//! controller, skill scheduling, world estimates, recovery tests and story. It
-//! keeps the estimates used by skills separate from the actual state used for
-//! checking results.
+//! Why: the decision of a job (which skill now, what the robots believe,
+//! what a person asked) is the same on real robots and in the simulator.
+//! This class holds it, on a @ref RobotTeam: it never reads the truth, it
+//! needs no physics and no ECS world.
 //!
-//! When: a program runs a job, with or without files. A test or an
-//! application builds it from a @ref CellDesc and a @ref MissionSpec
-//! (@ref robotik::StandaloneMission::open); the Package layer builds it from
-//! a scenario file.
+//! When: a program runs a job on real robots (its team has the drivers),
+//! or a test runs one on robots without physics. In the simulator, use
+//! @c SimulatedMission (Package layer), which derives from this class.
 //!
-//! Each step performs these operations in order:
-//! - apply faults;
-//! - update the controller, which requests skills;
+//! How: each step performs these operations in order:
+//! - before the decision, the simulation may inject its faults;
+//! - update the controller (behavior tree, planner or GRAFCET), which
+//!   requests skills;
 //! - start eligible skills and update running skills;
-//! - advance the cell, including physics, sensors, perception, grasps and
-//! contacts;
-//! - update object estimates that use @c truth or @c noisy_truth sources;
-//! - advance the story;
-//! - call scenario logic @c act, @c simulate and @c observe.
+//! - step the team: commands out, physics (in a simulation), measures in,
+//!   sensors, cameras to beliefs;
+//! - the dialog hears the microphones and answers with the speaker;
+//! - the simulation plays its story and its scenario logic.
 //!
-//! The same descriptions and seed reproduce the same run. @ref cell exposes
-//! actual positions; a skill receives only its @ref RobotContext. For @c truth
-//! or @c noisy_truth perception, the mission generates estimates from the
-//! actual state. The report identifies this simulated source; see @ref
-//! PerceptionSpec and @ref perceptionSummary.
+//! The same descriptions and seed reproduce the same run.
 //!
 //! Limits: the mission does not judge a run (time limit, assertions): that
-//! is the job of the @c Simulation of the Package layer. The controller stops
-//! being ticked once it succeeds or fails (see @ref status), or when
-//! @ref stopController is called; the physics keeps running.
+//! is the job of the @c Simulation of the Package layer. The controller
+//! stops being ticked once it succeeds or fails (see @ref status), or when
+//! @ref stopController is called; the robots keep running.
 //!
-//! From tests/Examples/TestLayerExamples.cpp (TaskRunsOneSkill):
+//! From tests/Mission/TestMissionWithoutSimulation.cpp:
 //! @code
-//! robotik::StandaloneMission opened =
-//!     robotik::require(robotik::StandaloneMission::open(std::move(desc)));
-//! robotik::Mission& mission = opened.mission();
+//! robotik::RobotTeam team;
+//! team.addRobot("arm", urdf).connect(std::move(driver)); // a real driver
+//! robotik::Mission mission(team, spec);
 //! auto const raise = mission.skills().add<robotik::MoveJointSkill>(
-//!     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
+//!     { .name = "Raise" }, "revolute_joint", robotik::Radians(0.5));
+//! mission.start();
 //! mission.run(raise, robotik::Seconds(10.0));         // SkillState::Succeeded
-//! mission.cell().requirePose("cube").position.x;      // truth, for a measure
 //! @endcode
 // ****************************************************************************
 class Mission
@@ -120,33 +109,38 @@ public:
     Mission& operator=(Mission const&) = delete;
 
     // -------------------------------------------------------------------------
-    //! Builds the cell, the beliefs, the scheduler and the controller; calls
-    //! @ref ScenarioLogic::setup, then builds the physics of the cell, then
-    //! resets with the seed of the mission.
-    //! @param p_world ECS world receiving the entities; it must outlive the
-    //!   mission.
-    //! @param p_desc What exists: robots, objects, physics fidelity.
-    //! @param p_spec What the robots must do: controller, faults, beliefs.
-    //! @param p_view Rendering hooks, or null for a headless run.
-    //! @param p_logic Scenario logic (skills, detectors, metrics); not owned,
-    //!   it must outlive the mission.
-    //! @throws std::runtime_error when a description breaks a rule of
-    //!   @ref validate or a model cannot be loaded.
+    //! Builds the beliefs, the scheduler and the dialog on a team. Add the
+    //! skills, the detectors and the planner bindings, then call
+    //! @ref start.
+    //! @param p_team The robots; it must outlive the mission. Its robots and
+    //!   devices are added: the mission adds none.
+    //! @param p_spec What the robots must do: controller, beliefs, dialog.
+    //! @param p_entities What the planner and the dialog may name: objects,
+    //!   places, people, with their kind and their words.
+    //! @param p_cell_id Name of the work area (@ref CellContext::id).
     // -------------------------------------------------------------------------
-    Mission(compages::world::World& p_world,
-            CellDesc p_desc,
+    Mission(RobotTeam& p_team,
             MissionSpec p_spec,
-            SceneView* p_view = nullptr,
-            ScenarioLogic* p_logic = nullptr);
-    ~Mission();
+            std::vector<PlanningEntity> p_entities = {},
+            std::string p_cell_id = {});
+    virtual ~Mission();
 
     // --- Running -------------------------------------------------------------
+
+    // -------------------------------------------------------------------------
+    //! Activates the robots, adds the skills @c Home and @c Stop, builds the
+    //! controller (behavior tree, planner, GRAFCET), starts the dialog, then
+    //! resets with the seed of the mission. Does nothing the second time.
+    //! @throws std::runtime_error when the controller cannot be built.
+    // -------------------------------------------------------------------------
+    void start();
 
     // -------------------------------------------------------------------------
     //! Advance the run by one step, in the order described above. @c
     //! RobotContext::dt is the time since the previous decision update. The
     //! first update uses @p p_dt. Decisions are not updated if the clock has
-    //! not advanced; see @ref stalledSteps.
+    //! not advanced; see @ref stalledSteps. Calls @ref start first if it
+    //! was not called.
     //!
     //! @code
     //! while (mission.status() == robotik::Status::RUNNING ||
@@ -154,24 +148,23 @@ public:
     //!     mission.step(robotik::Seconds(0.01));
     //! @endcode
     //!
-    //! @param p_dt Duration asked for the step (the physics step in a
-    //!   simulation).
+    //! @param p_dt Duration asked for the step (the control period).
     //! @throws std::invalid_argument when @p p_dt is not positive.
     // -------------------------------------------------------------------------
     void step(Seconds p_dt);
 
     // -------------------------------------------------------------------------
-    //! Starts a new episode: the cell, the beliefs, the skills, the faults
-    //! and the controller start again.
+    //! Starts a new episode: the robots, the beliefs, the skills and the
+    //! controller start again.
     //!
     //! @code
     //! mission.reset(robotik::Seed{ 42 });   // same seed, same episode
     //! @endcode
     //!
-    //! @param p_seed Derives the prop layout ("world"), the faults
-    //!   ("faults") and the sensor noise (one stream per sensor name).
+    //! @param p_seed Seed of the episode (a simulation derives the layout,
+    //!   the faults and the sensor noise from it).
     // -------------------------------------------------------------------------
-    void reset(Seed p_seed);
+    virtual void reset(Seed p_seed);
 
     //! New episode with the seed of the mission.
     void reset()
@@ -190,7 +183,7 @@ public:
     //! @endcode
     //!
     //! @param p_skill Skill registered on @ref skills.
-    //! @param p_limit Simulated time allowed, from now.
+    //! @param p_limit Time allowed on the clock of the team, from now.
     //! @param p_dt Step.
     //! @return The final state, or @c Waiting / @c Running at the limit.
     // -------------------------------------------------------------------------
@@ -200,7 +193,7 @@ public:
     // -------------------------------------------------------------------------
     //! Steps until the controller ends (behavior tree, plan, or the status of
     //! the scenario logic), or until the limit.
-    //! @param p_limit Simulated time allowed, from now.
+    //! @param p_limit Time allowed on the clock of the team, from now.
     //! @param p_dt Step.
     //! @return @ref status at the end: @c RUNNING at the limit.
     // -------------------------------------------------------------------------
@@ -228,9 +221,9 @@ public:
     void achieve(PlannerSpec p_spec);
 
     // -------------------------------------------------------------------------
-    //! Stops ticking the controller (behavior tree, plan); physics, sensors
-    //! and scenario logic go on. Called when a run is judged over. Undone by
-    //! @ref reset.
+    //! Stops ticking the controller (behavior tree, plan); the robots,
+    //! sensors and scenario logic go on. Called when a run is judged over.
+    //! Undone by @ref reset.
     // -------------------------------------------------------------------------
     void stopController()
     {
@@ -238,9 +231,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Operator mode: physics and sensors keep running, the behavior tree,
-    //! the scheduler, the scenario logic and the assertions do not. Joint
-    //! commands then come from the teach pendant.
+    //! Operator mode: the robots and sensors keep running, the behavior
+    //! tree, the scheduler, the scenario logic and the assertions do not.
+    //! Joint commands then come from the teach pendant.
     //! @param p_on True to suspend, false to resume.
     // -------------------------------------------------------------------------
     void suspend(bool p_on)
@@ -248,28 +241,9 @@ public:
         m_suspended = p_on;
     }
 
-    // --- The cell ------------------------------------------------------------
-
-    // -------------------------------------------------------------------------
-    //! @return The cell: the robots, the objects, the physics and the truth
-    //!   (for the world side of a scenario and for measures, never for a
-    //!   skill).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] RoboticCell& cell()
-    {
-        return m_cell;
-    }
-
-    //! @copydoc cell()
-    [[nodiscard]] RoboticCell const& cell() const
-    {
-        return m_cell;
-    }
-
-
     // --- The decision side ---------------------------------------------------
 
-    //! @return The scheduler of every skill of the world.
+    //! @return The scheduler of every skill of the team.
     [[nodiscard]] SkillScheduler& skills()
     {
         return *m_scheduler;
@@ -281,20 +255,19 @@ public:
         return *m_scheduler;
     }
 
-
     // -------------------------------------------------------------------------
     //! What the skills of one robot receive: the robot, the beliefs, the
     //! time, the team.
-    //! @param p_id Robot entity id; empty for the only robot of the cell.
+    //! @param p_id Robot id; empty for the only robot of the team.
     //! @return Context of the robot.
     //! @throws std::invalid_argument if there is no such robot.
-    //! @throws std::logic_error for an empty @p p_id in a cell with several
+    //! @throws std::logic_error for an empty @p p_id in a team with several
     //!   robots: there is no implicit robot.
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotContext& requireContext(std::string_view p_id = {});
 
     // -------------------------------------------------------------------------
-    //! What decides for the whole cell reads: the planner, the conditions of
+    //! What decides for the whole team reads: the planner, the conditions of
     //! the behavior tree, the observers of the planner and the skills of the
     //! cell (@ref CellSkill). It holds the beliefs (one store for every
     //! robot), the time, the robots (@c team, read only) and the devices of
@@ -314,33 +287,9 @@ public:
     [[nodiscard]] bt::NodeFactory& factory();
 
     // -------------------------------------------------------------------------
-    //! Makes a person of the story say words now, as a @c say: of the story
-    //! does: the microphones within range hear them at the next step. The
-    //! simulator calls it when an operator types for a person.
-    //! @param p_actor An actor of the world.
-    //! @param p_text The words.
-    //! @throws std::invalid_argument when @p_actor is not an actor of the
-    //!   story.
-    // -------------------------------------------------------------------------
-    void sayAs(std::string_view p_actor, std::string p_text);
-
-    // -------------------------------------------------------------------------
-    //! Adds a keyword to the actions a story may use: a door that opens, a
-    //! belt that jams. Call it in @ref ScenarioLogic::setup, as
-    //! @ref RoboticCell::addQuery; the story is built just after it, and
-    //! refuses a keyword nobody added.
-    //! @param p_action Keyword, options check and step.
-    //! @throws std::invalid_argument when the keyword is built in
-    //!   (@ref STORY_KEYWORDS) or added twice, or when @c play is null.
-    //! @throws std::logic_error once the story is built (after setup).
-    // -------------------------------------------------------------------------
-    void addStoryAction(CustomStoryAction p_action);
-
-    //! @return The faults of the scenario, to inject or clear by hand.
-    // -------------------------------------------------------------------------
     //! The conversation with the people (section @c dialog: of the scenario):
-    //! bind its C++ tools in @c ScenarioLogic::setup.
-    //! @throws std::logic_error when the scenario has no @c dialog: section.
+    //! bind its C++ tools before @ref start (in @c ScenarioLogic::setup).
+    //! @throws std::logic_error when the mission has no dialog.
     // -------------------------------------------------------------------------
     [[nodiscard]] MissionDialog& dialog();
 
@@ -350,15 +299,10 @@ public:
         return m_dialog.get();
     }
 
-    [[nodiscard]] FaultInjector& faults()
-    {
-        return m_faults;
-    }
-
     // -------------------------------------------------------------------------
-    //! @return Observers and bindings of the PDDL planner. The scenario logic
-    //!   fills them in @ref ScenarioLogic::setup; they are used when the
-    //!   scenario controller is a @c planner (see @ref PlanningDomain).
+    //! @return Observers and bindings of the PDDL planner. Fill them before
+    //!   @ref start; they are used when the controller is a @c planner (see
+    //!   @ref PlanningDomain).
     // -------------------------------------------------------------------------
     [[nodiscard]] PlanningDomain& planning()
     {
@@ -371,7 +315,7 @@ public:
         return m_planning;
     }
 
-    //! @return The planner controller, or null when the scenario has none.
+    //! @return The planner controller, or null when the mission has none.
     [[nodiscard]] PlanExecutor* planner()
     {
         return m_executor.get();
@@ -383,7 +327,7 @@ public:
         return m_executor.get();
     }
 
-    //! @return The GRAFCET controller, or null when the scenario has none
+    //! @return The GRAFCET controller, or null when the mission has none
     //!   (operator buttons: @ref GrafcetController::pulse).
     [[nodiscard]] GrafcetController* grafcet()
     {
@@ -403,13 +347,6 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] bt::Tree const* tree() const;
 
-    // -------------------------------------------------------------------------
-    //! @return True when the person of @c dialog.user said every sentence
-    //!   and the robot has nothing left to do for them (or asked a question
-    //!   nobody will answer). False without @c user: lines.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] bool isDialogDone() const;
-
     //! @return Controller status (behavior tree, planner, or scenario logic
     //!   without one); @c IDLE before the first tick.
     [[nodiscard]] Status status() const
@@ -417,15 +354,13 @@ public:
         return m_status;
     }
 
-
     // --- Beliefs: what the robots know ---------------------------------------
 
     // -------------------------------------------------------------------------
     //! The beliefs shared by the robots: where they think the objects are.
-    //! The perception writes them from the sensors (or the mission, for a
-    //! @c truth or @c noisy_truth prop); skills and observers read them
-    //! through @ref RobotContext. Not the truth: compare with
-    //! @c cell().requirePose to measure the perception.
+    //! The perception writes them from the sensors (in a simulation, also
+    //! the truth for a @c truth or @c noisy_truth prop); skills and
+    //! observers read them through @ref RobotContext.
     //!
     //! @code
     //! if (robotik::WorldObject const* cube = mission.getBeliefs().find("red_cube"))
@@ -444,7 +379,6 @@ public:
     {
         return m_beliefs;
     }
-
 
     //! @return Detectors run on every camera frame (empty by default).
     [[nodiscard]] PerceptionPipeline& perception()
@@ -466,22 +400,10 @@ public:
         return m_detection_camera;
     }
 
-
-
-
-    // -------------------------------------------------------------------------
-    //! Copies the true prop positions into the @ref Beliefs, whatever
-    //! their perception level. Used by the RL overlay (same observations as
-    //! the headless environment). A mock of the perception: never call it
-    //! from a skill.
-    // -------------------------------------------------------------------------
-    void observe();
-
     // --- Measures: metrics, conditions, queries ------------------------------
 
     // -------------------------------------------------------------------------
-    //! Asks a query of the mission or of the cell from C++, without writing
-    //! text.
+    //! Asks a query of the mission from C++, without writing text.
     //!
     //! @code
     //! bool const done = mission.requireQuery("skill_succeeded", { "Pick" }) == 1.0;
@@ -493,13 +415,13 @@ public:
     //! @throws std::invalid_argument for an unknown query, a wrong number of
     //!   arguments or an unknown entity.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::optional<double>
+    [[nodiscard]] virtual std::optional<double>
     requireQuery(std::string_view p_name,
                  std::vector<std::string> const& p_args) const;
 
-    //! @return @c time, @c controller.success, the planner counters and the
-    //!   plugin metrics, measured now.
-    [[nodiscard]] Metrics metrics() const;
+    //! @return @c time, @c controller.success, the motion and planner
+    //!   counters (and, in a simulation, the plugin metrics), measured now.
+    [[nodiscard]] virtual Metrics metrics() const;
 
     // -------------------------------------------------------------------------
     //! The words a condition may use now: to read a condition once, then
@@ -508,32 +430,28 @@ public:
     //!
     //! @code
     //! robotik::Condition const placed = robotik::require(
-    //!     robotik::compileCondition("(inside red_cube box)", mission.vocabulary()));
+    //!     robotik::compileCondition("(skill_succeeded Pick)", mission.vocabulary()));
     //! bool const holds = robotik::evaluate(placed, mission.metrics()).holds;
     //! @endcode
     //!
     //! @return The metrics published now and every query, for
     //!   @ref compileCondition.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ConditionVocabulary vocabulary() const;
-
-    // -------------------------------------------------------------------------
-    //! Get a scenario trajectory ready for the chosen robot. Convert Cartesian
-    //! target positions to coordinates relative to the robot base, using the
-    //! world placement. Set its @c frame to the robot id. Joint trajectories
-    //! stay unchanged. Pass the result to @ref TrajectoryPlayer or @ref
-    //! toJoint, or read its positions with @ref toPoses.
-    //! @param p_name Key under @c trajectories: in the scenario.
-    //! @param p_robot Robot id; empty for the only robot of the cell.
-    //! @return The trajectory.
-    //! @throws std::invalid_argument for an unknown trajectory, robot or
-    //!   frame.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Trajectory
-    requireTrajectory(std::string_view p_name,
-                      std::string_view p_robot = {}) const;
+    [[nodiscard]] virtual ConditionVocabulary vocabulary() const;
 
     // --- Getters -------------------------------------------------------------
+
+    //! @return The robots of the mission (the cell, in a simulation).
+    [[nodiscard]] RobotTeam& team()
+    {
+        return m_team;
+    }
+
+    //! @copydoc team()
+    [[nodiscard]] RobotTeam const& team() const
+    {
+        return m_team;
+    }
 
     //! @return What the robots were asked to do.
     [[nodiscard]] MissionSpec const& getSpec() const
@@ -541,17 +459,16 @@ public:
         return m_spec;
     }
 
+    //! @return What the planner and the dialog may name.
+    [[nodiscard]] std::span<PlanningEntity const> getEntities() const
+    {
+        return m_entities;
+    }
+
     //! @return Seed of the current episode.
     [[nodiscard]] Seed seed() const
     {
         return m_seed;
-    }
-
-    //! @return What the actors do (events, sentences said, log), read only;
-    //!   null when the world has no actor and the scenario no story.
-    [[nodiscard]] Story const* story() const
-    {
-        return m_story.get();
     }
 
     //! @return True in operator mode (see @ref suspend).
@@ -566,6 +483,12 @@ public:
         return m_controller_stopped;
     }
 
+    //! @return True once @ref start was called.
+    [[nodiscard]] bool isStarted() const
+    {
+        return m_started;
+    }
+
     // -------------------------------------------------------------------------
     //! @return Steps since the last reset where the clock did not move (the
     //!   decision side was not ticked). Zero in a simulation; on hardware, a
@@ -576,46 +499,127 @@ public:
         return m_stalled_steps;
     }
 
+protected:
+
+    // --- What a simulation adds around the decision --------------------------
+
+    // -------------------------------------------------------------------------
+    //! Before the controller decides: a simulation injects its faults.
+    //! @param p_now Clock of the team.
+    //! @param p_elapsed Time since the last decision.
+    // -------------------------------------------------------------------------
+    virtual void beforeDecide(Seconds /*p_now*/, Seconds /*p_elapsed*/)
+    {
+        // Nothing on real robots.
+    }
+
+    // -------------------------------------------------------------------------
+    //! After the team moved, also in operator mode: a simulation copies the
+    //! truth into the beliefs (perception fidelity).
+    // -------------------------------------------------------------------------
+    virtual void afterMove()
+    {
+        // Nothing on real robots.
+    }
+
+    // -------------------------------------------------------------------------
+    //! Before the dialog reads the microphones: a simulation plays its
+    //! story, and its microphones hear the sentences said.
+    //! @param p_dt Duration of the step.
+    // -------------------------------------------------------------------------
+    virtual void beforeListen(Seconds /*p_dt*/)
+    {
+        // Nothing on real robots: a driver feeds the microphones.
+    }
+
+    // -------------------------------------------------------------------------
+    //! At the end of a step: a simulation runs its scenario logic.
+    //! @param p_dt Duration asked for the step.
+    //! @param p_measured Duration of the step on the clock of the team.
+    // -------------------------------------------------------------------------
+    virtual void afterStep(Seconds /*p_dt*/, Seconds /*p_measured*/)
+    {
+        // Nothing on real robots.
+    }
+
+    // -------------------------------------------------------------------------
+    //! At the end of @ref start, before the first reset: a simulation
+    //! builds its story, which names the metrics of the controller.
+    // -------------------------------------------------------------------------
+    virtual void started()
+    {
+        // Nothing on real robots.
+    }
+
+    // -------------------------------------------------------------------------
+    //! Puts the robots back at the start of an episode (@ref reset). A
+    //! simulation also places the objects with the seed.
+    //! @param p_seed Seed of the episode.
+    // -------------------------------------------------------------------------
+    virtual void resetRobots(Seed p_seed);
+
+    // -------------------------------------------------------------------------
+    //! Gives the time of the tick to the cell context and to each robot
+    //! context.
+    //! @param p_time Clock of the team at the tick.
+    //! @param p_dt Time since the last tick.
+    // -------------------------------------------------------------------------
+    void setTime(Seconds p_time, Seconds p_dt);
+
+    //! Sets the status of the mission (a scenario logic without
+    //! controller ends the run).
+    void setStatus(Status p_status)
+    {
+        m_status = p_status;
+    }
+
+    //! @return The context of each robot, in the order of the team.
+    [[nodiscard]] std::span<RobotContext> getContexts()
+    {
+        return m_contexts;
+    }
+
+    //! @return True when a controller decides (tree, planner, GRAFCET,
+    //!   dialog): the scenario logic then never ends the run.
+    [[nodiscard]] bool hasController() const;
+
+    //! Keeps the jumps of the beliefs within a gate (see
+    //! @ref Beliefs::setGate); true by default. Call it before @ref start.
+    void useBeliefGate(bool p_on)
+    {
+        m_gate = p_on;
+    }
+
+    //! @return The queries of the mission: skills, beliefs, inputs.
+    [[nodiscard]] std::vector<ConditionQuery> const& getQueries() const
+    {
+        return m_queries;
+    }
+
 private:
 
     //! Feeds the beliefs from the camera frames of every robot.
     void connectPerception();
-    //! Writes the beliefs of the props at the truth or noisy_truth level.
-    void perceiveTruth();
-    //! Puts the sentences of the robot speakers in the story.
-    void speak();
-    //! Gives the microphones the sentences said in their range.
-    void hear();
-    //! Says the next sentence of @c dialog.user when its turn comes.
-    void playUser();
-    //! Gives a sentence of @c dialog.user to the robot that talks.
-    void hearUser(Utterance const& p_sentence);
     //! Adds the generic skills (@c Home, @c Stop...) to the scheduler.
     void addSkills();
-    //! Builds the behavior tree of the scenario, if it has one.
+    //! Builds the behavior tree of the mission, if it has one.
     void loadTree();
-    //! Gives the time of the tick to the cell context and to each robot
-    //! context.
-    void setTime(Seconds p_time, Seconds p_dt);
-    //! @ref beliefFrame from the true base: turns the truth into beliefs
-    //! (perception fidelity @c truth and @c noisy_truth).
-    [[nodiscard]] Pose trueBeliefFrame() const;
     //! Clock of the behavior trees and of the planner: the clock of the
-    //! mission (@ref time), as the time point BlackThorn reads.
+    //! team, as the time point BlackThorn reads.
     [[nodiscard]] TreeClock treeClock() const;
-    //! The queries of the mission: skills and beliefs.
+    //! The queries of the mission: skills, beliefs and inputs.
     [[nodiscard]] std::vector<ConditionQuery> missionQueries() const;
 
-    //! The robots, the objects, the physics and the truth.
-    RoboticCell m_cell;
+    //! The robots, their devices and their clock.
+    RobotTeam& m_team;
     //! What the robots were asked to do.
     MissionSpec m_spec;
-    //! Scenario logic, not owned, or null.
-    ScenarioLogic* m_logic = nullptr;
-    //! Rendering hooks, or null.
-    SceneView* m_view = nullptr;
-    //! @ref CellContext::team: every robot of the cell.
-    std::vector<Robot const*> m_team;
+    //! What the planner and the dialog may name.
+    std::vector<PlanningEntity> m_entities;
+    //! @ref CellContext::id.
+    std::string m_cell_id;
+    //! @ref CellContext::team: every robot of the team.
+    std::vector<Robot const*> m_robots;
     //! Beliefs shared by the robots.
     Beliefs m_beliefs;
     //! What the planner, the tree conditions and the cell skills read.
@@ -626,26 +630,20 @@ private:
     PerceptionPipeline m_perception;
     //! Scheduler of every skill.
     std::unique_ptr<SkillScheduler> m_scheduler;
-    //! Faults of the scenario.
-    FaultInjector m_faults;
-    //! One per robot, in the order of the robots of the cell.
+    //! One per robot, in the order of the robots of the team.
     std::vector<RobotContext> m_contexts;
-    //! Where the beliefs about each prop come from, by id.
-    std::map<std::string, PerceptionFidelity, std::less<>> m_perception_levels;
-    //! The simulator feeds the beliefs of a prop or more.
-    bool m_oracle = false;
-    //! A prop or more is seen by the perception pipeline (gate its updates).
-    bool m_any_sensed = true;
-    //! Noise and misses of the noisy_truth level.
-    Random m_perception_random;
     //! Factory of the behavior tree nodes.
     std::unique_ptr<bt::NodeFactory> m_factory;
     //! Blackboard of the behavior tree.
     std::shared_ptr<bt::Blackboard> m_blackboard;
-    //! Behavior tree of the scenario, or null.
+    //! Behavior tree of the mission, or null.
     std::unique_ptr<bt::Tree> m_tree;
     //! Last controller status.
     Status m_status = Status::IDLE;
+    //! @ref start was called.
+    bool m_started = false;
+    //! Gate the jumps of the beliefs (see @ref useBeliefGate).
+    bool m_gate = true;
     //! The controller is no longer ticked.
     bool m_controller_stopped = false;
     //! The decision side was ticked since the last reset.
@@ -654,28 +652,18 @@ private:
     Seconds m_last_tick{};
     //! See @ref stalledSteps.
     std::uint64_t m_stalled_steps = 0U;
-    //! Queries of the mission (the cell has its own).
+    //! Queries of the mission.
     std::vector<ConditionQuery> m_queries;
     //! Seed of the episode.
     Seed m_seed;
     //! Teach pendant owns the joints; the scenario logic is frozen.
     bool m_suspended = false;
-    //! Observers and bindings given by the scenario logic.
+    //! Observers and bindings given by the program.
     PlanningDomain m_planning;
     //! After the factory and the scheduler it uses.
     std::unique_ptr<PlanExecutor> m_executor;
-    //! GRAFCET of the scenario, or null. After the scheduler it uses.
+    //! GRAFCET of the mission, or null. After the scheduler it uses.
     std::unique_ptr<GrafcetController> m_grafcet;
-    //! Keywords the scenario logic added to the story; before the story,
-    //! which keeps pointers on them.
-    std::vector<CustomStoryAction> m_story_actions;
-    //! What the actors do; null when the world has no actor and the
-    //! scenario no story.
-    std::unique_ptr<Story> m_story;
-    //! Sentences of the story already given to the microphones.
-    std::size_t m_heard = 0U;
-    //! Sentences of @c dialog.user already said.
-    std::size_t m_user_said = 0U;
     //! The conversation with the people; null without @c dialog: section.
     std::unique_ptr<MissionDialog> m_dialog;
 };
@@ -689,28 +677,5 @@ private:
 //! @return The frame of @c Mission::getBeliefs in the world.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Pose beliefFrame(Mission const& p_mission);
-
-// ----------------------------------------------------------------------------
-//! @param p_mission The mission.
-//! @param p_id Entity id.
-//! @return Where the beliefs about prop or actor @p p_id come from
-//!   (sensed, truth, noisy_truth); @c Sensed for other entities.
-// ----------------------------------------------------------------------------
-[[nodiscard]] PerceptionFidelity perceptionOf(Mission const& p_mission,
-                                              std::string_view p_id);
-
-// ----------------------------------------------------------------------------
-//! @param p_mission The mission.
-//! @return True when the simulator feeds the beliefs of a prop or more
-//!   (see @ref PerceptionFidelity): written in the run report.
-// ----------------------------------------------------------------------------
-[[nodiscard]] bool hasOracle(Mission const& p_mission);
-
-// ----------------------------------------------------------------------------
-//! @param p_mission The mission.
-//! @return The perception level of most props, then the exceptions, e.g.
-//!   "truth, red_cube: sensed", for reports.
-// ----------------------------------------------------------------------------
-[[nodiscard]] std::string perceptionSummary(Mission const& p_mission);
 
 } // namespace robotik

@@ -14,8 +14,8 @@
 
 #include "RobotIK/Autonomy/Skills/CellSkill.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Package/Liveness.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Package/StandaloneSimulation.hpp"
 
@@ -88,7 +88,8 @@ class FeedLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::Mission& p_mission, robotik::SceneView*) override
+    void setup(robotik::SimulatedMission& p_mission,
+               robotik::SceneView*) override
     {
         robotik::ResourceManager& resources = p_mission.cell().getResources();
         (void)resources.add("robot");

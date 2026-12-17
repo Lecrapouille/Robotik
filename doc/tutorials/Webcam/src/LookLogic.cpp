@@ -7,7 +7,7 @@
 
 #include "LookLogic.hpp"
 
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -21,17 +21,19 @@ static constexpr robotik::Seconds LOST_AFTER{ 1.0 };
 static constexpr robotik::Seconds SMOOTHING{ 0.3 };
 
 // -----------------------------------------------------------------------------
-void LookLogic::setup(robotik::Mission& p_mission, robotik::SceneView* p_view)
+void LookLogic::setup(robotik::SimulatedMission& p_mission,
+                      robotik::SceneView* p_view)
 {
     WatchLogic::setup(p_mission, p_view);
-    robotik::ConfigNode const& parameters = p_mission.getSpec().parameters;
+    robotik::ConfigNode const& parameters = p_mission.getParameters();
     m_lost_after =
         robotik::require(parameters.quantity("lost_after", LOST_AFTER));
     m_smoothing = robotik::require(parameters.quantity("smoothing", SMOOTHING));
 }
 
 // -----------------------------------------------------------------------------
-void LookLogic::reset(robotik::Mission& p_mission, robotik::Seed p_seed)
+void LookLogic::reset(robotik::SimulatedMission& p_mission,
+                      robotik::Seed p_seed)
 {
     WatchLogic::reset(p_mission, p_seed);
     robotik::JointSet const& joints = p_mission.cell().robot().getJoints();
@@ -88,7 +90,7 @@ void LookLogic::act(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void LookLogic::measure(robotik::Mission const& p_mission,
+void LookLogic::measure(robotik::SimulatedMission const& p_mission,
                         robotik::Metrics& p_metrics) const
 {
     WatchLogic::measure(p_mission, p_metrics);

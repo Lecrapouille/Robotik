@@ -5,10 +5,10 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
-#include "RobotIK/Mission/ScenarioLogic.hpp"
 #include "RobotIK/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 
 #include <string>
 
@@ -30,7 +30,8 @@ public:
     // -------------------------------------------------------------------------
     //! Binds the tool greet. The tool home is the generic skill Home.
     // -------------------------------------------------------------------------
-    void setup(robotik::Mission& p_mission, robotik::SceneView* /*p_view*/) override
+    void setup(robotik::SimulatedMission& p_mission,
+               robotik::SceneView* /*p_view*/) override
     {
         robotik::MissionDialog& dialog = p_mission.dialog();
         robotik::DialogTools& tools = dialog.tools();

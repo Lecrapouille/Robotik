@@ -25,7 +25,7 @@
 #include "FlyEnvironment.hpp"
 
 #include "RobotIK/Hal/RobotBackend.hpp"
-#include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Package/ScenarioLogic.hpp"
 
 #include "Compages/World/Entity.hpp"
 
@@ -107,14 +107,15 @@ class FlyLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::Mission& p_mission,
+    void setup(robotik::SimulatedMission& p_mission,
                robotik::SceneView* p_view) override;
-    void reset(robotik::Mission& p_mission, robotik::Seed p_seed) override;
+    void reset(robotik::SimulatedMission& p_mission,
+               robotik::Seed p_seed) override;
     void act(robotik::RobotContext& p_context, robotik::Seconds p_dt) override;
     void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
-    void observe(robotik::Mission const& p_mission,
+    void observe(robotik::SimulatedMission const& p_mission,
                  robotik::Seconds p_dt) override;
-    void measure(robotik::Mission const& p_mission,
+    void measure(robotik::SimulatedMission const& p_mission,
                  robotik::Metrics& p_metrics) const override;
     [[nodiscard]] robotik::Status
     status(robotik::RobotContext const& p_context) const override;
@@ -173,7 +174,7 @@ private:
     std::unique_ptr<FlyEnvironment> m_environment;
     std::unique_ptr<FlyBrain> m_brain;
     FlyBackend* m_backend = nullptr;
-    robotik::Mission* m_simulation = nullptr;
+    robotik::SimulatedMission* m_simulation = nullptr;
     std::filesystem::path m_tables;
     FlyBrain::Kind m_kind = FlyBrain::Kind::Shiu;
     robotik::Seed m_seed;

@@ -145,7 +145,7 @@ static void header(App& p_app)
                           !manual
                               ? ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive)
                               : ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
-    if (ImGui::Button("Mission drives") && manual)
+    if (ImGui::Button("SimulatedMission drives") && manual)
     {
         p_app.teach.manual = false;
         p_app.simulation->mission().suspend(false);

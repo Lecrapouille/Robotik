@@ -10,7 +10,7 @@
 //! Plays the events of a story in simulation time. Events can move people, make
 //! them speak or change the surrounding world.
 //!
-//! The @ref Mission owns one and steps it with the world, before the
+//! The @ref SimulatedMission owns one and steps it with the world, before the
 //! scenario logic; another program plays one on its own @ref StoryWorld
 //! (a bridge to another simulator). The actors are part of what the world
 //! does by itself, like the @c simulate side of a scenario logic. No skill
@@ -35,8 +35,8 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Mission/Story/StorySpec.hpp"
-#include "RobotIK/Mission/Story/StoryWorld.hpp"
+#include "RobotIK/Package/Story/StorySpec.hpp"
+#include "RobotIK/Package/Story/StoryWorld.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -69,7 +69,7 @@ enum class StoryOutcome : std::uint8_t
 //!
 //! Built-in story actions move people and make them speak. A plugin can add
 //! project actions, such as opening a door or jamming a conveyor. Register them
-//! in @ref ScenarioLogic::setup with @ref Mission::addStoryAction. @ref check
+//! in @ref ScenarioLogic::setup with @ref SimulatedMission::addStoryAction. @ref check
 //! validates the settings when they load. @ref play changes the world at each
 //! update and returns a @ref StoryOutcome.
 //!
@@ -88,7 +88,7 @@ enum class StoryOutcome : std::uint8_t
 //!
 //! Guarantees: @ref play sees the world of the story (@ref StoryWorld): what
 //! the world does by itself, never a skill nor a belief. An action that
-//! needs more of a @ref Mission (its cell, its physics) keeps it from
+//! needs more of a @ref SimulatedMission (its cell, its physics) keeps it from
 //! @ref ScenarioLogic::setup. Limits: the keyword cannot be one of
 //! @ref STORY_KEYWORDS; no @c timeout key is read for it (compare
 //! @ref Step::elapsed); the action keeps no state of its own between runs
@@ -175,7 +175,7 @@ enum class EventPhase : std::uint8_t
 //! speed. The story tells the view which animation to show.
 //!
 //! @code
-//! // Mission::step, after the physics, with the world of the mission:
+//! // SimulatedMission::step, after the physics, with the world of the mission:
 //! m_story->step(world, p_dt);
 //! // a test:
 //! EXPECT_EQ(cell.requireQuery("event_done", { "arrive" }), 1.0);

@@ -10,7 +10,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Mission/StandaloneMission.hpp"
+#include "RobotIK/Package/StandaloneMission.hpp"
 
 #include <string>
 #include <type_traits>
@@ -19,10 +19,10 @@
 // A const mission commands nothing: what observe() gets is read only.
 static_assert(
     std::is_const_v<std::remove_reference_t<
-        decltype(std::declval<robotik::Mission const&>().skills())>>);
+        decltype(std::declval<robotik::SimulatedMission const&>().skills())>>);
 static_assert(
     std::is_const_v<std::remove_reference_t<
-        decltype(std::declval<robotik::Mission const&>().cell())>>);
+        decltype(std::declval<robotik::SimulatedMission const&>().cell())>>);
 // What simulate() gets is the world only: no skill, no belief.
 template <typename T>
 concept HasSkills = requires(T& p_value) { p_value.skills(); };
@@ -65,7 +65,8 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    void observe(robotik::Mission const& p_mission, robotik::Seconds) override
+    void observe(robotik::SimulatedMission const& p_mission,
+                 robotik::Seconds) override
     {
         calls += "o";
         last_observe = p_mission.cell().time();
@@ -98,7 +99,7 @@ TEST(LogicSides, ActThenSimulateThenObserveAtTheSameTime)
     SidesLogic logic;
     auto opened = robotik::StandaloneMission::open(std::move(description), {}, &logic);
     ASSERT_TRUE(opened) << opened.error();
-    robotik::Mission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = opened.value().mission();
 
     EXPECT_EQ(mission.run(robotik::Seconds(1.0)), robotik::Status::SUCCESS);
     EXPECT_EQ(logic.calls, "asoasoaso")

@@ -51,12 +51,12 @@ perception + BT: `demos/PickAndPlace/`.
 class MyLogic final: public robotik::ScenarioLogic
 {
 public:
-    void setup(robotik::Mission& p_mission, robotik::SceneView* p_view) override; // skills, detectors; p_view null headless
-    void reset(robotik::Mission& p_mission, robotik::Seed p_seed) override;      // clear episode state
+    void setup(robotik::SimulatedMission& p_mission, robotik::SceneView* p_view) override; // skills, detectors; p_view null headless
+    void reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed) override;      // clear episode state
     void act(robotik::RobotContext& p_ctx, Seconds p_dt) override;         // command: robot + beliefs, no truth
     void simulate(robotik::RoboticCell& p_cell, Seconds p_dt) override;           // the world itself (conveyor, ink); sim only
-    void observe(robotik::Mission const& p_mission, Seconds p_dt) override;      // truth, read only: count for metrics
-    void measure(robotik::Mission const& p_mission, robotik::Metrics& p_m) const override; // p_m.set("my.x", v)
+    void observe(robotik::SimulatedMission const& p_mission, Seconds p_dt) override;      // truth, read only: count for metrics
+    void measure(robotik::SimulatedMission const& p_mission, robotik::Metrics& p_m) const override; // p_m.set("my.x", v)
     [[nodiscard]] robotik::Status status(robotik::RobotContext const& p_ctx) const override; // only without BT
 };
 

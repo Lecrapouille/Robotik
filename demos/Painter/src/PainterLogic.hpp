@@ -9,7 +9,7 @@
 
 #include "PainterScene.hpp"
 
-#include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Package/ScenarioLogic.hpp"
 
 #include <map>
 #include <string>
@@ -24,21 +24,22 @@ public:
     //! @p_planner links the PDDL domain (painter.domain.pddl) to the gestures.
     explicit PainterLogic(bool p_planner = false) : m_planner(p_planner) {}
 
-    void setup(robotik::Mission& p_mission,
+    void setup(robotik::SimulatedMission& p_mission,
                robotik::SceneView* p_view) override;
-    void reset(robotik::Mission& p_mission, robotik::Seed p_seed) override;
+    void reset(robotik::SimulatedMission& p_mission,
+               robotik::Seed p_seed) override;
     //! The brush leaves ink where it touches the canvas: what the world does,
     //! in simulation only.
     void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
     //! painter.stroke_deviation: largest distance (m), in the plane of
     //! the canvas, between the brush while it inks and the straight line of
     //! its stroke. painter.inked: number of steps that laid ink.
-    void measure(robotik::Mission const& p_mission,
+    void measure(robotik::SimulatedMission const& p_mission,
                  robotik::Metrics& p_metrics) const override;
 
 private:
 
-    void registerPlanning(robotik::Mission& p_mission);
+    void registerPlanning(robotik::SimulatedMission& p_mission);
 
 private:
 

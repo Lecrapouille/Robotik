@@ -84,7 +84,7 @@ struct Arrow
 //! for a name that is not a skill.
 static std::string detailOf(App const& p_app, std::string const& p_name)
 {
-    robotik::Mission const& mission = p_app.simulation->mission();
+    robotik::SimulatedMission const& mission = p_app.simulation->mission();
     robotik::SkillId const id = mission.skills().find(p_name);
     if (id == robotik::NO_SKILL)
     {
@@ -591,7 +591,7 @@ static void planHeader(robotik::PlanExecutor const& p_executor)
 //! resources, why it waits, and Request or Cancel.
 static void skillCells(App& p_app, robotik::SkillId p_id)
 {
-    robotik::Mission& mission = p_app.simulation->mission();
+    robotik::SimulatedMission& mission = p_app.simulation->mission();
     robotik::SkillScheduler& skills = mission.skills();
     robotik::ResourceManager const& resources = mission.cell().getResources();
     robotik::SkillSpec const& description = skills.description(p_id);
@@ -876,7 +876,7 @@ void graphView(App& p_app, bool p_preview)
     {
         return;
     }
-    robotik::Mission& mission = p_app.simulation->mission();
+    robotik::SimulatedMission& mission = p_app.simulation->mission();
     robotik::PlanExecutor const* executor = mission.planner();
     bt::Tree const* tree = mission.tree();
     bool preview_tree = false;

@@ -245,7 +245,7 @@ TEST(Simulation, CellContextNamesNoRobot)
     auto opened =
         robotik::require(robotik::StandaloneSimulation::open(twoArms()));
     robotik::Simulation& simulation = opened.simulation();
-    robotik::Mission& mission = simulation.mission();
+    robotik::SimulatedMission& mission = simulation.mission();
 
     // The context of the cell: every robot, read only, none chosen.
     robotik::CellContext const& cell = mission.getCellContext();

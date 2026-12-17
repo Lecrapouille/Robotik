@@ -4,7 +4,7 @@
 
 Think of a building. The ground floor holds the floors above it, but it does not depend on them: you can live on the ground floor while the top floor is not built. RobotIK is cut in the same way. Each layer uses only the layers below it. So a project takes the smallest part it needs: a script that moves one arm does not load the planner, and a test of a skill does not open a window. [Four programs, one per layer](../tutorials/02-three-programs.md) shows a program for each floor.
 
-![The layers from the top: Package and Mission, then Cell and Autonomy side by side, Sim under Cell, then Backends and Robot side by side, Hal and Common; each layer names its library.](images/layers.svg)
+![The layers from the top: Package, then Cell and Mission side by side, Sim under Cell and Autonomy under Mission, then Backends and Robot side by side, Hal and Common; each layer names its library.](images/layers.svg)
 
 ## 🏢 The floors, from the bottom
 
@@ -17,8 +17,8 @@ Think of a building. The ground floor holds the floors above it, but it does not
 | `Sim` | One simulated robot and its files: the robot drawn in the 3D world, asset packs, YAML trees | `RobotScene`, `StandaloneRobot`, `AssetResolver`, `ConfigNode` |
 | `Cell` | The world: several robots, objects, and what is really true | `RoboticCell` |
 | `Autonomy` | What decides: skills, beliefs, plans | `Skill`, `SkillScheduler`, `Beliefs` |
-| `Mission` | A job: a cell and its autonomy put together, step by step | `Mission` |
-| `Package` | The files and the plugins: worlds, scenarios, verdicts | `Simulation`, `PluginSession` |
+| `Mission` | A job: a team of robots and its autonomy put together, step by step, on real robots or simulated | `Mission`, `MissionDialog` |
+| `Package` | The simulation of a job, the files and the plugins: the story, the faults, worlds, scenarios, verdicts | `SimulatedMission`, `Simulation`, `PluginSession` |
 
 `Robot` and `Backends` are side by side too: a robot does not know which simulator or driver moves it.
 
@@ -31,18 +31,18 @@ The floors are built into three shared libraries. A program links only the one i
 | Library | Floors | Needs | Who links it |
 |---------|--------|-------|--------------|
 | `librobotik-rt` | `Common`, `Hal`, `Robot` | Pinocchio (kinematics), Ruckig (motion), the maths of Compages | a program that drives motors on a robot |
-| `librobotik-core` | `Autonomy` | `librobotik-rt`, BlackThorn (trees), Kairos (planner), timed Petri nets | a program that also decides |
-| `librobotik-simulation` | `Backends`, `Sim`, `Cell`, `Mission`, `Package` | `librobotik-core`, MuJoCo, the 3D world of Compages, YAML | the hosts, the plugins, the tests |
+| `librobotik-core` | `Autonomy`, `Mission` | `librobotik-rt`, BlackThorn (trees), Kairos (planner), timed Petri nets | a program that also decides: a mission on real robots |
+| `librobotik-simulation` | `Backends`, `Sim`, `Cell`, `Package` | `librobotik-core`, MuJoCo, the 3D world of Compages, YAML | the hosts, the plugins, the tests |
 
 The real-time library has no physics engine, no 3D world and no YAML reader: on a robot, these are not in the control loop. `make rt-witness` compiles a small motor program with the include folders of `librobotik-rt` only, links it with this library alone, and runs it. Each library is linked with `--no-undefined`: a call to a library above it is an error at the link.
 
-`Mission` is in `librobotik-simulation` for now, because it owns a simulated cell. A mission on real robots is future work (ROADMAP-TEMPS-REEL.md, P7).
+`Mission` is in `librobotik-core`: it runs on a `RobotTeam` and reads no truth, so a program on a real robot builds one on its team without the simulation. `SimulatedMission`, in `Package`, derives from it and adds the cell (physics, truth), the story of the people, the faults and the scenario logic. `make rt-witness` also links a mission with `librobotik-core` and `librobotik-rt` alone, and runs a skill on a robot without physics.
 
 ## ✅ The compiler checks the floors
 
 A rule that only lives in a document is soon broken. `make check-layers` (`tests/scripts/check_layers.py`) compiles every file alone. It gives the compiler only the folders of the layers that the file may use. An include of a higher layer is then "file not found", however the line is written.
 
-`Autonomy` is compiled without `Cell/`, `Backends/`, `Sim/` and `Robot/RobotRuntime.hpp`. A skill or the planner cannot call the truth (`RoboticCell::requirePose`) nor reach the simulator (`RobotRuntime::getBackend`): the classes do not exist for it.
+`Autonomy` is compiled without `Cell/`, `Backends/`, `Sim/` and `Robot/RobotRuntime.hpp`. A skill or the planner cannot call the truth (`RoboticCell::requirePose`) nor reach the simulator (`RobotRuntime::getBackend`): the classes do not exist for it. `Mission` is compiled without `Cell/`, `Backends/` and `Sim/`: the job of the robots cannot read the truth either.
 
 ## 🤝 How the parts talk
 

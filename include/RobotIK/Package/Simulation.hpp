@@ -11,9 +11,9 @@
 //! result.
 //!
 //! A scenario combines a world description, a mission and result checks. @ref
-//! robotik::CellDesc describes what exists; @ref robotik::MissionSpec describes
+//! robotik::CellDesc describes what exists; @ref robotik::SimulatedMissionSpec describes
 //! the job. The scenario adds a time limit, a stop condition and assertions.
-//! Simulation builds the @ref robotik::Mission, advances it and checks the
+//! Simulation builds the @ref robotik::SimulatedMission, advances it and checks the
 //! assertions after each step. A @ref robotik::SceneView adds a window when
 //! provided.
 //!
@@ -30,7 +30,7 @@
 #include "RobotIK/Common/Signal.hpp"
 #include "RobotIK/Package/Scenario/Assertions.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 
 #include <cstdint>
 #include <string_view>
@@ -42,7 +42,7 @@ namespace robotik
 // ****************************************************************************
 //! One run of a scenario, replayable from a seed.
 //!
-//! A @ref Mission runs robots, but it does not know when a run is over nor if
+//! A @ref SimulatedMission runs robots, but it does not know when a run is over nor if
 //! it passed: that belongs to the scenario file. The simulation adds this
 //! judgement around a cell. It compiles the assertions and the @c stop_when
 //! condition once, measures the metrics once per step, and gives each
@@ -107,7 +107,7 @@ public:
 
     // -------------------------------------------------------------------------
     //! Starts a new episode: same seed, same episode.
-    //! @param p_seed Seed of the episode (see @ref Mission::reset).
+    //! @param p_seed Seed of the episode (see @ref SimulatedMission::reset).
     // -------------------------------------------------------------------------
     void reset(Seed p_seed);
 
@@ -124,13 +124,13 @@ public:
     void step(Seconds p_dt);
 
     //! @return The mission being run: controller, skills, beliefs.
-    [[nodiscard]] Mission& mission()
+    [[nodiscard]] SimulatedMission& mission()
     {
         return m_mission;
     }
 
     //! @copydoc mission()
-    [[nodiscard]] Mission const& mission() const
+    [[nodiscard]] SimulatedMission const& mission() const
     {
         return m_mission;
     }
@@ -228,7 +228,7 @@ private:
     //! The scenario being run.
     Scenario m_scenario;
     //! The mission built from it.
-    Mission m_mission;
+    SimulatedMission m_mission;
     //! Judges the assertions.
     AssertionEngine m_assertions;
     //! The conditions of @ref m_assertions, compiled once.

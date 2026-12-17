@@ -16,17 +16,17 @@
 //! when a file or a plugin could not be loaded.
 // ****************************************************************************
 
+#include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Package/EventGraph.hpp"
 #include "RobotIK/Package/ExternalRuns.hpp"
-#include "RobotIK/Package/Liveness.hpp"
 #include "RobotIK/Package/Factory.hpp"
+#include "RobotIK/Package/Liveness.hpp"
 #include "RobotIK/Package/Plugin/PluginSession.hpp"
-#include "RobotIK/Package/Scenario/FileRole.hpp"
 #include "RobotIK/Package/RunReport.hpp"
-#include "RobotIK/Package/StandaloneSimulation.hpp"
-#include "RobotIK/Mission/MissionDialog.hpp"
-#include "RobotIK/Mission/Story/Story.hpp"
 #include "RobotIK/Package/Scenario/Experiment.hpp"
+#include "RobotIK/Package/Scenario/FileRole.hpp"
+#include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Package/Story/Story.hpp"
 
 #include "RobotIK/Hal/Pacer.hpp"
 
@@ -682,7 +682,8 @@ static int printTools(Options const& p_options)
         std::cerr << opened.error() << '\n';
         return 1;
     }
-    robotik::Mission const& mission = opened.value().simulation().mission();
+    robotik::SimulatedMission const& mission =
+        opened.value().simulation().mission();
     robotik::MissionDialog const* dialog = mission.findDialog();
     if (dialog == nullptr)
     {

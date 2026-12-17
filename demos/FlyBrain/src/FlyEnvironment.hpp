@@ -17,7 +17,7 @@
 #include "FlyTypes.hpp"
 #include "FlyVision.hpp"
 
-#include "RobotIK/Mission/Learning/Environment.hpp"
+#include "RobotIK/Package/Learning/Environment.hpp"
 
 #include <vector>
 

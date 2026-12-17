@@ -164,7 +164,7 @@ TEST(SimulatorEditors, PreserveIdentityAndLayout)
         int const stopped = draws;
         frame(app);
         ASSERT_EQ(draws, stopped);
-        app.ui.workspace = Workspace::Mission;
+        app.ui.workspace = Workspace::SimulatedMission;
         app.ui.reset_layout = true;
         frame(app);
         frame(app);
@@ -176,7 +176,7 @@ TEST(SimulatorEditors, PreserveIdentityAndLayout)
         ASSERT_FALSE(app.ui.plugin_panels["test_panel"]);
         // Use the same action as the top buttons, menu and keyboard shortcuts.
         // A workspace never left opens its defaults, without window copies.
-        ASSERT_EQ(app.ui.workspace, Workspace::Mission);
+        ASSERT_EQ(app.ui.workspace, Workspace::SimulatedMission);
         PanelVisibility const mission = app.ui.panels;
         for (Workspace const preset :
              { Workspace::Robot, Workspace::Plugin, Workspace::Autonomy })
@@ -196,7 +196,7 @@ TEST(SimulatorEditors, PreserveIdentityAndLayout)
             }
         }
         // A workspace left gets back its editors and where they were docked.
-        selectWorkspace(app, Workspace::Mission);
+        selectWorkspace(app, Workspace::SimulatedMission);
         frame(app);
         frame(app);
         ASSERT_EQ(app.ui.panels, mission);
@@ -236,11 +236,11 @@ TEST(SimulatorEditors, PreserveIdentityAndLayout)
         toggleMaximized(app, "Joints");
         frame(app);
         ASSERT_EQ(app.ui.maximized_window, "Joints");
-        selectWorkspace(app, Workspace::Mission);
+        selectWorkspace(app, Workspace::SimulatedMission);
         frame(app);
         frame(app);
         ASSERT_TRUE(app.ui.maximized_window.empty());
-        ASSERT_EQ(app.ui.workspace, Workspace::Mission);
+        ASSERT_EQ(app.ui.workspace, Workspace::SimulatedMission);
         ASSERT_EQ(app.ui.panels, mission);
         // Shutdown restores a maximized editor before persistence.
         toggleMaximized(app, "Inspector");

@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Package/ScenarioLogic.hpp"
 
 #include <memory>
 
@@ -40,7 +40,7 @@ public:
     //! detector (YuNet) to the perception of the mission.
     //! @throws std::runtime_error when the world has no camera @c webcam.
     // -------------------------------------------------------------------------
-    void setup(robotik::Mission& p_mission,
+    void setup(robotik::SimulatedMission& p_mission,
                robotik::SceneView* p_view) override;
 
     // -------------------------------------------------------------------------
@@ -48,14 +48,15 @@ public:
     //! the gate of the beliefs to face_gate and clears the face detector.
     //! The seed is not used: nothing is random.
     // -------------------------------------------------------------------------
-    void reset(robotik::Mission& p_mission, robotik::Seed p_seed) override;
+    void reset(robotik::SimulatedMission& p_mission,
+               robotik::Seed p_seed) override;
 
     // -------------------------------------------------------------------------
     //! Publishes @c webcam.frames (images received from the webcam, 0
     //! without webcam) and @c webcam.faces (observations of the belief
     //! @c face).
     // -------------------------------------------------------------------------
-    void measure(robotik::Mission const& p_mission,
+    void measure(robotik::SimulatedMission const& p_mission,
                  robotik::Metrics& p_metrics) const override;
 
     // -------------------------------------------------------------------------

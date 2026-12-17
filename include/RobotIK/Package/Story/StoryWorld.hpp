@@ -10,9 +10,9 @@
 //! Connects a story to the world where it runs. It gives the story the time,
 //! positions and commands needed to move or show its actors.
 //!
-//! The @ref Mission gives its own world to its story. Another program (a
+//! The @ref SimulatedMission gives its own world to its story. Another program (a
 //! bridge to another simulator, a test bench) implements this interface to
-//! play the same story file without a @ref Mission nor a @ref RoboticCell.
+//! play the same story file without a @ref SimulatedMission nor a @ref RoboticCell.
 //!
 //! @par Contract
 //! - Promises: the story calls this interface only from @ref Story::reset
@@ -22,7 +22,7 @@
 //!   @ref placeActor is where @ref requirePose finds it at once.
 //! - Errors: @ref requirePose throws @c std::invalid_argument for an
 //!   unknown entity (a mistake in the story, refused at load by a
-//!   @ref Mission).
+//!   @ref SimulatedMission).
 // ****************************************************************************
 
 #pragma once
@@ -42,7 +42,7 @@ namespace robotik
 //! Why: the events, actions and queries of a story do not depend on the
 //! engine that holds the people. A story file written for a RobotIK
 //! scenario can then move the people of another simulator. When: implement
-//! it to play a story outside a @ref Mission. How: the pure methods are the
+//! it to play a story outside a @ref SimulatedMission. How: the pure methods are the
 //! truth (time, values, poses) and the move of an actor; the presentation
 //! methods (clip, speech bubble, face, visibility) do nothing by default, so
 //! a headless world writes only the pure ones.

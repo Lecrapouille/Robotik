@@ -16,8 +16,8 @@
 #include "PickPlaceLogic.hpp"
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
-#include "RobotIK/Mission/StandaloneMission.hpp"
 #include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Package/StandaloneMission.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -39,7 +39,7 @@ TEST(LayerExamples, TaskRunsOneSkill)
 
     robotik::StandaloneMission opened = robotik::require(
         robotik::StandaloneMission::open(std::move(description)));
-    robotik::Mission& mission = opened.mission();
+    robotik::SimulatedMission& mission = opened.mission();
     auto const raise = mission.skills().add<robotik::MoveJointSkill>(
         { .name = "Raise" }, "joint2", robotik::Radians(0.5));
     EXPECT_EQ(mission.run(raise, robotik::Seconds(10.0)),
@@ -93,7 +93,7 @@ TEST(LayerExamples, TaskAchievesAGoal)
     PickPlaceLogic logic(true, true);
     auto opened = pickAndPlace(logic);
     ASSERT_TRUE(opened) << opened.error();
-    robotik::Mission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = opened.value().mission();
 
     mission.achieve(cubeInBox("(in red_cube box)"));
     EXPECT_EQ(mission.run(robotik::Seconds(60.0)), robotik::Status::SUCCESS);
@@ -118,7 +118,7 @@ class HelloLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void reset(robotik::Mission& /*p_mission*/,
+    void reset(robotik::SimulatedMission& /*p_mission*/,
                robotik::Seed /*p_seed*/) override
     {
         m_ticks = 0;
@@ -132,7 +132,7 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    void measure(robotik::Mission const& /*p_mission*/,
+    void measure(robotik::SimulatedMission const& /*p_mission*/,
                  robotik::Metrics& p_metrics) const override
     {
         p_metrics.set("hello.ticks", static_cast<double>(m_ticks));

@@ -10,7 +10,7 @@
 #include "WalkPolicy.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Mission/ScenarioLogic.hpp"
+#include "RobotIK/Package/ScenarioLogic.hpp"
 
 #include <array>
 #include <memory>
@@ -40,12 +40,13 @@ class WalkLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::Mission& p_mission,
+    void setup(robotik::SimulatedMission& p_mission,
                robotik::SceneView* p_view) override;
-    void reset(robotik::Mission& p_mission, robotik::Seed p_seed) override;
-    void observe(robotik::Mission const& p_mission,
+    void reset(robotik::SimulatedMission& p_mission,
+               robotik::Seed p_seed) override;
+    void observe(robotik::SimulatedMission const& p_mission,
                  robotik::Seconds p_dt) override;
-    void measure(robotik::Mission const& p_mission,
+    void measure(robotik::SimulatedMission const& p_mission,
                  robotik::Metrics& p_metrics) const override;
 
     //! Command of the Walk skill: forward (m/s), lateral (m/s), yaw

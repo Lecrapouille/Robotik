@@ -18,10 +18,10 @@
 #include <optional>
 #include <numbers>
 
-#include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
-#include "RobotIK/Mission/ScenarioLogic.hpp"
 #include "RobotIK/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Package/SimulatedMission.hpp"
 
 // ****************************************************************************
 //! The hall of a reception robot. The people are moved by the story of the
@@ -37,7 +37,8 @@ public:
     // -----------------------------------------------------------------------------
     //! The skills and the nodes. The sentences come from the parameters of
     //! the scenario: one skill Say(id) per sentence.
-    void setup(robotik::Mission& p_mission, robotik::SceneView* /*p_view*/) override
+    void setup(robotik::SimulatedMission& p_mission,
+               robotik::SceneView* /*p_view*/) override
     {
         robotik::ResourceManager const& resources = p_mission.cell().getResources();
         robotik::SkillScheduler& skills = p_mission.skills();
@@ -46,7 +47,8 @@ public:
         look.resources = { resources.require("head") };
         skills.add<reception::LookAtSkill>(look, m_attention,
                                            reception::LookAtSkill::Settings{});
-        robotik::ConfigNode const& sentences = p_mission.getSpec().parameters.at("sentences");
+        robotik::ConfigNode const& sentences =
+            p_mission.getParameters().at("sentences");
         for (auto const& [id, text] : sentences.entries())
         {
             robotik::SkillSpec say;
@@ -56,13 +58,13 @@ public:
             skills.add<reception::SaySkill>(
                 say, m_attention, id, text.scalar());
         }
-        robotik::require(m_visitors.configure(
-            p_mission.getSpec().parameters.at("reception")));
+        robotik::require(
+            m_visitors.configure(p_mission.getParameters().at("reception")));
         robotik::SkillSpec check_in;
         check_in.name = "CheckIn";
         check_in.resources = { resources.require("voice") };
         check_in.priority = 10;
-        auto const& escort = p_mission.getSpec().parameters.at("escort");
+        auto const& escort = p_mission.getParameters().at("escort");
         bool const mobile = !escort.isNull();
         bool const dialog = p_mission.findDialog() != nullptr;
         skills.add<reception::CheckInSkill>(check_in,
@@ -159,7 +161,8 @@ public:
 
     // -----------------------------------------------------------------------------
     //! A new run: nobody attended to.
-    void reset(robotik::Mission& /*p_mission*/, robotik::Seed /*p_seed*/) override
+    void reset(robotik::SimulatedMission& /*p_mission*/,
+               robotik::Seed /*p_seed*/) override
     {
         m_said.reset();
         m_attention = {};
@@ -174,7 +177,7 @@ public:
 
     // -----------------------------------------------------------------------------
     //! Arrivals recorded by the robot, independently of the story.
-    void measure(robotik::Mission const& p_mission,
+    void measure(robotik::SimulatedMission const& p_mission,
                  robotik::Metrics& p_metrics) const override
     {
         p_metrics.set("reception.registered",
