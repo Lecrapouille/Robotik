@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+#include "main.hpp"
+
+#include "RobotIK/Cell/RobotTeam.hpp"
+#include "RobotIK/Hal/PhysicsWorld.hpp"
+#include "RobotIK/Robot/Actuators.hpp"
+
+#include <cmath>
+#include <limits>
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace robotik::literals;
+
+//! What the fake drivers did, in order.
+using Log = std::vector<std::string>;
+
+//! A driver without hardware that writes in a log what it is asked.
+class LoggedDriver: public robotik::RobotBackend
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    LoggedDriver(Log& p_log, std::string p_name)
+        : m_log(p_log), m_name(std::move(p_name))
+    {
+    }
+    // -----------------------------------------------------------------------------
+    void attach(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
+    void reset(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
+    void write(robotik::RobotIo&, robotik::Seconds) override
+    {
+        m_log.push_back("write " + m_name);
+    }
+    // -----------------------------------------------------------------------------
+    void read(robotik::RobotIo&) override
+    {
+        m_log.push_back("read " + m_name);
+    }
+
+protected:
+
+    Log& m_log;
+    std::string m_name;
+};
+
+//! The driver of the first robot is also the physics the robots share.
+class LoggedWorld final: public LoggedDriver, public robotik::PhysicsWorld
+{
+public:
+
+    using LoggedDriver::LoggedDriver;
+
+    // -----------------------------------------------------------------------------
+    void advance(robotik::Seconds p_dt) override
+    {
+        m_log.emplace_back("advance");
+        m_time += p_dt.value();
+    }
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] std::optional<robotik::Seconds> time() const override
+    {
+        return robotik::Seconds(m_time);
+    }
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] std::optional<robotik::Length>
+    raycast(robotik::Vector3 const&,
+            robotik::Vector3 const&,
+            robotik::Length) const override
+    {
+        return std::nullopt;
+    }
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] std::optional<robotik::Wrench>
+    wrench(std::string const&) const override
+    {
+        return std::nullopt;
+    }
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] std::optional<robotik::Pose>
+    bodyPose(std::string const&) const override
+    {
+        return std::nullopt;
+    }
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] std::vector<robotik::Contact> contactList() const override
+    {
+        return {};
+    }
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] int contacts() const override
+    {
+        return 0;
+    }
+    // -----------------------------------------------------------------------------
+    bool weld(std::string const&, bool) override
+    {
+        return false;
+    }
+    // -----------------------------------------------------------------------------
+    bool placeBody(std::string const&, robotik::Pose const&) override
+    {
+        return false;
+    }
+
+private:
+
+    double m_time = 0.0;
+};
+
+// ----------------------------------------------------------------------------
+TEST(RobotTeam, AllCommandsGoOutThenThePhysicsMovesOnceThenAllMeasuresComeIn)
+{
+    std::filesystem::path const urdf =
+        repoFile("tests/data/robots/simple_revolute_robot.urdf");
+    Log log;
+    robotik::RobotTeam team;
+    robotik::RobotRuntime& left = team.addRobot("left", urdf);
+    robotik::RobotRuntime& right = team.addRobot("right", urdf);
+    left.connect(std::make_unique<LoggedWorld>(log, "left"));
+    right.connect(std::make_unique<LoggedDriver>(log, "right"));
+    team.activate();
+    EXPECT_NE(team.getPhysics(), nullptr) << "the first robot hosts it";
+
+    log.clear();
+    team.step(0.01_s);
+    EXPECT_EQ(log,
+              (Log{ "write left",
+                    "write right",
+                    "advance",
+                    "read left",
+                    "read right" }));
+
+    // One clock: the time of the shared physics.
+    team.step(0.01_s);
+    EXPECT_NEAR(team.time().value(), 0.02, 1e-12);
+    team.reset();
+    EXPECT_DOUBLE_EQ(team.time().value(), 0.0);
+}
+
+// ----------------------------------------------------------------------------
+TEST(RobotTeam, NamesItsRobotsAndRefusesMistakes)
+{
+    std::filesystem::path const urdf =
+        repoFile("tests/data/robots/simple_revolute_robot.urdf");
+    robotik::RobotTeam team;
+    EXPECT_EQ(team.getDevices().robot().getId(), "cell");
+    EXPECT_EQ(team.getPhysics(), nullptr) << "nothing connected";
+
+    robotik::RobotRuntime& left = team.addRobot("left", urdf);
+    left.addActuator<robotik::JointGroup>("arm");
+    EXPECT_EQ(&team.robot(), &left.robot()) << "one robot: no name needed";
+    (void)team.addRobot("right", urdf);
+    EXPECT_THROW((void)team.addRobot("right", urdf), std::invalid_argument);
+    EXPECT_THROW((void)team.robot(), std::logic_error) << "two robots";
+    EXPECT_EQ(team.findRobot("nobody"), nullptr);
+    EXPECT_THROW((void)team.requireRuntime("nobody"), std::invalid_argument);
+    EXPECT_EQ(team.robots().size(), 2U);
+    EXPECT_TRUE(team.getResources().isAvailable("left.arm"));
+
+    team.activate();
+    EXPECT_THROW((void)team.addRobot("late", urdf), std::logic_error);
+    EXPECT_EQ(left.getStage(), robotik::RobotRuntime::Stage::ACTIVE);
+
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    EXPECT_THROW(team.step(0.0_s), std::invalid_argument);
+    EXPECT_THROW(team.step(robotik::Seconds(nan)), std::invalid_argument);
+    team.step(0.01_s); // no backend: the clocks of the robots move by dt
+    EXPECT_NEAR(team.time().value(), 0.01, 1e-12);
+}

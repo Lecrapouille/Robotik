@@ -61,9 +61,11 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             hooked by SceneHooks; the runtime has no world), Assets/ (packs, resolver),
             Components/ (ECS data on entities)
   Cell/     several robots and objects: CellDesc (data: entities, physics
-            fidelity, assets, devices of the cell), RoboticCell (robots,
-            objects, devices `getDevices()`, physics, truth, world queries,
-            clock), StandaloneCell (StandaloneCell::open: no
+            fidelity, assets, devices of the cell), RobotTeam (robots,
+            resources, devices `getDevices()`, clock, order of a step; no
+            Backends/ nor scene, checked by check-layers: the cell of real
+            robots), RoboticCell (a RobotTeam + objects, physics, scenes,
+            truth, world queries; private CellPhysics builds the physics once), StandaloneCell (StandaloneCell::open: no
             job), Grasp/ (how a gripper holds, per fidelity)
   Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
             Skills/ (Skill, CellSkill, SkillScheduler, SkillNodes),

@@ -22,7 +22,8 @@ its allowed include folders. An include from a forbidden layer then gives
 a compiler error. This also finds headers with missing includes of their own.
 
 Cell and Autonomy cannot include each other. Autonomy also cannot include
-Backends or Robot/RobotRuntime.hpp. A skill therefore cannot read actual
+Backends or Robot/RobotRuntime.hpp. Cell/RobotTeam (the cell of real robots)
+sees neither Backends, the scene, nor the simulated cell. A skill therefore cannot read actual
 simulated positions, call the physics engine or change measurements.
 It can use only its robot API and estimates.
 
@@ -48,10 +49,23 @@ LAYERS = {
     "Package": ["Common", "Hal", "Backends", "Robot", "Cell", "Autonomy",
                 "Mission", "Package"],
 }
-# Parts of a layer that must not see some files of the layers they see.
+# Parts of a layer that must not see some files of the layers they see. A
+# part is a folder (Autonomy) or a file name without extension
+# (Cell/RobotTeam); a hidden entry that ends with / hides a whole folder.
 HIDDEN = {
     "Autonomy": ["Robot/RobotRuntime.hpp"],
+    # The cell of real robots: no engine, no 3D scene, no simulated cell.
+    "Cell/RobotTeam": ["Backends/", "Robot/RobotScene.hpp",
+                       "Robot/SceneView.hpp", "Robot/StandaloneRobot.hpp",
+                       "Cell/RoboticCell.hpp", "Cell/StandaloneCell.hpp",
+                       "Cell/CellPhysics.hpp", "Cell/Grasp/"],
 }
+
+
+def is_hidden(rel, hidden):
+    """Tell whether the file rel (from the layer folders) is in the hidden list."""
+    return any(rel == h or (h.endswith("/") and rel.startswith(h))
+               for h in hidden)
 
 
 def compile_flags(root):
@@ -83,7 +97,7 @@ def compile_flags(root):
 def part_of(rel):
     """Return the matching HIDDEN group for a file, or its layer when no group matches."""
     for part in HIDDEN:
-        if rel.startswith(part + "/"):
+        if rel.startswith(part + "/") or rel.startswith(part + "."):
             return part
     return rel.split("/")[0]
 
@@ -102,13 +116,15 @@ def stage(root, build, layer, part):
             source = root / side / "RobotIK" / name
             if not source.exists():
                 continue
+            if name + "/" in hidden:
+                continue
             if not any(h.startswith(name + "/") for h in hidden):
                 (top / name).symlink_to(source)
                 continue
             # Same layer as a hidden file: link file by file.
             for path in source.rglob("*"):
                 rel = name + "/" + str(path.relative_to(source))
-                if path.is_dir() or rel in hidden:
+                if path.is_dir() or is_hidden(rel, hidden):
                     continue
                 target = top / rel
                 target.parent.mkdir(parents=True, exist_ok=True)

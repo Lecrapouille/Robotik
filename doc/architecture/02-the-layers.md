@@ -14,7 +14,7 @@ Think of a building. The ground floor holds the floors above it, but it does not
 | `Hal` | The plug that a simulator or a real robot must fit (hardware abstraction layer) | `RobotBackend`, `PhysicsWorld`, `Clock` |
 | `Backends` | The things that fit the plug: MuJoCo, another simulator, later the motor drivers | `MujocoBackend`, `ExternalWorld` |
 | `Robot` | One robot: its joints, sensors, tools | `Robot`, `RobotRuntime` |
-| `Cell` | The world: several robots, objects, and what is really true | `RoboticCell` |
+| `Cell` | The world: several robots, objects, and what is really true | `RobotTeam`, `RoboticCell` |
 | `Autonomy` | What decides: skills, beliefs, plans | `Skill`, `SkillScheduler`, `Beliefs` |
 | `Mission` | A job: a cell and its autonomy put together, step by step | `Mission` |
 | `Package` | The files and the plugins: worlds, scenarios, verdicts | `Simulation`, `PluginSession` |

@@ -89,13 +89,15 @@ The cell supplies one clock for the mission, its contexts, its trees and its pla
 
 A cell owns one [`RobotRuntime`](robot.md) per robot. `robot()` gives the interface used by skills; `runtime()` gives access to the backend and writable measurements. From a const cell, both interfaces are read only.
 
+A `RoboticCell` is a `RobotTeam` (`RobotIK/Cell/RobotTeam.hpp`) with a simulated world on top. The team is the part that also exists on real robots: the robots, their shared resources, the devices of the cell, the clock and the order of a step. Every robot sends its commands, the shared physics moves once, then every robot reads its measures and its sensors. The cell adds the objects, the 3D scene, the grasps, the contacts and the truth. The methods of the first table below come from the team. A program on real robots builds a `RobotTeam` alone, with `addRobot(id, urdf)`, a backend per robot, `activate()` and `step(dt)`.
+
 | Method | Returns |
 |--------|---------|
 | `requireRobot(id)`, `findRobot(id)`, `robots()` | A robot by its entity id (throws, or null for an id read in a file), or all robots in file order (`Robot const*`), as seen by their skills: joints, read-only sensors, actuators, kinematics |
 | `robot()` | The robot of a cell that has one; with several robots it throws: no robot is implicit |
 | `requireRuntime(id)`, `findRuntime(id)`, `runtime()`, `runtimes()` | The corresponding `RobotRuntime` objects: true base pose, backend, entities, and writable sensors; access is read-only from a const mission |
 | `robot.requireSensor<T>(name)`, `robot.requireActuator<T>(name)` | A device of a robot named in C++ (throws when missing); `findSensor` / `findActuator` for a name read in a file (null) |
-| `connect()` | Builds the default shared physics if no backend was connected; call once before stepping a directly constructed cell |
+| `connect()` | Builds the default shared physics once if no backend was connected, then activates the robots (no device may be added after it); call once before stepping a directly constructed cell |
 | `step(dt)`, `reset(seed)` | Advances the physical world, or starts a new episode; use the owning mission or simulation when present |
 | `getResources()` | The `ResourceManager` shared by all robots of the cell |
 | `physicsOptions()` | Physics options applied after `ScenarioLogic::setup`. Set them there: floating base, gravity compensation, time step, `armature`, `damping`, and `exact_inertia`. The world still supplies its bodies and floor |

@@ -27,7 +27,7 @@ external/                 third-party sources (downloaded)
 | `Robot/Sensors/` | `Sensor`, `Camera`, `Imu`, `RangeScanner`, `ForceTorqueSensor`, noise models, `Image` |
 | `Robot/Assets/` | `AssetPack` (a `pack.yaml`), `AssetResolver` (`robotik.tools.vacuum` → file) |
 | `Robot/Components/` | Compages components for robots and objects |
-| `Cell/` | `CellDesc` (entities, physics fidelity, assets: what exists), `RoboticCell` (robots, objects, physics, truth, world queries, clock) |
+| `Cell/` | `CellDesc` (entities, physics fidelity, assets: what exists), `RobotTeam` (robots, resources, devices, clock, order of a step: the part of a cell that also runs on real robots, without `Backends/` nor scene), `RoboticCell` (a `RobotTeam` with objects, physics, scenes, truth, world queries) |
 | `Mission/` | `MissionSpec` (controller, faults, perception, story, parameters: what to do), `Mission` (controller, scheduler, beliefs; owns its `RoboticCell`), `StandaloneMission`, `ScenarioLogic`, `FaultInjector` |
 | `Autonomy/` | `SkillScheduler`, `RobotContext`, `Status`, `TreeTypes` |
 | `Autonomy/Skills/` | `Skill`, `MotionSkills` (`Home`, `MoveJoint(s)`, `MoveTCP`, `Stop`), `SkillNodes` (BT bridge) |

@@ -1,0 +1,386 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+// ****************************************************************************
+//! @file RobotTeam.hpp
+//! The robots of one work area, run together: their shared resources, the
+//! devices fixed to the area, one clock, and one control cycle for all.
+//!
+//! This is the part of a cell that exists on a real robot too. It knows no
+//! physics engine, no 3D world and no truth: the simulated cell
+//! (@ref robotik::RoboticCell) adds them on top of it. @c make
+//! @c check-layers compiles this file without @c Backends/ and without the
+//! scene.
+//!
+//! @par Contract
+//! - Promises: one step runs every robot in the same order (all commands
+//!   out, the shared physics once, all measures in, all sensors); one clock
+//!   for all.
+//! - Expects: robots and devices are added before @ref
+//!   robotik::RobotTeam::activate; then one @ref robotik::RobotTeam::step per
+//!   control period.
+//! - Errors: a robot id added twice, or a robot added once the team is
+//!   active, throws (a mistake in the code); a name written in C++ that the
+//!   team does not have throws @c std::invalid_argument (methods that start
+//!   with @c require).
+// ****************************************************************************
+
+#pragma once
+
+#include "RobotIK/Hal/Clock.hpp"
+#include "RobotIK/Robot/RobotRuntime.hpp"
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace robotik
+{
+
+class PhysicsWorld;
+
+// ****************************************************************************
+//! Several robots that share resources, devices and one clock, and that
+//! move together at each control period.
+//!
+//! Why: with several robots, the order of a step matters. Every robot sends
+//! its commands, then the physics that they share moves once, then every
+//! robot reads its measures. One robot that stepped the world alone would
+//! move the others too early. This class writes that order once, for the
+//! simulator and for hardware.
+//!
+//! When: a program that drives several robots without a simulated world
+//! (hardware, a test with fake drivers) uses it alone. A simulation uses
+//! @ref RoboticCell, which is a team with a world.
+//!
+//! How: @ref addRobot loads a robot; its id is its name everywhere
+//! (resources @c <robot>.<device>). The devices fixed to the area (a
+//! camera above the table) are a robot without joints, @ref getDevices,
+//! not in @ref robots(). The first robot hosts the shared physics and the
+//! clock; with no robot, the devices do.
+//!
+//! Guarantees: the robots keep the order of @ref addRobot. After
+//! @ref activate, a step of robots without sensors allocates no memory.
+//! Limits: no physics is built here: connect a backend to each robot
+//! (@c RobotRuntime::connect) before @ref activate.
+//!
+//! @code
+//! robotik::RobotTeam team;
+//! robotik::RobotRuntime& arm = team.addRobot("arm", "arm.urdf");
+//! arm.addActuator<robotik::JointGroup>("body");
+//! arm.connect(std::make_unique<MyDriver>());
+//! team.activate();
+//! team.step(robotik::Seconds(0.01));   // at each control period
+//! @endcode
+// ****************************************************************************
+class RobotTeam
+{
+public:
+
+    // -------------------------------------------------------------------------
+    //! A team without robot; the devices of the area are there, empty.
+    // -------------------------------------------------------------------------
+    RobotTeam();
+    RobotTeam(RobotTeam const&) = delete;
+    RobotTeam& operator=(RobotTeam const&) = delete;
+    virtual ~RobotTeam();
+
+    // -------------------------------------------------------------------------
+    //! Loads a robot into the team. The first robot hosts the shared
+    //! physics and the clock.
+    //! @param p_id Name of the robot: resources are @c <id>.<device>.
+    //! @param p_urdf URDF of the robot.
+    //! @param p_tool Tool mounted on it, or none.
+    //! @return What runs the robot: add its devices and its backend there.
+    //! @throws std::invalid_argument if @p p_id is already a robot.
+    //! @throws std::logic_error once the team is active.
+    //! @throws std::runtime_error if the URDF cannot be loaded.
+    // -------------------------------------------------------------------------
+    RobotRuntime& addRobot(std::string const& p_id,
+                           std::filesystem::path const& p_urdf,
+                           ToolMount const& p_tool = {});
+
+    // -------------------------------------------------------------------------
+    //! Starts every robot and the devices (@c RobotRuntime::activate): no
+    //! robot and no device may be added after it.
+    // -------------------------------------------------------------------------
+    void activate();
+
+    // -------------------------------------------------------------------------
+    //! Makes one control period pass for every robot: failed actuators to
+    //! their safe state and commands out (@ref write), the shared physics
+    //! once (@ref advance), measures in and the clock (@ref read), then the
+    //! sensors (@ref sense). A simulated cell adds its world between the
+    //! parts.
+    //! @param p_dt Duration of the step.
+    //! @throws std::invalid_argument when @p p_dt is not positive and finite
+    //!   (a mistake of the program that runs the loop).
+    // -------------------------------------------------------------------------
+    virtual void step(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! Starts a new run: every robot and the devices go back to their start
+    //! (@c RobotRuntime::reset), the clock to zero.
+    // -------------------------------------------------------------------------
+    void reset();
+
+    // -------------------------------------------------------------------------
+    //! Gives the team another clock than the simulated one, e.g. a
+    //! @ref SteadyClock for real robots: one time for all the robots and
+    //! all the decisions. By default the team owns a @ref SimulatedClock that
+    //! follows the time of the host robot (the time of its physics).
+    //! @param p_clock The clock to read; not owned. It is reset with the
+    //!   team.
+    // -------------------------------------------------------------------------
+    void useClock(Clock& p_clock)
+    {
+        m_clock = &p_clock;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Gives the hour at the start of each run of the simulated clock (the
+    //! @c clock: section of a scenario). A clock given by @ref useClock
+    //! keeps its own hour (a @ref SteadyClock reads the computer).
+    //! @param p_time Time since midnight, e.g. @c parseTimeOfDay("09:40").
+    // -------------------------------------------------------------------------
+    void setStartOfDay(Seconds p_time)
+    {
+        m_simulated_clock.setStartOfDay(p_time);
+    }
+
+    // --- The robots ----------------------------------------------------------
+
+    // -------------------------------------------------------------------------
+    //! The robot of a team that has one, as its skills see it. A team with
+    //! several robots has no implicit one: name it with @ref requireRobot.
+    //! @return The only robot.
+    //! @throws std::logic_error when the team has several robots.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Robot& robot()
+    {
+        return runtime().robot();
+    }
+
+    //! @copydoc robot()
+    [[nodiscard]] Robot const& robot() const
+    {
+        return onlyRuntime().robot();
+    }
+
+    // -------------------------------------------------------------------------
+    //! @param p_id Robot id, written in C++ (@c "left").
+    //! @return The robot, as its skills see it.
+    //! @throws std::invalid_argument when the team has no such robot.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Robot& requireRobot(std::string_view p_id)
+    {
+        return requireRuntime(p_id).robot();
+    }
+
+    //! @copydoc requireRobot(std::string_view)
+    [[nodiscard]] Robot const& requireRobot(std::string_view p_id) const
+    {
+        return requireRuntime(p_id).robot();
+    }
+
+    //! @return The robot @p p_id (an id read in a file), or null.
+    [[nodiscard]] Robot* findRobot(std::string_view p_id);
+
+    //! @copydoc findRobot(std::string_view)
+    [[nodiscard]] Robot const* findRobot(std::string_view p_id) const;
+
+    //! @return Every robot as its skills see it, read only, in the order of
+    //!   @ref addRobot (the first is @ref robot()).
+    [[nodiscard]] std::vector<Robot const*> const& robots() const
+    {
+        return m_robot_views;
+    }
+
+    // -------------------------------------------------------------------------
+    //! What runs the robot of a team that has one: its true base, its
+    //! backend, its writable sensors (see @ref RobotRuntime).
+    //! @throws std::logic_error when the team has several robots: name one
+    //!   with @ref requireRuntime.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] RobotRuntime& runtime()
+    {
+        return const_cast<RobotRuntime&>(std::as_const(*this).onlyRuntime());
+    }
+
+    //! @copydoc runtime()
+    [[nodiscard]] RobotRuntime const& runtime() const
+    {
+        return onlyRuntime();
+    }
+
+    // -------------------------------------------------------------------------
+    //! @param p_id Robot id, written in C++ (@c "left").
+    //! @return What runs the robot.
+    //! @throws std::invalid_argument when the team has no such robot.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] RobotRuntime& requireRuntime(std::string_view p_id);
+
+    //! @copydoc requireRuntime(std::string_view)
+    [[nodiscard]] RobotRuntime const&
+    requireRuntime(std::string_view p_id) const;
+
+    //! @return What runs robot @p p_id (an id read in a file), or null.
+    [[nodiscard]] RobotRuntime* findRuntime(std::string_view p_id);
+
+    //! @copydoc findRuntime(std::string_view)
+    [[nodiscard]] RobotRuntime const* findRuntime(std::string_view p_id) const;
+
+    //! @return What runs every robot, in the order of @ref addRobot.
+    [[nodiscard]] std::vector<std::unique_ptr<RobotRuntime>> const& runtimes()
+    {
+        return m_robots;
+    }
+
+    //! @return What runs every robot, read only, in the order of
+    //!   @ref addRobot.
+    [[nodiscard]] std::vector<RobotRuntime const*> const& runtimes() const
+    {
+        return m_runtime_views;
+    }
+
+    //! @return The resource manager every robot of the team shares.
+    [[nodiscard]] ResourceManager& getResources()
+    {
+        return *m_resources;
+    }
+
+    //! @copydoc getResources()
+    [[nodiscard]] ResourceManager const& getResources() const
+    {
+        return *m_resources;
+    }
+
+    // -------------------------------------------------------------------------
+    //! The devices fixed to the area (world file @c cell:), as a robot
+    //! without joints and with the id @c cell: a camera above the table, a
+    //! speaker of the hall. Their resources are @c cell.<device>. It is not
+    //! in @ref robots(): a skill reads it through @c CellContext::devices.
+    //!
+    //! A plugin adds its own devices here in its setup, as on a robot:
+    //! @code
+    //! robotik::Camera const& top = p_mission.cell().getDevices().robot()
+    //!     .requireSensor<robotik::Camera>("top_camera");
+    //! @endcode
+    //! @return What runs the devices of the area; always there, without
+    //!   devices when none was added.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] RobotRuntime& getDevices()
+    {
+        return *m_devices;
+    }
+
+    //! @copydoc getDevices()
+    [[nodiscard]] RobotRuntime const& getDevices() const
+    {
+        return *m_devices;
+    }
+
+    //! @return The physics that the robots share (the one of the host
+    //!   robot), or null on hardware or before the backends are connected.
+    [[nodiscard]] PhysicsWorld* getPhysics();
+
+    //! @copydoc getPhysics()
+    [[nodiscard]] PhysicsWorld const* getPhysics() const;
+
+    //! @return Time since the reset: the time of the physics in a simulation
+    //!   (see @ref useClock).
+    [[nodiscard]] Seconds time() const
+    {
+        return m_clock->now();
+    }
+
+    //! @return The hour now, as the time since midnight (see
+    //!   @ref setStartOfDay): what a reception robot compares with the
+    //!   time of a meeting.
+    [[nodiscard]] Seconds getTimeOfDay() const
+    {
+        return m_clock->getTimeOfDay();
+    }
+
+protected:
+
+    // -------------------------------------------------------------------------
+    //! First part of @ref step: every robot puts its failed actuators in
+    //! their safe state and sends its commands.
+    // -------------------------------------------------------------------------
+    void write(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! Second part of @ref step: the shared physics moves once, if there is
+    //! one.
+    // -------------------------------------------------------------------------
+    void advance(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! Third part of @ref step: every robot reads its measures, then the
+    //! simulated clock takes the time of the host robot.
+    // -------------------------------------------------------------------------
+    void read(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! Last part of @ref step: every robot computes its links and reads its
+    //! sensors.
+    // -------------------------------------------------------------------------
+    void sense();
+
+    // -------------------------------------------------------------------------
+    //! Throws when @p p_dt is not positive and finite.
+    //! @param p_who The method that checks, for the message.
+    // -------------------------------------------------------------------------
+    static void requirePeriod(Seconds p_dt, char const* p_who);
+
+    //! @return The robot that hosts the shared physics and the clock: the
+    //!   first robot, or the devices of a team without robot.
+    [[nodiscard]] RobotRuntime& getHost()
+    {
+        return m_robots.empty() ? *m_devices : *m_robots.front();
+    }
+
+    //! @copydoc getHost()
+    [[nodiscard]] RobotRuntime const& getHost() const
+    {
+        return m_robots.empty() ? *m_devices : *m_robots.front();
+    }
+
+private:
+
+    //! The runtime of the only robot; throws std::logic_error when the team
+    //! has several robots.
+    [[nodiscard]] RobotRuntime const& onlyRuntime() const;
+
+    //! Moves the simulated clock to the time of the host robot; does nothing
+    //! with a clock given by @ref useClock.
+    void syncClock();
+
+    //! One for all the robots of the team.
+    std::shared_ptr<ResourceManager> m_resources;
+    //! Every robot, in the order of addRobot.
+    std::vector<std::unique_ptr<RobotRuntime>> m_robots;
+    //! The same runtimes, read only, for @ref runtimes() const.
+    std::vector<RobotRuntime const*> m_runtime_views;
+    //! The robots as the skills see them, read only, for @ref robots().
+    std::vector<Robot const*> m_robot_views;
+    //! The devices fixed to the area: a robot without joints.
+    std::unique_ptr<RobotRuntime> m_devices;
+    //! The default clock: the time of the physics.
+    SimulatedClock m_simulated_clock;
+    //! The clock of the team: @ref m_simulated_clock or the one of
+    //! @ref useClock.
+    Clock* m_clock = &m_simulated_clock;
+    //! True after @ref activate: no robot may be added.
+    bool m_active = false;
+};
+
+} // namespace robotik
