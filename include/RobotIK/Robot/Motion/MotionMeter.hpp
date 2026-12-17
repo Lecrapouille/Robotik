@@ -30,6 +30,7 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Hal/JointTypes.hpp"
 
+#include <cstddef>
 #include <vector>
 
 namespace robotik
@@ -74,9 +75,17 @@ public:
     void update(JointSet const& p_joints, Seconds p_time);
 
     // ------------------------------------------------------------------------
-    //! Forgets the measures and the maxima (a new run, a teleport).
+    //! Forgets the measures and the maxima (a new run, a teleport). Keeps the
+    //! memory: a later @ref update of as many joints does not allocate.
     // ------------------------------------------------------------------------
     void reset();
+
+    // ------------------------------------------------------------------------
+    //! Reserves the memory of @p p_joints joints, so that @ref update does
+    //! not allocate (call it before the control loop starts).
+    //! @param p_joints Number of joints of the robot.
+    // ------------------------------------------------------------------------
+    void reserve(std::size_t p_joints);
 
     //! @return The largest filtered acceleration of any joint since reset.
     [[nodiscard]] double getMaxAcceleration() const

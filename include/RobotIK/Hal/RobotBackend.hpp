@@ -18,14 +18,15 @@
 //!
 //! @par Contract
 //! - Calls: RobotRuntime calls @c attach once, @c reset at the start of each
-//! run, and @c step at each control interval.
-//! - Simulation time: @c step(dt) advances the physics by dt before returning.
-//! - Hardware time: @c step sends the latest commands and reads motor
-//! positions. @c time() gives the measurement time. A late call still performs
-//! one update; it does not repeat updates to catch up. The robot clock follows
-//! that time.
+//! run, then at each control period @c write (the commands go out) and
+//! @c read (the measures come in). Between the two, a simulator advances its
+//! physics once for every robot it holds (@ref robotik::PhysicsWorld::advance).
+//! - Hardware time: @c write sends the latest commands, @c read takes the
+//! last motor positions. @c time() gives the measurement time. A late call
+//! still performs one update; it does not repeat updates to catch up. The
+//! robot clock follows that time.
 //! - Errors: report a connection failure, motor fault or emergency stop through
-//! @c getHealth(). Do not throw from @c step. The runtime makes devices safe
+//! @c getHealth(). Do not throw from @c write nor @c read. The runtime makes devices safe
 //! and marks their resources unavailable. Skills and trees then receive the
 //! fault; see @ref robotik::Faults.
 //! - Safety: the driver and robot controller enforce hardware limits and the
@@ -49,9 +50,16 @@ namespace robotik
 //!
 //! A <em>backend</em> is a thin adapter around an external library or a
 //! driver. Skills never see it: they command the joints and the actuators
-//! of the robot; the backend reads those commands through a @ref RobotIo
-//! and writes what it measures at each @ref step. Kinematics (FK/IK) are not a
-//! backend concern: every robot owns a @ref Kinematics for that.
+//! of the robot; the backend sends those commands with @ref write and gives
+//! back what it measures with @ref read, through a @ref RobotIo. Kinematics
+//! (FK/IK) are not a backend concern: every robot owns a @ref Kinematics for
+//! that.
+//!
+//! Why two calls rather than one step: on hardware, a read and a write are
+//! two bus exchanges; in a simulator, the physics of every robot moves
+//! between them, once. The joint loops (@ref RobotIo::control) run where the
+//! backend needs them: in each physics substep in MuJoCo, in @ref write for
+//! a driver that sends efforts, nowhere for a driver that sends positions.
 //!
 //! Implementations:
 //! @li @ref MujocoBackend — rigid-body dynamics with contacts (simulation);
@@ -66,7 +74,8 @@ namespace robotik
 //! public:
 //!     void attach(robotik::RobotIo&) override {}
 //!     void reset(robotik::RobotIo&) override {}
-//!     void step(robotik::RobotIo& p_robot, robotik::Seconds) override
+//!     void write(robotik::RobotIo&, robotik::Seconds) override {}
+//!     void read(robotik::RobotIo& p_robot) override
 //!     {
 //!         // the revolute joints reach their position targets at once
 //!         for (robotik::JointId id = 0; id < p_robot.countJoints(); ++id)
@@ -121,18 +130,27 @@ public:
     virtual void reset(RobotIo& p_robot) = 0;
 
     // -------------------------------------------------------------------------
-    //! Applies the joint commands for one step, then writes the measured
-    //! joints (@ref RobotIo::measureJoint) and base
-    //! (@ref RobotIo::measureBase). Never throws for a problem of the
-    //! robot: say it with @ref getHealth.
+    //! Sends the joint commands for one control period: the targets, or the
+    //! efforts of @ref RobotIo::control. A kinematic model may move its
+    //! joints here. Never throws for a problem of the robot: say it with
+    //! @ref getHealth.
     //! @param p_robot Robot to drive.
-    //! @param p_dt Duration of the step (simulation), or the control period
-    //!   asked (hardware).
+    //! @param p_dt Duration of the period (simulation), or the control
+    //!   period asked (hardware).
     // -------------------------------------------------------------------------
-    virtual void step(RobotIo& p_robot, Seconds p_dt) = 0;
+    virtual void write(RobotIo& p_robot, Seconds p_dt) = 0;
 
     // -------------------------------------------------------------------------
-    //! Return the clock time after the last step. A simulator reports the time
+    //! Writes what the robot measures after the period: the joints
+    //! (@ref RobotIo::measureJoint) and the base (@ref RobotIo::measureBase).
+    //! A simulator that measured during its physics step may do nothing.
+    //! Never throws for a problem of the robot: say it with @ref getHealth.
+    //! @param p_robot Robot to drive.
+    // -------------------------------------------------------------------------
+    virtual void read(RobotIo& p_robot) = 0;
+
+    // -------------------------------------------------------------------------
+    //! Return the clock time after the last @ref read. A simulator reports the time
     //! reached by its physics. A hardware driver reports its last measurement
     //! time. Use the robot clock if it has one. Otherwise use @c
     //! std::chrono::steady_clock when the reading arrives; this clock never
@@ -147,7 +165,7 @@ public:
 
     // -------------------------------------------------------------------------
     //! @return Whether the backend drives the robot now (see @ref Health).
-    //!   Read by the runtime after each @ref step.
+    //!   Read by the runtime after each @ref read.
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual Health getHealth() const
     {

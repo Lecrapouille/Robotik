@@ -130,11 +130,13 @@ public:
         m_time = 0.0;
     }
     // -----------------------------------------------------------------------------
-    void step(robotik::RobotIo& /*p_robot*/,
-              robotik::Seconds p_dt) override
+    void write(robotik::RobotIo& /*p_robot*/,
+               robotik::Seconds p_dt) override
     {
         m_time += m_rate * p_dt.value();
     }
+    // -----------------------------------------------------------------------------
+    void read(robotik::RobotIo& /*p_robot*/) override {}
     // -----------------------------------------------------------------------------
     [[nodiscard]] std::optional<robotik::Seconds> time() const override
     {

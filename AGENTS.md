@@ -160,7 +160,11 @@ sources. At run time the hosts find the built packages with
   `isHolding()`; what it holds is the `label` the grasp skill wrote (the
   entity is truth: `RoboticCell::held`). What is measured is written by
   the runtime only (`measureJoint`, `measureHolding`, `measureBase`,
-  faults, `addSensor`, `addActuator`).
+  faults, `addSensor`, `addActuator`). Devices and the backend are added
+  while the runtime is `CONFIGURED` (a logic's `setup`, before
+  `RoboticCell::connect`, which activates it); later they throw
+  `std::logic_error`. After `activate`, a step of a robot without sensors
+  allocates nothing (`make rt-witness`).
   `Robot::getBase()` is the estimated base (`localization: truth` copies the
   true one, a mock); sensors and truth queries use `getTrueBase()`. A scenario may choose to feed beliefs from the
   truth (`perception.fidelity: truth | noisy_truth`, per object): it is a
@@ -227,7 +231,9 @@ sources. At run time the hosts find the built packages with
   cell logic publishes the counters `factory.parts_in` / `factory.parts_out`.
   The factory never reads the truth of a cell. Not in the simulator.
 - `RobotBackend` (`Hal/`) is the hardware abstraction layer of one robot
-  (`attach`, `reset`, `step`, `time`, `getHealth`). It sees a `RobotIo`, a
+  (`attach`, `reset`, `write`, `read`, `time`, `getHealth`); a simulator also
+  is a `PhysicsWorld`, advanced once per period by the cell (`advance`)
+  between the writes and the reads of all robots. It sees a `RobotIo`, a
   non-virtual view on the joint arrays of the robot (names, commands,
   `control(dt)` for the joint loops, measures to write), never
   `RobotRuntime`: a backend lives in `Backends/`, below Robot.

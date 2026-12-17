@@ -55,12 +55,14 @@ classDiagram
         <<interface>>
         +attach(RobotIo)
         +reset(RobotIo)
-        +step(RobotIo, dt)
+        +write(RobotIo, dt)
+        +read(RobotIo)
         +time()
         +getHealth() Health
     }
     class PhysicsWorld {
         <<interface>>
+        +advance(dt)
         +raycast()
         +wrench()
         +bodyPose()
@@ -205,14 +207,18 @@ sequenceDiagram
     participant Robot
     participant RT as RobotRuntime
     participant BE as RobotBackend
+    participant PW as PhysicsWorld
     participant Sensors
     Mission->>Sched: update(contexts)
     Sched->>Skill: tick(RobotContext)
     Skill->>Robot: getJoints().moveTo(joint, target)
-    Cell->>RT: prepare(dt)
+    Cell->>RT: secure()
     Note over RT: failed actuators go to their safe state
-    Cell->>RT: advance(dt)
-    RT->>BE: step(RobotIo, dt)
+    Cell->>RT: write(dt)
+    RT->>BE: write(RobotIo, dt)
+    Cell->>PW: advance(dt), once for every robot
+    Cell->>RT: read(dt)
+    RT->>BE: read(RobotIo)
     BE->>RT: measureJoint, measureBase (through RobotIo)
     RT->>BE: time(), getHealth()
     Note over RT: a lost link fails the actuator resources
@@ -224,7 +230,11 @@ sequenceDiagram
     Note over Mission: then truth beliefs, story, act / simulate / observe
 ```
 
-With several robots, the cell calls `prepare` for all of them, then `advance` (the first one steps the shared physics), then `sense`. A `StandaloneRobot` without a cell calls the three parts in a row: `runtime().step(dt)`.
+With several robots, the cell calls `secure` and `write` for all of them, advances the shared physics once, then calls `read` and `sense` for all of them. A `StandaloneRobot` without a cell calls the parts in a row: `runtime().step(dt)`. This step also advances the physics of the backend, if the backend is one.
+
+The runtime has a life in three stages. It is `CONFIGURED` when it is built: devices and the backend may be added. `prepare()` reserves the memory of the cycle and fixes the devices (`PREPARED`). `activate()` allows the steps (`ACTIVE`). `deactivate()` puts the actuators in their safe state, and `cleanup()` allows devices again. A step of a runtime that is not active activates it first, and `RoboticCell::connect` activates every robot of the cell. After `activate`, a step of a robot without sensors allocates no memory: `make rt-witness` checks it.
+
+`step(dt)` does not throw for a problem of the robot. It returns a `StepStatus`: `OK`, `UNHEALTHY` (the backend lost the robot) or `INVALID_PERIOD` (a `dt` that is not positive and finite; nothing moved).
 
 ## 🧳 Get a robot in one call
 
@@ -273,7 +283,8 @@ auto real = robotik::StandaloneRobot::open(
 |--------|------|
 | `RobotRuntime(urdf, tool, resources)` | Loads the joints and the kinematics from the URDF; no world; `tool` is a `ToolMount` |
 | `robot()` | The `Robot` to give to the skills |
-| `connect(backend)`, `step(dt)`, `reset()` | Plug what moves the joints, make time pass, start an episode |
+| `connect(backend)`, `step(dt)`, `reset()` | Plug what moves the joints, make time pass (returns a `StepStatus`), start an episode |
+| `prepare()`, `activate()`, `deactivate()`, `cleanup()`, `getStage()` | The life of the runtime: fix the devices and reserve the memory, start, stop, allow devices again |
 | `hold(posture)`, `setStartPose(pose)` | The home position, the start pose of the base |
 | `addSensor<T>(…)`, `addActuator<T>(…)` | The only way to add a device |
 | `measureJoint`, `measureBase`, `measureHolding` | What a backend or a driver writes after each step |

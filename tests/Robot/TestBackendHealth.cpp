@@ -10,6 +10,7 @@
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
+#include <limits>
 #include <memory>
 
 using namespace robotik::literals;
@@ -25,7 +26,9 @@ public:
     // -----------------------------------------------------------------------------
     void reset(robotik::RobotIo&) override {}
     // -----------------------------------------------------------------------------
-    void step(robotik::RobotIo&, robotik::Seconds) override {}
+    void write(robotik::RobotIo&, robotik::Seconds) override {}
+    // -----------------------------------------------------------------------------
+    void read(robotik::RobotIo&) override {}
 
     // -----------------------------------------------------------------------------
     [[nodiscard]] Health getHealth() const override
@@ -82,4 +85,65 @@ TEST(BackendHealth, AFaultOfTheScenarioStaysAfterTheLinkIsBack)
     driver.link = true;
     runtime.step(0.01_s);
     EXPECT_FALSE(runtime.robot().getResources().isAvailable("arm"));
+}
+
+// ----------------------------------------------------------------------------
+TEST(RuntimeLifecycle, DevicesAreFixedWhileTheRobotIsPrepared)
+{
+    robotik::RobotRuntime runtime(
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::CONFIGURED);
+    runtime.addActuator<robotik::JointGroup>("arm");
+    runtime.connect(std::make_unique<FakeDriver>());
+
+    runtime.prepare();
+    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::PREPARED);
+    EXPECT_THROW(runtime.addActuator<robotik::JointGroup>("hand"),
+                 std::logic_error);
+    EXPECT_THROW(runtime.connect(std::make_unique<FakeDriver>()),
+                 std::logic_error);
+
+    runtime.activate();
+    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::ACTIVE);
+    EXPECT_THROW(runtime.cleanup(), std::logic_error)
+        << "an active robot is stopped first";
+
+    // Back to the start: devices may be added again.
+    runtime.deactivate();
+    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::PREPARED);
+    runtime.cleanup();
+    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::CONFIGURED);
+    runtime.addActuator<robotik::JointGroup>("hand");
+}
+
+// ----------------------------------------------------------------------------
+TEST(RuntimeLifecycle, AStepActivatesTheRobotAndSaysWhatHappened)
+{
+    robotik::RobotRuntime runtime(
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+    runtime.addActuator<robotik::JointGroup>("arm");
+    auto owned = std::make_unique<FakeDriver>();
+    FakeDriver& driver = *owned;
+    runtime.connect(std::move(owned));
+
+    using Status = robotik::RobotRuntime::StepStatus;
+    EXPECT_EQ(runtime.step(0.01_s), Status::OK);
+    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::ACTIVE);
+
+    // A bad period moves nothing and throws nothing.
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    EXPECT_EQ(runtime.step(0.0_s), Status::INVALID_PERIOD);
+    EXPECT_EQ(runtime.step(robotik::Seconds(-0.01)), Status::INVALID_PERIOD);
+    EXPECT_EQ(runtime.step(robotik::Seconds(nan)), Status::INVALID_PERIOD);
+    EXPECT_DOUBLE_EQ(runtime.getTime().value(), 0.01);
+
+    driver.link = false;
+    EXPECT_EQ(runtime.step(0.01_s), Status::UNHEALTHY);
+    driver.link = true;
+    EXPECT_EQ(runtime.step(0.01_s), Status::OK);
+
+    // Stopped: the actuators are safe; the next step starts again.
+    runtime.deactivate();
+    EXPECT_EQ(runtime.step(0.01_s), Status::OK);
+    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::ACTIVE);
 }

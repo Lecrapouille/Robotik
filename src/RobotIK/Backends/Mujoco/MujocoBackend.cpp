@@ -1129,12 +1129,37 @@ std::optional<Seconds> MujocoBackend::time() const
 }
 
 // -----------------------------------------------------------------------------
-void MujocoBackend::step(RobotIo& p_robot, Seconds p_dt)
+void MujocoBackend::write(RobotIo& /*p_robot*/, Seconds /*p_dt*/) {}
+
+// -----------------------------------------------------------------------------
+void MujocoBackend::read(RobotIo& p_robot)
+{
+    mjData const* data = m_impl->data;
+    for (Member const& member : m_impl->members)
+    {
+        if (member.robot != &p_robot || member.free_qpos < 0)
+        {
+            continue;
+        }
+        double const* q = data->qpos + member.free_qpos;
+        double const* v = data->qvel + member.free_dof;
+        BaseState base;
+        base.pose.position = Vector3(q[0], q[1], q[2]);
+        base.pose.rotation = Quaternion(q[3], q[4], q[5], q[6]).normalized();
+        base.twist.linear = withUnit<LinearVelocity>(Vector3(v[0], v[1], v[2]));
+        base.twist.angular = withUnit<AngularVelocity>(
+            base.pose.rotation * Vector3(v[3], v[4], v[5]));
+        member.robot->measureBase(base);
+    }
+}
+
+// -----------------------------------------------------------------------------
+void MujocoBackend::advance(Seconds p_dt)
 {
     std::vector<Member>& members = m_impl->members;
-    if (members.empty() || members.front().robot != &p_robot)
+    if (members.empty())
     {
-        return; // The first robot steps the world.
+        return;
     }
     mjModel* model = m_impl->model;
     mjData* data = m_impl->data;
@@ -1264,22 +1289,6 @@ void MujocoBackend::step(RobotIo& p_robot, Seconds p_dt)
         }
     }
 
-    for (Member const& member : members)
-    {
-        if (member.free_qpos < 0)
-        {
-            continue;
-        }
-        double const* q = data->qpos + member.free_qpos;
-        double const* v = data->qvel + member.free_dof;
-        BaseState base;
-        base.pose.position = Vector3(q[0], q[1], q[2]);
-        base.pose.rotation = Quaternion(q[3], q[4], q[5], q[6]).normalized();
-        base.twist.linear = withUnit<LinearVelocity>(Vector3(v[0], v[1], v[2]));
-        base.twist.angular = withUnit<AngularVelocity>(
-            base.pose.rotation * Vector3(v[3], v[4], v[5]));
-        member.robot->measureBase(base);
-    }
     m_impl->stale_wrenches = true;
 }
 
@@ -1439,9 +1448,21 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    void step(RobotIo& p_robot, Seconds p_dt) override
+    void write(RobotIo& p_robot, Seconds p_dt) override
     {
-        m_physics->step(p_robot, p_dt);
+        m_physics->write(p_robot, p_dt);
+    }
+
+    // -----------------------------------------------------------------------------
+    void read(RobotIo& p_robot) override
+    {
+        m_physics->read(p_robot);
+    }
+
+    // -----------------------------------------------------------------------------
+    void advance(Seconds p_dt) override
+    {
+        m_physics->advance(p_dt);
     }
 
     // -----------------------------------------------------------------------------

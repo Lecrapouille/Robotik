@@ -120,7 +120,8 @@ public:
     // -------------------------------------------------------------------------
     //! Builds the shared MuJoCo physics and connects every robot to it,
     //! unless a robot already has a backend (a scenario logic plugged its
-    //! own); then holds the home posture of each robot.
+    //! own); then holds the home posture of each robot and activates the
+    //! runtimes (RobotRuntime::activate): no device may be added after it.
     // -------------------------------------------------------------------------
     void connect();
 
@@ -579,8 +580,8 @@ private:
     std::vector<RobotRuntime const*> m_runtime_views;
     //! The robots as the skills see them, read only, for @ref robots().
     std::vector<Robot const*> m_robot_views;
-    //! The host robot: its backend steps the physics that every robot
-    //! shares (internal; the API has no implicit robot). Without robot, the
+    //! The host robot: its backend is the physics that every robot
+    //! shares, advanced once per step (internal; the API has no implicit robot). Without robot, the
     //! devices of the cell.
     RobotRuntime* m_robot = nullptr;
     //! The devices fixed to the cell: a robot without joints, and without

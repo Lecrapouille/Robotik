@@ -102,6 +102,9 @@ TEST(ExternalBackend, ALostTransportFailsItsActuatorsAndClearRestoresHealth)
     ASSERT_TRUE(opened) << opened.error();
     auto& cell = opened.value().cell();
     auto& runtime = cell.requireRuntime("arm");
+    // The cell is running: its devices are fixed until cleanup.
+    runtime.deactivate();
+    runtime.cleanup();
     runtime.addActuator<robotik::JointGroup>("body");
     auto& world = *cell.external();
     EXPECT_TRUE(world.getHealth("arm").ok);

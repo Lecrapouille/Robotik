@@ -96,7 +96,7 @@ void DiffDriveBackend::reset(robotik::RobotIo& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-void DiffDriveBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
+void DiffDriveBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
 {
     double const dt = p_dt.value();
     double const blend = 1.0 - std::exp(-dt / WHEEL_TIME_CONSTANT_S);

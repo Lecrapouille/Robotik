@@ -47,7 +47,7 @@ The time comes with each step, in `RobotContext::time` and `dt` ([Time](04-time.
 
 | Role | Methods | Why not in a skill |
 |------|---------|--------------------|
-| Make time pass | `connect`, `step`, `prepare`/`advance`/`sense`, `reset`, `hold`, `getTime` | only the program decides when the physics moves |
+| Make time pass | `connect`, `prepare`/`activate`/`deactivate`/`cleanup`, `step`, `secure`/`write`/`read`/`sense`, `reset`, `hold`, `getTime` | only the program decides when the physics moves |
 | Write the measures | `measureJoint`, `placeJoint`, `measureHolding`, `measureBase` | a measure comes from a sensor; a skill could fake it |
 | Read the truth of the simulator | `getTrueBase`, `getTrueWorldPose` | a real robot knows only its estimate |
 | Localization | `estimateBase`, `setLocalization` | a plugin algorithm (or a copy of the truth) writes the estimate |

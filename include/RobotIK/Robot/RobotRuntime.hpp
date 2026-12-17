@@ -22,7 +22,12 @@
 //! - Promises: a skill cannot reach what this class holds: the
 //!   @ref robotik::Robot does not store it, and @c make @c check-layers
 //!   compiles @c Autonomy/ without this header.
-//! - Expects: one @ref robotik::RobotRuntime::step per control period.
+//! - Expects: the devices and the backend are added while the runtime is
+//!   configured; then @ref robotik::RobotRuntime::activate, then one
+//!   @ref robotik::RobotRuntime::step per control period.
+//! - Promises: after @ref robotik::RobotRuntime::activate, a step of a robot
+//!   without sensors allocates no memory (checked by @c make @c rt-witness),
+//!   even when the backend loses the link and gets it back.
 //! - Errors: an unknown joint name throws @c std::invalid_argument; a URDF
 //!   that cannot be read throws @c std::runtime_error (use
 //!   @ref robotik::StandaloneRobot::open for a @c Result).
@@ -107,6 +112,35 @@ public:
     RobotRuntime& operator=(RobotRuntime const&) = delete;
     ~RobotRuntime();
 
+    // ************************************************************************
+    //! Where the runtime is in its life: @ref prepare goes from CONFIGURED
+    //! to PREPARED, @ref activate to ACTIVE; @ref deactivate goes back to
+    //! PREPARED, @ref cleanup to CONFIGURED.
+    // ************************************************************************
+    enum class Stage
+    {
+        //! Built from the URDF: devices and backend may be added.
+        CONFIGURED,
+        //! Memory of the cycle reserved, devices fixed; not running.
+        PREPARED,
+        //! Running: @ref step is allowed.
+        ACTIVE,
+    };
+
+    // ************************************************************************
+    //! What happened in one @ref step.
+    // ************************************************************************
+    enum class StepStatus
+    {
+        //! The backend drives the robot.
+        OK,
+        //! The backend lost the robot: the actuators are in their safe
+        //! state (see @ref getHealth).
+        UNHEALTHY,
+        //! Refused: the period is not positive and finite; nothing moved.
+        INVALID_PERIOD,
+    };
+
     // -------------------------------------------------------------------------
     //! @return The robot as a skill sees it: joints, read-only sensors,
     //!   actuators, kinematics, estimated base. Give this to the skills.
@@ -125,50 +159,91 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Reserves the memory of the cycle and fixes the devices: after it,
+    //! @ref addSensor, @ref addActuator and @ref connect throw. Allocation
+    //! is allowed here, not in @ref step. Does nothing when already
+    //! prepared or active.
+    // -------------------------------------------------------------------------
+    void prepare();
+
+    // -------------------------------------------------------------------------
+    //! Starts the robot: prepares it if needed, then allows @ref step. On
+    //! hardware, call it when the drivers are ready. A @ref step of a
+    //! runtime that is not active activates it first.
+    // -------------------------------------------------------------------------
+    void activate();
+
+    // -------------------------------------------------------------------------
+    //! Stops the robot: every actuator goes to its safe state, and
+    //! @ref step activates again. The reserved memory stays.
+    // -------------------------------------------------------------------------
+    void deactivate();
+
+    // -------------------------------------------------------------------------
+    //! Gives back the memory of the cycle and allows devices again. The
+    //! robot must be deactivated first.
+    //! @throws std::logic_error if the runtime is active.
+    // -------------------------------------------------------------------------
+    void cleanup();
+
+    // -------------------------------------------------------------------------
     //! Gives the robot its backend: what moves the joints from now on.
     //! Add the sensors first: a backend reads them when it is plugged
     //! (MuJoCo makes a force/torque sensor for each one, for example).
     //! @param p_backend Backend, now owned by the runtime.
+    //! @throws std::logic_error once the runtime is prepared.
     // -------------------------------------------------------------------------
     void connect(std::unique_ptr<RobotBackend> p_backend);
 
     // -------------------------------------------------------------------------
     //! Makes one control period pass: failed actuators go to their safe
-    //! state, the backend moves the joints, then the robot updates its
-    //! kinematics, its drawing and its sensors. It is @ref prepare,
-    //! @ref advance and @ref sense in a row; several robots that share one
-    //! physics call the three parts themselves.
+    //! state, the backend sends the commands, the physics of the backend (if
+    //! it is one) advances, the backend reads the measures, then the robot
+    //! updates its kinematics, its scene and its sensors. It is
+    //! @ref secure, @ref write, @c PhysicsWorld::advance, @ref read and
+    //! @ref sense in a row; several robots that share one physics call the
+    //! parts themselves, and advance the physics once.
+    //!
+    //! It does not throw for a problem of the robot nor for a bad period: it
+    //! says it in its result. A sensor or a scene of a plugin may still
+    //! throw (they run in the step).
     //! @param p_dt Duration of the step.
+    //! @return What happened (@ref StepStatus).
     // -------------------------------------------------------------------------
-    void step(Seconds p_dt);
+    StepStatus step(Seconds p_dt);
 
     // -------------------------------------------------------------------------
-    //! First part of @ref step: put failed devices in a safe state. With shared
-    //! physics, do this for every robot before the physics advances. Read every
-    //! robot sensors after the physics step.
+    //! First part of @ref step: puts failed devices in a safe state. With
+    //! shared physics, do the parts for every robot:
     //!
     //! @code
-    //! for (auto* r : robots) r->prepare(dt);
-    //! for (auto* r : robots) r->advance(dt); // the first steps the physics
-    //! for (auto* r : robots) r->sense();
+    //! for (auto* r : robots) { r->secure(); r->write(dt); }
+    //! physics.advance(dt);                  // once for every robot
+    //! for (auto* r : robots) { r->read(dt); r->sense(); }
     //! @endcode
-    //!
-    //! @param p_dt Duration of the step.
     // -------------------------------------------------------------------------
-    void prepare(Seconds p_dt);
+    void secure();
 
     // -------------------------------------------------------------------------
-    //! Second part of @ref step: ask the driver to move the joints. Copy the
-    //! driver time to the robot clock when available. Otherwise add @p_dt to
-    //! the clock.
-    //! @param p_dt Duration of the step.
+    //! Second part of @ref step: the backend sends the commands of the
+    //! period (@ref RobotBackend::write).
+    //! @param p_dt Duration of the period.
     // -------------------------------------------------------------------------
-    void advance(Seconds p_dt);
+    void write(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! Third part of @ref step, after the physics: the backend writes the
+    //! measures (@ref RobotBackend::read), then the runtime reads its health
+    //! and its clock: the time of the backend when it has one, otherwise
+    //! the clock plus @p p_dt.
+    //! @param p_dt Duration of the period.
+    // -------------------------------------------------------------------------
+    void read(Seconds p_dt);
 
     // -------------------------------------------------------------------------
     //! Last part of @ref step: computes where each link is, lets the scene
     //! follow (if one is set), then reads the sensors. A sensor whose
-    //! resource failed gives no reading (see @ref prepare).
+    //! resource failed gives no reading (see @ref secure).
     // -------------------------------------------------------------------------
     void sense();
 
@@ -196,10 +271,12 @@ public:
     //! @param p_args Arguments of the constructor of @p T (name first).
     //! @return The new sensor, owned by the robot.
     //! @throws std::invalid_argument on a duplicated name.
+    //! @throws std::logic_error once the runtime is prepared.
     // -------------------------------------------------------------------------
     template <std::derived_from<Sensor> T, typename... Args>
     T& addSensor(Args&&... p_args)
     {
+        requireConfigured("addSensor");
         return m_robot.m_sensors.add<T>(std::forward<Args>(p_args)...);
     }
 
@@ -209,10 +286,12 @@ public:
     //! @param p_args Arguments of the constructor of @p T (name first).
     //! @return The new actuator, owned by the robot.
     //! @throws std::invalid_argument on a duplicated name.
+    //! @throws std::logic_error once the runtime is prepared.
     // -------------------------------------------------------------------------
     template <std::derived_from<Actuator> T, typename... Args>
     T& addActuator(Args&&... p_args)
     {
+        requireConfigured("addActuator");
         return m_robot.m_actuators.add<T>(std::forward<Args>(p_args)...);
     }
 
@@ -466,6 +545,14 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! @return Where the runtime is in its life (see @ref activate).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Stage getStage() const
+    {
+        return m_stage;
+    }
+
+    // -------------------------------------------------------------------------
     //! @return The scene that follows the robot, or null (see @ref setScene).
     // -------------------------------------------------------------------------
     [[nodiscard]] SceneHooks const* getScene() const
@@ -483,6 +570,12 @@ public:
     }
 
 private:
+
+    // -------------------------------------------------------------------------
+    //! Throws when the devices are fixed (the runtime is prepared).
+    //! @param p_what The method called, for the message.
+    // -------------------------------------------------------------------------
+    void requireConfigured(char const* p_what) const;
 
     // -------------------------------------------------------------------------
     //! Updates the kinematics, then lets the scene follow (if one is set).
@@ -528,6 +621,8 @@ private:
     Seconds m_time{};
     //! Where the estimated base comes from.
     LocalizationFidelity m_localization = LocalizationFidelity::Truth;
+    //! Where the runtime is in its life.
+    Stage m_stage = Stage::CONFIGURED;
 
     //! What the backend sees of this robot: a view on the arrays of the
     //! joints and on the true base (see @ref RobotIo), made by @ref connect.

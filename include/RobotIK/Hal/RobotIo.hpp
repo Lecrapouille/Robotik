@@ -68,7 +68,7 @@ namespace robotik
 //! work (ROADMAP.md, task 23.9).
 //!
 //! @code
-//! void WheelBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
+//! void WheelBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
 //! {
 //!     robotik::Radians const angle(p_robot.getPosition(m_wheel.id) +
 //!                                  p_robot.getTarget(m_wheel.id) * p_dt.value());

@@ -66,7 +66,7 @@ void PlanarBackend::reset(robotik::RobotIo& p_robot)
     p_robot.measureBase(base);
 }
 // -----------------------------------------------------------------------------
-void PlanarBackend::step(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
+void PlanarBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
 {
     auto base = p_robot.getTrueBase();
     robotik::Vector3 const velocity(

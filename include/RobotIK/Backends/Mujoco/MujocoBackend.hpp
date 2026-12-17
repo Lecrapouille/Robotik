@@ -207,8 +207,8 @@ public:
 
     // -------------------------------------------------------------------------
     //! Makes a backend for one robot of a world of several robots. Connect
-    //! one per robot (@ref RobotRuntime::connect); stepping the first robot
-    //! steps them all.
+    //! one per robot (@ref RobotRuntime::connect); the cell calls
+    //! @ref advance once for them all.
     //!
     //! @code
     //! auto physics = std::make_shared<robotik::MujocoBackend>();
@@ -266,15 +266,27 @@ public:
     void reset(RobotIo& p_robot) override;
 
     // -------------------------------------------------------------------------
-    //! Integrates @p_dt in steps of @ref MujocoOptions::timestep. Each
-    //! physics step runs the joint loops of every bound robot, applies their
-    //! efforts with gravity compensation, then measures the joints and the
-    //! bases. Only the first bound robot steps the world: the call is a no-op
-    //! for the others (their measures are already written).
-    //! @param p_robot Robot asking for the step.
-    //! @param p_dt Duration to integrate.
+    //! Does nothing: the joint loops read the commands of the robots in each
+    //! substep of @ref advance.
     // -------------------------------------------------------------------------
-    void step(RobotIo& p_robot, Seconds p_dt) override;
+    void write(RobotIo& p_robot, Seconds p_dt) override;
+
+    // -------------------------------------------------------------------------
+    //! Measures the free base of @p p_robot, if it has one. Its joints were
+    //! measured in each substep of @ref advance.
+    //! @param p_robot A robot bound to this world.
+    // -------------------------------------------------------------------------
+    void read(RobotIo& p_robot) override;
+
+    // -------------------------------------------------------------------------
+    //! Integrates @p_dt in steps of @ref MujocoOptions::timestep, once for
+    //! the whole world. Each physics step runs the joint loops of every bound
+    //! robot, applies their efforts with gravity compensation, then measures
+    //! the joints.
+    //! @param p_dt Duration to integrate.
+    //! @throws std::invalid_argument for a @p p_dt not positive and finite.
+    // -------------------------------------------------------------------------
+    void advance(Seconds p_dt) override;
 
     // -------------------------------------------------------------------------
     //! @return The time of the MuJoCo data (sum of the physics timesteps).

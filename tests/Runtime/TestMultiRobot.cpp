@@ -197,6 +197,8 @@ TEST(Simulation, TwoRobotsShareOnePhysics)
     EXPECT_NEAR(left->getTime().value(),
                 right->getTime().value(),
                 1e-12);
+    // The shared physics advanced once per step, not once per robot.
+    EXPECT_NEAR(left->getTime().value(), 2.0, 1e-9);
     EXPECT_DOUBLE_EQ(
         query(simulation, "(collision_count left)").value(), 0.0);
     EXPECT_DOUBLE_EQ(

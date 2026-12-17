@@ -39,9 +39,21 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    void step(RobotIo& p_robot, Seconds p_dt) override
+    void write(RobotIo& /*p_robot*/, Seconds p_dt) override
     {
-        measure(p_robot, p_dt);
+        m_period = p_dt;
+    }
+
+    // -------------------------------------------------------------------------
+    void read(RobotIo& p_robot) override
+    {
+        measure(p_robot, m_period);
+    }
+
+    // -------------------------------------------------------------------------
+    void advance(Seconds p_dt) override
+    {
+        m_world->advance(p_dt);
     }
 
     // -------------------------------------------------------------------------
@@ -145,6 +157,8 @@ private:
     std::string m_robot;
     //! Position of each joint at the last step, by joint id.
     std::vector<double> m_previous;
+    //! Duration of the last period, for the speed of the joints.
+    Seconds m_period{ 0.0 };
 };
 
 // -----------------------------------------------------------------------------
@@ -205,6 +219,9 @@ ExternalWorld::getJoints(std::string_view p_robot) const
     auto const found = m_joints.find(p_robot);
     return found == m_joints.end() ? NONE : found->second;
 }
+
+// -----------------------------------------------------------------------------
+void ExternalWorld::advance(Seconds /*p_dt*/) {}
 
 // -----------------------------------------------------------------------------
 std::optional<Length> ExternalWorld::raycast(Vector3 const& /*p_origin*/,

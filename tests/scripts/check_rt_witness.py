@@ -8,7 +8,10 @@
 """Build the witness program of the real-time core and list its couplings.
 
 The witness is a small main: one robot, an IMU, a range scanner, a fake driver (no physics: the
-joints keep their targets, the link can be cut), 1000 steps. It needs only
+joints keep their targets, the link can be cut), 1000 steps. It counts the
+allocations of the steps after RobotRuntime::activate (it replaces malloc):
+a robot without sensors must make none (exit 3 otherwise, phase P2); the
+count with sensors is printed (phase P6). It needs only
 what a program that drives motors needs. It links with the objects of the
 layers that will become robotik-rt (Common, Hal, Robot) and with the
 libraries allowed there (Compages maths, Eigen, Pinocchio, Ruckig, Boost).
@@ -64,10 +67,42 @@ WITNESS = r'''
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
 
+#include <cstddef>
 #include <cstdio>
 #include <memory>
 
 using namespace robotik::literals;
+
+// Every allocation of the program goes through malloc (operator new too):
+// the witness replaces it to count the allocations of the cycle (glibc).
+extern "C" void* __libc_malloc(std::size_t);
+extern "C" void* __libc_calloc(std::size_t, std::size_t);
+extern "C" void* __libc_realloc(void*, std::size_t);
+static bool g_counting = false;     //!< True inside the measured steps.
+static std::size_t g_allocations = 0; //!< Allocations while counting.
+
+//! Called for each allocation of a measured step. To see where the cycle
+//! allocates: gdb -ex 'break rt_witness_allocated' -ex run -ex bt ...
+extern "C" __attribute__((noinline)) void rt_witness_allocated()
+{
+    ++g_allocations;
+    asm volatile("" ::: "memory"); // keep the call
+}
+extern "C" void* malloc(std::size_t p_size)
+{
+    if (g_counting) { rt_witness_allocated(); }
+    return __libc_malloc(p_size);
+}
+extern "C" void* calloc(std::size_t p_count, std::size_t p_size)
+{
+    if (g_counting) { rt_witness_allocated(); }
+    return __libc_calloc(p_count, p_size);
+}
+extern "C" void* realloc(void* p_memory, std::size_t p_size)
+{
+    if (g_counting) { rt_witness_allocated(); }
+    return __libc_realloc(p_memory, p_size);
+}
 
 //! A driver without hardware: the joints keep their targets.
 class FakeDriver final: public robotik::RobotBackend
@@ -76,7 +111,8 @@ public:
 
     void attach(robotik::RobotIo&) override {}
     void reset(robotik::RobotIo&) override {}
-    void step(robotik::RobotIo&, robotik::Seconds) override {}
+    void write(robotik::RobotIo&, robotik::Seconds) override {}
+    void read(robotik::RobotIo&) override {}
     [[nodiscard]] Health getHealth() const override
     {
         return link ? Health{} : Health{ false, "link lost" };
@@ -85,6 +121,22 @@ public:
     bool link = true;
 };
 
+//! Runs 1000 steps of an active robot, the link lost now and then.
+//! @return The allocations made by the steps.
+static std::size_t run(robotik::RobotRuntime& p_runtime, FakeDriver& p_driver)
+{
+    p_runtime.activate(); // the last place where the runtime may allocate
+    g_allocations = 0;
+    g_counting = true;
+    for (int i = 0; i < 1000; ++i)
+    {
+        p_driver.link = (i % 100) != 50; // a lost link now and then
+        (void)p_runtime.step(0.001_s);
+    }
+    g_counting = false;
+    return g_allocations;
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 2)
@@ -92,8 +144,16 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "usage: %s robot.urdf\n", argv[0]);
         return 1;
     }
-    robotik::RobotRuntime runtime(argv[1]); // no world, no scene
+    // A robot with motors only: its cycle must not allocate.
+    robotik::RobotRuntime bare(argv[1]); // no world, no scene
+    bare.addActuator<robotik::JointGroup>("arm");
+    auto owned = std::make_unique<FakeDriver>();
+    FakeDriver& bare_driver = *owned;
+    bare.connect(std::move(owned));
+    std::size_t const bare_allocations = run(bare, bare_driver);
 
+    // The same robot with sensors: their allocations are phase P6.
+    robotik::RobotRuntime runtime(argv[1]);
     runtime.addActuator<robotik::JointGroup>("arm");
     robotik::ImuDesc imu;
     imu.parent = "arm_link";
@@ -101,15 +161,19 @@ int main(int argc, char** argv)
     robotik::RangeScannerDesc range;
     range.beams = 8;
     (void)runtime.addSensor<robotik::RangeScanner>("range", range);
-    auto owned = std::make_unique<FakeDriver>();
+    owned = std::make_unique<FakeDriver>();
     FakeDriver& driver = *owned;
     runtime.connect(std::move(owned));
-    for (int i = 0; i < 1000; ++i)
+    std::size_t const sensor_allocations = run(runtime, driver);
+
+    std::printf("allocations in 1000 steps: %zu without sensors, "
+                "%zu with an IMU and a range scanner\n",
+                bare_allocations, sensor_allocations);
+    if (!runtime.getHealth().ok || !bare.getHealth().ok)
     {
-        driver.link = (i % 100) != 50; // a lost link now and then
-        runtime.step(0.001_s);
+        return 2;
     }
-    return runtime.getHealth().ok ? 0 : 2;
+    return bare_allocations == 0 ? 0 : 3;
 }
 '''
 
@@ -375,7 +439,12 @@ def main():
         ran = subprocess.run([str(exe), str(urdf)], capture_output=True,
                              text=True)
         print(f"links; run exit {ran.returncode}")
-    blocked = bool(couplings) or done.returncode != 0
+        for line in (ran.stdout + ran.stderr).splitlines():
+            print("   " + line)
+        if ran.returncode == 3:
+            print("   the cycle of a robot without sensors allocates")
+    blocked = bool(couplings) or done.returncode != 0 or \
+        (done.returncode == 0 and ran.returncode != 0)
     return 2 if strict and blocked else 0
 
 

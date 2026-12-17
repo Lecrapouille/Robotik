@@ -30,6 +30,15 @@ void MotionMeter::reset()
 }
 
 // ----------------------------------------------------------------------------
+void MotionMeter::reserve(std::size_t p_joints)
+{
+    m_velocity.reserve(p_joints);
+    m_acceleration.reserve(p_joints);
+    m_jerk.reserve(p_joints);
+    m_tracking_error.reserve(p_joints);
+}
+
+// ----------------------------------------------------------------------------
 void MotionMeter::update(JointSet const& p_joints, Seconds p_time)
 {
     std::size_t const size = p_joints.countJoints();

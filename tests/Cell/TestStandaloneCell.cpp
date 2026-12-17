@@ -77,7 +77,9 @@ public:
     // -----------------------------------------------------------------------------
     void reset(robotik::RobotIo&) override {}
     // -----------------------------------------------------------------------------
-    void step(robotik::RobotIo& p_robot, robotik::Seconds) override
+    void write(robotik::RobotIo&, robotik::Seconds) override {}
+    // -----------------------------------------------------------------------------
+    void read(robotik::RobotIo& p_robot) override
     {
         for (robotik::JointId id = 0; id < p_robot.countJoints(); ++id)
         {

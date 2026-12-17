@@ -83,6 +83,17 @@ public:
     virtual ~PhysicsWorld() = default;
 
     // -------------------------------------------------------------------------
+    //! Makes the physics of every robot and body of this world pass a period,
+    //! once. Called by the cell (or by a runtime alone) after the
+    //! @ref RobotBackend::write of every robot and before their
+    //! @ref RobotBackend::read. The joint loops of the robots run in its
+    //! substeps.
+    //! @param p_dt Duration of the period; positive and finite.
+    //! @throws std::invalid_argument for a @p p_dt that is not.
+    // -------------------------------------------------------------------------
+    virtual void advance(Seconds p_dt) = 0;
+
+    // -------------------------------------------------------------------------
     //! Distance to the first surface hit by a ray, ignoring the robot.
     //! @param p_origin Ray origin in the world frame (m).
     //! @param p_direction Unit direction in the world frame.

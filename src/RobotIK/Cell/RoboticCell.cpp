@@ -319,6 +319,12 @@ void RoboticCell::connect()
     {
         requireRuntime(spec->id).hold(spec->home);
     }
+    // The devices are fixed: reserve the memory of the cycle and start.
+    for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+    {
+        robot->activate();
+    }
+    m_devices->activate();
 }
 
 // -----------------------------------------------------------------------------
@@ -977,18 +983,25 @@ void RoboticCell::step(Seconds p_dt)
         throw std::invalid_argument("RoboticCell::step: dt must be positive "
                                     "and finite");
     }
-    // MuJoCo arms and rigid bodies (one step for all), then what the grippers
-    // hold.
+    // Every robot sends its commands, the physics of the cell (shared by
+    // the robots, hosted by the first) advances once, every robot reads its
+    // measures; then what the grippers hold.
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {
-        robot->prepare(p_dt);
+        robot->secure();
+        robot->write(p_dt);
     }
-    m_devices->prepare(p_dt);
+    m_devices->secure();
+    m_devices->write(p_dt);
+    if (PhysicsWorld* const physics = m_robot->getPhysics())
+    {
+        physics->advance(p_dt);
+    }
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {
-        robot->advance(p_dt);
+        robot->read(p_dt);
     }
-    m_devices->advance(p_dt);
+    m_devices->read(p_dt);
     syncClock();
     // One time for all: the entities take the bodies of this physics step
     // before the sensors, the grippers and the truth beliefs read them.

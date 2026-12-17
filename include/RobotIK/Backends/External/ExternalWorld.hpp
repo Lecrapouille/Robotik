@@ -172,6 +172,9 @@ public:
 
     // --- PhysicsWorld: what the other simulator does not send ----------------
 
+    //! Does nothing: the other simulator moves its world itself.
+    void advance(Seconds p_dt) override;
+
     //! @return Nothing: the other simulator casts the rays.
     [[nodiscard]] std::optional<Length> raycast(Vector3 const& p_origin,
                                                 Vector3 const& p_direction,

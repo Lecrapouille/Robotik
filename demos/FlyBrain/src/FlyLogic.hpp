@@ -81,7 +81,11 @@ public:
         // Nothing to attach: the fly has no device.
     }
     void reset(robotik::RobotIo& p_robot) override;
-    void step(robotik::RobotIo& p_robot, robotik::Seconds p_dt) override;
+    void write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) override;
+    void read(robotik::RobotIo& /*p_robot*/) override
+    {
+        // Measured in write: the model moves the robot there.
+    }
 
 private:
 

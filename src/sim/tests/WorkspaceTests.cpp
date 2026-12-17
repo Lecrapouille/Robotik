@@ -103,8 +103,9 @@ TEST(SimulatorEditors, PreserveIdentityAndLayout)
             "Package details", "Assets",          "Inspector", "Joints",
             "Joint plots",     "Teach Pendant",   "Cameras",   "Assertions",
             "Timeline",        "Events",          "Resources", "Planner",
-            "World model",     "Perception",      "Flowshop"
+            "World model",     "Perception",      "Flowshop",  "Conversation"
         };
+        static_assert(std::size(names) == PANEL_COUNT);
         for (std::size_t i = 0; i < PANEL_COUNT; ++i)
         {
             showPanel(app, static_cast<PanelKind>(i));

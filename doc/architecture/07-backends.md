@@ -8,9 +8,9 @@ A lamp works with any wall socket, because the plug has a standard shape. RobotI
 
 The folder `Hal/` holds only the shape of the plug, never a backend. It has two parts, because a simulator can do more than a real robot.
 
-`RobotBackend` (`Hal/RobotBackend.hpp`) is what is the same in simulation and on hardware. It sends the commands to the motors and reads the joints back. Its methods are `attach`, `reset`, `step`, `time()` and `getHealth()`. A hardware driver implements this and nothing else.
+`RobotBackend` (`Hal/RobotBackend.hpp`) is what is the same in simulation and on hardware. It sends the commands to the motors and reads the joints back. Its methods are `attach`, `reset`, `write`, `read`, `time()` and `getHealth()`. A hardware driver implements this and nothing else.
 
-`PhysicsWorld` (`Hal/PhysicsWorld.hpp`) is what only a simulator can do: cast a ray, read a contact, give the pose of a free body, give the force on a link, hold or move a body. The simulated sensors, the truth of the cell and the grasp models read it with `runtime.getPhysics()`. On hardware it is null, and the code that reads it does nothing.
+`PhysicsWorld` (`Hal/PhysicsWorld.hpp`) is what only a simulator can do: advance its world by one period (`advance(dt)`), cast a ray, read a contact, give the pose of a free body, give the force on a link, hold or move a body. The simulated sensors, the truth of the cell and the grasp models read it with `runtime.getPhysics()`. On hardware it is null, and the code that reads it does nothing.
 
 A backend does not see the robot class. It gets a `RobotIo` (`Hal/RobotIo.hpp`): the joint names, their commands, `control(dt)` to run the joint loops, and the places to write the measured joints and base. This view points at the arrays that the robot already has, so a physics engine that reads every joint at every small step calls no virtual method. The runtime takes the measured base after each call, and stays the only writer of what the skills read.
 
@@ -32,8 +32,9 @@ With several robots in one world, each robot gets its own `RobotBackend` from a 
 
 This contract is written for the first hardware driver.
 
-- **Time.** In simulation, `step(dt)` moves the world by `dt`. On hardware, time moves alone: `step` writes and reads at the period of the bus, and `time()` gives the time of the reading. A late step sends the last commands once; it does not run twice to catch up ([Time](04-time.md)).
-- **Errors.** A lost link, a drive fault or an emergency stop is reported by `getHealth()`, never thrown inside `step`. While the backend is not healthy, the runtime marks every actuator resource failed: the actuators go to their safe state, and the skills and the tree see a fault (`resource lost`). When the backend is healthy again, the runtime restores only what it failed. A fault of the scenario on the same actuator stays.
+- **Time.** At each period the runtime calls `write(dt)`, which sends the commands, then `read`, which writes the measures. In simulation, the physics advances by `dt` between the two: the cell calls `PhysicsWorld::advance(dt)` once for all the robots of the world, and a robot alone does it in its own `step`. On hardware, time moves alone: `write` and `read` are two exchanges on the bus, and `time()` gives the time of the reading. A late step sends the last commands once; it does not run twice to catch up ([Time](04-time.md)).
+- **Joint loops.** The joint controllers run in `RobotIo::control(dt)`. MuJoCo calls it in each of its small physics steps. A driver that sends efforts calls it in `write`, once per period; a driver that sends positions does not call it.
+- **Errors.** A lost link, a drive fault or an emergency stop is reported by `getHealth()`, never thrown inside `write` or `read`. While the backend is not healthy, the runtime marks every actuator resource failed: the actuators go to their safe state, and the skills and the tree see a fault (`resource lost`). When the backend is healthy again, the runtime restores only what it failed. A fault of the scenario on the same actuator stays.
 - **Safety.** The emergency stop and the hardware limits are in the driver and in the robot controller, never in the skills. A skill can ask for a stop, but it must never be the thing that protects people.
 
 ## 🚧 Limits

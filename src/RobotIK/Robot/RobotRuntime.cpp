@@ -294,8 +294,67 @@ static void controlJoints(void* p_joints, Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
+void RobotRuntime::requireConfigured(char const* p_what) const
+{
+    if (m_stage != Stage::CONFIGURED)
+    {
+        throw std::logic_error(std::string("RobotRuntime::") + p_what +
+                               ": the devices of robot '" + m_robot.m_id +
+                               "' are fixed once it is prepared");
+    }
+}
+
+// -----------------------------------------------------------------------------
+void RobotRuntime::prepare()
+{
+    if (m_stage != Stage::CONFIGURED)
+    {
+        return;
+    }
+    // A lost link fails every actuator at most once: no growth in the cycle.
+    m_health_failed.reserve(m_robot.m_actuators.countDevices());
+    m_motion_meter.reserve(m_robot.m_joints.countJoints());
+    m_stage = Stage::PREPARED;
+}
+
+// -----------------------------------------------------------------------------
+void RobotRuntime::activate()
+{
+    prepare();
+    m_stage = Stage::ACTIVE;
+}
+
+// -----------------------------------------------------------------------------
+void RobotRuntime::deactivate()
+{
+    if (m_stage != Stage::ACTIVE)
+    {
+        return;
+    }
+    WriterScope const safety(*m_robot.m_resources, SAFETY);
+    for (std::size_t i = 0; i < m_robot.m_actuators.countDevices(); ++i)
+    {
+        m_robot.m_actuators[i].disable(m_robot);
+    }
+    m_stage = Stage::PREPARED;
+}
+
+// -----------------------------------------------------------------------------
+void RobotRuntime::cleanup()
+{
+    if (m_stage == Stage::ACTIVE)
+    {
+        throw std::logic_error("RobotRuntime::cleanup: deactivate robot '" +
+                               m_robot.m_id + "' first");
+    }
+    std::vector<ResourceId>().swap(m_health_failed);
+    m_stage = Stage::CONFIGURED;
+}
+
+// -----------------------------------------------------------------------------
 void RobotRuntime::connect(std::unique_ptr<RobotBackend> p_backend)
 {
+    requireConfigured("connect");
     m_backend = std::move(p_backend);
     m_physics = dynamic_cast<PhysicsWorld*>(m_backend.get());
     m_io.reset();
@@ -403,22 +462,30 @@ void RobotRuntime::reset()
 }
 
 // -----------------------------------------------------------------------------
-void RobotRuntime::step(Seconds p_dt)
+RobotRuntime::StepStatus RobotRuntime::step(Seconds p_dt)
 {
     // A step moves the clock forward; zero would loop a run forever.
     if (!(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
     {
-        throw std::invalid_argument("RobotRuntime::step: dt must be positive "
-                                    "and finite, not " +
-                                    std::to_string(p_dt.value()));
+        return StepStatus::INVALID_PERIOD;
     }
-    prepare(p_dt);
-    advance(p_dt);
+    if (m_stage != Stage::ACTIVE)
+    {
+        activate(); // before the cycle: it may allocate
+    }
+    secure();
+    write(p_dt);
+    if (m_physics != nullptr)
+    {
+        m_physics->advance(p_dt);
+    }
+    read(p_dt);
     sense();
+    return m_health.ok ? StepStatus::OK : StepStatus::UNHEALTHY;
 }
 
 // -----------------------------------------------------------------------------
-void RobotRuntime::prepare(Seconds /*p_dt*/)
+void RobotRuntime::secure()
 {
     // A safe state is written whoever holds the actuator.
     WriterScope const safety(*m_robot.m_resources, SAFETY);
@@ -432,12 +499,21 @@ void RobotRuntime::prepare(Seconds /*p_dt*/)
 }
 
 // -----------------------------------------------------------------------------
-void RobotRuntime::advance(Seconds p_dt)
+void RobotRuntime::write(Seconds p_dt)
+{
+    if (m_backend)
+    {
+        m_backend->write(*m_io, p_dt);
+    }
+}
+
+// -----------------------------------------------------------------------------
+void RobotRuntime::read(Seconds p_dt)
 {
     std::optional<Seconds> clock;
     if (m_backend)
     {
-        m_backend->step(*m_io, p_dt);
+        m_backend->read(*m_io);
         takeMeasuredBase();
         clock = m_backend->time();
     }
@@ -455,7 +531,7 @@ void RobotRuntime::checkHealth()
     ActuatorSet const& actuators = m_robot.m_actuators;
     if (!m_health.ok && m_health_failed.empty())
     {
-        // Lost: the actuators are failed resources, so the next prepare
+        // Lost: the actuators are failed resources, so the next secure
         // puts them in their safe state and the skills see a fault.
         for (std::size_t i = 0; i < actuators.countDevices(); ++i)
         {
