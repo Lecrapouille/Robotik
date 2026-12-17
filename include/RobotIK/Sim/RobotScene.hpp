@@ -12,11 +12,10 @@
 //! without it; the simulator adds it.
 //!
 //! @par Contract
-//! - Promises: after each step of the runtime, the link entities sit at the
+//! - Promises: after each step of the scene or cell, the link entities sit at the
 //!   measured joints and the root entity at the true base; each new sensor
 //!   reading is set on the entity of the sensor link.
-//! - Expects: the runtime outlives the scene (the scene removes itself from
-//!   the runtime when it is destroyed).
+//! - Expects: the runtime outlives the scene (one scene per runtime).
 //! - Errors: a URDF or tool that cannot be drawn throws
 //!   @c std::runtime_error.
 // ****************************************************************************
@@ -25,7 +24,7 @@
 
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Joints.hpp"
-#include "RobotIK/Robot/SceneHooks.hpp"
+#include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Sim/SceneView.hpp"
 
 #include "Compages/World/Entity.hpp"
@@ -42,8 +41,6 @@ class World;
 namespace robotik
 {
 
-class RobotRuntime;
-
 // ****************************************************************************
 //! The drawn side of a robot: entities in the Compages world.
 //!
@@ -52,26 +49,25 @@ class RobotRuntime;
 //! without Compages World (see ROADMAP-TEMPS-REEL.md, phase P1).
 //!
 //! How: build it on a runtime; it loads the robot (and its tool) into the
-//! world and hooks itself on the runtime (@ref RobotRuntime::setScene).
+//! world. Call @ref step for one robot. A cell updates all scenes together.
 //! From tests/Robot/TestRobotScene.cpp:
 //! @code
 //! robotik::RobotRuntime runtime(urdf);
 //! compages::world::World world;
 //! robotik::RobotScene scene(world, runtime);
-//! runtime.step(0.01_s);
+//! scene.step(0.01_s);
 //! compages::world::Entity link = scene.getJointLink(robotik::JointId{ 0 });
 //! @endcode
 //!
 //! Limits: one scene per runtime. The objects of a cell (props, bodies) are
 //! drawn by the cell, not here; this scene only casts rays through them.
 // ****************************************************************************
-class RobotScene final: public SceneHooks
+class RobotScene final
 {
 public:
 
     // -------------------------------------------------------------------------
-    //! Loads the robot of @p p_runtime (and its tool) into the world and
-    //! hooks the scene on the runtime.
+    //! Loads the robot of @p p_runtime (and its tool) into the world.
     //! @param p_world ECS world receiving the entities.
     //! @param p_runtime The robot to draw; it must outlive the scene.
     //! @param p_view Rendering hooks (meshes, materials), or null.
@@ -83,29 +79,33 @@ public:
 
     RobotScene(RobotScene const&) = delete;
     RobotScene& operator=(RobotScene const&) = delete;
-    ~RobotScene() override;
+    ~RobotScene();
 
     // -------------------------------------------------------------------------
-    //! Moves the link entities to the measured joints and the root to the
-    //! true base, then updates the world transforms.
-    //! @param p_runtime The runtime of this scene.
+    //! Runs one robot and updates its world before sampling the sensors.
+    //! Use the cell's step instead when several robots share the world.
     // -------------------------------------------------------------------------
-    void followRobot(RobotRuntime const& p_runtime) override;
+    RobotRuntime::StepStatus step(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! Copies the joints and base into the entities. Call World::update
+    //! once after all robots have moved, before sampling the sensors.
+    // -------------------------------------------------------------------------
+    void followRobot();
 
     // -------------------------------------------------------------------------
     //! Sets each new sensor reading on the entity of the sensor link.
-    //! @param p_runtime The runtime of this scene.
     // -------------------------------------------------------------------------
-    void publishReadings(RobotRuntime const& p_runtime) override;
+    void publishReadings();
 
     // -------------------------------------------------------------------------
     //! Casts a ray through the boxes of the world (entities with a
     //! @c ecs::Shape, decorations excepted).
-    //! @copydetails SceneHooks::raycast
+    //! Returns the nearest hit in world coordinates, if any.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Length> raycast(Vector3 const& p_origin,
                                                 Vector3 const& p_direction,
-                                                Length p_max) const override;
+                                                Length p_max) const;
 
     // -------------------------------------------------------------------------
     //! @param p_name Link name.
@@ -160,6 +160,11 @@ private:
     };
 
     // -------------------------------------------------------------------------
+    //! Copies the base and joints without binding any sensors.
+    // -------------------------------------------------------------------------
+    void copyPose();
+
+    // -------------------------------------------------------------------------
     //! Writes the measured joints to the joint components of the links.
     // -------------------------------------------------------------------------
     void publishJoints(JointSet const& p_joints) const;
@@ -184,6 +189,7 @@ private:
     std::vector<compages::world::Entity> m_links;
     //! Entity of each sensor, indexed like the sensor set.
     std::vector<Holder> m_holders;
+    std::size_t m_bound = 0; //!< Sensors already checked for scanners.
 };
 
 } // namespace robotik

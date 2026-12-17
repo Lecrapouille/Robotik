@@ -262,7 +262,7 @@ RobotRuntime::RobotRuntime(std::filesystem::path const& p_urdf,
         adopt(tool, false);
     }
     m_robot.m_model = std::move(model);
-    propagate();
+    m_robot.updateKinematics();
 }
 
 RobotRuntime::~RobotRuntime() = default;
@@ -279,16 +279,6 @@ Pose RobotRuntime::requireTrueWorldPose(std::string const& p_frame) const
     return p_frame.empty()
                ? m_true_base.pose
                : m_true_base.pose * m_robot.requireFramePose(p_frame);
-}
-
-// -----------------------------------------------------------------------------
-void RobotRuntime::propagate()
-{
-    m_robot.updateKinematics();
-    if (m_scene != nullptr)
-    {
-        m_scene->followRobot(*this);
-    }
 }
 
 // -----------------------------------------------------------------------------
@@ -431,7 +421,7 @@ void RobotRuntime::hold(JointPosture const& p_posture)
         m_backend->reset(*m_io);
         takeMeasuredBase();
     }
-    propagate();
+    m_robot.updateKinematics();
 }
 
 // -----------------------------------------------------------------------------
@@ -445,7 +435,7 @@ void RobotRuntime::setStartPose(Pose const& p_pose)
         m_backend->reset(*m_io);
         takeMeasuredBase();
     }
-    propagate();
+    m_robot.updateKinematics();
 }
 
 // -----------------------------------------------------------------------------
@@ -468,11 +458,22 @@ void RobotRuntime::reset()
     {
         m_robot.m_sensors[i].rewind();
     }
-    propagate();
+    m_robot.updateKinematics();
 }
 
 // -----------------------------------------------------------------------------
 RobotRuntime::StepStatus RobotRuntime::step(Seconds p_dt)
+{
+    StepStatus const status = move(p_dt);
+    if (status != StepStatus::INVALID_PERIOD)
+    {
+        sense();
+    }
+    return status;
+}
+
+// -----------------------------------------------------------------------------
+RobotRuntime::StepStatus RobotRuntime::move(Seconds p_dt)
 {
     // A step moves the clock forward; zero would loop a run forever.
     if (!(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
@@ -490,7 +491,6 @@ RobotRuntime::StepStatus RobotRuntime::step(Seconds p_dt)
         m_physics->advance(p_dt);
     }
     read(p_dt);
-    sense();
     return m_health.ok ? StepStatus::OK : StepStatus::UNHEALTHY;
 }
 
@@ -531,6 +531,7 @@ void RobotRuntime::read(Seconds p_dt)
     // The backend gives the clock when it has one (simulated time, hardware
     // stamp); without one, the robot counts the steps.
     m_time = clock ? *clock : m_time + p_dt;
+    m_robot.updateKinematics();
 }
 
 // -----------------------------------------------------------------------------
@@ -568,7 +569,6 @@ void RobotRuntime::checkHealth()
 // -----------------------------------------------------------------------------
 void RobotRuntime::sense()
 {
-    propagate();
     m_motion_meter.update(m_robot.m_joints, m_time);
 
     for (std::size_t i = 0; i < m_robot.m_sensors.countDevices(); ++i)
@@ -581,10 +581,6 @@ void RobotRuntime::sense()
         {
             m_robot.m_sensors[i].invalidate();
         }
-    }
-    if (m_scene != nullptr)
-    {
-        m_scene->publishReadings(*this);
     }
 }
 

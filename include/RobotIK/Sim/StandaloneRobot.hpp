@@ -130,7 +130,7 @@ public:
     // -------------------------------------------------------------------------
     void step(Seconds p_dt)
     {
-        m_runtime->step(p_dt);
+        m_scene->step(p_dt);
     }
 
     StandaloneRobot(StandaloneRobot&&) = default;
@@ -157,7 +157,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return What runs the robot: @c step, @c reset, the devices to add,
+    //! Use @ref step on the standalone robot to update the scene too.
+    //! @return What runs the robot: @c reset, the devices to add,
     //!   the truth (see @ref RobotRuntime).
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotRuntime& runtime()

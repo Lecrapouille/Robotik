@@ -334,7 +334,7 @@ protected:
     void read(Seconds p_dt);
 
     // -------------------------------------------------------------------------
-    //! Last part of @ref step: every robot computes its links and reads its
+    //! Last part of @ref step: every robot reads its
     //! sensors.
     // -------------------------------------------------------------------------
     void sense();

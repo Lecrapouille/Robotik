@@ -10,9 +10,7 @@
 //! Runs one robot and updates its measurements. It owns the
 //! @ref robotik::Robot that the skills get, and it alone holds what a skill
 //! must not touch: the backend, the true position of the robot, and the
-//! values that only the sensors write. It needs no drawn world: the
-//! simulator hooks one on it (@ref robotik::SceneHooks,
-//! @ref robotik::RobotScene).
+//! values that only the sensors write. It runs without a scene.
 //!
 //! A skill includes @c Robot.hpp and gets a @ref robotik::Robot from
 //! @ref robotik::RobotRuntime::robot: it reads the measures and sends
@@ -40,7 +38,6 @@
 #include "RobotIK/Robot/Motion/MotionMeter.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Robot.hpp"
-#include "RobotIK/Robot/SceneHooks.hpp"
 
 #include <filesystem>
 #include <memory>
@@ -72,9 +69,7 @@ namespace robotik
 //! actual base position. @c runtime.robot() makes this boundary visible at
 //! the call site.
 //!
-//! The runtime draws nothing: a @ref RobotScene (simulator) follows it
-//! through @ref setScene. It reads the URDF itself for the joints and
-//! their limits.
+//! The runtime reads the joints and their limits from the URDF.
 //!
 //! @code
 //! using namespace robotik::literals;
@@ -199,18 +194,24 @@ public:
     //! Makes one control period pass: failed actuators go to their safe
     //! state, the backend sends the commands, the physics of the backend (if
     //! it is one) advances, the backend reads the measures, then the robot
-    //! updates its kinematics, its scene and its sensors. It is
+    //! updates its kinematics and its sensors. It is
     //! @ref secure, @ref write, @c PhysicsWorld::advance, @ref read and
     //! @ref sense in a row; several robots that share one physics call the
     //! parts themselves, and advance the physics once.
     //!
     //! It does not throw for a problem of the robot nor for a bad period: it
-    //! says it in its result. A sensor or a scene of a plugin may still
-    //! throw (they run in the step).
+    //! says it in its result. A sensor supplied by a plugin may throw.
     //! @param p_dt Duration of the step.
     //! @return What happened (@ref StepStatus).
     // -------------------------------------------------------------------------
     StepStatus step(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! Runs a single robot through @ref read. Call @ref sense next unless
+    //! the period was invalid. This lets a simulator update its world
+    //! between the joint measurements and the sensor samples.
+    // -------------------------------------------------------------------------
+    StepStatus move(Seconds p_dt);
 
     // -------------------------------------------------------------------------
     //! First part of @ref step: puts failed devices in a safe state. With
@@ -235,14 +236,13 @@ public:
     //! Third part of @ref step, after the physics: the backend writes the
     //! measures (@ref RobotBackend::read), then the runtime reads its health
     //! and its clock: the time of the backend when it has one, otherwise
-    //! the clock plus @p p_dt.
+    //! the clock plus @p p_dt. Updates the link poses.
     //! @param p_dt Duration of the period.
     // -------------------------------------------------------------------------
     void read(Seconds p_dt);
 
     // -------------------------------------------------------------------------
-    //! Last part of @ref step: computes where each link is, lets the scene
-    //! follow (if one is set), then reads the sensors. A sensor whose
+    //! Last part of @ref step: reads the sensors. A sensor whose
     //! resource failed gives no reading (see @ref secure).
     // -------------------------------------------------------------------------
     void sense();
@@ -396,17 +396,6 @@ public:
     void setStartPose(Pose const& p_pose);
 
     // -------------------------------------------------------------------------
-    //! Hooks a drawn scene on the robot: it follows each move and shows the
-    //! sensor readings (see @ref SceneHooks). The scene must live shorter
-    //! than the runtime; @ref RobotScene sets and removes itself.
-    //! @param p_scene The scene, or null to remove it.
-    // -------------------------------------------------------------------------
-    void setScene(SceneHooks* p_scene)
-    {
-        m_scene = p_scene;
-    }
-
-    // -------------------------------------------------------------------------
     //! Set the robot world name, such as left_arm. This distinguishes robots
     //! built from the same model; see @ref Robot::getId.
     //! @param p_id Entity id of the world file.
@@ -553,14 +542,6 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return The scene that follows the robot, or null (see @ref setScene).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] SceneHooks const* getScene() const
-    {
-        return m_scene;
-    }
-
-    // -------------------------------------------------------------------------
     //! @return The tool mounted on the robot, as given to the constructor
     //!   (no URDF when there is none).
     // -------------------------------------------------------------------------
@@ -576,11 +557,6 @@ private:
     //! @param p_what The method called, for the message.
     // -------------------------------------------------------------------------
     void requireConfigured(char const* p_what) const;
-
-    // -------------------------------------------------------------------------
-    //! Updates the kinematics, then lets the scene follow (if one is set).
-    // -------------------------------------------------------------------------
-    void propagate();
 
     // -------------------------------------------------------------------------
     //! Reads the health of the backend: fails the actuator resources when
@@ -600,8 +576,6 @@ private:
     Robot m_robot;
     //! Tool mounted on the robot (no URDF when none).
     ToolMount m_tool;
-    //! Scene that follows the robot, or null (not owned).
-    SceneHooks* m_scene = nullptr;
     //! Backend moving the robot, or null.
     std::unique_ptr<RobotBackend> m_backend;
     //! The same backend seen as a simulated world, or null (hardware).

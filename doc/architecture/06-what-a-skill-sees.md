@@ -53,7 +53,7 @@ The time comes with each step, in `RobotContext::time` and `dt` ([Time](04-time.
 | Localization | `estimateBase`, `setLocalization` | a plugin algorithm (or a copy of the truth) writes the estimate |
 | Change a sensor | the writable `getSensors()`: image source, noise seed, forget a reading | a skill that changes the noise makes an experiment lie |
 | Add a device | `addSensor<T>`, `addActuator<T>` | a real robot does not grow a camera because a program asks |
-| The 3D world | not on the runtime: `RobotScene::getWorld`, `getRoot`, `getLink`, `getJointLink`, `getUrdfFrame`; the runtime only calls its `SceneHooks` | it is the simulator; it does not exist on hardware |
+| The 3D world | not on the runtime: `RobotScene::getWorld`, `getRoot`, `getLink`, `getJointLink`, `getUrdfFrame` | it is the simulator; it does not exist on hardware |
 | The backend | `getBackend`, `getPhysics`, `getHealth` | see [Backends](07-backends.md) |
 | Change the robot | the writable `getResources()` (faults) and `getKinematics()`, `setId`, `setStartPose` | the setup is done at the start or by the scenario |
 

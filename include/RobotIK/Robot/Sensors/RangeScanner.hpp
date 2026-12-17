@@ -26,8 +26,11 @@
 #include "RobotIK/Robot/Sensors/TypedSensor.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <numbers>
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace robotik
 {
@@ -86,10 +89,25 @@ class RangeScanner final: public TypedSensor<RangeScanReading>
 public:
 
     // -------------------------------------------------------------------------
+    //! Returns the nearest hit on geometry outside the physics engine.
+    using Raycast = std::function<
+        std::optional<Length>(Vector3 const&, Vector3 const&, Length)>;
+
+    // -------------------------------------------------------------------------
     //! @param p_name Sensor name, also its resource name.
     //! @param p_config Mount, beams, range, rate and noise.
     // -------------------------------------------------------------------------
     RangeScanner(std::string p_name, RangeScannerDesc p_config = {});
+
+    // -------------------------------------------------------------------------
+    //! Adds obstacles to the simulated scan. The query takes a world
+    //! origin, a unit direction and the maximum distance. Clear it with
+    //! an empty function before destroying the objects it reads.
+    // -------------------------------------------------------------------------
+    void setObstacleQuery(Raycast p_query)
+    {
+        m_query = std::move(p_query);
+    }
 
     // -------------------------------------------------------------------------
     //! Restarts the noise generator (a new run): the same seed gives the
@@ -132,6 +150,7 @@ private:
     LinkRef m_link;
     //! Noise generator.
     Random m_random;
+    Raycast m_query; //!< Optional geometry for simulated beams.
 };
 
 } // namespace robotik

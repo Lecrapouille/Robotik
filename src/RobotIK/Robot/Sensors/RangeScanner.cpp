@@ -71,7 +71,6 @@ bool RangeScanner::simulate(RobotRuntime const& p_robot,
 
     // The physics, then the objects the scene draws without physics.
     PhysicsWorld const* physics = p_robot.getPhysics();
-    SceneHooks const* scene = p_robot.getScene();
     p_scan.ranges.resize(m_config.beams); // shaped: no allocation
     for (std::uint32_t i = 0; i < m_config.beams; ++i)
     {
@@ -87,11 +86,11 @@ bool RangeScanner::simulate(RobotRuntime const& p_robot,
                     .value_or(Length(max_range))
                     .value());
         }
-        if (scene != nullptr)
+        if (m_query)
         {
             range = std::min(
                 range,
-                scene->raycast(pose.position, direction, Length(max_range))
+                m_query(pose.position, direction, Length(max_range))
                     .value_or(Length(max_range))
                     .value());
         }

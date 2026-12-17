@@ -7,11 +7,11 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Sim/Components/Objects.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Sim/RobotScene.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
+#include "RobotIK/Sim/RobotScene.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -32,7 +32,6 @@ static std::filesystem::path urdf()
 TEST(RobotScene, TheRobotRunsWithoutAScene)
 {
     robotik::RobotRuntime runtime(urdf());
-    EXPECT_EQ(runtime.getScene(), nullptr);
     runtime.step(0.01_s);
 
     // The runtime reads the limits from the URDF itself, as the loader of
@@ -54,12 +53,11 @@ TEST(RobotScene, LinksFollowTheJointsAndTheTrueBase)
     robotik::RobotRuntime runtime(urdf());
     compages::world::World world;
     robotik::RobotScene scene(world, runtime);
-    EXPECT_EQ(runtime.getScene(), &scene);
 
     robotik::JointSet& joints = runtime.robot().getJoints();
     runtime.placeJoint(joints.requireRevolute("revolute_joint"), 0.4_rad);
     runtime.setStartPose(robotik::Pose{ robotik::Vector3(1.0, 2.0, 0.0), {} });
-    runtime.step(0.01_s);
+    scene.step(0.01_s);
 
     auto const* joint = scene.getJointLink(robotik::JointId{ 0 })
                             .find<compages::world::RevoluteJoint>();
@@ -81,10 +79,9 @@ TEST(RobotScene, LeavesTheRuntimeWhenItIsDestroyed)
     {
         compages::world::World world;
         robotik::RobotScene scene(world, runtime);
-        runtime.step(0.01_s);
+        scene.step(0.01_s);
     }
-    EXPECT_EQ(runtime.getScene(), nullptr);
-    runtime.step(0.01_s); // no hook left to call
+    EXPECT_EQ(runtime.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
 }
 
 // ----------------------------------------------------------------------------
@@ -101,8 +98,8 @@ TEST(RobotScene, ReadingsGoOnTheEntityOfTheSensorLink)
     compages::world::Entity const link = scene.getLink("arm_link");
     ASSERT_TRUE(link);
     EXPECT_EQ(link.find<robotik::ImuReading>(), nullptr);
-    runtime.step(0.01_s);
-    runtime.step(0.01_s);
+    scene.step(0.01_s);
+    scene.step(0.01_s);
     auto const* reading = link.find<robotik::ImuReading>();
     ASSERT_NE(reading, nullptr);
     EXPECT_EQ(reading->sequence,
@@ -136,12 +133,17 @@ TEST(RobotScene, ARangeScannerSeesABoxOfTheScene)
 
     // A box 2 m ahead, placed as a cell places its props: under a Z-up frame.
     compages::world::World world;
-    robotik::RobotScene scene(world, runtime);
-    compages::world::Entity frame =
-        world.entity("frame").rotation(scene.getUrdfFrame());
-    robotik::ecs::Shape box;
-    box.size = { 0.2_m, 0.2_m, 0.2_m };
-    world.entity("box").parent(frame).position(0.0F, 2.0F, 0.0F).set(box);
+    {
+        robotik::RobotScene scene(world, runtime);
+        compages::world::Entity frame =
+            world.entity("frame").rotation(scene.getUrdfFrame());
+        robotik::ecs::Shape box;
+        box.size = { 0.2_m, 0.2_m, 0.2_m };
+        world.entity("box").parent(frame).position(0.0F, 2.0F, 0.0F).set(box);
+        scene.step(0.01_s);
+        EXPECT_NEAR(scanner.getReading().ranges.at(0).value(), 1.9F, 1e-4F);
+    }
+    // The scanner must not retain a query into the destroyed scene.
     runtime.step(0.01_s);
-    EXPECT_NEAR(scanner.getReading().ranges.at(0).value(), 1.9F, 1e-4F);
+    EXPECT_FLOAT_EQ(scanner.getReading().ranges.at(0).value(), 5.0F);
 }

@@ -366,6 +366,11 @@ private:
     void buildRecord(Record& p_record, SceneView* p_view);
     //! Copies the physics poses of the bodies to their ECS entities.
     void syncBodies();
+
+    // -------------------------------------------------------------------------
+    //! Updates the shared transforms once for all robots and fixed devices.
+    // -------------------------------------------------------------------------
+    void syncScenes();
     //! Counts the contacts of each entity after a step.
     void track();
     //! Record of entity @p_id, or null.

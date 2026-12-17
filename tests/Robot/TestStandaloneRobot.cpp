@@ -36,7 +36,7 @@ TEST(StandaloneRobot, MovesAJointInAFewLines)
     joints.moveTo(joint, robotik::Radians(0.3));
     for (int i = 0; i < 400; ++i)
     {
-        arm.runtime().step(robotik::Seconds(0.01));
+        arm.step(robotik::Seconds(0.01));
     }
     EXPECT_NEAR(joints.getPosition(joint).value(), 0.3, 0.02);
 }

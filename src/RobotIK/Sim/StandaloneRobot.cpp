@@ -56,8 +56,6 @@ Result<StandaloneRobot> StandaloneRobot::open(std::string const& p_model,
         }
         StandaloneRobot robot;
         robot.m_runtime = std::make_unique<RobotRuntime>(urdf, p_setup.tool);
-        robot.m_scene =
-            std::make_unique<RobotScene>(*robot.m_world, *robot.m_runtime);
         if (p_setup.backend)
         {
             robot.m_runtime->connect(p_setup.backend(urdf, p_setup.tool));
@@ -69,6 +67,8 @@ Result<StandaloneRobot> StandaloneRobot::open(std::string const& p_model,
             robot.m_runtime->connect(std::move(backend));
         }
         robot.m_runtime->hold(p_setup.home);
+        robot.m_scene =
+            std::make_unique<RobotScene>(*robot.m_world, *robot.m_runtime);
         return robot;
     }
     catch (std::exception const& error)

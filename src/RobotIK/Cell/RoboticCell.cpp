@@ -234,6 +234,7 @@ RoboticCell::RoboticCell(compages::world::World& p_world,
         std::make_unique<RobotScene>(p_world, getDevices(), p_view);
     // Robot devices, props and bodies of the world file.
     build(p_view);
+    syncScenes();
 }
 
 RoboticCell::~RoboticCell() = default;
@@ -267,6 +268,7 @@ void RoboticCell::connect()
     {
         requireRuntime(spec->id).hold(spec->home);
     }
+    syncScenes();
     // The devices are fixed: reserve the memory of the cycle and start.
     activate();
 }
@@ -592,6 +594,17 @@ RobotScene& RoboticCell::getScene(RobotRuntime const& p_runtime)
 }
 
 // -----------------------------------------------------------------------------
+void RoboticCell::syncScenes()
+{
+    for (auto& scene : m_scenes)
+    {
+        scene->followRobot();
+    }
+    m_devices_scene->followRobot();
+    m_world.update();
+}
+
+// -----------------------------------------------------------------------------
 void RoboticCell::syncBodies()
 {
     PhysicsWorld const* physics = getPhysics();
@@ -651,7 +664,13 @@ void RoboticCell::step(Seconds p_dt)
     // One time for all: the entities take the bodies of this physics step
     // before the sensors, the grippers and the truth beliefs read them.
     syncBodies();
+    syncScenes();
     sense();
+    for (auto& scene : m_scenes)
+    {
+        scene->publishReadings();
+    }
+    m_devices_scene->publishReadings();
     for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
     {
         for (std::unique_ptr<GraspModel> const& grasp : m_grasps)
@@ -772,7 +791,7 @@ void RoboticCell::reset(Seed p_seed)
             .rotation(toFloat(record.nominal.rotation));
     }
     syncBodies();
-    m_world.update();
+    syncScenes();
     for (Record& record : m_records)
     {
         record.initial = requirePose(record.spec->id);

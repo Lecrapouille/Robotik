@@ -7,13 +7,13 @@
 
 #include "RobotIK/Sim/RobotScene.hpp"
 
-#include "RobotIK/Sim/Components/Objects.hpp"
-#include "RobotIK/Sim/Components/Robots.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
+#include "RobotIK/Sim/Components/Robots.hpp"
 
 #include "Compages/World/Import/UrdfLoader.hpp"
 #include "Compages/World/World.hpp"
@@ -188,17 +188,35 @@ RobotScene::RobotScene(compages::world::World& p_world,
         }
         m_links.push_back(link);
     }
-    p_runtime.setScene(this);
-    followRobot(p_runtime);
+    copyPose();
+    m_world.update();
 }
 
 // -----------------------------------------------------------------------------
 RobotScene::~RobotScene()
 {
-    if (m_runtime.getScene() == this)
+    SensorSet& sensors = m_runtime.getSensors();
+    for (std::size_t i = 0; i < m_bound; ++i)
     {
-        m_runtime.setScene(nullptr);
+        if (auto* scanner = dynamic_cast<RangeScanner*>(&sensors[i]))
+        {
+            scanner->setObstacleQuery({});
+        }
     }
+}
+
+// -----------------------------------------------------------------------------
+RobotRuntime::StepStatus RobotScene::step(Seconds p_dt)
+{
+    auto const status = m_runtime.move(p_dt);
+    if (status != RobotRuntime::StepStatus::INVALID_PERIOD)
+    {
+        followRobot();
+        m_world.update();
+        m_runtime.sense();
+        publishReadings();
+    }
+    return status;
 }
 
 // -----------------------------------------------------------------------------
@@ -208,14 +226,31 @@ compages::world::Entity RobotScene::getLink(std::string_view p_name) const
 }
 
 // -----------------------------------------------------------------------------
-void RobotScene::followRobot(RobotRuntime const& p_runtime)
+void RobotScene::copyPose()
 {
-    publishJoints(p_runtime.robot().getJoints());
-    BaseState const& base = p_runtime.getTrueBase();
+    publishJoints(m_runtime.robot().getJoints());
+    BaseState const& base = m_runtime.getTrueBase();
     m_root.position(m_world_from_urdf * toFloat(base.pose.position))
         .rotation(m_world_from_urdf * toFloat(base.pose.rotation));
     m_root.set(base);
-    m_world.update();
+}
+
+// -----------------------------------------------------------------------------
+void RobotScene::followRobot()
+{
+    copyPose();
+    // Plugins can add sensors after the scene is built, up to activation.
+    SensorSet& sensors = m_runtime.getSensors();
+    for (; m_bound < sensors.countDevices(); ++m_bound)
+    {
+        if (auto* scanner = dynamic_cast<RangeScanner*>(&sensors[m_bound]))
+        {
+            scanner->setObstacleQuery(
+                [this](
+                    Vector3 const& p_origin, Vector3 const& p_dir, Length p_max)
+                { return raycast(p_origin, p_dir, p_max); });
+        }
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -254,9 +289,9 @@ compages::world::Entity RobotScene::holderOf(Holder& p_holder,
 }
 
 // -----------------------------------------------------------------------------
-void RobotScene::publishReadings(RobotRuntime const& p_runtime)
+void RobotScene::publishReadings()
 {
-    SensorSet const& sensors = p_runtime.getSensors();
+    SensorSet const& sensors = m_runtime.getSensors();
     if (m_holders.size() != sensors.countDevices())
     {
         m_holders.resize(sensors.countDevices());

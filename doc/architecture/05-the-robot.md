@@ -48,7 +48,7 @@ runtime.connect(std::move(physics));
 compages::world::World world;                   // only to draw the robot
 robotik::RobotScene scene(world, runtime);
 
-runtime.step(Seconds(0.01));   // backend, joint states, kinematics, scene, sensors
+scene.step(Seconds(0.01));   // backend, joint states, kinematics, scene, sensors
 ```
 
 In practice you do not write this: `Simulation` builds it from the world file.

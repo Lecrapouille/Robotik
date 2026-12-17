@@ -71,11 +71,10 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Devices, Resources, Actuators, TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
             Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer;
             only src/RobotIK/Robot/Motion/Ruckig/ includes Ruckig),
-            Kinematics (Pinocchio), SceneHooks (what a scene implements;
-            the runtime has no world)
+            Kinematics (Pinocchio)
   Backends/ engines, never a robot class: Mujoco/ (MujocoBackend), External/ (ExternalWorld)
   Sim/      one simulated robot and its files: RobotScene (entities of a
-            robot, a SceneHooks), SceneView (rendering hooks), StandaloneRobot
+            robot), SceneView (rendering hooks), StandaloneRobot
             (StandaloneRobot::open; Setup::backend for another backend than
             MuJoCo), Config (editable YAML tree), Assets/ (packs, resolver),
             Components/ (ECS data on entities)
@@ -176,8 +175,8 @@ sources. At run time the hosts find the built packages with
   the skills (composition, `friend`, not a base class) and alone holds the
   backend, the `PhysicsWorld`, the true base and the writable sensors and
   kinematics. It has no ECS world: `RobotScene` (sim side, `getScene(runtime)`
-  on the cell) draws it through `SceneHooks`; the `Robot` does not store
-  them, its sensors are read only, `RobotContext::team` is `Robot const*`,
+  on the cell) draws it. Use `StandaloneRobot::step` or `RoboticCell::step`
+  to update the scene. The sensors of `Robot` are read only, `RobotContext::team` is `Robot const*`,
   and `JointSet` knows no entity (checked in
   `tests/Robot/TestSkillAccess.cpp`). `Autonomy/` is compiled without
   `RobotRuntime.hpp`. A vacuum cup measures

@@ -28,15 +28,14 @@ classDiagram
         +getTrueBase() BaseState
         +getPhysics() PhysicsWorld*
         +getTime() Seconds
-        +setScene(hooks)
-    }
-    class SceneHooks {
-        <<interface>>
-        +followRobot(runtime)
-        +publishReadings(runtime)
-        +raycast()
+        +move(dt)
+        +sense()
     }
     class RobotScene {
+        +step(dt)
+        +followRobot()
+        +publishReadings()
+        +raycast()
         +getRoot() Entity
         +getLink(name) Entity
         +getJointLink(joint) Entity
@@ -83,8 +82,7 @@ classDiagram
     StandaloneRobot *-- RobotScene : owns, destroyed first
     RoboticCell *-- "1..*" RobotRuntime : owns one per robot
     RoboticCell *-- "1..*" RobotScene : owns one per robot
-    RobotScene ..|> SceneHooks
-    RobotRuntime o-- SceneHooks : setScene(), null without a scene
+    RobotScene --> RobotRuntime : reads
     RobotRuntime *-- Robot : owns, lends robot()
     RobotRuntime o-- RobotBackend : connect()
     RobotRuntime ..> PhysicsWorld : getPhysics(), null on hardware
@@ -222,19 +220,19 @@ sequenceDiagram
     BE->>RT: measureJoint, measureBase (through RobotIo)
     RT->>BE: time(), getHealth()
     Note over RT: a lost link fails the actuator resources
-    Cell->>RT: sense()
     RT->>Robot: kinematics on the measured joints
-    RT->>RT: drawn entities at the true base
+    Note over Cell: copy the bodies and all robot poses, update the world
+    Cell->>RT: sense()
     RT->>Sensors: update(runtime, time)
-    Note over Cell: then bodies, grasps, contacts
+    Note over Cell: publish readings, update grasps and contacts
     Note over Mission: then truth beliefs, story, act / simulate / observe
 ```
 
-With several robots, the cell calls `secure` and `write` for all of them, advances the shared physics once, then calls `read` and `sense` for all of them. A `StandaloneRobot` without a cell calls the parts in a row: `runtime().step(dt)`. This step also advances the physics of the backend, if the backend is one.
+With several robots, the cell calls `secure` and `write` for all of them, advances the shared physics once, then calls `read` and `sense` for all of them. Use `StandaloneRobot::step(dt)` to run a single robot with its scene. This step also advances the physics of the backend, if the backend is one.
 
 The runtime has a life in three stages. It is `CONFIGURED` when it is built: devices and the backend may be added. `prepare()` reserves the memory of the cycle and fixes the devices (`PREPARED`). `activate()` allows the steps (`ACTIVE`). `deactivate()` puts the actuators in their safe state, and `cleanup()` allows devices again. A step of a runtime that is not active activates it first, and `RoboticCell::connect` activates every robot of the cell. `prepare()` also lets each sensor find its link once. After `activate`, a step of a robot without sensors allocates no memory, even when it plays a planned move (`MotionPlayer`) and searches joint values with `solveIK` on a frame index: `make rt-witness` checks it.
 
-`step(dt)` does not throw for a problem of the robot. It returns a `StepStatus`: `OK`, `UNHEALTHY` (the backend lost the robot) or `INVALID_PERIOD` (a `dt` that is not positive and finite; nothing moved).
+`RobotRuntime::step(dt)` does not throw for a problem of the robot. It returns a `StepStatus`: `OK`, `UNHEALTHY` (the backend lost the robot) or `INVALID_PERIOD` (a `dt` that is not positive and finite; nothing moved).
 
 ## 🧳 Get a robot in one call
 
@@ -292,13 +290,15 @@ auto real = robotik::StandaloneRobot::open(
 | `measureJoint`, `measureBase`, `measureHolding` | What a backend or a driver writes after each step |
 | `getTrueBase()`, `getTrueWorldPose(link)` | The truth, for sensors and checks |
 | `getPhysics()`, `getHealth()` | The simulated world (null on hardware), and whether the backend drives the robot |
-| `setScene(hooks)`, `getScene()` | The drawn scene that follows the robot (`SceneHooks`), or null |
+| `move(dt)`, `sense()` | Run one period in two parts when the world must change before the sensors sample |
 
 ## 🎨 `RobotScene`: the robot drawn in the simulator
 
-`RobotScene(world, runtime, view)` (`Sim/RobotScene.hpp`) loads the robot and its tool into the ECS world of Compages, then hooks itself on the runtime with `setScene`. After each step, the runtime calls `followRobot` (before the sensors sample) and `publishReadings` (after them). The scene moves the link entities to the measured joints, puts the root at the true base, and sets each new sensor reading on the entity of the sensor link. A range scanner also casts its rays through the boxes of the world with `raycast`. The scene must be destroyed before its runtime; it removes itself from the runtime. In a cell, `RoboticCell::getScene(runtime)` gives the scene of a robot; `StandaloneRobot::getScene()` gives the one of a robot alone.
+`RobotScene(world, runtime, view)` (`Sim/RobotScene.hpp`) loads the robot and its tool into the world of Compages. Destroy the scene before the runtime. The scene removes the obstacle queries it supplied to the range scanners.
 
-The runtime knows only the interface `SceneHooks` (`Robot/SceneHooks.hpp`). So it builds and links without Compages World: `make rt-witness` checks it ([ROADMAP-TEMPS-REEL.md](../../../ROADMAP-TEMPS-REEL.md), phase P1).
+For one robot, call `StandaloneRobot::step(dt)` or `RobotScene::step(dt)`. A direct call to `RobotRuntime::step(dt)` leaves the drawn links and readings unchanged.
+
+For several robots, call `RoboticCell::step(dt)`. The cell copies all measured joints and bases with `followRobot()`, then updates the shared world once before the sensors sample. The scanners see the closest hit from physics or the boxes in the world. After sampling, `publishReadings()` puts each new reading on the entity of the sensor link.
 
 ## 🔌 `RobotBackend`, `RobotIo` and `PhysicsWorld`
 
