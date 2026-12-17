@@ -319,6 +319,11 @@ void RobotRuntime::prepare()
     // A lost link fails every actuator at most once: no growth in the cycle.
     m_health_failed.reserve(m_robot.m_actuators.countDevices());
     m_motion_meter.reserve(m_robot.m_joints.countJoints());
+    // The sensors find their links now: a sample searches no name.
+    for (std::size_t i = 0; i < m_robot.m_sensors.countDevices(); ++i)
+    {
+        m_robot.m_sensors[i].prepare(*this);
+    }
     m_stage = Stage::PREPARED;
 }
 

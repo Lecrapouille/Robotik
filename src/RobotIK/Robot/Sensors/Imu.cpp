@@ -59,12 +59,18 @@ void Imu::deliver(Seconds p_now)
 }
 
 // -----------------------------------------------------------------------------
+void Imu::prepare(RobotRuntime const& p_robot)
+{
+    m_link = p_robot.robot().requireLink(m_config.parent);
+    m_resolved = true;
+}
+
+// -----------------------------------------------------------------------------
 bool Imu::sample(RobotRuntime const& p_robot, Seconds p_now)
 {
     if (!m_resolved)
     {
-        m_link = p_robot.robot().requireLink(m_config.parent);
-        m_resolved = true;
+        prepare(p_robot); // a sensor sampled without a prepared robot
     }
     Pose const pose = p_robot.getTrueWorldPose(m_link) * m_config.mount;
     Vector3 velocity = Vector3::ZERO;

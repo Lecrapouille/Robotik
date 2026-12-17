@@ -158,6 +158,17 @@ public:
     [[nodiscard]] Pose getWorldPose(LinkRef const& p_link) const;
 
     // -------------------------------------------------------------------------
+    //! Pose of a link in the robot base frame (measured joints), with no
+    //! search by name: for code that reads it at every step.
+    //! @param p_link Link found by @ref requireLink on this robot; the base
+    //!   gives the identity.
+    //! @return The pose.
+    //! @throws std::logic_error if @p_link comes from another robot or was
+    //!   never found (a mistake in the code, see @ref LinkRef).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Pose getFramePose(LinkRef const& p_link) const;
+
+    // -------------------------------------------------------------------------
     //! Pose of a link in the robot base frame (measured joints).
     //! @param p_frame Link name.
     //! @return The pose.

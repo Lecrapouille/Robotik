@@ -121,6 +121,11 @@ public:
         return m_config;
     }
 
+    // -------------------------------------------------------------------------
+    //! Finds the link of the sensor once (see @c Sensor::prepare).
+    // -------------------------------------------------------------------------
+    void prepare(RobotRuntime const& p_robot) override;
+
 protected:
 
     //! Measures the motion of the IMU frame and adds the noise.

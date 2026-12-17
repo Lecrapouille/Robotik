@@ -19,6 +19,10 @@ void MotionPlayer::start(Motion p_motion)
 {
     m_motion = std::move(p_motion);
     m_time = Seconds(0.0);
+    // The state takes its size now: an update allocates nothing.
+    m_state.position.resize(m_motion.joints);
+    m_state.velocity.resize(m_motion.joints);
+    m_state.acceleration.resize(m_motion.joints);
     m_playing = countSamples(m_motion) > 0U;
 }
 

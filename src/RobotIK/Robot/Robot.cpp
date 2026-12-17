@@ -77,6 +77,12 @@ Pose Robot::getWorldPose(LinkRef const& p_link) const
 }
 
 // -----------------------------------------------------------------------------
+Pose Robot::getFramePose(LinkRef const& p_link) const
+{
+    return poseFrom(BaseState{}, p_link);
+}
+
+// -----------------------------------------------------------------------------
 Pose Robot::poseFrom(BaseState const& p_base, LinkRef const& p_link) const
 {
     if (p_link.m_robot != m_serial)

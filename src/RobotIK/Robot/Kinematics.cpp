@@ -29,6 +29,7 @@
 #include <pinocchio/parsers/urdf.hpp>
 #include <pinocchio/spatial.hpp>
 
+#include <Eigen/Cholesky>
 #include <Eigen/Core>
 #include <Eigen/SVD>
 
@@ -58,19 +59,52 @@
 namespace robotik
 {
 
+// ****************************************************************************
+//! The memory of one IK search, reserved once with the model: a search
+//! then allocates nothing (see Kinematics::solveIK).
+// ****************************************************************************
+struct IkWorkspace
+{
+    //! Pinocchio data of the search: the model keeps its own.
+    pinocchio::Data data;
+    //! Joint values of the search, and of the iteration before.
+    Eigen::VectorXd q;
+    Eigen::VectorXd previous;
+    //! Joint change of one iteration (nv).
+    Eigen::VectorXd velocity;
+    //! Right side of the normal equations (nv).
+    Eigen::VectorXd rhs;
+    //! Jacobian of the frame, and the rows the goal uses (6 x nv).
+    Eigen::MatrixXd jacobian;
+    Eigen::MatrixXd rows;
+    //! Normal matrix and its factors (nv x nv).
+    Eigen::MatrixXd jtj;
+    Eigen::LDLT<Eigen::MatrixXd> ldlt;
+
+    // -----------------------------------------------------------------------------
+    explicit IkWorkspace(pinocchio::Model const& p_model)
+        : data(p_model),
+          q(p_model.nq),
+          previous(p_model.nq),
+          velocity(p_model.nv),
+          rhs(p_model.nv),
+          jacobian(6, p_model.nv),
+          rows(6, p_model.nv),
+          jtj(p_model.nv, p_model.nv),
+          ldlt(p_model.nv)
+    {
+    }
+};
+
 struct Kinematics::Impl
 {
     pinocchio::Model model;
     std::unique_ptr<pinocchio::Data> data;
     Eigen::VectorXd q;
     Eigen::VectorXd v;
+    //! Memory of the IK search.
+    std::unique_ptr<IkWorkspace> ik;
 };
-
-// -----------------------------------------------------------------------------
-static std::vector<double> toVector(Eigen::VectorXd const& p_value)
-{
-    return { p_value.data(), p_value.data() + p_value.size() };
-}
 
 // -----------------------------------------------------------------------------
 //! Pose of tcp in the mount frame of the tool. The mount itself is the
@@ -120,6 +154,7 @@ Kinematics::Kinematics(std::filesystem::path const& p_urdf,
     m_impl->data = std::make_unique<pinocchio::Data>(m_impl->model);
     m_impl->q = pinocchio::neutral(m_impl->model);
     m_impl->v = Eigen::VectorXd::Zero(m_impl->model.nv);
+    m_impl->ik = std::make_unique<IkWorkspace>(m_impl->model);
     updateKinematics();
 }
 
@@ -298,12 +333,36 @@ Kinematics::solveIK(std::string const& p_frame,
     {
         return std::nullopt;
     }
+    std::vector<double> solution(countQ());
+    if (!solveIK(getFrameId(p_frame), p_target, p_seed, solution, p_goal))
+    {
+        return std::nullopt;
+    }
+    return solution;
+}
 
-    Eigen::VectorXd q = m_impl->q;
+// -----------------------------------------------------------------------------
+bool Kinematics::solveIK(std::size_t p_frame,
+                         Pose const& p_target,
+                         std::span<double const> p_seed,
+                         std::span<double> p_solution,
+                         IkGoal p_goal) const
+{
+    pinocchio::Model const& model = m_impl->model;
+    if (p_frame >= model.frames.size() || p_solution.size() != countQ())
+    {
+        return false;
+    }
+    IkWorkspace& work = *m_impl->ik;
+    Eigen::VectorXd& q = work.q;
     if (p_seed.size() == countQ())
     {
         q = Eigen::Map<Eigen::VectorXd const>(
             p_seed.data(), static_cast<Eigen::Index>(p_seed.size()));
+    }
+    else
+    {
+        q = m_impl->q;
     }
 
     Eigen::Quaterniond rotation(p_target.rotation.w,
@@ -319,20 +378,21 @@ Kinematics::solveIK(std::string const& p_frame,
                                Eigen::Vector3d(p_target.position.x,
                                                p_target.position.y,
                                                p_target.position.z));
+    auto const frame = static_cast<pinocchio::FrameIndex>(p_frame);
+    auto const write = [&q, p_solution]()
+    {
+        std::copy(q.data(), q.data() + q.size(), p_solution.begin());
+        return true;
+    };
 
-    auto const frame = m_impl->model.getFrameId(p_frame);
-    pinocchio::Data data(m_impl->model);
-    // Pinocchio fills only the columns of the joints that carry the frame:
-    // the others must be zero (a frame on link3 does not move with joint4).
-    Eigen::MatrixXd jacobian = Eigen::MatrixXd::Zero(6, m_impl->model.nv);
-
-    Eigen::VectorXd error;
-    Eigen::MatrixXd rows;
+    // The whole pose uses six rows of the Jacobian, a part goal three.
+    Eigen::Index const count = p_goal == IkGoal::Whole ? 6 : 3;
+    Eigen::Matrix<double, 6, 1> error;
     for (int iteration = 0; iteration < IK_MAX_ITERATIONS; ++iteration)
     {
-        pinocchio::forwardKinematics(m_impl->model, data, q);
-        pinocchio::updateFramePlacements(m_impl->model, data);
-        pinocchio::SE3 const& oMf = data.oMf[frame];
+        pinocchio::forwardKinematics(model, work.data, q);
+        pinocchio::updateFramePlacements(model, work.data);
+        pinocchio::SE3 const& oMf = work.data.oMf[frame];
 
         if (p_goal == IkGoal::Whole)
         {
@@ -342,79 +402,88 @@ Kinematics::solveIK(std::string const& p_frame,
         else if (p_goal == IkGoal::Position)
         {
             // In the base frame; the joints must close the gap.
-            error = oMf.translation() - oMdes.translation();
+            error.head<3>() = oMf.translation() - oMdes.translation();
         }
         else
         {
-            error =
+            error.head<3>() =
                 -(oMf.rotation() * pinocchio::log3(oMf.rotation().transpose() *
                                                    oMdes.rotation()));
         }
-        if (error.norm() < IK_TOLERANCE)
+        if (error.head(count).norm() < IK_TOLERANCE)
         {
-            return toVector(q);
+            return write();
         }
 
+        // Pinocchio fills only the columns of the joints that carry the
+        // frame: the others must be zero (a frame on link3 does not move
+        // with joint4).
+        work.jacobian.setZero();
         if (p_goal == IkGoal::Whole)
         {
             pinocchio::computeFrameJacobian(
-                m_impl->model, data, q, frame, pinocchio::LOCAL, jacobian);
+                model, work.data, q, frame, pinocchio::LOCAL, work.jacobian);
             pinocchio::Data::Matrix6 jlog;
             pinocchio::Jlog6(oMf.actInv(oMdes).inverse(), jlog);
-            jacobian = -jlog * jacobian;
-            rows = jacobian;
+            work.rows.noalias() = -jlog * work.jacobian;
         }
         else
         {
             // Base axes at the frame origin: the error above is in them.
-            pinocchio::computeFrameJacobian(m_impl->model,
-                                            data,
+            pinocchio::computeFrameJacobian(model,
+                                            work.data,
                                             q,
                                             frame,
                                             pinocchio::LOCAL_WORLD_ALIGNED,
-                                            jacobian);
-            rows = p_goal == IkGoal::Position ? jacobian.topRows(3)
-                                              : jacobian.bottomRows(3);
+                                            work.jacobian);
+            work.rows.topRows(3) = p_goal == IkGoal::Position
+                                       ? work.jacobian.topRows(3)
+                                       : work.jacobian.bottomRows(3);
         }
+        auto const rows = work.rows.topRows(count);
 
         // Solve the target error using small joint adjustments, with damping to
         // keep the calculation stable. This works even when a part has fewer
         // than six movement directions. For example, the first arm link cannot
         // move freely along X. The alternative 6x6 calculation magnifies
         // unreachable errors by 1 / damping.
-        Eigen::MatrixXd jtj = rows.transpose() * rows;
-        jtj.diagonal().array() += IK_DAMPING;
-        Eigen::VectorXd velocity = -jtj.ldlt().solve(rows.transpose() * error);
-        if (!velocity.allFinite())
+        work.jtj.noalias() = rows.transpose() * rows;
+        work.jtj.diagonal().array() += IK_DAMPING;
+        work.ldlt.compute(work.jtj);
+        work.rhs.noalias() = rows.transpose() * error.head(count);
+        work.velocity = work.ldlt.solve(work.rhs);
+        work.velocity *= -1.0;
+        if (!work.velocity.allFinite())
         {
-            return std::nullopt;
+            return false;
         }
         // A bounded step per iteration: far targets are approached, not jumped
         // to.
-        double const norm = velocity.norm() * IK_STEP;
+        double const norm = work.velocity.norm() * IK_STEP;
         if (norm > IK_MAX_JOINT_STEP)
         {
-            velocity *= IK_MAX_JOINT_STEP / norm;
+            work.velocity *= IK_MAX_JOINT_STEP / norm;
         }
-        Eigen::VectorXd const previous = q;
-        q = pinocchio::integrate(m_impl->model, q, velocity * IK_STEP);
+        work.velocity *= IK_STEP;
+        work.previous = q;
+        pinocchio::integrate(model, work.previous, work.velocity, q);
         // MuJoCo enforces model joint limits. A target outside those limits
         // cannot be reached.
-        q = q.cwiseMax(m_impl->model.lowerPositionLimit)
-                .cwiseMin(m_impl->model.upperPositionLimit);
+        q = q.cwiseMax(model.lowerPositionLimit)
+                .cwiseMin(model.upperPositionLimit);
         // A part of the pose may be out of reach of few joints: they stop
         // at the closest point (least squares), which is the answer.
-        if (p_goal != IkGoal::Whole && (q - previous).norm() < IK_STALL)
+        if (p_goal != IkGoal::Whole && (q - work.previous).norm() < IK_STALL)
         {
-            return toVector(q);
+            return write();
         }
     }
 
     if (p_goal != IkGoal::Whole && q.allFinite())
     {
-        return toVector(q);
+        return write();
     }
-    return std::nullopt;
+    return false;
 }
 
 // -----------------------------------------------------------------------------

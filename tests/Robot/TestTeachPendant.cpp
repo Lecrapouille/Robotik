@@ -193,6 +193,45 @@ TEST(TeachPendant, ALinkWithFewJointsMovesItsPositionAlone)
 }
 
 // -----------------------------------------------------------------------------
+// The search of the control cycle (handle, memory of the caller) finds the
+// same joint values as the search by name, and refuses memory of a wrong size.
+TEST(Kinematics, TheSearchWithoutAllocationFindsTheSameJoints)
+{
+    robotik::StandaloneRobot arm = readyArm(false);
+    robotik::Robot& robot = arm.robot();
+    robotik::Kinematics const& kinematics = robot.getKinematics();
+
+    robotik::Pose target = robot.requireFramePose("link6");
+    target.position.x -= 0.03;
+    target.position.z += 0.02;
+    std::optional<std::vector<double>> const by_name =
+        kinematics.solveIK("link6", target, kinematics.getConfiguration());
+    ASSERT_TRUE(by_name.has_value());
+
+    std::size_t const frame = kinematics.getFrameId("link6");
+    std::vector<double> solution(kinematics.countQ(), 0.0);
+    ASSERT_TRUE(kinematics.solveIK(
+        frame, target, kinematics.getConfiguration(), solution));
+    ASSERT_EQ(solution.size(), by_name->size());
+    for (std::size_t i = 0; i < solution.size(); ++i)
+    {
+        EXPECT_NEAR(solution[i], (*by_name)[i], 1e-9);
+    }
+
+    std::vector<double> too_short(kinematics.countQ() - 1U, 0.0);
+    EXPECT_FALSE(kinematics.solveIK(
+        frame, target, kinematics.getConfiguration(), too_short));
+
+    // The pose of a link found once is the pose found by name.
+    robotik::LinkRef const link = robot.requireLink("link6");
+    robotik::Pose const pose = robot.getFramePose(link);
+    robotik::Pose const named = robot.requireFramePose("link6");
+    EXPECT_NEAR(pose.position.x, named.position.x, 1e-12);
+    EXPECT_NEAR(pose.position.y, named.position.y, 1e-12);
+    EXPECT_NEAR(pose.position.z, named.position.z, 1e-12);
+}
+
+// -----------------------------------------------------------------------------
 // The example of the TeachPendant class comment.
 TEST(TeachPendant, HeaderExampleTeachesAndReplaysTwoPositions)
 {

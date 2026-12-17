@@ -54,13 +54,15 @@ public:
 
     // ------------------------------------------------------------------------
     //! Starts a move from its first row. A move already playing is
-    //! replaced (plan the new one from @ref getState to avoid a jolt).
+    //! replaced (plan the new one from @ref getState to avoid a jolt). It
+    //! takes the memory of the move: @ref update then allocates nothing.
     //! @param p_motion The planned move.
     // ------------------------------------------------------------------------
     void start(Motion p_motion);
 
     // ------------------------------------------------------------------------
-    //! Advances the move by one step and commands the joints.
+    //! Advances the move by one step and commands the joints, without
+    //! allocation: call it in the control cycle.
     //! @param p_joints Joints of the robot the move was planned for.
     //! @param p_dt Time since the last step.
     //! @return True while the move is not over; false once the joints have

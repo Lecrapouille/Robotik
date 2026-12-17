@@ -65,19 +65,26 @@ Camera::Camera(std::string p_name, CameraDesc p_config)
 }
 
 // -----------------------------------------------------------------------------
+void Camera::prepare(RobotRuntime const& p_robot)
+{
+    m_link = p_robot.robot().requireLink(m_config.parent);
+    m_resolved = true;
+}
+
+// -----------------------------------------------------------------------------
 bool Camera::sample(RobotRuntime const& p_robot, Seconds p_now)
 {
     if (m_source == nullptr)
     {
         return false;
     }
+    if (!m_resolved)
+    {
+        prepare(p_robot); // a camera sampled without a prepared robot
+    }
 
     m_frame.intrinsics = m_config.intrinsics;
-    m_frame.pose =
-        m_config.parent.empty()
-            ? m_config.mount
-            : p_robot.robot().requireFramePose(m_config.parent) *
-                  m_config.mount;
+    m_frame.pose = p_robot.robot().getFramePose(m_link) * m_config.mount;
     m_frame.stamp = p_now;
     m_frame.frame = getName();
     if (!m_source->capture(*this, m_frame))

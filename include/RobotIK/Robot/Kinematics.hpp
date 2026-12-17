@@ -77,7 +77,9 @@ enum class IkGoal : std::uint8_t
 //! requireFramePose reads one result.
 //! @li @b IK: @ref solveIK makes small joint changes until the selected part
 //! reaches its target. The solver uses a damped least-squares calculation to
-//! keep the adjustments stable.
+//! keep the adjustments stable. Its memory is reserved with the model: the
+//! version with a frame index and an output span allocates nothing, for the
+//! control cycle.
 //!
 //! Limits: no contact, no mass, no collision; the robot owns one instance on
 //! its measured joints (@ref Robot::getKinematics).
@@ -139,6 +141,37 @@ public:
             Pose const& p_target,
             std::span<double const> p_seed,
             IkGoal p_goal = IkGoal::Whole) const;
+
+    // -------------------------------------------------------------------------
+    //! Same search as the other @ref solveIK, for the control cycle: the
+    //! link is a handle found once, the answer goes into memory of the
+    //! caller, and the search allocates nothing (its memory is reserved
+    //! with the model). One search at a time per instance: the memory is
+    //! shared by the searches of this model.
+    //!
+    //! @code
+    //! std::size_t const tool = kinematics.getFrameId("tool0"); // once
+    //! std::vector<double> q(kinematics.countQ());              // once
+    //! // at each step:
+    //! if (kinematics.solveIK(tool, target, kinematics.getConfiguration(), q))
+    //!     ...
+    //! @endcode
+    //!
+    //! @param p_frame Frame index from @ref getFrameId.
+    //! @param p_target Pose wanted, in the robot base frame.
+    //! @param p_seed Start of the search; when its size is not
+    //!   @ref countQ, the search starts from the current @b q.
+    //! @param[out] p_solution @ref countQ numbers: the joint values when the
+    //!   search succeeds, unchanged otherwise.
+    //! @param p_goal What to place (see the other @ref solveIK).
+    //! @return False when the search did not converge, the frame index is
+    //!   unknown or @p p_solution has not @ref countQ numbers.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool solveIK(std::size_t p_frame,
+                               Pose const& p_target,
+                               std::span<double const> p_seed,
+                               std::span<double> p_solution,
+                               IkGoal p_goal = IkGoal::Whole) const;
 
     // -------------------------------------------------------------------------
     //! Reads where a link is, as computed by the last @ref updateKinematics.

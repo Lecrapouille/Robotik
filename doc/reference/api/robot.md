@@ -232,7 +232,7 @@ sequenceDiagram
 
 With several robots, the cell calls `secure` and `write` for all of them, advances the shared physics once, then calls `read` and `sense` for all of them. A `StandaloneRobot` without a cell calls the parts in a row: `runtime().step(dt)`. This step also advances the physics of the backend, if the backend is one.
 
-The runtime has a life in three stages. It is `CONFIGURED` when it is built: devices and the backend may be added. `prepare()` reserves the memory of the cycle and fixes the devices (`PREPARED`). `activate()` allows the steps (`ACTIVE`). `deactivate()` puts the actuators in their safe state, and `cleanup()` allows devices again. A step of a runtime that is not active activates it first, and `RoboticCell::connect` activates every robot of the cell. After `activate`, a step of a robot without sensors allocates no memory: `make rt-witness` checks it.
+The runtime has a life in three stages. It is `CONFIGURED` when it is built: devices and the backend may be added. `prepare()` reserves the memory of the cycle and fixes the devices (`PREPARED`). `activate()` allows the steps (`ACTIVE`). `deactivate()` puts the actuators in their safe state, and `cleanup()` allows devices again. A step of a runtime that is not active activates it first, and `RoboticCell::connect` activates every robot of the cell. `prepare()` also lets each sensor find its link once. After `activate`, a step of a robot without sensors allocates no memory, even when it plays a planned move (`MotionPlayer`) and searches joint values with `solveIK` on a frame index: `make rt-witness` checks it.
 
 `step(dt)` does not throw for a problem of the robot. It returns a `StepStatus`: `OK`, `UNHEALTHY` (the backend lost the robot) or `INVALID_PERIOD` (a `dt` that is not positive and finite; nothing moved).
 
@@ -273,6 +273,8 @@ auto real = robotik::StandaloneRobot::open(
 | `getActuators()` | The actuators, to command ([Actuators](actuators.md)) |
 | `requireFramePose("frame")`, `requireWorldPose("frame")` | Forward kinematics, in the base frame or the world frame |
 | `inverseKinematics("frame", pose, goal)` | Joint values that put a frame at a pose, or nothing |
+| `getKinematics().solveIK(frameId, pose, seed, solution, goal)` | Same search in the control cycle: the frame found once (`getFrameId`), the joint values written in your memory, no allocation |
+| `getFramePose(link)` | Pose of a link found once (`requireLink`), in the base frame, without a search by name |
 | `requireLink("frame")` then `getWorldPose(link)` | A link found once, then its pose with no search by name (hot loops) |
 | `getBase()` | The estimated base |
 | `getModel()` | `Robot::Model`: name, URDF, work frame, joint names in `JointId` order |

@@ -125,6 +125,11 @@ public:
         return m_config;
     }
 
+    // -------------------------------------------------------------------------
+    //! Finds the link of the sensor once (see @c Sensor::prepare).
+    // -------------------------------------------------------------------------
+    void prepare(RobotRuntime const& p_robot) override;
+
 protected:
 
     //! Casts every beam and adds the noise.

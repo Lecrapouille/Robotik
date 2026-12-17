@@ -41,12 +41,18 @@ void RangeScanner::deliver(Seconds p_now)
 }
 
 // -----------------------------------------------------------------------------
+void RangeScanner::prepare(RobotRuntime const& p_robot)
+{
+    m_link = p_robot.robot().requireLink(m_config.parent);
+    m_resolved = true;
+}
+
+// -----------------------------------------------------------------------------
 bool RangeScanner::sample(RobotRuntime const& p_robot, Seconds p_now)
 {
     if (!m_resolved)
     {
-        m_link = p_robot.robot().requireLink(m_config.parent);
-        m_resolved = true;
+        prepare(p_robot); // a sensor sampled without a prepared robot
     }
     Pose const pose = p_robot.getTrueWorldPose(m_link) * m_config.mount;
     double const max_range = m_config.max_range.value();

@@ -98,6 +98,20 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Finds once what the sensor reads by name (its link, its frame), so
+    //! that a sample searches nothing. The robot calls it when it is
+    //! prepared (@c RobotRuntime::prepare), before the first step. Does
+    //! nothing by default.
+    //! @param p_robot Robot carrying the sensor.
+    //! @throws std::invalid_argument if a name of the sensor is not on the
+    //!   robot.
+    // -------------------------------------------------------------------------
+    virtual void prepare(RobotRuntime const& /*p_robot*/)
+    {
+        // Nothing to find by default.
+    }
+
+    // -------------------------------------------------------------------------
     //! Marks the published reading invalid: the resource of the sensor
     //! failed. The robot calls it; the next sample makes it valid again.
     //! Does nothing by default.

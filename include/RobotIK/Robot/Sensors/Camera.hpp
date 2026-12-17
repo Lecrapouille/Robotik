@@ -30,6 +30,7 @@
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Common/Signal.hpp"
 #include "RobotIK/Hal/Measurements.hpp"
+#include "RobotIK/Robot/LinkRef.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
 
@@ -302,6 +303,11 @@ public:
         return m_config.intrinsics;
     }
 
+    // -------------------------------------------------------------------------
+    //! Finds the link of the sensor once (see @c Sensor::prepare).
+    // -------------------------------------------------------------------------
+    void prepare(RobotRuntime const& p_robot) override;
+
 protected:
 
     //! Asks the source for images, adds the noise, calls the callbacks.
@@ -318,6 +324,11 @@ private:
     CameraFrame m_frame;
     //! Noise generator.
     Random m_random;
+    //! Link the camera hangs from (the base when no parent), found by
+    //! @ref prepare.
+    LinkRef m_link;
+    //! True once @ref m_link is found.
+    bool m_resolved = false;
 };
 
 } // namespace robotik
