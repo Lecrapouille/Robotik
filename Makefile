@@ -140,6 +140,14 @@ forge:
 check-layers:
 	@python3 tests/scripts/check_layers.py .
 
+#? Build the witness of the real-time core (one robot, a fake driver) with
+#? only Common, Hal, Robot and the libraries allowed there; list what else
+#? it needs (ROADMAP-TEMPS-REEL.md, P0). A report: 'check-rt-deps' (P4)
+#? will run it with --strict.
+.PHONY: rt-witness
+rt-witness: robotik-core
+	@python3 tests/scripts/check_rt_witness.py .
+
 #? Check that the relative links of the Markdown files resolve.
 .PHONY: check-links
 check-links:
