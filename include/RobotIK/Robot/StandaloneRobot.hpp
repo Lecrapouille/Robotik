@@ -36,6 +36,7 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Robot/RobotScene.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -53,10 +54,11 @@ namespace robotik
 //! robot, no object. For a program that has its own control loop, a test,
 //! a benchmark.
 //!
-//! Why a class: the runtime keeps a reference to the world, so the world
-//! must be destroyed after it. Both are private, the world is declared
-//! first (so destroyed last), and the class moves but is not assigned (an
-//! assignment would destroy the old world before the old robot).
+//! Why a class: the scene that draws the robot keeps a reference to the
+//! world and to the runtime, so it must be destroyed first and the world
+//! last. All three are private, the world is declared first (so destroyed
+//! last), and the class moves but is not assigned (an assignment would
+//! destroy the old world before the old robot).
 //!
 //! @code
 //! using namespace robotik::literals;
@@ -179,6 +181,14 @@ public:
         return *m_world;
     }
 
+    // -------------------------------------------------------------------------
+    //! @return The entities that draw the robot (links, root, sensors).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] RobotScene& getScene()
+    {
+        return *m_scene;
+    }
+
 private:
 
     StandaloneRobot();
@@ -187,6 +197,8 @@ private:
     std::unique_ptr<compages::world::World> m_world;
     //! The robot.
     std::unique_ptr<RobotRuntime> m_runtime;
+    //! Its entities in the world; destroyed first.
+    std::unique_ptr<RobotScene> m_scene;
 };
 
 } // namespace robotik

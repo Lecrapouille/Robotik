@@ -34,9 +34,10 @@ static Selection ownerOf(App& p_app, compages::world::EntityId p_id)
         {
             return { SelectionKind::Object, shape->name };
         }
-        for (auto const& robot : p_app.simulation->cell().runtimes())
+        robotik::RoboticCell& cell = p_app.simulation->cell();
+        for (auto const& robot : cell.runtimes())
         {
-            if (robot->getRoot().id() == entity.id())
+            if (cell.getScene(*robot).getRoot().id() == entity.id())
             {
                 return { SelectionKind::Robot, robot->robot().getId() };
             }

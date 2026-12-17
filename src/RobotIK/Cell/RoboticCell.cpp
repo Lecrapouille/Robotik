@@ -138,6 +138,7 @@ static Vector3 boxInertia(Mass p_mass, Vector3 const& p_size)
 //! While the vacuum holds a prop, flag wall penetration (counts as a robot
 //! collision). Sticky until @ref RoboticCell::reset.
 static void trackPropPenetration(RobotRuntime& p_robot,
+                                 compages::world::World& p_world,
                                  HeldObjects const& p_held,
                                  bool& p_flag)
 {
@@ -151,7 +152,7 @@ static void trackPropPenetration(RobotRuntime& p_robot,
     {
         return;
     }
-    compages::world::World& world = p_robot.getWorld();
+    compages::world::World& world = p_world;
     compages::world::EntityId const held_id = p_held.of(*gripper);
     if (!world.alive(held_id))
     {
@@ -270,9 +271,7 @@ RoboticCell::RoboticCell(compages::world::World& p_world,
               for (EntityDesc const* spec : robotsOf(m_desc))
               {
                   robots.push_back(std::make_unique<RobotRuntime>(
-                      p_world,
                       spec->model,
-                      p_view,
                       toolMountOf(m_desc, spec->id),
                       m_resources));
                   robots.back()->setId(spec->id);
@@ -286,11 +285,14 @@ RoboticCell::RoboticCell(compages::world::World& p_world,
     {
         m_runtime_views.push_back(robot.get());
         m_robot_views.push_back(&robot->robot());
+        m_scenes.push_back(
+            std::make_unique<RobotScene>(p_world, *robot, p_view));
     }
     // The devices fixed to the cell: a robot without joints nor backend.
     m_devices = std::make_unique<RobotRuntime>(
-        p_world, cellModel(), p_view, ToolMount{}, m_resources);
+        cellModel(), ToolMount{}, m_resources);
     m_devices->setId(std::string(CELL_DEVICES));
+    m_devices_scene = std::make_unique<RobotScene>(p_world, *m_devices, p_view);
     // The host of the physics and of the clock: the first robot, or the
     // devices of a cell without robot (a station of sensors).
     m_robot = m_robots.empty() ? m_devices.get() : m_robots.front().get();
@@ -342,7 +344,7 @@ void RoboticCell::build(SceneView* p_view)
 
     // --- Entities: one record each, in file order. ---------------------------
     m_frame = m_world.entity(WORLD_FRAME_ENTITY);
-    m_frame.rotation(m_robot->getUrdfFrame());
+    m_frame.rotation(getScene(*m_robot).getUrdfFrame());
     m_records.reserve(m_desc.entities.size());
     for (EntityDesc const& spec : m_desc.entities)
     {
@@ -413,10 +415,11 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
         sensors.insert(
             sensors.end(), p_tool->sensors.begin(), p_tool->sensors.end());
     }
+    RobotScene const& scene = getScene(p_robot);
     auto requireFrame =
-        [&p_robot](SensorDesc const& p_sensor, std::string const& p_frame)
+        [&scene](SensorDesc const& p_sensor, std::string const& p_frame)
     {
-        if (!p_frame.empty() && !p_robot.getLink(p_frame))
+        if (!p_frame.empty() && !scene.getLink(p_frame))
         {
             throw std::runtime_error("Sensor '" + p_sensor.name +
                                      "': unknown link '" + p_frame + "'");
@@ -448,8 +451,8 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
         requireFrame(spec, spec.camera.parent);
         Camera& camera = p_robot.addSensor<Camera>(spec.name, spec.camera);
         compages::world::Entity link =
-            spec.camera.parent.empty() ? p_robot.getRoot()
-                                       : p_robot.getLink(spec.camera.parent);
+            spec.camera.parent.empty() ? scene.getRoot()
+                                       : scene.getLink(spec.camera.parent);
         if (p_view != nullptr)
         {
             camera.setSource(p_view->makeFrameSource(camera, link));
@@ -476,7 +479,7 @@ void RoboticCell::buildRecord(Record& p_record, SceneView* p_view)
             }
             if (spec.type == EntityDesc::Type::Robot)
             {
-                p_record.entity = owner.getRoot();
+                p_record.entity = getScene(owner).getRoot();
                 p_record.nominal = spec.pose;
             }
             return;
@@ -809,6 +812,30 @@ void RoboticCell::addRigidProps(MujocoBackend& p_physics)
     m_grasps.push_back(std::make_unique<RigidGrasp>(std::move(graspable)));
 }
 // -----------------------------------------------------------------------------
+RobotScene const& RoboticCell::getScene(RobotRuntime const& p_runtime) const
+{
+    if (&p_runtime == m_devices.get())
+    {
+        return *m_devices_scene;
+    }
+    for (std::size_t i = 0; i < m_robots.size(); ++i)
+    {
+        if (m_robots[i].get() == &p_runtime)
+        {
+            return *m_scenes[i];
+        }
+    }
+    throw std::logic_error("RoboticCell::getScene: robot '" +
+                           p_runtime.robot().getId() + "' is not of this cell");
+}
+
+// -----------------------------------------------------------------------------
+RobotScene& RoboticCell::getScene(RobotRuntime const& p_runtime)
+{
+    return const_cast<RobotScene&>(std::as_const(*this).getScene(p_runtime));
+}
+
+// -----------------------------------------------------------------------------
 RobotRuntime const* RoboticCell::findRuntime(std::string_view p_id) const
 {
     return const_cast<RoboticCell*>(this)->findRuntime(p_id);
@@ -898,7 +925,7 @@ void RoboticCell::syncClock()
 void RoboticCell::syncBodies()
 {
     PhysicsWorld const* physics = m_robot->getPhysics();
-    compages::Quatf const& up = m_robot->getUrdfFrame();
+    compages::Quatf const& up = getScene(*m_robot).getUrdfFrame();
     for (Record const& record : m_records)
     {
         if (record.body.empty() || !record.entity)
@@ -975,10 +1002,10 @@ void RoboticCell::step(Seconds p_dt)
     {
         for (std::unique_ptr<GraspModel> const& grasp : m_grasps)
         {
-            grasp->update(*robot, *m_held);
+            grasp->update(*robot, m_world, *m_held);
         }
         bool through = m_prop_penetration.contains(robot->robot().getId());
-        trackPropPenetration(*robot, *m_held, through);
+        trackPropPenetration(*robot, m_world, *m_held, through);
         if (through)
         {
             m_prop_penetration.insert(robot->robot().getId());

@@ -24,21 +24,13 @@ ForceTorqueSensor::ForceTorqueSensor(std::string p_name,
 // -----------------------------------------------------------------------------
 void ForceTorqueSensor::restart()
 {
-    m_resolved = false;
     m_readings.clear();
 }
 
 // -----------------------------------------------------------------------------
 void ForceTorqueSensor::deliver(Seconds p_now)
 {
-    if (!m_readings.advance(p_now))
-    {
-        return;
-    }
-    if (compages::world::Entity holder = m_holder)
-    {
-        holder.set(m_readings.getCurrent());
-    }
+    (void)m_readings.advance(p_now);
 }
 
 // -----------------------------------------------------------------------------
@@ -65,11 +57,6 @@ bool ForceTorqueSensor::sample(RobotRuntime const& p_robot, Seconds p_now)
     reading.wrench.torque = withUnit<Torque>(
         applyNoise(m_config.torque, plain(wrench->torque), m_random));
     m_readings.push(p_now, std::move(reading));
-    if (!m_resolved)
-    {
-        m_holder = p_robot.getLink(m_config.link);
-        m_resolved = true;
-    }
     return true;
 }
 

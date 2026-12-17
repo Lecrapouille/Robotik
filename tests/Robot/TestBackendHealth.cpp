@@ -10,8 +10,6 @@
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
-#include "Compages/World/World.hpp"
-
 #include <memory>
 
 using namespace robotik::literals;
@@ -41,9 +39,8 @@ public:
 // ----------------------------------------------------------------------------
 TEST(BackendHealth, ALostLinkFailsTheActuatorsUntilItIsBack)
 {
-    compages::world::World world;
     robotik::RobotRuntime runtime(
-        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     runtime.addActuator<robotik::JointGroup>("arm");
     auto owned = std::make_unique<FakeDriver>();
     FakeDriver& driver = *owned;
@@ -72,9 +69,8 @@ TEST(BackendHealth, ALostLinkFailsTheActuatorsUntilItIsBack)
 // ----------------------------------------------------------------------------
 TEST(BackendHealth, AFaultOfTheScenarioStaysAfterTheLinkIsBack)
 {
-    compages::world::World world;
     robotik::RobotRuntime runtime(
-        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     runtime.addActuator<robotik::JointGroup>("arm");
     auto owned = std::make_unique<FakeDriver>();
     FakeDriver& driver = *owned;

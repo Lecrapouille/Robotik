@@ -11,6 +11,7 @@
 #include "RobotIK/Robot/Components/Objects.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
+#include "Compages/World/Entity.hpp"
 #include "Compages/World/World.hpp"
 
 #include <algorithm>
@@ -47,14 +48,16 @@ std::string RigidGrasp::weldName(std::string const& p_gripper,
 }
 
 // -----------------------------------------------------------------------------
-void RigidGrasp::update(RobotRuntime& p_robot, HeldObjects& p_held)
+void RigidGrasp::update(RobotRuntime& p_robot,
+                         compages::world::World& p_world,
+                         HeldObjects& p_held)
 {
     PhysicsWorld* physics = p_robot.getPhysics();
     if (physics == nullptr || m_objects.empty())
     {
         return;
     }
-    compages::world::World& world = p_robot.getWorld();
+    compages::world::World& world = p_world;
     ActuatorSet& actuators = p_robot.robot().getActuators();
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {

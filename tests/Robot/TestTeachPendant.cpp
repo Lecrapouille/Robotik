@@ -15,8 +15,6 @@
 #include "RobotIK/Robot/Trajectory.hpp"
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"
 
-#include "Compages/World/World.hpp"
-
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -43,9 +41,8 @@ static robotik::StandaloneRobot readyArm(bool p_physics)
 // -----------------------------------------------------------------------------
 TEST(TeachPendant, ReplayReturnsToTheRecordedJoints)
 {
-    compages::world::World world;
     robotik::RobotRuntime runtime(
-        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robotik::Robot& robot = runtime.robot();
     robotik::TeachPendant pendant;
 
@@ -240,10 +237,8 @@ TEST(TeachPendant, AWaypointOfOtherJointsIsRefusedWithTheSameCount)
 {
     // Two arms with six joints each, but named joint1.. and joint_1..: the
     // angles of one mean nothing on the other.
-    compages::world::World world;
-    robotik::RobotRuntime first(world, assetFile("robotik.robots.generic.arm6.robot_6axis"));
-    robotik::RobotRuntime second(world,
-                                 assetFile("robotik.robots.abb.irb2400"));
+    robotik::RobotRuntime first(assetFile("robotik.robots.generic.arm6.robot_6axis"));
+    robotik::RobotRuntime second(assetFile("robotik.robots.abb.irb2400"));
     ASSERT_EQ(first.robot().getJoints().countJoints(),
               second.robot().getJoints().countJoints());
     robotik::TeachPendant pendant;

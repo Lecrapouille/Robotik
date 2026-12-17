@@ -13,6 +13,7 @@
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Robot/RobotScene.hpp"
 
 #include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/World.hpp"
@@ -37,22 +38,21 @@ TEST(Kinematics, NeutralPoseOfRevoluteArm)
 // -----------------------------------------------------------------------------
 TEST(RobotRuntime, LoadsJointsFromUrdf)
 {
-    compages::world::World world;
-    robotik::RobotRuntime robot(world, assetFile("robotik.robots.generic.arm6.robot_6axis"));
+    robotik::RobotRuntime robot(assetFile("robotik.robots.generic.arm6.robot_6axis"));
     EXPECT_EQ(robot.robot().getJoints().countJoints(), 6U);
     EXPECT_EQ(robot.robot().getJoints().find("joint3"), 2U);
     EXPECT_EQ(robot.robot().getJoints().find("nope"), robotik::NO_JOINT);
     EXPECT_FALSE(robot.robot().getTool().empty());
-    EXPECT_TRUE(robot.getLink(robot.robot().getTool()));
+    // The tool frame is a link of the drawn robot too.
+    compages::world::World world;
+    robotik::RobotScene scene(world, robot);
+    EXPECT_TRUE(scene.getLink(robot.robot().getTool()));
 }
 
 // -----------------------------------------------------------------------------
 TEST(RobotRuntime, GripperJointsJoinTheArm)
 {
-    compages::world::World world;
-    robotik::RobotRuntime robot(world,
-                                assetFile("robotik.robots.generic.arm6.robot_6axis"),
-                                nullptr,
+    robotik::RobotRuntime robot(assetFile("robotik.robots.generic.arm6.robot_6axis"),
                                 { .urdf = assetFile("robotik.tools.gripper") });
     EXPECT_EQ(robot.robot().getJoints().countJoints(), 8U);
     EXPECT_NE(robot.robot().getJoints().find("gripper_finger_left_joint"),
@@ -111,10 +111,12 @@ TEST(RobotRuntime, GripperJointsJoinTheArmInTheScene)
     compages::world::World world;
     compages::renderer::Scene scene(world);
     SceneToolView view(scene);
-    robotik::RobotRuntime robot(world,
-                                assetFile("robotik.robots.generic.arm6.robot_6axis"),
-                                &view,
+    robotik::RobotRuntime robot(assetFile("robotik.robots.generic.arm6.robot_6axis"),
                                 { .urdf = assetFile("robotik.tools.gripper") });
+    robotik::RobotScene drawn(world, robot, &view);
+    // The fingers hang in the scene, under the flange.
+    EXPECT_TRUE(drawn.getJointLink(
+        robot.robot().getJoints().find("gripper_finger_left_joint")));
     EXPECT_EQ(robot.robot().getJoints().countJoints(), 8U);
     EXPECT_TRUE(robot.robot().getJoints().isPrismatic(
         robot.robot().getJoints().find("gripper_finger_left_joint")));
@@ -125,7 +127,6 @@ TEST(RobotRuntime, GripperJointsJoinTheArmInTheScene)
 // -----------------------------------------------------------------------------
 TEST(MujocoBackend, AttachesAndDetachesAToolChain)
 {
-    compages::world::World world;
     auto physics = std::make_unique<robotik::MujocoBackend>();
     std::string const arm =
         physics->load(assetFile("robotik.robots.generic.arm6.robot_6axis"));
@@ -135,7 +136,7 @@ TEST(MujocoBackend, AttachesAndDetachesAToolChain)
     physics->attach(arm, "flange", tool, "tool_mount");
     robotik::MujocoBackend* const backend = physics.get();
 
-    robotik::RobotRuntime robot(world, assetFile("robotik.robots.generic.arm6.robot_6axis"));
+    robotik::RobotRuntime robot(assetFile("robotik.robots.generic.arm6.robot_6axis"));
     robot.connect(std::move(physics));
     ASSERT_TRUE(robot.getPhysics()->wrench("tcp").has_value());
     ASSERT_TRUE(robot.getPhysics()->wrench("flange").has_value());
@@ -155,10 +156,9 @@ TEST(MujocoBackend, AttachesAndDetachesAToolChain)
 // -----------------------------------------------------------------------------
 TEST(RobotRuntime, MoveJointReachesTheCommand)
 {
-    compages::world::World world;
     std::filesystem::path const urdf =
         repoFile("tests/data/robots/simple_revolute_robot.urdf");
-    robotik::RobotRuntime robot(world, urdf);
+    robotik::RobotRuntime robot(urdf);
     auto physics = std::make_unique<robotik::MujocoBackend>();
     (void)physics->load(urdf);
     robot.connect(std::move(physics));
@@ -184,10 +184,9 @@ TEST(RobotRuntime, MoveJointReachesTheCommand)
 // -----------------------------------------------------------------------------
 TEST(RobotRuntime, FailedActuatorIsDisabled)
 {
-    compages::world::World world;
     std::filesystem::path const urdf =
         repoFile("tests/data/robots/simple_diff_drive_robot.urdf");
-    robotik::RobotRuntime robot(world, urdf);
+    robotik::RobotRuntime robot(urdf);
     auto& motor = robot.addActuator<robotik::Motor>(
         "left_motor", robot.robot().getJoints().getName(0));
     EXPECT_TRUE(robot.getResources().isAvailable("left_motor"));
@@ -204,9 +203,8 @@ TEST(RobotRuntime, FailedActuatorIsDisabled)
 // -----------------------------------------------------------------------------
 TEST(RobotRuntime, MoveJointRejectsATargetWithTheWrongUnit)
 {
-    compages::world::World world;
     robotik::RobotRuntime robot(
-        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robotik::Beliefs beliefs;
     robotik::RobotContext context{ { beliefs }, robot.robot() };
     robotik::MoveJointSkill skill("revolute_joint", robotik::Length(0.1));
@@ -222,9 +220,8 @@ TEST(RobotRuntime, MoveJointRejectsATargetWithTheWrongUnit)
 // -----------------------------------------------------------------------------
 TEST(RobotRuntime, MoveJointCanCancelAfterAnInvalidNewGoal)
 {
-    compages::world::World world;
     robotik::RobotRuntime robot(
-        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robotik::Beliefs beliefs;
     robotik::RobotContext context{ { beliefs }, robot.robot() };
     robotik::MoveJointSkill skill("revolute_joint", robotik::Radians(0.5));

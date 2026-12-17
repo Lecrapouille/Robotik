@@ -36,6 +36,11 @@
 #include <utility>
 #include <vector>
 
+namespace compages::world
+{
+class World;
+}
+
 namespace robotik
 {
 
@@ -115,9 +120,12 @@ public:
     //! Updates every gripper of a robot after a physics step: attaches,
     //! carries or releases the objects.
     //! @param p_robot Robot whose grippers are updated.
+    //! @param p_world World of the cell, holding the objects.
     //! @param p_held What each gripper holds, shared by the models.
     // ------------------------------------------------------------------------
-    virtual void update(RobotRuntime& p_robot, HeldObjects& p_held) = 0;
+    virtual void update(RobotRuntime& p_robot,
+                        compages::world::World& p_world,
+                        HeldObjects& p_held) = 0;
 };
 
 // ****************************************************************************
@@ -138,7 +146,9 @@ class AbstractGrasp final: public GraspModel
 public:
 
     //! Attaches, carries or drops the shapes without physics.
-    void update(RobotRuntime& p_robot, HeldObjects& p_held) override;
+    void update(RobotRuntime& p_robot,
+                compages::world::World& p_world,
+                HeldObjects& p_held) override;
 };
 
 // ****************************************************************************
@@ -192,7 +202,9 @@ public:
                                               std::string const& p_object);
 
     //! Turns the welds on or off from the suction of each gripper.
-    void update(RobotRuntime& p_robot, HeldObjects& p_held) override;
+    void update(RobotRuntime& p_robot,
+                compages::world::World& p_world,
+                HeldObjects& p_held) override;
 
 private:
 

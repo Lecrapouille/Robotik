@@ -8,6 +8,7 @@
 #include "FlyDraw.hpp"
 
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Robot/RobotScene.hpp"
 
 #include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/Components/Camera.hpp"
@@ -170,7 +171,7 @@ void aimFlyBeam(compages::world::Entity p_beam,
 
 // -----------------------------------------------------------------------------
 compages::world::Entity mountFlyEye(compages::renderer::Scene& p_scene,
-                                    robotik::RobotRuntime& p_robot,
+                                    robotik::RobotScene const& p_robot,
                                     std::string_view p_link,
                                     std::string_view p_name)
 {

@@ -39,6 +39,7 @@
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Hal/Clock.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Robot/RobotScene.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -294,6 +295,17 @@ public:
     {
         return *m_devices;
     }
+
+    // -------------------------------------------------------------------------
+    //! @param p_runtime A robot of this cell, or its devices.
+    //! @return The entities that draw it (root, links, sensor readings).
+    //! @throws std::logic_error if @p p_runtime is not of this cell.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] RobotScene& getScene(RobotRuntime const& p_runtime);
+
+    //! @copydoc getScene(RobotRuntime const&)
+    [[nodiscard]] RobotScene const&
+    getScene(RobotRuntime const& p_runtime) const;
 
     // --- Ground truth: for metrics, assertions, RL rewards; never for skills -
 
@@ -574,6 +586,11 @@ private:
     //! The devices fixed to the cell: a robot without joints, and without
     //! backend unless the cell has no robot.
     std::unique_ptr<RobotRuntime> m_devices;
+    //! The entities of each robot, in the order of @ref m_robots; declared
+    //! after the runtimes, so destroyed before them.
+    std::vector<std::unique_ptr<RobotScene>> m_scenes;
+    //! The entities of the devices of the cell.
+    std::unique_ptr<RobotScene> m_devices_scene;
     //! Z-up frame of the world entities (Compages is Y-up).
     compages::world::Entity m_frame;
     //! One per world entity, in file order (a tool in storage has none).

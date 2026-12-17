@@ -11,6 +11,7 @@
 
 #include "RobotIK/Robot/SceneView.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Robot/RobotScene.hpp"
 
 #include "Compages/GPU/GPU.hpp"
 #include "Compages/GPU/RenderPass.hpp"
@@ -69,6 +70,8 @@ struct FlyView::Gpu
     std::unique_ptr<compages::renderer::Scene> scene;
     std::unique_ptr<FlySceneView> hooks;
     std::unique_ptr<robotik::RobotRuntime> robot;
+    //! The entities of the robot; destroyed before it.
+    std::unique_ptr<robotik::RobotScene> robot_scene;
     compages::world::Entity camera;
     compages::world::Entity eyes[2];
     compages::world::Entity beams[3];
@@ -79,6 +82,7 @@ struct FlyView::Gpu
     // -----------------------------------------------------------------------------
     ~Gpu()
     {
+        robot_scene.reset();
         robot.reset();
         hooks.reset();
         scene.reset();
@@ -139,13 +143,15 @@ bool FlyView::open()
     m_gpu->scene->activeCamera(m_gpu->camera);
 
     m_gpu->hooks = std::make_unique<FlySceneView>(*m_gpu->scene);
-    m_gpu->robot = std::make_unique<robotik::RobotRuntime>(
-        *m_gpu->world, m_scenario.robot_model, m_gpu->hooks.get());
+    m_gpu->robot =
+        std::make_unique<robotik::RobotRuntime>(m_scenario.robot_model);
+    m_gpu->robot_scene = std::make_unique<robotik::RobotScene>(
+        *m_gpu->world, *m_gpu->robot, m_gpu->hooks.get());
     // Insets sit on the bottom corners. y is the bottom of the window.
     m_gpu->eyes[0] =
-        mountFlyEye(*m_gpu->scene, *m_gpu->robot, "eye_L", "EyeLeft");
+        mountFlyEye(*m_gpu->scene, *m_gpu->robot_scene, "eye_L", "EyeLeft");
     m_gpu->eyes[1] =
-        mountFlyEye(*m_gpu->scene, *m_gpu->robot, "eye_R", "EyeRight");
+        mountFlyEye(*m_gpu->scene, *m_gpu->robot_scene, "eye_R", "EyeRight");
     if (m_gpu->eyes[0])
     {
         m_gpu->eyes[0].get<compages::world::Camera>().viewport = {

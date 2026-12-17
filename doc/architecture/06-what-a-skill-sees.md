@@ -12,12 +12,13 @@ RobotIK prevents this with the types. A skill gets a `Robot`. The program that r
 |-------|---------------|------------|
 | `Robot` (`Robot/Robot.hpp`) | the measured joints and their commands, the sensors (read only), the actuators, the kinematics on the measured joints, the estimated base, the resources (read only), the id | a skill, through `RobotContext::robot` |
 | `Robot::Model` (`Robot/Robot.hpp`) | what does not change after the load: name, URDF, work frame (`tool`), joint names in the order of their `JointId` | read with `Robot::getModel()` |
-| `RobotRuntime` (`Robot/RobotRuntime.hpp`) | the `Robot`, plus the clock, the 3D world and the objects of the links, the backend, the `PhysicsWorld`, the true base, the start pose, the health of the backend | `RoboticCell`, `StandaloneRobot`, the backends, the sensors, the grasp models, the tests |
+| `RobotRuntime` (`Robot/RobotRuntime.hpp`) | the `Robot`, plus the clock, the backend, the `PhysicsWorld`, the true base, the start pose, the health of the backend | `RoboticCell`, `StandaloneRobot`, the backends, the sensors, the grasp models, the tests |
+| `RobotScene` (`Robot/RobotScene.hpp`) | the 3D world entities of the robot: its root, its links, the sensor readings | `RoboticCell`, `StandaloneRobot`, the simulator |
 
 The runtime owns the `Robot` and lends it with `runtime.robot()`. It does not derive from it:
 
 ```cpp
-robotik::RobotRuntime runtime(world, urdf);       // loads the URDF, the joints, the objects
+robotik::RobotRuntime runtime(urdf);              // loads the URDF, the joints, their limits
 runtime.addActuator<robotik::JointGroup>("arm");  // only the runtime adds a device
 runtime.connect(std::move(physics));              // the backend
 runtime.step(0.01_s);                             // time passes
@@ -52,7 +53,7 @@ The time comes with each step, in `RobotContext::time` and `dt` ([Time](04-time.
 | Localization | `estimateBase`, `setLocalization` | a plugin algorithm (or a copy of the truth) writes the estimate |
 | Change a sensor | the writable `getSensors()`: image source, noise seed, forget a reading | a skill that changes the noise makes an experiment lie |
 | Add a device | `addSensor<T>`, `addActuator<T>` | a real robot does not grow a camera because a program asks |
-| The 3D world | `getWorld`, `getRoot`, `getLink`, `getJointLink`, `getUrdfFrame` | it is the simulator; it does not exist on hardware |
+| The 3D world | not on the runtime: `RobotScene::getWorld`, `getRoot`, `getLink`, `getJointLink`, `getUrdfFrame`; the runtime only calls its `SceneHooks` | it is the simulator; it does not exist on hardware |
 | The backend | `getBackend`, `getPhysics`, `getHealth` | see [Backends](07-backends.md) |
 | Change the robot | the writable `getResources()` (faults) and `getKinematics()`, `setId`, `setStartPose` | the setup is done at the start or by the scenario |
 
@@ -62,7 +63,7 @@ A command to a sensor (start a capture, turn a camera) is not a change of the se
 
 Three checks, from the strongest:
 
-1. The storage. The `Robot` has no member for the world, the objects, the backend or the true base. `JointSet` knows no object either: the runtime keeps the object of each joint.
+1. The storage. The `Robot` has no member for the world, the objects, the backend or the true base. `JointSet` knows no object either: in the simulator, the `RobotScene` keeps the object of each joint, and the runtime keeps no object at all.
 2. The compiler. `tests/Robot/TestSkillAccess.cpp` asks the compiler whether code that holds a `Robot&` can change a camera, add an actuator, reach the world, or command a robot of the team. The answer must be no, or the tests do not build. The same file checks that `Robot` is not a base of `RobotRuntime`.
 3. The layers. `make check-layers` compiles `Autonomy/` (skills, planner) without `Robot/RobotRuntime.hpp`, so a skill cannot even name the runtime ([The layers](02-the-layers.md)).
 

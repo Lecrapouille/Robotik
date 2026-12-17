@@ -12,9 +12,9 @@
 //! These plain structs are what sensors produce and what backends report. Every
 //! sensor reading starts with a @ref robotik::Measurement header: when it was
 //! captured, in which frame its data are expressed, its rank and whether it is
-//! valid. Sensors also attach their last reading to the entity of their link,
-//! as an ECS component, so a viewer or a logger can query the world without
-//! knowing the sensors:
+//! valid. In the simulator, the scene of the robot (RobotScene) also sets the
+//! last reading on the entity of the sensor link, as an ECS component, so a
+//! viewer or a logger can query the world without knowing the sensors:
 //! @code
 //! world.each<robotik::ImuReading>([](auto p_link, auto const& p_imu) { ... });
 //! @endcode

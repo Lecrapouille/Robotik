@@ -7,37 +7,45 @@
 
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
-#include "RobotIK/Robot/Components/Robots.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
 
-#include "Compages/World/Import/UrdfLoader.hpp"
-#include "Compages/World/World.hpp"
-
+// pugixml in its header-only mode: its functions are inline here, so the
+// runtime links without the copy that Compages World compiles (the
+// real-time core has no Compages World, see ROADMAP-TEMPS-REEL.md, P1).
+#define PUGIXML_HEADER_ONLY
 #include <pugixml.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 namespace robotik
 {
 
-//! Joint name, kind and child part read from the robot model file.
+//! Joint read from the robot model file: name, kind, child link, limits.
 struct UrdfJoint
 {
     std::string name;
     std::string type;
     std::string child;
+    //! Limits of the position; none when the file gives none.
+    std::optional<double> lower;
+    std::optional<double> upper;
+    //! Speed limit; zero when the file gives none.
+    double velocity = 0.0;
 };
 
-//! Robot name and moving joints from the model file.
+//! Robot name, joints and links from the model file.
 struct UrdfRobot
 {
     std::string name;
     std::vector<UrdfJoint> joints;
+    std::vector<std::string> links;
 };
 
 // -----------------------------------------------------------------------------
-//! Read the robot name and joints from its model file.
+//! Read the robot name, joints and links from its model file.
 static Result<UrdfRobot> parseUrdf(std::filesystem::path const& p_urdf)
 {
     pugi::xml_document document;
@@ -49,13 +57,32 @@ static Result<UrdfRobot> parseUrdf(std::filesystem::path const& p_urdf)
                        "': " + parsed.description());
     }
     pugi::xml_node const robot = document.child("robot");
-    UrdfRobot result{ robot.attribute("name").as_string(), {} };
+    UrdfRobot result{ robot.attribute("name").as_string(), {}, {} };
+    for (pugi::xml_node node : robot.children("link"))
+    {
+        result.links.emplace_back(node.attribute("name").as_string());
+    }
     for (pugi::xml_node node : robot.children("joint"))
     {
-        result.joints.push_back(
-            { node.attribute("name").as_string(),
-              node.attribute("type").as_string(),
-              node.child("child").attribute("link").as_string() });
+        UrdfJoint joint{ node.attribute("name").as_string(),
+                         node.attribute("type").as_string(),
+                         node.child("child").attribute("link").as_string(),
+                         std::nullopt,
+                         std::nullopt,
+                         0.0 };
+        if (pugi::xml_node const limit = node.child("limit"))
+        {
+            if (pugi::xml_attribute const lower = limit.attribute("lower"))
+            {
+                joint.lower = lower.as_double();
+            }
+            if (pugi::xml_attribute const upper = limit.attribute("upper"))
+            {
+                joint.upper = upper.as_double();
+            }
+            joint.velocity = limit.attribute("velocity").as_double(0.0);
+        }
+        result.joints.push_back(std::move(joint));
     }
     return result;
 }
@@ -108,161 +135,51 @@ readJointTypes(std::filesystem::path const& p_urdf)
 }
 
 // -----------------------------------------------------------------------------
-//! Depth-first search of an entity by name.
-static compages::world::Entity findNamed(compages::world::Entity p_root,
-                                         std::string_view p_name)
+//! Add a moving joint to @p_joints with the limits of the model file. A
+//! missing limit is infinite; a continuous joint has none; a speed of zero
+//! means no limit; the effort is not limited (the rules of the URDF loader
+//! of Compages, which drew the robot before).
+static void addJoint(JointSet& p_joints, UrdfJoint const& p_joint)
 {
-    if (!p_root || p_root.name() == p_name)
+    double const infinity = std::numeric_limits<double>::infinity();
+    bool const continuous = p_joint.type == "continuous";
+    double const lower = continuous ? -infinity
+                                    : p_joint.lower.value_or(-infinity);
+    double const upper = continuous ? infinity
+                                    : p_joint.upper.value_or(infinity);
+    double const velocity = p_joint.velocity > 0.0 ? p_joint.velocity
+                                                   : infinity;
+    if (p_joint.type == "prismatic")
     {
-        return p_root;
-    }
-    compages::world::Entity found;
-    p_root.children(
-        [&found, p_name](compages::world::Entity p_child)
-        {
-            if (!found)
-            {
-                found = findNamed(p_child, p_name);
-            }
-        });
-    return found;
-}
-
-// -----------------------------------------------------------------------------
-//! Converts a double vector to the float vector the scene stores.
-static compages::Vector3f toFloat(Vector3 const& p_v)
-{
-    return { static_cast<float>(p_v.x),
-             static_cast<float>(p_v.y),
-             static_cast<float>(p_v.z) };
-}
-
-// -----------------------------------------------------------------------------
-//! Converts a double quaternion to the float quaternion the scene stores.
-static compages::Quatf toFloat(Quaternion const& p_q)
-{
-    return { static_cast<float>(p_q.w),
-             static_cast<float>(p_q.x),
-             static_cast<float>(p_q.y),
-             static_cast<float>(p_q.z) };
-}
-
-// -----------------------------------------------------------------------------
-//! Load a tool model. Use the scene view when one is connected.
-static compages::world::Entity loadTool(compages::world::World& p_world,
-                                        std::filesystem::path const& p_urdf,
-                                        SceneView* p_view)
-{
-    if (p_view != nullptr)
-    {
-        return p_view->loadModel(p_world, p_urdf);
-    }
-    auto loaded = compages::world::loadUrdf(p_world, p_urdf);
-    if (!loaded)
-    {
-        throw std::runtime_error(loaded.error());
-    }
-    return loaded.value();
-}
-
-// -----------------------------------------------------------------------------
-//! Parents the mount link of the tool on the flange link of the robot.
-static void mountTool(compages::world::World& p_world,
-                      compages::world::Entity p_robot,
-                      ToolMount const& p_tool,
-                      SceneView* p_view)
-{
-    compages::world::Entity const wrapper =
-        loadTool(p_world, p_tool.urdf, p_view);
-    compages::world::Entity const mount = findNamed(wrapper, p_tool.mount);
-    compages::world::Entity const flange = findNamed(p_robot, p_tool.flange);
-    if (!mount || !flange)
-    {
-        throw std::runtime_error("Tool '" + p_tool.urdf.string() +
-                                 "' must hang from " + p_tool.flange +
-                                 " by " + p_tool.mount);
-    }
-    if (!mount.setParent(flange))
-    {
-        throw std::runtime_error("Tool '" + p_tool.urdf.string() +
-                                 "' could not be mounted on " +
-                                 p_tool.flange);
-    }
-    // The loader's root only carries the Z-up to Y-up rotation. The mount
-    // now hangs from the flange, which already lives in that frame.
-    if (wrapper.id() != mount.id())
-    {
-        wrapper.destroy();
-    }
-}
-
-// -----------------------------------------------------------------------------
-//! Load the robot model into the world. Use the scene view when one is
-//! connected.
-static compages::world::Entity loadRobot(compages::world::World& p_world,
-                                         std::filesystem::path const& p_urdf,
-                                         SceneView* p_view)
-{
-    if (p_view != nullptr)
-    {
-        return p_view->loadRobot(p_world, p_urdf);
-    }
-    auto loaded = compages::world::loadUrdf(p_world, p_urdf);
-    if (!loaded)
-    {
-        throw std::runtime_error(loaded.error());
-    }
-    return loaded.value();
-}
-
-// -----------------------------------------------------------------------------
-//! Add the joint of @p_link to @p_joints. Read its kind and limits from the
-//! Compages component created from the robot model.
-static void addJoint(JointSet& p_joints,
-                     std::string const& p_name,
-                     compages::world::Entity p_link)
-{
-    if (auto const* joint = p_link.find<compages::world::RevoluteJoint>())
-    {
-        auto const& state = joint->state;
-        bool const continuous = std::isinf(state.position.min.value()) &&
-                                std::isinf(state.position.max.value());
         (void)p_joints.add(
-            p_name,
-            RevoluteLimits{
-                .lower = Radians(state.position.min.value()),
-                .upper = Radians(state.position.max.value()),
-                .velocity = AngularVelocity(state.velocity.max.value()),
-                .effort = Torque(state.effort.max.value()) },
-            continuous);
+            p_joint.name,
+            PrismaticLimits{ .lower = Length(lower),
+                             .upper = Length(upper),
+                             .velocity = LinearVelocity(velocity),
+                             .effort = Force(infinity) });
         return;
     }
-    if (auto const* joint = p_link.find<compages::world::PrismaticJoint>())
-    {
-        auto const& state = joint->state;
-        (void)p_joints.add(
-            p_name,
-            PrismaticLimits{
-                .lower = Length(state.position.min.value()),
-                .upper = Length(state.position.max.value()),
-                .velocity = LinearVelocity(state.velocity.max.value()),
-                .effort = Force(state.effort.max.value()) });
-        return;
-    }
-    throw std::invalid_argument("Link of joint '" + p_name +
-                                "' has no revolute nor prismatic joint");
+    (void)p_joints.add(
+        p_joint.name,
+        RevoluteLimits{ .lower = Radians(lower),
+                        .upper = Radians(upper),
+                        .velocity = AngularVelocity(velocity),
+                        .effort = Torque(infinity) },
+        std::isinf(lower) && std::isinf(upper));
 }
 
 // -----------------------------------------------------------------------------
-RobotRuntime::RobotRuntime(compages::world::World& p_world,
-                           std::filesystem::path const& p_urdf,
-                           SceneView* p_view,
+//! True when the model file has a link of this name.
+static bool hasLink(UrdfRobot const& p_urdf, std::string_view p_name)
+{
+    return std::ranges::find(p_urdf.links, p_name) != p_urdf.links.end();
+}
+
+// -----------------------------------------------------------------------------
+RobotRuntime::RobotRuntime(std::filesystem::path const& p_urdf,
                            ToolMount const& p_tool,
                            std::shared_ptr<ResourceManager> p_resources)
-    : m_world(p_world),
-      m_root(loadRobot(p_world, p_urdf, p_view)),
-      m_world_from_urdf(m_root.rotation()),
-      m_robot(p_urdf, p_tool, std::move(p_resources))
+    : m_robot(p_urdf, p_tool, std::move(p_resources)), m_tool(p_tool)
 {
     UrdfRobot const urdf = readUrdf(p_urdf);
     Robot::Model model;
@@ -270,8 +187,6 @@ RobotRuntime::RobotRuntime(compages::world::World& p_world,
     model.urdf = p_urdf;
     model.tool_urdf = p_tool.urdf;
     m_robot.m_id = model.name;
-    m_root.add<ecs::RobotTag>();
-    m_root.set(ecs::RobotIdentity{ model.name, p_urdf });
 
     Kinematics const& kinematics = m_robot.m_kinematics;
     std::string tcp;
@@ -303,16 +218,14 @@ RobotRuntime::RobotRuntime(compages::world::World& p_world,
                 }
                 continue;
             }
-            compages::world::Entity link = findNamed(m_root, joint.child);
-            if (!link)
+            if (!hasLink(p_chain, joint.child))
             {
-                throw std::runtime_error("Compages has no link '" +
-                                         joint.child + "' for joint '" +
-                                         joint.name + "'");
+                throw std::runtime_error("URDF has no link '" + joint.child +
+                                         "' for joint '" + joint.name + "'");
             }
-            addJoint(m_robot.m_joints, joint.name, link);
-            m_links.push_back(link);
+            addJoint(m_robot.m_joints, joint);
             model.joints.push_back(joint.name);
+            model.links.push_back(joint.child);
             model.q_indices.push_back(kinematics.getQIndex(joint.name));
             model.v_indices.push_back(kinematics.getVIndex(joint.name));
             if (p_frames)
@@ -336,24 +249,18 @@ RobotRuntime::RobotRuntime(compages::world::World& p_world,
     }
     if (hasTool(p_tool))
     {
-        mountTool(p_world, m_root, p_tool, p_view);
-        if (compages::world::Entity const tip = findNamed(m_root, "tcp"))
+        UrdfRobot const tool = readUrdf(p_tool.urdf);
+        if (hasLink(urdf, "tcp") || hasLink(tool, "tcp"))
         {
-            model.tool = tip.name();
+            model.tool = "tcp";
         }
-        adopt(readUrdf(p_tool.urdf), false);
+        adopt(tool, false);
     }
     m_robot.m_model = std::move(model);
     propagate();
 }
 
 RobotRuntime::~RobotRuntime() = default;
-
-// -----------------------------------------------------------------------------
-compages::world::Entity RobotRuntime::getLink(std::string_view p_name) const
-{
-    return findNamed(m_root, p_name);
-}
 
 // -----------------------------------------------------------------------------
 Pose RobotRuntime::getTrueWorldPose(LinkRef const& p_link) const
@@ -373,33 +280,9 @@ Pose RobotRuntime::requireTrueWorldPose(std::string const& p_frame) const
 void RobotRuntime::propagate()
 {
     m_robot.updateKinematics();
-    publishJoints();
-    m_root.position(m_world_from_urdf * toFloat(m_true_base.pose.position))
-        .rotation(m_world_from_urdf * toFloat(m_true_base.pose.rotation));
-    m_root.set(m_true_base);
-}
-
-// -----------------------------------------------------------------------------
-void RobotRuntime::publishJoints() const
-{
-    JointSet const& joints = m_robot.m_joints;
-    for (JointId id = 0; id < joints.countJoints(); ++id)
+    if (m_scene != nullptr)
     {
-        compages::world::Entity link = m_links[id];
-        if (auto* revolute = link.find<compages::world::RevoluteJoint>())
-        {
-            revolute->state.position.value = Radians(joints.getPosition(id));
-            revolute->state.velocity.value =
-                AngularVelocity(joints.getVelocity(id));
-            revolute->state.effort.value = Torque(joints.getEffort(id));
-        }
-        else if (auto* prismatic = link.find<compages::world::PrismaticJoint>())
-        {
-            prismatic->state.position.value = Length(joints.getPosition(id));
-            prismatic->state.velocity.value =
-                LinearVelocity(joints.getVelocity(id));
-            prismatic->state.effort.value = Force(joints.getEffort(id));
-        }
+        m_scene->followRobot(*this);
     }
 }
 
@@ -480,7 +363,6 @@ void RobotRuntime::hold(JointPosture const& p_posture)
         takeMeasuredBase();
     }
     propagate();
-    m_world.update();
 }
 
 // -----------------------------------------------------------------------------
@@ -518,7 +400,6 @@ void RobotRuntime::reset()
         m_robot.m_sensors[i].rewind();
     }
     propagate();
-    m_world.update();
 }
 
 // -----------------------------------------------------------------------------
@@ -602,7 +483,6 @@ void RobotRuntime::checkHealth()
 void RobotRuntime::sense()
 {
     propagate();
-    m_world.update();
     m_motion_meter.update(m_robot.m_joints, m_time);
 
     for (std::size_t i = 0; i < m_robot.m_sensors.countDevices(); ++i)
@@ -615,6 +495,10 @@ void RobotRuntime::sense()
         {
             m_robot.m_sensors[i].invalidate();
         }
+    }
+    if (m_scene != nullptr)
+    {
+        m_scene->publishReadings(*this);
     }
 }
 

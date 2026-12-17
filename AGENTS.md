@@ -57,7 +57,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Devices, Resources, Actuators, TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
             Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer;
             only src/RobotIK/Robot/Motion/Ruckig/ includes Ruckig),
-            Kinematics (Pinocchio), SceneView, Assets/ (packs, resolver),
+            Kinematics (Pinocchio), SceneView, RobotScene (entities of a robot,
+            hooked by SceneHooks; the runtime has no world), Assets/ (packs, resolver),
             Components/ (ECS data on entities)
   Cell/     several robots and objects: CellDesc (data: entities, physics
             fidelity, assets, devices of the cell), RoboticCell (robots,
@@ -149,8 +150,9 @@ sources. At run time the hosts find the built packages with
   give them ground truth (`RoboticCell::requirePose/requireQuery`); that is for metrics,
   assertions, RL reward. `RobotRuntime` (own header) owns the `Robot` of
   the skills (composition, `friend`, not a base class) and alone holds the
-  ECS world, the entities, the backend, the `PhysicsWorld`, the true base
-  and the writable sensors and kinematics; the `Robot` does not store
+  backend, the `PhysicsWorld`, the true base and the writable sensors and
+  kinematics. It has no ECS world: `RobotScene` (sim side, `getScene(runtime)`
+  on the cell) draws it through `SceneHooks`; the `Robot` does not store
   them, its sensors are read only, `RobotContext::team` is `Robot const*`,
   and `JointSet` knows no entity (checked in
   `tests/Robot/TestSkillAccess.cpp`). `Autonomy/` is compiled without

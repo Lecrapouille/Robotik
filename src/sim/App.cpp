@@ -92,6 +92,12 @@ robotik::RobotRuntime& shownRuntime(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
+robotik::RobotScene& shownScene(App& p_app)
+{
+    return p_app.simulation->cell().getScene(shownRuntime(p_app));
+}
+
+// -----------------------------------------------------------------------------
 robotik::Robot& shownRobot(App& p_app)
 {
     return shownRuntime(p_app).robot();

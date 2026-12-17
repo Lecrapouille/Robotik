@@ -23,7 +23,9 @@ StandaloneRobot::StandaloneRobot()
 // ----------------------------------------------------------------------------
 StandaloneRobot::~StandaloneRobot()
 {
-    // The runtime refers to the world: it goes first.
+    // The scene refers to the runtime and the world: it goes first, then
+    // the runtime, then the world.
+    m_scene.reset();
     m_runtime.reset();
 }
 
@@ -53,8 +55,9 @@ Result<StandaloneRobot> StandaloneRobot::open(std::string const& p_model,
             urdf = resolved.take();
         }
         StandaloneRobot robot;
-        robot.m_runtime = std::make_unique<RobotRuntime>(
-            *robot.m_world, urdf, nullptr, p_setup.tool);
+        robot.m_runtime = std::make_unique<RobotRuntime>(urdf, p_setup.tool);
+        robot.m_scene =
+            std::make_unique<RobotScene>(*robot.m_world, *robot.m_runtime);
         if (p_setup.backend)
         {
             robot.m_runtime->connect(p_setup.backend(urdf, p_setup.tool));

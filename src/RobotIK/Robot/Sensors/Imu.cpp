@@ -55,14 +55,7 @@ void Imu::restart()
 // -----------------------------------------------------------------------------
 void Imu::deliver(Seconds p_now)
 {
-    if (!m_readings.advance(p_now))
-    {
-        return;
-    }
-    if (compages::world::Entity holder = m_holder)
-    {
-        holder.set(m_readings.getCurrent());
-    }
+    (void)m_readings.advance(p_now);
 }
 
 // -----------------------------------------------------------------------------
@@ -71,8 +64,6 @@ bool Imu::sample(RobotRuntime const& p_robot, Seconds p_now)
     if (!m_resolved)
     {
         m_link = p_robot.robot().requireLink(m_config.parent);
-        m_holder = m_config.parent.empty() ? p_robot.getRoot()
-                                           : p_robot.getLink(m_config.parent);
         m_resolved = true;
     }
     Pose const pose = p_robot.getTrueWorldPose(m_link) * m_config.mount;

@@ -71,9 +71,8 @@ TEST(LatencyBuffer, DeliversAfterTheLatencyWithTheCaptureStamp)
 // -----------------------------------------------------------------------------
 TEST(Imu, ReadingHasAHeaderALatencyAndGoesInvalidOnFailure)
 {
-    compages::world::World world;
     robotik::RobotRuntime robot(
-        world, repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robotik::ImuDesc config;
     config.parent = "base_link";
     config.frequency = robotik::Frequency(100.0);

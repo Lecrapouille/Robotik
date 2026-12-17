@@ -136,6 +136,8 @@ public:
         std::string tool;
         //! Names of the moving joints, in the order of their @ref JointId.
         std::vector<std::string> joints;
+        //! Child link of each moving joint, in the order of @ref joints.
+        std::vector<std::string> links;
         //! Pinocchio q index of each joint (-1 when not modeled).
         std::vector<int> q_indices;
         //! Pinocchio v index of each joint (-1 when not modeled).

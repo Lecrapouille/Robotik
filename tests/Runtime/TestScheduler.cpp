@@ -18,7 +18,6 @@
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
-#include "Compages/World/World.hpp"
 
 using robotik::Access;
 using robotik::SkillReason;
@@ -116,7 +115,7 @@ protected:
 
     // -----------------------------------------------------------------------------
     SchedulerTest()
-        : robot(world, repoFile("tests/data/robots/simple_revolute_robot.urdf")),
+        : robot(repoFile("tests/data/robots/simple_revolute_robot.urdf")),
           context{ { beliefs, {}, robotik::Seconds(0.01) }, robot.robot() },
           skills(robot.getResources())
     {
@@ -154,7 +153,6 @@ protected:
         }
     }
 
-    compages::world::World world;
     robotik::RobotRuntime robot;
     robotik::Beliefs beliefs;
     robotik::RobotContext context;
@@ -733,7 +731,7 @@ protected:
 
     // -----------------------------------------------------------------------------
     GuardedJoints()
-        : robot(world, repoFile("tests/data/robots/simple_revolute_robot.urdf")),
+        : robot(repoFile("tests/data/robots/simple_revolute_robot.urdf")),
           context{ { beliefs, {}, robotik::Seconds(0.01) }, robot.robot() },
           skills(robot.getResources())
     {
@@ -746,7 +744,6 @@ protected:
         return robot.robot().getResources().require("body");
     }
 
-    compages::world::World world;
     robotik::RobotRuntime robot;
     robotik::Beliefs beliefs;
     robotik::RobotContext context;

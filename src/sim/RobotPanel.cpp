@@ -197,7 +197,7 @@ static void header(App& p_app)
             // The truth, and what the program says it took when it differs.
             std::string const truth =
                 compages::world::Entity(
-                    shownRuntime(p_app).getWorld(),
+                    p_app.simulation->cell().getWorld(),
                     p_app.simulation->cell().held(*gripper))
                     .name();
             std::string const& label = gripper->getLabel();

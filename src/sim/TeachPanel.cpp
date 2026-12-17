@@ -75,7 +75,7 @@ void syncTeachAxes(App& p_app, bool p_visible)
                 p_app.scene->box(NAMES[i],
                                  compages::renderer::color(
                                      COLORS[i][0], COLORS[i][1], COLORS[i][2]));
-            teach.axes[i].parent(shownRuntime(p_app).getRoot());
+            teach.axes[i].parent(shownScene(p_app).getRoot());
             p_app.scene_view->overlay(teach.axes[i]);
         }
         teach.axes_made = true;
@@ -130,8 +130,7 @@ static void syncMarkers(App& p_app)
     std::vector<robotik::CartesianWaypoint> const points =
         poses ? poses.take().waypoints : std::vector<robotik::CartesianWaypoint>{};
     std::vector<compages::world::Entity>& markers = p_app.teach.markers;
-    compages::world::Entity const root =
-        shownRuntime(p_app).getRoot();
+    compages::world::Entity const root = shownScene(p_app).getRoot();
     for (std::size_t i = 0; i < points.size(); ++i)
     {
         if (i == markers.size() || !p_app.world->alive(markers[i].id()))

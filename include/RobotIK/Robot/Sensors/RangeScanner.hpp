@@ -25,7 +25,6 @@
 #include "RobotIK/Robot/Sensors/Noise.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
 
-#include "Compages/World/Entity.hpp"
 
 #include <cstdint>
 #include <numbers>
@@ -141,11 +140,8 @@ private:
     RangeScannerDesc m_config;
     //! Scans waiting for their latency, and the current one.
     LatencyBuffer<RangeScanReading> m_scans;
-    //! Link carrying the sensor, found at the first sample of an episode;
-    //! the delivered reading is attached to its entity.
+    //! Link carrying the sensor, found at the first sample of an episode.
     LinkRef m_link;
-    //! Entity of the link, holding the published reading (empty headless).
-    compages::world::Entity m_holder;
     //! True once @ref m_link is found.
     bool m_resolved = false;
     //! Noise generator.

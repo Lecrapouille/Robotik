@@ -11,6 +11,7 @@
 #include "RobotIK/Robot/Components/Objects.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
+#include "Compages/World/Entity.hpp"
 #include "Compages/World/World.hpp"
 #include "RobotIK/Common/Math.hpp"
 
@@ -167,9 +168,11 @@ void HeldObjects::drop(RobotRuntime& p_robot, VacuumGripper& p_gripper)
 }
 
 // -----------------------------------------------------------------------------
-void AbstractGrasp::update(RobotRuntime& p_robot, HeldObjects& p_held)
+void AbstractGrasp::update(RobotRuntime& p_robot,
+                         compages::world::World& p_world,
+                         HeldObjects& p_held)
 {
-    compages::world::World& world = p_robot.getWorld();
+    compages::world::World& world = p_world;
     ActuatorSet& actuators = p_robot.robot().getActuators();
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {

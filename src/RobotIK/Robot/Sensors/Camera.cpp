@@ -100,19 +100,6 @@ bool Camera::sample(RobotRuntime const& p_robot, Seconds p_now)
 
     frames(m_frame);
 
-    compages::world::Entity holder = m_config.parent.empty()
-                                         ? p_robot.getRoot()
-                                         : p_robot.getLink(m_config.parent);
-    if (holder)
-    {
-        CameraReading reading;
-        static_cast<Measurement&>(reading) =
-            static_cast<Measurement const&>(m_frame);
-        reading.pose = m_frame.pose;
-        reading.width = m_frame.intrinsics.width;
-        reading.height = m_frame.intrinsics.height;
-        holder.set(std::move(reading));
-    }
     return true;
 }
 

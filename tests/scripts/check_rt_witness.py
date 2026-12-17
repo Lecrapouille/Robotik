@@ -64,8 +64,6 @@ WITNESS = r'''
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
 
-#include "Compages/World/World.hpp"
-
 #include <cstdio>
 #include <memory>
 
@@ -94,9 +92,8 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "usage: %s robot.urdf\n", argv[0]);
         return 1;
     }
-    // Today a robot needs an ECS world (coupling of RobotRuntime).
-    compages::world::World world;
-    robotik::RobotRuntime runtime(world, argv[1]);
+    robotik::RobotRuntime runtime(argv[1]); // no world, no scene
+
     runtime.addActuator<robotik::JointGroup>("arm");
     robotik::ImuDesc imu;
     imu.parent = "arm_link";

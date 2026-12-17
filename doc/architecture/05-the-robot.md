@@ -34,19 +34,21 @@ No physical robot has been controlled with RobotIK yet. The design is ready for 
 
 ## 🔧 Build a robot in C++
 
-`RobotRuntime` (`Robot/RobotRuntime.hpp`) joins the three things. It owns the `Robot`, its backend and its objects in the 3D world:
+`RobotRuntime` (`Robot/RobotRuntime.hpp`) joins the three things. It owns the `Robot` and its backend. It draws nothing: in the simulator, a `RobotScene` puts the robot in the 3D world and follows it after each step.
 
 ```cpp
-compages::world::World world;
 robotik::AssetResolver const assets = robotik::AssetResolver::standard();
 std::filesystem::path const urdf = assets.resolveModel("robotik.robots.generic.arm6.robot_6axis");
 
-robotik::RobotRuntime runtime(world, urdf);
+robotik::RobotRuntime runtime(urdf);            // joints, limits, kinematics: no world
 auto physics = std::make_unique<robotik::MujocoBackend>();
 (void)physics->load(urdf);
 runtime.connect(std::move(physics));
 
-runtime.step(Seconds(0.01));   // backend, joint states, kinematics, transforms, sensors
+compages::world::World world;                   // only to draw the robot
+robotik::RobotScene scene(world, runtime);
+
+runtime.step(Seconds(0.01));   // backend, joint states, kinematics, scene, sensors
 ```
 
 In practice you do not write this: `Simulation` builds it from the world file.

@@ -200,6 +200,8 @@ void takeArm(App& p_app);
 //! What runs the robot the panels of one robot show (@c UiState::robot);
 //! a simulation must be loaded (App.cpp).
 robotik::RobotRuntime& shownRuntime(App& p_app);
+//! The entities that draw that robot (root, links).
+robotik::RobotScene& shownScene(App& p_app);
 //! The robot the panels of one robot show, as its skills see it.
 robotik::Robot& shownRobot(App& p_app);
 

@@ -7,12 +7,12 @@
 
 // ****************************************************************************
 //! @file RobotRuntime.hpp
-//! Runs one robot and updates its measurements. It owns the Robot object used
-//! by skills. It also holds the simulated world, motor driver and actual robot
-//! position, which skills cannot access.
+//! Runs one robot and updates its measurements. It owns the
 //! @ref robotik::Robot that the skills get, and it alone holds what a skill
-//! must not touch: the simulated world and its entities, the backend, the
-//! true position of the robot, and the values that only the sensors write.
+//! must not touch: the backend, the true position of the robot, and the
+//! values that only the sensors write. It needs no drawn world: the
+//! simulator hooks one on it (@ref robotik::SceneHooks,
+//! @ref robotik::RobotScene).
 //!
 //! A skill includes @c Robot.hpp and gets a @ref robotik::Robot from
 //! @ref robotik::RobotRuntime::robot: it reads the measures and sends
@@ -33,21 +33,14 @@
 #include "RobotIK/Hal/PhysicsWorld.hpp"
 #include "RobotIK/Hal/RobotBackend.hpp"
 #include "RobotIK/Robot/Motion/MotionMeter.hpp"
+#include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Robot.hpp"
-#include "RobotIK/Robot/SceneView.hpp"
-
-#include "Compages/World/Entity.hpp"
+#include "RobotIK/Robot/SceneHooks.hpp"
 
 #include <filesystem>
 #include <memory>
 #include <optional>
-#include <string_view>
 #include <vector>
-
-namespace compages::world
-{
-class World;
-}
 
 namespace robotik
 {
@@ -70,14 +63,17 @@ namespace robotik
 //! code places them, which is enough for kinematics tests.
 //!
 //! The runtime owns a @ref Robot because it runs a robot rather than being one.
-//! Skills receive only that Robot. They cannot reach the runtime world,
-//! objects, driver or actual base position. @c runtime.robot() makes this
-//! boundary visible at the call site.
+//! Skills receive only that Robot. They cannot reach the runtime driver or
+//! actual base position. @c runtime.robot() makes this boundary visible at
+//! the call site.
+//!
+//! The runtime draws nothing: a @ref RobotScene (simulator) follows it
+//! through @ref setScene. It reads the URDF itself for the joints and
+//! their limits.
 //!
 //! @code
 //! using namespace robotik::literals;
-//! compages::world::World world;
-//! robotik::RobotRuntime runtime(world, "arm.urdf");
+//! robotik::RobotRuntime runtime("arm.urdf");
 //! // An actuator gives the skills a name ("arm") for the joints they move.
 //! runtime.addActuator<robotik::JointGroup>("arm");
 //! // The physics: MuJoCo reads the same URDF.
@@ -96,20 +92,16 @@ class RobotRuntime final
 public:
 
     // -------------------------------------------------------------------------
-    //! Loads the URDF into the world, the kinematics and the joints.
-    //! @param p_world ECS world receiving the entities.
+    //! Loads the URDF into the kinematics and the joints.
     //! @param p_urdf URDF of the robot.
-    //! @param p_view Rendering hooks, or null for a headless robot.
     //! @param p_tool Tool mounted on the robot (URDF, flange and mount
     //!   links), or none.
     //! @param p_resources Shared with the other robots of the world, or null.
     //! @throws std::runtime_error if the URDF or the tool cannot be loaded.
     // -------------------------------------------------------------------------
-    RobotRuntime(compages::world::World& p_world,
-                 std::filesystem::path const& p_urdf,
-                 SceneView* p_view = nullptr,
-                 ToolMount const& p_tool = {},
-                 std::shared_ptr<ResourceManager> p_resources = {});
+    explicit RobotRuntime(std::filesystem::path const& p_urdf,
+                          ToolMount const& p_tool = {},
+                          std::shared_ptr<ResourceManager> p_resources = {});
 
     RobotRuntime(RobotRuntime const&) = delete;
     RobotRuntime& operator=(RobotRuntime const&) = delete;
@@ -174,9 +166,9 @@ public:
     void advance(Seconds p_dt);
 
     // -------------------------------------------------------------------------
-    //! Last part of @ref step: computes where each link is, moves the drawn
-    //! links, then reads the sensors. A sensor whose resource failed gives
-    //! no reading (see @ref prepare).
+    //! Last part of @ref step: computes where each link is, lets the scene
+    //! follow (if one is set), then reads the sensors. A sensor whose
+    //! resource failed gives no reading (see @ref prepare).
     // -------------------------------------------------------------------------
     void sense();
 
@@ -317,20 +309,23 @@ public:
     [[nodiscard]] Pose requireTrueWorldPose(std::string const& p_frame) const;
 
     // -------------------------------------------------------------------------
-    //! @param p_name Link name.
-    //! @return The drawn entity of a link, to hang something on it (a
-    //!   marker, a camera); an empty handle when there is no such link.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] compages::world::Entity
-    getLink(std::string_view p_name) const;
-
-    // -------------------------------------------------------------------------
     //! Chooses where @ref reset puts the base of the robot in the world: a
     //! mobile robot starts there, an arm is bolted there. Default: the
     //! world origin.
     //! @param p_pose Base pose in the world.
     // -------------------------------------------------------------------------
     void setStartPose(Pose const& p_pose);
+
+    // -------------------------------------------------------------------------
+    //! Hooks a drawn scene on the robot: it follows each move and shows the
+    //! sensor readings (see @ref SceneHooks). The scene must live shorter
+    //! than the runtime; @ref RobotScene sets and removes itself.
+    //! @param p_scene The scene, or null to remove it.
+    // -------------------------------------------------------------------------
+    void setScene(SceneHooks* p_scene)
+    {
+        m_scene = p_scene;
+    }
 
     // -------------------------------------------------------------------------
     //! Set the robot world name, such as left_arm. This distinguishes robots
@@ -471,53 +466,28 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return The world of entities that draws the robot and its objects.
+    //! @return The scene that follows the robot, or null (see @ref setScene).
     // -------------------------------------------------------------------------
-    [[nodiscard]] compages::world::World& getWorld() const
+    [[nodiscard]] SceneHooks const* getScene() const
     {
-        return m_world;
+        return m_scene;
     }
 
     // -------------------------------------------------------------------------
-    //! @return The entity of the robot base: the links hang under it, and
-    //!   it follows the true base.
+    //! @return The tool mounted on the robot, as given to the constructor
+    //!   (no URDF when there is none).
     // -------------------------------------------------------------------------
-    [[nodiscard]] compages::world::Entity getRoot() const
+    [[nodiscard]] ToolMount const& getToolMount() const
     {
-        return m_root;
-    }
-
-    // -------------------------------------------------------------------------
-    //! @return The drawn link entity that carries joint @p_joint (empty
-    //!   when it has none).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] compages::world::Entity getJointLink(JointId p_joint) const
-    {
-        return m_links[p_joint];
-    }
-
-    // -------------------------------------------------------------------------
-    //! @return Rotation from the URDF frame (Z-up, the world frame of
-    //!   RobotIK) to the Compages frame (Y-up) the entities are drawn in.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] compages::Quatf const& getUrdfFrame() const
-    {
-        return m_world_from_urdf;
+        return m_tool;
     }
 
 private:
 
     // -------------------------------------------------------------------------
-    //! Updates the kinematics, then the drawn entities (joints and base, at
-    //! the true base).
+    //! Updates the kinematics, then lets the scene follow (if one is set).
     // -------------------------------------------------------------------------
     void propagate();
-
-    // -------------------------------------------------------------------------
-    //! Writes the measured joints to the joint components of the links
-    //! (rendering and inspection).
-    // -------------------------------------------------------------------------
-    void publishJoints() const;
 
     // -------------------------------------------------------------------------
     //! Reads the health of the backend: fails the actuator resources when
@@ -533,18 +503,12 @@ private:
 
 private:
 
-    //! ECS world holding the entities.
-    compages::world::World& m_world;
-    //! Root entity (the links hang under it).
-    compages::world::Entity m_root;
-    //! Compages draws with Y pointing up. Robot models, Pinocchio and MuJoCo
-    //! use Z pointing up. Place the robot under this rotation. @ref propagate
-    //! combines it with the actual base position rather than replacing it.
-    compages::Quatf m_world_from_urdf{};
     //! The robot that the skills get.
     Robot m_robot;
-    //! Link entity of each joint, indexed by @ref JointId.
-    std::vector<compages::world::Entity> m_links;
+    //! Tool mounted on the robot (no URDF when none).
+    ToolMount m_tool;
+    //! Scene that follows the robot, or null (not owned).
+    SceneHooks* m_scene = nullptr;
     //! Backend moving the robot, or null.
     std::unique_ptr<RobotBackend> m_backend;
     //! The same backend seen as a simulated world, or null (hardware).
