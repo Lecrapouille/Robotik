@@ -1,0 +1,30 @@
+# Tutorial package: a real USB camera. doc/tutorials/12-a-real-camera.md
+plugin:
+  id: robotik.webcam
+  name: Webcam
+  version: 1.0.0
+  api_version: 1
+  category: Tutorial
+  description: Tutorial. A real USB camera gives the images; the simulated arm turns to look at your face.
+
+library:
+  entrypoint: librobotik_webcam.so
+
+resources:
+  directory: data
+  packs:
+    - { id: robotik.robots.generic.arm6, version: "1.0" }
+
+# OpenCV reads the camera (videoio) and runs YuNet (dnn, objdetect). The
+# network is downloaded by Webcam.mk.
+dependencies:
+  system:
+    - { name: opencv4, license: Apache-2.0 }
+  thirdparties:
+    - { name: YuNet, url: "https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet", license: MIT, description: "Finds the faces in the images of the camera" }
+
+scenarios:
+  directory: scenarios
+  entries:
+    - { id: watch, name: The webcam alone, file: watch.scenario.yaml }
+    - { id: look, name: Look at me, file: look.scenario.yaml }

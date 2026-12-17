@@ -1,0 +1,28 @@
+# The webcam alone, without robot: see its images and the face it finds.
+#
+# The first step of the tutorial (doc/tutorials/12-a-real-camera.md): the
+# images come from a real camera (src/UsbCamera.cpp), YuNet finds the face
+# (src/FaceDetector.cpp), the belief "face" follows it. Nothing moves. The
+# scenario look adds the arm that looks at you.
+#
+# Run it in real time: robotik-sim does once you press Play; robotik-run
+# needs --real-time.
+scenario:
+  id: watch
+  description: A real USB camera alone, no robot; it finds your face.
+  world: worlds/watch.world.yaml
+  seed: 1
+
+  parameters:
+    device: /dev/video0     # a V4L2 device, a camera number (0), or a video file
+    duration: 60.0          # s, then the run ends
+    face_gate: 3.0          # m, largest move of the face between two images
+
+  # The camera is real: the beliefs come from its images only.
+  perception: { blind: sensed }
+
+  # These lines always pass: they print the images received and the faces
+  # seen at the end of the run (a machine without a camera passes too).
+  assertions:
+    - (>= webcam.frames 0)
+    - (>= webcam.faces 0)

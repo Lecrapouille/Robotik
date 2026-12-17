@@ -23,9 +23,16 @@ std::vector<robotik::Camera*> robotCameras(App& p_app)
     {
         return cameras;
     }
-    // The cameras of the robot shown, then those fixed to the cell.
-    for (robotik::RobotRuntime* carrier :
-         { &shownRuntime(p_app), &p_app.simulation->cell().getDevices() })
+    // The cameras of the robot shown, then those fixed to the cell (once:
+    // without robot, the robot shown is the devices of the cell).
+    std::vector<robotik::RobotRuntime*> carriers{ &shownRuntime(p_app) };
+    if (robotik::RobotRuntime* const devices =
+            &p_app.simulation->cell().getDevices();
+        devices != carriers.front())
+    {
+        carriers.push_back(devices);
+    }
+    for (robotik::RobotRuntime* carrier : carriers)
     {
         robotik::SensorSet& sensors = carrier->getSensors();
         for (std::size_t i = 0; i < sensors.countDevices(); ++i)
@@ -155,7 +162,8 @@ overlay(App& p_app, robotik::Camera const& p_camera, ImVec2 p_at, ImVec2 p_size)
         draw->AddRect(top, end, IM_COL32(80, 255, 120, 255), 0.0F, 0, 2.0F);
         // A tracked person shows its belief name (person_3).
         std::string const name =
-            item.id >= 0 ? item.label + "_" + std::to_string(item.id) : item.label;
+            item.id >= 0 ? item.label + "_" + std::to_string(item.id)
+                         : item.label;
         draw->AddText(ImVec2(top.x, std::max(p_at.y, top.y - 16.0F)),
                       IM_COL32(80, 255, 120, 255),
                       name.c_str());
@@ -198,8 +206,9 @@ static void cameraCell(App& p_app,
         ImGui::SameLine();
         ImGui::PushID(static_cast<int>(p_index));
         ImGui::Checkbox("Depth", &p_app.ui.camera_depth);
-        ImGui::SetItemTooltip("Show what the camera measures of the distance: "
-                              "near is white, far is dark, no measure is black.");
+        ImGui::SetItemTooltip(
+            "Show what the camera measures of the distance: "
+            "near is white, far is dark, no measure is black.");
         ImGui::PopID();
     }
 
@@ -373,7 +382,7 @@ void cameraInset(App& p_app, ImVec2 p_view_at, ImVec2 p_view_size)
     }
     if (picture.texture == nullptr || picture.width == 0U)
     {
-        char const* text = "No frame yet";
+        char const* text = "No frame yet: press Play or Step.";
         ImVec2 const size = ImGui::CalcTextSize(text);
         draw->AddText(ImVec2(at.x + (image.x - size.x) * 0.5F,
                              at.y + (image.y - size.y) * 0.5F),

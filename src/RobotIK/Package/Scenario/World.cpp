@@ -914,11 +914,13 @@ Result<CellDesc> readWorld(ConfigNode const& p_world,
             world.actuators.push_back(std::move(spec));
         }
     }
-    if (!p_world.at("entities").isSequence())
+    // No entities: a cell of devices only (validate asks for one of them).
+    ConfigNode const& entities = p_world.at("entities");
+    if (!entities.isNull() && !entities.isSequence())
     {
         return fail(where, "entities must be a list");
     }
-    for (ConfigNode const& node : p_world.at("entities").items())
+    for (ConfigNode const& node : entities.items())
     {
         EntityDesc spec;
         ROBOTIK_TRY_ASSIGN(spec, entity(where, node, p_directory, p_assets));

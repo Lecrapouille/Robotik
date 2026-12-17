@@ -1,0 +1,9 @@
+id: robotik.webcam
+version: 1.0.0
+license: MIT
+source: https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
+description: >
+  The face detector of the Webcam tutorial: YuNet (MIT, OpenCV Zoo),
+  downloaded by Webcam.mk and checked by its SHA256.
+models:
+  face_detector: models/face_detection_yunet_2023mar.onnx

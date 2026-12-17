@@ -237,8 +237,8 @@ static std::filesystem::path const& cellModel()
         {
             // Another process may write it too: same text, atomic rename.
             std::filesystem::path const draft =
-                folder / ("robotik-cell-1." + std::to_string(::getpid()) +
-                          ".urdf");
+                folder /
+                ("robotik-cell-1." + std::to_string(::getpid()) + ".urdf");
             {
                 std::ofstream out(draft);
                 out << "<?xml version=\"1.0\"?>\n"
@@ -279,7 +279,6 @@ RoboticCell::RoboticCell(compages::world::World& p_world,
               }
               return robots;
           }()),
-      m_robot(m_robots.front().get()),
       m_held(std::make_unique<HeldObjects>())
 {
     m_queries = builtinQueries();
@@ -292,6 +291,9 @@ RoboticCell::RoboticCell(compages::world::World& p_world,
     m_devices = std::make_unique<RobotRuntime>(
         p_world, cellModel(), p_view, ToolMount{}, m_resources);
     m_devices->setId(std::string(CELL_DEVICES));
+    // The host of the physics and of the clock: the first robot, or the
+    // devices of a cell without robot (a station of sensors).
+    m_robot = m_robots.empty() ? m_devices.get() : m_robots.front().get();
     // Robot devices, props and bodies of the world file.
     build(p_view);
 }
@@ -302,10 +304,10 @@ RoboticCell::~RoboticCell() = default;
 void RoboticCell::connect()
 {
     // A scenario logic may have plugged its own backend in its setup.
-    bool const plugged =
-        std::ranges::any_of(m_robots,
-                            [](std::unique_ptr<RobotRuntime> const& p_robot) noexcept
-                            { return p_robot->getBackend() != nullptr; });
+    bool const plugged = std::ranges::any_of(
+        m_robots,
+        [](std::unique_ptr<RobotRuntime> const& p_robot) noexcept
+        { return p_robot->getBackend() != nullptr; });
     if (!plugged)
     {
         connectBackend();
@@ -637,6 +639,11 @@ void RoboticCell::connectBackend()
     auto physics = std::make_shared<MujocoBackend>(options);
     // The first robot is the host chain; the others stand in the world with
     // a prefix of their own, their tool with the same prefix.
+    if (m_robots.empty())
+    {
+        // No robot: the devices of the cell host the physics and the clock.
+        (void)physics->loadRobot(cellModel(), ToolMount{}, ChainOptions{});
+    }
     for (EntityDesc const* robot_spec : robotsOf(world))
     {
         std::string const prefix = prefixOf(robot_spec->id);
@@ -680,6 +687,10 @@ void RoboticCell::connectBackend()
         robot->connect(
             MujocoBackend::member(physics, prefixOf(robot->robot().getId())));
     }
+    if (m_robots.empty())
+    {
+        m_devices->connect(MujocoBackend::member(physics, std::string()));
+    }
 }
 // -----------------------------------------------------------------------------
 void RoboticCell::addRigidProps(MujocoBackend& p_physics)
@@ -696,13 +707,13 @@ void RoboticCell::addRigidProps(MujocoBackend& p_physics)
         Vector3 const size = spec.shape->size;
         if (spec.shape->type == ShapeDesc::Type::Box)
         {
-            p_physics.addBox(FreeBox{ spec.id,
-                                      size,
-                                      spec.mass.value(),
-                                      withUnit<MomentOfInertia>(
-                                          boxInertia(spec.mass, size)),
-                                      record.nominal,
-                                      friction });
+            p_physics.addBox(
+                FreeBox{ spec.id,
+                         size,
+                         spec.mass.value(),
+                         withUnit<MomentOfInertia>(boxInertia(spec.mass, size)),
+                         record.nominal,
+                         friction });
             graspable.push_back({ spec.id, 0.5 * size.z });
             continue;
         }
@@ -841,9 +852,8 @@ RobotRuntime const& RoboticCell::onlyRuntime() const
             ids += (ids.empty() ? "" : ", ") + runtime->robot().getId();
         }
         throw std::logic_error("The cell has " +
-                               std::to_string(m_robots.size()) +
-                               " robots (" + ids +
-                               "): name one with requireRobot(id)");
+                               std::to_string(m_robots.size()) + " robots (" +
+                               ids + "): name one with requireRobot(id)");
     }
     return *m_robot;
 }

@@ -7,12 +7,12 @@
 
 // ****************************************************************************
 //! @file ScenarioLogic.hpp
-//! Adds the C++ behavior of a project to a Mission: its skills, image readers,
-//! measurements and actions at each update.
+//! Adds the C++ behavior of a project to a Mission: its skills, image
+//! readers, measurements and actions at each update.
 //!
-//! A scenario logic does not judge the run: it publishes numbers, and the assertions
-//! of the scenario decide (see doc/reference/glossary.md: "Metric",
-//! "Assertion").
+//! A scenario logic does not judge the run: it publishes numbers, and the
+//! assertions of the scenario decide (see doc/reference/glossary.md:
+//! "Metric", "Assertion").
 //!
 //! @par Contract
 //! - Promises: @c setup once, @c reset at each episode; after each physics
@@ -27,9 +27,9 @@
 
 #pragma once
 
-#include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Common/Metrics.hpp"
+#include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Common/Status.hpp"
 
 #include "RobotIK/Common/Math.hpp"
@@ -42,15 +42,16 @@ class RoboticCell;
 class Mission;
 
 // ****************************************************************************
-//! The part of a demo that only C++ can say: its skills, its detectors and
-//! the numbers that measure it.
+//! The C++ code of one scenario: what a YAML file cannot describe (its
+//! skills, its detectors, the metrics it publishes).
 //!
 //! A scenario file describes the world, the controller and the verdict, but
-//! it cannot say how a robot paints a stroke or what "a lap" is. The scenario logic
-//! brings this code to a generic @ref Mission, so that the core keeps no demo
-//! object. Write one per scenario of a plugin (the table of
-//! @c ScenarioPlugin), or give one to @ref robotik::StandaloneMission::open from a C++ program. A
-//! program that runs only the built-in skills needs no scenario logic.
+//! it cannot say how a robot paints a stroke or what "a lap" is. The
+//! scenario logic brings this code to a generic @ref Mission, so that the
+//! core keeps no demo object. Write one per scenario of a plugin (the table
+//! of @c ScenarioPlugin), or give one to
+//! @ref robotik::StandaloneMission::open from a C++ program. A program that
+//! runs only the built-in skills needs no scenario logic.
 //!
 //! The mission calls @ref setup once, then for each episode @ref reset, and
 //! after each physics step @ref act, @ref simulate and @ref observe. The run
@@ -59,13 +60,14 @@ class Mission;
 //!
 //! The types keep the three update methods separate:
 //! - @ref act commands the robot through @ref RobotContext, with the same
-//! measurements and estimates as a skill. It cannot read actual simulated
-//! object positions.
-//! - @ref observe receives a const @ref Mission. It reads actual positions and
-//! skill states for measurements, but cannot send commands.
-//! - @ref simulate changes the surrounding world, such as a conveyor or paint.
-//! It receives only @ref RoboticCell, without skills or estimates. It runs only
-//! in simulation.
+//!   measurements and estimates as a skill. It cannot read actual simulated
+//!   object positions.
+//! - @ref observe receives a const @ref Mission. It reads actual positions
+//!   and skill states for measurements, but cannot send commands.
+//! - @ref simulate changes the surrounding world, such as a conveyor or
+//!   paint. It receives only @ref RoboticCell, without skills or estimates.
+//!   It runs only in simulation.
+//!
 //! Unused methods do nothing by default. The mission owns the world and robots.
 //! The scenario logic owns its counters and must remain alive while the mission
 //! refers to it.
@@ -186,8 +188,7 @@ public:
     //! @return @ref Status::SUCCESS, @ref Status::FAILURE, or any other value
     //!   to go on.
     // -------------------------------------------------------------------------
-    [[nodiscard]] virtual Status
-    status(RobotContext const& /*p_context*/) const
+    [[nodiscard]] virtual Status status(RobotContext const& /*p_context*/) const
     {
         return Status::IDLE;
     }

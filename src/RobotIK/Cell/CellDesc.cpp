@@ -18,9 +18,10 @@ namespace robotik
 // ----------------------------------------------------------------------------
 EntityDesc const* findEntity(CellDesc const& p_world, std::string_view p_id)
 {
-    auto const found = std::ranges::find_if(p_world.entities,
-                                            [p_id](EntityDesc const& p_entity) noexcept
-                                            { return p_entity.id == p_id; });
+    auto const found =
+        std::ranges::find_if(p_world.entities,
+                             [p_id](EntityDesc const& p_entity) noexcept
+                             { return p_entity.id == p_id; });
     return found == p_world.entities.end() ? nullptr : &*found;
 }
 
@@ -307,11 +308,10 @@ validateCellDevices(CellDesc const& p_world,
     for (SensorDesc const& sensor : p_world.sensors)
     {
         std::string const device = where + ", sensor '" + sensor.name + "'";
-        bool const parented =
-            (sensor.type == SensorDesc::Type::Camera &&
-             !sensor.camera.parent.empty()) ||
-            (sensor.type == SensorDesc::Type::Range &&
-             !sensor.range.parent.empty());
+        bool const parented = (sensor.type == SensorDesc::Type::Camera &&
+                               !sensor.camera.parent.empty()) ||
+                              (sensor.type == SensorDesc::Type::Range &&
+                               !sensor.range.parent.empty());
         if (sensor.type == SensorDesc::Type::Imu ||
             sensor.type == SensorDesc::Type::ForceTorque)
         {
@@ -380,9 +380,13 @@ Result<void> validate(CellDesc const& p_world)
         }
         ROBOTIK_TRY(validateEntity(spec, where + ", entity '" + spec.id + "'"));
     }
-    if (robotsOf(p_world).empty())
+    // A cell without robot is a station of sensors (a camera that checks
+    // parts, a test bench): it needs at least one device.
+    if (robotsOf(p_world).empty() && p_world.sensors.empty() &&
+        p_world.actuators.empty())
     {
-        return fail(where, "an entity of type robot is required");
+        return fail(where,
+                    "a robot, or a device of the cell (cell:), is required");
     }
 
     std::map<std::string, int, std::less<>> mounted;

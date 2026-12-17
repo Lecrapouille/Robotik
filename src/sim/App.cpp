@@ -9,13 +9,13 @@
 
 #include "SimulatorDisplay.hpp"
 
-#include "RobotIK/Package/Scenario/Scenario.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
+#include "RobotIK/Package/Scenario/Scenario.hpp"
 
 #include "Compages/World/Components/Camera.hpp"
 #include "Compages/World/Controllers/Controls.hpp"
-#include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Common/Math.hpp"
 
 // -----------------------------------------------------------------------------
 //! Limits of the camera rig: from a few centimetres to a few metres for a
@@ -81,7 +81,14 @@ std::size_t JointHistory::latest() const
 // -----------------------------------------------------------------------------
 robotik::RobotRuntime& shownRuntime(App& p_app)
 {
-    return p_app.simulation->cell().requireRuntime(p_app.ui.robot);
+    robotik::RoboticCell& cell = p_app.simulation->cell();
+    // A cell without robot (a station of sensors): its devices, a robot
+    // without joints, are what the robot panels show.
+    if (cell.runtimes().empty())
+    {
+        return cell.getDevices();
+    }
+    return cell.requireRuntime(p_app.ui.robot);
 }
 
 // -----------------------------------------------------------------------------
@@ -107,8 +114,7 @@ void JointHistory::record(robotik::Robot const& p_robot,
         jerk.assign(size, std::vector<float>(CAPACITY, 0.0F));
         reference_position.assign(size, std::vector<float>(CAPACITY, 0.0F));
         reference_velocity.assign(size, std::vector<float>(CAPACITY, 0.0F));
-        reference_acceleration.assign(size,
-                                      std::vector<float>(CAPACITY, 0.0F));
+        reference_acceleration.assign(size, std::vector<float>(CAPACITY, 0.0F));
     }
     std::size_t const previous = latest();
     float const now = static_cast<float>(p_time.value());
@@ -143,8 +149,8 @@ void JointHistory::record(robotik::Robot const& p_robot,
         float change = 0.0F;
         if (previous != CAPACITY && now > time[previous])
         {
-            change = (accel - acceleration[id][previous]) /
-                     (now - time[previous]);
+            change =
+                (accel - acceleration[id][previous]) / (now - time[previous]);
         }
         jerk[id][slot] = change;
         // The reference of the loop, or the measure when the mode has none.
@@ -174,15 +180,23 @@ std::string JointHistory::saveCsv(robotik::JointSet const& p_joints,
     {
         return "cannot write " + p_path.string();
     }
-    static constexpr char const* COLUMNS[] = {
-        "position",           "velocity",           "acceleration",
-        "jerk",               "effort",             "reference_position",
-        "reference_velocity", "reference_acceleration"
-    };
+    static constexpr char const* COLUMNS[] = { "position",
+                                               "velocity",
+                                               "acceleration",
+                                               "jerk",
+                                               "effort",
+                                               "reference_position",
+                                               "reference_velocity",
+                                               "reference_acceleration" };
     std::vector<std::vector<float>> const* const SERIES[] = {
-        &position,           &velocity,           &acceleration,
-        &jerk,               &effort,             &reference_position,
-        &reference_velocity, &reference_acceleration
+        &position,
+        &velocity,
+        &acceleration,
+        &jerk,
+        &effort,
+        &reference_position,
+        &reference_velocity,
+        &reference_acceleration
     };
     std::size_t const size = std::min(p_joints.countJoints(), position.size());
     file << "time";
@@ -378,10 +392,8 @@ void App::load(bool p_keep_tool)
         }
         if (tool_override)
         {
-            if (robotik::Result<void> mounted =
-                    robotik::mountTool(scenario.cell,
-                                       tool_override_name,
-                                       tool_override_robot);
+            if (robotik::Result<void> mounted = robotik::mountTool(
+                    scenario.cell, tool_override_name, tool_override_robot);
                 !mounted)
             {
                 error = mounted.error();
@@ -428,8 +440,7 @@ void App::load(bool p_keep_tool)
     if (ui.workspace == Workspace::Robot && !ui.robot.empty())
         ui.selection = { SelectionKind::Robot, ui.robot };
     seed = simulation->seed().value;
-    ui.plotted.assign(shownRobot(*this).getJoints().countJoints(),
-                      false);
+    ui.plotted.assign(shownRobot(*this).getJoints().countJoints(), false);
     if (!ui.plotted.empty())
         ui.plotted.front() = true;
     ui.place_plugin_panels = true;
@@ -598,15 +609,17 @@ void App::stepExternal()
                     params.count("index", 0U);
                 if (index && index.value() == 0U)
                 {
-                    result = robotik::announceRun(*simulation, "default", 0U, 1U);
+                    result =
+                        robotik::announceRun(*simulation, "default", 0U, 1U);
                 }
                 run_announced = true;
             }
             else
             {
-                result = run_announced
-                             ? std::string("{\"run\": null}")
-                             : robotik::announceRun(*simulation, "default", 0U, 1U);
+                result =
+                    run_announced
+                        ? std::string("{\"run\": null}")
+                        : robotik::announceRun(*simulation, "default", 0U, 1U);
                 run_announced = true;
             }
             // A request without id is a notification: no answer.

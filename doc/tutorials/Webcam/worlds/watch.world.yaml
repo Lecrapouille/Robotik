@@ -1,0 +1,15 @@
+# The webcam alone: no robot. The camera is fixed to the cell (cell:), its
+# pose is in the world frame. The world needs no entities: the camera is all.
+world:
+  id: watch
+  cell:
+    sensors:
+      # 50 cm high, looking along +x. The rpy rotation turns the world axes
+      # (x forward, z up) into the camera axes (z forward, x right, y down).
+      webcam:
+        type: camera
+        position: [0.0, 0.0, 0.5]
+        rpy: [-1.5708, 0.0, -1.5708]
+        fov: 45
+        resolution: [640, 480]
+        frequency: 15

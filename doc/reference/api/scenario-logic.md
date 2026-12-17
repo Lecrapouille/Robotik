@@ -4,6 +4,8 @@
 
 Header: `RobotIK/Mission/ScenarioLogic.hpp`. What your plugin adds to a generic simulation. All methods are optional.
 
+`ScenarioLogic` is a base class: derive your class from it and override only the methods you need. The order is in `Mission::step` (`src/RobotIK/Mission/Mission.cpp`) and `Simulation::step` (`src/RobotIK/Package/Simulation.cpp`). [The order inside one step](../../architecture/03-one-step.md#-the-order-inside-one-step) shows the rest of the step.
+
 | Method | Called | Typical use |
 |--------|--------|-------------|
 | `setup(Mission&, SceneView* view)` | Once, after the world is built and before its physics, before the first reset. `view` is null in headless | Add skills, detectors, decorations, story keywords (`addStoryAction`, [story file](../story-file.md#-actions-of-a-plugin)); tune `cell().physicsOptions()`; maybe your own backend |
@@ -13,3 +15,91 @@ Header: `RobotIK/Mission/ScenarioLogic.hpp`. What your plugin adds to a generic 
 | `observe(Mission const&, Seconds dt)` | After `simulate` | Read the truth on `cell()` and count for the metrics; a const mission commands nothing |
 | `measure(Mission const&, Metrics&) const` | When assertions or reports need values | `metrics.set("name", value)` |
 | `Status status(RobotContext const&) const` | After each step, **only without behavior tree** | `SUCCESS` / `FAILURE` end the run; `RUNNING` / `IDLE` continue |
+
+## 🔁 The loop of one run
+
+The mission calls `setup` once, then `reset` at each episode, then the step methods until the run ends:
+
+```mermaid
+flowchart TD
+    setup["setup(Mission&, view)<br/>once, in the Mission constructor"] --> reset["reset(Mission&, seed)<br/>each episode"]
+    reset --> physics["Mission::step: controller tick,<br/>RoboticCell::step (physics), story, dialog"]
+    physics --> act["act(RobotContext&, dt)<br/>once per robot"]
+    act --> simulate["simulate(RoboticCell&, dt)"]
+    simulate --> observe["observe(Mission const&, dt)"]
+    observe --> status{"status(RobotContext const&)<br/>only without tree, planner,<br/>GRAFCET nor dialog"}
+    status --> measure["measure(Mission const&, Metrics&)<br/>assertions read the metrics"]
+    measure --> ended{"run ended?"}
+    ended -- no --> physics
+    ended -- "yes, next episode" --> reset
+```
+
+## 📞 Who calls it
+
+The host (`robotik-run`, `robotik-sim`) steps the `Simulation`. The `Simulation` steps its `Mission`, and the `Mission` calls the scenario logic:
+
+```mermaid
+sequenceDiagram
+    participant Host as Host (robotik-run / robotik-sim)
+    participant Sim as Simulation
+    participant Mission
+    participant Cell as RoboticCell
+    participant Logic as ScenarioLogic
+
+    Note over Mission,Logic: Mission constructor
+    Mission->>Logic: setup(mission, view)
+    Host->>Sim: reset(seed)
+    Sim->>Mission: reset(seed)
+    Mission->>Logic: reset(mission, seed)
+    loop each step, until the run ends
+        Host->>Sim: step(dt)
+        Sim->>Mission: step(dt)
+        Mission->>Cell: step(dt)
+        loop each robot
+            Mission->>Logic: act(context, dt)
+        end
+        Mission->>Logic: simulate(cell, dt)
+        Mission->>Logic: observe(mission, dt)
+        opt no tree, planner, GRAFCET nor dialog
+            loop each robot
+                Mission->>Logic: status(context)
+            end
+        end
+        Sim->>Mission: metrics()
+        Mission->>Logic: measure(mission, metrics)
+        Sim->>Sim: assertions, outcome
+    end
+```
+
+### 🎯 Example
+
+A logic that counts the steps and publishes the count:
+
+```cpp
+class CountSteps final: public robotik::ScenarioLogic
+{
+public:
+
+    void reset(robotik::Mission&, robotik::Seed) override
+    {
+        m_steps = 0;
+    }
+
+    void observe(robotik::Mission const&, robotik::Seconds) override
+    {
+        ++m_steps;
+    }
+
+    void measure(robotik::Mission const&,
+                 robotik::Metrics& p_metrics) const override
+    {
+        p_metrics.set("steps", double(m_steps));
+    }
+
+private:
+
+    int m_steps = 0;
+};
+```
+
+The plugin gives it to a scenario in its table (`{ "count", robotik::logic<CountSteps>() }`), and an assertion of the scenario reads the metric: `(> steps 100)`.

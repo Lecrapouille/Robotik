@@ -291,7 +291,7 @@ struct MissionSpec
 //! @code
 //! robotik::CellDesc world;   // no entity
 //! robotik::Result<void> const checked = robotik::validate(world);
-//! // checked.error() == "world: an entity of type robot is required"
+//! // checked.error() == "world: a robot, or a device of the cell (cell:), is required"
 //! @endcode
 //!
 //! This check does not open robot model files. A missing file is reported when

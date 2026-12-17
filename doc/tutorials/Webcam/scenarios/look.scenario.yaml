@@ -1,0 +1,33 @@
+# Sit in front of your webcam: the arm turns to look at your face.
+#
+# The images come from a real camera (src/UsbCamera.cpp), not from the
+# renderer. The scenario logic (src/LookLogic.cpp, src/WatchLogic.cpp) finds the camera device
+# in the parameters below. Without a camera the run goes on, blind: the
+# arm stays at home.
+#
+# Run it in real time: robotik-sim does by default; robotik-run needs
+# --real-time, else the simulated clock runs faster than the camera.
+scenario:
+  id: look
+  description: A real USB camera; the simulated arm looks at your face.
+  world: worlds/look.world.yaml
+  seed: 1
+
+  parameters:
+    device: /dev/video0     # a V4L2 device, a camera number (0), or a video file
+    duration: 120.0         # s, then the run ends
+    face_gate: 3.0          # m, largest move of the face between two images
+    lost_after: 1.0         # s, a face not seen for this long is lost
+    smoothing: 0.3          # s, time constant of the smoothing of the arm
+
+  # The camera is real: the beliefs come from its images only.
+  perception: { blind: sensed }
+
+  # No face is required: a machine without a camera (CI) must pass too.
+  # The two last lines always pass; they print the images received and the
+  # faces seen at the end of the run.
+  assertions:
+    - (joint_limits_respected robot)
+    - (>= webcam.frames 0)
+    - (>= webcam.faces 0)
+    - (>= webcam.yaw -4)            # where the arm looks at the end (rad)

@@ -260,6 +260,22 @@ Rules:
 
 Why the cell has devices: [Cells and factories](../concepts/10-cells-and-factories.md#-devices-of-the-cell).
 
+### A cell without robot
+
+A world may have no robot when its `cell:` has at least one device: a camera that checks parts, a test bench for a detector. `entities:` may then be left out. From `doc/tutorials/Webcam/worlds/watch.world.yaml`:
+
+```yaml
+world:
+  id: watch
+  cell:
+    sensors:
+      webcam: { type: camera, position: [0.0, 0.0, 0.5], rpy: [-1.5708, 0.0, -1.5708], fov: 45 }
+```
+
+- The devices of the cell keep the clock and the physics. The beliefs are in the world frame.
+- The scenario logic acts once a step: `act` and `status` get the devices of the cell as the robot of their context (id `cell`, no joints). The team (`CellContext::team`) is empty, and no skill drives a robot.
+- `RoboticCell::robot()` throws: there is no robot. A world with neither a robot nor a device of the cell is a load error.
+
 ## 📡 Sensors and actuators
 
 Each sensor and each actuator is also a **resource** with the same name: skills reserve it, faults make it unavailable.

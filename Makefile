@@ -29,7 +29,7 @@ CXX_STANDARD := c++20
 
 #? The plugins to build: PLUGINS="A B" builds only A and B.
 PLUGINS ?= HelloWorld Chatbot Painter PickAndPlace DualArm LineFollower FlyBrain FactoryLine \
-    MicroDuck HumanoidWalk Reception MachineTending
+    MicroDuck HumanoidWalk Reception MachineTending Webcam
 override PLUGINS := $(sort $(PLUGINS))
 
 #? The folders of the sources of the plugins: PLUGIN_DIRS="demos ~/my_plugins".
@@ -67,6 +67,9 @@ endif
 # MyMakefile reads SUBMAKEFILES and makes the rules of every target.
 M ?= .makefile
 include $(M)/MyMakefile.mk
+
+# make also writes compile_commands.json for clangd and the IDEs.
+all: compile-commands
 
 ###############################################################################
 # Third parties from conda-forge.

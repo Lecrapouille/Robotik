@@ -229,4 +229,4 @@ Every dialog tool that the C++ binds is offered to the model: the scenario has n
 
 ## 🔗 Next
 
-The tutorials end here. The [Talking to the robot](../concepts/11-talking-to-the-robot.md) concept explains how the robot fills a form from what a person says, and how the planner takes a goal from a sentence. The `pick_and_place_chat` scenario of PickAndPlace asks for a goal in French, and `check_in_llm` of Reception registers a visitor who does not know the time of the meeting.
+The next tutorial, [A real camera](12-a-real-camera.md), gives the robot real eyes. The [Talking to the robot](../concepts/11-talking-to-the-robot.md) concept explains how the robot fills a form from what a person says, and how the planner takes a goal from a sentence. The `pick_and_place_chat` scenario of PickAndPlace asks for a goal in French, and `check_in_llm` of Reception registers a visitor who does not know the time of the meeting.

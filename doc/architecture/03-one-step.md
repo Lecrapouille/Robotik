@@ -32,6 +32,8 @@ Each box has its own page: the scheduler in [Resources](08-resources.md), the ro
 
 The plugin is called after the step, with `Plugin::update(dt)`, by the host.
 
+The calls to the scenario logic (`setup`, `reset`, `act`, `simulate`, `observe`, `status`, `measure`) are drawn in [ScenarioLogic](../reference/api/scenario-logic.md#-the-loop-of-one-run).
+
 ## 🔗 Next
 
 [Time](04-time.md): what `dt` means, and where the clock comes from.

@@ -568,9 +568,11 @@ private:
     //! The robots as the skills see them, read only, for @ref robots().
     std::vector<Robot const*> m_robot_views;
     //! The host robot: its backend steps the physics that every robot
-    //! shares (internal; the API has no implicit robot).
+    //! shares (internal; the API has no implicit robot). Without robot, the
+    //! devices of the cell.
     RobotRuntime* m_robot = nullptr;
-    //! The devices fixed to the cell: a robot without joints nor backend.
+    //! The devices fixed to the cell: a robot without joints, and without
+    //! backend unless the cell has no robot.
     std::unique_ptr<RobotRuntime> m_devices;
     //! Z-up frame of the world entities (Compages is Y-up).
     compages::world::Entity m_frame;

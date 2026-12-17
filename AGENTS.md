@@ -105,7 +105,10 @@ walking robot pushing a box in a room, ONNX policy), Reception (people
 played by a story in the hall of a reception robot; the robot looks at,
 greets and answers them: reactive tree, people tracker, YOLOX/YuNet/SFace
 on ONNX, speaker and microphone; see ROADMAP-HRI.md), FactoryLine (two
-stations joined by a belt: a factory file, doc/concepts/10-cells-and-factories.md).
+stations joined by a belt: a factory file, doc/concepts/10-cells-and-factories.md),
+Webcam (tutorial: a real USB camera, `UsbCamera` frame source on OpenCV, YuNet
+finds a face; `watch`: a world without robot, the camera in `cell:`; `look`: the
+simulated arm looks at the face).
 
 ## Commands
 
@@ -213,7 +216,9 @@ sources. At run time the hosts find the built packages with
   `CellSkill` (empty `robot`, no precondition). A device fixed to the cell
   (world `cell:` section: cameras, range, microphones, speakers) is
   `cell.<device>`, held by a joint-less robot `RoboticCell::getDevices()`
-  that is not in `robots()`.
+  that is not in `robots()`. A world may have no robot when `cell:` has a device: the
+  devices then host the physics and the clock, `act`/`status` run once with
+  them as robot (id `cell`), `RoboticCell::robot()` throws.
 - A factory (`x.factory.yaml`, `Package/Factory.hpp`) runs several cells (one
   scenario each, own physics) on one clock, joined by buffers. It writes
   `(memory parts_waiting)` / `(memory output_room)` in each cell's beliefs; a

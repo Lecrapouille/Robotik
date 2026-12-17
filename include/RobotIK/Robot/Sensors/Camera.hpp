@@ -214,15 +214,14 @@ public:
     //! @param p_name Camera name, also its resource name.
     //! @param p_config Mount, intrinsics, rate, depth and noise.
     // -------------------------------------------------------------------------
-    Camera(std::string p_name, CameraDesc p_config = {});
+    explicit Camera(std::string p_name, CameraDesc p_config = {});
 
     //! Emitted after every capture with the new frame, to the slots in
     //! connection order.
     Signal<CameraFrame const&> frames;
 
     // -------------------------------------------------------------------------
-    //! Calls a function after every capture (a shortcut for
-    //! @c frames.connect).
+    //! Calls a function after every capture (a shortcut for @c frames.connect).
     //! @param p_callback Function receiving the frame.
     //! @return Handle to disconnect it from @ref frames.
     // -------------------------------------------------------------------------

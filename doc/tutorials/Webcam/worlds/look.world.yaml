@@ -1,0 +1,23 @@
+# A 6-axis arm and the real webcam. The webcam stands on the desk, in front
+# of you, where the arm would be: the arm turns as if its eyes were there.
+world:
+  id: look
+  entities:
+    - id: robot
+      type: robot
+      model: robotik.robots.generic.arm6.robot_6axis
+      home: { joint1: 0.0, joint2: 0.3, joint3: 1.3, joint4: 0.0, joint5: 1.54, joint6: 0.0 }
+      sensors:
+        # The webcam, on the base of the robot, 50 cm high, looking forward
+        # (+x). The rpy rotation turns the robot axes (x forward, z up) into
+        # the camera axes (z forward, x right, y down). A common webcam sees
+        # about 45 degrees vertically.
+        webcam:
+          type: camera
+          position: [0.0, 0.0, 0.5]
+          rpy: [-1.5708, 0.0, -1.5708]
+          fov: 45
+          resolution: [640, 480]
+          frequency: 15
+      actuators:
+        arm: { type: joint_group }

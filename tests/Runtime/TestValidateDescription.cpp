@@ -10,7 +10,9 @@
 
 #include "main.hpp"
 
+#include "RobotIK/Mission/ScenarioLogic.hpp"
 #include "RobotIK/Mission/StandaloneMission.hpp"
+#include "RobotIK/Robot/Sensors/Camera.hpp"
 
 #include <stdexcept>
 
@@ -21,7 +23,8 @@ static robotik::CellDesc oneArm()
     robotik::EntityDesc arm;
     arm.id = "arm";
     arm.type = robotik::EntityDesc::Type::Robot;
-    arm.model = repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf");
+    arm.model =
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf");
     robotik::CellDesc description;
     description.entities = { arm };
     return description;
@@ -30,14 +33,72 @@ static robotik::CellDesc oneArm()
 // -----------------------------------------------------------------------------
 TEST(ValidateDescription, AnEmptyDescriptionIsAMessage)
 {
-    auto const opened =
-        robotik::StandaloneMission::open(robotik::CellDesc{});
+    auto const opened = robotik::StandaloneMission::open(robotik::CellDesc{});
     ASSERT_FALSE(opened) << "an empty world must not reach the first robot";
-    EXPECT_EQ(opened.error(), "world: an entity of type robot is required");
+    EXPECT_EQ(opened.error(),
+              "world: a robot, or a device of the cell (cell:), is required");
 
     compages::world::World world;
     EXPECT_THROW(robotik::RoboticCell(world, robotik::CellDesc{}),
                  std::runtime_error);
+}
+
+// -----------------------------------------------------------------------------
+//! Counts the calls of a scenario logic and ends the run after 0.1 s.
+class CountingLogic final: public robotik::ScenarioLogic
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    void act(robotik::RobotContext& p_context,
+             robotik::Seconds /*p_dt*/) override
+    {
+        ++acts;
+        robot = p_context.robot.getId();
+    }
+
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] robotik::Status
+    status(robotik::RobotContext const& p_context) const override
+    {
+        return p_context.time >= robotik::Seconds(0.1)
+                   ? robotik::Status::SUCCESS
+                   : robotik::Status::RUNNING;
+    }
+
+    int acts = 0;
+    std::string robot;
+};
+
+// -----------------------------------------------------------------------------
+TEST(ValidateDescription, ACellOfDevicesNeedsNoRobot)
+{
+    // A station of sensors: one camera fixed to the cell, no robot.
+    robotik::CellDesc description;
+    robotik::SensorDesc camera;
+    camera.name = "webcam";
+    camera.type = robotik::SensorDesc::Type::Camera;
+    description.sensors.push_back(camera);
+    CountingLogic logic;
+    auto opened = robotik::StandaloneMission::open(description, {}, &logic);
+    ASSERT_TRUE(opened) << opened.error();
+    robotik::Mission& mission = opened.value().mission();
+    EXPECT_TRUE(mission.cell().runtimes().empty());
+    EXPECT_TRUE(mission.getCellContext().team.empty());
+    EXPECT_NE(mission.cell().getDevices().getSensors().find<robotik::Camera>(
+                  "webcam"),
+              nullptr);
+    EXPECT_THROW((void)mission.cell().robot(), std::logic_error);
+
+    // The clock goes on; the logic acts once a step, with the devices.
+    for (int i = 0; i < 20 && mission.status() != robotik::Status::SUCCESS; ++i)
+    {
+        opened.value().step(robotik::Seconds(0.01));
+    }
+    EXPECT_NEAR(mission.cell().time().value(), 0.1, 1e-9);
+    EXPECT_EQ(logic.acts, 10);
+    EXPECT_EQ(logic.robot, "cell");
+    EXPECT_EQ(mission.status(), robotik::Status::SUCCESS);
 }
 
 // -----------------------------------------------------------------------------

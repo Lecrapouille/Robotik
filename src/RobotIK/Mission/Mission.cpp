@@ -203,6 +203,14 @@ Mission::Mission(compages::world::World& p_world,
     {
         m_contexts.push_back(RobotContext{ m_cell_context, robot->robot() });
     }
+    if (m_contexts.empty())
+    {
+        // A cell without robot (a station of sensors): the scenario logic
+        // acts once per step with the devices of the cell, a robot without
+        // joints. It is not in the team: no skill drives it.
+        m_contexts.push_back(
+            RobotContext{ m_cell_context, m_cell.getDevices().robot() });
+    }
     connectPerception();
 
     // --- Where the beliefs about each prop come from. -----------------------
@@ -306,8 +314,8 @@ void Mission::sayAs(std::string_view p_actor, std::string p_text)
     std::size_t count = 1U;
     for (Utterance const& said : m_story->utterances())
     {
-        count += said.speaker == p_actor && said.id.starts_with("typed_") ? 1U
-                                                                          : 0U;
+        count +=
+            said.speaker == p_actor && said.id.starts_with("typed_") ? 1U : 0U;
     }
     m_story->addUtterance(Utterance{ m_cell.time(),
                                      std::string(p_actor),
@@ -415,10 +423,10 @@ void Mission::reset(Seed p_seed)
     {
         if (entity.type == EntityDesc::Type::Prop)
         {
-            m_beliefs.add(
-                entity.id,
-                to_base * m_cell.requireDescribedPose(entity.id).position,
-                entity.shape->size);
+            m_beliefs.add(entity.id,
+                          to_base *
+                              m_cell.requireDescribedPose(entity.id).position,
+                          entity.shape->size);
         }
     }
     if (m_story)
@@ -563,8 +571,7 @@ void Mission::step(Seconds p_dt)
                 }
                 successes += status == Status::SUCCESS ? 1U : 0U;
             }
-            if (m_status != Status::FAILURE &&
-                successes == m_contexts.size())
+            if (m_status != Status::FAILURE && successes == m_contexts.size())
             {
                 m_status = Status::SUCCESS;
             }
@@ -604,9 +611,8 @@ void Mission::observe()
         if (entity.type == EntityDesc::Type::Prop)
         {
             m_beliefs.place(entity.id,
-                                to_base *
-                                    m_cell.requirePose(entity.id).position,
-                                m_cell.time());
+                            to_base * m_cell.requirePose(entity.id).position,
+                            m_cell.time());
         }
     }
 }
@@ -818,15 +824,17 @@ void Mission::perceiveTruth()
             if (actor)
             {
                 m_beliefs.observePerson(entity.id,
-                                            to_base * truth,
-                                            1.0F,
-                                            m_cell.time(),
-                                            BeliefSource::Truth);
+                                        to_base * truth,
+                                        1.0F,
+                                        m_cell.time(),
+                                        BeliefSource::Truth);
             }
             else
             {
-                m_beliefs.place(
-                    entity.id, to_base * truth, m_cell.time(), BeliefSource::Truth);
+                m_beliefs.place(entity.id,
+                                to_base * truth,
+                                m_cell.time(),
+                                BeliefSource::Truth);
             }
             continue;
         }
@@ -847,19 +855,20 @@ void Mission::perceiveTruth()
         if (actor)
         {
             m_beliefs.observePerson(entity.id,
-                                        to_base * truth,
-                                        1.0F,
-                                        m_cell.time(),
-                                        BeliefSource::NoisyTruth);
+                                    to_base * truth,
+                                    1.0F,
+                                    m_cell.time(),
+                                    BeliefSource::NoisyTruth);
         }
         else
         {
-            m_beliefs.place(
-                entity.id, to_base * truth, m_cell.time(), BeliefSource::NoisyTruth);
+            m_beliefs.place(entity.id,
+                            to_base * truth,
+                            m_cell.time(),
+                            BeliefSource::NoisyTruth);
         }
     }
 }
-
 
 // -----------------------------------------------------------------------------
 std::optional<double>
@@ -975,8 +984,7 @@ std::vector<ConditionQuery> Mission::missionQueries() const
               Pose const truth = m_cell.requirePose(p_args[0]);
               compages::world::Entity const entity =
                   const_cast<RoboticCell&>(m_cell).entity(p_args[0]);
-              if (WorldPerson const* person =
-                      m_beliefs.findPerson(p_args[0]))
+              if (WorldPerson const* person = m_beliefs.findPerson(p_args[0]))
               {
                   if (m_cell.time() - person->seen > m_spec.perception.max_age)
                   {
@@ -1005,7 +1013,8 @@ std::vector<ConditionQuery> Mission::missionQueries() const
                       }
                   }
               }
-              return norm(robotik::beliefFrame(*this) * belief->position - truth.position);
+              return norm(robotik::beliefFrame(*this) * belief->position -
+                          truth.position);
           } });
     queries.push_back(inputQuery(m_spec.inputs));
     std::vector<ConditionQuery> const story_queries = storyQueries(
@@ -1363,7 +1372,8 @@ Metrics Mission::metrics() const
     }
     if (ExternalWorld const* external = m_cell.external())
     {
-        for (std::string const& name : m_cell.getDesc().physics.external_metrics)
+        for (std::string const& name :
+             m_cell.getDesc().physics.external_metrics)
         {
             metrics.set(name, external->getValue(name));
         }
@@ -1380,7 +1390,8 @@ ConditionVocabulary Mission::vocabulary() const
     // the first query of a name.
     if (ExternalWorld const* external = m_cell.external())
     {
-        for (std::string const& name : m_cell.getDesc().physics.external_queries)
+        for (std::string const& name :
+             m_cell.getDesc().physics.external_queries)
         {
             vocabulary.queries.push_back(ConditionQuery{
                 name,
@@ -1393,12 +1404,14 @@ ConditionVocabulary Mission::vocabulary() const
                     {
                         term += " " + arg;
                     }
-                    return std::optional<double>(external->getValue(term + ")"));
+                    return std::optional<double>(
+                        external->getValue(term + ")"));
                 } });
         }
     }
     std::vector<ConditionQuery> const& cell = m_cell.getQueries();
-    vocabulary.queries.insert(vocabulary.queries.end(), cell.begin(), cell.end());
+    vocabulary.queries.insert(
+        vocabulary.queries.end(), cell.begin(), cell.end());
     vocabulary.queries.insert(
         vocabulary.queries.end(), m_queries.begin(), m_queries.end());
     return vocabulary;
@@ -1470,7 +1483,8 @@ std::string perceptionSummary(Mission const& p_mission)
              entity.type == EntityDesc::Type::Actor) &&
             perceptionOf(p_mission, entity.id) != main)
         {
-            text += ", " + entity.id + ": " + toString(perceptionOf(p_mission, entity.id));
+            text += ", " + entity.id + ": " +
+                    toString(perceptionOf(p_mission, entity.id));
         }
     }
     // A microphone hears the words of the story: a mock of the recognizer,
