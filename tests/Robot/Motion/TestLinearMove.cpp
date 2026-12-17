@@ -14,7 +14,7 @@
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Sim/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -9,7 +9,7 @@
 
 #include "PainterScene.hpp"
 
-#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <map>
 #include <string>

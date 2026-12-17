@@ -8,10 +8,10 @@
 #include "Ui.hpp"
 
 #include "RobotIK/Robot/Kinematics.hpp"
-#include "RobotIK/Sim/Components/Robots.hpp"
+#include "RobotIK/Simulation/Scene/Components/Robots.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Trajectory.hpp"
-#include "RobotIK/Package/Scenario/Trajectory.hpp"
+#include "RobotIK/Simulation/Scenario/Trajectory.hpp"
 
 #include "Compages/Renderer/Scene/Scene.hpp"
 

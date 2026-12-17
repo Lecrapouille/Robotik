@@ -29,7 +29,7 @@ Layers, each usable without the ones above (`make check-layers`
 compiles every file alone where only the layers it depends on exist, so an
 include upwards is "file not found"). Cell and Autonomy sit side by side on
 Robot and do not see each other: Autonomy (skills, beliefs, plans) is
-compiled without `Cell/`, `Backends/`, `Sim/` and `Robot/RobotRuntime.hpp`, so it
+compiled without `Simulation/` and `Robot/RobotRuntime.hpp`, so it
 cannot call the truth nor reach the simulator. Mission (the job of a
 `RobotTeam`) sees Robot and Autonomy, never Cell, Sim nor Backends: it runs
 the same on real robots; `SimulatedMission` (Package) derives from it and
@@ -72,17 +72,6 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer;
             only src/RobotIK/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio)
-  Backends/ engines, never a robot class: Mujoco/ (MujocoBackend), External/ (ExternalWorld)
-  Sim/      one simulated robot and its files: RobotScene (entities of a
-            robot), SceneView (rendering hooks), StandaloneRobot
-            (StandaloneRobot::open; Setup::backend for another backend than
-            MuJoCo), Config (editable YAML tree), Assets/ (packs, resolver),
-            Components/ (ECS data on entities)
-  Cell/     several robots and objects: CellDesc (data: entities, physics
-            fidelity, assets, devices of the cell), RoboticCell (a RobotTeam
-            + objects, physics, scenes, truth, world queries; private
-            CellPhysics builds the physics once), StandaloneCell
-            (StandaloneCell::open: no job), Grasp/ (how a gripper holds, per fidelity)
   Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
             Skills/ (Skill, CellSkill, SkillScheduler, SkillNodes),
             Perception/ (CameraDetector, PersonTracker), Planning/ (Pddl,
@@ -94,18 +83,21 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             controller, perception, dialog), Mission (on a RobotTeam&: step
             loop, start(), controllers, scheduler, beliefs, cameras; hooks a
             simulation overrides), MissionDialog (microphone, model, speaker)
-  Package/  the simulation of a job, files and plugins: SimulatedMission
-            (: Mission; owns its RoboticCell `cell()`, perception fidelity,
-            story, faults; SimulatedMissionSpec = MissionSpec + faults, story,
-            parameters), StandaloneMission (StandaloneMission::open),
-            ScenarioLogic, Faults, Learning/ (RL environments),
-            Story/ (actors moved by the story: events, actions, queries),
-            Simulation (scenario = simulated mission + verdict),
-            StandaloneSimulation (StandaloneSimulation::open, headless),
-            RunReport, Factory (cells joined by buffers, one clock),
-            Scenario/ (World, Scenario, Experiment, FactoryFile, Assertions,
-            Trajectory, PackagePath, FileRole), Plugin/ (PluginABI.h,
-            PluginAPI.hpp, catalog, session)
+  Simulation/
+    Backends/ engines (Mujoco, External), only Common and Hal
+    Scene/    RobotScene, SceneView, StandaloneRobot, Components/ (ECS)
+    Assets/   asset packs, resolver, Config (editable YAML tree)
+    Cell/     CellDesc, RoboticCell (RobotTeam with objects, physics, scenes,
+              truth and world queries), StandaloneCell, Grasp/
+    Story/    actors, events, actions and queries
+    Faults/   fault injection
+    Learning/ RL environments
+    Scenario/ World, Scenario, Experiment, FactoryFile, Assertions,
+              Trajectory, PackagePath, FileRole
+    Package/  SimulatedMission (Mission with a RoboticCell), SimulatedMissionSpec,
+              StandaloneMission, ScenarioLogic, Simulation (mission and verdict),
+              StandaloneSimulation, RunReport, Factory, Plugin/ (PluginABI.h,
+              PluginAPI.hpp, catalog, session)
 src/sim/  robotik-sim (ImGui host; --headless = robotik-run)  src/run/  robotik-run (CLI host)
 src/host/  robotik-host, shared by the hosts: headless run, TCP socket of another simulator (--external)
 src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
@@ -249,7 +241,7 @@ sources. At run time the hosts find the built packages with
   that is not in `robots()`. A world may have no robot when `cell:` has a device: the
   devices then host the physics and the clock, `act`/`status` run once with
   them as robot (id `cell`), `RoboticCell::robot()` throws.
-- A factory (`x.factory.yaml`, `Package/Factory.hpp`) runs several cells (one
+- A factory (`x.factory.yaml`, `Simulation/Package/Factory.hpp`) runs several cells (one
   scenario each, own physics) on one clock, joined by buffers. It writes
   `(memory parts_waiting)` / `(memory output_room)` in each cell's beliefs; a
   cell logic publishes the counters `factory.parts_in` / `factory.parts_out`.
@@ -260,7 +252,7 @@ sources. At run time the hosts find the built packages with
   between the writes and the reads of all robots. It sees a `RobotIo`, a
   non-virtual view on the joint arrays of the robot (names, commands,
   `control(dt)` for the joint loops, measures to write), never
-  `RobotRuntime`: a backend lives in `Backends/`, beside Robot (a
+  `RobotRuntime`: a backend lives in `Simulation/Backends/`, beside Robot (a
   hardware driver may then go in librobotik-rt).
 - One clock per mission (`Hal/Clock.hpp`): `RoboticCell::time()`, the
   contexts, the trees and the planner read it. By default a

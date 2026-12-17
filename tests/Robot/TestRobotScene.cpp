@@ -10,8 +10,8 @@
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
-#include "RobotIK/Sim/Components/Objects.hpp"
-#include "RobotIK/Sim/RobotScene.hpp"
+#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include "Compages/World/World.hpp"
 

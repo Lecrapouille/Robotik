@@ -12,10 +12,10 @@
 #include "main.hpp"
 
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
-#include "RobotIK/Package/Plugin/PluginAPI.hpp"
-#include "RobotIK/Package/RunReport.hpp"
-#include "RobotIK/Package/SimulatedMission.hpp"
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Simulation/Package/RunReport.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 //! True when the type is complete (its definition was included).
 template <typename T>

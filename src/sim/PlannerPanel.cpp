@@ -15,7 +15,7 @@
 #include "Ui.hpp"
 
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <imgui.h>
 

@@ -10,7 +10,7 @@ If the words *observation*, *action*, *reward*, *episode* are new, read [Reinfor
 
 ![The policy sends an action, the simulation returns an observation and a reward.](images/rl-loop.svg)
 
-`robotik::Environment` (`include/RobotIK/Package/Learning/Environment.hpp`):
+`robotik::Environment` (`include/RobotIK/Simulation/Learning/Environment.hpp`):
 
 | Operation | Does |
 |-----------|------|

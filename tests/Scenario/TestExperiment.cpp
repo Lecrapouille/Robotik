@@ -7,10 +7,10 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/RunReport.hpp"
-#include "RobotIK/Package/Scenario/Experiment.hpp"
-#include "RobotIK/Package/Scenario/PackagePath.hpp"
-#include "RobotIK/Package/Scenario/Trajectory.hpp"
+#include "RobotIK/Simulation/Package/RunReport.hpp"
+#include "RobotIK/Simulation/Scenario/Experiment.hpp"
+#include "RobotIK/Simulation/Scenario/PackagePath.hpp"
+#include "RobotIK/Simulation/Scenario/Trajectory.hpp"
 
 #include <algorithm>
 #include <fstream>

@@ -26,7 +26,7 @@ Each box has its own page: the scheduler in [Resources](08-resources.md), the ro
 
 ## ⏱ The order inside one step
 
-`Simulation::step(dt)` (`src/RobotIK/Package/Simulation.cpp`) runs one step. It calls `Mission::step` (`src/RobotIK/Mission/Mission.cpp`), which calls `RoboticCell::step` (`src/RobotIK/Cell/RoboticCell.cpp`). Then the simulation judges the assertions. In this order:
+`Simulation::step(dt)` (`src/RobotIK/Simulation/Package/Simulation.cpp`) runs one step. It calls `Mission::step` (`src/RobotIK/Mission/Mission.cpp`), which calls `RoboticCell::step` (`src/RobotIK/Simulation/Cell/RoboticCell.cpp`). Then the simulation judges the assertions. In this order:
 
 ![The order of one simulation step.](images/simulation-step.svg)
 

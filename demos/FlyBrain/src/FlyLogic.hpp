@@ -25,7 +25,7 @@
 #include "FlyEnvironment.hpp"
 
 #include "RobotIK/Hal/RobotBackend.hpp"
-#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include "Compages/World/Entity.hpp"
 

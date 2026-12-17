@@ -6,9 +6,9 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Mission/MissionDialog.hpp"
-#include "RobotIK/Package/Plugin/PluginAPI.hpp"
-#include "RobotIK/Package/ScenarioLogic.hpp"
-#include "RobotIK/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include <string>
 

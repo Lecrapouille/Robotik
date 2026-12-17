@@ -12,7 +12,7 @@
 #   robotik-core        Autonomy, Mission: what decides (skills, beliefs,
 #                       trees, planner, dialog, the mission of a team).
 #                       Uses robotik-rt.
-#   robotik-simulation  Backends, Sim, Cell, Package: engines, scenes,
+#   robotik-simulation  Simulation: engines, assets, scenes,
 #                       cells, simulated missions, files, plugins. Uses
 #                       robotik-core. The hosts and the plugins link it.
 #
@@ -58,7 +58,7 @@ robotik-core.SOURCES := $(call robotik-sources,Autonomy Mission)
 robotik-core.DEPENDS := robotik-rt blackthorn kairos TimedPetriNet TimedPetriIO
 
 robotik-simulation.DESCRIPTION := RobotIK simulation: physics, scenes, cells, simulated missions, scenarios, plugins
-robotik-simulation.SOURCES := $(call robotik-sources,Backends Sim Cell Package)
+robotik-simulation.SOURCES := $(call robotik-sources,Simulation)
 robotik-simulation.DEPENDS := robotik-core Compages-World pugixml TimedPetriMaxPlus TimedPetriAnalysis
 ifneq ($(TARGET_OS),Emscripten)
     robotik-simulation.LIBS := -ldl

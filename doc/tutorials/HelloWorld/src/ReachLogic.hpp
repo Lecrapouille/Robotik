@@ -8,7 +8,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <optional>
 #include <vector>

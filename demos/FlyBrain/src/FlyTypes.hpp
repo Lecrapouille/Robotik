@@ -14,7 +14,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Package/SimulatedMissionSpec.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
 
 #include <cstddef>
 #include <cstdint>

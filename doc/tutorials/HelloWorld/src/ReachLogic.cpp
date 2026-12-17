@@ -7,7 +7,7 @@
 
 #include "ReachLogic.hpp"
 
-#include "RobotIK/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 // -----------------------------------------------------------------------------
 void ReachLogic::reset(robotik::SimulatedMission& p_mission,

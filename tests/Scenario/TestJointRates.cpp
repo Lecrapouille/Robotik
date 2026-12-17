@@ -7,12 +7,12 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Cell/StandaloneCell.hpp"
-#include "RobotIK/Sim/Config.hpp"
-#include "RobotIK/Package/RunReport.hpp"
-#include "RobotIK/Package/Scenario/Scenario.hpp"
-#include "RobotIK/Package/Scenario/World.hpp"
-#include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Cell/StandaloneCell.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Package/RunReport.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
+#include "RobotIK/Simulation/Scenario/World.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Robot/Motion/MotionLimits.hpp"
 
 // -----------------------------------------------------------------------------

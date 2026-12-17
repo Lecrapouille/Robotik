@@ -10,8 +10,8 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Sim/Config.hpp"
-#include "RobotIK/Package/ExternalRuns.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Package/ExternalRuns.hpp"
 
 #include <string>
 #include <vector>

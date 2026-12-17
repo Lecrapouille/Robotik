@@ -9,7 +9,7 @@
 #include "FaceDetector.hpp"
 #include "UsbCamera.hpp"
 
-#include "RobotIK/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include <iostream>
 #include <stdexcept>

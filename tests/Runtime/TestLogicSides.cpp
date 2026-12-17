@@ -10,7 +10,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
 
 #include <string>
 #include <type_traits>

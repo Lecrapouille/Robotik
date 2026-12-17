@@ -7,10 +7,10 @@
 
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
-#include "RobotIK/Backends/External/ExternalWorld.hpp"
+#include "RobotIK/Simulation/Backends/External/ExternalWorld.hpp"
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Package/SimulatedMission.hpp"
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 
 #include <algorithm>

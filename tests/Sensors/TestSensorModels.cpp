@@ -9,9 +9,9 @@
 
 #include "PickPlaceLogic.hpp"
 
-#include "RobotIK/Sim/Config.hpp"
-#include "RobotIK/Package/Scenario/World.hpp"
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Scenario/World.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/Noise.hpp"
 

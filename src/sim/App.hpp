@@ -12,12 +12,12 @@
 #include "SimulatorView.hpp"
 
 #include "RobotIK/Hal/Pacer.hpp"
-#include "RobotIK/Package/ExternalRuns.hpp"
-#include "RobotIK/Package/ExternalSession.hpp"
-#include "RobotIK/Package/Plugin/PluginSession.hpp"
-#include "RobotIK/Package/Scenario/Experiment.hpp"
-#include "RobotIK/Package/ScenarioLogic.hpp"
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Package/ExternalRuns.hpp"
+#include "RobotIK/Simulation/Package/ExternalSession.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginSession.hpp"
+#include "RobotIK/Simulation/Scenario/Experiment.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Robot/TeachPendant.hpp"
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"
 

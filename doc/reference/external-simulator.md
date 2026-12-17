@@ -23,7 +23,7 @@ flowchart LR
     other["Other simulator<br/>(physics, time, bodies)"]
     subgraph robotik["robotik-run / robotik-sim --external PORT"]
         server["ExternalServer<br/>(src/host)"]
-        world["ExternalWorld<br/>(Backends/External)<br/>last poses, joints, values, time"]
+        world["ExternalWorld<br/>(Simulation/Backends/External)<br/>last poses, joints, values, time"]
         mission["Mission<br/>story, beliefs, skills, assertions"]
     end
     other -- "reset / step / conclude<br/>(JSON-RPC request)" --> server

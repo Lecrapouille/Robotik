@@ -10,7 +10,7 @@
 #include "WalkPolicy.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <array>
 #include <memory>

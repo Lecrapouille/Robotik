@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
 #include "FlyBrain.hpp"
 #include "FlyEnvironment.hpp"
@@ -16,8 +16,8 @@
 
 #include "FlyLogic.hpp"
 
-#include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
 
 #include "Compages/World/World.hpp"
 

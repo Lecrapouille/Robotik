@@ -7,7 +7,7 @@
 
 #include "TendingLogic.hpp"
 
-#include "RobotIK/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
 // ****************************************************************************
 //! The plugin: the same cell for every scenario; the GRAFCET of the

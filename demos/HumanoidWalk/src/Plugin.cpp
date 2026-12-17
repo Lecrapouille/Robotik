@@ -7,8 +7,8 @@
 
 #include "WalkLogic.hpp"
 
-#include "RobotIK/Package/Plugin/PluginAPI.hpp"
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
 #include <cmath>

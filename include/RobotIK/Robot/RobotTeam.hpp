@@ -13,7 +13,7 @@
 //! This is the part of a cell that exists on a real robot too. It knows no
 //! physics engine, no 3D world and no truth: the simulated cell
 //! (@ref robotik::RoboticCell) adds them on top of it. @c make
-//! @c check-layers compiles this file without @c Backends/ and without the
+//! @c check-layers compiles this file without @c Simulation/Backends/ and without the
 //! scene.
 //!
 //! @par Contract

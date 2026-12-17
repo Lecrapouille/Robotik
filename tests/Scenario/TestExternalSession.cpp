@@ -10,9 +10,9 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Sim/Config.hpp"
-#include "RobotIK/Package/ExternalSession.hpp"
-#include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Package/ExternalSession.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
 #include <stdexcept>
 #include <string>

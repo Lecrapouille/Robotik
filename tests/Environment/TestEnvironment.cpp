@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/Learning/Environment.hpp"
+#include "RobotIK/Simulation/Learning/Environment.hpp"
 
 //! Random walk on a line: reach +1 to win, give up after 50 steps.
 class WalkEnvironment final: public robotik::Environment

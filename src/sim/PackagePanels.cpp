@@ -7,9 +7,9 @@
 #include "SimulatorDisplay.hpp"
 #include "Ui.hpp"
 
-#include "RobotIK/Package/Plugin/PluginABI.h"
-#include "RobotIK/Package/Scenario/FileRole.hpp"
-#include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginABI.h"
+#include "RobotIK/Simulation/Scenario/FileRole.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
 
 #include "Compages/World/Controllers/Controls.hpp"
 

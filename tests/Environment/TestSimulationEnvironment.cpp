@@ -9,9 +9,9 @@
 
 #include "PickPlaceControl.hpp"
 
-#include "RobotIK/Package/Learning/EpisodeLog.hpp"
-#include "RobotIK/Package/Learning/SimulationEnvironment.hpp"
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Learning/EpisodeLog.hpp"
+#include "RobotIK/Simulation/Learning/SimulationEnvironment.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <sstream>
 #include <stdexcept>

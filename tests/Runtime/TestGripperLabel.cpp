@@ -8,8 +8,8 @@
 #include "main.hpp"
 
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Sim/StandaloneRobot.hpp"
-#include "RobotIK/Cell/Grasp/GraspModel.hpp"
+#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Cell/Grasp/GraspModel.hpp"
 
 #include "Compages/World/World.hpp"
 

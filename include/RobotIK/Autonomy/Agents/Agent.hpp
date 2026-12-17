@@ -17,7 +17,7 @@
 //!
 //! An agent is the decision of one robot, as numbers in and numbers out (a
 //! learned policy, a simulated brain). It is not a person of a story: the
-//! people that move and talk in a scenario are actors (Package/Story/).
+//! people that move and talk in a scenario are actors (Simulation/Story/).
 //!
 //! @par Contract
 //! - Promises: an agent sees only its @ref robotik::AgentObservation.

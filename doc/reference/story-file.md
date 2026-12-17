@@ -402,7 +402,7 @@ Every error names the event and the action, as in `story, event 'a', action 1 (j
 
 ## 🔌 Play a story in another program
 
-The `Mission` plays the story of its scenario on its own world. Another program, for example a bridge to another simulator, plays the same story without a mission: it implements `StoryWorld` ([StoryWorld.hpp](../../include/RobotIK/Package/Story/StoryWorld.hpp)) and calls `Story::reset` once, then `Story::step` at each step.
+The `Mission` plays the story of its scenario on its own world. Another program, for example a bridge to another simulator, plays the same story without a mission: it implements `StoryWorld` ([StoryWorld.hpp](../../include/RobotIK/Simulation/Story/StoryWorld.hpp)) and calls `Story::reset` once, then `Story::step` at each step.
 
 | Method of `StoryWorld` | What the story asks |
 |------------------------|---------------------|
@@ -412,7 +412,7 @@ The `Mission` plays the story of its scenario on its own world. Another program,
 | `placeActor` | Move an actor to a point, with a heading |
 | `animateActor`, `showSpeech`, `setExpression`, `setShown` | Show the clip, the sentence, the face, the presence of an actor. Optional: they do nothing by default |
 
-The program compiles the conditions of the story with its own vocabulary (the `p_compile` argument of the `Story` constructor); `storyQueries` ([StoryQueries.hpp](../../include/RobotIK/Package/Story/StoryQueries.hpp)) gives it the queries of this page. To tell the robot's sentences to the story, it calls `Story::addUtterance`.
+The program compiles the conditions of the story with its own vocabulary (the `p_compile` argument of the `Story` constructor); `storyQueries` ([StoryQueries.hpp](../../include/RobotIK/Simulation/Story/StoryQueries.hpp)) gives it the queries of this page. To tell the robot's sentences to the story, it calls `Story::addUtterance`.
 
 A program in another language, or built with another compiler, plays the whole scenario with RobotIK over a TCP port: [Another simulator](external-simulator.md).
 

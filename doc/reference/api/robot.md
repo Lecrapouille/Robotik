@@ -103,7 +103,7 @@ classDiagram
 | Cannot | step, read the truth, change or add a device, reach an entity, command another robot | reach an entity | move the robot | — |
 | Who has it | a skill (`RobotContext::robot`), a tree node, a plan step | `RoboticCell`, a sensor, a backend, a grasp model, a test | `RoboticCell::getScene(runtime)`, the simulator panels | a program with its own loop, a test, a benchmark |
 | Built by | the runtime only (private constructor) | you, from a URDF | you, on a runtime and a world | `StandaloneRobot::open(model, setup)` |
-| Header | `Robot/Robot.hpp` | `Robot/RobotRuntime.hpp` | `Sim/RobotScene.hpp` | `Sim/StandaloneRobot.hpp` |
+| Header | `Robot/Robot.hpp` | `Robot/RobotRuntime.hpp` | `Simulation/Scene/RobotScene.hpp` | `Simulation/Scene/StandaloneRobot.hpp` |
 
 The runtime does not derive from `Robot`: it owns it. So a skill cannot cast its `Robot&` to the runtime, and the `Robot` does not even store the world, the backend or the true base. Three checks keep it so: the storage, the compiler (`tests/Robot/TestSkillAccess.cpp`), and the layers (`make check-layers` compiles the skills without `RobotRuntime.hpp`). The long story: [What a skill sees, what runs the robot](../../architecture/06-what-a-skill-sees.md).
 
@@ -294,7 +294,7 @@ auto real = robotik::StandaloneRobot::open(
 
 ## 🎨 `RobotScene`: the robot drawn in the simulator
 
-`RobotScene(world, runtime, view)` (`Sim/RobotScene.hpp`) loads the robot and its tool into the world of Compages. Destroy the scene before the runtime. The scene removes the obstacle queries it supplied to the range scanners.
+`RobotScene(world, runtime, view)` (`Simulation/Scene/RobotScene.hpp`) loads the robot and its tool into the world of Compages. Destroy the scene before the runtime. The scene removes the obstacle queries it supplied to the range scanners.
 
 For one robot, call `StandaloneRobot::step(dt)` or `RobotScene::step(dt)`. A direct call to `RobotRuntime::step(dt)` leaves the drawn links and readings unchanged.
 

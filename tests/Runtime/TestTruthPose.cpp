@@ -9,7 +9,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
 
 // -----------------------------------------------------------------------------
 TEST(TruthPose, APropTurnedInTheWorldReportsItsRotation)

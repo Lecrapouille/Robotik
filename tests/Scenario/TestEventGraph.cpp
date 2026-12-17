@@ -15,7 +15,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/EventGraph.hpp"
+#include "RobotIK/Simulation/Package/EventGraph.hpp"
 
 #include <deque>
 #include <map>

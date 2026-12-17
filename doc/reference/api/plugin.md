@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Header: `RobotIK/Package/Plugin/PluginAPI.hpp` (C++ helper over the C border `RobotIK/Package/Plugin/PluginABI.h`).
+Header: `RobotIK/Simulation/Package/Plugin/PluginAPI.hpp` (C++ helper over the C border `RobotIK/Simulation/Package/Plugin/PluginABI.h`).
 
 ## 🔌 `robotik::ScenarioPlugin`
 

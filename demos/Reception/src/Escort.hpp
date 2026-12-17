@@ -16,7 +16,7 @@
 #pragma once
 
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
-#include "RobotIK/Sim/Config.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Hal/RobotBackend.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Resources.hpp"

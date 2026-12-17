@@ -13,7 +13,7 @@ RobotIK prevents this with the types. A skill gets a `Robot`. The program that r
 | `Robot` (`Robot/Robot.hpp`) | the measured joints and their commands, the sensors (read only), the actuators, the kinematics on the measured joints, the estimated base, the resources (read only), the id | a skill, through `RobotContext::robot` |
 | `Robot::Model` (`Robot/Robot.hpp`) | what does not change after the load: name, URDF, work frame (`tool`), joint names in the order of their `JointId` | read with `Robot::getModel()` |
 | `RobotRuntime` (`Robot/RobotRuntime.hpp`) | the `Robot`, plus the clock, the backend, the `PhysicsWorld`, the true base, the start pose, the health of the backend | `RoboticCell`, `StandaloneRobot`, the backends, the sensors, the grasp models, the tests |
-| `RobotScene` (`Sim/RobotScene.hpp`) | the 3D world entities of the robot: its root, its links, the sensor readings | `RoboticCell`, `StandaloneRobot`, the simulator |
+| `RobotScene` (`Simulation/Scene/RobotScene.hpp`) | the 3D world entities of the robot: its root, its links, the sensor readings | `RoboticCell`, `StandaloneRobot`, the simulator |
 
 The runtime owns the `Robot` and lends it with `runtime.robot()`. It does not derive from it:
 

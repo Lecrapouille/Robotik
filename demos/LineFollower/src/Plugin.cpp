@@ -7,7 +7,7 @@
 
 #include "LineFollowerLogic.hpp"
 
-#include "RobotIK/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
 #include <sstream>
 

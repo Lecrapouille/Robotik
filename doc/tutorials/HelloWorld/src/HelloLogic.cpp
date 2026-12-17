@@ -7,7 +7,7 @@
 
 #include "HelloLogic.hpp"
 
-#include "RobotIK/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 // -----------------------------------------------------------------------------
 void HelloLogic::reset(robotik::SimulatedMission& /*p_mission*/,

@@ -12,8 +12,8 @@
 #include "PickPlaceLogic.hpp"
 #include "RlLogic.hpp"
 
-#include "RobotIK/Package/Plugin/PluginAPI.hpp"
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <sstream>
 #include <string>

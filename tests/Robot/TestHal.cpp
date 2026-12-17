@@ -10,7 +10,7 @@
 #include "RobotIK/Hal/Clock.hpp"
 #include "RobotIK/Hal/Pacer.hpp"
 #include "RobotIK/Hal/RobotIo.hpp"
-#include "RobotIK/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
 
 #include <array>
 #include <cmath>

@@ -10,10 +10,10 @@
 #include "RobotIK/Autonomy/Skills/CellSkill.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Cell/RoboticCell.hpp"
-#include "RobotIK/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Cell/RoboticCell.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Sim/Components/Objects.hpp"
+#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 #include <algorithm>
 #include <cmath>

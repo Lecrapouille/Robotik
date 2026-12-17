@@ -10,11 +10,11 @@
 #include "SimulatorDisplay.hpp"
 
 #include "RobotIK/Mission/MissionDialog.hpp"
-#include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
 
 #include "Compages/World/Components/Camera.hpp"
 #include "Compages/World/Controllers/Controls.hpp"
-#include "RobotIK/Sim/Config.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
 
 // -----------------------------------------------------------------------------

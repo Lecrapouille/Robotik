@@ -8,8 +8,8 @@
 #include "StationLogic.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
-#include "RobotIK/Package/Factory.hpp"
-#include "RobotIK/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Factory.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include <algorithm>
 

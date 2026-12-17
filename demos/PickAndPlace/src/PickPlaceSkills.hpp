@@ -16,7 +16,7 @@
 #pragma once
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
-#include "RobotIK/Sim/Components/Objects.hpp"
+#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 #include <optional>
 #include <string>

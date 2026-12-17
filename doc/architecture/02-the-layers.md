@@ -13,7 +13,7 @@ Think of a building. The ground floor holds the floors above it, but it does not
 | `Common` | Tools for everyone: units, positions, errors, random numbers | `Pose`, `Result`, `Seed` |
 | `Hal` | The plug that a simulator or a real robot must fit (hardware abstraction layer) | `RobotBackend`, `PhysicsWorld`, `Clock` |
 | `Robot` | The robots: joints, sensors, tools, and the robots that run together | `Robot`, `RobotRuntime`, `RobotTeam` |
-| `Backends` | The things that fit the plug: MuJoCo, another simulator, later the motor drivers | `MujocoBackend`, `ExternalWorld` |
+| `Backends` | The things that fit the plug: MuJoCo or another simulator | `MujocoBackend`, `ExternalWorld` |
 | `Sim` | One simulated robot and its files: the robot drawn in the 3D world, asset packs, YAML trees | `RobotScene`, `StandaloneRobot`, `AssetResolver`, `ConfigNode` |
 | `Cell` | The world: several robots, objects, and what is really true | `RoboticCell` |
 | `Autonomy` | What decides: skills, beliefs, plans | `Skill`, `SkillScheduler`, `Beliefs` |
@@ -25,6 +25,8 @@ Think of a building. The ground floor holds the floors above it, but it does not
 `Cell` and `Autonomy` are on the same floor, side by side, and they do not see each other. This is on purpose. `Cell` knows the truth: where the cube really is. `Autonomy` decides, and a real robot never knows the truth. It only knows what its sensors told it. If a skill could read the truth, it would work in simulation and fail on the real robot. [What a skill sees](06-what-a-skill-sees.md) explains this choice.
 
 ## 📚 Three libraries
+
+The public headers and sources of the simulation share the `Simulation/` folder. The compiler still checks each [layer inside it](14-source-layout.md) separately.
 
 The floors are built into three shared libraries. A program links only the one it needs, and the libraries below it come with it.
 
@@ -42,7 +44,7 @@ The real-time library has no physics engine, no 3D world and no YAML reader: on 
 
 A rule that only lives in a document is soon broken. `make check-layers` (`tests/scripts/check_layers.py`) compiles every file alone. It gives the compiler only the folders of the layers that the file may use. An include of a higher layer is then "file not found", however the line is written.
 
-`Autonomy` is compiled without `Cell/`, `Backends/`, `Sim/` and `Robot/RobotRuntime.hpp`. A skill or the planner cannot call the truth (`RoboticCell::requirePose`) nor reach the simulator (`RobotRuntime::getBackend`): the classes do not exist for it. `Mission` is compiled without `Cell/`, `Backends/` and `Sim/`: the job of the robots cannot read the truth either.
+`Autonomy` is compiled without `Simulation/` and `Robot/RobotRuntime.hpp`. A skill or the planner cannot call the truth (`RoboticCell::requirePose`) nor reach the simulator (`RobotRuntime::getBackend`): the classes do not exist for it. `Mission` is compiled without `Simulation/`: the job of the robots cannot read the truth either.
 
 ## 🤝 How the parts talk
 

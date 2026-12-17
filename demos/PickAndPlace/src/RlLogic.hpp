@@ -10,7 +10,7 @@
 #include "PickPlaceControl.hpp"
 
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <array>
 #include <cstdint>

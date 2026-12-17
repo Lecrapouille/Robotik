@@ -15,11 +15,11 @@
 #include "Colors.hpp"
 #include "Ui.hpp"
 
-#include "RobotIK/Package/EventGraph.hpp"
-#include "RobotIK/Package/Liveness.hpp"
-#include "RobotIK/Package/Scenario/FactoryFile.hpp"
-#include "RobotIK/Package/StandaloneSimulation.hpp"
-#include "RobotIK/Sim/Components/Objects.hpp"
+#include "RobotIK/Simulation/Package/EventGraph.hpp"
+#include "RobotIK/Simulation/Package/Liveness.hpp"
+#include "RobotIK/Simulation/Scenario/FactoryFile.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include "Compages/Core/AABB.hpp"

@@ -18,10 +18,10 @@ The standalone classes create a private ECS world (the entities managed by Compa
 
 | Class | Header |
 |-------|--------|
-| `RoboticCell`, `StandaloneCell` | `RobotIK/Cell/RoboticCell.hpp`, `RobotIK/Cell/StandaloneCell.hpp` |
+| `RoboticCell`, `StandaloneCell` | `RobotIK/Simulation/Cell/RoboticCell.hpp`, `RobotIK/Simulation/Cell/StandaloneCell.hpp` |
 | `Mission` | `RobotIK/Mission/Mission.hpp` (librobotik-core) |
-| `SimulatedMission`, `StandaloneMission` | `RobotIK/Package/SimulatedMission.hpp`, `RobotIK/Package/StandaloneMission.hpp` |
-| `Simulation`, `StandaloneSimulation` | `RobotIK/Package/Simulation.hpp`, `RobotIK/Package/StandaloneSimulation.hpp` |
+| `SimulatedMission`, `StandaloneMission` | `RobotIK/Simulation/Package/SimulatedMission.hpp`, `RobotIK/Simulation/Package/StandaloneMission.hpp` |
+| `Simulation`, `StandaloneSimulation` | `RobotIK/Simulation/Package/Simulation.hpp`, `RobotIK/Simulation/Package/StandaloneSimulation.hpp` |
 
 See [Four programs, one per layer](../../tutorials/02-three-programs.md) for complete examples. For every method and its contract, run `make doc`, then open `doc/doxygen/html/index.html`.
 
@@ -303,7 +303,7 @@ The following excerpt uses the robot and cube from `LayerExamples.TaskRunsOneSki
 
 ```cpp
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
-#include "RobotIK/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
 
 // Inside a function that returns a robotik::Result.
 robotik::EntityDesc arm;
@@ -342,7 +342,7 @@ See [`ScenarioLogic`](scenario-logic.md) for the callback signatures. Plugin loa
 `StandaloneSimulation` runs a scenario without a window and owns its simulation and world. With `openPlugin`, it also manages the plugin library and its scenario logic. Build the package with `make robotik_hello_world` before running this example.
 
 ```cpp
-#include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
 // Find the plugin package from the scenario path and load its scenario logic.
 // Inside a function that returns a robotik::Result, from the repository root.

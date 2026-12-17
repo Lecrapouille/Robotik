@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Headers: `RobotIK/Robot/Resources.hpp`, `RobotIK/Package/Faults.hpp`.
+Headers: `RobotIK/Robot/Resources.hpp`, `RobotIK/Simulation/Faults/Faults.hpp`.
 
 | `ResourceManager` | Does |
 |-------------------|------|

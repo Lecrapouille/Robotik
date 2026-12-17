@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Headers in `RobotIK/Package/Scenario/`. Usually built by the host; useful in tests.
+Headers in `RobotIK/Simulation/Scenario/`. Usually built by the host; useful in tests.
 
 | Class | Role |
 |-------|------|

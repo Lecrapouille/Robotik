@@ -11,13 +11,13 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
 #include "PickPlaceLogic.hpp"
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
-#include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
 
 #include "Compages/World/World.hpp"
 

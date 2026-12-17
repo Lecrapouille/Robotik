@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "RobotIK/Sim/SceneView.hpp"
+#include "RobotIK/Simulation/Scene/SceneView.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 

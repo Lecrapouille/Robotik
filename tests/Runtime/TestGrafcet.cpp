@@ -8,8 +8,8 @@
 #include "main.hpp"
 
 #include "RobotIK/Autonomy/Grafcet/GrafcetController.hpp"
-#include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
 #include <filesystem>
 #include <fstream>

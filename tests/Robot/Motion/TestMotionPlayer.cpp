@@ -10,7 +10,7 @@
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 #include "RobotIK/Robot/Motion/MotionPlayer.hpp"
-#include "RobotIK/Sim/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -7,7 +7,7 @@
 
 #include "WalkPolicy.hpp"
 
-#include "RobotIK/Sim/Config.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
 
 #include "../../common/PolicyRuntime.hpp"
 

@@ -10,7 +10,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 
 #include <type_traits>

@@ -16,10 +16,10 @@
 #include "PickPlaceControl.hpp"
 
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Package/Learning/EpisodeLog.hpp"
-#include "RobotIK/Package/Learning/SimulationEnvironment.hpp"
-#include "RobotIK/Package/Scenario/Scenario.hpp"
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Learning/EpisodeLog.hpp"
+#include "RobotIK/Simulation/Learning/SimulationEnvironment.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
 #include <bit>

@@ -10,11 +10,11 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/Scenario/Scenario.hpp"
-#include "RobotIK/Package/StandaloneMission.hpp"
-#include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
+#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Sim/Config.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
 
 // -----------------------------------------------------------------------------
 //! An arm on the external backend, and a prop.

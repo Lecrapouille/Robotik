@@ -32,7 +32,7 @@
 
 #include "TendingSkills.hpp"
 
-#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <array>
 #include <string>

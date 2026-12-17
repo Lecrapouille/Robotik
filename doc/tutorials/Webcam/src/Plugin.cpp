@@ -8,7 +8,7 @@
 #include "LookLogic.hpp"
 #include "WatchLogic.hpp"
 
-#include "RobotIK/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
 // ****************************************************************************
 //! The plugin: one scenario, one scenario logic.

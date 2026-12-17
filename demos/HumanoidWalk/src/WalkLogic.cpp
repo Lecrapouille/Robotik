@@ -8,12 +8,12 @@
 #include "WalkLogic.hpp"
 #include "WalkSkills.hpp"
 
-#include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
-#include "RobotIK/Sim/Config.hpp"
-#include "RobotIK/Sim/SceneView.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Scene/SceneView.hpp"
 
 #include <cmath>
 #include <limits>

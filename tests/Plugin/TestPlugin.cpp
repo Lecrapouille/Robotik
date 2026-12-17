@@ -7,14 +7,14 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
 #include <algorithm>
 
-#include "RobotIK/Package/Plugin/PluginManager.hpp"
-#include "RobotIK/Package/Plugin/PluginSession.hpp"
-#include "RobotIK/Package/Scenario/Scenario.hpp"
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginManager.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginSession.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/World/World.hpp"
 

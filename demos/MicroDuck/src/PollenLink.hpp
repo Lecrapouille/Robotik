@@ -13,7 +13,7 @@
 
 #pragma once
 
-#include "RobotIK/Sim/Config.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
 

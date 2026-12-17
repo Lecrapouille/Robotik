@@ -7,8 +7,8 @@
 #include "Ui.hpp"
 
 #include "RobotIK/Mission/MissionDialog.hpp"
-#include "RobotIK/Package/Scenario/DialogFile.hpp"
-#include "RobotIK/Package/Story/Story.hpp"
+#include "RobotIK/Simulation/Scenario/DialogFile.hpp"
+#include "RobotIK/Simulation/Story/Story.hpp"
 
 #include <imgui.h>
 #include <imgui_stdlib.h>

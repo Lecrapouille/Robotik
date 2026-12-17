@@ -56,6 +56,30 @@ LAYERS = {
     "Package": ["Common", "Hal", "Backends", "Robot", "Sim", "Cell",
                 "Autonomy", "Mission", "Package"],
 }
+# Physical folders of each simulation layer. Keep the compiler boundaries
+# inside Simulation too. A backend must still build without Robot.
+SIMULATION = {
+    "Backends": ("Backends",),
+    "Sim": ("Scene", "Assets"),
+    "Cell": ("Cell",),
+    "Package": ("Package", "Story", "Faults", "Learning", "Scenario"),
+}
+FOLDERS = {layer: ["Simulation/" + name for name in names]
+           for layer, names in SIMULATION.items()}
+for layer in LAYERS:
+    FOLDERS.setdefault(layer, [layer])
+
+
+def layer_of(rel):
+    """Find the logical layer of a public or private file."""
+    for layer, folders in FOLDERS.items():
+        if any(rel.startswith(folder + "/") for folder in folders):
+            return layer
+    if "/" in rel:
+        sys.exit(f"check_layers: no layer for {rel}")
+    return None  # The umbrella header includes every layer.
+
+
 # Parts of a layer that must not see some files of the layers they see. A
 # part is a folder (Autonomy) or a file name without extension; a hidden
 # entry that ends with / hides a whole folder.
@@ -103,7 +127,7 @@ def part_of(rel):
     for part in HIDDEN:
         if rel.startswith(part + "/") or rel.startswith(part + "."):
             return part
-    return rel.split("/")[0]
+    return layer_of(rel)
 
 
 def stage(root, build, layer, part):
@@ -116,13 +140,14 @@ def stage(root, build, layer, part):
         if top.exists():
             subprocess.run(["rm", "-rf", str(top)], check=True)
         top.mkdir(parents=True)
-        for name in allowed:
+        for name in (folder for dep in allowed for folder in FOLDERS[dep]):
             source = root / side / "RobotIK" / name
             if not source.exists():
                 continue
             if name + "/" in hidden:
                 continue
             if not any(h.startswith(name + "/") for h in hidden):
+                (top / name).parent.mkdir(parents=True, exist_ok=True)
                 (top / name).symlink_to(source)
                 continue
             # Same layer as a hidden file: link file by file.
@@ -150,7 +175,7 @@ def main():
             if path.suffix not in (".hpp", ".h", ".cpp"):
                 continue
             rel = str(path.relative_to(base))
-            layer = rel.split("/")[0]
+            layer = layer_of(rel)
             if layer not in LAYERS:
                 continue
             part = part_of(rel)

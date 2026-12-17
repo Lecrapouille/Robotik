@@ -97,11 +97,11 @@ The metric `nod.count` does not exist yet: the scenario logic of the next step p
 Create `demos/MyRobot/src/Plugin.cpp`. The first class is the scenario logic. It uses the methods of [tutorial 4](04-your-first-plugin.md) and the joint handle of [tutorial 5](05-move-the-arm.md):
 
 ```cpp
-#include "RobotIK/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Mission/Mission.hpp"
-#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 //! The arm nods: joint2 goes down and up, three times.
 class NodLogic final: public robotik::ScenarioLogic

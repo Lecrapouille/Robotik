@@ -16,9 +16,9 @@ A backend does not see the robot class. It gets a `RobotIo` (`Hal/RobotIo.hpp`):
 
 ## 🔋 The backends today
 
-The code that fits the plug is in `Backends/`, below the `Robot` layer. A driver can therefore be written and tested without a robot.
+The code that fits the plug is in `Simulation/Backends/`, below the `Robot` layer. A driver can therefore be written and tested without a robot.
 
-| | MuJoCo (`Backends/Mujoco/MujocoBackend`) | Another simulator (`Backends/External/ExternalWorld`) | A hardware driver (not written) |
+| | MuJoCo (`Simulation/Backends/Mujoco/MujocoBackend`) | Another simulator (`Simulation/Backends/External/ExternalWorld`) | A hardware driver (not written) |
 |---|---|---|---|
 | Who moves the bodies and owns the time | MuJoCo, inside RobotIK | the other simulator ([Another simulator](../reference/external-simulator.md)) | the real world |
 | `RobotBackend` of a robot | `MujocoBackend` itself (one robot), or `MujocoBackend::member(physics, prefix)` | `ExternalWorld::member(world, robot)` only | the driver |

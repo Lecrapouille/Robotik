@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 #include "Ui.hpp"
 
-#include "RobotIK/Sim/Components/Objects.hpp"
+#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 #include <imgui.h>
 

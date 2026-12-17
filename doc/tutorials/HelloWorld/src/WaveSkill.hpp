@@ -8,7 +8,7 @@
 #pragma once
 
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
-#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 
 // ****************************************************************************

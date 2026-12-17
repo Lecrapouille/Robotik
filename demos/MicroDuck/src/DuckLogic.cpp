@@ -8,11 +8,11 @@
 #include "DuckLogic.hpp"
 #include "DuckSkills.hpp"
 
-#include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Package/SimulatedMission.hpp"
-#include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Sim/Config.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
 
 #include <algorithm>
 #include <cmath>

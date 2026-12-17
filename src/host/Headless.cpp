@@ -17,16 +17,16 @@
 // ****************************************************************************
 
 #include "RobotIK/Mission/MissionDialog.hpp"
-#include "RobotIK/Package/EventGraph.hpp"
-#include "RobotIK/Package/ExternalRuns.hpp"
-#include "RobotIK/Package/Factory.hpp"
-#include "RobotIK/Package/Liveness.hpp"
-#include "RobotIK/Package/Plugin/PluginSession.hpp"
-#include "RobotIK/Package/RunReport.hpp"
-#include "RobotIK/Package/Scenario/Experiment.hpp"
-#include "RobotIK/Package/Scenario/FileRole.hpp"
-#include "RobotIK/Package/StandaloneSimulation.hpp"
-#include "RobotIK/Package/Story/Story.hpp"
+#include "RobotIK/Simulation/Package/EventGraph.hpp"
+#include "RobotIK/Simulation/Package/ExternalRuns.hpp"
+#include "RobotIK/Simulation/Package/Factory.hpp"
+#include "RobotIK/Simulation/Package/Liveness.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginSession.hpp"
+#include "RobotIK/Simulation/Package/RunReport.hpp"
+#include "RobotIK/Simulation/Scenario/Experiment.hpp"
+#include "RobotIK/Simulation/Scenario/FileRole.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Story/Story.hpp"
 
 #include "RobotIK/Hal/Pacer.hpp"
 

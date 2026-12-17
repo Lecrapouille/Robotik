@@ -81,6 +81,6 @@ classDiagram
 | `toCartesian(robot, joints, link)` | The pose of the link at each joint waypoint; the postures become the seeds |
 | `toJoint(robot, poses)` | The joint values at each pose (IK from the seeds); `Result` |
 | `toPoses(cartesian)`, `countWaypoints(trajectory)`, `measurePosture(robot)` | The list of poses; the number of waypoints; the measured value of every joint |
-| `loadTrajectory(file, world)`, `saveTrajectory(file, trajectory)` | Read and write a `x.trajectory.yaml` file (`RobotIK/Package/Scenario/Trajectory.hpp`) |
+| `loadTrajectory(file, world)`, `saveTrajectory(file, trajectory)` | Read and write a `x.trajectory.yaml` file (`RobotIK/Simulation/Scenario/Trajectory.hpp`) |
 
 Pause the mission of the scenario before you jog: it writes its own targets at each step. Stop a replay before a jog, or the player writes other targets at the next step.

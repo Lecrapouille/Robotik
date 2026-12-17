@@ -10,7 +10,7 @@
 
 #include "App.hpp"
 
-#include "RobotIK/Sim/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
 
 #include <gtest/gtest.h>
 

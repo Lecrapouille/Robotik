@@ -7,7 +7,7 @@
 
 #include "StationLogic.hpp"
 
-#include "RobotIK/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
 // ****************************************************************************
 //! The plugin: the same station logic for both cells; the scenario

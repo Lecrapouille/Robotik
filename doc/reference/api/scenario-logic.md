@@ -2,9 +2,9 @@
 
 [⏫ API reference](README.md)
 
-Header: `RobotIK/Package/ScenarioLogic.hpp`. What your plugin adds to a generic simulation. All methods are optional.
+Header: `RobotIK/Simulation/Package/ScenarioLogic.hpp`. What your plugin adds to a generic simulation. All methods are optional.
 
-`ScenarioLogic` is a base class: derive your class from it and override only the methods you need. The order is in `Mission::step` (`src/RobotIK/Mission/Mission.cpp`) and `Simulation::step` (`src/RobotIK/Package/Simulation.cpp`). [The order inside one step](../../architecture/03-one-step.md#-the-order-inside-one-step) shows the rest of the step.
+`ScenarioLogic` is a base class: derive your class from it and override only the methods you need. The order is in `Mission::step` (`src/RobotIK/Mission/Mission.cpp`) and `Simulation::step` (`src/RobotIK/Simulation/Package/Simulation.cpp`). [The order inside one step](../../architecture/03-one-step.md#-the-order-inside-one-step) shows the rest of the step.
 
 | Method | Called | Typical use |
 |--------|--------|-------------|

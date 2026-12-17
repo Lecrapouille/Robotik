@@ -19,9 +19,9 @@
 #include <numbers>
 
 #include "RobotIK/Mission/MissionDialog.hpp"
-#include "RobotIK/Package/Plugin/PluginAPI.hpp"
-#include "RobotIK/Package/ScenarioLogic.hpp"
-#include "RobotIK/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 // ****************************************************************************
 //! The hall of a reception robot. The people are moved by the story of the

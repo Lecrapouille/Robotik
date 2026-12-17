@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "RobotIK/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <memory>
 

@@ -7,9 +7,9 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/StandaloneMission.hpp"
-#include "RobotIK/Package/StandaloneSimulation.hpp"
-#include "RobotIK/Sim/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
 
 #include <type_traits>
 

@@ -9,9 +9,9 @@
 
 #include "PainterLogic.hpp"
 
-#include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Package/Scenario/Assertions.hpp"
-#include "RobotIK/Sim/Config.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Scenario/Assertions.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
 
 #include <map>
 

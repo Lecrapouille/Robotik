@@ -7,7 +7,7 @@
 
 #include "FlyLogic.hpp"
 
-#include "RobotIK/Package/Plugin/PluginAPI.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
 #include <chrono>
 #include <exception>

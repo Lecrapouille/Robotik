@@ -11,8 +11,8 @@
 
 #include "PickPlacePlanning.hpp"
 #include "PickPlaceSkills.hpp"
-#include "RobotIK/Package/SimulatedMission.hpp"
-#include "RobotIK/Sim/Components/Objects.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 static constexpr double APPROACH_CLEARANCE = 0.10;
 //! The lift after a grasp ends this close to its goal, without a stop: the

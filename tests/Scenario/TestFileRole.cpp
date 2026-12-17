@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/Scenario/FileRole.hpp"
+#include "RobotIK/Simulation/Scenario/FileRole.hpp"
 
 // -----------------------------------------------------------------------------
 TEST(FileRole, DoubleExtensionGivesTheRole)

@@ -10,9 +10,9 @@
 #include "main.hpp"
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
-#include "RobotIK/Package/Factory.hpp"
-#include "RobotIK/Package/Scenario/FileRole.hpp"
-#include "RobotIK/Package/Scenario/Scenario.hpp"
+#include "RobotIK/Simulation/Package/Factory.hpp"
+#include "RobotIK/Simulation/Scenario/FileRole.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
 
 #include <filesystem>
 #include <fstream>

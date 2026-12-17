@@ -14,7 +14,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include "RobotIK/Sim/Assets/AssetResolver.hpp"
+#include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 
 #include <filesystem>
 #include <optional>

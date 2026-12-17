@@ -138,7 +138,7 @@ The capacity of a machine (how many parts it holds) is the GRAFCET of the machin
 
 ### ⏱ Cycle time
 
-`robotik-run x.scenario.yaml --flowshop graph.json` runs the scenario, then measures how fast the cell repeats its work (the chronometer): the cycle time, the critical circuit (the loop of operations that sets it) and the resource that limits it. It writes the event graph for [TimedPetriNetEditor](https://github.com/Lecrapouille/TimedPetriNetEditor). A skill that loads or unloads a machine must reserve the resource of the machine: that is how the chronometer sees the parts go from one to the other. The Flowshop panel of `robotik-sim` shows the same measure (`include/RobotIK/Package/EventGraph.hpp`).
+`robotik-run x.scenario.yaml --flowshop graph.json` runs the scenario, then measures how fast the cell repeats its work (the chronometer): the cycle time, the critical circuit (the loop of operations that sets it) and the resource that limits it. It writes the event graph for [TimedPetriNetEditor](https://github.com/Lecrapouille/TimedPetriNetEditor). A skill that loads or unloads a machine must reserve the resource of the machine: that is how the chronometer sees the parts go from one to the other. The Flowshop panel of `robotik-sim` shows the same measure (`include/RobotIK/Simulation/Package/EventGraph.hpp`).
 
 ## 🎛 Inputs
 

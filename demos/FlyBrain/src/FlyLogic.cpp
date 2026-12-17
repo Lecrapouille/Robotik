@@ -7,12 +7,12 @@
 
 #include "FlyLogic.hpp"
 
-#include "RobotIK/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
-#include "RobotIK/Sim/Assets/AssetResolver.hpp"
-#include "RobotIK/Sim/Components/Objects.hpp"
-#include "RobotIK/Sim/SceneView.hpp"
+#include "RobotIK/Simulation/Assets/AssetResolver.hpp"
+#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
+#include "RobotIK/Simulation/Scene/SceneView.hpp"
 
 #include <algorithm>
 #include <cmath>

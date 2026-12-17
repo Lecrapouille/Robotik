@@ -23,7 +23,7 @@
 #include "SkillView.hpp"
 #include "Ui.hpp"
 
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 
 #include <imgui.h>

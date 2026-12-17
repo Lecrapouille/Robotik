@@ -17,7 +17,7 @@
 
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Package/Learning/SimulationEnvironment.hpp"
+#include "RobotIK/Simulation/Learning/SimulationEnvironment.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include <cstdint>

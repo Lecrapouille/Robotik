@@ -17,7 +17,7 @@
 #include "LineFollowerLogic.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
-#include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
 #include <opencv2/imgproc.hpp>
 

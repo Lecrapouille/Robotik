@@ -10,8 +10,8 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/ScenarioLogic.hpp"
-#include "RobotIK/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 
 #include <stdexcept>

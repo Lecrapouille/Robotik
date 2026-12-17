@@ -8,12 +8,13 @@ The words of RobotIK, in simple English. The comments of the headers use them; e
 
 | Layer | In one sentence | Folder |
 |-------|-----------------|--------|
-| **Package** | The simulation of a job (simulated mission, story, faults), the files that describe it (YAML, plugins) and the verdict of a run. | `include/RobotIK/Package/` |
+| **Package** | The simulation of a job (simulated mission, story, faults), the files that describe it (YAML, plugins) and the verdict of a run. | `include/RobotIK/Simulation/Package/` |
 | **Mission** | A job for a team of robots, real or simulated: a controller, the skills, the beliefs, the dialog. No truth. | `include/RobotIK/Mission/` |
-| **Cell** | Robots and objects in one physics, and the true state of this world. | `include/RobotIK/Cell/` |
+| **Cell** | Robots and objects in one physics, and the true state of this world. | `include/RobotIK/Simulation/Cell/` |
 | **Autonomy** | What decides: skills, scheduler, beliefs, perception, planner. It never sees the truth. | `include/RobotIK/Autonomy/` |
+| **Sim** | Scenes, robot models and YAML data for the simulator. | `include/RobotIK/Simulation/Scene/` and `include/RobotIK/Simulation/Assets/` |
 | **Robot** | One robot: its joints, sensors, actuators and kinematics. | `include/RobotIK/Robot/` |
-| **Backends** | The engines and the drivers that move the joints (MuJoCo). | `include/RobotIK/Backends/` |
+| **Backends** | The engines and the drivers that move the joints (MuJoCo). | `include/RobotIK/Simulation/Backends/` |
 | **Hal** | What a backend implements and sees: the hardware abstraction layer. | `include/RobotIK/Hal/` |
 | **Common** | Small tools every layer uses: units, errors, signals, random, conditions. | `include/RobotIK/Common/` |
 

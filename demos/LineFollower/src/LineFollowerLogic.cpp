@@ -11,7 +11,7 @@
 
 #include "RobotIK/Autonomy/Perception/Localization.hpp"
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"

@@ -7,11 +7,11 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
 #include "PickPlaceLogic.hpp"
 
-#include "RobotIK/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/World/World.hpp"
 
