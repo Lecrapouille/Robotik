@@ -53,6 +53,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Robot clock**: the time of a robot, given by its backend after each step: the simulated time, or the stamp of the last reading on hardware. In a cell, the decisions read one *clock* for all the robots (see **Clock**).
 - **RobotIo**: what a backend reads and writes of one robot: the joint names, their commands, the measured positions and the base. A view on the arrays of the robot, without the robot class.
 - **Sensor**: a device that measures: camera, IMU (motion), lidar (distance), force-torque.
+- **Sensor source**: the driver that gives the values of an IMU, a range scanner or a force-torque sensor on a real robot (`SensorSource`, TypedSensor.hpp). Without one, the sensor computes its values in the simulator. The code that reads the sensor does not know which one.
 - **Frame source**: what gives the images of a camera: the renderer of the simulator, a real webcam, a test that makes pixels (`FrameSource`, Camera.hpp). The code that reads the images does not know which one.
 - **SI units**: metres, seconds, radians, newtons. The types carry them (`Seconds`, `Radians`...), so a length cannot be given for an angle.
 - **Singular posture**: a posture where the tool cannot move in some direction (for example two axes of the wrist in line). Near it, a small move of the tool needs a very fast joint. A straight line (MoveL) that passes near one is refused.

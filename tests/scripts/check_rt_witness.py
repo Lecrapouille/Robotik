@@ -23,12 +23,12 @@ The script:
    that is not allowed in the real-time core;
 4. lists the includes of forbidden libraries in Common, Hal and Robot;
 5. runs the witness. It counts the allocations of the steps after
-   RobotTeam::activate (it replaces malloc): a robot without sensors that
-   plays a planned move and searches an inverse kinematics at each step
-   must make none (exit 3 otherwise, phases P2 and P5); the count with
-   sensors is printed (phase P6).
+   RobotTeam::activate (it replaces malloc): a robot that plays a planned
+   move and searches an inverse kinematics at each step must make none
+   (phases P2 and P5), nor a robot with an IMU and a range scanner (phase
+   P6); exit 3 otherwise.
 
-See ROADMAP-TEMPS-REEL.md, phases P0 to P5. Needs a built robotik-rt
+See ROADMAP-TEMPS-REEL.md, phases P0 to P6. Needs a built robotik-rt
 (make robotik-rt).
 
 Usage: check_rt_witness.py [repository root] [--strict]
@@ -208,12 +208,14 @@ int main(int argc, char** argv)
     std::size_t const bare_allocations =
         run(bare_team, bare_driver, &controller);
 
-    // The same robot with sensors: their allocations are phase P6.
+    // The same robot with sensors, one late: their readings are reserved
+    // at activate (phase P6).
     robotik::RobotTeam team;
     robotik::RobotRuntime& runtime = team.addRobot("sensed", argv[1]);
     runtime.addActuator<robotik::JointGroup>("arm");
     robotik::ImuDesc imu;
     imu.parent = "arm_link";
+    imu.latency = 0.02_s;
     (void)runtime.addSensor<robotik::Imu>("imu", imu);
     robotik::RangeScannerDesc range;
     range.beams = 8;
@@ -235,7 +237,7 @@ int main(int argc, char** argv)
     {
         return 2;
     }
-    return bare_allocations == 0 ? 0 : 3;
+    return bare_allocations == 0 && sensor_allocations == 0 ? 0 : 3;
 }
 '''
 

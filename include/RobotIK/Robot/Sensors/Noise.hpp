@@ -30,9 +30,11 @@
 #include "RobotIK/Common/Random.hpp"
 
 #include <cmath>
-#include <deque>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <utility>
+#include <vector>
 
 namespace robotik
 {
@@ -165,15 +167,24 @@ template <class Quantity>
 //! The stamp of a sample stays its capture time: the code that reads it
 //! sees an old measurement, and knows how old it is.
 //!
+//! How: a ring of samples. @ref reserve gives it its slots before the
+//! control cycle, each one a copy of a sample of the right shape (the name
+//! of its frame, the size of its arrays). A sample is written in its slot
+//! (@ref acquire) and delivered by an exchange with the current one
+//! (@ref advance): the memory of the samples goes round, and after
+//! @ref reserve the buffer allocates nothing.
+//!
 //! @code
 //! robotik::LatencyBuffer<robotik::ImuReading> buffer;
 //! buffer.setLatency(Seconds(0.02));
-//! buffer.push(now, reading);           // captured now
+//! buffer.reserve(4, robotik::ImuReading{});  // before the cycle
+//! robotik::ImuReading& slot = buffer.acquire(now);
+//! slot.stamp = now;                          // captured now
 //! if (buffer.advance(now + Seconds(0.02)))
-//!     use(buffer.getCurrent());        // delivered 20 ms later
+//!     use(buffer.getCurrent());              // delivered 20 ms later
 //! @endcode
 //!
-//! @tparam Sample Reading type, default constructible.
+//! @tparam Sample Reading type, derived from @ref Measurement.
 // ****************************************************************************
 template <class Sample>
 class LatencyBuffer
@@ -181,13 +192,77 @@ class LatencyBuffer
 public:
 
     // -------------------------------------------------------------------------
-    //! Queues a sample.
+    //! Gives the buffer its memory: @p p_capacity slots and the current
+    //! sample, each a copy of @p p_shape. Call it before the control cycle:
+    //! after it, a full buffer drops its oldest sample (@ref countDropped)
+    //! instead of growing. The samples waiting are lost.
+    //! @param p_capacity Most samples waiting at once; at least 1.
+    //! @param p_shape A sample of the right shape (frame name, array sizes).
+    // -------------------------------------------------------------------------
+    void reserve(std::size_t p_capacity, Sample const& p_shape)
+    {
+        m_slots.assign(std::max<std::size_t>(p_capacity, 1U),
+                       Slot{ Seconds(0.0), p_shape });
+        m_current = p_shape;
+        m_head = 0;
+        m_count = 0;
+        m_reserved = true;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Takes the slot of a new sample, to be filled by the caller at once.
+    //! The slot holds an old sample: write every field. When the buffer is
+    //! full, the oldest sample waiting is dropped; a buffer never reserved
+    //! grows instead.
+    //! @param p_now Capture time: the sample is due at @p p_now + latency.
+    //! @return The slot, valid until the next call on the buffer.
+    // -------------------------------------------------------------------------
+    Sample& acquire(Seconds p_now)
+    {
+        if (m_count == m_slots.size())
+        {
+            if (m_reserved && !m_slots.empty())
+            {
+                m_head = (m_head + 1U) % m_slots.size();
+                --m_count;
+                ++m_dropped;
+            }
+            else
+            {
+                std::rotate(m_slots.begin(),
+                            m_slots.begin() +
+                                static_cast<std::ptrdiff_t>(m_head),
+                            m_slots.end());
+                m_head = 0;
+                m_slots.emplace_back();
+            }
+        }
+        Slot& slot = m_slots[(m_head + m_count) % m_slots.size()];
+        ++m_count;
+        slot.due = p_now + m_latency;
+        return slot.sample;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Gives back the slot of the last @ref acquire: the capture failed.
+    // -------------------------------------------------------------------------
+    void cancel()
+    {
+        if (m_count > 0U)
+        {
+            --m_count;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    //! Queues a copy of a sample (out of the control cycle: the copy may
+    //! allocate).
     //! @param p_now Capture time.
     //! @param p_sample Captured sample.
     // -------------------------------------------------------------------------
     void push(Seconds p_now, Sample p_sample)
     {
-        m_pending.emplace_back(p_now + m_latency, std::move(p_sample));
+        acquire(p_now) = std::move(p_sample);
     }
 
     // -------------------------------------------------------------------------
@@ -199,28 +274,34 @@ public:
     bool advance(Seconds p_now)
     {
         bool delivered = false;
-        while (!m_pending.empty() &&
-               m_pending.front().first.value() <= p_now.value() + 1e-9)
+        while (m_count > 0U &&
+               m_slots[m_head].due.value() <= p_now.value() + 1e-9)
         {
-            m_current = std::move(m_pending.front().second);
-            m_pending.pop_front();
+            std::swap(m_current, m_slots[m_head].sample);
+            m_head = (m_head + 1U) % m_slots.size();
+            --m_count;
             delivered = true;
         }
         return delivered;
     }
 
     // -------------------------------------------------------------------------
-    //! Drops the pending samples and resets @ref getCurrent (a new run).
+    //! Drops the samples waiting and makes @ref getCurrent invalid (a new
+    //! run). The memory stays: no allocation at the next samples.
     // -------------------------------------------------------------------------
     void clear()
     {
-        m_pending.clear();
-        m_current = Sample{};
+        m_head = 0;
+        m_count = 0;
+        m_dropped = 0;
+        m_current.stamp = Seconds(0.0);
+        m_current.sequence = 0;
+        m_current.valid = false;
     }
 
     // -------------------------------------------------------------------------
     //! @return The last delivered sample: the reading of the sensor
-    //!   (default before the first one).
+    //!   (invalid before the first one).
     // -------------------------------------------------------------------------
     [[nodiscard]] Sample const& getCurrent() const
     {
@@ -253,12 +334,38 @@ public:
         return m_latency;
     }
 
+    // -------------------------------------------------------------------------
+    //! @return The samples dropped by a full buffer since the last
+    //!   @ref clear: more than zero means @ref reserve was too small.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::uint64_t countDropped() const
+    {
+        return m_dropped;
+    }
+
 private:
+
+    //! A sample and the time it is due.
+    struct Slot
+    {
+        //! Capture time plus latency.
+        Seconds due{ 0.0 };
+        //! The sample.
+        Sample sample{};
+    };
 
     //! Delay between a capture and its delivery.
     Seconds m_latency{ 0.0 };
-    //! Samples not yet delivered, with their delivery time.
-    std::deque<std::pair<Seconds, Sample>> m_pending;
+    //! The ring of samples; @ref m_count of them wait from @ref m_head.
+    std::vector<Slot> m_slots;
+    //! Index of the oldest sample waiting.
+    std::size_t m_head = 0;
+    //! Number of samples waiting.
+    std::size_t m_count = 0;
+    //! Samples dropped by a full buffer.
+    std::uint64_t m_dropped = 0;
+    //! True after @ref reserve: a full buffer drops instead of growing.
+    bool m_reserved = false;
     //! Last delivered sample.
     Sample m_current{};
 };

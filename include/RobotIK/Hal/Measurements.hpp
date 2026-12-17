@@ -60,6 +60,37 @@ struct Measurement
     bool valid = false;
 };
 
+// ----------------------------------------------------------------------------
+//! How old a reading is: a driver that stops sending leaves the last
+//! reading in place, and only its age tells it.
+//! @param p_reading A sensor reading.
+//! @param p_now The robot clock now.
+//! @return The time since the capture.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline Seconds getAge(Measurement const& p_reading, Seconds p_now)
+{
+    return p_now - p_reading.stamp;
+}
+
+// ----------------------------------------------------------------------------
+//! Tells whether a reading can still be used: valid, and captured less than
+//! @p p_max_age ago. Each reader chooses its age: a balance loop wants a
+//! few milliseconds, a map of the room accepts a second.
+//! @code
+//! if (robotik::isFresh(imu.getReading(), context.time(), 0.02_s))
+//!     balance(imu.getReading());
+//! @endcode
+//! @param p_reading A sensor reading.
+//! @param p_now The robot clock now.
+//! @param p_max_age The oldest capture accepted.
+//! @return True when the reading is valid and recent enough.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline bool
+isFresh(Measurement const& p_reading, Seconds p_now, Seconds p_max_age)
+{
+    return p_reading.valid && getAge(p_reading, p_now) <= p_max_age;
+}
+
 // ****************************************************************************
 //! Velocity of a frame.
 //!

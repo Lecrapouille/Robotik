@@ -24,8 +24,7 @@
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Hal/Measurements.hpp"
 #include "RobotIK/Robot/Sensors/Noise.hpp"
-#include "RobotIK/Robot/Sensors/Sensor.hpp"
-
+#include "RobotIK/Robot/Sensors/TypedSensor.hpp"
 
 #include <string>
 
@@ -62,8 +61,9 @@ struct ForceTorqueDesc
 //! the ground. The two values together are called a wrench.
 //!
 //! How: in simulation it reads the wrench from the physics
-//! (@ref PhysicsWorld::wrench), then adds the noise. Without a physics (on
-//! hardware, or a kinematic backend) the sensor takes no sample.
+//! (@ref PhysicsWorld::wrench), then adds the noise. Without a physics (a
+//! kinematic backend) the sensor takes no sample. On hardware its driver
+//! is a @ref SensorSource (@ref setSource).
 //!
 //! @code
 //! auto& ft =
@@ -73,7 +73,7 @@ struct ForceTorqueDesc
 //!     return robotik::Status::SUCCESS; // touched
 //! @endcode
 // ****************************************************************************
-class ForceTorqueSensor final: public Sensor
+class ForceTorqueSensor final: public TypedSensor<ForceTorqueReading>
 {
 public:
 
@@ -84,14 +84,6 @@ public:
     ForceTorqueSensor(std::string p_name, ForceTorqueDesc p_config);
 
     // -------------------------------------------------------------------------
-    //! Marks the current reading invalid: the resource of the sensor failed.
-    // -------------------------------------------------------------------------
-    void invalidate() override
-    {
-        m_readings.getCurrent().valid = false;
-    }
-
-    // -------------------------------------------------------------------------
     //! Restarts the noise generator (a new run): the same seed gives the
     //! same noise.
     //! @param p_seed Seed of the noise.
@@ -99,15 +91,6 @@ public:
     void setSeed(Seed p_seed)
     {
         m_random = Random(p_seed);
-    }
-
-    // -------------------------------------------------------------------------
-    //! @return Last delivered reading, in the frame of the measured link.
-    //!   Check @c valid before use.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] ForceTorqueReading const& getReading() const
-    {
-        return m_readings.getCurrent();
     }
 
     // -------------------------------------------------------------------------
@@ -121,19 +104,16 @@ public:
 
 protected:
 
-    //! Reads the wrench from the backend and adds the noise.
-    bool sample(RobotRuntime const& p_robot, Seconds p_now) override;
-    //! Clears the readings waiting for their latency.
-    void restart() override;
-    //! Publishes the readings whose latency has elapsed.
-    void deliver(Seconds p_now) override;
+    //! Reads the wrench from the physics and adds the noise.
+    bool simulate(RobotRuntime const& p_robot,
+                  ForceTorqueReading& p_reading) override;
+    //! The reading is in the frame of the measured link.
+    void shape(ForceTorqueReading& p_reading) const override;
 
 private:
 
     //! Configuration given at construction.
     ForceTorqueDesc m_config;
-    //! Readings waiting for their latency, and the current one.
-    LatencyBuffer<ForceTorqueReading> m_readings;
     //! Noise generator.
     Random m_random;
 };

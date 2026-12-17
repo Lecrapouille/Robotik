@@ -26,6 +26,8 @@ The core of RobotIK does not depend on OpenCV. A camera gives a generic `robotik
 
 Every measure has a common header (`Measurement`): the time of the capture, the frame, a sequence number and a validity flag. `NoiseModel` adds the faults of a real sensor: a constant error (bias), random noise, a step size (resolution) and a maximum (saturation). `LatencyBuffer` delivers the measure late, but keeps the time of the capture.
 
+The same sensor runs in the simulator and on a robot. An IMU, a range scanner or a force-torque sensor computes its values from the physics, unless a driver is connected to it (`SensorSource`, [TypedSensor.hpp](../../include/RobotIK/Robot/Sensors/TypedSensor.hpp)). With a driver, the sensor adds no noise: the values are real. A driver that stops sending leaves the last reading in place, so the reader checks its age: `isFresh(reading, now, max_age)`. The readings are reserved when the robot is prepared, so a sample allocates no memory.
+
 ## 🎭 When a test does not need a detector
 
 Writing a good detector takes time, and a test of the plan does not need one. The scenario can then choose a perception fidelity that copies the truth into the beliefs, per object: `perception: { fidelity: truth }`, or `blind: truth` when no camera has an image. It is a stand-in (a mock), like a simpler physics. The mission does it, never a skill, and the report of the run says so ([Truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)).

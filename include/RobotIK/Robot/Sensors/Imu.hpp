@@ -26,8 +26,7 @@
 #include "RobotIK/Hal/Measurements.hpp"
 #include "RobotIK/Robot/LinkRef.hpp"
 #include "RobotIK/Robot/Sensors/Noise.hpp"
-#include "RobotIK/Robot/Sensors/Sensor.hpp"
-
+#include "RobotIK/Robot/Sensors/TypedSensor.hpp"
 
 #include <string>
 
@@ -68,7 +67,8 @@ struct ImuDesc
 //! base, then link, then mount), so it works with any backend that measures
 //! the base. The speed and the acceleration are differences of the last
 //! poses (finite differences), as a real IMU sums over its period. The first
-//! sample after a reset reads the robot at rest.
+//! sample after a reset reads the robot at rest. On hardware its driver is
+//! a @ref SensorSource (@ref setSource).
 //!
 //! @code
 //! auto& imu = runtime.addSensor<robotik::Imu>(
@@ -76,7 +76,7 @@ struct ImuDesc
 //! double const heading = imu.getReading().orientation.yaw().value();
 //! @endcode
 // ****************************************************************************
-class Imu final: public Sensor
+class Imu final: public TypedSensor<ImuReading>
 {
 public:
 
@@ -85,14 +85,6 @@ public:
     //! @param p_config Mount, rate, latency and noise.
     // -------------------------------------------------------------------------
     Imu(std::string p_name, ImuDesc p_config = {});
-
-    // -------------------------------------------------------------------------
-    //! Marks the current reading invalid: the resource of the sensor failed.
-    // -------------------------------------------------------------------------
-    void invalidate() override
-    {
-        m_readings.getCurrent().valid = false;
-    }
 
     // -------------------------------------------------------------------------
     //! Restarts the noise generator (a new run): the same seed gives the
@@ -105,14 +97,6 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return Last delivered reading. Check @c valid before use.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] ImuReading const& getReading() const
-    {
-        return m_readings.getCurrent();
-    }
-
-    // -------------------------------------------------------------------------
     //! @return The configuration given at construction (mount, rate,
     //!   latency, noise).
     // -------------------------------------------------------------------------
@@ -122,29 +106,24 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Finds the link of the sensor once (see @c Sensor::prepare).
+    //! Finds the link of the sensor once and reserves its readings (see
+    //! @c Sensor::prepare).
     // -------------------------------------------------------------------------
     void prepare(RobotRuntime const& p_robot) override;
 
 protected:
 
     //! Measures the motion of the IMU frame and adds the noise.
-    bool sample(RobotRuntime const& p_robot, Seconds p_now) override;
+    bool simulate(RobotRuntime const& p_robot, ImuReading& p_reading) override;
     //! Forgets the previous poses (the next sample reads the robot at rest).
     void restart() override;
-    //! Publishes the readings whose latency has elapsed.
-    void deliver(Seconds p_now) override;
 
 private:
 
     //! Configuration given at construction.
     ImuDesc m_config;
-    //! Readings waiting for their latency, and the current one.
-    LatencyBuffer<ImuReading> m_readings;
-    //! Link carrying the sensor, found at the first sample of an episode.
+    //! Link carrying the sensor, found by @ref prepare.
     LinkRef m_link;
-    //! True once @ref m_link is found.
-    bool m_resolved = false;
     //! Noise generator.
     Random m_random;
     //! World pose of the IMU frame at the previous sample.

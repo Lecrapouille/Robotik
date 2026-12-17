@@ -54,7 +54,9 @@ class RobotRuntime;
 //! @li the measurement: the reading, a @ref Measurement header plus typed
 //!     data, published once its latency has elapsed.
 //!
-//! A sensor never knows which algorithm consumes it.
+//! A sensor never knows which algorithm consumes it. A sensor with one
+//! reading derives from @ref TypedSensor, which gives the reading, its
+//! latency and its hardware source (@ref SensorSource).
 //!
 //! @code
 //! class Thermometer final : public robotik::Sensor

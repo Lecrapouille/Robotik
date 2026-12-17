@@ -37,47 +37,36 @@ static Vector3 rotationVector(Quaternion p_q)
 
 // -----------------------------------------------------------------------------
 Imu::Imu(std::string p_name, ImuDesc p_config)
-    : Sensor(std::move(p_name), p_config.frequency),
+    : TypedSensor(std::move(p_name), p_config.frequency, p_config.latency),
       m_config(std::move(p_config))
 {
-    m_readings.setLatency(m_config.latency);
 }
 
 // -----------------------------------------------------------------------------
 void Imu::restart()
 {
-    m_resolved = false;
+    TypedSensor::restart();
     m_history = 0;
     m_previous_velocity = Vector3::ZERO;
-    m_readings.clear();
-}
-
-// -----------------------------------------------------------------------------
-void Imu::deliver(Seconds p_now)
-{
-    (void)m_readings.advance(p_now);
 }
 
 // -----------------------------------------------------------------------------
 void Imu::prepare(RobotRuntime const& p_robot)
 {
     m_link = p_robot.robot().requireLink(m_config.parent);
-    m_resolved = true;
+    TypedSensor::prepare(p_robot);
 }
 
 // -----------------------------------------------------------------------------
-bool Imu::sample(RobotRuntime const& p_robot, Seconds p_now)
+bool Imu::simulate(RobotRuntime const& p_robot, ImuReading& p_reading)
 {
-    if (!m_resolved)
-    {
-        prepare(p_robot); // a sensor sampled without a prepared robot
-    }
+    Seconds const now = p_reading.stamp;
     Pose const pose = p_robot.getTrueWorldPose(m_link) * m_config.mount;
     Vector3 velocity = Vector3::ZERO;
     Vector3 acceleration = Vector3::ZERO;
     Vector3 angular_velocity = Vector3::ZERO;
 
-    double const dt = (p_now - m_previous_stamp).value();
+    double const dt = (now - m_previous_stamp).value();
     if (m_history > 0 && dt > 0.0)
     {
         velocity = (pose.position - m_previous_pose.position) * (1.0 / dt);
@@ -94,21 +83,15 @@ bool Imu::sample(RobotRuntime const& p_robot, Seconds p_now)
     Vector3 const specific_force =
         to_sensor * (acceleration + Vector3(0.0, 0.0, STANDARD_GRAVITY));
 
-    ImuReading reading;
-    reading.stamp = p_now;
-    reading.frame = getName();
-    reading.sequence = countSamples() + 1U;
-    reading.valid = true;
-    reading.acceleration = withUnit<LinearAcceleration>(
+    p_reading.acceleration = withUnit<LinearAcceleration>(
         applyNoise(m_config.accelerometer, specific_force, m_random));
-    reading.angular_velocity = withUnit<AngularVelocity>(
+    p_reading.angular_velocity = withUnit<AngularVelocity>(
         applyNoise(m_config.gyroscope, angular_velocity, m_random));
-    reading.orientation = pose.rotation;
-    m_readings.push(p_now, std::move(reading));
+    p_reading.orientation = pose.rotation;
 
     m_previous_pose = pose;
     m_previous_velocity = velocity;
-    m_previous_stamp = p_now;
+    m_previous_stamp = now;
     m_history = std::min(m_history + 1, 2);
     return true;
 }

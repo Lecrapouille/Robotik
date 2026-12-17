@@ -23,8 +23,7 @@
 #include "RobotIK/Hal/Measurements.hpp"
 #include "RobotIK/Robot/LinkRef.hpp"
 #include "RobotIK/Robot/Sensors/Noise.hpp"
-#include "RobotIK/Robot/Sensors/Sensor.hpp"
-
+#include "RobotIK/Robot/Sensors/TypedSensor.hpp"
 
 #include <cstdint>
 #include <numbers>
@@ -71,7 +70,9 @@ struct RangeScannerDesc
 //!
 //! How: in simulation it casts each beam in the physics
 //! (@ref PhysicsWorld::raycast) and against the objects of the world, then
-//! adds the noise.
+//! adds the noise. On hardware its driver is a @ref SensorSource
+//! (@ref setSource) that writes one distance per beam: the scan has its
+//! beams from the start, so a scan allocates nothing.
 //!
 //! @code
 //! auto& lidar = runtime.addSensor<robotik::RangeScanner>(
@@ -80,7 +81,7 @@ struct RangeScannerDesc
 //! Lengthf const front = reading.ranges[reading.ranges.size() / 2];
 //! @endcode
 // ****************************************************************************
-class RangeScanner final: public Sensor
+class RangeScanner final: public TypedSensor<RangeScanReading>
 {
 public:
 
@@ -89,14 +90,6 @@ public:
     //! @param p_config Mount, beams, range, rate and noise.
     // -------------------------------------------------------------------------
     RangeScanner(std::string p_name, RangeScannerDesc p_config = {});
-
-    // -------------------------------------------------------------------------
-    //! Marks the current scan invalid: the resource of the sensor failed.
-    // -------------------------------------------------------------------------
-    void invalidate() override
-    {
-        m_scans.getCurrent().valid = false;
-    }
 
     // -------------------------------------------------------------------------
     //! Restarts the noise generator (a new run): the same seed gives the
@@ -109,14 +102,6 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return Last delivered scan. Check @c valid before use.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] RangeScanReading const& getReading() const
-    {
-        return m_scans.getCurrent();
-    }
-
-    // -------------------------------------------------------------------------
     //! @return The configuration given at construction (mount, rate,
     //!   latency, noise).
     // -------------------------------------------------------------------------
@@ -126,29 +111,25 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Finds the link of the sensor once (see @c Sensor::prepare).
+    //! Finds the link of the sensor once and reserves its scans (see
+    //! @c Sensor::prepare).
     // -------------------------------------------------------------------------
     void prepare(RobotRuntime const& p_robot) override;
 
 protected:
 
     //! Casts every beam and adds the noise.
-    bool sample(RobotRuntime const& p_robot, Seconds p_now) override;
-    //! Clears the scans waiting for their latency.
-    void restart() override;
-    //! Publishes the scans whose latency has elapsed.
-    void deliver(Seconds p_now) override;
+    bool simulate(RobotRuntime const& p_robot,
+                  RangeScanReading& p_scan) override;
+    //! One distance per beam, and the fixed fields of the fan.
+    void shape(RangeScanReading& p_scan) const override;
 
 private:
 
     //! Configuration given at construction.
     RangeScannerDesc m_config;
-    //! Scans waiting for their latency, and the current one.
-    LatencyBuffer<RangeScanReading> m_scans;
-    //! Link carrying the sensor, found at the first sample of an episode.
+    //! Link carrying the sensor, found by @ref prepare.
     LinkRef m_link;
-    //! True once @ref m_link is found.
-    bool m_resolved = false;
     //! Noise generator.
     Random m_random;
 };
