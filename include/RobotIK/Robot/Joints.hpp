@@ -39,7 +39,6 @@
 
 #pragma once
 
-#include "Compages/World/Kinematics/Joint.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Hal/JointTypes.hpp"
@@ -79,11 +78,10 @@ struct JointUnits;
 template <>
 struct JointUnits<Radians>
 {
-    using State = compages::world::RevoluteState; //!< Compages state component.
-    using Velocity = AngularVelocity;             //!< Speed unit.
-    using Acceleration = AngularAcceleration;     //!< Acceleration unit.
-    using Jerk = AngularJerk;                     //!< Jerk unit.
-    using Effort = Torque;                        //!< Effort unit.
+    using Velocity = AngularVelocity;         //!< Speed unit.
+    using Acceleration = AngularAcceleration; //!< Acceleration unit.
+    using Jerk = AngularJerk;                 //!< Jerk unit.
+    using Effort = Torque;                    //!< Effort unit.
 };
 
 // ****************************************************************************
@@ -92,8 +90,6 @@ struct JointUnits<Radians>
 template <>
 struct JointUnits<Length>
 {
-    using State =
-        compages::world::PrismaticState;     //!< Compages state component.
     using Velocity = LinearVelocity;         //!< Speed unit.
     using Acceleration = LinearAcceleration; //!< Acceleration unit.
     using Jerk = LinearJerk;                 //!< Jerk unit.

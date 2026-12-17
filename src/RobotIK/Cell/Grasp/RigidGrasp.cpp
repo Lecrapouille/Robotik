@@ -8,7 +8,7 @@
 #include "RobotIK/Cell/Grasp/GraspModel.hpp"
 
 #include "RobotIK/Hal/RobotBackend.hpp"
-#include "RobotIK/Robot/Components/Objects.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include "Compages/World/Entity.hpp"

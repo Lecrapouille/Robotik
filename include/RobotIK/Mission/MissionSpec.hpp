@@ -30,7 +30,7 @@
 #include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
 #include "RobotIK/Cell/CellDesc.hpp"
 #include "RobotIK/Common/Condition.hpp"
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Mission/Faults.hpp"

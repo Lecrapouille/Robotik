@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Package/Scenario/DialogFile.hpp"

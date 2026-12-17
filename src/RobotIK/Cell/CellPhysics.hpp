@@ -25,7 +25,7 @@
 #include "RobotIK/Backends/External/ExternalWorld.hpp"
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Cell/CellDesc.hpp"
-#include "RobotIK/Cell/RobotTeam.hpp"
+#include "RobotIK/Robot/RobotTeam.hpp"
 
 #include <memory>
 #include <string>

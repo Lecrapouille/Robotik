@@ -34,7 +34,7 @@
 #pragma once
 
 #include "RobotIK/Package/Plugin/PluginABI.h"
-#include "robotik-core/project_info.hpp"
+#include "robotik-simulation/project_info.hpp"
 
 // <version> defines __GLIBCXX__ or _LIBCPP_VERSION: without it, the result
 // depends on the headers included before this one.
@@ -63,6 +63,6 @@
 
 //! The build of RobotIK this code is compiled with.
 #define ROBOTIK_PLUGIN_BUILD_ID                                    \
-    "robotik " ROBOTIK_CORE_VERSION " abi " ROBOTIK_BUILD_ID_TEXT( \
+    "robotik " ROBOTIK_SIMULATION_VERSION " abi " ROBOTIK_BUILD_ID_TEXT( \
         ROBOTIK_PLUGIN_ABI_VERSION) " compiler " __VERSION__       \
         ROBOTIK_BUILD_ID_STDLIB ROBOTIK_BUILD_ID_DEBUG

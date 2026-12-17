@@ -15,6 +15,6 @@ ifneq ($(TARGET_OS),Emscripten)
     robotik-host.SOURCES := Headless.cpp ExternalServer.cpp
     robotik-host.PUBLIC_INCLUDES := .
     robotik-host.PUBLIC_DEFINES := ROBOTIK_HAS_HOST=1
-    robotik-host.DEPENDS := robotik-core
+    robotik-host.DEPENDS := robotik-simulation
     robotik-host.PKG_CONFIG := sfml-network
 endif

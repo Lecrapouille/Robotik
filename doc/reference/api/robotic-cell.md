@@ -89,7 +89,7 @@ The cell supplies one clock for the mission, its contexts, its trees and its pla
 
 A cell owns one [`RobotRuntime`](robot.md) per robot. `robot()` gives the interface used by skills; `runtime()` gives access to the backend and writable measurements. From a const cell, both interfaces are read only.
 
-A `RoboticCell` is a `RobotTeam` (`RobotIK/Cell/RobotTeam.hpp`) with a simulated world on top. The team is the part that also exists on real robots: the robots, their shared resources, the devices of the cell, the clock and the order of a step. Every robot sends its commands, the shared physics moves once, then every robot reads its measures and its sensors. The cell adds the objects, the 3D scene, the grasps, the contacts and the truth. The methods of the first table below come from the team. A program on real robots builds a `RobotTeam` alone, with `addRobot(id, urdf)`, a backend per robot, `activate()` and `step(dt)`.
+A `RoboticCell` is a `RobotTeam` (`RobotIK/Robot/RobotTeam.hpp`) with a simulated world on top. The team is the part that also exists on real robots: the robots, their shared resources, the devices of the cell, the clock and the order of a step. Every robot sends its commands, the shared physics moves once, then every robot reads its measures and its sensors. The cell adds the objects, the 3D scene, the grasps, the contacts and the truth. The methods of the first table below come from the team. A program on real robots builds a `RobotTeam` alone, with `addRobot(id, urdf)`, a backend per robot, `activate()` and `step(dt)`.
 
 | Method | Returns |
 |--------|---------|

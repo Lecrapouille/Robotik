@@ -5,9 +5,8 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Cell/RobotTeam.hpp"
+#include "RobotIK/Robot/RobotTeam.hpp"
 
-#include "RobotIK/Cell/CellDesc.hpp"
 #include "RobotIK/Hal/PhysicsWorld.hpp"
 
 #include <cmath>

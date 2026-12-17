@@ -5,9 +5,9 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Robot/StandaloneRobot.hpp"
+#include "RobotIK/Sim/StandaloneRobot.hpp"
 
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
 
 #include <exception>
 

@@ -7,7 +7,7 @@
 
 #include "RobotIK/Package/StandaloneSimulation.hpp"
 
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
 
 #include <exception>
 

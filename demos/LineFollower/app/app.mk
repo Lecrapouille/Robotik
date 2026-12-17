@@ -13,7 +13,7 @@ ifneq ($(filter robotik_line_follower,$(TARGETS)),)
     robotik-demo-line-follower.DESCRIPTION := Demo: AprilTag localization and line following, headless
     robotik-demo-line-follower.SOURCES := main.cpp $(filter-out ../src/Plugin.cpp,$(patsubst $(HERE)%,%,$(wildcard $(HERE)../src/*.cpp)))
     robotik-demo-line-follower.INCLUDES := . ../src
-    robotik-demo-line-follower.DEPENDS := robotik-core apriltag stb
+    robotik-demo-line-follower.DEPENDS := robotik-simulation apriltag stb
     robotik-demo-line-follower.LIBS := $(LINE_FOLLOWER_OPENCV_LIBS)
     robotik-demo-line-follower.CXXFLAGS := $(robotik_line_follower.CXXFLAGS)
 endif

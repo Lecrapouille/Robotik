@@ -8,13 +8,13 @@
 #pragma once
 
 // Generated file holding project information
-#include "robotik-core/project_info.hpp"
+#include "robotik-simulation/project_info.hpp"
 
 // Google Test and Google Mock frameworks
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
 
 #include <filesystem>
 #include <optional>

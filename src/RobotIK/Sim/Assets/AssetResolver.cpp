@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
 
 #include "RobotIK/Common/File.hpp"
 

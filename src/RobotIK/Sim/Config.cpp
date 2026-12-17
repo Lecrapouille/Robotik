@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/SExpression.hpp"
 
 #include "BlackThorn/Builder/Yaml.hpp"

@@ -9,10 +9,10 @@
 #include "WalkSkills.hpp"
 
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Mission/Mission.hpp"
-#include "RobotIK/Robot/SceneView.hpp"
+#include "RobotIK/Sim/SceneView.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
 
 #include <cmath>

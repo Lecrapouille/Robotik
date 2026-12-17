@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 355" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Hosts and plugins</title>
-<desc id="desc">robotik-sim and robotik-run are the two hosts. A PluginSession reads the catalog and the packs, loads the plugin library with dlopen, and runs its lifecycle. The plugin binds its scenario logic to the Simulation of librobotik-core.</desc>
+<desc id="desc">robotik-sim and robotik-run are the two hosts. A PluginSession reads the catalog and the packs, loads the plugin library with dlopen, and runs its lifecycle. The plugin binds its scenario logic to the Simulation of librobotik-simulation.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
 <style>
 text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
@@ -37,7 +37,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="465" y="256" class="small">bindLogic</text>
 <rect x="270" y="275" width="360" height="56" rx="10" class="box"/>
 <text x="450.0" y="309.0" text-anchor="middle">Simulation + ScenarioLogic</text>
-<text x="650" y="308" class="note">librobotik-core</text>
+<text x="650" y="308" class="note">librobotik-simulation</text>
 <rect x="766.2" y="24" width="18" height="18" rx="3" class="yours"/>
 <text x="792.2" y="39" class="small">your code</text>
 </svg>

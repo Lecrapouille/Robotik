@@ -13,7 +13,7 @@
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/RobotScene.hpp"
+#include "RobotIK/Sim/RobotScene.hpp"
 
 #include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/World.hpp"

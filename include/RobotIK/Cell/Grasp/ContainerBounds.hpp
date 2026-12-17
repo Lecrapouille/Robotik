@@ -16,7 +16,7 @@
 //!     meshes, not MuJoCo
 //! collision shapes.
 //!
-//! @par Why in @c Task/Grasp and not in @c Robot/Components
+//! @par Why in @c Task/Grasp and not in @c Sim/Components
 //! @ref robotik::ecs::Shape is an ECS component (data on entities). This file
 //!     is
 //! layout math on that component: cavity size, placement checks, penetration
@@ -49,7 +49,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Robot/Components/Objects.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
 
 #include <optional>
 

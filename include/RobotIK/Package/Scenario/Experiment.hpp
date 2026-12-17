@@ -52,7 +52,7 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Package/RunReport.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
 
 #include <cstdint>
 #include <filesystem>

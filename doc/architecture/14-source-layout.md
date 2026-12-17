@@ -6,7 +6,7 @@ This page is a map of the folders. Use it to find the file of a class. The layer
 
 ```text
 include/RobotIK/          public headers (one umbrella: RobotIK.hpp)
-src/RobotIK/              implementation and private headers, same folders (one library, robotik-core)
+src/RobotIK/              implementation and private headers, same folders (three libraries: robotik-rt, robotik-core, robotik-simulation; see The layers)
 src/sim/                  robotik-sim (ImGui window, panels; --headless runs as robotik-run)
 src/run/                  robotik-run (a main of one line: the headless run of src/host/)
 src/host/                 robotik-host, shared by the hosts: the headless run (CLI, reports) and the TCP socket of another simulator (--external)
@@ -19,15 +19,16 @@ external/                 third-party sources (downloaded)
 
 | `include/RobotIK/` | Contents |
 |--------------------|----------|
-| `Common/` | `Math.hpp` (units, `Pose`, `Quaternion`, `Vector3`, from Compages), `Result.hpp`, `Signal.hpp`, `Config.hpp` (editable YAML tree), `Random.hpp` (`Seed`), `Version.hpp`, `Condition.hpp` (compiled conditions), `Metrics.hpp` |
+| `Common/` | `Math.hpp` (units, `Pose`, `Quaternion`, `Vector3`, from Compages), `Result.hpp`, `Signal.hpp`, `Random.hpp` (`Seed`), `Version.hpp`, `Condition.hpp` (compiled conditions), `Metrics.hpp` |
 | `Hal/` | What a backend implements and sees: `RobotBackend` (the hardware abstraction layer of one robot), `RobotIo` (joint commands in, measures out), `PhysicsWorld` (rays, contacts, body poses: simulation only), `JointTypes`, `Measurements`, `ToolMount`, `Clock`, `Pacer` |
 | `Backends/Mujoco/` | `MujocoBackend`: a `RobotBackend` and the `PhysicsWorld` of its world; it sees `Hal/` only, never a robot class |
 | `Backends/External/` | `ExternalWorld`: the world of another simulator that owns the physics and the time; each robot measures what it sends ([Another simulator](../reference/external-simulator.md)) |
-| `Robot/` | `Robot` (and `Robot::Model`), `RobotRuntime`, `StandaloneRobot` (`StandaloneRobot::open`), `JointSet`, `LinkRef`, `Kinematics` (Pinocchio), `SceneView` (rendering hooks), `Devices`, `Resources`, actuators (`Motor`, `JointGroup`, `VacuumGripper`), `TeachPendant`, `Trajectory` (waypoints, `toCartesian`, `toJoint`), `TrajectoryPlayer` |
+| `Robot/` | `Robot` (and `Robot::Model`), `RobotRuntime`, `RobotTeam` (the robots that run together: resources, devices, clock, order of a step), `JointSet`, `LinkRef`, `Kinematics` (Pinocchio), `SceneHooks` (what a scene implements), `Devices`, `Resources`, actuators (`Motor`, `JointGroup`, `VacuumGripper`), `TeachPendant`, `Trajectory` (waypoints, `toCartesian`, `toJoint`), `TrajectoryPlayer` |
 | `Robot/Sensors/` | `Sensor`, `Camera`, `Imu`, `RangeScanner`, `ForceTorqueSensor`, noise models, `Image` |
-| `Robot/Assets/` | `AssetPack` (a `pack.yaml`), `AssetResolver` (`robotik.tools.vacuum` → file) |
-| `Robot/Components/` | Compages components for robots and objects |
-| `Cell/` | `CellDesc` (entities, physics fidelity, assets: what exists), `RobotTeam` (robots, resources, devices, clock, order of a step: the part of a cell that also runs on real robots, without `Backends/` nor scene), `RoboticCell` (a `RobotTeam` with objects, physics, scenes, truth, world queries) |
+| `Sim/` | `RobotScene` (the robot drawn in the 3D world), `SceneView` (rendering hooks), `StandaloneRobot` (`StandaloneRobot::open`), `Config.hpp` (editable YAML tree) |
+| `Sim/Assets/` | `AssetPack` (a `pack.yaml`), `AssetResolver` (`robotik.tools.vacuum` → file) |
+| `Sim/Components/` | Compages components for robots and objects |
+| `Cell/` | `CellDesc` (entities, physics fidelity, assets: what exists), `RoboticCell` (a `RobotTeam` with objects, physics, scenes, truth, world queries) |
 | `Mission/` | `MissionSpec` (controller, faults, perception, story, parameters: what to do), `Mission` (controller, scheduler, beliefs; owns its `RoboticCell`), `StandaloneMission`, `ScenarioLogic`, `FaultInjector` |
 | `Autonomy/` | `SkillScheduler`, `RobotContext`, `Status`, `TreeTypes` |
 | `Autonomy/Skills/` | `Skill`, `MotionSkills` (`Home`, `MoveJoint(s)`, `MoveTCP`, `Stop`), `SkillNodes` (BT bridge) |

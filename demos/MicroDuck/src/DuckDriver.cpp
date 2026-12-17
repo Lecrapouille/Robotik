@@ -6,7 +6,7 @@
 #include "DuckDriver.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 

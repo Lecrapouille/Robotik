@@ -8,7 +8,7 @@
 #include "Escort.hpp"
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
-#include "RobotIK/Robot/StandaloneRobot.hpp"
+#include "RobotIK/Sim/StandaloneRobot.hpp"
 #include "main.hpp"
 
 using namespace robotik::literals;

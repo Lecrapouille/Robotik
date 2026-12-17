@@ -14,7 +14,7 @@
 
 #include "Compages/World/Components/Camera.hpp"
 #include "Compages/World/Controllers/Controls.hpp"
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
 
 // -----------------------------------------------------------------------------

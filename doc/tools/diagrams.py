@@ -236,9 +236,10 @@ for t, l, k in libs:
 s.legend(["lib", "future"])
 s.save(f"{A}/robotik-backends.svg")
 
-# Concept 06: the layers (a diamond: Cell and Autonomy side by side)
+# Concept 06: the layers (a diamond: Cell and Autonomy side by side), and
+# the library of each one
 s = Svg(900, 700, "The layers of RobotIK",
-        "From the top: Package (files and plugins, Simulation, RunReport, assertions, plugin ABI). Mission (a job: Mission, MissionSpec, ScenarioLogic, faults, story, learning). Then two layers side by side that do not see each other: Cell (robots and objects in one physics, CellDesc, RoboticCell, grasps, ground truth) and Autonomy (what decides: skills, scheduler, beliefs, perception, planning). Robot (one robot: Robot, RobotRuntime, joints, sensors, actuators, kinematics). Backends (MuJoCo, later hardware drivers). Hal (RobotBackend, RobotIo, PhysicsWorld, Clock, Pacer). Common (units, poses, Result, Signal, Config, conditions). Each layer uses only the layers below it.",
+        "From the top, in librobotik-simulation: Package (files and plugins, Simulation, RunReport, assertions, plugin ABI), Mission (a job: Mission, MissionSpec, ScenarioLogic, faults, story, learning), Cell (robots and objects in one physics: CellDesc, RoboticCell, grasps, ground truth), Sim (what simulates one robot: RobotScene, StandaloneRobot, asset packs, YAML Config) and Backends (MuJoCo, another simulator). Beside Cell, in librobotik-core: Autonomy (what decides: skills, scheduler, beliefs, perception, planning). At the bottom, in librobotik-rt: Robot (one robot and the team of robots: Robot, RobotRuntime, RobotTeam, joints, sensors, actuators, kinematics, motion), Hal (RobotBackend, RobotIo, PhysicsWorld, Clock, Pacer) and Common (units, poses, Result, Signal, conditions). Each layer uses only the layers below it; Cell and Autonomy do not see each other, Robot and Backends neither.",
         "Each layer uses only the layers below it")
 
 def layer(x, y, w, title, sub, line):
@@ -247,27 +248,32 @@ def layer(x, y, w, title, sub, line):
     s.text(x + 20 + 13 * len(title) + 22, y + 28, sub, "note")
     s.text(x + 20, y + 52, line, "small")
 
-rows = [("Package", "files and plugins", "Simulation (scenario = mission + verdict), RunReport, YAML files, assertions, plugin ABI"),
-        ("Mission", "a job in C++", "Mission (controller, scheduler, beliefs), MissionSpec, ScenarioLogic, faults, story, learning")]
 y = 64
-for title, sub, line in rows:
-    layer(32, y, 836, title, sub, line)
-    s.arrow([(450, y + 70), (450, y + 86)])
-    y += 86
-layer(32, y, 408, "Cell", "what exists", "RoboticCell, CellDesc, grasps, truth")
-layer(460, y, 408, "Autonomy", "what decides", "skills, scheduler, beliefs, planning (no truth)")
+layer(32, y, 836, "Package", "files, plugins · simulation", "Simulation (scenario = mission + verdict), RunReport, YAML files, assertions, plugin ABI")
+s.arrow([(450, y + 70), (450, y + 86)])
+y += 86
+layer(32, y, 836, "Mission", "a job · simulation", "Mission (controller, scheduler, beliefs), MissionSpec, ScenarioLogic, faults, story, learning")
 s.arrow([(236, y + 70), (236, y + 86)])
 s.arrow([(664, y + 70), (664, y + 86)])
 y += 86
-lower = [("Robot", "one robot", "Robot, RobotRuntime, StandaloneRobot, joints, sensors, actuators, kinematics, assets"),
-         ("Backends", "engines and drivers", "MujocoBackend (later: hardware drivers); they never see a robot class"),
-         ("Hal", "what a backend sees", "RobotBackend, RobotIo, PhysicsWorld, JointTypes, Measurements, Clock, Pacer"),
-         ("Common", "small tools", "units and poses (from Compages), Result, Signal, Config, Random, Condition, Metrics")]
-for i, (title, sub, line) in enumerate(lower):
-    layer(32, y, 836, title, sub, line)
-    if i < len(lower) - 1:
-        s.arrow([(450, y + 70), (450, y + 86)])
-    y += 86
+layer(32, y, 408, "Cell", "what exists · simulation", "RoboticCell, CellDesc, grasps, truth")
+layer(460, y, 408, "Autonomy", "what decides · core", "skills, scheduler, beliefs, planning (no truth)")
+s.arrow([(236, y + 70), (236, y + 86)])
+s.arrow([(664, y + 70), (664, y + 172)])
+y += 86
+layer(32, y, 408, "Sim", "one simulated robot · simulation", "RobotScene, StandaloneRobot, assets, Config")
+s.arrow([(236, y + 70), (236, y + 86)])
+s.arrow([(440, y + 50), (560, y + 86)])
+y += 86
+layer(32, y, 408, "Backends", "engines · simulation", "MujocoBackend, ExternalWorld; no robot class")
+layer(460, y, 408, "Robot", "the robots · rt", "Robot, RobotRuntime, RobotTeam, sensors, motion")
+s.arrow([(236, y + 70), (236, y + 86)])
+s.arrow([(664, y + 70), (664, y + 86)])
+y += 86
+layer(32, y, 836, "Hal", "what a backend sees · rt", "RobotBackend, RobotIo, PhysicsWorld, JointTypes, Measurements, Clock, Pacer")
+s.arrow([(450, y + 70), (450, y + 86)])
+y += 86
+layer(32, y, 836, "Common", "small tools · rt", "units and poses (from Compages), Result, Signal, Random, Condition, Metrics")
 s.save(f"{A}/layers.svg")
 
 # Concept 06: backends of a session
@@ -327,7 +333,7 @@ s.save(f"{A}/rendering.svg")
 
 # Concept 06: hosts and plugins
 s = Svg(900, 355, "Hosts and plugins",
-        "robotik-sim and robotik-run are the two hosts. A PluginSession reads the catalog and the packs, loads the plugin library with dlopen, and runs its lifecycle. The plugin binds its scenario logic to the Simulation of librobotik-core.",
+        "robotik-sim and robotik-run are the two hosts. A PluginSession reads the catalog and the packs, loads the plugin library with dlopen, and runs its lifecycle. The plugin binds its scenario logic to the Simulation of librobotik-simulation.",
         "Two hosts, one plugin border")
 s.box(150, 64, 260, 56, "robotik-sim", [], "box", center=True)
 s.box(490, 64, 260, 56, "robotik-run", [], "box", center=True)
@@ -340,7 +346,7 @@ s.text(620, 208, "a plugin (C ABI border)", "note")
 s.arrow([(450, 231), (450, 270)])
 s.text(465, 256, "bindLogic", "small")
 s.box(270, 275, 360, 56, "Simulation + ScenarioLogic", [], "box", center=True)
-s.text(650, 308, "librobotik-core", "note")
+s.text(650, 308, "librobotik-simulation", "note")
 s.legend(["yours"])
 s.save(f"{A}/hosts-and-plugins.svg")
 

@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
 
 // -----------------------------------------------------------------------------
 //! Path of one file under tests/Assets/fixtures.

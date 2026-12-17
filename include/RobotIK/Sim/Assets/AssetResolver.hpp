@@ -36,7 +36,7 @@
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Robot/Assets/AssetPack.hpp"
+#include "RobotIK/Sim/Assets/AssetPack.hpp"
 
 #include <filesystem>
 #include <string>

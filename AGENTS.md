@@ -29,44 +29,57 @@ Layers, each usable without the ones above (`make check-layers`
 compiles every file alone where only the layers it depends on exist, so an
 include upwards is "file not found"). Cell and Autonomy sit side by side on
 Robot and do not see each other: Autonomy (skills, beliefs, plans) is
-compiled without `Cell/`, `Backends/` and `Robot/RobotRuntime.hpp`, so it
-cannot call the truth nor reach the simulator. Words:
-doc/reference/glossary.md.
+compiled without `Cell/`, `Backends/`, `Sim/` and `Robot/RobotRuntime.hpp`, so it
+cannot call the truth nor reach the simulator. Robot and Backends do not
+see each other either. Three shared libraries follow the layers
+(`src/RobotIK/robotik.mk`, linked with `--no-undefined`): librobotik-rt
+(Common, Hal, Robot: what runs on the robot; needs Pinocchio, no MuJoCo, no
+Compages World, no YAML), librobotik-core (Autonomy) and
+librobotik-simulation (Backends, Sim, Cell, Mission, Package), which the
+hosts, the plugins and the tests link. `make rt-witness` links a small
+program with librobotik-rt alone. Words: doc/reference/glossary.md.
 
 ```text
                 Package
                    |
                Mission
                 /    \
-            Cell    Autonomy
-                \    /
-Common < Hal < Backends < Robot
+            Cell    Autonomy          core = Autonomy
+              |        |
+             Sim       |              simulation = Package, Mission, Cell, Sim, Backends
+            /   \      |
+     Backends    Robot                rt = Robot, Hal, Common
+            \    /
+     Common < Hal
 
 include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementation and private headers
-             (seen by the core and its tests only: robotik-core exports include/ alone)
+             (seen by the core and its tests only: the libraries export include/ alone)
   Common/   Math (units, Pose, from Compages), Result (+ROBOTIK_TRY), Signal,
-            Config (editable YAML tree), Random (Seed), Version,
+            Random (Seed), Version,
             Condition (compiled PDDL-like conditions), Metrics,
             Status, TreeTypes (tree types without BlackThorn)
   Hal/      what a backend implements and sees: RobotBackend, RobotIo (joint
             commands in, measures out), PhysicsWorld (simulation only),
             JointTypes, Measurements, ToolMount, Clock, Pacer
-  Backends/ engines and drivers, never a robot class: Mujoco/ (MujocoBackend)
-  Robot/    one robot: Robot, RobotRuntime, StandaloneRobot (StandaloneRobot::open; Setup::backend for
-            another backend than MuJoCo), JointSet (SoA), LinkRef,
+  Robot/    the robots: Robot, RobotRuntime, RobotTeam (robots, resources,
+            devices `getDevices()`, clock, order of a step: the cell of real
+            robots), JointSet (SoA), LinkRef,
             Devices, Resources, Actuators, TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
             Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer;
             only src/RobotIK/Robot/Motion/Ruckig/ includes Ruckig),
-            Kinematics (Pinocchio), SceneView, RobotScene (entities of a robot,
-            hooked by SceneHooks; the runtime has no world), Assets/ (packs, resolver),
+            Kinematics (Pinocchio), SceneHooks (what a scene implements;
+            the runtime has no world)
+  Backends/ engines, never a robot class: Mujoco/ (MujocoBackend), External/ (ExternalWorld)
+  Sim/      one simulated robot and its files: RobotScene (entities of a
+            robot, a SceneHooks), SceneView (rendering hooks), StandaloneRobot
+            (StandaloneRobot::open; Setup::backend for another backend than
+            MuJoCo), Config (editable YAML tree), Assets/ (packs, resolver),
             Components/ (ECS data on entities)
   Cell/     several robots and objects: CellDesc (data: entities, physics
-            fidelity, assets, devices of the cell), RobotTeam (robots,
-            resources, devices `getDevices()`, clock, order of a step; no
-            Backends/ nor scene, checked by check-layers: the cell of real
-            robots), RoboticCell (a RobotTeam + objects, physics, scenes,
-            truth, world queries; private CellPhysics builds the physics once), StandaloneCell (StandaloneCell::open: no
-            job), Grasp/ (how a gripper holds, per fidelity)
+            fidelity, assets, devices of the cell), RoboticCell (a RobotTeam
+            + objects, physics, scenes, truth, world queries; private
+            CellPhysics builds the physics once), StandaloneCell
+            (StandaloneCell::open: no job), Grasp/ (how a gripper holds, per fidelity)
   Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
             Skills/ (Skill, CellSkill, SkillScheduler, SkillNodes),
             Perception/ (CameraDetector, PersonTracker), Planning/ (Pddl,
@@ -119,7 +132,8 @@ simulated arm looks at the face).
 make                         # core, hosts, the plugins of PLUGINS
 make <target>                # one plugin; stages build/linux-gcc-debug/lib/robotik/plugins/<Name>/
 make check                   # builds and runs build/linux-gcc-debug/bin/RobotIK-tests
-make check-layers            # compiler: no include upwards; Autonomy sees neither Cell, Backends nor RobotRuntime.hpp
+make check-layers            # compiler: no include upwards; Autonomy sees neither Cell, Backends, Sim nor RobotRuntime.hpp
+make rt-witness              # a motor program linked with librobotik-rt alone; 0 allocation per step without sensors
 make check-links             # every relative link of the Markdown files resolves
 make check-asan              # tests with ASan (+UBSan if it links: SANITIZER=auto), then in a random order
 make check-valgrind          # = make memcheck: tests under valgrind (values read before written)
@@ -238,7 +252,8 @@ sources. At run time the hosts find the built packages with
   between the writes and the reads of all robots. It sees a `RobotIo`, a
   non-virtual view on the joint arrays of the robot (names, commands,
   `control(dt)` for the joint loops, measures to write), never
-  `RobotRuntime`: a backend lives in `Backends/`, below Robot.
+  `RobotRuntime`: a backend lives in `Backends/`, beside Robot (a
+  hardware driver may then go in librobotik-rt).
 - One clock per mission (`Hal/Clock.hpp`): `RoboticCell::time()`, the
   contexts, the trees and the planner read it. By default a
   `SimulatedClock` that follows the physics; `RoboticCell::useClock` gives

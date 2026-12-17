@@ -27,7 +27,7 @@
 #pragma once
 
 #include "RobotIK/Cell/CellDesc.hpp"
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
 
 #include <array>

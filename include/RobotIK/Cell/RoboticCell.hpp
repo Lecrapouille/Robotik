@@ -38,8 +38,8 @@
 #include "RobotIK/Cell/CellDesc.hpp"
 #include "RobotIK/Common/Condition.hpp"
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Cell/RobotTeam.hpp"
-#include "RobotIK/Robot/RobotScene.hpp"
+#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Sim/RobotScene.hpp"
 
 #include <cstdint>
 #include <memory>

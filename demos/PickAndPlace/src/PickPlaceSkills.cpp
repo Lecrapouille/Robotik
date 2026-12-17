@@ -10,7 +10,7 @@
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Cell/Grasp/ContainerBounds.hpp"
-#include "RobotIK/Robot/Components/Objects.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
 
 #include "RobotIK/Common/Math.hpp"
 

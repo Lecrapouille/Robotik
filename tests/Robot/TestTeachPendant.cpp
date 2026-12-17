@@ -10,7 +10,7 @@
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/StandaloneRobot.hpp"
+#include "RobotIK/Sim/StandaloneRobot.hpp"
 #include "RobotIK/Robot/TeachPendant.hpp"
 #include "RobotIK/Robot/Trajectory.hpp"
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"

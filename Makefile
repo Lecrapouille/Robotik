@@ -145,7 +145,7 @@ check-layers:
 #? it needs (ROADMAP-TEMPS-REEL.md, P0). A report: 'check-rt-deps' (P4)
 #? will run it with --strict.
 .PHONY: rt-witness
-rt-witness: robotik-core
+rt-witness: robotik-rt
 	@python3 tests/scripts/check_rt_witness.py .
 
 #? Check that the relative links of the Markdown files resolve.

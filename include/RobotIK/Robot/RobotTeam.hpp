@@ -46,6 +46,10 @@ namespace robotik
 
 class PhysicsWorld;
 
+//! Id of the devices fixed to the cell (world file @c cell:): their
+//! resources are @c cell.<device>, so no entity may take this id.
+inline constexpr std::string_view CELL_DEVICES = "cell";
+
 // ****************************************************************************
 //! Several robots that share resources, devices and one clock, and that
 //! move together at each control period.

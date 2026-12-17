@@ -9,7 +9,7 @@
 #include "DuckSkills.hpp"
 
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Package/Simulation.hpp"

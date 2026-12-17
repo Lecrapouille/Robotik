@@ -36,7 +36,7 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/RobotScene.hpp"
+#include "RobotIK/Sim/RobotScene.hpp"
 
 #include "Compages/World/World.hpp"
 

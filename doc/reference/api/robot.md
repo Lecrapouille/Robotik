@@ -105,7 +105,7 @@ classDiagram
 | Cannot | step, read the truth, change or add a device, reach an entity, command another robot | reach an entity | move the robot | — |
 | Who has it | a skill (`RobotContext::robot`), a tree node, a plan step | `RoboticCell`, a sensor, a backend, a grasp model, a test | `RoboticCell::getScene(runtime)`, the simulator panels | a program with its own loop, a test, a benchmark |
 | Built by | the runtime only (private constructor) | you, from a URDF | you, on a runtime and a world | `StandaloneRobot::open(model, setup)` |
-| Header | `Robot/Robot.hpp` | `Robot/RobotRuntime.hpp` | `Robot/RobotScene.hpp` | `Robot/StandaloneRobot.hpp` |
+| Header | `Robot/Robot.hpp` | `Robot/RobotRuntime.hpp` | `Sim/RobotScene.hpp` | `Sim/StandaloneRobot.hpp` |
 
 The runtime does not derive from `Robot`: it owns it. So a skill cannot cast its `Robot&` to the runtime, and the `Robot` does not even store the world, the backend or the true base. Three checks keep it so: the storage, the compiler (`tests/Robot/TestSkillAccess.cpp`), and the layers (`make check-layers` compiles the skills without `RobotRuntime.hpp`). The long story: [What a skill sees, what runs the robot](../../architecture/06-what-a-skill-sees.md).
 
@@ -294,7 +294,7 @@ auto real = robotik::StandaloneRobot::open(
 
 ## 🎨 `RobotScene`: the robot drawn in the simulator
 
-`RobotScene(world, runtime, view)` (`Robot/RobotScene.hpp`) loads the robot and its tool into the ECS world of Compages, then hooks itself on the runtime with `setScene`. After each step, the runtime calls `followRobot` (before the sensors sample) and `publishReadings` (after them). The scene moves the link entities to the measured joints, puts the root at the true base, and sets each new sensor reading on the entity of the sensor link. A range scanner also casts its rays through the boxes of the world with `raycast`. The scene must be destroyed before its runtime; it removes itself from the runtime. In a cell, `RoboticCell::getScene(runtime)` gives the scene of a robot; `StandaloneRobot::getScene()` gives the one of a robot alone.
+`RobotScene(world, runtime, view)` (`Sim/RobotScene.hpp`) loads the robot and its tool into the ECS world of Compages, then hooks itself on the runtime with `setScene`. After each step, the runtime calls `followRobot` (before the sensors sample) and `publishReadings` (after them). The scene moves the link entities to the measured joints, puts the root at the true base, and sets each new sensor reading on the entity of the sensor link. A range scanner also casts its rays through the boxes of the world with `raycast`. The scene must be destroyed before its runtime; it removes itself from the runtime. In a cell, `RoboticCell::getScene(runtime)` gives the scene of a robot; `StandaloneRobot::getScene()` gives the one of a robot alone.
 
 The runtime knows only the interface `SceneHooks` (`Robot/SceneHooks.hpp`). So it builds and links without Compages World: `make rt-witness` checks it ([ROADMAP-TEMPS-REEL.md](../../../ROADMAP-TEMPS-REEL.md), phase P1).
 

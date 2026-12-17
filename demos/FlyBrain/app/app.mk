@@ -11,5 +11,5 @@ TARGETS += robotik-demo-fly
 robotik-demo-fly.DESCRIPTION := Demo: a fly brain closed loop, headless or in Compages
 robotik-demo-fly.SOURCES := main.cpp $(filter-out ../src/Plugin.cpp,$(patsubst $(HERE)%,%,$(wildcard $(HERE)../src/*.cpp)))
 robotik-demo-fly.INCLUDES := . ../src
-robotik-demo-fly.DEPENDS := robotik-core Compages
+robotik-demo-fly.DEPENDS := robotik-simulation Compages
 robotik-demo-fly.PKG_CONFIG := glfw3 glew gl

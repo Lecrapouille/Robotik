@@ -8,7 +8,7 @@
 #include "RobotIK/Package/Scenario/World.hpp"
 
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Package/Scenario/FileRole.hpp"
 #include "RobotIK/Package/Scenario/PackagePath.hpp"
 #include "RobotIK/Robot/Joints.hpp"

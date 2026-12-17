@@ -7,9 +7,9 @@
 
 #include "FlyLogic.hpp"
 
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
-#include "RobotIK/Robot/SceneView.hpp"
-#include "RobotIK/Robot/Components/Objects.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
+#include "RobotIK/Sim/SceneView.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Mission/Mission.hpp"

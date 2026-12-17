@@ -9,9 +9,9 @@
 
 #include "FlyDraw.hpp"
 
-#include "RobotIK/Robot/SceneView.hpp"
+#include "RobotIK/Sim/SceneView.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/RobotScene.hpp"
+#include "RobotIK/Sim/RobotScene.hpp"
 
 #include "Compages/GPU/GPU.hpp"
 #include "Compages/GPU/RenderPass.hpp"

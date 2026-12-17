@@ -13,7 +13,7 @@
 #include "RobotIK/Cell/RoboticCell.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Robot/Components/Objects.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
 
 #include <algorithm>
 #include <cmath>

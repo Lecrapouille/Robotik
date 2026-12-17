@@ -7,9 +7,9 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Package/Scenario/World.hpp"
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
 
 // -----------------------------------------------------------------------------
 //! Reads a world from YAML text, with the packs of the repository.

@@ -27,7 +27,7 @@
 #include "SkillView.hpp"
 #include "Ui.hpp"
 
-#include "RobotIK/Robot/Components/Objects.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
 
 #include <imgui.h>
 

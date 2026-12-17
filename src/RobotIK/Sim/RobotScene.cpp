@@ -5,10 +5,10 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Robot/RobotScene.hpp"
+#include "RobotIK/Sim/RobotScene.hpp"
 
-#include "RobotIK/Robot/Components/Objects.hpp"
-#include "RobotIK/Robot/Components/Robots.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
+#include "RobotIK/Sim/Components/Robots.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"

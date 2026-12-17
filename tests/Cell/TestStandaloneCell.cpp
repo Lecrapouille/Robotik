@@ -9,7 +9,7 @@
 
 #include "RobotIK/Cell/StandaloneCell.hpp"
 #include "RobotIK/Hal/RobotBackend.hpp"
-#include "RobotIK/Robot/StandaloneRobot.hpp"
+#include "RobotIK/Sim/StandaloneRobot.hpp"
 
 #include <memory>
 #include <string>

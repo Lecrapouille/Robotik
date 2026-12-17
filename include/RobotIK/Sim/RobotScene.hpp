@@ -26,7 +26,7 @@
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/SceneHooks.hpp"
-#include "RobotIK/Robot/SceneView.hpp"
+#include "RobotIK/Sim/SceneView.hpp"
 
 #include "Compages/World/Entity.hpp"
 

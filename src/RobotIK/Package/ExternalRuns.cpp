@@ -7,7 +7,7 @@
 
 #include "RobotIK/Package/ExternalRuns.hpp"
 
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 
 #include <cstdio>
 #include <sstream>

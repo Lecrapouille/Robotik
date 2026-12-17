@@ -3,34 +3,69 @@
 #
 # This file is part of RobotIK. See LICENSING.md for details.
 #
-# The core library: robots, worlds, planning, behavior trees.
-# Shared, so that the simulator and the plugins it loads share one copy.
-# Paths are relative to this directory.
+# The three libraries of RobotIK, one per part of the layers
+# (ROADMAP-TEMPS-REEL.md, P4; tests/scripts/check_layers.py checks the
+# includes, --no-undefined checks the links):
+#
+#   robotik-rt          Common, Hal, Robot: what runs on the robot. No
+#                       physics engine, no 3D world, no YAML.
+#   robotik-core        Autonomy: what decides (skills, beliefs, trees,
+#                       planner, dialog). Uses robotik-rt.
+#   robotik-simulation  Backends, Sim, Cell, Mission, Package: engines,
+#                       scenes, files, cells, missions, plugins. Uses
+#                       robotik-core. The hosts and the plugins link it.
+#
+# Shared, so that the simulator and the plugins it loads share one copy of
+# each (its registries, its signals). Paths are relative to this directory.
 
-TARGETS += robotik-core
-robotik-core.TYPE := shared
-robotik-core.DESCRIPTION := Core library for RobotIK
-robotik-core.SOURCES := $(patsubst $(HERE)%,%,$(call rwildcard,$(patsubst %/,%,$(HERE)),*.cpp))
+# The sources of the folders $(1) of src/RobotIK, relative to this directory.
+robotik-sources = $(patsubst $(HERE)%,%,$(foreach d,$(1),$(call rwildcard,$(HERE)$(d),*.cpp)))
+
+# What the three libraries share: warnings, private headers, link checks.
 # Plugins and apps see include/ only; src/ holds the private headers of the
 # core, for the core, its tests and its hosts.
-robotik-core.INCLUDES := ..
-robotik-core.PUBLIC_INCLUDES := ../../include
-robotik-core.DEPENDS := Compages-World blackthorn pugixml kairos TimedPetriNet TimedPetriIO TimedPetriMaxPlus TimedPetriAnalysis ruckig \
-    $(if $(filter forge,$(TARGETS)),forge,eigen physics)
-robotik-core.CXXFLAGS := -Wno-switch-enum -Wno-old-style-cast -Wno-sign-conversion \
+ROBOTIK_LIBS := robotik-rt robotik-core robotik-simulation
+ROBOTIK_CXXFLAGS := -Wno-switch-enum -Wno-old-style-cast -Wno-sign-conversion \
     -Wno-duplicated-branches -Wno-useless-cast -Wno-ctor-dtor-privacy -Wno-float-equal
 # GCC 11 crashes (internal compiler error) on the Eigen headers of Pinocchio
 # with -Wmismatched-tags.
-robotik-core.CXXFLAGS += $(if $(call gcc-ge,12),,-Wno-mismatched-tags)
-ifneq ($(TARGET_OS),Emscripten)
-    robotik-core.LIBS := -ldl
-else
-    robotik-core.CXXFLAGS += -Wno-unknown-warning-option -Wno-unused-command-line-argument
+ROBOTIK_CXXFLAGS += $(if $(call gcc-ge,12),,-Wno-mismatched-tags)
+ifeq ($(TARGET_OS),Emscripten)
+    ROBOTIK_CXXFLAGS += -Wno-unknown-warning-option -Wno-unused-command-line-argument
 endif
-robotik-core.PROJECT_INFO := 1
+# Physics brings Pinocchio and MuJoCo in one target (external/external.mk):
+# the real-time library takes only the libraries it calls (--as-needed). A
+# library that calls a symbol of a library above it does not link
+# (--no-undefined): the layers hold at the link too.
+ifeq ($(TARGET_OS),Linux)
+    ROBOTIK_LDFLAGS := -Wl,--no-undefined -Wl,--as-needed
+endif
+ROBOTIK_PHYSICS := $(if $(filter forge,$(TARGETS)),forge,eigen physics)
+
+TARGETS += $(ROBOTIK_LIBS)
+$(foreach t,$(ROBOTIK_LIBS),$(eval $(t).TYPE := shared) \
+    $(eval $(t).INCLUDES := ..) $(eval $(t).CXXFLAGS := $(ROBOTIK_CXXFLAGS)) \
+    $(eval $(t).LDFLAGS := $(ROBOTIK_LDFLAGS)))
+
+robotik-rt.DESCRIPTION := RobotIK on the robot: joints, sensors, actuators, kinematics, motion, the hardware interface
+robotik-rt.SOURCES := $(call robotik-sources,Common Hal Robot)
+robotik-rt.PUBLIC_INCLUDES := ../../include
+robotik-rt.DEPENDS := Compages pugixml ruckig $(ROBOTIK_PHYSICS)
+
+robotik-core.DESCRIPTION := RobotIK decisions: skills, beliefs, behavior trees, planner, dialog
+robotik-core.SOURCES := $(call robotik-sources,Autonomy)
+robotik-core.DEPENDS := robotik-rt blackthorn kairos TimedPetriNet TimedPetriIO
+
+robotik-simulation.DESCRIPTION := RobotIK simulation: physics, scenes, cells, missions, scenarios, plugins
+robotik-simulation.SOURCES := $(call robotik-sources,Backends Sim Cell Mission Package)
+robotik-simulation.DEPENDS := robotik-core Compages-World pugixml TimedPetriMaxPlus TimedPetriAnalysis
+ifneq ($(TARGET_OS),Emscripten)
+    robotik-simulation.LIBS := -ldl
+endif
+robotik-simulation.PROJECT_INFO := 1
 # The executables of BUILD/bin find the asset packs in ../share/robotik/packs
 # and the language models in ../share/robotik/llms, as once installed: links
 # to data/packs and data/llms.
 ROBOTIK_PACKS := $(abspath $(HERE)../../data/packs)
 ROBOTIK_LLMS := $(abspath $(HERE)../../data/llms)
-robotik-core.POST_BUILD := mkdir -p $$(BUILD)/share/robotik && ln -sfn $(ROBOTIK_PACKS) $$(BUILD)/share/robotik/packs && ln -sfn $(ROBOTIK_LLMS) $$(BUILD)/share/robotik/llms
+robotik-simulation.POST_BUILD := mkdir -p $$(BUILD)/share/robotik && ln -sfn $(ROBOTIK_PACKS) $$(BUILD)/share/robotik/packs && ln -sfn $(ROBOTIK_LLMS) $$(BUILD)/share/robotik/llms

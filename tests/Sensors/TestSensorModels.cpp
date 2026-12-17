@@ -9,7 +9,7 @@
 
 #include "PickPlaceLogic.hpp"
 
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Package/Scenario/World.hpp"
 #include "RobotIK/Package/Simulation.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"

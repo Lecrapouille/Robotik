@@ -8,7 +8,7 @@
 #include "main.hpp"
 
 #include "RobotIK/Cell/StandaloneCell.hpp"
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Package/RunReport.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
 #include "RobotIK/Package/Scenario/World.hpp"

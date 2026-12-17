@@ -7,7 +7,7 @@
 
 #include "RobotIK/Package/Scenario/FactoryFile.hpp"
 
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Package/Scenario/PackagePath.hpp"
 
 #include <algorithm>

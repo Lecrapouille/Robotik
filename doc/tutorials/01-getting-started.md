@@ -67,7 +67,9 @@ After the build, the `build/linux-gcc-debug/` folder contains:
 ┃ ┣ 📄 robotik-sim      ⬅️ the 3D window
 ┃ ┗ 📄 robotik-run      ⬅️ the same, without window
 ┣ 📂 lib/
-┃ ┣ 📄 librobotik-core.so    ⬅️ the library
+┃ ┣ 📄 librobotik-rt.so      ⬅️ the robot: joints, sensors, kinematics
+┃ ┣ 📄 librobotik-core.so    ⬅️ the decisions: skills, trees, planner
+┃ ┣ 📄 librobotik-simulation.so  ⬅️ physics, scenes, scenarios, plugins
 ┃ ┗ 📂 robotik/
 ┃   ┗ 📂 plugins/            ⬅️ one folder per plugin (demo), ready to run
 ┃     ┣ 📂 HelloWorld/

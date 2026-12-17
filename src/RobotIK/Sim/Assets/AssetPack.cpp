@@ -5,8 +5,8 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Robot/Assets/AssetPack.hpp"
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Assets/AssetPack.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/File.hpp"
 
 namespace robotik

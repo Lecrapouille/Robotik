@@ -12,7 +12,7 @@
 #include "RobotIK/Cell/Grasp/GraspModel.hpp"
 #include "RobotIK/Common/SExpression.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Robot/Components/Objects.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"

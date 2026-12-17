@@ -9,7 +9,7 @@
 
 #include "SimulatorDisplay.hpp"
 
-#include "RobotIK/Robot/Components/Objects.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
 
 #include "Compages/GPU/RenderPass.hpp"

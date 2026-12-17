@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Header: `RobotIK/Robot/Assets/AssetResolver.hpp`.
+Header: `RobotIK/Sim/Assets/AssetResolver.hpp`.
 
 ```cpp
 robotik::AssetResolver const assets = robotik::AssetResolver::standard();

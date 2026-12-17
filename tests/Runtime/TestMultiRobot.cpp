@@ -12,7 +12,7 @@
 #include "RobotIK/Package/StandaloneSimulation.hpp"
 
 #include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 
 #include "Compages/World/World.hpp"
 

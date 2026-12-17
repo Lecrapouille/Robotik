@@ -46,7 +46,7 @@
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Package/Scenario/Scenario.hpp"
 #include "RobotIK/Package/Simulation.hpp"
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
 #include "RobotIK/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 #include "RobotIK/Robot/Robot.hpp"

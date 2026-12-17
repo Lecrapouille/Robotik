@@ -32,9 +32,10 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
 #include "RobotIK/Robot/Fidelity.hpp"
 #include "RobotIK/Robot/Robot.hpp"
+#include "RobotIK/Robot/RobotTeam.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
@@ -362,9 +363,6 @@ fidelityBetween(PhysicsSpec const& p_physics,
     return std::max(fidelityOf(p_physics, p_a), fidelityOf(p_physics, p_b));
 }
 
-//! Id of the devices fixed to the cell (world file @c cell:): their
-//! resources are @c cell.<device>, so no entity may take this id.
-inline constexpr std::string_view CELL_DEVICES = "cell";
 
 // ****************************************************************************
 //! Everything a @ref RoboticCell is built from.

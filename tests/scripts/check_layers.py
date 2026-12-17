@@ -7,9 +7,12 @@
 # See LICENSING.md for details.
 """Use the compiler to check which library layers each file can access.
 
-The allowed dependencies are listed in LAYERS below:
-Common < Hal < Backends < Robot; Cell and Autonomy use Robot independently;
-Mission combines Cell and Autonomy; Package adds files and plugins.
+The allowed dependencies are listed in LAYERS below. The layers follow the
+three libraries: Common < Hal < Robot is librobotik-rt (what runs on the
+robot); Autonomy, on Robot, is librobotik-core; Backends, Sim (scenes,
+files), Cell, Mission and Package are librobotik-simulation. Cell and
+Autonomy use Robot independently; Mission combines Cell and Autonomy;
+Package adds files and plugins.
 
 Common contains shared helpers. Hal defines the interfaces for motor drivers
 and physics engines. Backends implements those interfaces. Robot runs one
@@ -22,8 +25,8 @@ its allowed include folders. An include from a forbidden layer then gives
 a compiler error. This also finds headers with missing includes of their own.
 
 Cell and Autonomy cannot include each other. Autonomy also cannot include
-Backends or Robot/RobotRuntime.hpp. Cell/RobotTeam (the cell of real robots)
-sees neither Backends, the scene, nor the simulated cell. A skill therefore cannot read actual
+Backends or Robot/RobotRuntime.hpp. Robot (with RobotTeam, the cell of
+real robots) sees neither Backends nor Sim. A skill therefore cannot read actual
 simulated positions, call the physics engine or change measurements.
 It can use only its robot API and estimates.
 
@@ -38,27 +41,26 @@ from concurrent.futures import ThreadPoolExecutor
 
 # Each layer and the layers it may include (itself included).
 LAYERS = {
+    # librobotik-rt: what runs on the robot.
     "Common": ["Common"],
     "Hal": ["Common", "Hal"],
-    "Backends": ["Common", "Hal", "Backends"],
-    "Robot": ["Common", "Hal", "Backends", "Robot"],
-    "Cell": ["Common", "Hal", "Backends", "Robot", "Cell"],
+    "Robot": ["Common", "Hal", "Robot"],
+    # librobotik-core: what decides.
     "Autonomy": ["Common", "Hal", "Robot", "Autonomy"],
-    "Mission": ["Common", "Hal", "Backends", "Robot", "Cell", "Autonomy",
-                "Mission"],
-    "Package": ["Common", "Hal", "Backends", "Robot", "Cell", "Autonomy",
-                "Mission", "Package"],
+    # librobotik-simulation: engines, scenes, files, cells, missions.
+    "Backends": ["Common", "Hal", "Backends"],
+    "Sim": ["Common", "Hal", "Backends", "Robot", "Sim"],
+    "Cell": ["Common", "Hal", "Backends", "Robot", "Sim", "Cell"],
+    "Mission": ["Common", "Hal", "Backends", "Robot", "Sim", "Cell",
+                "Autonomy", "Mission"],
+    "Package": ["Common", "Hal", "Backends", "Robot", "Sim", "Cell",
+                "Autonomy", "Mission", "Package"],
 }
 # Parts of a layer that must not see some files of the layers they see. A
-# part is a folder (Autonomy) or a file name without extension
-# (Cell/RobotTeam); a hidden entry that ends with / hides a whole folder.
+# part is a folder (Autonomy) or a file name without extension; a hidden
+# entry that ends with / hides a whole folder.
 HIDDEN = {
     "Autonomy": ["Robot/RobotRuntime.hpp"],
-    # The cell of real robots: no engine, no 3D scene, no simulated cell.
-    "Cell/RobotTeam": ["Backends/", "Robot/RobotScene.hpp",
-                       "Robot/SceneView.hpp", "Robot/StandaloneRobot.hpp",
-                       "Cell/RoboticCell.hpp", "Cell/StandaloneCell.hpp",
-                       "Cell/CellPhysics.hpp", "Cell/Grasp/"],
 }
 
 
@@ -68,17 +70,19 @@ def is_hidden(rel, hidden):
                for h in hidden)
 
 
-def compile_flags(root):
-    """Read compiler options from make without building. This includes the language version, definitions and include paths for the current dependencies."""
-    dry = subprocess.run(["make", "-n", "-B", "robotik-core"], cwd=root,
+def compile_flags(root, target="robotik-simulation"):
+    """Read the compiler options of a target from make without building: the
+    language version, the definitions and the include paths of its
+    dependencies. The default target sees every layer."""
+    dry = subprocess.run(["make", "-n", "-B", target], cwd=root,
                          capture_output=True, text=True)
     lines = dry.stdout.splitlines()
     for i, line in enumerate(lines):
-        if "Compiling C++: robotik-core" in line and i + 1 < len(lines):
+        if f"Compiling C++: {target}" in line and i + 1 < len(lines):
             words = shlex.split(lines[i + 1])
             break
     else:
-        sys.exit("check_layers: no compile line in 'make -n -B robotik-core'")
+        sys.exit(f"check_layers: no compile line in 'make -n -B {target}'")
     compiler = [w for w in words if not w.endswith("ccache")][0]
     flags, keep = [], False
     for word in words:

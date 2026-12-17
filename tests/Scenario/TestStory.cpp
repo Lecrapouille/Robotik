@@ -9,7 +9,7 @@
 
 #include "RobotIK/Package/StandaloneSimulation.hpp"
 
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Mission/Story/Story.hpp"
 #include "RobotIK/Mission/Story/StoryWorld.hpp"
 #include "RobotIK/Package/Simulation.hpp"

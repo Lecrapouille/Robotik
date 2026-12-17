@@ -9,7 +9,7 @@
 
 #include "RobotIK/Robot/Motion/MotionMeter.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/StandaloneRobot.hpp"
+#include "RobotIK/Sim/StandaloneRobot.hpp"
 
 #include <algorithm>
 #include <cmath>

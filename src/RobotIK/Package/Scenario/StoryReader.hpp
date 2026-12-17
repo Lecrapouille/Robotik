@@ -21,7 +21,7 @@
 
 #pragma once
 
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Mission/Story/StorySpec.hpp"
 

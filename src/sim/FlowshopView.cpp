@@ -19,7 +19,7 @@
 #include "RobotIK/Package/Liveness.hpp"
 #include "RobotIK/Package/Scenario/FactoryFile.hpp"
 #include "RobotIK/Package/StandaloneSimulation.hpp"
-#include "RobotIK/Robot/Components/Objects.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include "Compages/Core/AABB.hpp"

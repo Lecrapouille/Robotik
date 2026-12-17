@@ -7,8 +7,8 @@
 
 #include "RobotIK/Package/Plugin/PluginCatalog.hpp"
 
-#include "RobotIK/Robot/Assets/AssetResolver.hpp"
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Assets/AssetResolver.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Common/File.hpp"
 #include "RobotIK/Package/Plugin/PluginABI.h"
 #include "RobotIK/Package/Scenario/FileRole.hpp"

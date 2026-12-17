@@ -17,7 +17,7 @@
 #include "RobotIK/Mission/Story/StoryQueries.hpp"
 #include "RobotIK/Mission/Story/StoryWorld.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Robot/SceneView.hpp"
+#include "RobotIK/Sim/SceneView.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 #include <algorithm>

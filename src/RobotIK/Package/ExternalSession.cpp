@@ -8,7 +8,7 @@
 #include "RobotIK/Package/ExternalSession.hpp"
 
 #include "RobotIK/Backends/External/ExternalWorld.hpp"
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 #include "RobotIK/Mission/Story/Story.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 

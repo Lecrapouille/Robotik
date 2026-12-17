@@ -7,7 +7,7 @@
 
 #include "RobotIK/Package/Scenario/Trajectory.hpp"
 
-#include "RobotIK/Common/Config.hpp"
+#include "RobotIK/Sim/Config.hpp"
 
 #include <fstream>
 #include <iomanip>

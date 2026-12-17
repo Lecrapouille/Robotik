@@ -12,8 +12,13 @@
 // pugixml in its header-only mode: its functions are inline here, so the
 // runtime links without the copy that Compages World compiles (the
 // real-time core has no Compages World, see ROADMAP-TEMPS-REEL.md, P1).
+// Its namespace gets another name: librobotik-rt does not export a second
+// pugi, which the dynamic linker could mix with the one of Compages World.
 #define PUGIXML_HEADER_ONLY
+#define pugi robotik_rt_pugixml
 #include <pugixml.hpp>
+#undef pugi
+namespace pugi = robotik_rt_pugixml;
 
 #include <algorithm>
 #include <cmath>

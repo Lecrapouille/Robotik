@@ -8,7 +8,7 @@
 #include "RobotIK/Cell/CellPhysics.hpp"
 
 #include "RobotIK/Cell/Grasp/GraspModel.hpp"
-#include "RobotIK/Robot/Components/Objects.hpp"
+#include "RobotIK/Sim/Components/Objects.hpp"
 
 #include <algorithm>
 #include <stdexcept>
