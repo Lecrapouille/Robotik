@@ -57,6 +57,8 @@ A rule that only lives in a document is soon broken. Three checks keep the floor
 
 The three libraries are linked with `--no-undefined` ([robotik.mk](../../src/RobotIK/robotik.mk)). If the core calls a function that only the simulation defines, the link fails, even when the header was found.
 
+`librobotik-rt` must also compile without C++ exceptions (`-fno-exceptions`), the usual setting of a hard real-time program. `make check-no-exceptions` compiles each of its source files and public headers that way ([Errors without exceptions](14-the-real-time-core.md#-errors-without-exceptions)). The two other libraries keep their exceptions.
+
 `make rt-witness` ([check_rt_witness.py](../../tests/scripts/check_rt_witness.py)) builds a small motor program with the include folders of rt only, links it with `librobotik-rt` alone and runs it. A second program links a mission with core and rt and runs a skill on a robot without physics. Neither loads MuJoCo. [Documentation tools](../tools/README.md#-check-the-build) explains the scripts.
 
 ## 🤝 Three habits in every layer

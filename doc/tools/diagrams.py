@@ -162,6 +162,37 @@ for i, (title, example, question, kind) in enumerate(rows):
 s.save(f"{R}/doc/images/decision-layers.svg")
 
 
+# README: which file of a plugin names which other file.
+s = Overview(700, "How the files of a plugin fit together",
+             "plugin.yaml lists the scenarios. An experiment runs scenarios with changes and seeds, a factory joins scenarios of several cells. A scenario names its world, and optional files: behavior tree, PDDL domain, story, dialog script, trajectories, GRAFCET. A world takes its robots from an asset pack: a robot file and a URDF.")
+s.center(450, 43, s.title, "heading")
+for x, title, line in [(24, "Experiment", "x.experiment.yaml"),
+                       (316, "Plugin manifest", "plugin.yaml"),
+                       (608, "Factory", "x.factory.yaml")]:
+    s.panel(x, 70, 268, 82, "file", title, line)
+s.path("M158 152V176H742V152M450 152V176", "line")
+s.arrow([(450, 176), (450, 198)])
+s.text(462, 192, "name scenarios", "detail")
+s.panel(250, 200, 400, 96, "file", "Scenario", "x.scenario.yaml", "seed, faults, assertions")
+s.path("M450 296V310H158", "line")
+s.arrow([(158, 310), (158, 334)])
+s.arrow([(596, 310), (596, 334)])
+s.path("M450 310H596", "line")
+s.panel(24, 336, 268, 82, "file", "World", "x.world.yaml")
+s.arrow([(158, 418), (158, 462)])
+s.text(170, 446, "use: an asset id", "detail")
+s.panel(24, 464, 268, 82, "panel", "Asset pack", "data/packs/<id>/pack.yaml")
+s.arrow([(158, 546), (158, 590)])
+s.panel(24, 592, 268, 82, "panel", "Robot", "x.robot.yaml + URDF")
+s.box(316, 336, 560, 338, kind="planned")
+s.center(596, 366, "Optional files that the scenario names", "detail")
+for i, (title, line) in enumerate([("Behavior tree", "x.bt.yaml"), ("PDDL domain", "x.domain.pddl"),
+                                   ("Story", "x.story.yaml"), ("Dialog script", "x.dialog_script.yaml"),
+                                   ("Trajectory", "x.trajectory.yaml"), ("GRAFCET", "x.grafcet.json")]):
+    s.panel(332 + 272 * (i % 2), 384 + 96 * (i // 2), 256, 80, "file", title, line)
+s.save(f"{R}/doc/images/plugin-files.svg")
+
+
 # Concept 01: sense, think, act
 s = Svg(900, 300, "Sensors, program, actuators",
         "Sensors measure the world, the program decides, the actuators act. The program uses a model of the body of the robot.",

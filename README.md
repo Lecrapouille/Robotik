@@ -61,7 +61,18 @@ You can also [teach a reception robot to greet visitors](demos/Reception) or [co
 
 RobotIK aims to provide the software stack that runs on board a robot, from deciding what to do next to controlling each joint. The goal is to test a task in simulation and then run the same code on the robot.
 
-What is done for this today: the robot code is in its own library, `librobotik-rt`, with no physics engine and no 3D world. A robot goes through stages (configure, prepare, activate) so that the memory of the control loop is reserved before the robot moves, and a step of the loop allocates no memory ([The real-time core](doc/architecture/14-the-real-time-core.md)). A mission runs on a team of robots without the simulator, with a test driver ([Run a mission without the simulator](doc/guides/run-a-mission-without-the-simulator.md)). The next step is a hardware driver for physical sensors and motors.
+On a robot, the control loop must finish in a fixed time at every period, often one millisecond: this is **hard real time**. A late step can make a motor jerk or a safety stop come too late. RobotIK is written for this target, even while it runs mostly in simulation. The robot code is in its own library, `librobotik-rt`, with no physics engine, no 3D world and no YAML reader. A robot goes through stages (configure, prepare, activate), so the memory of the control loop is reserved before the robot moves. After that, a step of the loop allocates no memory, takes no lock and throws no exception. A driver reports a lost link as a status, not as an exception ([The real-time core](doc/architecture/14-the-real-time-core.md)).
+
+The build checks these rules at each change:
+
+| Command | Checks |
+|---------|--------|
+| `make rt-witness` | A motor program links `librobotik-rt` alone and allocates no memory in 1000 steps, also when the link to the motors is lost. |
+| `make check-no-exceptions` | Every source file and public header of `librobotik-rt` compiles with `-fno-exceptions`, the usual setting of a real-time program. Three files still wait: the URDF reader and the calls to Pinocchio and Ruckig. |
+| `make check-layers` | No file of the robot code includes the simulation. |
+| `--no-undefined` (link) | No library calls a function of a library above it. |
+
+A mission runs on a team of robots without the simulator, with a test driver ([Run a mission without the simulator](doc/guides/run-a-mission-without-the-simulator.md)). The next steps are a hardware driver for physical sensors and motors, and a real-time thread for the motors, apart from the decisions ([ROADMAP-TEMPS-REEL.md](ROADMAP-TEMPS-REEL.md)).
 
 What else works and what is in progress:
 
@@ -100,16 +111,18 @@ SkiROS2 is a robot control platform for distributed systems in the ROS ecosystem
 
 ## 🧱 What is RobotIK built on?
 
-The [library map](doc/architecture/02-the-layers.md) shows which parts your program needs. RobotIK uses the following libraries.
+The [library map](doc/architecture/02-the-layers.md) shows which parts your program needs. RobotIK uses the following libraries. The license of each is in brackets.
 
-- 🦾 [MuJoCo](https://github.com/google-deepmind/mujoco) simulates physics.
-- 📐 [Pinocchio](https://github.com/stack-of-tasks/pinocchio) computes robot kinematics.
-- 🧭 [Kairos](https://github.com/PlanSys2/kairos) finds plans from PDDL goals.
+- 🦾 [MuJoCo](https://github.com/google-deepmind/mujoco) (Apache-2.0) simulates physics.
+- 📐 [Pinocchio](https://github.com/stack-of-tasks/pinocchio) (BSD-2-Clause) computes robot kinematics.
+- 🧭 [Kairos](https://github.com/PlanSys2/kairos) (Apache-2.0) finds plans from PDDL goals.
 - 📈 [Ruckig](https://github.com/pantor/ruckig) (MIT) computes the speed of a move under the speed, acceleration and jerk limits of each joint.
-- 💬 [cpp-httplib](https://github.com/yhirose/cpp-httplib) (MIT, with OpenSSL) talks to the language models of the dialog (Ollama, OpenAI, Claude), in the optional library `robotik-llm-http` of the hosts.
-- 🧠 [SWI-Prolog](https://www.swi-prolog.org/) is planned for logic queries; integration is still in progress.
+- 💬 [cpp-httplib](https://github.com/yhirose/cpp-httplib) (MIT, with OpenSSL under Apache-2.0) talks to the language models of the dialog (Ollama, OpenAI, Claude), in the optional library `robotik-llm-http` of the hosts.
+- 🧠 [SWI-Prolog](https://www.swi-prolog.org/) (BSD-2-Clause) is planned for logic queries; integration is still in progress.
 
-I also develop libraries that support RobotIK or explore future additions:
+Smaller libraries do one job each: [Eigen](https://eigen.tuxfamily.org) (MPL-2.0) and [units](https://github.com/nholthaus/units) (MIT) for the maths and the physical units, [EnTT](https://github.com/skypjack/entt) (MIT) for the 3D world of Compages, [rapidyaml](https://github.com/biojppm/rapidyaml) (MIT), [nlohmann/json](https://github.com/nlohmann/json) (MIT), [pugixml](https://github.com/zeux/pugixml) (MIT) and [urdfdom](https://github.com/ros/urdfdom) (BSD-3-Clause) to read the files, [Boost](https://www.boost.org) (BSL-1.0) for Pinocchio, and [Dear ImGui](https://github.com/ocornut/imgui) and [ImPlot](https://github.com/epezent/implot) (MIT) for the simulator. The demos add their own (ONNX Runtime, OpenCV), listed in their `plugin.yaml` ([Plugins](doc/reference/plugin.md)).
+
+I also develop libraries that support RobotIK or explore future additions. They are under GPL-3.0, as RobotIK:
 
 - 🧱 [Compages](https://github.com/Lecrapouille/Compages) has three layers. **World** holds the simulated world and works without a window in tests. **Renderer** draws the scene, including live textures such as the painter's canvas. **GPU** provides the graphics API used by Renderer.
 - 🌳 [BlackThorn](https://github.com/Lecrapouille/BlackThorn) is my behavior tree library faster than the [mainstream lib](https://www.behaviortree.dev/). It drives missions, and its Oakular editor shows the trees as they run.
@@ -117,7 +130,7 @@ I also develop libraries that support RobotIK or explore future additions:
 
 ---
 
-## 👀 What RobotIK looks like
+## 👀 What a RobotIK plugin looks like
 
 The [PickAndPlace demo](demos/PickAndPlace) uses a camera on the wrist to locate a cube and a suction cup to pick it up. Its code, models and scenarios form a **plugin** that RobotIK loads when you select the demo.
 
@@ -129,6 +142,10 @@ The [PickAndPlace demo](demos/PickAndPlace) uses a camera on the wrist to locate
 ┣ 📂 scenarios/      ⬅️ what happens and what is checked (+ the behavior tree)
 ┗ 📂 experiments/    ⬅️ the variants to compare
 ```
+
+The files name each other with paths from the folder of `plugin.yaml`. The manifest, an experiment or a factory names scenarios. A scenario names its world and the optional files of its controller and its story. A world takes its robots from an asset pack, shared by several plugins ([Worlds, scenarios and experiments](doc/concepts/02-worlds-scenarios-experiments.md)).
+
+![plugin.yaml, an experiment and a factory name scenarios. A scenario names its world and optional files: behavior tree, PDDL domain, story, dialog script, trajectories, GRAFCET. A world takes its robots from an asset pack: a robot file and a URDF.](doc/images/plugin-files.svg)
 
 ### 🌍 1. The world: what exists
 
