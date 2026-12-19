@@ -1,0 +1,1055 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+// ****************************************************************************
+//! @file robotik_c.cpp
+//! The C interface of robotik_c.h over the façades of RobotIK:
+//! StandaloneRobot, StandaloneSimulation and EnvironmentPool.
+//!
+//! Where errors become codes: the C++ API reports a bad file or a bad input
+//! with a @c Result, and a mistake in the calling code (an unknown joint
+//! name written in C++) with an exception (the @c require* lookups). A C
+//! caller has no exceptions, so every function that can fail runs its body
+//! in @c guarded: an exception becomes @ref RK_ERROR and the message of
+//! @ref rk_last_error. @c take turns a failed @c Result into such an
+//! exception, so that one path handles both. A health problem of the robot
+//! is neither: @c RobotRuntime::step returns it as a status, given to the
+//! caller as @ref RK_UNHEALTHY.
+//!
+//! @par Contract
+//! See robotik_c.h. Not real time: this file allocates (text, JSON).
+// ****************************************************************************
+
+#include "robotik_c.h"
+
+#include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Simulation/Learning/Environment.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Scenario/Assertions.hpp"
+#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <exception>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+// ****************************************************************************
+//! A robot opened alone.
+// ****************************************************************************
+struct rk_robot
+{
+    robotik::StandaloneRobot standalone;
+
+    robotik::Robot& robot()
+    {
+        return standalone.robot();
+    }
+};
+
+// ****************************************************************************
+//! A scenario played in this process.
+// ****************************************************************************
+struct rk_simulation
+{
+    robotik::StandaloneSimulation standalone;
+    //! The last text returned to the caller: it lives until the next call.
+    std::string text;
+
+    robotik::Simulation& simulation()
+    {
+        return standalone.simulation();
+    }
+
+    robotik::Robot& robot()
+    {
+        return simulation().mission().team().robot();
+    }
+};
+
+namespace {
+
+//! The reason of the last failure of this thread (rk_last_error).
+thread_local std::string t_error;
+
+// ----------------------------------------------------------------------------
+//! Runs @p p_body. An exception becomes the message of rk_last_error and the
+//! value @p p_failed: no exception crosses the C interface.
+// ----------------------------------------------------------------------------
+template<class T, class F>
+T guarded(T p_failed, F&& p_body) noexcept
+{
+    try
+    {
+        t_error.clear();
+        return p_body();
+    }
+    catch (std::exception const& e)
+    {
+        t_error = e.what();
+    }
+    catch (...)
+    {
+        t_error = "unknown C++ exception";
+    }
+    return p_failed;
+}
+
+// ----------------------------------------------------------------------------
+//! Stops the body of guarded with @p p_message.
+// ----------------------------------------------------------------------------
+[[noreturn]] void fail(std::string p_message)
+{
+    throw std::runtime_error(std::move(p_message));
+}
+
+// ----------------------------------------------------------------------------
+//! The value of @p p_result, or fail with its error.
+// ----------------------------------------------------------------------------
+template<class T>
+T take(robotik::Result<T>&& p_result)
+{
+    if (!p_result)
+    {
+        fail(p_result.error());
+    }
+    return p_result.take();
+}
+
+// ----------------------------------------------------------------------------
+//! @p p_handle, or fail when it is null.
+// ----------------------------------------------------------------------------
+template<class T>
+T& need(T* p_handle)
+{
+    if (p_handle == nullptr)
+    {
+        fail("null handle");
+    }
+    return *p_handle;
+}
+
+// ----------------------------------------------------------------------------
+//! Writes a pose as x, y, z, qw, qx, qy, qz.
+// ----------------------------------------------------------------------------
+void writePose(robotik::Pose const& p_pose, double* p_out)
+{
+    p_out[0] = p_pose.position.x;
+    p_out[1] = p_pose.position.y;
+    p_out[2] = p_pose.position.z;
+    p_out[3] = p_pose.rotation.w;
+    p_out[4] = p_pose.rotation.x;
+    p_out[5] = p_pose.rotation.y;
+    p_out[6] = p_pose.rotation.z;
+}
+
+// ----------------------------------------------------------------------------
+//! Reads a pose written as x, y, z, qw, qx, qy, qz.
+// ----------------------------------------------------------------------------
+robotik::Pose readPose(double const* p_in)
+{
+    robotik::Pose pose;
+    pose.position.x = p_in[0];
+    pose.position.y = p_in[1];
+    pose.position.z = p_in[2];
+    pose.rotation = { p_in[3], p_in[4], p_in[5], p_in[6] };
+    return pose;
+}
+
+// ----------------------------------------------------------------------------
+//! The posture of the joints of @p p_joints from an array in JointId order;
+//! a NaN leaves the joint at its measure.
+// ----------------------------------------------------------------------------
+robotik::JointPosture postureOf(robotik::JointSet const& p_joints,
+                                double const* p_values)
+{
+    robotik::JointPosture posture;
+    for (robotik::JointId i = 0; i < p_joints.countJoints(); ++i)
+    {
+        if (std::isnan(p_values[i]))
+        {
+            continue;
+        }
+        if (p_joints.isPrismatic(i))
+        {
+            posture.lengths[p_joints.getName(i)] = robotik::Length(p_values[i]);
+        }
+        else
+        {
+            posture.angles[p_joints.getName(i)] = robotik::Radians(p_values[i]);
+        }
+    }
+    return posture;
+}
+
+// ----------------------------------------------------------------------------
+//! The robot of a handle of either kind (enum rk_owner).
+// ----------------------------------------------------------------------------
+robotik::Robot& robotOf(void* p_handle, int p_owner)
+{
+    switch (p_owner)
+    {
+        case RK_OWNER_ROBOT:
+            return need(static_cast<rk_robot*>(p_handle)).robot();
+        case RK_OWNER_SIMULATION:
+            return need(static_cast<rk_simulation*>(p_handle)).robot();
+        default:
+            fail("unknown owner " + std::to_string(p_owner));
+    }
+}
+
+// ----------------------------------------------------------------------------
+//! The joint @p p_id of @p p_joints, or fail when it is out of range.
+// ----------------------------------------------------------------------------
+robotik::JointId jointOf(robotik::JointSet const& p_joints, int p_id)
+{
+    if (p_id < 0 || static_cast<std::size_t>(p_id) >= p_joints.countJoints())
+    {
+        fail("no joint " + std::to_string(p_id) + " (the robot has " +
+             std::to_string(p_joints.countJoints()) + ")");
+    }
+    return static_cast<robotik::JointId>(p_id);
+}
+
+// ----------------------------------------------------------------------------
+//! The limits of a joint, whatever its kind: lower, upper, velocity, effort
+//! (4 values, SI units).
+// ----------------------------------------------------------------------------
+void limitsOf(robotik::JointSet const& p_joints,
+              robotik::JointId p_id,
+              double* p_out)
+{
+    if (p_joints.isPrismatic(p_id))
+    {
+        auto const l = p_joints.getLimits(p_joints.requirePrismatic(p_id));
+        p_out[0] = l.lower.value();
+        p_out[1] = l.upper.value();
+        p_out[2] = l.velocity.value();
+        p_out[3] = l.effort.value();
+    }
+    else
+    {
+        auto const l = p_joints.getLimits(p_joints.requireRevolute(p_id));
+        p_out[0] = l.lower.value();
+        p_out[1] = l.upper.value();
+        p_out[2] = l.velocity.value();
+        p_out[3] = l.effort.value();
+    }
+}
+
+// ----------------------------------------------------------------------------
+//! The checks of a run as JSON.
+// ----------------------------------------------------------------------------
+nlohmann::json checksOf(std::vector<robotik::Check> const& p_checks)
+{
+    nlohmann::json checks = nlohmann::json::array();
+    for (robotik::Check const& c : p_checks)
+    {
+        checks.push_back({ { "name", c.text },
+                           { "phase", robotik::toString(c.phase) },
+                           { "verdict", robotik::toString(c.verdict) },
+                           { "ok", c.holds },
+                           { "value", c.value },
+                           { "expected", c.expected },
+                           { "time", c.time.value() },
+                           { "detail", c.detail } });
+    }
+    return checks;
+}
+
+// ----------------------------------------------------------------------------
+//! The non-empty lines of @p p_lines (null: none).
+// ----------------------------------------------------------------------------
+std::vector<std::string> split(char const* p_lines)
+{
+    std::vector<std::string> out;
+    if (p_lines == nullptr)
+    {
+        return out;
+    }
+    std::string const text(p_lines);
+    std::size_t start = 0;
+    while (start < text.size())
+    {
+        std::size_t const end = text.find('\n', start);
+        std::string line = text.substr(
+            start, end == std::string::npos ? std::string::npos : end - start);
+        if (!line.empty())
+        {
+            out.push_back(std::move(line));
+        }
+        if (end == std::string::npos)
+        {
+            break;
+        }
+        start = end + 1U;
+    }
+    return out;
+}
+
+// ----------------------------------------------------------------------------
+//! Opens a scenario with the library of its package. RobotIK looks for the
+//! plugin packages next to the program, which is not RobotIK here (Python):
+//! @p p_plugins names their folder.
+// ----------------------------------------------------------------------------
+robotik::Result<robotik::StandaloneSimulation>
+openScenario(char const* p_file, char const* p_plugins)
+{
+    if (p_file == nullptr)
+    {
+        return robotik::failure("no scenario file");
+    }
+    robotik::StandaloneSimulation::PluginSetup setup;
+    if (p_plugins != nullptr && *p_plugins != '\0')
+    {
+        setup.plugins = p_plugins;
+    }
+    return robotik::StandaloneSimulation::openPlugin(p_file, std::move(setup));
+}
+
+// ****************************************************************************
+//! What the generic learning environment reads and rewards, the same for
+//! every copy of the pool.
+// ****************************************************************************
+struct LearningSpec
+{
+    std::string file;
+    std::string plugins;                   //!< Folder of the plugin packages.
+    std::string robot;                     //!< Empty: the only robot.
+    std::vector<std::string> observations; //!< Conditions after the joints.
+    std::vector<std::string> rewards;      //!< Conditions, summed with weights.
+    std::vector<double> weights;           //!< One per reward condition.
+    double success = 0.0;  //!< Reward added when the scenario passes.
+    double failure = 0.0;  //!< Reward added when it fails.
+    double control = 0.05; //!< Seconds between two actions.
+    double physics = 0.01; //!< Seconds of one physics step.
+    std::uint32_t max_steps = 0; //!< 0: no time limit.
+};
+
+// ****************************************************************************
+//! One scenario file as a learning environment: the action is the target of
+//! every joint of the robot, the observation the positions and speeds of
+//! the joints then the value of each observed condition, the reward the
+//! weighted sum of the reward conditions. The episode ends with the
+//! scenario (success when it passed) or after max_steps (time limit).
+//!
+//! Why here and not in Simulation/Learning: it was the native part of
+//! PyRobotIK; it moves to the core when a C++ user needs it.
+// ****************************************************************************
+class ScenarioEnvironment final: public robotik::Environment
+{
+public:
+
+    explicit ScenarioEnvironment(LearningSpec const& p_spec)
+        : m_spec(p_spec),
+          m_standalone(take(openScenario(p_spec.file.c_str(),
+                                         p_spec.plugins.c_str())))
+    {
+        m_joints = robot().getJoints().countJoints();
+    }
+
+    std::size_t observationSize() const override
+    {
+        return 2U * m_joints + m_spec.observations.size();
+    }
+
+    std::size_t actionSize() const override
+    {
+        return m_joints;
+    }
+
+    void reset(robotik::Seed p_seed, std::span<float> p_observation) override
+    {
+        m_standalone.simulation().reset(p_seed);
+        m_steps = 0;
+        observe(p_observation);
+    }
+
+    robotik::StepResult step(std::span<float const> p_action,
+                             std::span<float> p_observation) override
+    {
+        robotik::Simulation& sim = m_standalone.simulation();
+        robotik::JointSet& joints = robot().getJoints();
+        for (robotik::JointId i = 0; i < m_joints; ++i)
+        {
+            joints.moveTo(i, static_cast<double>(p_action[i]));
+        }
+        int const substeps = std::max(
+            1, static_cast<int>(std::lround(m_spec.control / m_spec.physics)));
+        for (int k = 0; k < substeps && !sim.finished(); ++k)
+        {
+            sim.step(robotik::Seconds(m_spec.physics));
+        }
+        ++m_steps;
+        observe(p_observation);
+
+        robotik::StepResult result;
+        double reward = 0.0;
+        for (std::size_t r = 0; r < m_spec.rewards.size(); ++r)
+        {
+            robotik::Evaluation const e = sim.evaluate(m_spec.rewards[r]);
+            reward += m_spec.weights[r] * (e.known ? e.value : 0.0);
+        }
+        if (sim.finished())
+        {
+            bool const passed = sim.passed();
+            reward += passed ? m_spec.success : m_spec.failure;
+            result.end = passed ? robotik::EpisodeEnd::Success
+                                : robotik::EpisodeEnd::Failure;
+        }
+        else if (m_spec.max_steps > 0U && m_steps >= m_spec.max_steps)
+        {
+            result.end = robotik::EpisodeEnd::TimeLimit;
+        }
+        result.reward = static_cast<float>(reward);
+        return result;
+    }
+
+    //! The robot driven: the one named by the spec, or the only one.
+    robotik::Robot& robot()
+    {
+        robotik::RobotTeam& team = m_standalone.simulation().mission().team();
+        return m_spec.robot.empty() ? team.robot()
+                                    : team.requireRobot(m_spec.robot);
+    }
+
+private:
+
+    void observe(std::span<float> p_observation)
+    {
+        robotik::JointSet const& joints = robot().getJoints();
+        auto const positions = joints.getPositions();
+        auto const velocities = joints.getVelocities();
+        for (std::size_t i = 0; i < m_joints; ++i)
+        {
+            p_observation[i] = static_cast<float>(positions[i]);
+            p_observation[m_joints + i] = static_cast<float>(velocities[i]);
+        }
+        for (std::size_t o = 0; o < m_spec.observations.size(); ++o)
+        {
+            robotik::Evaluation const e =
+                m_standalone.simulation().evaluate(m_spec.observations[o]);
+            p_observation[2U * m_joints + o] =
+                static_cast<float>(e.known ? e.value : 0.0);
+        }
+    }
+
+    LearningSpec m_spec;
+    robotik::StandaloneSimulation m_standalone;
+    std::size_t m_joints = 0;
+    std::uint32_t m_steps = 0;
+};
+
+} // namespace
+
+// ****************************************************************************
+//! Copies of a scenario as learning environments.
+// ****************************************************************************
+struct rk_pool
+{
+    LearningSpec spec;
+    std::unique_ptr<robotik::EnvironmentPool> pool;
+    //! EpisodeEnd of each environment at the last step (0: still running).
+    std::vector<std::uint8_t> ends;
+    //! Episodes of the pool already read.
+    std::size_t seen = 0;
+    //! The last text returned to the caller.
+    std::string text;
+
+    //! The joints of the first environment: the same in every copy.
+    robotik::JointSet const& joints()
+    {
+        return static_cast<ScenarioEnvironment&>(pool->environment(0))
+            .robot()
+            .getJoints();
+    }
+};
+
+// ============================================================================
+// Results and errors
+// ============================================================================
+
+// ----------------------------------------------------------------------------
+RK_API int rk_api_version(void)
+{
+    return RK_API_VERSION;
+}
+
+// ----------------------------------------------------------------------------
+RK_API char const* rk_last_error(void)
+{
+    return t_error.c_str();
+}
+
+// ============================================================================
+// A robot opened alone
+// ============================================================================
+
+// ----------------------------------------------------------------------------
+RK_API rk_robot* rk_robot_open(char const* p_model,
+                               int p_physics,
+                               int p_floor,
+                               int p_floating)
+{
+    return guarded<rk_robot*>(nullptr, [&]() -> rk_robot* {
+        if (p_model == nullptr)
+        {
+            fail("no robot model");
+        }
+        robotik::StandaloneRobot::Setup setup;
+        if (p_physics == 0)
+        {
+            setup.physics = std::nullopt;
+        }
+        else
+        {
+            robotik::MujocoOptions physics;
+            physics.floating_base = p_floating != 0;
+            physics.floor = p_floor != 0;
+            setup.physics = physics;
+        }
+        return new rk_robot{ take(robotik::StandaloneRobot::open(p_model, setup)) };
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API void rk_robot_close(rk_robot* p_robot)
+{
+    delete p_robot;
+}
+
+// ----------------------------------------------------------------------------
+//! The status of each period is read: a lost link stops the loop and is
+//! returned (RK_UNHEALTHY), a bad period is an error of the caller. Steps
+//! through the StandaloneRobot (not its runtime) so that its scene follows.
+RK_API int rk_robot_step(rk_robot* p_robot, double p_dt, int p_count)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        rk_robot& handle = need(p_robot);
+        for (int i = 0; i < p_count; ++i)
+        {
+            switch (handle.standalone.step(robotik::Seconds(p_dt)))
+            {
+                case robotik::RobotRuntime::StepStatus::OK:
+                    break;
+                case robotik::RobotRuntime::StepStatus::UNHEALTHY:
+                    return RK_UNHEALTHY;
+                case robotik::RobotRuntime::StepStatus::INVALID_PERIOD:
+                    fail("step: the period " + std::to_string(p_dt) +
+                         " s is not positive and finite");
+            }
+        }
+        return RK_OK;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_robot_health(rk_robot* p_robot, char const** p_why)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        robotik::RobotBackend::Health const& health =
+            need(p_robot).standalone.runtime().getHealth();
+        if (p_why != nullptr)
+        {
+            *p_why = health.why.c_str();
+        }
+        return health.ok ? 1 : 0;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API double rk_robot_time(rk_robot* p_robot)
+{
+    return guarded(std::numeric_limits<double>::quiet_NaN(), [&] {
+        return need(p_robot).standalone.runtime().getTime().value();
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API char const* rk_robot_name(rk_robot* p_robot)
+{
+    return guarded<char const*>(nullptr, [&] {
+        return need(p_robot).robot().getName().c_str();
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API char const* rk_robot_tool(rk_robot* p_robot)
+{
+    return guarded<char const*>(nullptr, [&] {
+        return need(p_robot).robot().getTool().c_str();
+    });
+}
+
+// ============================================================================
+// Joints and kinematics
+// ============================================================================
+
+// ----------------------------------------------------------------------------
+RK_API int rk_joint_count(void* p_handle, int p_owner)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&] {
+        return static_cast<int>(robotOf(p_handle, p_owner).getJoints().countJoints());
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API char const* rk_joint_name(void* p_handle, int p_owner, int p_id)
+{
+    return guarded<char const*>(nullptr, [&] {
+        robotik::JointSet const& joints = robotOf(p_handle, p_owner).getJoints();
+        return joints.getName(jointOf(joints, p_id)).c_str();
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_joint_info(void* p_handle, int p_owner, int p_id, double* p_out)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        robotik::JointSet const& joints = robotOf(p_handle, p_owner).getJoints();
+        robotik::JointId const id = jointOf(joints, p_id);
+        p_out[0] = joints.isPrismatic(id) ? 1.0 : 0.0;
+        limitsOf(joints, id, p_out + 1);
+        return RK_OK;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_joint_state(void* p_handle, int p_owner, double* p_out)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        robotik::JointSet const& joints = robotOf(p_handle, p_owner).getJoints();
+        std::size_t const n = joints.countJoints();
+        auto const p = joints.getPositions();
+        auto const v = joints.getVelocities();
+        auto const e = joints.getEfforts();
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            p_out[i] = p[i];
+            p_out[n + i] = v[i];
+            p_out[2U * n + i] = e[i];
+            p_out[3U * n + i] = joints.getTarget(static_cast<robotik::JointId>(i));
+        }
+        return RK_OK;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_joint_command(void* p_handle,
+                            int p_owner,
+                            int p_id,
+                            int p_mode,
+                            double p_value)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        robotik::JointSet& joints = robotOf(p_handle, p_owner).getJoints();
+        robotik::JointId const id = jointOf(joints, p_id);
+        switch (p_mode)
+        {
+            case RK_JOINT_POSITION: joints.moveTo(id, p_value); break;
+            case RK_JOINT_VELOCITY: joints.spin(id, p_value); break;
+            case RK_JOINT_EFFORT: joints.push(id, p_value); break;
+            case RK_JOINT_HOLD: joints.hold(id); break;
+            case RK_JOINT_RELEASE: joints.release(id); break;
+            default: fail("unknown joint command " + std::to_string(p_mode));
+        }
+        return RK_OK;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_joint_reached(void* p_handle,
+                            int p_owner,
+                            int p_id,
+                            double p_tolerance)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&] {
+        robotik::JointSet const& joints = robotOf(p_handle, p_owner).getJoints();
+        return joints.hasReached(jointOf(joints, p_id), p_tolerance) ? 1 : 0;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_frame_pose(void* p_handle,
+                         int p_owner,
+                         char const* p_frame,
+                         double const* p_joints,
+                         int p_world,
+                         double* p_out)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        robotik::Robot& robot = robotOf(p_handle, p_owner);
+        if (p_frame == nullptr)
+        {
+            fail("no frame");
+        }
+        if (p_joints != nullptr)
+        {
+            writePose(robot.requireFramePose(p_frame,
+                                             postureOf(robot.getJoints(), p_joints)),
+                      p_out);
+        }
+        else if (p_world != 0)
+        {
+            writePose(robot.requireWorldPose(p_frame), p_out);
+        }
+        else
+        {
+            writePose(robot.requireFramePose(p_frame), p_out);
+        }
+        return RK_OK;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_inverse_kinematics(void* p_handle,
+                                 int p_owner,
+                                 char const* p_frame,
+                                 double const* p_target,
+                                 int p_goal,
+                                 double const* p_seed,
+                                 double* p_out)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        robotik::Robot& robot = robotOf(p_handle, p_owner);
+        if (p_frame == nullptr)
+        {
+            fail("no frame");
+        }
+        if (p_goal < RK_IK_POSE || p_goal > RK_IK_ORIENTATION)
+        {
+            fail("unknown inverse kinematics goal " + std::to_string(p_goal));
+        }
+        auto const goal = static_cast<robotik::IkGoal>(p_goal);
+        // An unknown frame is an error, not "out of reach".
+        (void)robot.requireFramePose(p_frame);
+        std::optional<std::vector<double>> const q =
+            p_seed == nullptr
+                ? robot.inverseKinematics(p_frame, readPose(p_target), goal)
+                : robot.inverseKinematics(p_frame, readPose(p_target),
+                                          postureOf(robot.getJoints(), p_seed),
+                                          goal);
+        if (!q)
+        {
+            return 0;
+        }
+        std::memcpy(p_out, q->data(), q->size() * sizeof(double));
+        return 1;
+    });
+}
+
+// ============================================================================
+// A scenario played in this process
+// ============================================================================
+
+// ----------------------------------------------------------------------------
+RK_API rk_simulation* rk_simulation_open(char const* p_file, char const* p_plugins)
+{
+    return guarded<rk_simulation*>(nullptr, [&]() -> rk_simulation* {
+        return new rk_simulation{ take(openScenario(p_file, p_plugins)), {} };
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API void rk_simulation_close(rk_simulation* p_sim)
+{
+    delete p_sim;
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_simulation_reset(rk_simulation* p_sim, long long p_seed)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        robotik::Simulation& sim = need(p_sim).simulation();
+        if (p_seed < 0)
+        {
+            sim.reset();
+        }
+        else
+        {
+            sim.reset(robotik::Seed(static_cast<std::uint64_t>(p_seed)));
+        }
+        return RK_OK;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_simulation_step(rk_simulation* p_sim, double p_dt, int p_count)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&] {
+        robotik::Simulation& sim = need(p_sim).simulation();
+        for (int i = 0; i < p_count && !sim.finished(); ++i)
+        {
+            sim.step(robotik::Seconds(p_dt));
+        }
+        return sim.finished() ? 1 : 0;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_simulation_conclude(rk_simulation* p_sim)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        need(p_sim).simulation().conclude();
+        return RK_OK;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API char const* rk_simulation_state(rk_simulation* p_sim)
+{
+    return guarded<char const*>(nullptr, [&] {
+        rk_simulation& handle = need(p_sim);
+        robotik::Simulation& sim = handle.simulation();
+        char const* status = "IDLE";
+        switch (sim.mission().status())
+        {
+            case robotik::Status::IDLE: status = "IDLE"; break;
+            case robotik::Status::RUNNING: status = "RUNNING"; break;
+            case robotik::Status::SUCCESS: status = "SUCCESS"; break;
+            case robotik::Status::FAILURE: status = "FAILURE"; break;
+        }
+        nlohmann::json const state = {
+            { "scenario", sim.scenario().mission.id },
+            { "time", sim.time().value() },
+            { "seed", sim.seed().value },
+            { "outcome", robotik::toString(sim.outcome()) },
+            { "finished", sim.finished() },
+            { "passed", sim.passed() },
+            { "status", status },
+            { "checks", checksOf(sim.checks()) }
+        };
+        handle.text = state.dump();
+        return handle.text.c_str();
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API char const* rk_simulation_evaluate(rk_simulation* p_sim,
+                                          char const* p_condition)
+{
+    return guarded<char const*>(nullptr, [&] {
+        rk_simulation& handle = need(p_sim);
+        if (p_condition == nullptr)
+        {
+            fail("no condition");
+        }
+        // A condition that does not compile is an error, not a value unknown
+        // now.
+        auto const compiled = robotik::compileCondition(
+            p_condition, handle.simulation().mission().vocabulary());
+        if (!compiled)
+        {
+            fail(compiled.error());
+        }
+        robotik::Evaluation const e = handle.simulation().evaluate(p_condition);
+        handle.text = nlohmann::json{ { "known", e.known },
+                                      { "holds", e.holds },
+                                      { "value", e.value },
+                                      { "expected", e.expected },
+                                      { "detail", e.detail } }
+                          .dump();
+        return handle.text.c_str();
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_simulation_achieve(rk_simulation* p_sim, char const* p_goals)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        robotik::Simulation& sim = need(p_sim).simulation();
+        std::optional<robotik::PlannerSpec> const& planned =
+            sim.scenario().mission.controller.planner;
+        if (!planned)
+        {
+            fail("the scenario has no planner (controller: { planner: { domain: ... } }): "
+                 "achieve() needs its PDDL domain");
+        }
+        robotik::PlannerSpec spec = *planned;
+        spec.goal.clear();
+        spec.goal_pddl.clear();
+        for (std::string const& line : split(p_goals))
+        {
+            spec.goal.push_back(take(robotik::parseLiteral(line)));
+        }
+        sim.mission().achieve(std::move(spec));
+        return RK_OK;
+    });
+}
+
+// ============================================================================
+// Reinforcement learning
+// ============================================================================
+
+// ----------------------------------------------------------------------------
+RK_API rk_pool* rk_pool_open(char const* p_file,
+                             char const* p_plugins,
+                             char const* p_robot,
+                             int p_count,
+                             int p_threads,
+                             unsigned long long p_seed,
+                             char const* p_observe,
+                             char const* p_rewards,
+                             double const* p_weights,
+                             double p_success,
+                             double p_failure,
+                             double p_control,
+                             double p_physics,
+                             int p_max_steps)
+{
+    return guarded<rk_pool*>(nullptr, [&]() -> rk_pool* {
+        if (p_file == nullptr)
+        {
+            fail("no scenario file");
+        }
+        if (p_count <= 0)
+        {
+            fail("a pool needs at least one environment");
+        }
+        if (!(p_control > 0.0) || !(p_physics > 0.0))
+        {
+            fail("the control and physics periods must be positive");
+        }
+        auto handle = std::make_unique<rk_pool>();
+        LearningSpec& spec = handle->spec;
+        spec.file = p_file;
+        spec.plugins = p_plugins == nullptr ? "" : p_plugins;
+        spec.robot = p_robot == nullptr ? "" : p_robot;
+        spec.observations = split(p_observe);
+        spec.rewards = split(p_rewards);
+        if (!spec.rewards.empty() && p_weights == nullptr)
+        {
+            fail("one weight per reward condition is needed");
+        }
+        if (!spec.rewards.empty())
+        {
+            spec.weights.assign(p_weights, p_weights + spec.rewards.size());
+        }
+        spec.success = p_success;
+        spec.failure = p_failure;
+        spec.control = p_control;
+        spec.physics = p_physics;
+        spec.max_steps = static_cast<std::uint32_t>(std::max(0, p_max_steps));
+        LearningSpec const copy = spec;
+        handle->pool = std::make_unique<robotik::EnvironmentPool>(
+            static_cast<std::size_t>(p_count),
+            [copy](std::size_t) { return std::make_unique<ScenarioEnvironment>(copy); },
+            robotik::Seed(p_seed),
+            static_cast<std::size_t>(std::max(0, p_threads)));
+        handle->ends.assign(static_cast<std::size_t>(p_count), 0U);
+        return handle.release();
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API void rk_pool_close(rk_pool* p_pool)
+{
+    delete p_pool;
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_pool_sizes(rk_pool* p_pool, long long* p_out)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        robotik::EnvironmentPool const& pool = *need(p_pool).pool;
+        p_out[0] = static_cast<long long>(pool.size());
+        p_out[1] = static_cast<long long>(pool.observationSize());
+        p_out[2] = static_cast<long long>(pool.actionSize());
+        return RK_OK;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_pool_buffers(rk_pool* p_pool,
+                           float** p_actions,
+                           float const** p_observations,
+                           float const** p_rewards,
+                           uint8_t const** p_dones,
+                           uint8_t const** p_ends)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        rk_pool& handle = need(p_pool);
+        *p_actions = handle.pool->actions().data();
+        *p_observations = handle.pool->observations().data();
+        *p_rewards = handle.pool->rewards().data();
+        *p_dones = handle.pool->dones().data();
+        *p_ends = handle.ends.data();
+        return RK_OK;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_pool_reset(rk_pool* p_pool)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        rk_pool& handle = need(p_pool);
+        handle.pool->reset();
+        handle.seen = handle.pool->episodes().size();
+        std::fill(handle.ends.begin(), handle.ends.end(), 0U);
+        return RK_OK;
+    });
+}
+
+// ----------------------------------------------------------------------------
+//! ends[i] gets the EpisodeEnd of the episode that environment i finished at
+//! this step: the episodes the pool recorded since the last read.
+RK_API int rk_pool_step(rk_pool* p_pool)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        rk_pool& handle = need(p_pool);
+        handle.pool->step();
+        std::fill(handle.ends.begin(), handle.ends.end(), 0U);
+        auto const episodes = handle.pool->episodes();
+        for (std::size_t k = handle.seen; k < episodes.size(); ++k)
+        {
+            handle.ends[episodes[k].environment] =
+                static_cast<std::uint8_t>(episodes[k].end);
+        }
+        handle.seen = episodes.size();
+        return RK_OK;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API char const* rk_pool_joint_names(rk_pool* p_pool)
+{
+    return guarded<char const*>(nullptr, [&] {
+        rk_pool& handle = need(p_pool);
+        robotik::JointSet const& joints = handle.joints();
+        handle.text.clear();
+        for (robotik::JointId i = 0; i < joints.countJoints(); ++i)
+        {
+            handle.text += joints.getName(i);
+            handle.text += '\n';
+        }
+        return handle.text.c_str();
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_pool_joint_limits(rk_pool* p_pool, double* p_lower, double* p_upper)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        robotik::JointSet const& joints = need(p_pool).joints();
+        for (robotik::JointId i = 0; i < joints.countJoints(); ++i)
+        {
+            double limits[4];
+            limitsOf(joints, i, limits);
+            p_lower[i] = limits[0];
+            p_upper[i] = limits[1];
+        }
+        return RK_OK;
+    });
+}

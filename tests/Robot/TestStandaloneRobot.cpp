@@ -11,6 +11,7 @@
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
 
+#include <memory>
 #include <type_traits>
 
 // The world must outlive the robot: it moves, it is never assigned (the
@@ -39,6 +40,46 @@ TEST(StandaloneRobot, MovesAJointInAFewLines)
         arm.step(robotik::Seconds(0.01));
     }
     EXPECT_NEAR(joints.getPosition(joint).value(), 0.3, 0.02);
+}
+
+namespace {
+//! A motor driver whose link the test cuts.
+class LostLinkDriver final: public robotik::RobotBackend
+{
+public:
+
+    void attach(robotik::RobotIo&) override {}
+    void reset(robotik::RobotIo&) override {}
+    void write(robotik::RobotIo&, robotik::Seconds) override {}
+    void read(robotik::RobotIo&) override {}
+    [[nodiscard]] Health getHealth() const override
+    {
+        return link ? Health{} : Health{ false, "link lost" };
+    }
+
+    bool link = true;
+};
+} // namespace
+
+// ----------------------------------------------------------------------------
+TEST(StandaloneRobot, StepSaysALostLinkAndABadPeriod)
+{
+    LostLinkDriver* driver = nullptr;
+    robotik::StandaloneRobot arm = robotik::require(robotik::StandaloneRobot::open(
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(),
+        { .backend = [&driver](std::filesystem::path const&, robotik::ToolMount const&)
+          {
+              auto owned = std::make_unique<LostLinkDriver>();
+              driver = owned.get();
+              return owned;
+          } }));
+    ASSERT_NE(driver, nullptr);
+    using Status = robotik::RobotRuntime::StepStatus;
+    EXPECT_EQ(arm.step(robotik::Seconds(0.01)), Status::OK);
+    driver->link = false;
+    EXPECT_EQ(arm.step(robotik::Seconds(0.01)), Status::UNHEALTHY);
+    EXPECT_EQ(arm.runtime().getHealth().why, "link lost");
+    EXPECT_EQ(arm.step(robotik::Seconds(-1.0)), Status::INVALID_PERIOD);
 }
 
 // ----------------------------------------------------------------------------

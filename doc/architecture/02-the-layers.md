@@ -43,6 +43,7 @@ A program links one library; the libraries below it come with it.
 | send commands and read measurements | `librobotik-rt` | a motor test bench; the program of `make rt-witness` |
 | also decide what to do next | `librobotik-core` (and rt) | a mission on real robots: [Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md) |
 | test a job in a simulated world | `librobotik-simulation` (and the two others) | `robotik-sim`, `robotik-run`, the plugins, the tests |
+| call RobotIK from another language | `librobotik-c` (C interface [robotik_c.h](../../src/capi/robotik_c.h), over simulation) | PyRobotIK (`ctypes`), and later Rust, Julia or C# |
 
 A program without a window can still need the simulation library. `robotik-run` has no window, but it needs the simulated world to check that the cube is in the box. A `StandaloneRobot` with a 3D scene needs it too, because the scene is in `Sim`.
 

@@ -17,7 +17,7 @@
 //! robotik::JointSet& joints = arm.robot().getJoints();
 //! joints.moveTo(joints.requireRevolute("joint2"), robotik::Radians(0.3));
 //! for (int i = 0; i < 200; ++i)
-//!     arm.runtime().step(robotik::Seconds(0.01)); // MuJoCo moves it
+//!     arm.step(robotik::Seconds(0.01)); // MuJoCo moves it; returns OK, or why not
 //! @endcode
 //!
 //! This is the Robot layer of RobotIK: one robot, its joints, sensors and
@@ -127,10 +127,12 @@ public:
     //! One control period: the physics moves the joints, then the sensors
     //! read (see @ref RobotRuntime::step).
     //! @param p_dt Duration of the step.
+    //! @return What happened: a lost link or a bad period is said here, not
+    //!   thrown (see @ref RobotRuntime::StepStatus).
     // -------------------------------------------------------------------------
-    void step(Seconds p_dt)
+    RobotRuntime::StepStatus step(Seconds p_dt)
     {
-        m_scene->step(p_dt);
+        return m_scene->step(p_dt);
     }
 
     StandaloneRobot(StandaloneRobot&&) = default;
