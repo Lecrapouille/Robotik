@@ -22,6 +22,8 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Find a class or method | — | doc/reference/api/README.md |
 | A word you do not know | — | doc/reference/glossary.md |
 | Change the core | — | doc/architecture/README.md |
+| Code in the control cycle, a motor driver, real time, allocations | `robotik-plugin` (Real-time design) | doc/architecture/14-the-real-time-core.md, ROADMAP-TEMPS-REEL.md |
+| A Python check script or a diagram | `robotik-docs` | doc/tools/README.md |
 
 ## Layout
 
@@ -132,7 +134,7 @@ make                         # core, hosts, the plugins of PLUGINS
 make <target>                # one plugin; stages build/linux-gcc-debug/lib/robotik/plugins/<Name>/
 make check                   # builds and runs build/linux-gcc-debug/bin/RobotIK-tests
 make check-layers            # compiler: no include upwards; Autonomy sees neither Cell, Backends, Sim nor RobotRuntime.hpp
-make rt-witness              # a motor program linked with librobotik-rt alone (0 allocation per step, sensors too); a mission with core + rt
+make rt-witness              # a motor program linked with librobotik-rt alone (0 allocation per step, sensors too); a mission with core + rt; a learning environment + Agent (0 allocation per step)
 make check-links             # every relative link of the Markdown files resolves
 make check-asan              # tests with ASan (+UBSan if it links: SANITIZER=auto), then in a random order
 make check-valgrind          # = make memcheck: tests under valgrind (values read before written)
@@ -155,6 +157,15 @@ sources. At run time the hosts find the built packages with
 `ROBOTIK_PLUGINS` (folders separated by `:`), then `lib/robotik/plugins`.
 
 ## Rules that are easy to break
+
+- Every new design asks: does it run at every control period? If yes:
+  no allocation, no search by name, no exception, no lock, no
+  `std::function` in the cycle; memory and handles before `activate`
+  (`prepare`, `setup`, constructor); output into the caller's `std::span`;
+  failures as a status or `getHealth()`. If no, the `@par Contract` says
+  when it runs. Check with `make rt-witness` (read the report; it exits 0
+  without `--strict`). Rules: `robotik-plugin` skill, "Real-time design";
+  why: doc/architecture/14-the-real-time-core.md.
 
 - The core and the hosts stay agnostic of the demos: no demo object, joint,
   tool or task in `src/` (core and hosts), `include/`. The demos

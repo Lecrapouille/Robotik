@@ -1,59 +1,79 @@
-# 🧅 The layers
+# 🏢 The layers
 
 [⏫ Architecture](README.md)
 
-Think of a building. The ground floor holds the floors above it, but it does not depend on them: you can live on the ground floor while the top floor is not built. RobotIK is cut in the same way. Each layer uses only the layers below it. So a project takes the smallest part it needs: a script that moves one arm does not load the planner, and a test of a skill does not open a window. [Four programs, one per layer](../tutorials/02-three-programs.md) shows a program for each floor.
+Think of a building. The ground floor holds the floors above it, but it does not depend on them: people can live on the ground floor while the top floor is not built. RobotIK is cut in the same way. Each part, called a **layer**, uses only the layers below it. A project then takes the smallest part it needs: a program that moves one arm does not load the planner, and a test of a skill does not open a window. [Four small programs](../tutorials/02-three-programs.md) shows one program for each floor.
 
-![The layers from the top: Package, then Cell and Mission side by side, Sim under Cell and Autonomy under Mission, then Backends and Robot side by side, Hal and Common; each layer names its library.](images/layers.svg)
+## 🧱 The floors, from the bottom
 
-## 🏢 The floors, from the bottom
+| Layer | In everyday words | Main classes | Library |
+|-------|-------------------|--------------|---------|
+| `Common` | tools for everyone: units, positions, errors, random numbers, conditions | `Pose`, `Seconds`, `Result`, `Seed`, `Condition`, `Signal` | rt |
+| `Hal` | the plug that a simulator or a motor driver must fit (hardware abstraction layer) | `RobotBackend`, `RobotIo`, `PhysicsWorld`, `Clock`, `Pacer` | rt |
+| `Robot` | the robots: joints, sensors, tools, planned moves, and the team of robots that run together | `Robot`, `RobotRuntime`, `RobotTeam`, `JointSet`, `Kinematics` | rt |
+| `Autonomy` | what decides: skills, beliefs, behavior trees, plans, dialog | `Skill`, `SkillScheduler`, `Beliefs`, `PlanExecutor`, `Conversation` | core |
+| `Mission` | a job: a team of robots and its autonomy, step by step, on real robots or simulated | `Mission`, `MissionSpec`, `MissionDialog` | core |
+| `Backends` | what fits the plug in a simulation: MuJoCo, or another simulator over a socket | `MujocoBackend`, `ExternalWorld` | simulation |
+| `Sim` | one robot drawn in the 3D world, the asset packs, the YAML trees | `RobotScene`, `StandaloneRobot`, `AssetResolver`, `ConfigNode` | simulation |
+| `Cell` | the simulated world: several robots, objects, and what is really true | `RoboticCell`, `CellDesc`, `GraspModel` | simulation |
+| `Package` | the simulation of a job and its files: story, faults, scenarios, verdicts, plugins, learning | `SimulatedMission`, `Simulation`, `ScenarioLogic`, `PluginSession` | simulation |
 
-| Layer | In everyday words | Main classes |
-|-------|-------------------|--------------|
-| `Common` | Tools for everyone: units, positions, errors, random numbers | `Pose`, `Result`, `Seed` |
-| `Hal` | The plug that a simulator or a real robot must fit (hardware abstraction layer) | `RobotBackend`, `PhysicsWorld`, `Clock` |
-| `Robot` | The robots: joints, sensors, tools, and the robots that run together | `Robot`, `RobotRuntime`, `RobotTeam` |
-| `Backends` | The things that fit the plug: MuJoCo or another simulator | `MujocoBackend`, `ExternalWorld` |
-| `Sim` | One simulated robot and its files: the robot drawn in the 3D world, asset packs, YAML trees | `RobotScene`, `StandaloneRobot`, `AssetResolver`, `ConfigNode` |
-| `Cell` | The world: several robots, objects, and what is really true | `RoboticCell` |
-| `Autonomy` | What decides: skills, beliefs, plans | `Skill`, `SkillScheduler`, `Beliefs` |
-| `Mission` | A job: a team of robots and its autonomy put together, step by step, on real robots or simulated | `Mission`, `MissionDialog` |
-| `Package` | The simulation of a job, the files and the plugins: the story, the faults, worlds, scenarios, verdicts | `SimulatedMission`, `Simulation`, `PluginSession` |
+`Sim`, `Cell` and `Package` are layers, not folders: their files are in `Simulation/` ([Source layout](15-source-layout.md) gives the folders).
 
-`Robot` and `Backends` are side by side too: a robot does not know which simulator or driver moves it.
+![The layers from the top: Package combines Cell and Mission. Sim uses Backends and Robot. Autonomy uses Robot. Both Backends and Robot depend on Hal and Common.](images/layers.svg)
 
-`Cell` and `Autonomy` are on the same floor, side by side, and they do not see each other. This is on purpose. `Cell` knows the truth: where the cube really is. `Autonomy` decides, and a real robot never knows the truth. It only knows what its sensors told it. If a skill could read the truth, it would work in simulation and fail on the real robot. [What a skill sees](06-what-a-skill-sees.md) explains this choice.
+Read the diagram downwards: a line from an upper box to a lower box means that the upper layer may use the lower one. The blue boxes form `librobotik-simulation`; the green boxes form `librobotik-core` (Mission, Autonomy) and `librobotik-rt` (Robot, Hal, Common).
 
-## 📚 Three libraries
+## ↔ Three pairs that do not see each other
 
-The public headers and sources of the simulation share the `Simulation/` folder. The compiler still checks each [layer inside it](14-source-layout.md) separately.
+Some layers are on the same floor and must not see each other. Each pair protects one promise.
 
-The floors are built into three shared libraries. A program links only the one it needs, and the libraries below it come with it.
+`Robot` and `Backends` do not see each other. A robot does not know which simulator or driver moves it. A backend gets a view of the joint arrays (`RobotIo`), never the robot class. So a motor driver can be written without the rest of RobotIK, and a robot can change its backend between two runs ([Backends](07-backends.md)).
 
-| Library | Floors | Needs | Who links it |
-|---------|--------|-------|--------------|
-| `librobotik-rt` | `Common`, `Hal`, `Robot` | Pinocchio (kinematics), Ruckig (motion), the maths of Compages | a program that drives motors on a robot |
-| `librobotik-core` | `Autonomy`, `Mission` | `librobotik-rt`, BlackThorn (trees), Kairos (planner), timed Petri nets | a program that also decides: a mission on real robots |
-| `librobotik-simulation` | `Backends`, `Sim`, `Cell`, `Package` | `librobotik-core`, MuJoCo, the 3D world of Compages, YAML | the hosts, the plugins, the tests |
+`Cell` and `Autonomy` do not see each other. `Cell` knows the truth: where the cube really is. `Autonomy` decides, and a real robot never knows the truth, only what its sensors told it. If a skill could read the truth, it would work in simulation and fail on the real robot ([What a skill sees](06-what-a-skill-sees.md)).
 
-The real-time library has no physics engine, no 3D world and no YAML reader: on a robot, these are not in the control loop. `make rt-witness` compiles a small motor program with the include folders of `librobotik-rt` only, links it with this library alone, and runs it. Each library is linked with `--no-undefined`: a call to a library above it is an error at the link.
+`Cell` and `Mission` do not see each other. A `Mission` runs on a `RobotTeam`: the robots, their devices and their clock. On real robots, a program builds the team and the mission, and nothing else. In a simulation, `RoboticCell` derives from `RobotTeam` and adds the world, and `SimulatedMission` (in `Package`) derives from `Mission` and adds the faults, the story of the people, the perception mocks and the scenario logic. The decision code is the same object in both cases.
 
-`Mission` is in `librobotik-core`: it runs on a `RobotTeam` and reads no truth, so a program on a real robot builds one on its team without the simulation. `SimulatedMission`, in `Package`, derives from it and adds the cell (physics, truth), the story of the people, the faults and the scenario logic. `make rt-witness` also links a mission with `librobotik-core` and `librobotik-rt` alone, and runs a skill on a robot without physics.
+## 📚 Which library does a program link?
 
-## ✅ The compiler checks the floors
+A program links one library; the libraries below it come with it.
 
-A rule that only lives in a document is soon broken. `make check-layers` (`tests/scripts/check_layers.py`) compiles every file alone. It gives the compiler only the folders of the layers that the file may use. An include of a higher layer is then "file not found", however the line is written.
+| If the program must… | Link | Example |
+|----------------------|------|---------|
+| send commands and read measurements | `librobotik-rt` | a motor test bench; the program of `make rt-witness` |
+| also decide what to do next | `librobotik-core` (and rt) | a mission on real robots: [Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md) |
+| test a job in a simulated world | `librobotik-simulation` (and the two others) | `robotik-sim`, `robotik-run`, the plugins, the tests |
 
-`Autonomy` is compiled without `Simulation/` and `Robot/RobotRuntime.hpp`. A skill or the planner cannot call the truth (`RoboticCell::requirePose`) nor reach the simulator (`RobotRuntime::getBackend`): the classes do not exist for it. `Mission` is compiled without `Simulation/`: the job of the robots cannot read the truth either.
+A program without a window can still need the simulation library. `robotik-run` has no window, but it needs the simulated world to check that the cube is in the box. A `StandaloneRobot` with a 3D scene needs it too, because the scene is in `Sim`.
 
-## 🤝 How the parts talk
+The real-time library has no physics engine, no 3D world and no YAML reader. The core library adds the decisions, but still no world. On a robot, these are not in the control loop, and a small computer may not have the memory for them.
 
-Three habits are the same in every layer:
+## ✅ The build checks the floors
 
-- Each header starts with a contract (`@par Contract`): what the class promises, what it expects from the caller, and how it reports an error.
-- An error that comes from a file or a user is a `Result`, a value that says "done" or "failed, because...". A mistake in the code (a joint name that does not exist, written in C++) throws an exception.
-- An event is a `Signal` that the listeners subscribe to: `SkillScheduler::changed`, `Camera::frames`, `Simulation::ended`. Nobody asks again and again "did it change?".
+A rule that only lives in a document is soon broken. Three checks keep the floors honest.
+
+`make check-layers` ([check_layers.py](../../tests/scripts/check_layers.py)) compiles every file alone. It gives the compiler only the folders of the layers that the file may use. An include of a higher layer is then "file not found", however the line is written. `Autonomy` is compiled without `Simulation/` and without `Robot/RobotRuntime.hpp`: a skill cannot call the truth (`RoboticCell::requirePose`) nor reach the backend (`RobotRuntime::getBackend`), because these classes do not exist for it.
+
+The three libraries are linked with `--no-undefined` ([robotik.mk](../../src/RobotIK/robotik.mk)). If the core calls a function that only the simulation defines, the link fails, even when the header was found.
+
+`make rt-witness` ([check_rt_witness.py](../../tests/scripts/check_rt_witness.py)) builds a small motor program with the include folders of rt only, links it with `librobotik-rt` alone and runs it. A second program links a mission with core and rt and runs a skill on a robot without physics. Neither loads MuJoCo. [Documentation tools](../tools/README.md#-check-the-build) explains the scripts.
+
+## 🤝 Three habits in every layer
+
+Each header starts with a contract (`@par Contract`): what the class promises, what it expects from the caller, and how it reports an error. A reader knows the rules of a class before reading its methods.
+
+An error that comes from a file or from a user is a `Result`: a value that says "done" or "failed, because…". A mistake in the code, such as a joint name written in C++ that does not exist, throws an exception. The name of the method says it: a method that can throw for a wrong name starts with `require` (`requireRevolute("j")`).
+
+An event is a `Signal` that the listeners subscribe to: `SkillScheduler::changed`, `Camera::frames`, `Simulation::ended`. Nobody asks again and again "did it change?".
 
 ## 🚧 Limits
 
+The build still prepares MuJoCo and Pinocchio together (one third-party target), even when the program loads only Pinocchio. A computer without MuJoCo cannot yet build `librobotik-rt` ([ROADMAP-TEMPS-REEL.md](../../ROADMAP-TEMPS-REEL.md), `check-embedded`).
+
+`librobotik-core` links the network part of SFML, because BlackThorn uses it to send trees to its viewer. A robot program carries it without using it.
+
 `Package` holds two different jobs: reading the files and loading the plugins. It could become two layers later (`Scenario` and `App`) without a change below it.
+
+## 🔗 Next
+
+[One step of a run](03-one-step.md): when each part runs, in which order.

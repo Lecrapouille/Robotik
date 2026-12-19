@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 338" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Two failures of the wrist camera</title>
+<desc id="desc">The camera is available only from 1 to 3 seconds. Detection starts at 1.01 seconds. By the second failure the arm is reaching for the cube. It releases the cube at 7.17 seconds and finishes at 9.05 seconds.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
+<style>
+text { font-family: 'DejaVu Sans', sans-serif; font-size: 19px; fill: #18334d; }
+.heading { font-size: 25px; font-weight: bold; }
+.label { font-size: 21px; font-weight: bold; }
+.blue { fill: #125da6; }
+.green { fill: #096644; }
+.detail { fill: #38536c; font-size: 17px; }
+rect { stroke-width: 1.8; }
+.panel, .item { fill: #fff; stroke: #6684a3; }
+.sim { fill: #eff7ff; stroke: #237bca; }
+.core { fill: #f0fbf5; stroke: #159164; }
+.rt { fill: #e4f8ed; stroke: #168659; }
+.file { fill: #f1faec; stroke: #59944a; }
+.yours { fill: #fff6e6; stroke: #cb811a; }
+.planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
+.line, .arrow { fill: none; stroke: #52657a; stroke-width: 2; }
+.arrow { marker-end: url(#arrow); }
+.fault { fill: #fff0ef; stroke: #c55748; }
+.guide { stroke: #7993ad; stroke-width: 1.5; stroke-dasharray: 4 4; }
+</style>
+<rect width="900" height="338" rx="16" fill="#ffffff"/>
+<text x="450" y="41" class="heading" text-anchor="middle">Two failures of the wrist camera</text>
+<text x="54" y="91" class="label">Camera</text>
+<text x="54" y="210" class="label">Robot</text>
+<path d="M54.0 268V275" class="guide"/>
+<text x="54.0" y="295" class="detail" text-anchor="middle">0 s</text>
+<path d="M141.51 150V219" class="guide"/>
+<text x="141.51" y="295" class="detail" text-anchor="middle">1 s</text>
+<path d="M316.54 150V219" class="guide"/>
+<text x="316.54" y="295" class="detail" text-anchor="middle">3 s</text>
+<path d="M681.47 268V275" class="guide"/>
+<text x="681.47" y="295" class="detail" text-anchor="middle">7.17 s</text>
+<path d="M846.0 268V275" class="guide"/>
+<text x="846.0" y="295" class="detail" text-anchor="middle">9.05 s</text>
+<rect x="54.0" y="104" width="87.51" height="46" rx="5" class="fault"/>
+<text x="97.755" y="133" class="detail" text-anchor="middle">Off</text>
+<rect x="141.51" y="104" width="175.03" height="46" rx="5" class="core"/>
+<text x="229.025" y="133" class="detail" text-anchor="middle">Available</text>
+<rect x="316.54" y="104" width="529.46" height="46" rx="5" class="fault"/>
+<text x="581.27" y="133" class="detail" text-anchor="middle">Off</text>
+<rect x="54.0" y="222" width="88.39" height="46" rx="5" class="yours"/>
+<text x="98.195" y="251" class="detail" text-anchor="middle">Retry</text>
+<rect x="142.39" y="222" width="539.08" height="46" rx="5" class="sim"/>
+<text x="411.93" y="251" class="detail" text-anchor="middle">Find the cube, grasp it and carry it to the box</text>
+<rect x="681.47" y="222" width="164.53" height="46" rx="5" class="sim"/>
+<text x="763.735" y="251" class="detail" text-anchor="middle">Release, return</text>
+<text x="331.54" y="188" class="detail">The arm is already reaching for the cube.</text>
+<text x="450" y="325" class="detail" text-anchor="middle">Simulated time</text>
+</svg>

@@ -87,6 +87,17 @@ scenario YAML, and the simulator only shows or triggers it.
   for one demo is a plugin panel (`addPanel`).
 - Update doc/tutorials/01-getting-started.md (workspace table) when a panel changes.
 
+## Real time
+
+The window is not real time, but it must not slow or change a run: it
+reads after `Simulation::step`, never inside it. A panel that needs a
+value at every frame keeps a handle (`JointId`, `LinkRef`, device pointer)
+found when the scenario opens, not a name searched each frame. Never add
+to the core a hook that the simulator calls inside the step (the removed
+`SceneHooks` was one): put the drawing in `Simulation/Scene/`
+(`RobotScene::followRobot`, `publishReadings`), after the robots moved.
+Rules of the cycle: robotik-plugin skill, "Real-time design".
+
 ## Toward a scenario editor (planned, not built)
 
 Goal: create and edit worlds and scenarios from the interface. Keep these

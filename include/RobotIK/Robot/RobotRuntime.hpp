@@ -71,6 +71,18 @@ namespace robotik
 //!
 //! The runtime reads the joints and their limits from the URDF.
 //!
+//! Why stages (@ref Stage): a motor loop must finish its work before the
+//! next period, every period. An allocation or a search by name has no
+//! bounded duration, so everything slow happens before the robot runs:
+//! devices and backend are added while the runtime is @c CONFIGURED,
+//! @ref prepare reserves the memory of the loop and finds the handles,
+//! @ref activate allows @ref step. A device added later would need new
+//! memory, so it throws. See doc/architecture/14-the-real-time-core.md.
+//!
+//! Why @ref step returns a status: a lost link is a normal event on a real
+//! robot, not a bug. The step says it (@ref StepStatus) instead of
+//! throwing, and the actuators are already in their safe state.
+//!
 //! @code
 //! using namespace robotik::literals;
 //! robotik::RobotRuntime runtime("arm.urdf");
@@ -82,8 +94,14 @@ namespace robotik
 //! runtime.connect(std::move(physics));
 //! // Start pose: joint2 at 0.3 rad, the others at 0; the arm holds it.
 //! runtime.hold({ .angles = { { "joint2", 0.3_rad } } });
+//! // Reserve the memory of the loop; no device may be added after this.
+//! runtime.activate();
 //! while (running)
-//!     runtime.step(0.01_s); // 10 ms of physics, then the sensors
+//! {
+//!     // 10 ms of physics, then the sensors; no allocation from here.
+//!     if (runtime.step(0.01_s) == robotik::RobotRuntime::StepStatus::UNHEALTHY)
+//!         std::cerr << runtime.getHealth().why << std::endl;
+//! }
 //! robotik::Robot& robot = runtime.robot(); // what a skill gets
 //! @endcode
 // ****************************************************************************
@@ -207,9 +225,14 @@ public:
     StepStatus step(Seconds p_dt);
 
     // -------------------------------------------------------------------------
-    //! Runs a single robot through @ref read. Call @ref sense next unless
-    //! the period was invalid. This lets a simulator update its world
-    //! between the joint measurements and the sensor samples.
+    //! Runs a single robot through @ref read: @ref secure, @ref write, the
+    //! physics of its backend, @ref read. Call @ref sense next unless the
+    //! period was invalid.
+    //!
+    //! When: a program with one robot and a drawn world (@c RobotScene)
+    //! updates the world between the joint measurements and the sensor
+    //! samples, so that a sensor sees the robot where it is now. Without a
+    //! world, call @ref step.
     // -------------------------------------------------------------------------
     StepStatus move(Seconds p_dt);
 

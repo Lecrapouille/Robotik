@@ -70,10 +70,11 @@ public:
 
     // ------------------------------------------------------------------------
     //! @ref Agent entry. The observation must hold
-    //! @ref FlyObservation::SIZE floats.
+    //! @ref FlyObservation::SIZE floats, the action @ref FlyAction::SIZE.
     // ------------------------------------------------------------------------
-    robotik::AgentAction update(robotik::AgentObservation const& p_observation,
-                           robotik::Seconds p_dt) override;
+    void update(robotik::AgentObservation const& p_observation,
+                robotik::Seconds p_dt,
+                std::span<float> p_action) override;
 
     // ------------------------------------------------------------------------
     //! Rule selected at construction. A loaded connectome stays

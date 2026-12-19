@@ -309,15 +309,13 @@ Choose the composite by what must stop the behavior. A `ReactiveSequence` reads 
 
 There is no global state such as "greeting" or "walking". Two behaviors that use different resources run at the same time under a `Parallel`: the head of the reception robot follows the person while its voice speaks. The full tree is `demos/Reception/scenarios/reception.bt.yaml`. From C++, `registerConditions` (`Autonomy/Skills/SkillNodes.hpp`) adds the same nodes to any factory.
 
-## 🚀 Going further: planners, logic and LLMs
+## 💬 Where the planner and dialog fit
 
-The split *tree / scheduler / skill* leaves room for higher layers. None of them is implemented yet; the architecture is ready for them.
+You can write a tree yourself or give the [PDDL planner](05-pddl-planner.md) a goal. The planner uses the robot’s beliefs to choose actions. The executor builds a tree to run them.
 
-![From an intent to the motors: goal, planner, behavior tree, skills and scheduler, robot API.](../images/decision-layers.svg)
+![A request becomes a goal. The planner chooses actions, the tree handles a failed grasp and the skills control the gripper.](../images/decision-layers.svg)
 
-- **GOAP / PDDL** would build the sequence of skills from a goal and from the skill preconditions.
-- **Prolog** could answer questions like `reachable(arm, red_cube)` to check preconditions or enrich the Beliefs.
-- **An LLM** would stay at the level of intent: it never drives the motors.
+A [dialog tool](11-talking-to-the-robot.md) can also start a skill directly. For example, the `home` tool requests `Home` without a plan. The scheduler still checks the resources the skill needs.
 
 Why keep the tree when a planner exists? A plan is ideal; the world is not. `MoveTo(box)` can fail because something blocks the path, the grasp slipped, or a sensor failed. The tree reacts: retry, fall back, re-plan, abort.
 

@@ -59,8 +59,16 @@ namespace robotik
 //! compages::world::Entity link = scene.getJointLink(robotik::JointId{ 0 });
 //! @endcode
 //!
+//! Why the scene is not told by the runtime: the runtime has no pointer to
+//! its scene, so a runtime on hardware carries no drawing code and no
+//! hook. The price is that whoever moves the robot outside a step (a
+//! @c RobotRuntime::hold, @c reset or @c setStartPose) also refreshes the
+//! scene: @ref followRobot then @c World::update. @ref RoboticCell does it
+//! after its own resets.
+//!
 //! Limits: one scene per runtime. The objects of a cell (props, bodies) are
-//! drawn by the cell, not here; this scene only casts rays through them.
+//! drawn by the cell, not here; this scene only casts rays through them. A
+//! direct @c RobotRuntime::step leaves the drawing where it was.
 // ****************************************************************************
 class RobotScene final
 {
@@ -82,14 +90,22 @@ public:
     ~RobotScene();
 
     // -------------------------------------------------------------------------
-    //! Runs one robot and updates its world before sampling the sensors.
-    //! Use the cell's step instead when several robots share the world.
+    //! Runs one robot and updates its world before sampling the sensors:
+    //! @c RobotRuntime::move, @ref followRobot, @c World::update,
+    //! @c RobotRuntime::sense, @ref publishReadings. The sensors then see the
+    //! world of this step. Use the cell's step instead when several robots
+    //! share the world: each robot must move before the world is updated.
+    //! @return The status of the runtime; the scene is not changed when the
+    //!   period is invalid.
     // -------------------------------------------------------------------------
     RobotRuntime::StepStatus step(Seconds p_dt);
 
     // -------------------------------------------------------------------------
-    //! Copies the joints and base into the entities. Call World::update
-    //! once after all robots have moved, before sampling the sensors.
+    //! Copies the measured joints and the true base into the entities, and
+    //! gives the range scanners of the robot the objects of the scene
+    //! (@c RangeScanner::setObstacleQuery). Call @c World::update once after
+    //! all robots have moved, before sampling the sensors; call it also after
+    //! moving the robot outside a step.
     // -------------------------------------------------------------------------
     void followRobot();
 

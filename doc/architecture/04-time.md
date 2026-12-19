@@ -20,9 +20,9 @@ A robot reads its time in one place in both cases: `RobotBackend::time()`, after
 - A hardware backend gives the time of its last reading. When the robot gives no time in its API (MicroDuck, for example), the backend marks each reading with the clock of the computer (`std::chrono::steady_clock`) when the reading arrives.
 - A backend without a clock (Pinocchio alone, the tests) gives nothing. The robot then adds the asked `dt`.
 
-## 🕰 One clock per cell
+## 🕰 One clock per team
 
-A cell has one clock for all its robots and all its decisions (`Hal/Clock.hpp`). By default it is a `SimulatedClock`, which takes the time of the physics after each step. On real robots, `RoboticCell::useClock` gives it a `SteadyClock`, the time of the wall.
+A team shares one clock across all its robots and decisions ([Clock.hpp](../../include/RobotIK/Hal/Clock.hpp)). By default, a `SimulatedClock` follows the time reported by the team after each step. A program can supply a `SteadyClock` through `RobotTeam::useClock` to measure elapsed time on the computer.
 
 The clock is different from the pace. The host only chooses how fast the steps follow each other (`Hal/Pacer.hpp`): as fast as possible in CI, real time in the simulator window, the rhythm of the bus on hardware. A faster pace does not change what happens in the run.
 

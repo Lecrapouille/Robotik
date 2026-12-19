@@ -20,8 +20,11 @@
 //! people that move and talk in a scenario are actors (Simulation/Story/).
 //!
 //! @par Contract
-//! - Promises: an agent sees only its @ref robotik::AgentObservation.
-//! - Expects: @c update at each step, with the time since the last one.
+//! - Promises: an agent sees only its @ref robotik::AgentObservation; it
+//!   writes its command into the memory of the caller and allocates nothing
+//!   for it, so it can run in the control period of a robot.
+//! - Expects: @c update at each step, with the time since the last one, and
+//!   an output already sized to the action space.
 // ****************************************************************************
 
 #pragma once
@@ -30,6 +33,8 @@
 #include "RobotIK/Autonomy/Agents/AgentObservation.hpp"
 #include "RobotIK/Common/Math.hpp"
 
+#include <span>
+
 namespace robotik
 {
 
@@ -37,19 +42,28 @@ namespace robotik
 //! Closed-loop decision, one step at a time.
 //!
 //! Derive from it and implement @ref update. The caller gives the agent what
-//! it sees and the time since the last call, and applies the returned action.
+//! it sees, the time since the last call and the memory of the command; the
+//! agent fills this memory, and the caller applies it.
+//!
+//! Why the output is an argument: a returned list of numbers would be
+//! allocated at each step. The caller sizes its @ref robotik::AgentAction
+//! once, before the loop, and lends its values at each step.
 //!
 //! @code
 //! class Proportional : public robotik::Agent
 //! {
 //! public:
-//!     robotik::AgentAction update(robotik::AgentObservation const& p_obs, Seconds)
-//!     override
+//!     void update(robotik::AgentObservation const& p_obs, Seconds,
+//!                 std::span<float> p_action) override
 //!     {
 //!         float const error = p_obs.values[1] - p_obs.values[0];
-//!         return robotik::AgentAction{ { 2.0f * error } };
+//!         p_action[0] = 2.0f * error;
 //!     }
 //! };
+//!
+//! robotik::AgentAction action;
+//! action.values.resize(1); // once, the size of the action space
+//! agent.update(observation, Seconds(0.01), action.values); // each step
 //! @endcode
 // ****************************************************************************
 class Agent
@@ -62,9 +76,13 @@ public:
     //! Decides the next action.
     //! @param p_observation What the agent sees now.
     //! @param p_dt Time since the previous call.
-    //! @return The command to apply until the next call.
+    //! @param p_action Receives the command to apply until the next call, in
+    //!   the order of the action space. Its size is the one of the space: an
+    //!   agent writes each value and never keeps the span after the call.
     // ------------------------------------------------------------------------
-    virtual AgentAction update(AgentObservation const& p_observation, Seconds p_dt) = 0;
+    virtual void update(AgentObservation const& p_observation,
+                        Seconds p_dt,
+                        std::span<float> p_action) = 0;
 };
 
 } // namespace robotik

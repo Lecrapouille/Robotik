@@ -1,0 +1,95 @@
+# ⏲ The real-time core
+
+[⏫ Architecture](README.md)
+
+A train timetable is useful only if the trains are on time every day. A train that is fast on average but sometimes one hour late is worse than a slower train that is never late. A robot control loop is the same. It must finish its work before the next control period starts, at every period, even on a bad day. This page explains what this asks of the code, what RobotIK does for it today, and what is still missing.
+
+## ⏱ What "real time" means here
+
+A **real-time** program is not a fast program. It is a program whose worst case is known and short enough. A joint loop at 1 kHz has 1 ms per period. If one period takes 3 ms, the motors keep the old command for 2 ms: the arm shakes, or a walking robot falls.
+
+The average time hides the problem. What matters is the slowest period in hours of running. Three things in ordinary C++ make the slowest period long and hard to predict:
+
+| Cause | Why it is slow sometimes | Example in C++ |
+|-------|--------------------------|----------------|
+| Memory allocation | the allocator may search a free block, take a lock shared with other threads, or ask the system for new pages | `new`, `std::vector::push_back` past its capacity, `std::string` built from text, `std::function` that stores a large lambda |
+| Search by name | the time grows with the number of names and the length of the text | `robot.requireLink("tool0")` at every step |
+| Exception thrown | building the exception allocates, and unwinding the stack takes a time nobody can bound | `throw std::invalid_argument("...")` in the loop |
+
+A real robot adds other causes: a page of memory that is not yet loaded, a thread of lower priority that holds a lock, a busy bus. These belong to the operating system and to the driver ([Limits](#-limits)).
+
+RobotIK does not try to make every part real time. A PDDL planner or a language model can take a second to answer, and that is fine: they decide what to do, not how to drive a motor at this instant. Only the part that runs at every control period must be real time.
+
+| Part | Usual rate | Must be real time? |
+|------|------------|--------------------|
+| joint loops, commands to the motors, measures | 100 to 2000 Hz | yes |
+| sensors, planned moves, inverse kinematics in a skill | 10 to 1000 Hz | yes, when they run in the step |
+| behavior tree, skills, beliefs | 10 to 100 Hz | not yet: they run in the same step today |
+| planner, dialog, language model | on demand | no |
+
+## 🔁 The life of a robot: allocate first, then run
+
+The main idea is to do every slow thing **before** the robot runs. `RobotRuntime` (one robot) and `RobotTeam` (several robots) have stages:
+
+```mermaid
+stateDiagram-v2
+    [*] --> CONFIGURED: constructor reads the URDF
+    CONFIGURED --> PREPARED: prepare()
+    PREPARED --> ACTIVE: activate()
+    ACTIVE --> PREPARED: deactivate()
+    PREPARED --> CONFIGURED: cleanup()
+    ACTIVE --> ACTIVE: step(dt)
+```
+
+In `CONFIGURED`, the program adds the sensors, the actuators and the backend. Everything may allocate, and a mistake throws: this is the time to fail. `prepare()` reserves the memory of the cycle: the list of actuators that a lost link fails, the buffers of the motion meter, the delay line of each sensor. Each sensor also finds its link once and keeps a handle. After `prepare()`, adding a device throws `std::logic_error`, because a new device would need new memory. `activate()` allows the steps. `deactivate()` puts every actuator in its safe state and keeps the memory. `cleanup()` gives the memory back.
+
+The promise is written in the contract of [RobotRuntime.hpp](../../include/RobotIK/Robot/RobotRuntime.hpp): after `activate()`, a step allocates nothing, even when the backend loses the link and gets it back. A `step` of a runtime that is not active activates it first, so a test can skip the calls; this first step then allocates.
+
+## 🧰 The rules that make a step predictable
+
+Each rule below answers one cause of the table above. The same rules apply to new code: [AGENTS.md](../../AGENTS.md) repeats them for the contributors.
+
+Find by name once, then use a handle. A name is for people and files. Code that runs at every step keeps a handle found during the configuration: `JointId`, `Revolute`, `LinkRef`, `ResourceId`, a frame index for the kinematics. A handle is an integer: the lookup costs nothing ([Fast data](13-fast-data.md)).
+
+The caller gives the memory of the result. A function in the cycle does not return a new container. `Kinematics::solveIK(frame, target, seed, solution, goal)` writes the joint values in a `std::span<double>` that the caller reserved, and returns `bool`. Its working memory (the data of Pinocchio, the Jacobian, the matrices) is reserved when the model is built. The version that takes a frame name and returns `std::optional<std::vector<double>>` still exists for tools and tests, outside the cycle.
+
+Fixed memory for streams of data. A sensor with a latency keeps its readings in a ring of fixed size (`LatencyBuffer`), sized by `prepare()` from the latency and the rate. When it is full, it drops the oldest reading and counts it (`countDropped`) instead of growing. A new reading is written into the slot of an old one: the array of a range scan is never copied.
+
+Report, do not throw. `RobotRuntime::step` returns a `StepStatus` (`OK`, `UNHEALTHY`, `INVALID_PERIOD`). A lost link is reported by the driver in `getHealth()`, never by an exception in `write` or `read`. The runtime then fails the actuator resources, so the actuators go to their safe state and the skills see a fault ([Backends](07-backends.md#-the-contract-of-a-backend)).
+
+Call back without hidden memory. The joint loops are called through a function pointer and a `void*` (`RobotIo::Control`), not a `std::function`. `Signal` and `std::function` are for events outside the cycle (a skill ends, a plugin is loaded).
+
+Reading and writing are two moments. A step is `secure`, `write`, the physics (if any), `read`, `sense`. On hardware, `write` and `read` are two exchanges on the bus; in simulation, the physics advances between them. The same order works for both, and it prepares a later split into two threads.
+
+## 🧪 How it is checked
+
+`make rt-witness` ([check_rt_witness.py](../../tests/scripts/check_rt_witness.py)) builds a small program, the **witness**, that is what a motor program needs and nothing more: a team of one arm, an IMU with 20 ms of latency, a range scanner of 8 beams, a fake driver that loses the link ten times, a planned move and an inverse kinematics search at each of 1000 steps. The script compiles it with the include folders of rt only, links it with `librobotik-rt` alone, then runs it. The witness replaces `malloc` and counts the calls made after `activate()`:
+
+```text
+== Link with librobotik-rt alone: ok
+== Run: exit 0
+   allocations in 1000 steps: 0 without sensors (a move played, 1000 inverse kinematics solved), 0 with an IMU and a range scanner
+== Mission linked with librobotik-core and librobotik-rt alone: ok
+   mission on a robot without physics: Raise succeeded at 1.37 s
+```
+
+The second program links a `Mission` with core and rt, and runs the skill `Raise` on a robot without physics. It proves that a mission does not need the simulation. [Documentation tools](../tools/README.md#-check-the-build) explains each step of the script.
+
+## 🚧 Limits
+
+These are known, and listed with their phase in [ROADMAP-TEMPS-REEL.md](../../ROADMAP-TEMPS-REEL.md).
+
+- The witness measures allocations, not time. No test measures the duration of a step or the missed deadlines on a real computer.
+- `make rt-witness` prints a report and exits 0 even when a check fails. Only `--strict` makes it fail. Its counter is in the witness program, not yet in a GoogleTest guard.
+- The behavior tree, the skills and the planner run in the same thread and the same step as the motors. A slow plan delays the step. A real robot will need a real-time thread for the motors and another thread for the decisions.
+- `RobotTeam::step` does not return the `StepStatus` of its robots: a program sees a lost link only through the failed resources.
+- `RobotBackend` has no start and stop of its own: `deactivate()` makes the actuators safe, but the driver is not told.
+- `TrajectoryPlayer` plans each segment when it reaches it, inside the step, and allocates. `MotionPlayer` with a move planned before the cycle does not.
+- A camera allocates its image at the first capture and when the size changes. A camera is not a sensor of the fast loop.
+- A simulated range scanner calls a `std::function` (`setObstacleQuery`) to see the objects of the 3D scene. It does not allocate, but it is a hook of the simulation inside a sensor of rt.
+- `RobotRuntime::step` is not `noexcept`: a sensor written in a plugin may still throw.
+- Linux settings for real time (`PREEMPT_RT`, `SCHED_FIFO`, `mlockall`) are not part of RobotIK yet.
+
+## 🔗 Next
+
+[Source layout](15-source-layout.md): in which folder is each class.

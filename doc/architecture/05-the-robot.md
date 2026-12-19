@@ -30,15 +30,16 @@ The backend does the translation, below the robot:
 
 ![A RobotRuntime uses a RobotBackend: MuJoCo now, hardware later.](images/robot-backends.svg)
 
-No physical robot has been controlled with RobotIK yet. The design is ready for it; the hardware backend is not written. [Backends](07-backends.md) gives the contract that the first one must keep.
+No physical robot has been controlled with RobotIK yet. The runtime, the team and the mission already run without a simulator, with a test driver (`tests/Mission/TestMissionWithoutSimulation.cpp`); the hardware driver is not written. [Backends](07-backends.md) gives the contract that the first one must keep.
 
 ## 🔧 Build a robot in C++
 
-`RobotRuntime` (`Robot/RobotRuntime.hpp`) joins the three things. It owns the `Robot` and its backend. It draws nothing: in the simulator, a `RobotScene` puts the robot in the 3D world and follows it after each step.
+`RobotRuntime` ([RobotRuntime.hpp](../../include/RobotIK/Robot/RobotRuntime.hpp)) joins the three things. It owns the `Robot` that the skills get, and the backend that moves it. It draws nothing and knows no 3D world: on a real robot there is none. In the simulator, a `RobotScene` puts the robot in the 3D world and copies its pose after each step.
 
 ```cpp
 robotik::AssetResolver const assets = robotik::AssetResolver::standard();
-std::filesystem::path const urdf = assets.resolveModel("robotik.robots.generic.arm6.robot_6axis");
+std::filesystem::path const urdf = robotik::require(
+    assets.resolveModel("robotik.robots.generic.arm6.robot_6axis"));
 
 robotik::RobotRuntime runtime(urdf);            // joints, limits, kinematics: no world
 auto physics = std::make_unique<robotik::MujocoBackend>();
@@ -48,10 +49,32 @@ runtime.connect(std::move(physics));
 compages::world::World world;                   // only to draw the robot
 robotik::RobotScene scene(world, runtime);
 
-scene.step(Seconds(0.01));   // backend, joint states, kinematics, scene, sensors
+scene.step(robotik::Seconds(0.01));   // backend, joint states, kinematics, scene, sensors
 ```
 
-In practice you do not write this: `Simulation` builds it from the world file.
+For a single robot, [`StandaloneRobot::open`](../../src/RobotIK/Simulation/Scene/StandaloneRobot.cpp) assembles these parts from a model name. Call `arm.step(dt)` on the standalone robot to update the drawing and the measurements together. A direct `runtime.step(dt)` moves the robot but leaves the drawing where it was.
+
+## 🔁 The life of a runtime
+
+A runtime is not ready to run as soon as it is built. It goes through stages, so that everything slow happens before the robot moves ([The real-time core](14-the-real-time-core.md) explains why).
+
+| Stage | How it gets there | What is allowed |
+|-------|-------------------|-----------------|
+| `CONFIGURED` | the constructor read the URDF; `cleanup()` | add sensors (`addSensor`), actuators (`addActuator`) and the backend (`connect`); anything may allocate or throw |
+| `PREPARED` | `prepare()`; `deactivate()` | nothing is added any more: the memory of the cycle is reserved, each sensor found its link |
+| `ACTIVE` | `activate()` | `step(dt)`, which allocates nothing |
+
+A team does the same for all its robots: `RobotTeam::activate()` activates every robot and the devices fixed to the cell, and `RoboticCell::connect` calls it once the physics is built. Adding a robot or a device after this throws `std::logic_error`: it is a mistake in the program, found the first time it runs.
+
+One step has five parts, always in this order: `secure` puts the failed actuators in their safe state, `write` sends the commands, the physics advances (only in a simulation), `read` takes the measures, the health of the driver and the clock, and `sense` samples the sensors. `step(dt)` runs the five parts for one robot and returns a `StepStatus`:
+
+| `StepStatus` | Meaning | What the program does |
+|--------------|---------|-----------------------|
+| `OK` | the backend drives the robot | nothing |
+| `UNHEALTHY` | the backend lost the robot: the actuators are in their safe state and the skills see a fault | wait for the link, or stop the mission |
+| `INVALID_PERIOD` | `dt` is zero, negative or not a number: nothing moved | fix the caller |
+
+Several robots in one world must not each advance the physics. `RobotTeam::step` calls the parts itself: all the `write`, the physics once, all the `read`, all the `sense` ([One step of a run](03-one-step.md#-when-several-robots-share-one-world)).
 
 ## 📏 Units are part of the API
 

@@ -390,19 +390,14 @@ FlyAction FlyBrain::update(FlyObservation const& p_observation, robotik::Seconds
 }
 
 // -----------------------------------------------------------------------------
-robotik::AgentAction FlyBrain::update(robotik::AgentObservation const& p_observation,
-                                 robotik::Seconds p_dt)
+void FlyBrain::update(robotik::AgentObservation const& p_observation,
+                      robotik::Seconds p_dt,
+                      std::span<float> p_action)
 {
     // Convert the observation to a FlyObservation and update the brain.
     FlyAction const decided =
         update(FlyObservation::from(p_observation.values), p_dt);
 
-    // Convert the FlyAction to a robotik::AgentAction.
-    robotik::AgentAction action;
-    action.values.resize(FlyAction::SIZE);
-
-    // Write the decided action to the action.
-    decided.write(action.values);
-
-    return action;
+    // Write the decided action into the memory of the caller.
+    decided.write(p_action);
 }

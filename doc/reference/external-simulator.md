@@ -1,5 +1,7 @@
 # 🌐 Another simulator
 
+[⏫ Reference](README.md)
+
 A scenario whose physics is `backend: external` is played with another simulator ([Gazebo](https://gazebosim.org), the [Pollen MicroDuck simulator](https://github.com/pollen-robotics/microduck), a game engine): that simulator owns the physics and the time, RobotIK runs the scenario on what it sends. The robot, the props and the story are those of the world file and of the scenario; the story moves the actors, the assertions are judged, the beliefs are fed, as with MuJoCo ([Another simulator](scenario-file.md#-another-simulator)).
 
 RobotIK is then the referee and the director of the scenario; the other simulator stays the physics engine. Think of a test bench: RobotIK says what must happen (the story), judges what happened (the assertions), and `robotik-sim` shows it, as RViz does. With MuJoCo, RobotIK is also the physics engine, as Gazebo is.
@@ -14,7 +16,7 @@ RobotIK is only partly an RViz: [RViz](https://github.com/ros2/rviz) only shows 
 | Beliefs, behavior tree, skills | RobotIK | RobotIK |
 | Verdict: the assertions | RobotIK | RobotIK, which sends back `checks` and `passed` |
 
-The requests below are a protocol of RobotIK, not of the other simulator: the other simulator, or a small bridge next to it, sends them.
+The other simulator can send these requests directly or through a small program that translates between the two protocols. For Python, [PyRobotIK](https://github.com/Lecrapouille/PyRobotik) provides a client that starts a RobotIK session, sends observations and reads the results.
 
 The two programs talk over a TCP port with [JSON-RPC 2.0](https://www.jsonrpc.org/specification), one JSON object per line: the other simulator sends a request, RobotIK answers it. Any JSON-RPC 2.0 client library can talk to RobotIK if it can end each request with a new line.
 

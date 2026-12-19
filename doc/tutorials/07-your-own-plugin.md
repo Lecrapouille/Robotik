@@ -2,7 +2,7 @@
 
 [⏫ Tutorials](README.md)
 
-In tutorials 4 to 6 you read the HelloWorld plugin. Now you write a plugin from zero: `MyRobot`. Its arm nods three times (`joint2` goes down, then up), and the scenario checks it. The plugin has six files, and you write each one yourself, so you know what each file does.
+In tutorials 4 to 6 you read the HelloWorld plugin. Now you write the five files of your own plugin, `MyRobot`. Its arm nods three times (`joint2` goes down, then up), and the scenario checks it.
 
 ```text
 📦 demos/MyRobot/
@@ -100,7 +100,7 @@ Create `demos/MyRobot/src/Plugin.cpp`. The first class is the scenario logic. It
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 //! The arm nods: joint2 goes down and up, three times.
@@ -188,9 +188,12 @@ make robotik_my_robot
 [PASS] controller.success  (controller.success = 1)
 [PASS] (>= nod.count 3)  (nod.count = 3)
 [PASS] (joint_limits_respected robot)  ((joint_limits_respected robot) = 1)
-[PASS] default                  seed=1      controller succeeded at 4.63 s  time=4.63
+[PASS] default                  seed=1      controller succeeded at 11.54 s  time=11.54
+         estimated acceleration and jerk: robot: joint1, joint2, joint3, joint4, joint5, joint6
 nod: 1/1 runs passed
 ```
+
+The line `estimated acceleration and jerk` is a warning, not a failure. The world file gives no acceleration nor jerk limit for these joints, so RobotIK uses a cautious estimate: the acceleration is the maximum speed divided by 0.4 s, and the jerk is the acceleration divided by 0.4 s. The moves are slow but safe. Give the real limits of your motors in the world file to make them faster (the key `joints` of an entity, [world file](../reference/world-file.md#-entities)).
 
 To keep the plugin in each build, add `MyRobot` to the `PLUGINS` list of the root `Makefile`. Then `make` builds it with the other plugins. In the simulator, the plugin is in **Demos → My robot → Nod**.
 
@@ -221,7 +224,8 @@ Then change the `model` in the world file, and build and run again:
 [PASS] controller.success  (controller.success = 1)
 [PASS] (>= nod.count 3)  (nod.count = 3)
 [FAIL] (joint_limits_respected robot)  ((joint_limits_respected robot) = 0)
-[FAIL] default                  seed=1      controller succeeded at 8.2 s  time=8.2
+[FAIL] default                  seed=1      controller succeeded at 8.98 s  time=8.98
+         estimated acceleration and jerk: robot: joint1, joint2, end_effector
          FAIL (joint_limits_respected robot)  ((joint_limits_respected robot) = 0, expected != 0, at 0.01 s)
 nod: 0/1 runs passed
 ```

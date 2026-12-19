@@ -2,14 +2,14 @@
 
 [⏫ Architecture](README.md)
 
-You think your keys are on the table, because you saw them there this morning. Maybe someone moved them. What you think and what is true are two different things. A robot is the same. The simulator knows where the cube really is. The robot only knows what its camera told it, a little late and a little wrong. RobotIK keeps these two kinds of knowledge apart, so that a test proves the robot program would work on a real robot.
+You think your keys are on the table, because you saw them there this morning. Maybe someone moved them. What you think and what is true are two different things. A robot is the same. The simulator knows where the cube really is. The robot only knows what its camera told it, a little late and a little wrong. RobotIK keeps these two kinds of knowledge apart, so a test can reveal when an inaccurate estimate leads to a wrong decision.
 
 ## 🧭 Three kinds of knowledge
 
 | | In everyday words | Access | Used by |
 |--|-------------------|--------|---------|
 | **Ground truth** | what is really true, known only by the simulator | `RoboticCell::requirePose`, `RoboticCell::requireQuery` | the assertions, the reports, the RL reward |
-| **Description** | what the files say: the plan of the world and the job | `RoboticCell::requireDescribedPose`, `Mission::requireTrajectory` | the scenario logic, to plan |
+| **Description** | what the files say: the plan of the world and the job | `RoboticCell::requireDescribedPose`, `SimulatedMission::requireTrajectory` | the scenario logic, to plan |
 | **Belief** | what the robot thinks is true | `Beliefs`, through `RobotContext` | the skills |
 
 The simulator knows `red_cube = (0.40, 0.20, 0.02)`. The robot may believe `red_cube = (0.39, 0.21, 0.03), confidence 0.87`. A good scenario tests the whole chain, from the truth to the decision:
@@ -30,7 +30,7 @@ The same sensor runs in the simulator and on a robot. An IMU, a range scanner or
 
 ## 🎭 When a test does not need a detector
 
-Writing a good detector takes time, and a test of the plan does not need one. The scenario can then choose a perception fidelity that copies the truth into the beliefs, per object: `perception: { fidelity: truth }`, or `blind: truth` when no camera has an image. It is a stand-in (a mock), like a simpler physics. The mission does it, never a skill, and the report of the run says so ([Truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)).
+Writing a good detector takes time, and a test of the plan does not need one. The scenario can then choose a perception fidelity that copies the truth into the beliefs, per object: `perception: { fidelity: truth }`, or `blind: truth` when no camera has an image. It is a stand-in (a mock), like a simpler physics. `SimulatedMission` supplies these beliefs. The run report records the source ([Truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)).
 
 ## 🛡 Three rules keep it honest
 

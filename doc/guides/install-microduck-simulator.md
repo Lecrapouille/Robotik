@@ -40,10 +40,10 @@ export CARGO_NET_GIT_FETCH_WITH_CLI=true
 mkdir -p "$DUCK_ENV/downloads"
 ```
 
-`make MicroDuck` fetches both repositories at their checked revisions, `external/microduck` (the simulator) and `external/microduck_rl` (the body and the policies):
+From the RobotIK repository root, fetch the simulator into `external/microduck` and the body and policies into `external/microduck_rl`.
 
 ```bash
-make MicroDuck
+make microduck microduck_rl
 ```
 
 Check the revisions of both repositories:

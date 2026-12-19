@@ -32,6 +32,9 @@ def esc(s):
 
 
 class Svg:
+    style = STYLE
+    background = "#f5f8fc"
+
     def __init__(self, w, h, title, desc, heading=None):
         self.w, self.h, self.title, self.desc = w, h, title, desc
         self.parts = []
@@ -83,8 +86,8 @@ class Svg:
                 f'<title id="title">{esc(self.title)}</title>\n'
                 f'<desc id="desc">{esc(self.desc)}</desc>\n'
                 '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>\n'
-                + STYLE + "\n"
-                f'<rect width="{self.w}" height="{self.h}" rx="16" fill="#f5f8fc"/>\n')
+                + self.style + "\n"
+                f'<rect width="{self.w}" height="{self.h}" rx="16" fill="{self.background}"/>\n')
         if self.heading:
             head += f'<text x="32" y="40" class="heading">{esc(self.heading)}</text>\n'
         return head + "\n".join(self.parts) + "\n</svg>\n"

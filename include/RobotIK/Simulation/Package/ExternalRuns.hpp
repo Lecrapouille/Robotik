@@ -68,6 +68,27 @@ struct ExternalRun
 
 // ****************************************************************************
 //! The runs played with another simulator, and their records.
+//!
+//! Why: an experiment has several runs (cases times seeds). The other
+//! simulator must prepare its world for each one, so it asks for the runs
+//! one after the other on the same connection instead of starting RobotIK
+//! again for each run.
+//!
+//! How: @ref handle answers @c runs (the list) and @c next (open the next
+//! run, or the run of an index) itself, and passes @c reset, @c step and
+//! @c conclude to the @ref ExternalSession of the run in progress. Each run
+//! is recorded when the next one starts, at @c quit or at @ref finish.
+//!
+//! From tests/Scenario/TestExternalRuns.cpp:
+//! @code
+//! robotik::ExternalRuns runs({ front, back }, { "time" });
+//! // The other simulator asks for the first run: case, seed and inputs.
+//! std::string answer = runs.handle(R"({"jsonrpc": "2.0", "id": 1, "method": "next"})");
+//! answer = runs.handle(R"({"jsonrpc": "2.0", "id": 2, "method": "reset"})");
+//! // ... steps of the run, then the next run records the first one.
+//! answer = runs.handle(R"({"jsonrpc": "2.0", "id": 3, "method": "next"})");
+//! // runs.records()[0] is the record of the first run.
+//! @endcode
 // ****************************************************************************
 class ExternalRuns
 {

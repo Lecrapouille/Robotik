@@ -31,48 +31,136 @@ K = f"{R}/doc/case-studies/images"
 
 # ---- group 1 ----
 
-# README: what you write -> RobotIK -> where it runs
-s = Svg(900, 400, "From your files to four ways of running",
-        "You write a world file, a scenario file and skills in C++. RobotIK runs them in the 3D simulator, as a headless test in CI, as a reinforcement learning environment, and later on a real robot.",
-        "Write the mission once, run it four ways")
-s.box(32, 70, 250, 80, "world.yaml", ["robot, cube, box"], "file")
-s.box(325, 70, 250, 80, "scenario.yaml", ["goal, faults, assertions"], "file")
-s.box(618, 70, 250, 80, "skills (C++)", ["Detect, Grasp, Release…"], "yours")
-s.box(325, 190, 250, 56, "RobotIK", [], "box", center=True)
-for x in (157, 450, 743):
-    s.arrow([(x, 150), (x, 170), (450, 170), (450, 185)] if x != 450 else [(450, 150), (450, 185)])
-s.box(32, 290, 190, 80, "3D simulator", ["see and debug"], "box")
-s.box(250, 290, 190, 80, "headless test", ["PASS / FAIL in CI"], "box")
-s.box(468, 290, 190, 80, "RL environment", ["N in parallel"], "box")
-s.box(686, 290, 182, 80, "real robot", ["planned"], "future")
-for x in (127, 345, 563, 777):
-    s.arrow([(450, 246), (450, 268), (x, 268), (x, 285)] if x != 450 else [(450, 246), (450, 285)])
-s.legend(["file", "yours", "future"])
+# The overview diagrams use the same colours on light and dark pages.
+class Overview(Svg):
+    background = "#ffffff"
+    style = """<style>
+text { font-family: 'DejaVu Sans', sans-serif; font-size: 19px; fill: #18334d; }
+.heading { font-size: 25px; font-weight: bold; }
+.label { font-size: 21px; font-weight: bold; }
+.blue { fill: #125da6; }
+.green { fill: #096644; }
+.detail { fill: #38536c; font-size: 17px; }
+rect { stroke-width: 1.8; }
+.panel, .item { fill: #fff; stroke: #6684a3; }
+.sim { fill: #eff7ff; stroke: #237bca; }
+.core { fill: #f0fbf5; stroke: #159164; }
+.rt { fill: #e4f8ed; stroke: #168659; }
+.file { fill: #f1faec; stroke: #59944a; }
+.yours { fill: #fff6e6; stroke: #cb811a; }
+.planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
+.line, .arrow { fill: none; stroke: #52657a; stroke-width: 2; }
+.arrow { marker-end: url(#arrow); }
+.fault { fill: #fff0ef; stroke: #c55748; }
+.guide { stroke: #7993ad; stroke-width: 1.5; stroke-dasharray: 4 4; }
+</style>"""
+
+    def __init__(self, height, title, description):
+        super().__init__(900, height, title, description)
+
+    def center(self, x, y, text, style=None):
+        self.text(x, y, text, style, "middle")
+
+    def panel(self, x, y, w, h, kind, title, *lines):
+        self.box(x, y, w, h, kind=kind)
+        colour = {"sim": " blue", "core": " green", "rt": " green"}.get(kind, "")
+        baseline = y + h / 2 + 7 - len(lines) * 14
+        self.center(x + w / 2, baseline, title, "label" + colour)
+        for i, line in enumerate(lines, 1):
+            self.center(x + w / 2, baseline + i * 28, line, "detail")
+
+
+# README and chapter 2: applications share decisions and control.
+s = Overview(470, "What the simulator and robot programs share",
+             "The 3D simulator and automated tests run the same simulated world. A standalone program can run with a test driver. All three use the same decisions and robot control. Physical motor drivers are planned.")
+for x, name in [(24, "3D simulator"), (318, "Automated tests"), (612, "Robot program")]:
+    s.box(x, 20, 264, 52, name, kind="item", center=True)
+s.path("M156 72V100M450 72V100M744 72V100M303 200V228M744 200V228", "line")
+s.panel(24, 100, 558, 100, "sim", "Simulated world",
+        "Move objects, introduce faults and check results", "librobotik-simulation")
+s.panel(612, 100, 264, 100, "panel", "Test driver",
+        "Try commands", "without a 3D world")
+s.panel(24, 228, 852, 96, "core", "Decisions",
+        "Choose the next action from the goal and the latest observations", "librobotik-core")
+s.path("M303 324V352M582 400H612", "line")
+s.panel(24, 352, 558, 96, "rt", "Robot control",
+        "Send commands and read the sensors", "librobotik-rt")
+s.panel(612, 352, 264, 96, "planned", "Physical robot", "Motor driver planned")
+s.save(f"{A}/robotik-backends.svg")
+
+# Chapter 1: the trace of pick_and_place_faults, seed 7, without a window.
+s = Overview(338, "Two failures of the wrist camera",
+             "The camera is available only from 1 to 3 seconds. Detection starts at 1.01 seconds. By the second failure the arm is reaching for the cube. It releases the cube at 7.17 seconds and finishes at 9.05 seconds.")
+s.center(450, 41, s.title, "heading")
+
+
+def trace_x(seconds):
+    return round(54 + 792 * seconds / 9.05, 2)
+
+
+def interval(y, start, end, kind, label):
+    x, stop = trace_x(start), trace_x(end)
+    s.parts.append(f'<rect x="{x}" y="{y}" width="{round(stop - x, 2)}" height="46" rx="5" class="{kind}"/>')
+    s.center((x + stop) / 2, y + 29, label, "detail")
+
+
+s.text(54, 91, "Camera", "label")
+s.text(54, 210, "Robot", "label")
+for t in (0, 1, 3, 7.17, 9.05):
+    x = trace_x(t)
+    s.path(f"M{x} 150V219" if t in (1, 3) else f"M{x} 268V275", "guide")
+    s.center(x, 295, f"{t} s", "detail")
+interval(104, 0, 1, "fault", "Off")
+interval(104, 1, 3, "core", "Available")
+interval(104, 3, 9.05, "fault", "Off")
+interval(222, 0, 1.01, "yours", "Retry")
+interval(222, 1.01, 7.17, "sim", "Find the cube, grasp it and carry it to the box")
+interval(222, 7.17, 9.05, "sim", "Release, return")
+s.text(trace_x(3) + 15, 188, "The arm is already reaching for the cube.", "detail")
+s.center(450, 325, "Simulated time", "detail")
+s.save(f"{A}/camera-faults.svg")
+
+
+# README: show what the reader writes and what they can do with it.
+s = Overview(404, "Write the mission once, run it four ways",
+             "Describe a world and a scenario in YAML and write skills in C++. Run the mission in 3D, as an automated test or in a learning environment. Hardware support is planned.")
+s.center(450, 43, s.title, "heading")
+s.panel(24, 72, 268, 82, "file", "World file", "Robot, cubes and box")
+s.panel(316, 72, 268, 82, "file", "Scenario file", "Goal, events and checks")
+s.panel(608, 72, 268, 82, "yours", "Skills in C++", "Find, grasp and release")
+s.path("M158 154V176H742V154M450 154V176", "line")
+s.arrow([(450, 176), (450, 196)])
+s.panel(316, 198, 268, 60, "sim", "RobotIK")
+s.path("M450 258V278M126 278H774", "line")
+for x, title, note in [(24, "3D simulator", "Watch the robot"),
+                       (240, "Automated test", "Check each change"),
+                       (456, "Robot training", "Repeat the task"),
+                       (672, "Real robot", "Planned")]:
+    s.arrow([(x + 102, 278), (x + 102, 298)])
+    s.panel(x, 300, 204, 80, "planned" if x == 672 else "sim", title, note)
 s.save(f"{R}/doc/images/mission-four-ways.svg")
 
-# Decision layers: intent -> planner -> tree -> skills -> robot (README + concept 04)
-s = Svg(900, 520, "Who decides what",
-        "An intent such as put the red cube in the box becomes a goal. A planner finds which actions are needed. A behavior tree runs them in order and reacts to failures. Skills and the scheduler do each action on this robot. The robot API sends the commands to the physics, and later to a real robot.",
-        "From an intent to the motors")
+# README and concept 04: follow the same example down to the gripper.
+s = Overview(524, "From a request to the motors",
+             "A language model can help interpret a request. A scenario can also give the goal directly. The planner chooses actions. A behavior tree handles failures. Skills command the robot through its control software.")
+s.center(450, 43, s.title, "heading")
 rows = [
-    ("Intent", '"Put the red cube in the box"', "a user, later a language model", "future"),
-    ("Goal", "(inside red_cube box)", "a structured goal", "file"),
-    ("PDDL planner", "which actions are needed?", "GOAP: planned", "box"),
-    ("Behavior tree", "in which order, with which recovery?", "", "box"),
-    ("Skills + scheduler", "how, on this robot; can it run now?", "", "yours"),
-    ("Robot API", "MuJoCo now; a real robot: planned", "", "box"),
+    ("Request", "“Put the red cube in the box.”", "Optional dialog with an LLM", "panel"),
+    ("Goal", "The red cube must be inside the box.", "You can also start here with a scenario file.", "file"),
+    ("Planner", "Find the cube, grasp it, carry it and let go.", "Which actions will reach the goal?", "sim"),
+    ("Behavior tree", "If the camera is off, retry detection.", "When should the robot retry or stop?", "sim"),
+    ("Skills", "Move the arm and turn on suction.", "How does this robot perform each action?", "yours"),
+    ("Motor control", "Send joint commands and read the sensors.", "Is the suction cup holding anything?", "sim"),
 ]
-y = 64
-for i, (t, a, b, k) in enumerate(rows):
-    s.box(32, y, 520, 58, None, [], k)
-    s.text(52, y + 25, t)
-    s.text(52, y + 46, a, "small")
-    if b:
-        s.text(575, y + 35, b, "note")
-    if i < len(rows) - 1:
-        s.arrow([(292, y + 58), (292, y + 75)])
-    y += 76
+for i, (title, example, question, kind) in enumerate(rows):
+    y = 68 + 74 * i
+    s.box(24, y, 242, 56, title, kind=kind, center=True)
+    s.text(298, y + 22, example)
+    s.text(298, y + 48, question, "detail")
+    if i + 1 < len(rows):
+        s.arrow([(145, y + 56), (145, y + 72)])
 s.save(f"{R}/doc/images/decision-layers.svg")
+
 
 # Concept 01: sense, think, act
 s = Svg(900, 300, "Sensors, program, actuators",
@@ -215,64 +303,23 @@ s.text(852, 300, "preempted,", "note", anchor="end")
 s.text(852, 318, "wait = true", "note", anchor="end")
 s.save(f"{C}/skill-states.svg")
 
-# Concept 06: RobotIK and its libraries
-s = Svg(900, 420, "RobotIK and its backends",
-        "RobotIK has three parts: the robot API, the autonomy (skills, behavior trees, scheduler) and the scenarios. All three reach the world through backends: Pinocchio for kinematics, MuJoCo for physics, Compages for the 3D world, and later a hardware backend.",
-        "RobotIK: three parts on top of backends")
-s.box(300, 64, 300, 50, "RobotIK", [], "box", center=True)
-s.path("M450 114V134M150 134H750M150 134V154M450 134V154M750 134V154", "line")
-s.box(40, 159, 220, 70, "Robot API", ["joints, sensors"], "box", center=True)
-s.box(340, 159, 220, 70, "Autonomy", ["skills · trees · scheduler"], "box", center=True)
-s.box(640, 159, 220, 70, "Scenarios", ["files, verdicts"], "box", center=True)
-for x in (150, 450, 750):
-    s.arrow([(x, 229), (x, 259)])
-s.box(32, 264, 836, 46, "Backends", [], "box", center=True)
-libs = [("Pinocchio", "kinematics", "lib"), ("MuJoCo", "physics", "lib"), ("Compages", "3D world", "lib"), ("Hardware", "SO-101…, planned", "future")]
-x = 32
-for t, l, k in libs:
-    s.arrow([(x + 97, 310), (x + 97, 335)])
-    s.box(x, 340, 194, 64, t, [l], k, center=True)
-    x += 214
-s.legend(["lib", "future"])
-s.save(f"{A}/robotik-backends.svg")
-
-# Concept 06: the layers (a diamond: Cell and Mission side by side), and
-# the library of each one
-s = Svg(900, 600, "The layers of RobotIK",
-        "From the top, in librobotik-simulation: Package (the simulation of a job and the files: SimulatedMission with its cell, story and faults, Simulation, RunReport, assertions, plugin ABI). Under it, side by side: Cell (robots and objects in one physics: CellDesc, RoboticCell, grasps, ground truth), in librobotik-simulation, and Mission (the job of a team of robots, on real robots or simulated: Mission, MissionSpec, MissionDialog), in librobotik-core. Under Cell: Sim (what simulates one robot: RobotScene, StandaloneRobot, asset packs, YAML Config) and Backends (MuJoCo, another simulator). Under Mission, in librobotik-core: Autonomy (what decides: skills, scheduler, beliefs, perception, planning). At the bottom, in librobotik-rt: Robot (one robot and the team of robots: Robot, RobotRuntime, RobotTeam, joints, sensors, actuators, kinematics, motion), Hal (RobotBackend, RobotIo, PhysicsWorld, Clock, Pacer) and Common (units, poses, Result, Signal, conditions). Each layer uses only the layers below it; Cell and Mission do not see each other, Robot and Backends neither.",
-        "Each layer uses only the layers below it")
-
-def layer(x, y, w, title, sub, line):
-    s.box(x, y, w, 70, None, [], "box")
-    s.text(x + 20, y + 28, title, None)
-    s.text(x + 20 + 13 * len(title) + 22, y + 28, sub, "note")
-    s.text(x + 20, y + 52, line, "small")
-
-y = 64
-layer(32, y, 836, "Package", "simulation of a job, files, plugins · simulation", "SimulatedMission (Mission + cell, story, faults), Simulation (+ verdict), YAML files, plugin ABI")
-s.arrow([(236, y + 70), (236, y + 86)])
-s.arrow([(664, y + 70), (664, y + 86)])
-y += 86
-layer(32, y, 408, "Cell", "what exists · simulation", "RoboticCell, CellDesc, grasps, truth")
-layer(460, y, 408, "Mission", "a job of a team · core", "Mission on a RobotTeam, dialog (no truth)")
-s.arrow([(236, y + 70), (236, y + 86)])
-s.arrow([(664, y + 70), (664, y + 86)])
-y += 86
-layer(32, y, 408, "Sim", "one simulated robot · simulation", "RobotScene, StandaloneRobot, assets, Config")
-layer(460, y, 408, "Autonomy", "what decides · core", "skills, scheduler, beliefs, planning (no truth)")
-s.arrow([(236, y + 70), (236, y + 86)])
-s.arrow([(400, y + 70), (400, y + 78), (560, y + 78), (560, y + 86)])
-s.arrow([(664, y + 70), (664, y + 86)])
-y += 86
-layer(32, y, 408, "Backends", "engines · simulation", "MujocoBackend, ExternalWorld; no robot class")
-layer(460, y, 408, "Robot", "the robots · rt", "Robot, RobotRuntime, RobotTeam, sensors, motion")
-s.arrow([(236, y + 70), (236, y + 86)])
-s.arrow([(664, y + 70), (664, y + 86)])
-y += 86
-layer(32, y, 836, "Hal", "what a backend sees · rt", "RobotBackend, RobotIo, PhysicsWorld, JointTypes, Measurements, Clock, Pacer")
-s.arrow([(450, y + 70), (450, y + 86)])
-y += 86
-layer(32, y, 836, "Common", "small tools · rt", "units and poses (from Compages), Result, Signal, Random, Condition, Metrics")
+# The compiler checks each logical layer, including those under Simulation/.
+s = Overview(660, "Which layers can use each other?",
+             "Read downwards. Package combines Cell and Mission. Sim uses both Backends and Robot. Autonomy sees Robot but cannot see the simulation. Backends and Robot share Hal and Common.")
+s.panel(24, 22, 852, 76, "sim", "Package", "SimulatedMission · Scenarios · Assertions · Plugins")
+s.path("M231 98V454M669 98V454M368 314V330H535V346M450 530V562", "line")
+for y, left, right in [
+    (130, ("Cell", "RoboticCell · Objects · Ground truth"),
+          ("Mission", "Mission · MissionDialog · Controllers")),
+    (238, ("Sim", "RobotScene · Assets · YAML files"),
+          ("Autonomy", "Beliefs · Skills · Planning · Dialog tools")),
+    (346, ("Backends", "MuJoCo · External simulator"),
+          ("Robot", "RobotTeam · RobotRuntime · Sensors")),
+]:
+    s.panel(24, y, 414, 76, "sim", *left)
+    s.panel(462, y, 414, 76, "rt" if y == 346 else "core", *right)
+s.panel(24, 454, 852, 76, "rt", "Hal", "RobotBackend · RobotIo · PhysicsWorld · Measurements · Clock")
+s.panel(24, 562, 852, 76, "rt", "Common", "Units · Poses · Result · Signal · Metrics")
 s.save(f"{A}/layers.svg")
 
 # Concept 06: backends of a session
@@ -399,32 +446,41 @@ s.arrow([(450, 344), (450, 365)])
 s.legend(["yours"])
 s.save(f"{G}/rl-environment.svg")
 
-# Architecture: one step
-s = Svg(900, 640, "One simulation step",
-        "Simulation::step steps the Mission, then decides if the run ends, then updates the assertions. Mission::step updates the faults, ticks the controller, updates the scheduler, then steps its RoboticCell (every robot, the physics, the bodies, the sensors and their perception, the grasps, the contacts), writes the truth beliefs, moves the story, then calls the scenario logic.",
-        "Simulation::step(dt), in this order")
-steps = [
-    ("FaultInjector::update", "faults on / off: resources available or not"),
-    ("controller tick", "behavior tree or plan: requests and cancels skills"),
-    ("SkillScheduler::update", "admit, preempt, tick the skills"),
-    ("RoboticCell::step", "robots, physics, bodies, sensors → beliefs"),
-    ("  then, in the cell", "grasps (what the grippers hold), contacts"),
-    ("truth beliefs", "the props at truth or noisy_truth fidelity"),
-    ("Story::step", "the people of the story move and talk"),
-    ("ScenarioLogic act / simulate / observe", "then status, if there is no controller"),
+# Chapter 3: normal, active path through Mission::step and Simulation::settle.
+s = Overview(652, "One simulation step",
+             "Apply faults and update decisions. Move all robots, refresh the scene, sample sensors and update perception. Run the story, dialog and scenario logic. Check assertions before choosing whether to finish.")
+s.center(450, 40, "One simulation step", "heading")
+groups = [
+    ("Decide", "core", [
+        ("Faults", "Change which devices are available"),
+        ("Controller", "Run the tree, plan or GRAFCET"),
+        ("Scheduler", "Check resources and run the skills")]),
+    ("Move and sense", "sim", [
+        ("Robots", "Send commands, advance physics, read joints"),
+        ("Scene", "Update the poses of robots and objects"),
+        ("Sensors", "Read sensors, update grasps and contacts"),
+        ("Perception", "Apply simulated observations if configured")]),
+    ("Interact", "panel", [
+        ("Story and dialog", "Move actors, deliver speech, handle requests"),
+        ("Scenario logic", "Act, simulate and observe")]),
+    ("Check the run", "sim", [
+        ("Assertions", "Evaluate the current measurements"),
+        ("End conditions", "If the run ends, evaluate the final assertions")]),
 ]
-s.box(32, 64, 836, 420, "Mission::step(dt)", [], "box")
-y = 108
-for i, (a, b) in enumerate(steps):
-    k = "yours" if a.startswith("ScenarioLogic") else "box"
-    s.box(56, y, 788, 40, None, [], k)
-    s.text(72, y + 26, a); s.text(450, y + 26, b, "small")
-    y += 46
-s.box(32, 500, 836, 50, None, [], "box"); s.text(52, 531, "end of run?"); s.text(300, 531, "controller, stop_when, timeout, stop: true", "small")
-s.box(32, 566, 836, 50, None, [], "box"); s.text(52, 597, "AssertionEngine::update"); s.text(300, 597, "verdicts, on the ground truth", "small")
-s.arrow([(450, 484), (450, 497)]); s.arrow([(450, 550), (450, 563)])
-s.legend(["yours"])
+y = 68
+for i, (title, kind, rows) in enumerate(groups):
+    h = len(rows) * 40 + 10
+    s.box(24, y, 852, h, kind=kind)
+    s.center(134, y + h / 2 + 7, title, "label")
+    for j, (name, action) in enumerate(rows):
+        s.text(244, y + 31 + 40 * j, name)
+        s.text(422, y + 31 + 40 * j, action, "detail")
+    y += h
+    if i + 1 < len(groups):
+        s.arrow([(134, y), (134, y + 24)])
+        y += 26
 s.save(f"{A}/simulation-step.svg")
+
 
 # Reference: one seed, many streams
 s = Svg(900, 300, "One seed feeds every random draw",

@@ -10,10 +10,15 @@
 //! Measures distances to obstacles around the robot with a set of light beams.
 //! This sensor is called a lidar.
 //!
-//! Mobile robots use it to see walls and obstacles around them.
+//! Mobile robots use it to see walls and obstacles around them. The same
+//! class runs in the simulator, where it computes the distances, and on a
+//! robot, where a driver gives them (@ref robotik::SensorSource).
 //!
 //! @par Contract
 //! - Promises: a beam that hits nothing reads the maximum range, without noise.
+//! - Promises: after @c RobotRuntime::prepare, a scan allocates no memory:
+//!   the reading has its beams from the start and the delayed readings turn
+//!   in a ring (checked by @c make @c rt-witness).
 //! - Expects: the scan plane is the XY plane of the mounted frame.
 // ****************************************************************************
 
@@ -89,7 +94,9 @@ class RangeScanner final: public TypedSensor<RangeScanReading>
 public:
 
     // -------------------------------------------------------------------------
-    //! Returns the nearest hit on geometry outside the physics engine.
+    //! Distance to the nearest object along one beam, among the objects that
+    //! the physics engine does not know: from a world origin, along a unit
+    //! direction, up to a maximum distance; empty when nothing is hit.
     using Raycast = std::function<
         std::optional<Length>(Vector3 const&, Vector3 const&, Length)>;
 
@@ -100,9 +107,22 @@ public:
     RangeScanner(std::string p_name, RangeScannerDesc p_config = {});
 
     // -------------------------------------------------------------------------
-    //! Adds obstacles to the simulated scan. The query takes a world
-    //! origin, a unit direction and the maximum distance. Clear it with
-    //! an empty function before destroying the objects it reads.
+    //! Adds the objects of the 3D scene to the simulated scan.
+    //!
+    //! Why: some objects of a world have no body in the physics engine (a
+    //! box without physics, the shapes of a kinematic simulation), so
+    //! @ref PhysicsWorld::raycast cannot see them. The scene of the robot
+    //! (@c RobotScene, simulation only) gives this query; the scan keeps
+    //! the nearest of the two hits.
+    //!
+    //! When: only a simulation calls it; on hardware the beams come from
+    //! the driver and the query is never called.
+    //!
+    //! Limits: the query is a @c std::function called once per beam in the
+    //! step. Calling it does not allocate, but it is a hook of the
+    //! simulation inside a sensor of librobotik-rt (ROADMAP-TEMPS-REEL.md).
+    //! Clear it with an empty function before destroying the objects it
+    //! reads.
     // -------------------------------------------------------------------------
     void setObstacleQuery(Raycast p_query)
     {

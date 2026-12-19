@@ -24,8 +24,10 @@
 //! @par Contract
 //! - Promises: the runtime of the robot makes it on its arrays; the joints
 //!   keep their @ref robotik::JointId for the life of the robot.
-//! - Expects: the backend reads the commands, then writes the measures; it
-//!   never keeps the reference after @ref robotik::RobotBackend::step.
+//! - Expects: the backend reads the commands in @ref robotik::RobotBackend::write
+//!   and writes the measures in @ref robotik::RobotBackend::read; it keeps
+//!   the reference only between @ref robotik::RobotBackend::attach and the
+//!   end of the robot.
 //! - Errors: @ref robotik::RobotIo::requireRevolute and
 //!   @ref robotik::RobotIo::requirePrismatic throw @c std::invalid_argument
 //!   for a name written in the code that the robot does not have.

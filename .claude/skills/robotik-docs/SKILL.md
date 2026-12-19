@@ -188,6 +188,30 @@ std::span<Waypoint const> getWaypoints() const;
 std::span<Waypoint const> getWaypoints() const;
 ```
 
+## Real time and design detail
+
+- A header of code that runs at every control period says it in
+  `@par Contract`: what it allocates (nothing after `prepare`/`activate`),
+  what it throws (nothing in the cycle), how it reports a failure
+  (status, `getHealth`). Code outside the cycle says that too ("at load",
+  "in setup"). Give the limit when a rule is not met yet, and link
+  doc/architecture/14-the-real-time-core.md.
+- Pages give the design, not only the use: which classes, in which order
+  they are called, the stages, the guarantees, the limits, and why this
+  choice rather than another. A reader without a robotics background must
+  learn the idea and be able to reuse it in another project.
+- Context first: the problem a part solves, then how, then the cost.
+  Every technical word is defined at its first use (everyday words) and
+  is in the glossary. A page that only lists what a part does is too
+  short: expand it or merge it.
+- Architecture pages explain for contributors and keep their reference
+  tables (layers, libraries, order of a step); a story of a run goes in a
+  tutorial, a concept or a case study. One everyday comparison per page,
+  at the top.
+- The Python tools (doc/tools/, tests/scripts/, scripts/) are explained in
+  doc/tools/README.md: a new script or a new check adds its section
+  (problem, how it works, command, errors).
+
 ## Checks before a commit
 
 - Every tutorial step and every quoted output is run for real

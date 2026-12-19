@@ -178,6 +178,54 @@ other robots in `context.team`; beliefs are in the world frame (bring them
 into the base: `context.robot.getBase().pose.inverse() * p`). Example:
 `demos/DualArm/src/ConveyorLogic.cpp`, `TrayLogic.cpp`.
 
+## Real-time design (every new design)
+
+RobotIK must run on a robot, not only in the simulator
+(doc/architecture/14-the-real-time-core.md, ROADMAP-TEMPS-REEL.md). Ask
+for each new class or feature: does it run at every control period? If
+yes, it is in the cycle and these rules hold. If no (load, setup, planner,
+dialog, UI), say so in its `@par Contract`.
+
+- Allocate before the cycle. Memory is reserved in the constructor, in
+  `prepare()` (a sensor: `Sensor::prepare`), in `ScenarioLogic::setup`, or
+  in the skill constructor and `Skill::reset`; never in `step`, `tick`, `write`, `read`, `sample`,
+  `act`. No `push_back` past `reserve`, no `std::string` built from text,
+  no `std::map` insert, no container returned by value, no `new`, no
+  `std::make_unique`/`make_shared` in the cycle. A buffer that may fill:
+  fixed capacity from the model, drop the oldest and count it
+  (`LatencyBuffer::countDropped`), never grow silently.
+- Find by name once. Keep a handle (`JointId`, `Revolute`, `LinkRef`,
+  `ResourceId`, frame index, device pointer) found at setup or `start`;
+  never `require*`/`find*` by name in the cycle.
+- Output into the caller's memory: `std::span<double>` + `bool`/status
+  (`Kinematics::solveIK(frame_id, target, seed, solution, goal)`), work
+  buffers reserved with the model. Keep a by-name, allocating overload only
+  for tools and tests, outside the cycle.
+- Report, do not throw, in the cycle: a status (`StepStatus`,
+  `Status::FAILURE`), a driver's `getHealth()`. Skills and trees are not
+  real time yet (same step as the motors, see the page): `fail(code, why)`
+  builds strings and is accepted on failure, but a skill's `tick` on the
+  success path allocates nothing, so that the decisions can move to their
+  own thread later. Throw
+  only for a mistake in the code, before the cycle (`require*` at setup).
+- Callbacks in the cycle: function pointer + `void*`
+  (`RobotIo::Control`). `std::function` and `Signal` only for events
+  outside the cycle (a skill ends, a plugin loads).
+- No lock, no file, no socket, no `std::chrono`, no log line built with
+  `std::to_string` in the cycle. Time comes from the mission clock.
+- A device or a robot is added while the runtime is `CONFIGURED` (a
+  logic's `setup`); after `activate` it throws `std::logic_error`. Do not
+  work around it.
+- Keep the simulation out of rt: Common/Hal/Robot see no MuJoCo, no
+  Compages World, no YAML, no hook of the scene. A simulation-only
+  behaviour goes through `PhysicsWorld` (null on hardware) or lives in
+  `Simulation/`.
+- Check: `make rt-witness` (read the report: it exits 0 without
+  `--strict`); extend the witness in tests/scripts/check_rt_witness.py
+  when a new device or move enters the cycle; `make check-layers`.
+- Say what is not real time yet in the header (`Limits:`) and in
+  ROADMAP-TEMPS-REEL.md, instead of hiding it.
+
 ## C++ comments and headers
 
 Use `//!` for Doxygen comments and `//!<` for trailing member comments.

@@ -29,9 +29,18 @@
 //! @c getHealth(). Do not throw from @c write nor @c read. The runtime makes devices safe
 //! and marks their resources unavailable. Skills and trees then receive the
 //! fault; see @ref robotik::Faults.
+//! - Real time: @c write, @c read, @c time and @c getHealth run at every
+//! control period, after @c RobotRuntime::activate. They must not allocate
+//! memory, search a joint by its name, wait on a lock or throw: find the
+//! handles and reserve the buffers in @c attach, which runs while the
+//! runtime is still configured (doc/architecture/14-the-real-time-core.md).
 //! - Safety: the driver and robot controller enforce hardware limits and the
 //! emergency stop. A skill can request a stop, but must never be the system
 //! that protects people.
+//! - Limits: a backend has no start nor stop of its own yet.
+//! @c RobotRuntime::deactivate puts the actuators in their safe state, but
+//! the backend is not told; a driver that must release its motors does it
+//! in its destructor.
 // ****************************************************************************
 
 #pragma once

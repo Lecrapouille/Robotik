@@ -6,7 +6,7 @@ In this page you build RobotIK, watch a robot in the simulator, run the same sce
 
 ## 🔨 Build
 
-RobotIK builds on Linux, Windows and MacOS with `make` (no CMake).
+The desktop version runs on Linux. If you want to try a demo before building RobotIK, see [the browser version](#-the-browser-version).
 
 ```bash
 git clone https://github.com/Lecrapouille/RobotIK --recurse-submodules
@@ -80,19 +80,21 @@ After the build, the `build/linux-gcc-debug/` folder contains:
     ┗ 📂 packs/              ⬅️ the asset packs (a link to data/packs)
 ```
 
-The CI also publishes the simulator as a web page: [robotik-sim.html](https://lecrapouille.github.io/Robotik/robotik-sim.html). The page runs the light plugins: HelloWorld, Painter, PickAndPlace, DualArm and FlyBrain. FlyBrain uses its 13-neuron circuit only; the FlyWire connectome is too large for the page. LineFollower (OpenCV), MicroDuck and HumanoidWalk (ONNX Runtime) are not in the page. To build the page yourself, install [Emscripten](https://emscripten.org) and type:
+To build the tests in [the next tutorial](02-three-programs.md), run `make RobotIK-tests`. To build and run both test suites, use `make check`.
+
+## 🌐 The browser version
+
+[Open the simulator](https://lecrapouille.github.io/Robotik/robotik-sim.html) in a browser with WebGL 2. Try HelloWorld, Painter, PickAndPlace or DualArm. FlyBrain uses its 13-neuron circuit only.
+
+Use the Linux desktop version for MicroDuck, the HumanoidWalk robot, LineFollower, Reception and Webcam. The browser can replay [scripted conversations](../concepts/11-talking-to-the-robot.md) but cannot connect to a large language model (LLM).
+
+To build the page yourself, install [Emscripten](https://emscripten.org) and type:
 
 ```bash
 emmake make robotik-sim
 ```
 
 The first build compiles MuJoCo, Pinocchio, Boost and Kairos for the browser (`external/cmake/`, the same recipe as the desktop). It takes some minutes.
-
-Unit tests, for developers:
-
-```bash
-make tests
-```
 
 ## 👀 Watch a robot: the simulator
 

@@ -43,6 +43,35 @@ class Speaker;
 
 // ****************************************************************************
 //! The messages of another simulator, played on a simulation.
+//!
+//! Why: when Gazebo or the Pollen MicroDuck simulator owns the physics,
+//! RobotIK still runs the story, the beliefs, the skills and the verdict.
+//! This class turns each message of the other simulator into a call on the
+//! @ref Simulation, and each result into an answer.
+//!
+//! When: a host that listens on a socket (@c robotik-run @c --external)
+//! makes one per run; @ref ExternalRuns makes them for an experiment.
+//!
+//! How: @ref handle takes one line of text and returns one line. @c reset
+//! places the actors, the robot and the objects where the other simulator
+//! put them; @c step gives the time and what was measured or said, and
+//! gets back what the actors do and how the assertions stand; @c conclude
+//! ends the run with its verdict.
+//!
+//! From tests/Scenario/TestExternalSession.cpp:
+//! @code
+//! auto opened = robotik::require(robotik::StandaloneSimulation::open(file));
+//! robotik::ExternalSession session(opened.simulation());
+//! // The other simulator says where it put the visitor; RobotIK answers
+//! // the actors and the state of the assertions.
+//! std::string const answer = session.handle(
+//!     R"({"jsonrpc": "2.0", "id": 1, "method": "reset",
+//!         "params": {"seed": 3, "poses": {"visitor": {"position": [0.5, 5.0, 0.0]}}}})");
+//! @endcode
+//!
+//! Limits: one thread; the session reads no socket itself. The commands
+//! that the skills compute do not go back to the other simulator: it moves
+//! the robot itself.
 // ****************************************************************************
 class ExternalSession
 {

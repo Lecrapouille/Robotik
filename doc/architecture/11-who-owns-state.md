@@ -10,7 +10,7 @@ In a shared house, if two people each keep their own shopping list, the house so
 | Joint positions | the `JointSet` of each robot | the backend after each step (by hand when the robot has no physics) | the skills through `RobotContext`; Pinocchio, for the frame poses (`getWorldPose`) |
 | Ground truth of the objects | the Compages objects of the `RoboticCell` | `syncBodies` (a copy of the physics), the grasp models (an object carried by a gripper), the reset (an object without a body) | `RoboticCell::requirePose`, `RoboticCell::requireQuery`, the conditions, the 3D view |
 | Description | `CellDesc` (what exists) and `SimulatedMissionSpec` (what to do) | the YAML files or the C++ program, before the run; read only after | the scenario logic (`requireDescribedPose`, `requireTrajectory`), the planner (the entities with a `kind` are its objects) |
-| Beliefs | `Beliefs` | the perception (detectors); the mission itself at the `truth` and `noisy_truth` fidelity; the priors of the description at each reset | the skills, the PDDL observers, the scenario logic when it decides |
+| Beliefs | `Beliefs` | the perception (detectors); `SimulatedMission` at the `truth` and `noisy_truth` fidelity; the priors of the description at each reset | the skills, the PDDL observers, the scenario logic when it decides |
 | Holders of the resources | the `ResourceManager` | the scheduler (the leases of the skills), a scenario logic that takes a lease | the actuators, before each command; the interface |
 | Symbolic facts (`(in red_cube box)`) | nowhere: the observers compute them from the beliefs when the planner asks | — | the planner and the plan executor |
 
@@ -20,4 +20,4 @@ The last row is a choice. A list of symbolic facts kept next to the beliefs woul
 
 ## 🪞 The 3D world is a copy
 
-The Compages world is a copy for two readers: the 3D view, and the truth of the conditions. It never decides anything.
+The cell copies body poses and joint measurements into the Compages world before the sensors sample. The 3D view and the assertions read this world. A simulated range scanner can also detect boxes that have no physics body. Skills receive the resulting measurements through the robot API.

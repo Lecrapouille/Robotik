@@ -71,9 +71,15 @@ inline constexpr std::string_view CELL_DEVICES = "cell";
 //! clock; with no robot, the devices do.
 //!
 //! Guarantees: the robots keep the order of @ref addRobot. After
-//! @ref activate, a step of robots without sensors allocates no memory.
+//! @ref activate, a step allocates no memory, with IMUs and range scanners
+//! too (checked by @c make @c rt-witness); a camera still allocates its
+//! image at the first capture.
+//!
 //! Limits: no physics is built here: connect a backend to each robot
-//! (@c RobotRuntime::connect) before @ref activate.
+//! (@c RobotRuntime::connect) before @ref activate. @ref step returns
+//! nothing: a robot whose driver lost the link is seen through its failed
+//! actuator resources, or through @c RobotRuntime::getHealth of each
+//! robot. The decisions are not here: a @ref Mission runs them on the team.
 //!
 //! @code
 //! robotik::RobotTeam team;
@@ -123,6 +129,8 @@ public:
     //! once (@ref advance), measures in and the clock (@ref read), then the
     //! sensors (@ref sense). A simulated cell adds its world between the
     //! parts.
+    //! Virtual so that a @ref RobotTeam reference to a simulated cell still
+    //! updates its world.
     //! @param p_dt Duration of the step.
     //! @throws std::invalid_argument when @p p_dt is not positive and finite
     //!   (a mistake of the program that runs the loop).

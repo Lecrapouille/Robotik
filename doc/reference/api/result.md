@@ -89,7 +89,7 @@ arm.step(0.01_s);
 A plugin method or a test may throw: the plugin border turns the exception into an error code, and GoogleTest reports it. There, `robotik::require(result)` gives the value, or throws `std::runtime_error` with the message:
 
 ```cpp
-double const vx = robotik::require(p_mission.getSpec().parameters.number("vx", 0.3));
+double const vx = robotik::require(p_mission.getParameters().number("vx", 0.3));
 ```
 
 A reader of files does not use `require`: it passes the `Result` on with `ROBOTIK_TRY`.

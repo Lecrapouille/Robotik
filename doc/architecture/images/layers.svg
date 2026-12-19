@@ -1,71 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 660" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
-<title id="title">The layers of RobotIK</title>
-<desc id="desc">From the top, in librobotik-simulation: Package (the simulation of a job and the files: SimulatedMission with its cell, story and faults, Simulation, RunReport, assertions, plugin ABI). Under it, side by side: Cell (robots and objects in one physics: CellDesc, RoboticCell, grasps, ground truth), in librobotik-simulation, and Mission (the job of a team of robots, on real robots or simulated: Mission, MissionSpec, MissionDialog), in librobotik-core. Under Cell: Sim (what simulates one robot: RobotScene, StandaloneRobot, asset packs, YAML Config) and Backends (MuJoCo, another simulator). Under Mission, in librobotik-core: Autonomy (what decides: skills, scheduler, beliefs, perception, planning). At the bottom, in librobotik-rt: Robot (one robot and the team of robots: Robot, RobotRuntime, RobotTeam, joints, sensors, actuators, kinematics, motion), Hal (RobotBackend, RobotIo, PhysicsWorld, Clock, Pacer) and Common (units, poses, Result, Signal, conditions). Each layer uses only the layers below it; Cell and Mission do not see each other, Robot and Backends neither.</desc>
+<title id="title">Which layers can use each other?</title>
+<desc id="desc">Read downwards. Package combines Cell and Mission. Sim uses both Backends and Robot. Autonomy sees Robot but cannot see the simulation. Backends and Robot share Hal and Common.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
 <style>
-text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
-.heading {font-size: 23px; font-weight: bold;}
-.small {font-size: 15px;}
-.note {font-size: 15px; fill: #52657a; font-style: italic;}
-.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
-.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
-.file {fill: #eef4ea; stroke: #5f8f4e; stroke-width: 2;}
-.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
-.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
-.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
-.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
-.line {fill: none; stroke: #52657a; stroke-width: 2;}
-.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
-.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
-.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+text { font-family: 'DejaVu Sans', sans-serif; font-size: 19px; fill: #18334d; }
+.heading { font-size: 25px; font-weight: bold; }
+.label { font-size: 21px; font-weight: bold; }
+.blue { fill: #125da6; }
+.green { fill: #096644; }
+.detail { fill: #38536c; font-size: 17px; }
+rect { stroke-width: 1.8; }
+.panel, .item { fill: #fff; stroke: #6684a3; }
+.sim { fill: #eff7ff; stroke: #237bca; }
+.core { fill: #f0fbf5; stroke: #159164; }
+.rt { fill: #e4f8ed; stroke: #168659; }
+.file { fill: #f1faec; stroke: #59944a; }
+.yours { fill: #fff6e6; stroke: #cb811a; }
+.planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
+.line, .arrow { fill: none; stroke: #52657a; stroke-width: 2; }
+.arrow { marker-end: url(#arrow); }
+.fault { fill: #fff0ef; stroke: #c55748; }
+.guide { stroke: #7993ad; stroke-width: 1.5; stroke-dasharray: 4 4; }
 </style>
-<rect width="900" height="600" rx="16" fill="#f5f8fc"/>
-<text x="32" y="40" class="heading">Each layer uses only the layers below it</text>
-<rect x="32" y="64" width="836" height="70" rx="10" class="box"/>
-<text x="52" y="92">Package</text>
-<text x="165" y="92" class="note">simulation of a job, files, plugins · simulation</text>
-<text x="52" y="116" class="small">SimulatedMission (Mission + cell, story, faults), Simulation (+ verdict), YAML files, plugin ABI</text>
-<path d="M236 134 L236 150" class="arrow"/>
-<path d="M664 134 L664 150" class="arrow"/>
-<rect x="32" y="150" width="408" height="70" rx="10" class="box"/>
-<text x="52" y="178">Cell</text>
-<text x="126" y="178" class="note">what exists · simulation</text>
-<text x="52" y="202" class="small">RoboticCell, CellDesc, grasps, truth</text>
-<rect x="460" y="150" width="408" height="70" rx="10" class="box"/>
-<text x="480" y="178">Mission</text>
-<text x="593" y="178" class="note">a job of a team · core</text>
-<text x="480" y="202" class="small">Mission on a RobotTeam, dialog (no truth)</text>
-<path d="M236 220 L236 236" class="arrow"/>
-<path d="M664 220 L664 236" class="arrow"/>
-<rect x="32" y="236" width="408" height="70" rx="10" class="box"/>
-<text x="52" y="264">Sim</text>
-<text x="113" y="264" class="note">one simulated robot · simulation</text>
-<text x="52" y="288" class="small">RobotScene, StandaloneRobot, assets, Config</text>
-<rect x="460" y="236" width="408" height="70" rx="10" class="box"/>
-<text x="480" y="264">Autonomy</text>
-<text x="606" y="264" class="note">what decides · core</text>
-<text x="480" y="288" class="small">skills, scheduler, beliefs, planning (no truth)</text>
-<path d="M236 306 L236 322" class="arrow"/>
-<path d="M400 306 L400 314 L560 314 L560 322" class="arrow"/>
-<path d="M664 306 L664 322" class="arrow"/>
-<rect x="32" y="322" width="408" height="70" rx="10" class="box"/>
-<text x="52" y="350">Backends</text>
-<text x="178" y="350" class="note">engines · simulation</text>
-<text x="52" y="374" class="small">MujocoBackend, ExternalWorld; no robot class</text>
-<rect x="460" y="322" width="408" height="70" rx="10" class="box"/>
-<text x="480" y="350">Robot</text>
-<text x="567" y="350" class="note">the robots · rt</text>
-<text x="480" y="374" class="small">Robot, RobotRuntime, RobotTeam, sensors, motion</text>
-<path d="M236 392 L236 408" class="arrow"/>
-<path d="M664 392 L664 408" class="arrow"/>
-<rect x="32" y="408" width="836" height="70" rx="10" class="box"/>
-<text x="52" y="436">Hal</text>
-<text x="113" y="436" class="note">what a backend sees · rt</text>
-<text x="52" y="460" class="small">RobotBackend, RobotIo, PhysicsWorld, JointTypes, Measurements, Clock, Pacer</text>
-<path d="M450 478 L450 494" class="arrow"/>
-<rect x="32" y="494" width="836" height="70" rx="10" class="box"/>
-<text x="52" y="522">Common</text>
-<text x="152" y="522" class="note">small tools · rt</text>
-<text x="52" y="546" class="small">units and poses (from Compages), Result, Signal, Random, Condition, Metrics</text>
+<rect width="900" height="660" rx="16" fill="#ffffff"/>
+<rect x="24" y="22" width="852" height="76" rx="10" class="sim"/>
+<text x="450.0" y="53.0" class="label blue" text-anchor="middle">Package</text>
+<text x="450.0" y="81.0" class="detail" text-anchor="middle">SimulatedMission · Scenarios · Assertions · Plugins</text>
+<path d="M231 98V454M669 98V454M368 314V330H535V346M450 530V562" class="line"/>
+<rect x="24" y="130" width="414" height="76" rx="10" class="sim"/>
+<text x="231.0" y="161.0" class="label blue" text-anchor="middle">Cell</text>
+<text x="231.0" y="189.0" class="detail" text-anchor="middle">RoboticCell · Objects · Ground truth</text>
+<rect x="462" y="130" width="414" height="76" rx="10" class="core"/>
+<text x="669.0" y="161.0" class="label green" text-anchor="middle">Mission</text>
+<text x="669.0" y="189.0" class="detail" text-anchor="middle">Mission · MissionDialog · Controllers</text>
+<rect x="24" y="238" width="414" height="76" rx="10" class="sim"/>
+<text x="231.0" y="269.0" class="label blue" text-anchor="middle">Sim</text>
+<text x="231.0" y="297.0" class="detail" text-anchor="middle">RobotScene · Assets · YAML files</text>
+<rect x="462" y="238" width="414" height="76" rx="10" class="core"/>
+<text x="669.0" y="269.0" class="label green" text-anchor="middle">Autonomy</text>
+<text x="669.0" y="297.0" class="detail" text-anchor="middle">Beliefs · Skills · Planning · Dialog tools</text>
+<rect x="24" y="346" width="414" height="76" rx="10" class="sim"/>
+<text x="231.0" y="377.0" class="label blue" text-anchor="middle">Backends</text>
+<text x="231.0" y="405.0" class="detail" text-anchor="middle">MuJoCo · External simulator</text>
+<rect x="462" y="346" width="414" height="76" rx="10" class="rt"/>
+<text x="669.0" y="377.0" class="label green" text-anchor="middle">Robot</text>
+<text x="669.0" y="405.0" class="detail" text-anchor="middle">RobotTeam · RobotRuntime · Sensors</text>
+<rect x="24" y="454" width="852" height="76" rx="10" class="rt"/>
+<text x="450.0" y="485.0" class="label green" text-anchor="middle">Hal</text>
+<text x="450.0" y="513.0" class="detail" text-anchor="middle">RobotBackend · RobotIo · PhysicsWorld · Measurements · Clock</text>
+<rect x="24" y="562" width="852" height="76" rx="10" class="rt"/>
+<text x="450.0" y="593.0" class="label green" text-anchor="middle">Common</text>
+<text x="450.0" y="621.0" class="detail" text-anchor="middle">Units · Poses · Result · Signal · Metrics</text>
 </svg>
