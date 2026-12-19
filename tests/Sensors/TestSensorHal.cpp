@@ -63,7 +63,7 @@ class FakeSource final: public robotik::SensorSource<Reading>
 public:
 
     // -----------------------------------------------------------------------------
-    bool capture(Reading& p_reading) override
+    bool capture(Reading& p_reading) noexcept override
     {
         if (!online)
         {

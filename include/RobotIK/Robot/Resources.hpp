@@ -25,10 +25,13 @@
 
 #pragma once
 
+#include "RobotIK/Common/Raise.hpp"
+
 #include <array>
 #include <cstdint>
 #include <initializer_list>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -286,7 +289,15 @@ public:
     //! @throws std::invalid_argument for an unknown name.
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceRequirement
-    require(std::string_view p_name, Access p_access = Access::Exclusive) const;
+    require(std::string_view p_name, Access p_access = Access::Exclusive) const
+    {
+        ResourceId const id = find(p_name);
+        if (id == NO_RESOURCE)
+        {
+            raise<std::invalid_argument>(describeUnknown(p_name));
+        }
+        return { id, p_access };
+    }
 
     // -------------------------------------------------------------------------
     //! Tells why requirements cannot be acquired now, without acquiring
@@ -311,7 +322,7 @@ public:
         if (p_id < m_owners.size() && m_owners[p_id] != NO_OWNER &&
             m_owners[p_id] != m_writer && m_writer != SAFETY)
         {
-            refuseWrite(p_id, p_what);
+            raise<std::logic_error>(describeRefusal(p_id, p_what));
         }
     }
 
@@ -348,8 +359,18 @@ public:
     //! @param p_name Resource name, unique in the world: a device is named
     //!   after its robot (@ref resourceName).
     //! @return Its id; the existing id for a known name.
+    //! @throws std::length_error when the manager is full (@ref NO_RESOURCE
+    //!   resources).
     // -------------------------------------------------------------------------
-    ResourceId add(std::string p_name);
+    ResourceId add(std::string p_name)
+    {
+        ResourceId const id = insert(std::move(p_name));
+        if (id == NO_RESOURCE)
+        {
+            raise<std::length_error>("Too many resources");
+        }
+        return id;
+    }
 
     // -------------------------------------------------------------------------
     //! Finds a resource whose name may be missing (a name read in a file).
@@ -429,10 +450,24 @@ private:
     void release(ResourceLease& p_lease);
 
     // -------------------------------------------------------------------------
-    //! Throws the error of @ref checkWrite.
+    //! @return The message of @ref checkWrite: who holds @p_id and who
+    //!   wrote.
     // -------------------------------------------------------------------------
-    [[noreturn]] void refuseWrite(ResourceId p_id,
-                                  std::string_view p_what) const;
+    [[nodiscard]] std::string describeRefusal(ResourceId p_id,
+                                              std::string_view p_what) const;
+
+    // -------------------------------------------------------------------------
+    //! @return The message of @ref require for an unknown name, with the
+    //!   full names that end with it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::string describeUnknown(std::string_view p_name) const;
+
+    // -------------------------------------------------------------------------
+    //! Declares a resource (see @ref add).
+    //! @return Its id, the existing id for a known name, or
+    //!   @ref NO_RESOURCE when the manager is full.
+    // -------------------------------------------------------------------------
+    ResourceId insert(std::string p_name);
 
 private:
 

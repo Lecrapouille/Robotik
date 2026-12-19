@@ -71,10 +71,10 @@ public:
     static constexpr double DAY_S = 86400.0;
 
     //! @return The time since the start of the episode.
-    [[nodiscard]] virtual Seconds now() const = 0;
+    [[nodiscard]] virtual Seconds now() const noexcept = 0;
 
     //! @return The hour now, as the time since midnight, in [0, 24 h).
-    [[nodiscard]] virtual Seconds getTimeOfDay() const = 0;
+    [[nodiscard]] virtual Seconds getTimeOfDay() const noexcept = 0;
 
     //! Back to zero, for a new episode.
     virtual void reset() = 0;
@@ -154,14 +154,14 @@ class SimulatedClock final: public Clock
 public:
 
     //! @return The simulated time since the last @ref reset.
-    [[nodiscard]] Seconds now() const override
+    [[nodiscard]] Seconds now() const noexcept override
     {
         return m_now;
     }
 
     //! @return The hour of the start (@ref setStartOfDay) plus the
     //!   simulated time, in [0, 24 h).
-    [[nodiscard]] Seconds getTimeOfDay() const override
+    [[nodiscard]] Seconds getTimeOfDay() const noexcept override
     {
         return Seconds(std::fmod((m_start_of_day + m_now).value(), DAY_S));
     }
@@ -226,7 +226,7 @@ public:
     SteadyClock() : m_start(std::chrono::steady_clock::now()) {}
 
     //! @return Time since the construction or the last @ref reset.
-    [[nodiscard]] Seconds now() const override
+    [[nodiscard]] Seconds now() const noexcept override
     {
         std::chrono::duration<double> const elapsed =
             std::chrono::steady_clock::now() - m_start;
@@ -234,7 +234,7 @@ public:
     }
 
     //! @return The hour of the computer (its time zone), in [0, 24 h).
-    [[nodiscard]] Seconds getTimeOfDay() const override
+    [[nodiscard]] Seconds getTimeOfDay() const noexcept override
     {
         std::time_t const now = std::chrono::system_clock::to_time_t(
             std::chrono::system_clock::now());

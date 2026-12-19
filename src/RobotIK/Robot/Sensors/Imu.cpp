@@ -51,14 +51,20 @@ void Imu::restart()
 }
 
 // -----------------------------------------------------------------------------
-void Imu::prepare(RobotRuntime const& p_robot)
+Result<void> Imu::prepare(RobotRuntime const& p_robot)
 {
-    m_link = p_robot.robot().requireLink(m_config.parent);
-    TypedSensor::prepare(p_robot);
+    std::optional<LinkRef> const link = p_robot.robot().findLink(m_config.parent);
+    if (!link)
+    {
+        return failure("IMU '" + getName() + "': unknown link '" +
+                       m_config.parent + "'");
+    }
+    m_link = *link;
+    return TypedSensor::prepare(p_robot);
 }
 
 // -----------------------------------------------------------------------------
-bool Imu::simulate(RobotRuntime const& p_robot, ImuReading& p_reading)
+bool Imu::simulate(RobotRuntime const& p_robot, ImuReading& p_reading) noexcept
 {
     Seconds const now = p_reading.stamp;
     Pose const pose = p_robot.getTrueWorldPose(m_link) * m_config.mount;

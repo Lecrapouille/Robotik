@@ -152,7 +152,7 @@ public:
 protected:
 
     //! Samples nothing from the robot: the mission writes what is heard.
-    bool sample(RobotRuntime const& /*p_robot*/, Seconds /*p_now*/) override
+    bool sample(RobotRuntime const& /*p_robot*/, Seconds /*p_now*/) noexcept override
     {
         return false;
     }

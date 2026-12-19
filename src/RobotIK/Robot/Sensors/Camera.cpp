@@ -65,22 +65,31 @@ Camera::Camera(std::string p_name, CameraDesc p_config)
 }
 
 // -----------------------------------------------------------------------------
-void Camera::prepare(RobotRuntime const& p_robot)
+Result<void> Camera::prepare(RobotRuntime const& p_robot)
 {
-    m_link = p_robot.robot().requireLink(m_config.parent);
+    std::optional<LinkRef> const link = p_robot.robot().findLink(m_config.parent);
+    if (!link)
+    {
+        return failure("Camera '" + getName() + "': unknown link '" +
+                       m_config.parent + "'");
+    }
+    m_link = *link;
     m_resolved = true;
+    return {};
 }
 
 // -----------------------------------------------------------------------------
-bool Camera::sample(RobotRuntime const& p_robot, Seconds p_now)
+bool Camera::sample(RobotRuntime const& p_robot, Seconds p_now) noexcept
 {
     if (m_source == nullptr)
     {
         return false;
     }
-    if (!m_resolved)
+    // A camera sampled without a prepared robot prepares itself; one that
+    // does not fit takes no picture.
+    if (!m_resolved && !prepare(p_robot))
     {
-        prepare(p_robot); // a camera sampled without a prepared robot
+        return false;
     }
 
     m_frame.intrinsics = m_config.intrinsics;

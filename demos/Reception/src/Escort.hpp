@@ -49,8 +49,8 @@ public:
 
     explicit PlanarBase(std::string p_name);
     void drive(robotik::LinearVelocity p_x, robotik::LinearVelocity p_y);
-    void bind(robotik::Robot& p_robot) override;
-    void disable(robotik::Robot& p_robot) override;
+    [[nodiscard]] robotik::Result<void> bind(robotik::Robot& p_robot) override;
+    void disable(robotik::Robot& p_robot) noexcept override;
     [[nodiscard]] robotik::LinearVelocity getX() const;
     [[nodiscard]] robotik::LinearVelocity getY() const;
 
@@ -77,8 +77,8 @@ public:
     explicit PlanarBackend(PlanarBase& p_base);
     void attach(robotik::RobotIo& p_robot) override;
     void reset(robotik::RobotIo& p_robot) override;
-    void write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) override;
-    void read(robotik::RobotIo& /*p_robot*/) override
+    void write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) noexcept override;
+    void read(robotik::RobotIo& /*p_robot*/) noexcept override
     {
         // Measured in write: the model moves the robot there.
     }

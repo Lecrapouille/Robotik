@@ -91,7 +91,7 @@ public:
     //! @param p_dt Duration of the period; positive and finite.
     //! @throws std::invalid_argument for a @p p_dt that is not.
     // -------------------------------------------------------------------------
-    virtual void advance(Seconds p_dt) = 0;
+    virtual void advance(Seconds p_dt) noexcept = 0;
 
     // -------------------------------------------------------------------------
     //! Distance to the first surface hit by a ray, ignoring the robot.
@@ -103,7 +103,7 @@ public:
     [[nodiscard]] virtual std::optional<Length>
     raycast(Vector3 const& p_origin,
             Vector3 const& p_direction,
-            Length p_max) const = 0;
+            Length p_max) const noexcept = 0;
 
     // -------------------------------------------------------------------------
     //! Measures the wrench a link receives from its parent link.
@@ -111,7 +111,7 @@ public:
     //! @return The wrench in the link frame, or nothing if unknown.
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual std::optional<Wrench>
-    wrench(std::string const& p_link) const = 0;
+    wrench(std::string const& p_link) const noexcept = 0;
 
     // -------------------------------------------------------------------------
     //! Reads the pose of a body.
@@ -119,7 +119,7 @@ public:
     //! @return World pose after the last step, or nothing when unknown.
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual std::optional<Pose>
-    bodyPose(std::string const& p_body) const = 0;
+    bodyPose(std::string const& p_body) const noexcept = 0;
 
     // -------------------------------------------------------------------------
     //! @return Every contact after the last step, floor included.
@@ -129,7 +129,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The number of contacts after the last step.
     // -------------------------------------------------------------------------
-    [[nodiscard]] virtual int contacts() const = 0;
+    [[nodiscard]] virtual int contacts() const noexcept = 0;
 
     // -------------------------------------------------------------------------
     //! Turns on or off a weld declared before the simulator was built: on,

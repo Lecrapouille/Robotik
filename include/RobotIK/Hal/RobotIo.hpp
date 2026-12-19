@@ -35,6 +35,7 @@
 
 #pragma once
 
+#include "RobotIK/Common/Raise.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Hal/JointTypes.hpp"
 #include "RobotIK/Hal/Measurements.hpp"
@@ -219,7 +220,7 @@ public:
         JointId const id = findJoint(p_name);
         if (id == NO_JOINT || isPrismatic(id))
         {
-            throw std::invalid_argument("No revolute joint '" +
+            raise<std::invalid_argument>("No revolute joint '" +
                                         std::string(p_name) + "'");
         }
         return Revolute{ id };
@@ -237,7 +238,7 @@ public:
         JointId const id = findJoint(p_name);
         if (id == NO_JOINT || !isPrismatic(id))
         {
-            throw std::invalid_argument("No prismatic joint '" +
+            raise<std::invalid_argument>("No prismatic joint '" +
                                         std::string(p_name) + "'");
         }
         return Prismatic{ id };

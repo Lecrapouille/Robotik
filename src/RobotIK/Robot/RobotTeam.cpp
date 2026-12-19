@@ -64,20 +64,10 @@ RobotTeam::RobotTeam()
 RobotTeam::~RobotTeam() = default;
 
 // -----------------------------------------------------------------------------
-RobotRuntime& RobotTeam::addRobot(std::string const& p_id,
-                                  std::filesystem::path const& p_urdf,
-                                  ToolMount const& p_tool)
+RobotRuntime& RobotTeam::createRobot(std::string const& p_id,
+                                     std::filesystem::path const& p_urdf,
+                                     ToolMount const& p_tool)
 {
-    if (m_active)
-    {
-        throw std::logic_error("RobotTeam::addRobot: robot '" + p_id +
-                               "' added once the team is active");
-    }
-    if (findRuntime(p_id) != nullptr)
-    {
-        throw std::invalid_argument("RobotTeam::addRobot: robot '" + p_id +
-                                    "' is already in the team");
-    }
     auto runtime = std::make_unique<RobotRuntime>(p_urdf, p_tool, m_resources);
     runtime->setId(p_id);
     m_runtime_views.push_back(runtime.get());
@@ -87,35 +77,37 @@ RobotRuntime& RobotTeam::addRobot(std::string const& p_id,
 }
 
 // -----------------------------------------------------------------------------
-void RobotTeam::activate()
+bool RobotTeam::isValidPeriod(Seconds p_dt)
+{
+    return p_dt.value() > 0.0 && std::isfinite(p_dt.value());
+}
+
+// -----------------------------------------------------------------------------
+RobotRuntime::StepStatus RobotTeam::getHealthStatus() const
 {
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {
-        robot->activate();
+        if (!robot->getHealth().ok)
+        {
+            return RobotRuntime::StepStatus::UNHEALTHY;
+        }
     }
-    m_devices->activate();
-    m_active = true;
+    return m_devices->getHealth().ok ? RobotRuntime::StepStatus::OK
+                                     : RobotRuntime::StepStatus::UNHEALTHY;
 }
 
 // -----------------------------------------------------------------------------
-void RobotTeam::requirePeriod(Seconds p_dt, char const* p_who)
+RobotRuntime::StepStatus RobotTeam::step(Seconds p_dt)
 {
-    // A step moves the clock forward; zero would loop a run forever.
-    if (!(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
+    if (!isValidPeriod(p_dt))
     {
-        throw std::invalid_argument(std::string(p_who) +
-                                    ": dt must be positive and finite");
+        return RobotRuntime::StepStatus::INVALID_PERIOD;
     }
-}
-
-// -----------------------------------------------------------------------------
-void RobotTeam::step(Seconds p_dt)
-{
-    requirePeriod(p_dt, "RobotTeam::step");
     write(p_dt);
     advance(p_dt);
     read(p_dt);
     sense();
+    return getHealthStatus();
 }
 
 // -----------------------------------------------------------------------------
@@ -211,41 +203,6 @@ RobotRuntime const* RobotTeam::findRuntime(std::string_view p_id) const
 RobotRuntime* RobotTeam::findRuntime(std::string_view p_id)
 {
     return const_cast<RobotRuntime*>(std::as_const(*this).findRuntime(p_id));
-}
-
-// -----------------------------------------------------------------------------
-RobotRuntime const& RobotTeam::requireRuntime(std::string_view p_id) const
-{
-    RobotRuntime const* const found = findRuntime(p_id);
-    if (found == nullptr)
-    {
-        throw std::invalid_argument("The cell has no robot '" +
-                                    std::string(p_id) + "'");
-    }
-    return *found;
-}
-
-// -----------------------------------------------------------------------------
-RobotRuntime& RobotTeam::requireRuntime(std::string_view p_id)
-{
-    return const_cast<RobotRuntime&>(std::as_const(*this).requireRuntime(p_id));
-}
-
-// -----------------------------------------------------------------------------
-RobotRuntime const& RobotTeam::onlyRuntime() const
-{
-    if (m_robots.size() != 1U)
-    {
-        std::string ids;
-        for (std::unique_ptr<RobotRuntime> const& runtime : m_robots)
-        {
-            ids += (ids.empty() ? "" : ", ") + runtime->robot().getId();
-        }
-        throw std::logic_error("The cell has " +
-                               std::to_string(m_robots.size()) + " robots (" +
-                               ids + "): name one with requireRobot(id)");
-    }
-    return *m_robots.front();
 }
 
 // -----------------------------------------------------------------------------

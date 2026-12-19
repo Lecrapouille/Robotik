@@ -62,8 +62,8 @@ public:
 
     void attach(robotik::RobotIo& p_robot) override;
     void reset(robotik::RobotIo& p_robot) override;
-    void write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) override;
-    void read(robotik::RobotIo& /*p_robot*/) override
+    void write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) noexcept override;
+    void read(robotik::RobotIo& /*p_robot*/) noexcept override
     {
         // Measured in write: the model moves the robot there.
     }

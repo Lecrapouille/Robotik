@@ -39,31 +39,31 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    void write(RobotIo& /*p_robot*/, Seconds p_dt) override
+    void write(RobotIo& /*p_robot*/, Seconds p_dt) noexcept override
     {
         m_period = p_dt;
     }
 
     // -------------------------------------------------------------------------
-    void read(RobotIo& p_robot) override
+    void read(RobotIo& p_robot) noexcept override
     {
         measure(p_robot, m_period);
     }
 
     // -------------------------------------------------------------------------
-    void advance(Seconds p_dt) override
+    void advance(Seconds p_dt) noexcept override
     {
         m_world->advance(p_dt);
     }
 
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::optional<Seconds> time() const override
+    [[nodiscard]] std::optional<Seconds> time() const noexcept override
     {
         return m_world->getTime();
     }
 
     // -------------------------------------------------------------------------
-    [[nodiscard]] Health getHealth() const override
+    [[nodiscard]] Health getHealth() const noexcept override
     {
         return m_world->getHealth(m_robot);
     }
@@ -71,21 +71,21 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Length> raycast(Vector3 const& p_origin,
                                                 Vector3 const& p_direction,
-                                                Length p_max) const override
+                                                Length p_max) const noexcept override
     {
         return m_world->raycast(p_origin, p_direction, p_max);
     }
 
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Wrench>
-    wrench(std::string const& p_link) const override
+    wrench(std::string const& p_link) const noexcept override
     {
         return m_world->wrench(p_link);
     }
 
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Pose>
-    bodyPose(std::string const& p_body) const override
+    bodyPose(std::string const& p_body) const noexcept override
     {
         return m_world->bodyPose(p_body);
     }
@@ -97,7 +97,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    [[nodiscard]] int contacts() const override
+    [[nodiscard]] int contacts() const noexcept override
     {
         return m_world->contacts();
     }
@@ -221,24 +221,24 @@ ExternalWorld::getJoints(std::string_view p_robot) const
 }
 
 // -----------------------------------------------------------------------------
-void ExternalWorld::advance(Seconds /*p_dt*/) {}
+void ExternalWorld::advance(Seconds /*p_dt*/) noexcept {}
 
 // -----------------------------------------------------------------------------
 std::optional<Length> ExternalWorld::raycast(Vector3 const& /*p_origin*/,
                                              Vector3 const& /*p_direction*/,
-                                             Length /*p_max*/) const
+                                             Length /*p_max*/) const noexcept
 {
     return std::nullopt;
 }
 
 // -----------------------------------------------------------------------------
-std::optional<Wrench> ExternalWorld::wrench(std::string const& /*p_link*/) const
+std::optional<Wrench> ExternalWorld::wrench(std::string const& /*p_link*/) const noexcept
 {
     return std::nullopt;
 }
 
 // -----------------------------------------------------------------------------
-std::optional<Pose> ExternalWorld::bodyPose(std::string const& p_body) const
+std::optional<Pose> ExternalWorld::bodyPose(std::string const& p_body) const noexcept
 {
     return findPose(p_body);
 }
@@ -250,7 +250,7 @@ std::vector<Contact> ExternalWorld::contactList() const
 }
 
 // -----------------------------------------------------------------------------
-int ExternalWorld::contacts() const
+int ExternalWorld::contacts() const noexcept
 {
     return 0;
 }

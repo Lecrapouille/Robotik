@@ -77,9 +77,9 @@ public:
     // -----------------------------------------------------------------------------
     void reset(robotik::RobotIo&) override {}
     // -----------------------------------------------------------------------------
-    void write(robotik::RobotIo&, robotik::Seconds) override {}
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
     // -----------------------------------------------------------------------------
-    void read(robotik::RobotIo& p_robot) override
+    void read(robotik::RobotIo& p_robot) noexcept override
     {
         for (robotik::JointId id = 0; id < p_robot.countJoints(); ++id)
         {

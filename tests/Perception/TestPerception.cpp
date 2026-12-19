@@ -35,7 +35,7 @@ public:
 
     // -----------------------------------------------------------------------------
     bool capture(robotik::Camera const& p_camera,
-                 robotik::CameraFrame& p_frame) override
+                 robotik::CameraFrame& p_frame) noexcept override
     {
         auto const& intrinsics = p_camera.getIntrinsics();
         p_frame.rgb.resize(

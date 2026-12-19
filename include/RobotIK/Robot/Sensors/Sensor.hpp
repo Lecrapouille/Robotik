@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Common/Math.hpp"
 
 #include <cstdint>
@@ -65,7 +66,7 @@ class RobotRuntime;
 //!     Thermometer() : Sensor("thermo", 10.0) {} // 10 Hz
 //!     double celsius = 0.0;
 //! protected:
-//!     bool sample(robotik::RobotRuntime const&, Seconds) override
+//!     bool sample(robotik::RobotRuntime const&, Seconds) noexcept override
 //!     {
 //!         celsius = 21.5; // read the hardware here
 //!         return true;
@@ -105,12 +106,12 @@ public:
     //! prepared (@c RobotRuntime::prepare), before the first step. Does
     //! nothing by default.
     //! @param p_robot Robot carrying the sensor.
-    //! @throws std::invalid_argument if a name of the sensor is not on the
-    //!   robot.
+    //! @return Nothing, or why the sensor does not fit the robot (a link it
+    //!   names is not there); @c RobotRuntime::prepare raises it.
     // -------------------------------------------------------------------------
-    virtual void prepare(RobotRuntime const& /*p_robot*/)
+    [[nodiscard]] virtual Result<void> prepare(RobotRuntime const& /*p_robot*/)
     {
-        // Nothing to find by default.
+        return {};
     }
 
     // -------------------------------------------------------------------------
@@ -118,7 +119,7 @@ public:
     //! failed. The robot calls it; the next sample makes it valid again.
     //! Does nothing by default.
     // -------------------------------------------------------------------------
-    virtual void invalidate()
+    virtual void invalidate() noexcept
     {
         // Nothing to do by default.
     }
@@ -191,7 +192,7 @@ protected:
     //! @param p_now Robot clock.
     //! @return False if no data was available (e.g. no source connected).
     // -------------------------------------------------------------------------
-    virtual bool sample(RobotRuntime const& p_robot, Seconds p_now) = 0;
+    virtual bool sample(RobotRuntime const& p_robot, Seconds p_now) noexcept = 0;
 
     // -------------------------------------------------------------------------
     //! Drops the state carried between samples (see @ref rewind).
@@ -206,7 +207,7 @@ protected:
     //! update, sampled or not.
     //! @param p_now Robot clock.
     // -------------------------------------------------------------------------
-    virtual void deliver(Seconds /*p_now*/)
+    virtual void deliver(Seconds /*p_now*/) noexcept
     {
         // Nothing to do by default.
     }

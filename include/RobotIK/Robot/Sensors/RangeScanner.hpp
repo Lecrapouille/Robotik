@@ -152,13 +152,13 @@ public:
     //! Finds the link of the sensor once and reserves its scans (see
     //! @c Sensor::prepare).
     // -------------------------------------------------------------------------
-    void prepare(RobotRuntime const& p_robot) override;
+    [[nodiscard]] Result<void> prepare(RobotRuntime const& p_robot) override;
 
 protected:
 
     //! Casts every beam and adds the noise.
     bool simulate(RobotRuntime const& p_robot,
-                  RangeScanReading& p_scan) override;
+                  RangeScanReading& p_scan) noexcept override;
     //! One distance per beam, and the fixed fields of the fan.
     void shape(RangeScanReading& p_scan) const override;
 

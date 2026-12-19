@@ -45,10 +45,16 @@ RangeScanner::RangeScanner(std::string p_name, RangeScannerDesc p_config)
 }
 
 // -----------------------------------------------------------------------------
-void RangeScanner::prepare(RobotRuntime const& p_robot)
+Result<void> RangeScanner::prepare(RobotRuntime const& p_robot)
 {
-    m_link = p_robot.robot().requireLink(m_config.parent);
-    TypedSensor::prepare(p_robot);
+    std::optional<LinkRef> const link = p_robot.robot().findLink(m_config.parent);
+    if (!link)
+    {
+        return failure("Range scanner '" + getName() + "': unknown link '" +
+                       m_config.parent + "'");
+    }
+    m_link = *link;
+    return TypedSensor::prepare(p_robot);
 }
 
 // -----------------------------------------------------------------------------
@@ -63,7 +69,7 @@ void RangeScanner::shape(RangeScanReading& p_scan) const
 
 // -----------------------------------------------------------------------------
 bool RangeScanner::simulate(RobotRuntime const& p_robot,
-                            RangeScanReading& p_scan)
+                            RangeScanReading& p_scan) noexcept
 {
     Pose const pose = p_robot.getTrueWorldPose(m_link) * m_config.mount;
     double const max_range = m_config.max_range.value();

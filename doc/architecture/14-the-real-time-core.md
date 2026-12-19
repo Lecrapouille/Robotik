@@ -55,7 +55,23 @@ The caller gives the memory of the result. A function in the cycle does not retu
 
 Fixed memory for streams of data. A sensor with a latency keeps its readings in a ring of fixed size (`LatencyBuffer`), sized by `prepare()` from the latency and the rate. When it is full, it drops the oldest reading and counts it (`countDropped`) instead of growing. A new reading is written into the slot of an old one: the array of a range scan is never copied.
 
-Report, do not throw. `RobotRuntime::step` returns a `StepStatus` (`OK`, `UNHEALTHY`, `INVALID_PERIOD`). A lost link is reported by the driver in `getHealth()`, never by an exception in `write` or `read`. The runtime then fails the actuator resources, so the actuators go to their safe state and the skills see a fault ([Backends](07-backends.md#-the-contract-of-a-backend)).
+Report, do not throw. `RobotRuntime::step` and `RobotTeam::step` return a `StepStatus` (`OK`, `UNHEALTHY`, `INVALID_PERIOD`). A lost link is reported by the driver in `getHealth()`, never by an exception in `write` or `read`. The runtime then fails the actuator resources, so the actuators go to their safe state and the skills see a fault ([Backends](07-backends.md#-the-contract-of-a-backend)). The reason of the driver is a `char const*` that the driver owns: the runtime copies the health at every step, and a copy of a pointer never allocates, also during a long failure.
+
+The functions of the cycle are `noexcept`: the `write`, `read`, `time` and `getHealth` of a backend, the `advance` of a physics, the `sample` of a sensor, the `disable` of an actuator, the `now` of a clock. A plugin that overrides one of them writes `noexcept` too, or the compiler refuses it. An exception there stops the program at once (`std::terminate`), which is the right end for a bug in a motor loop.
+
+## 🚫 Errors without exceptions
+
+A hard real-time program is often compiled without exceptions (`-fno-exceptions`). The simulator and the tests keep them: a test checks that a mistake throws, and the plugin border turns an exception into an error code. The robot library must work in both programs, so its source files never throw. Each error has one of three forms:
+
+| Error | Example | Form |
+|-------|---------|------|
+| A problem of the robot | the link to the motors is lost | a status (`StepStatus`, `getHealth`) |
+| A device that does not fit the robot | a sensor names a link the robot does not have | a `Result` (`Actuator::bind`, `Sensor::prepare`), raised by `prepare()` |
+| A mistake in the calling code | a joint name written wrong in C++, a device added after `activate()` | `robotik::raise`, from an `inline` function of a header |
+
+The third form is the subtle one. [Raise.hpp](../../include/RobotIK/Common/Raise.hpp) throws when the code that calls it has exceptions, and writes the message and stops the program when it has none. A check that calls `raise` is an `inline` function of a header (`JointSet::requireRevolute`, `RobotRuntime::connect`, `RobotTeam::addRobot`), so it is compiled in the code of the caller, and the caller decides. The source files of rt look up with `find*` and return a status.
+
+`make check-no-exceptions` ([check_no_exceptions.py](../../tests/scripts/check_no_exceptions.py)) compiles every source file of rt, and every public header of rt alone, with `-fno-exceptions`, and refuses a source file that calls `raise`. Three files still wait, each with its line in [ROADMAP-TEMPS-REEL.md](../../ROADMAP-TEMPS-REEL.md): `Kinematics.cpp` (Pinocchio throws in its headers), `RuckigLaw.cpp` (Ruckig too), and `RobotModelFile.cpp` (an URDF that cannot be read throws).
 
 Call back without hidden memory. The joint loops are called through a function pointer and a `void*` (`RobotIo::Control`), not a `std::function`. `Signal` and `std::function` are for events outside the cycle (a skill ends, a plugin is loaded).
 
@@ -63,7 +79,7 @@ Reading and writing are two moments. A step is `secure`, `write`, the physics (i
 
 ## 🧪 How it is checked
 
-`make rt-witness` ([check_rt_witness.py](../../tests/scripts/check_rt_witness.py)) builds a small program, the **witness**, that is what a motor program needs and nothing more: a team of one arm, an IMU with 20 ms of latency, a range scanner of 8 beams, a fake driver that loses the link ten times, a planned move and an inverse kinematics search at each of 1000 steps. The script compiles it with the include folders of rt only, links it with `librobotik-rt` alone, then runs it. The witness replaces `malloc` and counts the calls made after `activate()`:
+`make rt-witness` ([check_rt_witness.py](../../tests/scripts/check_rt_witness.py)) builds a small program, the **witness**, that is what a motor program needs and nothing more: a team of one arm, an IMU with 20 ms of latency, a range scanner of 8 beams, a fake driver that loses the link for 10 steps in each 100, with a reason longer than the small buffer of a `std::string`, a planned move and an inverse kinematics search at each of 1000 steps. The script compiles it with the include folders of rt only, links it with `librobotik-rt` alone, then runs it. The witness replaces `malloc` and counts the calls made after `activate()`:
 
 ```text
 == Link with librobotik-rt alone: ok
@@ -82,12 +98,12 @@ These are known, and listed with their phase in [ROADMAP-TEMPS-REEL.md](../../RO
 - The witness measures allocations, not time. No test measures the duration of a step or the missed deadlines on a real computer.
 - `make rt-witness` prints a report and exits 0 even when a check fails. Only `--strict` makes it fail. Its counter is in the witness program, not yet in a GoogleTest guard.
 - The behavior tree, the skills and the planner run in the same thread and the same step as the motors. A slow plan delays the step. A real robot will need a real-time thread for the motors and another thread for the decisions.
-- `RobotTeam::step` does not return the `StepStatus` of its robots: a program sees a lost link only through the failed resources.
+- `Mission` does not keep the `StepStatus` of `RobotTeam::step`: a mission sees a lost link only through the failed resources.
 - `RobotBackend` has no start and stop of its own: `deactivate()` makes the actuators safe, but the driver is not told.
 - `TrajectoryPlayer` plans each segment when it reaches it, inside the step, and allocates. `MotionPlayer` with a move planned before the cycle does not.
 - A camera allocates its image at the first capture and when the size changes. A camera is not a sensor of the fast loop.
 - A simulated range scanner calls a `std::function` (`setObstacleQuery`) to see the objects of the 3D scene. It does not allocate, but it is a hook of the simulation inside a sensor of rt.
-- `RobotRuntime::step` is not `noexcept`: a sensor written in a plugin may still throw.
+- librobotik-rt is not compiled with `-fno-exceptions` yet: three files wait (see above). A write refused by the resource manager, inside the cycle, calls `raise`: without exceptions, it stops the program instead of returning a status.
 - Linux settings for real time (`PREEMPT_RT`, `SCHED_FIFO`, `mlockall`) are not part of RobotIK yet.
 
 ## 🔗 Next

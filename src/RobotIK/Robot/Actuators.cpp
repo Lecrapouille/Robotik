@@ -22,17 +22,24 @@ Motor::Motor(std::string p_name, std::string p_joint)
 }
 
 // -----------------------------------------------------------------------------
-void Motor::bind(Robot& p_robot)
+Result<void> Motor::bind(Robot& p_robot)
 {
     m_joints = &p_robot.getJoints();
-    m_joint = m_joints->requireRevolute(m_joint_name);
+    JointId const id = m_joints->find(m_joint_name);
+    if (id == NO_JOINT || m_joints->isPrismatic(id))
+    {
+        return failure("Motor '" + getName() + "': no revolute joint '" +
+                       m_joint_name + "'");
+    }
+    m_joint = Revolute{ id };
     m_joints->guard(m_joint.id,
                     p_robot.getResources(),
                     p_robot.getActuators().getResource(*this));
+    return {};
 }
 
 // -----------------------------------------------------------------------------
-void Motor::disable(Robot& /*p_robot*/)
+void Motor::disable(Robot& /*p_robot*/) noexcept
 {
     m_joints->release(m_joint.id);
 }
@@ -86,7 +93,7 @@ JointGroup::JointGroup(std::string p_name, std::vector<std::string> p_joints)
 }
 
 // -----------------------------------------------------------------------------
-void JointGroup::bind(Robot& p_robot)
+Result<void> JointGroup::bind(Robot& p_robot)
 {
     m_set = &p_robot.getJoints();
     m_joints.clear();
@@ -101,7 +108,13 @@ void JointGroup::bind(Robot& p_robot)
     {
         for (std::string const& joint : m_names)
         {
-            m_joints.push_back(m_set->require(joint));
+            JointId const id = m_set->find(joint);
+            if (id == NO_JOINT)
+            {
+                return failure("Joint group '" + getName() +
+                               "': unknown joint '" + joint + "'");
+            }
+            m_joints.push_back(id);
         }
     }
     // A command for one of these joints requires a reservation for the whole
@@ -111,10 +124,11 @@ void JointGroup::bind(Robot& p_robot)
     {
         m_set->guard(id, p_robot.getResources(), resource);
     }
+    return {};
 }
 
 // -----------------------------------------------------------------------------
-void JointGroup::disable(Robot& /*p_robot*/)
+void JointGroup::disable(Robot& /*p_robot*/) noexcept
 {
     for (JointId const id : m_joints)
     {
@@ -129,20 +143,6 @@ void JointGroup::disable(Robot& /*p_robot*/)
 bool JointGroup::hasJoint(JointId p_joint) const
 {
     return std::ranges::find(m_joints, p_joint) != m_joints.end();
-}
-
-// -----------------------------------------------------------------------------
-void JointGroup::moveTo(std::span<double const> p_positions)
-{
-    if (p_positions.size() != m_joints.size())
-    {
-        throw std::invalid_argument("Joint group '" + getName() +
-                                    "': wrong number of targets");
-    }
-    for (std::size_t i = 0; i < m_joints.size(); ++i)
-    {
-        m_set->moveTo(m_joints[i], p_positions[i]);
-    }
 }
 
 // -----------------------------------------------------------------------------
@@ -172,7 +172,7 @@ VacuumGripper::VacuumGripper(std::string p_name,
 }
 
 // -----------------------------------------------------------------------------
-void VacuumGripper::bind(Robot& p_robot)
+Result<void> VacuumGripper::bind(Robot& p_robot)
 {
     if (m_link.empty())
     {
@@ -180,15 +180,16 @@ void VacuumGripper::bind(Robot& p_robot)
     }
     if (!p_robot.getKinematics().hasFrame(m_link))
     {
-        throw std::invalid_argument("Vacuum gripper '" + getName() +
-                                    "': unknown link '" + m_link + "'");
+        return failure("Vacuum gripper '" + getName() + "': unknown link '" +
+                       m_link + "'");
     }
     m_resources = &p_robot.getResources();
     m_resource = p_robot.getActuators().getResource(*this);
+    return {};
 }
 
 // -----------------------------------------------------------------------------
-void VacuumGripper::disable(Robot& /*p_robot*/)
+void VacuumGripper::disable(Robot& /*p_robot*/) noexcept
 {
     m_suction = false;
 }

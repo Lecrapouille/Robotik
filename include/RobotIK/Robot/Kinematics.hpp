@@ -27,6 +27,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Common/Raise.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
 
 #include <array>
@@ -35,6 +36,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -179,7 +181,10 @@ public:
     //! @return The pose in the robot base frame.
     //! @throws std::invalid_argument if the frame is unknown.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose requireFramePose(std::string const& p_frame) const;
+    [[nodiscard]] Pose requireFramePose(std::string const& p_frame) const
+    {
+        return getFramePose(requireFrame(p_frame));
+    }
 
     // -------------------------------------------------------------------------
     //! Computes where a link would be for other joint values, without
@@ -192,7 +197,21 @@ public:
     //!   @ref countQ numbers.
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose requireFramePose(std::string const& p_frame,
-                                        std::span<double const> p_q) const;
+                                        std::span<double const> p_q) const
+    {
+        std::size_t const frame = requireFrame(p_frame);
+        requireSize(p_q);
+        return getFramePose(frame, p_q);
+    }
+
+    // -------------------------------------------------------------------------
+    //! Same as the other @ref requireFramePose, with a frame index.
+    //! @param p_frame Frame index from @ref getFrameId.
+    //! @param p_q Joint values: exactly @ref countQ numbers (not checked).
+    //! @return The pose in the robot base frame.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Pose getFramePose(std::size_t p_frame,
+                                    std::span<double const> p_q) const;
 
     // -------------------------------------------------------------------------
     //! Same as @ref requireFramePose, with no search by name: for code that
@@ -216,7 +235,14 @@ public:
     //! @throws std::invalid_argument for an unknown frame.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::array<bool, 6>
-    requireMovableAxes(std::string const& p_frame, IkGoal p_goal) const;
+    requireMovableAxes(std::string const& p_frame, IkGoal p_goal) const
+    {
+        return getMovableAxes(requireFrame(p_frame), p_goal);
+    }
+
+    //! @ref requireMovableAxes with a frame index from @ref getFrameId.
+    [[nodiscard]] std::array<bool, 6>
+    getMovableAxes(std::size_t p_frame, IkGoal p_goal) const;
 
     // -------------------------------------------------------------------------
     //! Counts the joint axes between the base and a link (its degrees of
@@ -226,7 +252,10 @@ public:
     //! @throws std::invalid_argument for an unknown frame.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::size_t
-    requireChainDofs(std::string const& p_frame) const;
+    requireChainDofs(std::string const& p_frame) const
+    {
+        return requireChainAxes(p_frame).size();
+    }
 
     // -------------------------------------------------------------------------
     //! Lists the joint axes between the base and a link: what moves it.
@@ -236,7 +265,13 @@ public:
     //! @throws std::invalid_argument for an unknown frame.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<int>
-    requireChainAxes(std::string const& p_frame) const;
+    requireChainAxes(std::string const& p_frame) const
+    {
+        return getChainAxes(requireFrame(p_frame));
+    }
+
+    //! @ref requireChainAxes with a frame index from @ref getFrameId.
+    [[nodiscard]] std::vector<int> getChainAxes(std::size_t p_frame) const;
 
     // -------------------------------------------------------------------------
     //! Tells how far the joints are from a singular posture (manipulability):
@@ -253,7 +288,32 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] double
     requireManipulability(std::string const& p_frame,
-                          std::span<double const> p_q) const;
+                          std::span<double const> p_q) const
+    {
+        std::size_t const frame = requireFrame(p_frame);
+        requireSize(p_q);
+        return getManipulability(frame, p_q);
+    }
+
+    //! @ref requireManipulability with a frame index from @ref getFrameId
+    //! and exactly @ref countQ values (not checked).
+    [[nodiscard]] double getManipulability(std::size_t p_frame,
+                                           std::span<double const> p_q) const;
+
+    // -------------------------------------------------------------------------
+    //! Finds a frame by a name written in the code.
+    //! @param p_name Link or frame name.
+    //! @return Its index, for the functions that take one.
+    //! @throws std::invalid_argument if the model has no such frame.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::size_t requireFrame(std::string const& p_name) const
+    {
+        if (!hasFrame(p_name))
+        {
+            raise<std::invalid_argument>("Unknown Pinocchio frame: " + p_name);
+        }
+        return getFrameId(p_name);
+    }
 
     // -------------------------------------------------------------------------
     //! @param p_name Joint name from the URDF.
@@ -335,6 +395,20 @@ public:
     [[nodiscard]] std::size_t countV() const;
 
 private:
+
+    // -------------------------------------------------------------------------
+    //! Raises unless @p_q has @ref countQ numbers.
+    // -------------------------------------------------------------------------
+    void requireSize(std::span<double const> p_q) const
+    {
+        if (p_q.size() != countQ())
+        {
+            raise<std::invalid_argument>(
+                "configuration of size " + std::to_string(p_q.size()) +
+                ", the model has " + std::to_string(countQ()));
+        }
+    }
+
 
     //! Pinocchio model, data, and configuration buffers.
     struct Impl;

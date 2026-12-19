@@ -28,7 +28,7 @@ void ForceTorqueSensor::shape(ForceTorqueReading& p_reading) const
 
 // -----------------------------------------------------------------------------
 bool ForceTorqueSensor::simulate(RobotRuntime const& p_robot,
-                                 ForceTorqueReading& p_reading)
+                                 ForceTorqueReading& p_reading) noexcept
 {
     PhysicsWorld const* physics = p_robot.getPhysics();
     if (physics == nullptr)

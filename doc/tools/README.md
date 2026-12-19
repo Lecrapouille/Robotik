@@ -8,6 +8,7 @@ RobotIK keeps some of its rules in small Python programs. A rule that only lives
 |--------|-------------|------------|
 | [doc/tools/diagrams.py](diagrams.py) | none | draws the SVG diagrams of the documentation, in one style |
 | [tests/scripts/check_layers.py](../../tests/scripts/check_layers.py) | `make check-layers` | does a file include a layer that it must not see? |
+| [tests/scripts/check_no_exceptions.py](../../tests/scripts/check_no_exceptions.py) | `make check-no-exceptions` | does the robot library compile without exceptions? |
 | [tests/scripts/check_rt_witness.py](../../tests/scripts/check_rt_witness.py) | `make rt-witness` | does a motor program build, link and run with `librobotik-rt` alone, without allocating in its loop? |
 | [tests/scripts/check_links.py](../../tests/scripts/check_links.py) | `make check-links` | does every relative link of the Markdown files lead to a file and a heading that exist? |
 | [tests/scripts/check_external.py](../../tests/scripts/check_external.py) | `make check-external` | does the protocol for another simulator still work, request by request? |
@@ -73,6 +74,25 @@ make check-layers
 
 An error names the file and the include that failed. Do not add the layer to the table to make it pass: move the code to the right layer, or give the lower layer an interface that the upper layer implements.
 
+### 🚫 check_no_exceptions.py: the robot library without exceptions
+
+The problem: a hard real-time program is often compiled with `-fno-exceptions`, and then a `throw` or a `try` does not compile. The robot library (librobotik-rt) must stay usable there, while the simulator and the tests keep their exceptions ([Errors without exceptions](../architecture/14-the-real-time-core.md#-errors-without-exceptions)). One `throw` added in a source file of rt would break this silently, because the normal build has exceptions.
+
+How it works: the script reads the compiler options of each source file of `src/RobotIK/Common`, `Hal` and `Robot` in `compile_commands.json`. It compiles each of these files, and each public header of `include/RobotIK/Common`, `Hal` and `Robot` alone, with `-fsyntax-only -fno-exceptions`. It also refuses a source file of rt that calls `robotik::raise`: that check must be an `inline` function of a header, so that the code of the caller decides between an exception and a stop. The table `WAIT` at the top of the script lists the files that still throw, each with its reason and its line in ROADMAP-TEMPS-REEL.md.
+
+```bash
+make check-no-exceptions
+```
+
+```text
+waits: src/RobotIK/Robot/Kinematics.cpp (Pinocchio throws in its headers)
+waits: src/RobotIK/Robot/Motion/Ruckig/RuckigLaw.cpp (Ruckig throws in its headers)
+waits: src/RobotIK/Robot/RobotModelFile.cpp (an URDF that cannot be read throws)
+70 files compiled without exceptions, 0 broken
+```
+
+An error names the file and the first compiler errors. Do not add the file to `WAIT` to make it pass: return a status or a `Result` from the source file, and move the check that may throw into a header.
+
 ### ⏲ check_rt_witness.py: the real-time library
 
 The problem: a program that drives motors must link `librobotik-rt` alone, and its control loop must not allocate memory ([The real-time core](../architecture/14-the-real-time-core.md)). Neither can be seen by reading the code: an allocation can hide in a library, and a missing symbol appears only at the link.
@@ -95,7 +115,7 @@ make rt-witness
 == Link with librobotik-rt alone: ok
 == Forbidden includes in Common/Hal/Robot: 1
 -- pugixml / tinyxml2
-   src/RobotIK/Robot/RobotRuntime.cpp:19  #include <pugixml.hpp>
+   src/RobotIK/Robot/RobotModelFile.cpp:32  #include <pugixml.hpp>
 == Run: exit 0
    allocations in 1000 steps: 0 without sensors (a move played, 1000 inverse kinematics solved), 0 with an IMU and a range scanner
 == Mission linked with librobotik-core and librobotik-rt alone: ok

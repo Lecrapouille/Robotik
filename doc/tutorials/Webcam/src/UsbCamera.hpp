@@ -75,7 +75,7 @@ public:
     //! @return False when the camera gave no new image since the last call.
     // -------------------------------------------------------------------------
     bool capture(robotik::Camera const& p_camera,
-                 robotik::CameraFrame& p_frame) override;
+                 robotik::CameraFrame& p_frame) noexcept override;
 
     // -------------------------------------------------------------------------
     //! @return Number of images read from the camera since it opened.

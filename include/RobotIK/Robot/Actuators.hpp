@@ -59,7 +59,7 @@ class RobotRuntime;
 //! {
 //! public:
 //!     explicit Buzzer(std::string p_name) : Actuator(std::move(p_name)) {}
-//!     void disable(robotik::Robot&) override { on = false; }
+//!     void disable(robotik::Robot&) noexcept override { on = false; }
 //!     bool on = false;
 //! };
 //! @endcode
@@ -72,13 +72,16 @@ public:
 
     // -------------------------------------------------------------------------
     //! Finds the joints and the links of the actuator, once the robot is
-    //! loaded. Does nothing by default.
+    //! loaded (setup, not the cycle). Does nothing by default. It does not
+    //! throw: a name it does not find is its failure, which the robot gives
+    //! to the code that added the actuator (see @ref Devices::add).
     //! @param p_robot Robot carrying the actuator.
-    //! @throws std::invalid_argument on an unknown name.
+    //! @return Nothing, or why the actuator does not fit the robot ("unknown
+    //!   joint 'wrist'").
     // -------------------------------------------------------------------------
-    virtual void bind(Robot& /*p_robot*/)
+    [[nodiscard]] virtual Result<void> bind(Robot& /*p_robot*/)
     {
-        /* no-op */
+        return {};
     }
 
     // -------------------------------------------------------------------------
@@ -87,7 +90,7 @@ public:
     //! cheap. Does nothing by default.
     //! @param p_robot Robot carrying the actuator.
     // -------------------------------------------------------------------------
-    virtual void disable(Robot& /*p_robot*/)
+    virtual void disable(Robot& /*p_robot*/) noexcept
     {
         /* no-op */
     }
@@ -158,14 +161,14 @@ public:
 
     // -------------------------------------------------------------------------
     //! Finds the joint by its name.
-    //! @throws std::invalid_argument if the joint is unknown or slides.
+    //! @return Why not, if the joint is unknown or slides.
     // -------------------------------------------------------------------------
-    void bind(Robot& p_robot) override;
+    [[nodiscard]] Result<void> bind(Robot& p_robot) override;
 
     // -------------------------------------------------------------------------
     //! Removes the torque: a failed motor lets its joint turn freely.
     // -------------------------------------------------------------------------
-    void disable(Robot& p_robot) override;
+    void disable(Robot& p_robot) noexcept override;
 
     // -------------------------------------------------------------------------
     //! @return The angle of the joint, as measured.
@@ -230,7 +233,18 @@ public:
     //! @param p_positions One target per joint, in the order of
     //!   @ref getJoints (rad or m).
     // -------------------------------------------------------------------------
-    void moveTo(std::span<double const> p_positions);
+    void moveTo(std::span<double const> p_positions)
+    {
+        if (p_positions.size() != m_joints.size())
+        {
+            raise<std::invalid_argument>("Joint group '" + getName() +
+                                         "': wrong number of targets");
+        }
+        for (std::size_t i = 0; i < m_joints.size(); ++i)
+        {
+            m_set->moveTo(m_joints[i], p_positions[i]);
+        }
+    }
 
     // -------------------------------------------------------------------------
     //! Tells whether the move of every joint is done.
@@ -249,14 +263,14 @@ public:
     // -------------------------------------------------------------------------
     //! Finds the joints by their names, and guards them by the resource of
     //! the group.
-    //! @throws std::invalid_argument on an unknown joint name.
+    //! @return Why not, on an unknown joint name.
     // -------------------------------------------------------------------------
-    void bind(Robot& p_robot) override;
+    [[nodiscard]] Result<void> bind(Robot& p_robot) override;
 
     // -------------------------------------------------------------------------
     //! Holds every joint where it is: a failed group brakes.
     // -------------------------------------------------------------------------
-    void disable(Robot& p_robot) override;
+    void disable(Robot& p_robot) noexcept override;
 
     // -------------------------------------------------------------------------
     //! @return The joints of the group, in the order of the targets of
@@ -322,14 +336,14 @@ public:
 
     // -------------------------------------------------------------------------
     //! Checks that the flange link exists.
-    //! @throws std::invalid_argument on an unknown link.
+    //! @return Why not, on an unknown link.
     // -------------------------------------------------------------------------
-    void bind(Robot& p_robot) override;
+    [[nodiscard]] Result<void> bind(Robot& p_robot) override;
 
     // -------------------------------------------------------------------------
     //! Stops the pump: a failed gripper drops what it holds.
     // -------------------------------------------------------------------------
-    void disable(Robot& p_robot) override;
+    void disable(Robot& p_robot) noexcept override;
 
     // -------------------------------------------------------------------------
     //! @param p_robot Robot carrying the gripper.
@@ -534,7 +548,7 @@ public:
     // -------------------------------------------------------------------------
     //! Stops the words at once and forgets the sentences not read yet.
     // -------------------------------------------------------------------------
-    void disable(Robot& /*p_robot*/) override
+    void disable(Robot& /*p_robot*/) noexcept override
     {
         m_until = Seconds(0.0);
         m_pending.clear();

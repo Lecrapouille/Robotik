@@ -126,11 +126,14 @@ public:
 
     void attach(robotik::RobotIo&) override {}
     void reset(robotik::RobotIo&) override {}
-    void write(robotik::RobotIo&, robotik::Seconds) override {}
-    void read(robotik::RobotIo&) override {}
-    [[nodiscard]] Health getHealth() const override
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
+    void read(robotik::RobotIo&) noexcept override {}
+    [[nodiscard]] Health getHealth() const noexcept override
     {
-        return link ? Health{} : Health{ false, "link lost" };
+        // Longer than the small buffer of a std::string (15 characters):
+        // a reason copied as a string would allocate at each period.
+        return link ? Health{}
+                    : Health{ false, "EtherCAT link lost on the motor bus" };
     }
 
     bool link = true;
@@ -163,7 +166,8 @@ static void control(Controller& p_controller)
     }
 }
 
-//! Runs 1000 steps of an active team, the link lost now and then.
+//! Runs 1000 steps of an active team, the link lost for 10 steps in each
+//! 100: the path of a failure runs at each period too.
 //! @param p_controller Run at each step when not null.
 //! @return The allocations made by the steps.
 static std::size_t run(robotik::RobotTeam& p_team, FakeDriver& p_driver,
@@ -174,7 +178,7 @@ static std::size_t run(robotik::RobotTeam& p_team, FakeDriver& p_driver,
     g_counting = true;
     for (int i = 0; i < 1000; ++i)
     {
-        p_driver.link = (i % 100) != 50; // a lost link now and then
+        p_driver.link = (i % 100) < 50 || (i % 100) >= 60;
         if (p_controller != nullptr)
         {
             control(*p_controller);
@@ -272,8 +276,8 @@ public:
 
     void attach(robotik::RobotIo&) override {}
     void reset(robotik::RobotIo&) override {}
-    void write(robotik::RobotIo&, robotik::Seconds) override {}
-    void read(robotik::RobotIo& p_io) override
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
+    void read(robotik::RobotIo& p_io) noexcept override
     {
         for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
         {
@@ -285,7 +289,7 @@ public:
             }
         }
     }
-    [[nodiscard]] Health getHealth() const override
+    [[nodiscard]] Health getHealth() const noexcept override
     {
         return Health{};
     }

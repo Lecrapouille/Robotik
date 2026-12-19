@@ -113,7 +113,7 @@ void UsbCamera::read(std::stop_token p_stop)
 
 // -----------------------------------------------------------------------------
 bool UsbCamera::capture(robotik::Camera const& /*p_camera*/,
-                        robotik::CameraFrame& p_frame)
+                        robotik::CameraFrame& p_frame) noexcept
 {
     std::uint64_t const count = m_count.load();
     if (count == m_given)

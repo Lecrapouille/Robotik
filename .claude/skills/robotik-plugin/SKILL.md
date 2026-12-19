@@ -144,12 +144,25 @@ dialog, UI), say so in its `@par Contract`.
   buffers reserved with the model. Keep a by-name, allocating overload only
   for tools and tests, outside the cycle.
 - Report, do not throw, in the cycle: a status (`StepStatus`,
-  `Status::FAILURE`), a driver's `getHealth()`. Skills and trees are not
+  `Status::FAILURE`), a driver's `getHealth()` (its `why` is a
+  `char const*` the driver owns: a string literal, never a built string). Skills and trees are not
   real time yet (same step as the motors, see the page): `fail(code, why)`
   builds strings and is accepted on failure, but a skill's `tick` on the
   success path allocates nothing, so that the decisions can move to their
   own thread later. Throw
   only for a mistake in the code, before the cycle (`require*` at setup).
+- Plugin contract of the devices: the cycle virtuals are `noexcept`
+  (`RobotBackend::write`, `read`, `time`, `getHealth`; `Sensor::sample`;
+  `TypedSensor::simulate`; `SensorSource::capture`, `FrameSource::capture`;
+  `Actuator::disable`; `Clock::now`): an override writes `noexcept`, and an
+  exception there ends the program. `Actuator::bind` and `Sensor::prepare`
+  return `robotik::Result<void>`: `return robotik::failure("unknown link
+  'x'")`, never throw; look up with `find*` (`robot.findLink`,
+  `joints.find`), not `require*`.
+- Code of librobotik-rt (Common, Hal, Robot): no `throw`, `try` nor `raise`
+  in a `.cpp`; a check for a mistake of the caller is an `inline` header
+  function calling `robotik::raise<E>` (Common/Raise.hpp). Check with
+  `make check-no-exceptions`.
 - Callbacks in the cycle: function pointer + `void*`
   (`RobotIo::Control`). `std::function` and `Signal` only for events
   outside the cycle (a skill ends, a plugin loads).
@@ -164,7 +177,8 @@ dialog, UI), say so in its `@par Contract`.
   `Simulation/`.
 - Check: `make rt-witness` (read the report: it exits 0 without
   `--strict`); extend the witness in tests/scripts/check_rt_witness.py
-  when a new device or move enters the cycle; `make check-layers`.
+  when a new device or move enters the cycle; `make check-layers`;
+  `make check-no-exceptions`.
 - Say what is not real time yet in the header (`Limits:`) and in
   ROADMAP-TEMPS-REEL.md, instead of hiding it.
 

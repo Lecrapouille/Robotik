@@ -653,9 +653,14 @@ void RoboticCell::track()
     }
 }
 // -----------------------------------------------------------------------------
-void RoboticCell::step(Seconds p_dt)
+RobotRuntime::StepStatus RoboticCell::step(Seconds p_dt)
 {
-    requirePeriod(p_dt, "RoboticCell::step");
+    // The simulation keeps its exceptions: a bad period is a mistake of the
+    // program that runs the loop.
+    if (!isValidPeriod(p_dt))
+    {
+        throw std::invalid_argument("RoboticCell::step: dt must be positive and finite");
+    }
     // Every robot sends its commands, the physics of the cell advances
     // once, every robot reads its measures (the order of the team).
     write(p_dt);
@@ -685,6 +690,7 @@ void RoboticCell::step(Seconds p_dt)
         }
     }
     track();
+    return getHealthStatus();
 }
 
 // -----------------------------------------------------------------------------

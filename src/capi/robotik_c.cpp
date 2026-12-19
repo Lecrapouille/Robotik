@@ -53,6 +53,7 @@ struct rk_robot
 {
     robotik::StandaloneRobot standalone;
 
+    // -----------------------------------------------------------------------------
     robotik::Robot& robot()
     {
         return standalone.robot();
@@ -68,11 +69,13 @@ struct rk_simulation
     //! The last text returned to the caller: it lives until the next call.
     std::string text;
 
+    // -----------------------------------------------------------------------------
     robotik::Simulation& simulation()
     {
         return standalone.simulation();
     }
 
+    // -----------------------------------------------------------------------------
     robotik::Robot& robot()
     {
         return simulation().mission().team().robot();
@@ -352,6 +355,7 @@ class ScenarioEnvironment final: public robotik::Environment
 {
 public:
 
+    // -----------------------------------------------------------------------------
     explicit ScenarioEnvironment(LearningSpec const& p_spec)
         : m_spec(p_spec),
           m_standalone(take(openScenario(p_spec.file.c_str(),
@@ -360,16 +364,19 @@ public:
         m_joints = robot().getJoints().countJoints();
     }
 
+    // -----------------------------------------------------------------------------
     std::size_t observationSize() const override
     {
         return 2U * m_joints + m_spec.observations.size();
     }
 
+    // -----------------------------------------------------------------------------
     std::size_t actionSize() const override
     {
         return m_joints;
     }
 
+    // -----------------------------------------------------------------------------
     void reset(robotik::Seed p_seed, std::span<float> p_observation) override
     {
         m_standalone.simulation().reset(p_seed);
@@ -377,6 +384,7 @@ public:
         observe(p_observation);
     }
 
+    // -----------------------------------------------------------------------------
     robotik::StepResult step(std::span<float const> p_action,
                              std::span<float> p_observation) override
     {
@@ -417,6 +425,7 @@ public:
         return result;
     }
 
+    // -----------------------------------------------------------------------------
     //! The robot driven: the one named by the spec, or the only one.
     robotik::Robot& robot()
     {
@@ -427,6 +436,7 @@ public:
 
 private:
 
+    // -----------------------------------------------------------------------------
     void observe(std::span<float> p_observation)
     {
         robotik::JointSet const& joints = robot().getJoints();
@@ -468,6 +478,7 @@ struct rk_pool
     //! The last text returned to the caller.
     std::string text;
 
+    // -----------------------------------------------------------------------------
     //! The joints of the first environment: the same in every copy.
     robotik::JointSet const& joints()
     {
@@ -563,7 +574,7 @@ RK_API int rk_robot_health(rk_robot* p_robot, char const** p_why)
             need(p_robot).standalone.runtime().getHealth();
         if (p_why != nullptr)
         {
-            *p_why = health.why.c_str();
+            *p_why = health.why;
         }
         return health.ok ? 1 : 0;
     });

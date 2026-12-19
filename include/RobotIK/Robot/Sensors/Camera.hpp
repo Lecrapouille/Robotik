@@ -157,7 +157,7 @@ public:
     //! @param p_frame Frame to fill; its pose and intrinsics are already set.
     //! @return False when no image could be produced.
     // -------------------------------------------------------------------------
-    virtual bool capture(Camera const& p_camera, CameraFrame& p_frame) = 0;
+    virtual bool capture(Camera const& p_camera, CameraFrame& p_frame) noexcept = 0;
 };
 
 // ****************************************************************************
@@ -234,7 +234,7 @@ public:
     // -------------------------------------------------------------------------
     //! Marks the current frame invalid: the resource of the camera failed.
     // -------------------------------------------------------------------------
-    void invalidate() override
+    void invalidate() noexcept override
     {
         m_frame.valid = false;
     }
@@ -306,12 +306,12 @@ public:
     // -------------------------------------------------------------------------
     //! Finds the link of the sensor once (see @c Sensor::prepare).
     // -------------------------------------------------------------------------
-    void prepare(RobotRuntime const& p_robot) override;
+    [[nodiscard]] Result<void> prepare(RobotRuntime const& p_robot) override;
 
 protected:
 
     //! Asks the source for images, adds the noise, calls the callbacks.
-    bool sample(RobotRuntime const& p_robot, Seconds p_now) override;
+    bool sample(RobotRuntime const& p_robot, Seconds p_now) noexcept override;
 
 private:
 

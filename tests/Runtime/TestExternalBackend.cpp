@@ -109,10 +109,10 @@ TEST(ExternalBackend, ALostTransportFailsItsActuatorsAndClearRestoresHealth)
     auto& world = *cell.external();
     EXPECT_TRUE(world.getHealth("arm").ok);
 
-    world.setHealth("arm", { false, "test transport disconnected" });
+    world.setHealth("arm", false, "test transport disconnected");
     runtime.step(robotik::Seconds(0.02));
     EXPECT_FALSE(runtime.getHealth().ok);
-    EXPECT_EQ(runtime.getHealth().why, "test transport disconnected");
+    EXPECT_STREQ(runtime.getHealth().why, "test transport disconnected");
     EXPECT_FALSE(runtime.getResources().isAvailable("body"));
     EXPECT_TRUE(world.getHealth("another_robot").ok);
 

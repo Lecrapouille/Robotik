@@ -21,10 +21,11 @@ namespace reception
 PlanarBase::PlanarBase(std::string p_name) : Actuator(std::move(p_name)) {}
 
 // -----------------------------------------------------------------------------
-void PlanarBase::bind(robotik::Robot& p_robot)
+robotik::Result<void> PlanarBase::bind(robotik::Robot& p_robot)
 {
     m_resources = &p_robot.getResources();
     m_resource = p_robot.getActuators().getResource(*this);
+    return {};
 }
 
 // -----------------------------------------------------------------------------
@@ -36,7 +37,7 @@ void PlanarBase::drive(robotik::LinearVelocity p_x, robotik::LinearVelocity p_y)
 }
 
 // -----------------------------------------------------------------------------
-void PlanarBase::disable(robotik::Robot& /*p_robot*/)
+void PlanarBase::disable(robotik::Robot& /*p_robot*/) noexcept
 {
     m_x = robotik::LinearVelocity(0.0);
     m_y = robotik::LinearVelocity(0.0);
@@ -66,7 +67,7 @@ void PlanarBackend::reset(robotik::RobotIo& p_robot)
     p_robot.measureBase(base);
 }
 // -----------------------------------------------------------------------------
-void PlanarBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
+void PlanarBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) noexcept
 {
     auto base = p_robot.getTrueBase();
     robotik::Vector3 const velocity(

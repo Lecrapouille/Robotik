@@ -44,54 +44,8 @@ Robot::Robot(std::filesystem::path const& p_urdf,
 Robot::~Robot() = default;
 
 // -----------------------------------------------------------------------------
-Pose Robot::requireFramePose(std::string const& p_frame) const
-{
-    return m_kinematics.requireFramePose(p_frame);
-}
-
-// -----------------------------------------------------------------------------
-Pose Robot::requireWorldPose(std::string const& p_frame) const
-{
-    return p_frame.empty() ? m_base.pose
-                           : m_base.pose * requireFramePose(p_frame);
-}
-
-// -----------------------------------------------------------------------------
-LinkRef Robot::requireLink(std::string const& p_name) const
-{
-    if (p_name.empty())
-    {
-        return LinkRef{ m_serial, LinkRef::BASE };
-    }
-    if (!m_kinematics.hasFrame(p_name))
-    {
-        throw std::invalid_argument("Unknown Pinocchio frame: " + p_name);
-    }
-    return LinkRef{ m_serial, m_kinematics.getFrameId(p_name) };
-}
-
-// -----------------------------------------------------------------------------
-Pose Robot::getWorldPose(LinkRef const& p_link) const
-{
-    return poseFrom(m_base, p_link);
-}
-
-// -----------------------------------------------------------------------------
-Pose Robot::getFramePose(LinkRef const& p_link) const
-{
-    return poseFrom(BaseState{}, p_link);
-}
-
-// -----------------------------------------------------------------------------
 Pose Robot::poseFrom(BaseState const& p_base, LinkRef const& p_link) const
 {
-    if (p_link.m_robot != m_serial)
-    {
-        throw std::logic_error(
-            "Robot '" + m_id +
-            "': this LinkRef was not found on this robot (another robot, or "
-            "never found): call requireLink on this robot");
-    }
     return p_link.m_frame == LinkRef::BASE
                ? p_base.pose
                : p_base.pose * m_kinematics.getFramePose(p_link.m_frame);
@@ -111,8 +65,7 @@ std::vector<double> Robot::jointsOf(std::span<double const> p_q) const
 }
 
 // -----------------------------------------------------------------------------
-std::vector<double> Robot::configurationAt(JointPosture const& p_posture,
-                                           bool p_strict) const
+std::vector<double> Robot::configurationAt(JointPosture const& p_posture) const
 {
     std::span<double const> const measured = m_kinematics.getConfiguration();
     std::vector<double> q(measured.begin(), measured.end());
@@ -121,11 +74,6 @@ std::vector<double> Robot::configurationAt(JointPosture const& p_posture,
         JointId const id = m_joints.find(p_name);
         if (id == NO_JOINT)
         {
-            if (p_strict)
-            {
-                throw std::invalid_argument("Robot '" + m_id +
-                                            "': unknown joint " + p_name);
-            }
             return;
         }
         if (int const index = m_model.q_indices[id]; index >= 0)
@@ -145,9 +93,9 @@ std::vector<double> Robot::configurationAt(JointPosture const& p_posture,
 }
 
 // -----------------------------------------------------------------------------
-std::vector<JointId> Robot::requireChainJoints(std::string const& p_frame) const
+std::vector<JointId> Robot::getChainJoints(std::size_t p_frame) const
 {
-    std::vector<int> const axes = m_kinematics.requireChainAxes(p_frame);
+    std::vector<int> const axes = m_kinematics.getChainAxes(p_frame);
     std::vector<JointId> joints;
     for (JointId id = 0; id < m_joints.countJoints(); ++id)
     {
@@ -182,21 +130,13 @@ Robot::inverseKinematics(std::string const& p_frame,
                          JointPosture const& p_seed,
                          IkGoal p_goal) const
 {
-    std::vector<double> const seed = configurationAt(p_seed, false);
+    std::vector<double> const seed = configurationAt(p_seed);
     auto solution = m_kinematics.solveIK(p_frame, p_target, seed, p_goal);
     if (!solution)
     {
         return std::nullopt;
     }
     return jointsOf(*solution);
-}
-
-// -----------------------------------------------------------------------------
-Pose Robot::requireFramePose(std::string const& p_frame,
-                             JointPosture const& p_posture) const
-{
-    return m_kinematics.requireFramePose(p_frame,
-                                         configurationAt(p_posture, true));
 }
 
 // -----------------------------------------------------------------------------

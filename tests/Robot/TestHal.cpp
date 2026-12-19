@@ -103,12 +103,12 @@ class HandClock final: public robotik::Clock
 public:
 
     // -----------------------------------------------------------------------------
-    [[nodiscard]] robotik::Seconds now() const override
+    [[nodiscard]] robotik::Seconds now() const noexcept override
     {
         return m_now;
     }
     // -----------------------------------------------------------------------------
-    [[nodiscard]] robotik::Seconds getTimeOfDay() const override
+    [[nodiscard]] robotik::Seconds getTimeOfDay() const noexcept override
     {
         return robotik::Seconds(36000.0) + m_now;
     }

@@ -23,6 +23,8 @@
 
 #pragma once
 
+#include "RobotIK/Common/Raise.hpp"
+#include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 
 #include <concepts>
@@ -228,7 +230,7 @@ public:
                 return m_ids[i];
             }
         }
-        throw std::logic_error("Device '" + p_device.getName() +
+        raise<std::logic_error>("Device '" + p_device.getName() +
                                "' is not a device of this robot");
     }
 
@@ -249,7 +251,8 @@ private:
     //! @tparam T Concrete device type.
     //! @param p_args Arguments of the constructor of @p T (name first).
     //! @return The new device, owned by the set.
-    //! @throws std::invalid_argument on a duplicated name.
+    //! @throws std::invalid_argument on a duplicated name, or when its
+    //!   @c bind fails (an unknown joint or link); the set is unchanged.
     // -------------------------------------------------------------------------
     template <std::derived_from<Base> T, typename... Args>
     T& add(Args&&... p_args)
@@ -257,7 +260,7 @@ private:
         auto device = std::make_unique<T>(std::forward<Args>(p_args)...);
         if (find(device->getName()) != nullptr)
         {
-            throw std::invalid_argument("Duplicated device '" +
+            raise<std::invalid_argument>("Duplicated device '" +
                                         device->getName() + "'");
         }
         // The device is in the set before bind: an actuator guards its
@@ -268,15 +271,11 @@ private:
         m_devices.push_back(std::move(device));
         if constexpr (requires { added.bind(m_robot); })
         {
-            try
-            {
-                added.bind(m_robot);
-            }
-            catch (...)
+            if (Result<void> const bound = added.bind(m_robot); !bound)
             {
                 m_devices.pop_back();
                 m_ids.pop_back();
-                throw;
+                raise<std::invalid_argument>(bound.error());
             }
         }
         return added;

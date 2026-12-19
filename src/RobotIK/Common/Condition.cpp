@@ -19,6 +19,23 @@
 namespace robotik
 {
 
+// -----------------------------------------------------------------------------
+//! Asks the query of @p_node and writes its value into @p_result, or why it
+//! has none now.
+template <class Node, class Value>
+static void askQuery(Node const& p_node, Value& p_result)
+{
+    if (std::optional<double> const v = p_node.query())
+    {
+        p_result.known = true;
+        p_result.value = *v;
+    }
+    else
+    {
+        p_result.why = p_node.text + " has no answer now";
+    }
+}
+
 using Op = ConditionNode::Op;
 
 //! Words of the notation, with what they compute.
@@ -297,16 +314,29 @@ private:
                              " argument(s), not " +
                              std::to_string(arguments.size()));
         }
-        // Once, to refuse an unknown entity at load time. A query answer
-        // throws for an unknown name (it is also RoboticCell::requireQuery).
-        try
+        // Once, to refuse an unknown entity at load time.
+        if (p_query.check)
         {
-            (void)p_query.answer(arguments);
+            if (Result<void> const checked = p_query.check(arguments); !checked)
+            {
+                return fail(p_node, checked.error());
+            }
         }
-        catch (std::invalid_argument const& error)
+#if defined(__cpp_exceptions)
+        else
         {
-            return fail(p_node, error.what());
+            // A query without check throws for an unknown name (it is also
+            // RoboticCell::requireQuery).
+            try
+            {
+                (void)p_query.answer(arguments);
+            }
+            catch (std::invalid_argument const& error)
+            {
+                return fail(p_node, error.what());
+            }
         }
+#endif
         ConditionNode& node = m_out.nodes[p_index];
         node.op = Op::Query;
         node.query = [answer = p_query.answer, arguments = std::move(arguments)]()
@@ -509,22 +539,20 @@ private:
                 }
                 return result;
             case Op::Query:
+#if defined(__cpp_exceptions)
+                // A query of the simulation may still throw (an entity
+                // removed during the run): the value is then unknown.
                 try
                 {
-                    if (std::optional<double> const v = node.query())
-                    {
-                        result.known = true;
-                        result.value = *v;
-                    }
-                    else
-                    {
-                        result.why = node.text + " has no answer now";
-                    }
+                    askQuery(node, result);
                 }
                 catch (std::exception const& error)
                 {
                     result.why = node.text + ": " + error.what();
                 }
+#else
+                askQuery(node, result);
+#endif
                 return result;
             default:
             {

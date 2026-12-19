@@ -176,15 +176,28 @@ public:
     //! @ref addSensor, @ref addActuator and @ref connect throw. Allocation
     //! is allowed here, not in @ref step. Does nothing when already
     //! prepared or active.
+    //! @throws std::invalid_argument when a sensor does not fit the robot
+    //!   (a link it names is not there); the runtime stays configured.
     // -------------------------------------------------------------------------
-    void prepare();
+    void prepare()
+    {
+        if (Result<void> const reserved = reserve(); !reserved)
+        {
+            raise<std::invalid_argument>(reserved.error());
+        }
+    }
 
     // -------------------------------------------------------------------------
     //! Starts the robot: prepares it if needed, then allows @ref step. On
     //! hardware, call it when the drivers are ready. A @ref step of a
     //! runtime that is not active activates it first.
+    //! @throws std::invalid_argument as @ref prepare.
     // -------------------------------------------------------------------------
-    void activate();
+    void activate()
+    {
+        prepare();
+        m_stage = Stage::ACTIVE;
+    }
 
     // -------------------------------------------------------------------------
     //! Stops the robot: every actuator goes to its safe state, and
@@ -197,7 +210,15 @@ public:
     //! robot must be deactivated first.
     //! @throws std::logic_error if the runtime is active.
     // -------------------------------------------------------------------------
-    void cleanup();
+    void cleanup()
+    {
+        if (m_stage == Stage::ACTIVE)
+        {
+            raise<std::logic_error>("RobotRuntime::cleanup: deactivate robot '" +
+                                    m_robot.getId() + "' first");
+        }
+        release();
+    }
 
     // -------------------------------------------------------------------------
     //! Gives the robot its backend: what moves the joints from now on.
@@ -206,7 +227,11 @@ public:
     //! @param p_backend Backend, now owned by the runtime.
     //! @throws std::logic_error once the runtime is prepared.
     // -------------------------------------------------------------------------
-    void connect(std::unique_ptr<RobotBackend> p_backend);
+    void connect(std::unique_ptr<RobotBackend> p_backend)
+    {
+        requireConfigured("connect");
+        plug(std::move(p_backend));
+    }
 
     // -------------------------------------------------------------------------
     //! Makes one control period pass: failed actuators go to their safe
@@ -286,7 +311,27 @@ public:
     //! @throws std::invalid_argument for an unknown joint name, or a joint
     //!   in the wrong table (an angle for a joint that slides).
     // -------------------------------------------------------------------------
-    void hold(JointPosture const& p_posture = {});
+    void hold(JointPosture const& p_posture = {})
+    {
+        JointSet const& joints = m_robot.getJoints();
+        for (auto const& [name, angle] : p_posture.angles)
+        {
+            if (joints.isPrismatic(joints.require(name)))
+            {
+                raise<std::invalid_argument>("Joint '" + name +
+                                             "' slides: give it a Length");
+            }
+        }
+        for (auto const& [name, length] : p_posture.lengths)
+        {
+            if (!joints.isPrismatic(joints.require(name)))
+            {
+                raise<std::invalid_argument>("Joint '" + name +
+                                             "' turns: give it Radians");
+            }
+        }
+        holdPosture(p_posture);
+    }
 
     // -------------------------------------------------------------------------
     //! Builds a sensor on the robot and declares its resource.
@@ -400,7 +445,11 @@ public:
     //! @param p_link Link found by @ref Robot::requireLink on this robot.
     //! @throws std::logic_error if @p_link comes from another robot.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose getTrueWorldPose(LinkRef const& p_link) const;
+    [[nodiscard]] Pose getTrueWorldPose(LinkRef const& p_link) const
+    {
+        m_robot.checkLink(p_link);
+        return m_robot.poseFrom(m_true_base, p_link);
+    }
 
     // -------------------------------------------------------------------------
     //! Same as @ref getTrueWorldPose, found by name each time: slower, for
@@ -408,7 +457,12 @@ public:
     //! @param p_frame Link name; empty for the base.
     //! @throws std::invalid_argument if the frame is unknown.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose requireTrueWorldPose(std::string const& p_frame) const;
+    [[nodiscard]] Pose requireTrueWorldPose(std::string const& p_frame) const
+    {
+        return p_frame.empty()
+                   ? m_true_base.pose
+                   : m_true_base.pose * m_robot.requireFramePose(p_frame);
+    }
 
     // -------------------------------------------------------------------------
     //! Chooses where @ref reset puts the base of the robot in the world: a
@@ -576,10 +630,41 @@ public:
 private:
 
     // -------------------------------------------------------------------------
-    //! Throws when the devices are fixed (the runtime is prepared).
+    //! Raises when the devices are fixed (the runtime is prepared).
     //! @param p_what The method called, for the message.
     // -------------------------------------------------------------------------
-    void requireConfigured(char const* p_what) const;
+    void requireConfigured(char const* p_what) const
+    {
+        if (m_stage != Stage::CONFIGURED)
+        {
+            raise<std::logic_error>(std::string("RobotRuntime::") + p_what +
+                                    ": the devices of robot '" +
+                                    m_robot.getId() +
+                                    "' are fixed once it is prepared");
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    //! @ref hold once its names are checked: every name is a joint of the
+    //! right kind.
+    // -------------------------------------------------------------------------
+    void holdPosture(JointPosture const& p_posture);
+
+    // -------------------------------------------------------------------------
+    //! @ref cleanup of a runtime that is not active.
+    // -------------------------------------------------------------------------
+    void release();
+
+    // -------------------------------------------------------------------------
+    //! @ref prepare without exceptions: nothing, or why a sensor does not
+    //! fit the robot. Does nothing when already prepared or active.
+    // -------------------------------------------------------------------------
+    Result<void> reserve();
+
+    // -------------------------------------------------------------------------
+    //! @ref connect of a runtime still configured.
+    // -------------------------------------------------------------------------
+    void plug(std::unique_ptr<RobotBackend> p_backend);
 
     // -------------------------------------------------------------------------
     //! Reads the health of the backend: fails the actuator resources when

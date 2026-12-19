@@ -26,12 +26,12 @@ public:
     // -----------------------------------------------------------------------------
     void reset(robotik::RobotIo&) override {}
     // -----------------------------------------------------------------------------
-    void write(robotik::RobotIo&, robotik::Seconds) override {}
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
     // -----------------------------------------------------------------------------
-    void read(robotik::RobotIo&) override {}
+    void read(robotik::RobotIo&) noexcept override {}
 
     // -----------------------------------------------------------------------------
-    [[nodiscard]] Health getHealth() const override
+    [[nodiscard]] Health getHealth() const noexcept override
     {
         return link ? Health{} : Health{ false, "link lost" };
     }
@@ -60,7 +60,7 @@ TEST(BackendHealth, ALostLinkFailsTheActuatorsUntilItIsBack)
     driver.link = false;
     runtime.step(0.01_s);
     EXPECT_FALSE(runtime.getHealth().ok);
-    EXPECT_EQ(runtime.getHealth().why, "link lost");
+    EXPECT_STREQ(runtime.getHealth().why, "link lost");
     EXPECT_FALSE(resources.isAvailable("arm"));
 
     driver.link = true;

@@ -147,6 +147,7 @@ make                         # core, hosts, the plugins of PLUGINS
 make <target>                # one plugin; stages build/linux-gcc-debug/lib/robotik/plugins/<Name>/
 make check                   # builds and runs build/linux-gcc-debug/bin/RobotIK-tests
 make check-layers            # compiler: no include upwards; Autonomy sees neither Cell, Backends, Sim nor RobotRuntime.hpp
+make check-no-exceptions     # every rt source and public header compiles with -fno-exceptions; no rt source calls raise
 make rt-witness              # a motor program linked with librobotik-rt alone (0 allocation per step, sensors too); a mission with core + rt; a learning environment + Agent (0 allocation per step)
 make check-links             # every relative link of the Markdown files resolves
 make check-asan              # tests with ASan (+UBSan if it links: SANITIZER=auto), then in a random order
@@ -330,6 +331,19 @@ sources. At run time the hosts find the built packages with
   `std::logic_error` (a mistake in the code, one integer compare). `add` refuses a
   duplicate name (`@throws`). `robotik::require(result)` takes a value
   where throwing is the way (a plugin method, a test).
+- librobotik-rt (Common, Hal, Robot) must compile with `-fno-exceptions`
+  (`make check-no-exceptions`): its `.cpp` never `throw`, `try` nor call
+  `raise`. A check for a mistake in the code is an `inline` header function
+  calling `robotik::raise<E>(msg)` (Common/Raise.hpp: throws if the caller
+  has exceptions, else prints and aborts); the `.cpp` uses `find*` and
+  returns a status. A device that does not fit (unknown link): `Result<void>`
+  from `Actuator::bind` / `Sensor::prepare`. Cycle virtuals are `noexcept`
+  (backend `write`/`read`/`time`/`getHealth`, `PhysicsWorld::advance` and its
+  queries, `Sensor::sample`/`deliver`/`invalidate`, `simulate`, `capture`,
+  `Actuator::disable`, `Clock::now`): overrides write `noexcept`.
+  `Health::why` is a `char const*` owned by the backend (a literal). Still
+  throwing, listed in ROADMAP-TEMPS-REEL.md P9: URDF loading
+  (`RobotModelFile.cpp`), Pinocchio (`Kinematics.cpp`), Ruckig.
 - Plain structs are data: what acts on them is a free function
   (`satisfies(version, need)`, not `version.satisfies(need)`). Classes keep
   their methods. Events are `Signal`s (`SkillScheduler::changed`,

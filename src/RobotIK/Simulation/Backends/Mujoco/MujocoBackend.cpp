@@ -653,7 +653,7 @@ bool MujocoBackend::placeBody(std::string const& p_body, Pose const& p_pose)
 }
 
 // -----------------------------------------------------------------------------
-std::optional<Pose> MujocoBackend::bodyPose(std::string const& p_body) const
+std::optional<Pose> MujocoBackend::bodyPose(std::string const& p_body) const noexcept
 {
     mjModel const* const model = m_impl->model;
     mjData const* const data = m_impl->data;
@@ -1119,7 +1119,7 @@ void MujocoBackend::reset(RobotIo& /*p_robot*/)
 }
 
 // -----------------------------------------------------------------------------
-std::optional<Seconds> MujocoBackend::time() const
+std::optional<Seconds> MujocoBackend::time() const noexcept
 {
     if (m_impl->data == nullptr)
     {
@@ -1129,10 +1129,10 @@ std::optional<Seconds> MujocoBackend::time() const
 }
 
 // -----------------------------------------------------------------------------
-void MujocoBackend::write(RobotIo& /*p_robot*/, Seconds /*p_dt*/) {}
+void MujocoBackend::write(RobotIo& /*p_robot*/, Seconds /*p_dt*/) noexcept {}
 
 // -----------------------------------------------------------------------------
-void MujocoBackend::read(RobotIo& p_robot)
+void MujocoBackend::read(RobotIo& p_robot) noexcept
 {
     mjData const* data = m_impl->data;
     for (Member const& member : m_impl->members)
@@ -1154,7 +1154,7 @@ void MujocoBackend::read(RobotIo& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-void MujocoBackend::advance(Seconds p_dt)
+void MujocoBackend::advance(Seconds p_dt) noexcept
 {
     std::vector<Member>& members = m_impl->members;
     if (members.empty())
@@ -1164,10 +1164,11 @@ void MujocoBackend::advance(Seconds p_dt)
     mjModel* model = m_impl->model;
     mjData* data = m_impl->data;
 
+    // The team refuses such a period before (RobotTeam::step answers
+    // INVALID_PERIOD): here, in the cycle, the physics only stays still.
     if (!(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
     {
-        throw std::invalid_argument(
-            "MuJoCo step: dt must be positive and finite");
+        return;
     }
     // Update the motor calculations at the physics rate. Cover the requested
     // p_dt exactly. Use whole physics steps when it is an exact multiple of the
@@ -1322,7 +1323,7 @@ std::vector<Contact> MujocoBackend::contactList() const
 }
 
 // -----------------------------------------------------------------------------
-int MujocoBackend::contacts() const
+int MujocoBackend::contacts() const noexcept
 {
     mjData const* data = m_impl->data;
     int count = 0;
@@ -1341,7 +1342,7 @@ int MujocoBackend::contacts() const
 // -----------------------------------------------------------------------------
 std::optional<Length> MujocoBackend::raycast(Vector3 const& p_origin,
                                              Vector3 const& p_direction,
-                                             Length p_max) const
+                                             Length p_max) const noexcept
 {
     return raycast(p_origin, p_direction, p_max, "");
 }
@@ -1392,7 +1393,7 @@ std::optional<Length> MujocoBackend::raycast(Vector3 const& p_origin,
 }
 
 // -----------------------------------------------------------------------------
-std::optional<Wrench> MujocoBackend::wrench(std::string const& p_link) const
+std::optional<Wrench> MujocoBackend::wrench(std::string const& p_link) const noexcept
 {
     mjModel const* model = m_impl->model;
     mjData* data = m_impl->data;
@@ -1448,31 +1449,31 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    void write(RobotIo& p_robot, Seconds p_dt) override
+    void write(RobotIo& p_robot, Seconds p_dt) noexcept override
     {
         m_physics->write(p_robot, p_dt);
     }
 
     // -----------------------------------------------------------------------------
-    void read(RobotIo& p_robot) override
+    void read(RobotIo& p_robot) noexcept override
     {
         m_physics->read(p_robot);
     }
 
     // -----------------------------------------------------------------------------
-    void advance(Seconds p_dt) override
+    void advance(Seconds p_dt) noexcept override
     {
         m_physics->advance(p_dt);
     }
 
     // -----------------------------------------------------------------------------
-    [[nodiscard]] std::optional<Seconds> time() const override
+    [[nodiscard]] std::optional<Seconds> time() const noexcept override
     {
         return m_physics->time();
     }
 
     // -----------------------------------------------------------------------------
-    [[nodiscard]] int contacts() const override
+    [[nodiscard]] int contacts() const noexcept override
     {
         return m_physics->contacts();
     }
@@ -1485,7 +1486,7 @@ public:
 
     // -----------------------------------------------------------------------------
     [[nodiscard]] std::optional<Pose>
-    bodyPose(std::string const& p_body) const override
+    bodyPose(std::string const& p_body) const noexcept override
     {
         return m_physics->bodyPose(p_body);
     }
@@ -1505,14 +1506,14 @@ public:
     // -----------------------------------------------------------------------------
     [[nodiscard]] std::optional<Length> raycast(Vector3 const& p_origin,
                                                 Vector3 const& p_direction,
-                                                Length p_max) const override
+                                                Length p_max) const noexcept override
     {
         return m_physics->raycast(p_origin, p_direction, p_max, m_prefix);
     }
 
     // -----------------------------------------------------------------------------
     [[nodiscard]] std::optional<Wrench>
-    wrench(std::string const& p_link) const override
+    wrench(std::string const& p_link) const noexcept override
     {
         return m_physics->wrench(m_prefix + p_link);
     }

@@ -131,14 +131,14 @@ public:
     }
     // -----------------------------------------------------------------------------
     void write(robotik::RobotIo& /*p_robot*/,
-               robotik::Seconds p_dt) override
+               robotik::Seconds p_dt) noexcept override
     {
         m_time += m_rate * p_dt.value();
     }
     // -----------------------------------------------------------------------------
-    void read(robotik::RobotIo& /*p_robot*/) override {}
+    void read(robotik::RobotIo& /*p_robot*/) noexcept override {}
     // -----------------------------------------------------------------------------
-    [[nodiscard]] std::optional<robotik::Seconds> time() const override
+    [[nodiscard]] std::optional<robotik::Seconds> time() const noexcept override
     {
         return robotik::Seconds(m_time);
     }

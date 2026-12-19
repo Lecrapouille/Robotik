@@ -94,7 +94,7 @@ void FlyBackend::reset(robotik::RobotIo& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-void FlyBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
+void FlyBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) noexcept
 {
     double const dt = m_environment.dt();
     m_lag += p_dt.value();

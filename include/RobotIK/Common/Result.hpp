@@ -44,6 +44,7 @@
 
 #pragma once
 
+#include "RobotIK/Common/Raise.hpp"
 #include "Compages/Core/Result.hpp"
 
 #include <stdexcept>
@@ -78,7 +79,7 @@ template <typename T>
 {
     if (!p_result)
     {
-        throw std::runtime_error(p_result.error());
+        raise<std::runtime_error>(p_result.error());
     }
     return p_result.take();
 }
@@ -88,7 +89,7 @@ inline void require(Result<void> const& p_result)
 {
     if (!p_result)
     {
-        throw std::runtime_error(p_result.error());
+        raise<std::runtime_error>(p_result.error());
     }
 }
 

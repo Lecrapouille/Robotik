@@ -45,7 +45,7 @@ public:
     explicit PollenDrive(std::string p_name) : Actuator(std::move(p_name)) {}
 
     // -----------------------------------------------------------------------------
-    void disable(robotik::Robot&) override
+    void disable(robotik::Robot&) noexcept override
     {
         m_command = {};
         m_head = {};
@@ -218,7 +218,7 @@ void PollenLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed)
     {
         m_error = sample.error();
         m_link.close();
-        world.setHealth(m_robot, { false, m_error });
+        world.setHealth(m_robot, false, m_error);
         m_height = robotik::Length{};
         m_min_height = m_height;
         restartSpeeds(robotik::Seconds{}, robotik::Pose{});
@@ -330,7 +330,7 @@ void PollenLogic::loseLink(robotik::Simulation& p_simulation,
     m_error = std::move(p_error);
     m_link.close();
     m_published = true;
-    p_simulation.cell().external()->setHealth(m_robot, { false, m_error });
+    p_simulation.cell().external()->setHealth(m_robot, false, m_error);
     // Read the failed health and publish the disconnected metric. The external
     // timestamp stays at its last sample; no simulation time is invented.
     p_simulation.step(robotik::Seconds(0.02));

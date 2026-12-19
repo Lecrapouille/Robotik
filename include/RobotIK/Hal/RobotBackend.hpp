@@ -26,7 +26,8 @@
 //! still performs one update; it does not repeat updates to catch up. The
 //! robot clock follows that time.
 //! - Errors: report a connection failure, motor fault or emergency stop through
-//! @c getHealth(). Do not throw from @c write nor @c read. The runtime makes devices safe
+//! @c getHealth(). @c write, @c read, @c time and @c getHealth are @c noexcept:
+//! an exception there would stop the program (@c std::terminate). The runtime makes devices safe
 //! and marks their resources unavailable. Skills and trees then receive the
 //! fault; see @ref robotik::Faults.
 //! - Real time: @c write, @c read, @c time and @c getHealth run at every
@@ -83,8 +84,8 @@ namespace robotik
 //! public:
 //!     void attach(robotik::RobotIo&) override {}
 //!     void reset(robotik::RobotIo&) override {}
-//!     void write(robotik::RobotIo&, robotik::Seconds) override {}
-//!     void read(robotik::RobotIo& p_robot) override
+//!     void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
+//!     void read(robotik::RobotIo& p_robot) noexcept override
 //!     {
 //!         // the revolute joints reach their position targets at once
 //!         for (robotik::JointId id = 0; id < p_robot.countJoints(); ++id)
@@ -107,8 +108,14 @@ public:
     //! A simulator is always healthy. A driver says when the link to the
     //! robot is lost, a drive is in fault, or the emergency stop is pressed.
     //!
+    //! Why @ref why is a pointer, not a string: the runtime copies the
+    //! health at every period, also while the link is lost. A copy of a
+    //! pointer never allocates; a copy of a long @c std::string would, at
+    //! each period of a failure. The backend owns the text: a string
+    //! literal, or text it keeps as long as it lives.
+    //!
     //! @code
-    //! Health getHealth() const override
+    //! Health getHealth() const noexcept override
     //! {
     //!     return m_bus.alive() ? Health{} : Health{ false, "EtherCAT link lost" };
     //! }
@@ -119,8 +126,10 @@ public:
         //! True when the commands reach the motors and the readings are
         //! fresh.
         bool ok = true;
-        //! Why not, in words for the operator ("EtherCAT link lost").
-        std::string why;
+        //! Why not, in words for the operator ("EtherCAT link lost"): never
+        //! null, empty when @ref ok. The text belongs to the backend and
+        //! lives as long as it (a string literal is best).
+        char const* why = "";
     };
 
     virtual ~RobotBackend() = default;
@@ -147,7 +156,7 @@ public:
     //! @param p_dt Duration of the period (simulation), or the control
     //!   period asked (hardware).
     // -------------------------------------------------------------------------
-    virtual void write(RobotIo& p_robot, Seconds p_dt) = 0;
+    virtual void write(RobotIo& p_robot, Seconds p_dt) noexcept = 0;
 
     // -------------------------------------------------------------------------
     //! Writes what the robot measures after the period: the joints
@@ -156,7 +165,7 @@ public:
     //! Never throws for a problem of the robot: say it with @ref getHealth.
     //! @param p_robot Robot to drive.
     // -------------------------------------------------------------------------
-    virtual void read(RobotIo& p_robot) = 0;
+    virtual void read(RobotIo& p_robot) noexcept = 0;
 
     // -------------------------------------------------------------------------
     //! Return the clock time after the last @ref read. A simulator reports the time
@@ -167,7 +176,7 @@ public:
     //! @return The time, or nothing: the robot then adds the @c dt of each
     //!   step to its clock.
     // -------------------------------------------------------------------------
-    [[nodiscard]] virtual std::optional<Seconds> time() const
+    [[nodiscard]] virtual std::optional<Seconds> time() const noexcept
     {
         return std::nullopt;
     }
@@ -176,7 +185,7 @@ public:
     //! @return Whether the backend drives the robot now (see @ref Health).
     //!   Read by the runtime after each @ref read.
     // -------------------------------------------------------------------------
-    [[nodiscard]] virtual Health getHealth() const
+    [[nodiscard]] virtual Health getHealth() const noexcept
     {
         return {};
     }

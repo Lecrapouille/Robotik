@@ -33,6 +33,7 @@
 
 #pragma once
 
+#include "RobotIK/Common/Raise.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Devices.hpp"
@@ -156,7 +157,11 @@ public:
     //! @throws std::logic_error if @p_link comes from another robot or was
     //!   never found (a mistake in the code, see @ref LinkRef).
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose getWorldPose(LinkRef const& p_link) const;
+    [[nodiscard]] Pose getWorldPose(LinkRef const& p_link) const
+    {
+        checkLink(p_link);
+        return poseFrom(m_base, p_link);
+    }
 
     // -------------------------------------------------------------------------
     //! Pose of a link in the robot base frame (measured joints), with no
@@ -167,7 +172,11 @@ public:
     //! @throws std::logic_error if @p_link comes from another robot or was
     //!   never found (a mistake in the code, see @ref LinkRef).
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose getFramePose(LinkRef const& p_link) const;
+    [[nodiscard]] Pose getFramePose(LinkRef const& p_link) const
+    {
+        checkLink(p_link);
+        return poseFrom(BaseState{}, p_link);
+    }
 
     // -------------------------------------------------------------------------
     //! Pose of a link in the robot base frame (measured joints).
@@ -175,7 +184,10 @@ public:
     //! @return The pose.
     //! @throws std::invalid_argument if the frame is unknown.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose requireFramePose(std::string const& p_frame) const;
+    [[nodiscard]] Pose requireFramePose(std::string const& p_frame) const
+    {
+        return m_kinematics.requireFramePose(p_frame);
+    }
 
     // -------------------------------------------------------------------------
     //! Pose of a link in the world frame (estimated @ref getBase times
@@ -184,7 +196,11 @@ public:
     //! @return The pose.
     //! @throws std::invalid_argument if the frame is unknown.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose requireWorldPose(std::string const& p_frame) const;
+    [[nodiscard]] Pose requireWorldPose(std::string const& p_frame) const
+    {
+        return p_frame.empty() ? m_base.pose
+                               : m_base.pose * requireFramePose(p_frame);
+    }
 
     // -------------------------------------------------------------------------
     //! Finds a link once, for code that reads its pose at every step (see
@@ -193,7 +209,34 @@ public:
     //! @return The handles of the link.
     //! @throws std::invalid_argument if the frame is unknown.
     // -------------------------------------------------------------------------
-    [[nodiscard]] LinkRef requireLink(std::string const& p_name) const;
+    [[nodiscard]] LinkRef requireLink(std::string const& p_name) const
+    {
+        std::optional<LinkRef> const link = findLink(p_name);
+        if (!link)
+        {
+            raise<std::invalid_argument>("Unknown Pinocchio frame: " + p_name);
+        }
+        return *link;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Finds a link whose name may be missing (a name read in a file).
+    //! @param p_name Link name; empty for the robot base.
+    //! @return The handles of the link, or nothing.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<LinkRef> findLink(std::string const& p_name) const
+    {
+        if (p_name.empty())
+        {
+            return LinkRef{ m_serial, LinkRef::BASE };
+        }
+        if (!m_kinematics.hasFrame(p_name))
+        {
+            return std::nullopt;
+        }
+        return LinkRef{ m_serial, m_kinematics.getFrameId(p_name) };
+    }
+
 
     // -------------------------------------------------------------------------
     //! Lists the joints between the base and a link: those that move it.
@@ -204,7 +247,14 @@ public:
     //! @throws std::invalid_argument for an unknown frame.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<JointId>
-    requireChainJoints(std::string const& p_frame) const;
+    requireChainJoints(std::string const& p_frame) const
+    {
+        return getChainJoints(m_kinematics.requireFrame(p_frame));
+    }
+
+    //! @ref requireChainJoints with a frame index from
+    //! @c Kinematics::getFrameId.
+    [[nodiscard]] std::vector<JointId> getChainJoints(std::size_t p_frame) const;
 
     // -------------------------------------------------------------------------
     //! Finds the joint values that put a link at a pose (inverse
@@ -252,7 +302,19 @@ public:
     //!   is unknown.
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose requireFramePose(std::string const& p_frame,
-                                        JointPosture const& p_posture) const;
+                                        JointPosture const& p_posture) const
+    {
+        std::size_t const frame = m_kinematics.requireFrame(p_frame);
+        for (auto const& [name, angle] : p_posture.angles)
+        {
+            requireJointOf(name);
+        }
+        for (auto const& [name, length] : p_posture.lengths)
+        {
+            requireJointOf(name);
+        }
+        return m_kinematics.getFramePose(frame, configurationAt(p_posture));
+    }
 
     // -------------------------------------------------------------------------
     //! @return The joints: state, commands and limits.
@@ -289,7 +351,7 @@ public:
         T const* const found = findSensor<T>(p_name);
         if (found == nullptr)
         {
-            throw std::invalid_argument("Robot '" + m_id +
+            raise<std::invalid_argument>("Robot '" + m_id +
                                         "' has no sensor '" +
                                         std::string(p_name) + "' of this type");
         }
@@ -332,7 +394,7 @@ public:
         T const* const found = findActuator<T>(p_name);
         if (found == nullptr)
         {
-            throw std::invalid_argument("Robot '" + m_id +
+            raise<std::invalid_argument>("Robot '" + m_id +
                                         "' has no actuator '" +
                                         std::string(p_name) + "' of this type");
         }
@@ -473,11 +535,37 @@ private:
 
     // -------------------------------------------------------------------------
     //! Kinematic configuration of the measured joints, with the joints of
-    //! @p_posture set to their value.
-    //! @param p_strict Throw for a name of @p_posture that is not a joint.
+    //! @p_posture set to their value; a name that is not a joint is ignored.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<double>
-    configurationAt(JointPosture const& p_posture, bool p_strict) const;
+    configurationAt(JointPosture const& p_posture) const;
+
+    // -------------------------------------------------------------------------
+    //! Raises when @p_name is not a joint of this robot.
+    // -------------------------------------------------------------------------
+    void requireJointOf(std::string const& p_name) const
+    {
+        if (m_joints.find(p_name) == NO_JOINT)
+        {
+            raise<std::invalid_argument>("Robot '" + m_id +
+                                         "': unknown joint " + p_name);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    //! Raises when @p_link was not found on this robot: a mistake in the
+    //! code, one integer compare.
+    // -------------------------------------------------------------------------
+    void checkLink(LinkRef const& p_link) const
+    {
+        if (p_link.m_robot != m_serial)
+        {
+            raise<std::logic_error>(
+                "Robot '" + m_id +
+                "': this LinkRef was not found on this robot (another robot, "
+                "or never found): call requireLink on this robot");
+        }
+    }
 
     // -------------------------------------------------------------------------
     //! Joint targets indexed by @ref JointId from a configuration.
@@ -487,7 +575,7 @@ private:
 
     // -------------------------------------------------------------------------
     //! Pose of @p_link in the world from @p_base (estimated or true).
-    //! @throws std::logic_error if @p_link comes from another robot.
+    //! @p_link is a link of this robot (see @ref checkLink).
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose poseFrom(BaseState const& p_base,
                                 LinkRef const& p_link) const;

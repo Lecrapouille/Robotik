@@ -106,7 +106,7 @@ protected:
 
     //! Reads the wrench from the physics and adds the noise.
     bool simulate(RobotRuntime const& p_robot,
-                  ForceTorqueReading& p_reading) override;
+                  ForceTorqueReading& p_reading) noexcept override;
     //! The reading is in the frame of the measured link.
     void shape(ForceTorqueReading& p_reading) const override;
 

@@ -29,6 +29,7 @@
 #include "RobotIK/Hal/RobotBackend.hpp"
 
 #include <map>
+#include <set>
 #include <memory>
 #include <optional>
 #include <string>
@@ -40,7 +41,7 @@ namespace robotik
 // ****************************************************************************
 //! What another simulator sends, read by the robots and the cell.
 //! @code
-//! world.setHealth("arm", { false, "test transport disconnected" });
+//! world.setHealth("arm", false, "test transport disconnected");
 //! // The next backend step fails the actuator resources of arm.
 //! world.clear(); // A new connection starts healthy.
 //! @endcode
@@ -68,12 +69,17 @@ public:
     // -------------------------------------------------------------------------
     //! Reports whether a robot's transport still delivers commands and fresh
     //! measurements. The runtime fails its actuator resources on a lost link.
+    //! Not in the control cycle: a transport event.
     //! @param p_robot Id of the robot.
-    //! @param p_health Connection state and the reason for a failure.
+    //! @param p_ok True when the link works.
+    //! @param p_why The reason for a failure; the world keeps a copy of
+    //!   each reason it receives, so that the pointer of
+    //!   @c RobotBackend::Health::why stays valid.
     // -------------------------------------------------------------------------
-    void setHealth(std::string const& p_robot, RobotBackend::Health p_health)
+    void setHealth(std::string const& p_robot, bool p_ok, std::string_view p_why = {})
     {
-        m_health[p_robot] = std::move(p_health);
+        char const* const why = m_reasons.emplace(p_why).first->c_str();
+        m_health[p_robot] = RobotBackend::Health{ p_ok, why };
     }
 
     // -------------------------------------------------------------------------
@@ -173,24 +179,24 @@ public:
     // --- PhysicsWorld: what the other simulator does not send ----------------
 
     //! Does nothing: the other simulator moves its world itself.
-    void advance(Seconds p_dt) override;
+    void advance(Seconds p_dt) noexcept override;
 
     //! @return Nothing: the other simulator casts the rays.
     [[nodiscard]] std::optional<Length> raycast(Vector3 const& p_origin,
                                                 Vector3 const& p_direction,
-                                                Length p_max) const override;
+                                                Length p_max) const noexcept override;
 
     // -------------------------------------------------------------------------
     //! @return Nothing: the other simulator measures the wrenches.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Wrench>
-    wrench(std::string const& p_link) const override;
+    wrench(std::string const& p_link) const noexcept override;
 
     // -------------------------------------------------------------------------
     //! @return The last pose received for @p p_body.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Pose>
-    bodyPose(std::string const& p_body) const override;
+    bodyPose(std::string const& p_body) const noexcept override;
 
     // -------------------------------------------------------------------------
     //! @return None: the other simulator has the contacts.
@@ -200,7 +206,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return Zero.
     // -------------------------------------------------------------------------
-    [[nodiscard]] int contacts() const override;
+    [[nodiscard]] int contacts() const noexcept override;
 
     // -------------------------------------------------------------------------
     //! @return False: the other simulator holds the objects.
@@ -229,6 +235,9 @@ private:
     std::map<std::string, double, std::less<>> m_values;
     //! Connection state of each robot, reported by its transport.
     std::map<std::string, RobotBackend::Health, std::less<>> m_health;
+    //! Every reason of a failure received, kept for the world's life: the
+    //! runtimes hold pointers to them. Few distinct texts.
+    std::set<std::string, std::less<>> m_reasons;
 };
 
 } // namespace robotik

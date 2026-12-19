@@ -39,6 +39,7 @@
 
 #pragma once
 
+#include "RobotIK/Common/Raise.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Hal/JointTypes.hpp"
@@ -442,7 +443,20 @@ public:
     //! @throws std::logic_error when another skill holds the actuator of a
     //!   joint (see @ref ResourceManager::checkWrite).
     // -------------------------------------------------------------------------
-    void moveTo(std::span<double const> p_positions);
+    void moveTo(std::span<double const> p_positions)
+    {
+        if (p_positions.size() != countJoints())
+        {
+            raise<std::invalid_argument>(
+                "moveTo: " + std::to_string(p_positions.size()) +
+                " positions given for " + std::to_string(countJoints()) +
+                " joints");
+        }
+        for (JointId id = 0; id < p_positions.size(); ++id)
+        {
+            moveTo(id, p_positions[id]);
+        }
+    }
 
     // -------------------------------------------------------------------------
     //! @ref hasReached for code that walks joints of both kinds.
@@ -508,7 +522,10 @@ public:
     //! @throws std::invalid_argument if the name is unknown or the joint
     //!   slides.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Revolute requireRevolute(std::string_view p_name) const;
+    [[nodiscard]] Revolute requireRevolute(std::string_view p_name) const
+    {
+        return requireRevolute(require(p_name));
+    }
 
     // -------------------------------------------------------------------------
     //! Finds a joint that slides, once, for code that commands it at every
@@ -518,7 +535,10 @@ public:
     //! @throws std::invalid_argument if the name is unknown or the joint
     //!   turns.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Prismatic requirePrismatic(std::string_view p_name) const;
+    [[nodiscard]] Prismatic requirePrismatic(std::string_view p_name) const
+    {
+        return requirePrismatic(require(p_name));
+    }
 
     // -------------------------------------------------------------------------
     //! Gives the typed handle of a joint met in a loop over the ids.
@@ -526,7 +546,15 @@ public:
     //! @return The handle.
     //! @throws std::invalid_argument if the joint slides.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Revolute requireRevolute(JointId p_id) const;
+    [[nodiscard]] Revolute requireRevolute(JointId p_id) const
+    {
+        if (p_id >= countJoints() || isPrismatic(p_id))
+        {
+            raise<std::invalid_argument>("Joint " + std::to_string(p_id) +
+                                         " is not revolute");
+        }
+        return { p_id };
+    }
 
     // -------------------------------------------------------------------------
     //! Gives the typed handle of a joint met in a loop over the ids.
@@ -534,7 +562,15 @@ public:
     //! @return The handle.
     //! @throws std::invalid_argument if the joint turns.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Prismatic requirePrismatic(JointId p_id) const;
+    [[nodiscard]] Prismatic requirePrismatic(JointId p_id) const
+    {
+        if (p_id >= countJoints() || !isPrismatic(p_id))
+        {
+            raise<std::invalid_argument>("Joint " + std::to_string(p_id) +
+                                         " is not prismatic");
+        }
+        return { p_id };
+    }
 
     // -------------------------------------------------------------------------
     //! Finds a joint whose name may be missing (a joint named in a file).
@@ -549,7 +585,16 @@ public:
     //! @return The joint.
     //! @throws std::invalid_argument if the name is unknown.
     // -------------------------------------------------------------------------
-    [[nodiscard]] JointId require(std::string_view p_name) const;
+    [[nodiscard]] JointId require(std::string_view p_name) const
+    {
+        JointId const id = find(p_name);
+        if (id == NO_JOINT)
+        {
+            raise<std::invalid_argument>("Unknown joint '" +
+                                         std::string(p_name) + "'");
+        }
+        return id;
+    }
 
     // -------------------------------------------------------------------------
     //! Appends a joint that turns. The runtime calls it when it loads the
@@ -563,7 +608,19 @@ public:
     // -------------------------------------------------------------------------
     Revolute add(std::string p_name,
                  RevoluteLimits const& p_limits,
-                 bool p_continuous = false);
+                 bool p_continuous = false)
+    {
+        refuseDuplicate(p_name);
+        return { append(std::move(p_name),
+                        p_continuous ? JointType::Continuous
+                                     : JointType::Revolute,
+                        { p_limits.lower.value(),
+                          p_limits.upper.value(),
+                          p_limits.velocity.value(),
+                          p_limits.acceleration.value(),
+                          p_limits.jerk.value(),
+                          p_limits.effort.value() }) };
+    }
 
     // -------------------------------------------------------------------------
     //! Appends a joint that slides (see the other @ref add).
@@ -572,7 +629,18 @@ public:
     //! @return The handle of the new joint.
     //! @throws std::invalid_argument if the name is taken.
     // -------------------------------------------------------------------------
-    Prismatic add(std::string p_name, PrismaticLimits const& p_limits);
+    Prismatic add(std::string p_name, PrismaticLimits const& p_limits)
+    {
+        refuseDuplicate(p_name);
+        return { append(std::move(p_name),
+                        JointType::Prismatic,
+                        { p_limits.lower.value(),
+                          p_limits.upper.value(),
+                          p_limits.velocity.value(),
+                          p_limits.acceleration.value(),
+                          p_limits.jerk.value(),
+                          p_limits.effort.value() }) };
+    }
 
     // -------------------------------------------------------------------------
     //! Runs the loop of every joint once: turns each command into an effort,
@@ -653,7 +721,7 @@ public:
         double const jerk = p_jerk.value();
         if (!(acceleration > 0.0) || !(jerk > 0.0))
         {
-            throw std::invalid_argument("setRateLimits: the acceleration and "
+            raise<std::invalid_argument>("setRateLimits: the acceleration and "
                                         "the jerk of '" +
                                         m_names[p_joint.id] +
                                         "' must be positive");
@@ -904,10 +972,21 @@ private:
     }
 
     // -------------------------------------------------------------------------
-    //! Appends a joint to every array; throws if the name is taken.
+    //! Appends a joint to every array. The name is new (see @ref add).
     // -------------------------------------------------------------------------
     JointId
     append(std::string p_name, JointType p_type, Bounds const& p_bounds);
+
+    // -------------------------------------------------------------------------
+    //! Raises when a joint is already named @p_name.
+    // -------------------------------------------------------------------------
+    void refuseDuplicate(std::string const& p_name) const
+    {
+        if (find(p_name) != NO_JOINT)
+        {
+            raise<std::invalid_argument>("Duplicated joint '" + p_name + "'");
+        }
+    }
 
 private:
 

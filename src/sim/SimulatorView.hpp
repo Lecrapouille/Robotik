@@ -67,7 +67,7 @@ public:
                    compages::world::Entity p_link);
 
     bool capture(robotik::Camera const& p_camera,
-                 robotik::CameraFrame& p_frame) override;
+                 robotik::CameraFrame& p_frame) noexcept override;
     void sync(robotik::Camera const& p_camera);
 
     [[nodiscard]] RenderTarget const& target() const

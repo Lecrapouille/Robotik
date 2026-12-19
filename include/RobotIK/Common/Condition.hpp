@@ -104,14 +104,22 @@ struct ConditionQuery
     std::size_t min_args = 0U;
     //! Most arguments.
     std::size_t max_args = 0U;
-    //! Answers for these arguments. Throws @c std::invalid_argument for an
-    //! argument it refuses (unknown entity): the compiler calls it once to
-    //! check the arguments, so it must not change the world.
+    //! Answers for these arguments. Without @ref check, it throws
+    //! @c std::invalid_argument for an argument it refuses (unknown entity):
+    //! the compiler calls it once to check the arguments, so it must not
+    //! change the world.
     std::function<std::optional<double>(std::vector<std::string> const&)> answer;
     //! The query takes one PDDL literal, e.g. @c (believed (in cube box)):
     //! its words are the arguments (@c in, @c cube, @c box), and the counts
     //! above apply to them.
     bool literal = false;
+    //! Last, so that the cards built in order keep their meaning.
+    //! Checks the arguments at load, without exceptions: nothing, or why
+    //! they are refused ("no entity 'cube'"). When set, the compiler calls
+    //! it instead of @ref answer. A program built without exceptions needs
+    //! it to refuse an unknown entity at load; without it, the error comes
+    //! at the first answer.
+    std::function<Result<void>(std::vector<std::string> const&)> check;
 };
 
 // ****************************************************************************

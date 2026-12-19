@@ -62,7 +62,7 @@ namespace robotik
 //! class BusImu final : public robotik::SensorSource<robotik::ImuReading>
 //! {
 //! public:
-//!     bool capture(robotik::ImuReading& p_reading) override
+//!     bool capture(robotik::ImuReading& p_reading) noexcept override
 //!     {
 //!         if (!m_fresh) // nothing new on the bus since the last sample
 //!             return false;
@@ -93,7 +93,7 @@ public:
     //!   their size (the shape of the sensor).
     //! @return False when there is no new value: the sensor takes no sample.
     // -------------------------------------------------------------------------
-    virtual bool capture(Reading& p_reading) = 0;
+    virtual bool capture(Reading& p_reading) noexcept = 0;
 };
 
 // ****************************************************************************
@@ -140,7 +140,7 @@ public:
     // -------------------------------------------------------------------------
     //! Marks the current reading invalid: the resource of the sensor failed.
     // -------------------------------------------------------------------------
-    void invalidate() override
+    void invalidate() noexcept override
     {
         m_readings.getCurrent().valid = false;
     }
@@ -153,7 +153,7 @@ public:
     //! every step counts on a step of 1 ms or more.
     //! @param p_robot Robot carrying the sensor.
     // -------------------------------------------------------------------------
-    void prepare(RobotRuntime const& p_robot) override
+    [[nodiscard]] Result<void> prepare(RobotRuntime const& p_robot) override
     {
         (void)p_robot;
         Reading reading{};
@@ -165,6 +165,7 @@ public:
             std::ceil(m_readings.getLatency().value() * rate);
         m_readings.reserve(static_cast<std::size_t>(waiting) + 2U, reading);
         m_prepared = true;
+        return {};
     }
 
     // -------------------------------------------------------------------------
@@ -215,7 +216,7 @@ protected:
     //! @param p_reading Reading to fill; its header is set.
     //! @return False when the simulator cannot give the values.
     // -------------------------------------------------------------------------
-    virtual bool simulate(RobotRuntime const& p_robot, Reading& p_reading) = 0;
+    virtual bool simulate(RobotRuntime const& p_robot, Reading& p_reading) noexcept = 0;
 
     // -------------------------------------------------------------------------
     //! Gives a reading its shape before the cycle: the size of its arrays,
@@ -231,11 +232,14 @@ protected:
     // -------------------------------------------------------------------------
     //! Writes the header, then asks the source or the simulation.
     // -------------------------------------------------------------------------
-    bool sample(RobotRuntime const& p_robot, Seconds p_now) final
+    bool sample(RobotRuntime const& p_robot, Seconds p_now) noexcept final
     {
-        if (!m_prepared)
+        // A sensor sampled without a prepared robot prepares itself (it
+        // allocates: a test, not the cycle); one that does not fit takes
+        // no sample.
+        if (!m_prepared && !prepare(p_robot))
         {
-            prepare(p_robot); // a sensor sampled without a prepared robot
+            return false;
         }
         Reading& reading = m_readings.acquire(p_now);
         reading.stamp = p_now;
@@ -261,7 +265,7 @@ protected:
     // -------------------------------------------------------------------------
     //! Publishes the readings whose latency has elapsed.
     // -------------------------------------------------------------------------
-    void deliver(Seconds p_now) final
+    void deliver(Seconds p_now) noexcept final
     {
         (void)m_readings.advance(p_now);
     }

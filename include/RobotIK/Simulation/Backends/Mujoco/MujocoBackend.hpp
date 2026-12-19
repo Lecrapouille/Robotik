@@ -277,14 +277,14 @@ public:
     //! Does nothing: the joint loops read the commands of the robots in each
     //! substep of @ref advance.
     // -------------------------------------------------------------------------
-    void write(RobotIo& p_robot, Seconds p_dt) override;
+    void write(RobotIo& p_robot, Seconds p_dt) noexcept override;
 
     // -------------------------------------------------------------------------
     //! Measures the free base of @p p_robot, if it has one. Its joints were
     //! measured in each substep of @ref advance.
     //! @param p_robot A robot bound to this world.
     // -------------------------------------------------------------------------
-    void read(RobotIo& p_robot) override;
+    void read(RobotIo& p_robot) noexcept override;
 
     // -------------------------------------------------------------------------
     //! Integrates @p_dt in steps of @ref MujocoOptions::timestep, once for
@@ -294,12 +294,12 @@ public:
     //! @param p_dt Duration to integrate.
     //! @throws std::invalid_argument for a @p p_dt not positive and finite.
     // -------------------------------------------------------------------------
-    void advance(Seconds p_dt) override;
+    void advance(Seconds p_dt) noexcept override;
 
     // -------------------------------------------------------------------------
     //! @return The time of the MuJoCo data (sum of the physics timesteps).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::optional<Seconds> time() const override;
+    [[nodiscard]] std::optional<Seconds> time() const noexcept override;
 
     // -------------------------------------------------------------------------
     //! Binds one more robot of the world. Its joint @c j is the MuJoCo
@@ -385,7 +385,7 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Length> raycast(Vector3 const& p_origin,
                                                 Vector3 const& p_direction,
-                                                Length p_max) const override;
+                                                Length p_max) const noexcept override;
 
     // -------------------------------------------------------------------------
     //! Same as @ref raycast, ignoring the robot of chain prefix @p_prefix
@@ -404,7 +404,7 @@ public:
     //! @return The wrench, or nothing for an unknown link.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Wrench>
-    wrench(std::string const& p_link) const override;
+    wrench(std::string const& p_link) const noexcept override;
 
     // -------------------------------------------------------------------------
     //! @param p_body Body name.
@@ -412,7 +412,7 @@ public:
     //!   nothing when unknown.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Pose>
-    bodyPose(std::string const& p_body) const override;
+    bodyPose(std::string const& p_body) const noexcept override;
 
     // -------------------------------------------------------------------------
     //! @return @c mjData.contact with the names of the bodies of both geoms.
@@ -423,7 +423,7 @@ public:
     //! @return Active contacts after the last step (@c mjData.ncon), robot
     //!   against the floor excluded.
     // -------------------------------------------------------------------------
-    [[nodiscard]] int contacts() const override;
+    [[nodiscard]] int contacts() const noexcept override;
 
 private:
 

@@ -26,10 +26,6 @@ namespace robotik
 JointId
 JointSet::append(std::string p_name, JointType p_type, Bounds const& p_bounds)
 {
-    if (find(p_name) != NO_JOINT)
-    {
-        throw std::invalid_argument("Duplicated joint '" + p_name + "'");
-    }
     m_names.push_back(std::move(p_name));
     m_gains.emplace_back();
     m_homes.push_back(0.0);
@@ -53,86 +49,12 @@ JointSet::append(std::string p_name, JointType p_type, Bounds const& p_bounds)
 }
 
 // -----------------------------------------------------------------------------
-Revolute JointSet::add(std::string p_name,
-                       RevoluteLimits const& p_limits,
-                       bool p_continuous)
-{
-    return { append(std::move(p_name),
-                    p_continuous ? JointType::Continuous : JointType::Revolute,
-                    { p_limits.lower.value(),
-                      p_limits.upper.value(),
-                      p_limits.velocity.value(),
-                      p_limits.acceleration.value(),
-                      p_limits.jerk.value(),
-                      p_limits.effort.value() }) };
-}
-
-// -----------------------------------------------------------------------------
-Prismatic JointSet::add(std::string p_name, PrismaticLimits const& p_limits)
-{
-    return { append(std::move(p_name),
-                    JointType::Prismatic,
-                    { p_limits.lower.value(),
-                      p_limits.upper.value(),
-                      p_limits.velocity.value(),
-                      p_limits.acceleration.value(),
-                      p_limits.jerk.value(),
-                      p_limits.effort.value() }) };
-}
-
-// -----------------------------------------------------------------------------
 JointId JointSet::find(std::string_view p_name) const
 {
     auto const found = std::ranges::find(m_names, p_name);
     return found == m_names.end()
                ? NO_JOINT
                : static_cast<JointId>(found - m_names.begin());
-}
-
-// -----------------------------------------------------------------------------
-JointId JointSet::require(std::string_view p_name) const
-{
-    JointId const id = find(p_name);
-    if (id == NO_JOINT)
-    {
-        throw std::invalid_argument("Unknown joint '" + std::string(p_name) +
-                                    "'");
-    }
-    return id;
-}
-
-// -----------------------------------------------------------------------------
-Revolute JointSet::requireRevolute(JointId p_id) const
-{
-    if (p_id >= countJoints() || m_types[p_id] == JointType::Prismatic)
-    {
-        throw std::invalid_argument("Joint " + std::to_string(p_id) +
-                                    " is not revolute");
-    }
-    return { p_id };
-}
-
-// -----------------------------------------------------------------------------
-Prismatic JointSet::requirePrismatic(JointId p_id) const
-{
-    if (p_id >= countJoints() || m_types[p_id] != JointType::Prismatic)
-    {
-        throw std::invalid_argument("Joint " + std::to_string(p_id) +
-                                    " is not prismatic");
-    }
-    return { p_id };
-}
-
-// -----------------------------------------------------------------------------
-Revolute JointSet::requireRevolute(std::string_view p_name) const
-{
-    return requireRevolute(require(p_name));
-}
-
-// -----------------------------------------------------------------------------
-Prismatic JointSet::requirePrismatic(std::string_view p_name) const
-{
-    return requirePrismatic(require(p_name));
 }
 
 // -----------------------------------------------------------------------------
@@ -188,22 +110,6 @@ void JointSet::follow(JointId p_id,
     m_references[p_id] = p_position;
     m_reference_velocities[p_id] = p_velocity;
     m_reference_accelerations[p_id] = p_acceleration;
-}
-
-// -----------------------------------------------------------------------------
-void JointSet::moveTo(std::span<double const> p_positions)
-{
-    if (p_positions.size() != countJoints())
-    {
-        throw std::invalid_argument(
-            "moveTo: " + std::to_string(p_positions.size()) +
-            " positions given for " + std::to_string(countJoints()) +
-            " joints");
-    }
-    for (JointId id = 0; id < p_positions.size(); ++id)
-    {
-        moveTo(id, p_positions[id]);
-    }
 }
 
 // -----------------------------------------------------------------------------

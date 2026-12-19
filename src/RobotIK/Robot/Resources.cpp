@@ -86,7 +86,7 @@ normalize(std::span<ResourceRequirement const> p_requirements)
 }
 
 // -----------------------------------------------------------------------------
-ResourceId ResourceManager::add(std::string p_name)
+ResourceId ResourceManager::insert(std::string p_name)
 {
     // The full name only: a short name would find the device of another
     // robot.
@@ -97,7 +97,7 @@ ResourceId ResourceManager::add(std::string p_name)
     }
     if (m_names.size() >= NO_RESOURCE)
     {
-        throw std::length_error("Too many resources");
+        return NO_RESOURCE;
     }
     m_names.push_back(std::move(p_name));
     m_failed.push_back(0U);
@@ -139,24 +139,18 @@ ResourceId ResourceManager::find(std::string_view p_name) const
 }
 
 // -----------------------------------------------------------------------------
-ResourceRequirement ResourceManager::require(std::string_view p_name,
-                                             Access p_access) const
+std::string ResourceManager::describeUnknown(std::string_view p_name) const
 {
-    ResourceId const id = find(p_name);
-    if (id == NO_RESOURCE)
+    std::string message = "Unknown resource '" + std::string(p_name) + "'";
+    std::string const suffix = "." + std::string(p_name);
+    for (std::string const& name : m_names)
     {
-        std::string message = "Unknown resource '" + std::string(p_name) + "'";
-        std::string const suffix = "." + std::string(p_name);
-        for (std::string const& name : m_names)
+        if (name.ends_with(suffix))
         {
-            if (name.ends_with(suffix))
-            {
-                message += "; give the robot: " + name;
-            }
+            message += "; give the robot: " + name;
         }
-        throw std::invalid_argument(message);
     }
-    return { id, p_access };
+    return message;
 }
 
 // -----------------------------------------------------------------------------
@@ -253,8 +247,8 @@ ResourceManager::acquire(std::span<ResourceRequirement const> p_requirements,
 }
 
 // -----------------------------------------------------------------------------
-void ResourceManager::refuseWrite(ResourceId p_id,
-                                  std::string_view p_what) const
+std::string ResourceManager::describeRefusal(ResourceId p_id,
+                                             std::string_view p_what) const
 {
     OwnerId const owner = m_owners[p_id];
     std::string const holder =
@@ -263,9 +257,8 @@ void ResourceManager::refuseWrite(ResourceId p_id,
     std::string const writer = m_writer == ANONYMOUS
                                    ? std::string("a command outside the skills")
                                    : "skill #" + std::to_string(m_writer);
-    throw std::logic_error(std::string(p_what) + ": resource '" +
-                           m_names[p_id] + "' is held by " + holder + ", so " +
-                           writer + " may not command it");
+    return std::string(p_what) + ": resource '" + m_names[p_id] +
+           "' is held by " + holder + ", so " + writer + " may not command it";
 }
 
 // -----------------------------------------------------------------------------

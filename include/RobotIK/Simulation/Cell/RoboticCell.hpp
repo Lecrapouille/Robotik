@@ -136,7 +136,7 @@ public:
     //! @param p_dt Duration of the step.
     //! @throws std::invalid_argument when @p p_dt is not positive.
     // -------------------------------------------------------------------------
-    void step(Seconds p_dt) override;
+    RobotRuntime::StepStatus step(Seconds p_dt) override;
 
     // -------------------------------------------------------------------------
     //! Starts a new episode: robots at home, sensors seeded, props and

@@ -157,7 +157,7 @@ void FloorMap::sample(robotik::Length p_x,
 
 // -----------------------------------------------------------------------------
 bool FloorCamera::capture(robotik::Camera const& p_camera,
-                          robotik::CameraFrame& p_frame)
+                          robotik::CameraFrame& p_frame) noexcept
 {
     robotik::CameraIntrinsics const& intrinsics = p_camera.getIntrinsics();
     if (m_width != intrinsics.width || m_height != intrinsics.height)

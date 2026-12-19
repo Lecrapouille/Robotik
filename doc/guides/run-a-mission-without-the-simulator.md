@@ -18,10 +18,10 @@ class ServoDriver final: public robotik::RobotBackend
 public:
     void attach(robotik::RobotIo&) override {}                  // open the bus here
     void reset(robotik::RobotIo&) override {}                   // a new run starts
-    void write(robotik::RobotIo&, robotik::Seconds) override {} // send the targets here
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override {} // send the targets here
 
     // Write what the motors measured. Here: each joint is at its target.
-    void read(robotik::RobotIo& p_io) override
+    void read(robotik::RobotIo& p_io) noexcept override
     {
         for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
         {
@@ -35,7 +35,7 @@ public:
     }
 
     // A lost link is reported here, never thrown from write or read.
-    [[nodiscard]] Health getHealth() const override { return Health{}; }
+    [[nodiscard]] Health getHealth() const noexcept override { return Health{}; }
 };
 ```
 

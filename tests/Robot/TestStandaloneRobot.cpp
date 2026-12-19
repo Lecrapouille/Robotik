@@ -48,11 +48,16 @@ class LostLinkDriver final: public robotik::RobotBackend
 {
 public:
 
+    // -----------------------------------------------------------------------------
     void attach(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
     void reset(robotik::RobotIo&) override {}
-    void write(robotik::RobotIo&, robotik::Seconds) override {}
-    void read(robotik::RobotIo&) override {}
-    [[nodiscard]] Health getHealth() const override
+    // -----------------------------------------------------------------------------
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
+    // -----------------------------------------------------------------------------
+    void read(robotik::RobotIo&) noexcept override {}
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] Health getHealth() const noexcept override
     {
         return link ? Health{} : Health{ false, "link lost" };
     }
@@ -78,7 +83,7 @@ TEST(StandaloneRobot, StepSaysALostLinkAndABadPeriod)
     EXPECT_EQ(arm.step(robotik::Seconds(0.01)), Status::OK);
     driver->link = false;
     EXPECT_EQ(arm.step(robotik::Seconds(0.01)), Status::UNHEALTHY);
-    EXPECT_EQ(arm.runtime().getHealth().why, "link lost");
+    EXPECT_STREQ(arm.runtime().getHealth().why, "link lost");
     EXPECT_EQ(arm.step(robotik::Seconds(-1.0)), Status::INVALID_PERIOD);
 }
 

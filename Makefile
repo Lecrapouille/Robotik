@@ -140,6 +140,11 @@ forge:
 check-layers:
 	@python3 tests/scripts/check_layers.py .
 
+#? Check that librobotik-rt compiles without exceptions (-fno-exceptions).
+.PHONY: check-no-exceptions
+check-no-exceptions: compile-commands
+	@python3 tests/scripts/check_no_exceptions.py .
+
 #? Build the witness of the real-time core (one robot, a fake driver) with
 #? only Common, Hal, Robot and the libraries allowed there; list what else
 #? it needs, count the allocations of its cycle; then link a mission with

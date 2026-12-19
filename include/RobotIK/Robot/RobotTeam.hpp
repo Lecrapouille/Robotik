@@ -115,13 +115,35 @@ public:
     // -------------------------------------------------------------------------
     RobotRuntime& addRobot(std::string const& p_id,
                            std::filesystem::path const& p_urdf,
-                           ToolMount const& p_tool = {});
+                           ToolMount const& p_tool = {})
+    {
+        if (m_active)
+        {
+            raise<std::logic_error>("RobotTeam::addRobot: robot '" + p_id +
+                                    "' added once the team is active");
+        }
+        if (findRuntime(p_id) != nullptr)
+        {
+            raise<std::invalid_argument>("RobotTeam::addRobot: robot '" +
+                                         p_id + "' is already in the team");
+        }
+        return createRobot(p_id, p_urdf, p_tool);
+    }
 
     // -------------------------------------------------------------------------
     //! Starts every robot and the devices (@c RobotRuntime::activate): no
     //! robot and no device may be added after it.
+    //! @throws std::invalid_argument when a sensor does not fit its robot.
     // -------------------------------------------------------------------------
-    void activate();
+    void activate()
+    {
+        for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+        {
+            robot->activate();
+        }
+        m_devices->activate();
+        m_active = true;
+    }
 
     // -------------------------------------------------------------------------
     //! Makes one control period pass for every robot: failed actuators to
@@ -132,10 +154,12 @@ public:
     //! Virtual so that a @ref RobotTeam reference to a simulated cell still
     //! updates its world.
     //! @param p_dt Duration of the step.
-    //! @throws std::invalid_argument when @p p_dt is not positive and finite
-    //!   (a mistake of the program that runs the loop).
+    //! @return @c OK; @c UNHEALTHY when a backend lost its robot (see
+    //!   @c RobotRuntime::getHealth of each robot); @c INVALID_PERIOD when
+    //!   @p p_dt is not positive and finite, and then nothing moved. It
+    //!   does not throw for a problem of a robot nor for a bad period.
     // -------------------------------------------------------------------------
-    virtual void step(Seconds p_dt);
+    virtual RobotRuntime::StepStatus step(Seconds p_dt);
 
     // -------------------------------------------------------------------------
     //! Starts a new run: every robot and the devices go back to their start
@@ -237,11 +261,23 @@ public:
     //! @return What runs the robot.
     //! @throws std::invalid_argument when the team has no such robot.
     // -------------------------------------------------------------------------
-    [[nodiscard]] RobotRuntime& requireRuntime(std::string_view p_id);
+    [[nodiscard]] RobotRuntime& requireRuntime(std::string_view p_id)
+    {
+        return const_cast<RobotRuntime&>(std::as_const(*this).requireRuntime(p_id));
+    }
 
     //! @copydoc requireRuntime(std::string_view)
     [[nodiscard]] RobotRuntime const&
-    requireRuntime(std::string_view p_id) const;
+    requireRuntime(std::string_view p_id) const
+    {
+        RobotRuntime const* const found = findRuntime(p_id);
+        if (found == nullptr)
+        {
+            raise<std::invalid_argument>("The cell has no robot '" +
+                                         std::string(p_id) + "'");
+        }
+        return *found;
+    }
 
     //! @return What runs robot @p p_id (an id read in a file), or null.
     [[nodiscard]] RobotRuntime* findRuntime(std::string_view p_id);
@@ -348,10 +384,16 @@ protected:
     void sense();
 
     // -------------------------------------------------------------------------
-    //! Throws when @p p_dt is not positive and finite.
-    //! @param p_who The method that checks, for the message.
+    //! @return True when @p p_dt is positive and finite: a step moves the
+    //!   clock forward, zero would loop a run forever.
     // -------------------------------------------------------------------------
-    static void requirePeriod(Seconds p_dt, char const* p_who);
+    [[nodiscard]] static bool isValidPeriod(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! @return @c OK when every backend drives its robot, else
+    //!   @c UNHEALTHY.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] RobotRuntime::StepStatus getHealthStatus() const;
 
     //! @return The robot that hosts the shared physics and the clock: the
     //!   first robot, or the devices of a team without robot.
@@ -368,9 +410,29 @@ protected:
 
 private:
 
-    //! The runtime of the only robot; throws std::logic_error when the team
+    //! The runtime of the only robot; raises std::logic_error when the team
     //! has several robots.
-    [[nodiscard]] RobotRuntime const& onlyRuntime() const;
+    [[nodiscard]] RobotRuntime const& onlyRuntime() const
+    {
+        if (m_robots.size() != 1U)
+        {
+            std::string ids;
+            for (std::unique_ptr<RobotRuntime> const& runtime : m_robots)
+            {
+                ids += (ids.empty() ? "" : ", ") + runtime->robot().getId();
+            }
+            raise<std::logic_error>("The cell has " +
+                                    std::to_string(m_robots.size()) +
+                                    " robots (" + ids +
+                                    "): name one with requireRobot(id)");
+        }
+        return *m_robots.front();
+    }
+
+    //! Loads a robot whose id is new, while the team is not active.
+    RobotRuntime& createRobot(std::string const& p_id,
+                              std::filesystem::path const& p_urdf,
+                              ToolMount const& p_tool);
 
     //! Moves the simulated clock to the time of the host robot; does nothing
     //! with a clock given by @ref useClock.

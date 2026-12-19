@@ -77,7 +77,7 @@ RenderedCamera::RenderedCamera(
 
 // -----------------------------------------------------------------------------
 bool RenderedCamera::capture(robotik::Camera const& p_camera,
-                             robotik::CameraFrame& p_frame)
+                             robotik::CameraFrame& p_frame) noexcept
 {
     robotik::CameraIntrinsics const& intrinsics = p_camera.getIntrinsics();
     if (auto sized = m_target.resize(intrinsics.width, intrinsics.height); !sized)

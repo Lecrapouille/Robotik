@@ -40,10 +40,10 @@ public:
     void reset(robotik::RobotIo&) override {}
 
     // -------------------------------------------------------------------------
-    void write(robotik::RobotIo&, robotik::Seconds) override {}
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
 
     // -------------------------------------------------------------------------
-    void read(robotik::RobotIo& p_io) override
+    void read(robotik::RobotIo& p_io) noexcept override
     {
         for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
         {
@@ -58,7 +58,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    [[nodiscard]] Health getHealth() const override
+    [[nodiscard]] Health getHealth() const noexcept override
     {
         return Health{};
     }

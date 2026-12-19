@@ -109,12 +109,12 @@ public:
     //! Finds the link of the sensor once and reserves its readings (see
     //! @c Sensor::prepare).
     // -------------------------------------------------------------------------
-    void prepare(RobotRuntime const& p_robot) override;
+    [[nodiscard]] Result<void> prepare(RobotRuntime const& p_robot) override;
 
 protected:
 
     //! Measures the motion of the IMU frame and adds the noise.
-    bool simulate(RobotRuntime const& p_robot, ImuReading& p_reading) override;
+    bool simulate(RobotRuntime const& p_robot, ImuReading& p_reading) noexcept override;
     //! Forgets the previous poses (the next sample reads the robot at rest).
     void restart() override;
 
