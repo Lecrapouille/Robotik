@@ -95,9 +95,9 @@ The robot cameras are the exception. The robot needs its picture during the step
 
 ## 🐍 From C and from Python
 
-`librobotik-c` does not link OpenGL, so its open functions take the view as a pair of a C function and a pointer: `rk_view_maker`, the last argument of `rk_robot_open`, `rk_simulation_open` and `rk_pool_open`. NULL opens without a view. A pool gives the view to its environment 0 only. A second library, `librobotik-viewer-c` ([robotik_viewer_c.h](../../src/capi/robotik_viewer_c.h)), makes the pair: `rkv_window_open` or `rkv_offscreen_open`, then `rkv_maker`, then `rkv_draw` or `rkv_picture`. It keeps its own error message (`rkv_last_error`). The test `ViewerCApi.PicturesOfARobotWithoutAScreen` shows the calls in order.
+`librobotik-c` does not link OpenGL, so its open functions take the view as a pair of a C function and a pointer: `rk_view_maker`, an argument of `rk_robot_open`, `rk_simulation_open`, `rk_pool_open` and `rk_run`. NULL opens without a view. `rk_run` plays the whole run in C++: it calls its `rk_stepped` function after each step, so that the caller draws the window. A pool gives the view to its environment 0 only. A second library, `librobotik-viewer-c` ([robotik_viewer_c.h](../../src/capi/robotik_viewer_c.h)), makes the pair: `rkv_window_open` or `rkv_offscreen_open`, then `rkv_maker`, then `rkv_draw` or `rkv_picture`. It keeps its own error message (`rkv_last_error`). The test `ViewerCApi.PicturesOfARobotWithoutAScreen` shows the calls in order.
 
-PyRobotIK wraps them: `rk.Viewer` and `rk.Offscreen`, given as `view=` to `Robot`, `Mission.load` and `rl.VectorEnv`, and the `render_mode` of Gymnasium on `rl.Environment`. Its guide "Watch a robot in 3D" (`doc/guides/watch-in-3d.md` of PyRobotIK) gives the steps.
+PyRobotIK wraps them: `rk.Viewer` and `rk.Offscreen`, given as `view=` to `Robot`, `Mission.load`, `rl.VectorEnv` and `rk.run`, and the `render_mode` of Gymnasium on `rl.Environment`. Its guide "Watch a robot in 3D" (`doc/guides/watch-in-3d.md` of PyRobotIK) gives the steps.
 
 ## 🚧 Limits
 

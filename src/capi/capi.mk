@@ -17,7 +17,7 @@ ifneq ($(TARGET_OS),Emscripten)
     robotik-c.DEFINES := ROBOTIK_C_BUILD
     robotik-c.CXXFLAGS := $(ROBOTIK_CXXFLAGS) -fvisibility=hidden -fvisibility-inlines-hidden
     robotik-c.LDFLAGS := $(ROBOTIK_LDFLAGS) -Wl,--exclude-libs,ALL
-    robotik-c.DEPENDS := robotik-simulation json
+    robotik-c.DEPENDS := robotik-simulation robotik-llm-http json
 
     # The 3D view, apart: only this library links OpenGL (robotik_viewer_c.h).
     TARGETS += robotik-viewer-c

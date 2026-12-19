@@ -308,6 +308,40 @@ RK_API char const* rk_simulation_evaluate(rk_simulation* p_sim,
 //!   a literal does not parse.
 RK_API int rk_simulation_achieve(rk_simulation* p_sim, char const* p_goals);
 
+//! Called by @ref rk_run after each step of the run.
+//! @param p_time The clock of the scenario (s since the start).
+//! @param p_user The pointer given to @ref rk_run.
+typedef void (*rk_stepped)(double p_time, void* p_user);
+
+//! Plays a scenario in this process from its start to its end, as
+//! robotik-run does (the same step, timeout and safety net), then evaluates
+//! its final assertions. The run is closed before the function returns.
+//! @param p_seed The seed; negative keeps the seed of the scenario file.
+//! @param p_inputs Values of inputs of the scenario, one @c name=value per
+//!   line, or NULL / empty for their defaults.
+//! @param p_llm Name of the language model of every dialog, or NULL /
+//!   empty for the one of the scenario.
+//! @param p_plugins As for @ref rk_simulation_open.
+//! @param p_trace Not 0: print what the run did on the standard output
+//!   (the story, each skill run, each plan), as robotik-run does.
+//! @param p_view As for @ref rk_simulation_open.
+//! @param p_stepped Called after each step (to draw a view), or NULL.
+//! @param p_user Given to @p p_stepped.
+//! @return The report of the run as JSON, the same as
+//!   @c robotik-run @c --report, valid until the next call of rk_run in
+//!   this thread; or NULL when the scenario does not load
+//!   (@ref rk_last_error). A failed assertion is not an error: the report
+//!   says it.
+RK_API char const* rk_run(char const* p_file,
+                          long long p_seed,
+                          char const* p_inputs,
+                          char const* p_llm,
+                          char const* p_plugins,
+                          int p_trace,
+                          rk_view_maker const* p_view,
+                          rk_stepped p_stepped,
+                          void* p_user);
+
 // ============================================================================
 // Reinforcement learning: copies of a scenario stepped together
 // ============================================================================

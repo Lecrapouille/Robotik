@@ -9,7 +9,7 @@ include/RobotIK/          public headers (one umbrella: RobotIK.hpp)
 src/RobotIK/              implementation and private headers, same folders (three libraries: robotik-rt, robotik-core, robotik-simulation; see The layers)
 src/sim/                  robotik-sim (ImGui window, panels; --headless runs as robotik-run)
 src/run/                  robotik-run (a main of one line: the headless run of src/host/)
-src/host/                 robotik-host, shared by the hosts: the headless run (CLI, reports) and the TCP socket of another simulator (--external)
+src/host/                 robotik-host, shared by the hosts: the command line of the headless run and what it prints, and the TCP socket of another simulator (--external)
 src/llm/                  robotik-llm-http, linked by the hosts: the language models over HTTP (OpenAI chat format, Anthropic Messages)
 demos/<Name>/             one plugin each; demos/plugin.mk is the shared build recipe
 data/packs/<id>/          shared asset packs (robots, tools)
@@ -42,7 +42,7 @@ external/                 third-party sources (downloaded)
 | `Simulation/Faults/` | `FaultInjector` changes the availability of resources during a scenario |
 | `Simulation/Learning/` | RL: `Environment`, `Space`, `SimulationEnvironment`, `EnvironmentPool`, `EpisodeLog` |
 | `Autonomy/Agents/` | `Agent`, `AgentObservation`, `AgentAction`: a brain that maps observations to actions |
-| `Simulation/Package/` | `SimulatedMission` (a `Mission` with its `RoboticCell`, story, faults and perception fidelity), `SimulatedMissionSpec`, `StandaloneMission`, `ScenarioLogic`, `Simulation` (scenario = simulated mission + verdict), `StandaloneSimulation` (a simulation and its world, headless), `RunReport` |
+| `Simulation/Package/` | `SimulatedMission` (a `Mission` with its `RoboticCell`, story, faults and perception fidelity), `SimulatedMissionSpec`, `StandaloneMission`, `ScenarioLogic`, `Simulation` (scenario = simulated mission + verdict), `StandaloneSimulation` (a simulation and its world, headless), `RunReport`, `Play` (`playRun`, `playExperiment`, `playFactory`: the loops of robotik-run) |
 | `Simulation/Scenario/` | `World`, `Scenario`, `Experiment`, `Assertions`, `Trajectory`, `PackagePath`, `FileRole` |
 | `Simulation/Package/Plugin/` | `PluginABI.h` (C border), `PluginAPI.hpp` (C++ helper), `PluginCatalog`, `PluginSession`, `PluginManager`, `PluginHost` |
 

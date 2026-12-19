@@ -39,5 +39,6 @@ The code uses these conventions:
 | Create an RL environment | `Environment`, `SimulationEnvironment` | [Learning](learning.md) |
 | Report or propagate an error, or throw an exception | `Result`, `ROBOTIK_TRY`, `ROBOTIK_TRY_ASSIGN`, `ROBOTIK_TRY_LET`, `require` | [Errors](result.md) |
 | Load a scenario, experiment, or trajectory in C++ | `loadScenario`, `Experiment` | [Scenario objects](scenario-objects.md) |
+| Play a scenario or an experiment to its end, as robotik-run does | `openScenario`, `playRun`, `playExperiment` | [Scenario objects](scenario-objects.md#-play-a-run-to-its-end) |
 
 To include the full public API, use `#include "RobotIK/RobotIK.hpp"`.

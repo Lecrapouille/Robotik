@@ -9,6 +9,8 @@
 
 #include "robotik_c.h"
 
+#include <nlohmann/json.hpp>
+
 #include <cmath>
 #include <string>
 #include <vector>
@@ -114,6 +116,52 @@ TEST(CApi, AFileThatDoesNotOpenIsAMessage)
     EXPECT_STRNE(rk_last_error(), "");
     EXPECT_EQ(rk_pool_open("no/such.scenario.yaml", nullptr, nullptr, 0, 0, 1,
                            nullptr, nullptr, nullptr, 0, 0, 0.05, 0.01, 0, nullptr),
+              nullptr);
+    EXPECT_STRNE(rk_last_error(), "");
+}
+
+// -----------------------------------------------------------------------------
+//! Counts the steps of rk_run and keeps the last time.
+static void countStep(double p_time, void* p_user)
+{
+    auto* const seen = static_cast<std::vector<double>*>(p_user);
+    seen->push_back(p_time);
+}
+
+// -----------------------------------------------------------------------------
+TEST(CApi, RunsAScenarioToItsEndAndGivesTheReport)
+{
+    std::string const file = repoFile(
+        "tests/Plugin/fixtures/scenarios_only/scenarios/desk_walk.scenario.yaml").string();
+    std::vector<double> seen;
+    char const* const text = rk_run(file.c_str(), 5, nullptr, nullptr, nullptr, 0,
+                                    nullptr, countStep, &seen);
+    ASSERT_NE(text, nullptr) << rk_last_error();
+    nlohmann::json const report = nlohmann::json::parse(text);
+    ASSERT_EQ(report["runs"].size(), 1U);
+    nlohmann::json const& run = report["runs"][0];
+    EXPECT_EQ(run["seed"], 5);
+    EXPECT_EQ(run["passed"], true);
+    EXPECT_EQ(run["scenario"], "desk_walk");
+    ASSERT_FALSE(seen.empty());
+    EXPECT_GT(seen.back(), seen.front());
+}
+
+// -----------------------------------------------------------------------------
+TEST(CApi, ARunThatCannotStartIsAMessage)
+{
+    std::string const file = repoFile(
+        "tests/Plugin/fixtures/scenarios_only/scenarios/desk_walk.scenario.yaml").string();
+    EXPECT_EQ(rk_run(file.c_str(), -1, "no equal sign", nullptr, nullptr, 0,
+                     nullptr, nullptr, nullptr),
+              nullptr);
+    EXPECT_NE(std::string(rk_last_error()).find("name=value"), std::string::npos);
+    EXPECT_EQ(rk_run(file.c_str(), -1, "nope=1", nullptr, nullptr, 0, nullptr,
+                     nullptr, nullptr),
+              nullptr);
+    EXPECT_NE(std::string(rk_last_error()).find("nope"), std::string::npos);
+    EXPECT_EQ(rk_run(nullptr, -1, nullptr, nullptr, nullptr, 0, nullptr, nullptr,
+                     nullptr),
               nullptr);
     EXPECT_STRNE(rk_last_error(), "");
 }

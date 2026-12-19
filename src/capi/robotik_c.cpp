@@ -28,9 +28,13 @@
 
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
 #include "RobotIK/Simulation/Learning/Environment.hpp"
+#include "RobotIK/Simulation/Package/Play.hpp"
+#include "RobotIK/Simulation/Package/RunReport.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Simulation/Scenario/Assertions.hpp"
 #include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+
+#include "HttpLanguageModels.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -39,9 +43,12 @@
 #include <cstdint>
 #include <cstring>
 #include <exception>
+#include <iostream>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -330,19 +337,47 @@ robotik::ViewMaker viewOf(rk_view_maker const* p_view)
 //! @p p_plugins names their folder.
 // ----------------------------------------------------------------------------
 robotik::Result<robotik::StandaloneSimulation>
-openScenario(char const* p_file, char const* p_plugins, robotik::ViewMaker p_view = {})
+openScenario(char const* p_file,
+             char const* p_plugins,
+             robotik::ViewMaker p_view = {},
+             robotik::ScenarioChoices p_choices = {})
 {
     if (p_file == nullptr)
     {
         return robotik::failure("no scenario file");
     }
-    robotik::StandaloneSimulation::PluginSetup setup;
+    // The language models over HTTP, as robotik-run has them (once).
+    robotik::addHttpLanguageModels();
     if (p_plugins != nullptr && *p_plugins != '\0')
     {
-        setup.plugins = p_plugins;
+        p_choices.plugins = p_plugins;
     }
-    setup.view = std::move(p_view);
-    return robotik::StandaloneSimulation::openPlugin(p_file, std::move(setup));
+    p_choices.view = std::move(p_view);
+    return robotik::openScenario(p_file, p_choices);
+}
+
+// ----------------------------------------------------------------------------
+//! The inputs of rk_run: one name=value per line.
+// ----------------------------------------------------------------------------
+std::map<std::string, std::string, std::less<>> inputsOf(char const* p_text)
+{
+    std::map<std::string, std::string, std::less<>> inputs;
+    std::istringstream lines(p_text == nullptr ? "" : p_text);
+    std::string line;
+    while (std::getline(lines, line))
+    {
+        if (line.empty())
+        {
+            continue;
+        }
+        std::size_t const equal = line.find('=');
+        if (equal == std::string::npos || equal == 0U)
+        {
+            fail("input '" + line + "': write name=value");
+        }
+        inputs[line.substr(0U, equal)] = line.substr(equal + 1U);
+    }
+    return inputs;
 }
 
 // ****************************************************************************
@@ -1106,5 +1141,50 @@ RK_API int rk_pool_joint_limits(rk_pool* p_pool, double* p_lower, double* p_uppe
             p_upper[i] = limits[1];
         }
         return RK_OK;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API char const* rk_run(char const* p_file,
+                          long long p_seed,
+                          char const* p_inputs,
+                          char const* p_llm,
+                          char const* p_plugins,
+                          int p_trace,
+                          rk_view_maker const* p_view,
+                          rk_stepped p_stepped,
+                          void* p_user)
+{
+    // The report of the last run of this thread.
+    thread_local std::string t_report;
+    return guarded<char const*>(nullptr, [&] {
+        robotik::ScenarioChoices choices;
+        choices.inputs = inputsOf(p_inputs);
+        choices.llm = p_llm == nullptr ? "" : p_llm;
+        robotik::StandaloneSimulation opened =
+            take(openScenario(p_file, p_plugins, viewOf(p_view), std::move(choices)));
+        robotik::RunOptions options;
+        if (p_seed >= 0)
+        {
+            options.seed = static_cast<std::uint64_t>(p_seed);
+        }
+        options.log = p_trace != 0 ? &std::cout : nullptr;
+        if (p_stepped != nullptr)
+        {
+            options.stepped = [p_stepped, p_user](robotik::Simulation const& p_simulation)
+            { p_stepped(p_simulation.time().value(), p_user); };
+        }
+        robotik::RunReport report;
+        report.experiment = opened.simulation().scenario().mission.id;
+        report.runs.push_back(robotik::playRun(opened, options));
+        if (p_trace != 0)
+        {
+            robotik::writeTrace(opened.simulation(), std::cout);
+            std::cout << std::flush;
+        }
+        std::ostringstream json;
+        robotik::writeJson(report, json);
+        t_report = json.str();
+        return t_report.c_str();
     });
 }

@@ -21,6 +21,7 @@
 #include "RobotIK/Simulation/Package/ExternalRuns.hpp"
 #include "RobotIK/Simulation/Package/Factory.hpp"
 #include "RobotIK/Simulation/Package/Liveness.hpp"
+#include "RobotIK/Simulation/Package/Play.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Simulation/Package/RunReport.hpp"
 #include "RobotIK/Simulation/Scenario/Experiment.hpp"
@@ -47,10 +48,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-
-#define HEADLESS_DT_S 0.01
-//! Safety net for scenarios without a timeout of their own.
-#define HEADLESS_TIMEOUT_S 600.0
 
 //! Command line of robotik-run.
 struct Options
@@ -203,66 +200,6 @@ static std::optional<Options> parse(int argc, char** argv)
     return options;
 }
 
-// -----------------------------------------------------------------------------
-//! Prints each skill run of the finished simulation.
-static void printTrace(robotik::Simulation const& p_simulation)
-{
-    if (robotik::Story const* story = p_simulation.mission().story())
-    {
-        for (std::string const& line : story->log())
-        {
-            std::cout << "  story  " << line << '\n';
-        }
-    }
-    robotik::SkillScheduler const& skills = p_simulation.mission().skills();
-    robotik::ResourceManager const& resources =
-        p_simulation.cell().getResources();
-    for (robotik::SkillRun const& run : skills.trace())
-    {
-        std::cout << "  " << run.start << "  " << skills.name(run.skill) << "  "
-                  << robotik::toString(run.state);
-        if (run.reason != robotik::SkillReason::None)
-        {
-            std::cout << " (" << robotik::toString(run.reason);
-            if (run.blocker != robotik::NO_RESOURCE)
-            {
-                std::cout << ": " << resources.getName(run.blocker);
-            }
-            else if (!run.failure.code.empty())
-            {
-                std::cout << ": " << run.failure.code;
-            }
-            std::cout << ')';
-            if (!run.failure.why.empty())
-            {
-                std::cout << "  " << run.failure.why;
-            }
-        }
-        std::cout << "  (" << run.end - run.start << ")\n";
-    }
-    // The plans of the PDDL planner: when, why, what.
-    if (robotik::PlanExecutor const* planner = p_simulation.mission().planner())
-    {
-        std::size_t index = 0U;
-        for (robotik::PlanningRecord const& record : planner->history())
-        {
-            std::cout << "  plan " << index++ << " at " << record.time << " ("
-                      << record.cause
-                      << "): " << robotik::toString(record.result.status);
-            for (robotik::GroundAction const& step : record.result.steps)
-            {
-                std::cout << ' ' << robotik::toPddl(step);
-            }
-            std::cout << '\n';
-        }
-        if (planner->state() == robotik::PlanState::Failed)
-        {
-            std::cout << "  planner: " << robotik::toString(planner->state())
-                      << ", " << planner->failure() << '\n';
-        }
-    }
-}
-
 // ----------------------------------------------------------------------------
 //! A duration measured by the chronometer, to the hundredth of a second: the
 //! steps of the simulation leave errors of 1e-12 s.
@@ -370,7 +307,7 @@ playExternal(std::vector<robotik::ExternalRun> p_runs,
         {
             if (p_trace && p_simulation != nullptr)
             {
-                printTrace(*p_simulation);
+                robotik::writeTrace(*p_simulation, std::cout);
             }
             if (!p_flowshop.empty() && p_simulation != nullptr)
             {
@@ -414,119 +351,6 @@ playExternal(std::vector<robotik::ExternalRun> p_runs,
     return runs.records();
 }
 
-// ----------------------------------------------------------------------------
-//! One run of an opened simulation (its plugin, its world, its scenario): it
-//! goes until the scenario says it ends. @p_opened failed: the record says
-//! why.
-// ----------------------------------------------------------------------------
-static robotik::RunRecord
-run(robotik::Result<robotik::StandaloneSimulation> p_opened,
-    std::string const& p_scenario,
-    std::string const& p_case,
-    std::optional<std::uint64_t> p_seed,
-    std::vector<std::string> const& p_metrics,
-    bool p_trace,
-    robotik::Pacer const& p_pace,
-    std::filesystem::path const& p_flowshop = {})
-{
-    if (!p_opened)
-    {
-        robotik::RunRecord failed;
-        failed.case_id = p_case;
-        failed.scenario = p_scenario;
-        failed.seed = p_seed.value_or(0U);
-        failed.error = p_opened.error();
-        return failed;
-    }
-    robotik::StandaloneSimulation& opened = p_opened.value();
-    robotik::Simulation& simulation = opened.simulation();
-    if (p_seed)
-    {
-        simulation.reset(robotik::Seed{ *p_seed });
-    }
-    // Simulated time is summed across resets: a plugin that owns the clock
-    // may restart episodes and rewind it. The scenario timeout bounds the
-    // whole run; the host time bounds a plugin that never advances it.
-    robotik::Seconds const dt(HEADLESS_DT_S);
-    double const timeout = simulation.scenario().timeout.value();
-    double const limit = timeout > 0.0 ? timeout : HEADLESS_TIMEOUT_S;
-    double simulated = 0.0;
-    double host = 0.0;
-    robotik::Seconds last = simulation.time();
-    // The pace: the next step waits until the wall clock allows it.
-    using Clock = std::chrono::steady_clock;
-    auto const wallSince = [](Clock::time_point p_from)
-    { return std::chrono::duration<double>(Clock::now() - p_from).count(); };
-    // While a real language model thinks, its delay is wall time: the run
-    // follows the wall clock at x1 (neither faster nor slower), and that
-    // time is left out of the pace of the rest of the run.
-    robotik::MissionDialog const* const dialog =
-        simulation.mission().findDialog();
-    // A robot loads its language model when it boots, before its job: the
-    // clock starts when the model is ready (LlmSpec::warm_up).
-    if (dialog != nullptr && !dialog->isReady())
-    {
-        std::cout << "Loading the language model "
-                  << dialog->getModel()->getName() << "..." << std::endl;
-        while (!dialog->isReady())
-        {
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-    }
-    auto const start = Clock::now();
-    std::optional<Clock::time_point> thinking;
-    double thinking_host = 0.0;
-    double thought_wall = 0.0;
-    double thought_host = 0.0;
-    while (!simulation.finished() && simulated < limit &&
-           host < HEADLESS_TIMEOUT_S)
-    {
-        if (dialog != nullptr && dialog->isThinkingInWallTime())
-        {
-            if (!thinking)
-            {
-                thinking = Clock::now();
-                thinking_host = host;
-            }
-            while (wallSince(*thinking) < host - thinking_host + HEADLESS_DT_S)
-            {
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            }
-        }
-        else
-        {
-            if (thinking)
-            {
-                thought_wall += wallSince(*thinking);
-                thought_host += host - thinking_host;
-                thinking.reset();
-            }
-            while (robotik::allowedTime(
-                       p_pace,
-                       robotik::Seconds(wallSince(start) - thought_wall))
-                       .value() < host - thought_host + HEADLESS_DT_S)
-            {
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            }
-        }
-        opened.step(dt);
-        robotik::Seconds const now = simulation.time();
-        simulated += now >= last ? (now - last).value() : now.value();
-        last = now;
-        host += HEADLESS_DT_S;
-    }
-    simulation.conclude();
-    if (p_trace)
-    {
-        printTrace(simulation);
-    }
-    if (!p_flowshop.empty())
-    {
-        chronometer(simulation, p_flowshop);
-    }
-    return robotik::captureRun(simulation, p_case, p_metrics);
-}
-
 // -----------------------------------------------------------------------------
 //! Runs a factory until its job is done, its timeout or the safety net.
 //! @return The exit code: 0 passed, 2 failed, 1 a load error.
@@ -546,27 +370,7 @@ static int runFactory(Options const& p_options)
         return 1;
     }
     robotik::Factory& factory = opened.value();
-    robotik::Seconds const dt(HEADLESS_DT_S);
-    double host = 0.0;
-    auto const start = std::chrono::steady_clock::now();
-    while (!factory.isFinished() && host < HEADLESS_TIMEOUT_S)
-    {
-        for (;;)
-        {
-            std::chrono::duration<double> const wall =
-                std::chrono::steady_clock::now() - start;
-            if (robotik::allowedTime(p_options.pace,
-                                     robotik::Seconds(wall.count()))
-                    .value() >= host + HEADLESS_DT_S)
-            {
-                break;
-            }
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        }
-        factory.step(dt);
-        host += HEADLESS_DT_S;
-    }
-    factory.conclude();
+    robotik::playFactory(factory, p_options.pace);
     for (robotik::Check const& check : factory.getChecks())
     {
         std::cout << '[' << robotik::toString(check.verdict) << "] "
@@ -584,6 +388,25 @@ static int runFactory(Options const& p_options)
     std::cout << (factory.isPassed() ? "[PASS] " : "[FAIL] ")
               << factory.getDesc().id << std::endl;
     return factory.isPassed() ? 0 : 2;
+}
+
+// -----------------------------------------------------------------------------
+//! The inputs and the language model of the command line.
+static robotik::ScenarioChoices choicesOf(Options const& p_options)
+{
+    return { .inputs = p_options.inputs, .llm = p_options.llm };
+}
+
+// -----------------------------------------------------------------------------
+//! Prints the result of one run of an experiment as soon as it is recorded.
+static void printRecord(robotik::RunRecord const& p_record)
+{
+    if (!p_record.error.empty())
+    {
+        std::cerr << p_record.case_id << ": " << p_record.error << '\n';
+    }
+    std::cout << (p_record.passed ? "[PASS] " : "[FAIL] ") << p_record.case_id
+              << " seed=" << p_record.seed << std::endl;
 }
 
 // -----------------------------------------------------------------------------
@@ -645,38 +468,12 @@ static int checkScenario(Options const& p_options)
 }
 
 // -----------------------------------------------------------------------------
-//! What reads the scenario: its files with the inputs and the language model
-//! of the command line; the plugin's reading when neither is given.
-static robotik::StandaloneSimulation::PluginSetup
-scenarioSetup(Options const& p_options)
-{
-    robotik::StandaloneSimulation::PluginSetup setup;
-    if (p_options.inputs.empty() && p_options.llm.empty())
-    {
-        return setup;
-    }
-    setup.scenario = [file = p_options.file,
-                      inputs = p_options.inputs,
-                      llm = p_options.llm](robotik::AssetResolver const& p_assets)
-        -> robotik::Result<robotik::Scenario>
-    {
-        robotik::ScenarioSource source;
-        ROBOTIK_TRY_ASSIGN(source, robotik::loadScenarioSource(file));
-        source.inputs = inputs;
-        source.llm = llm;
-        return robotik::readScenario(source, p_assets);
-    };
-    return setup;
-}
-
-// -----------------------------------------------------------------------------
 //! --tools: loads the scenario without running it and prints the tools of
 //! its dialog, as the language model receives them.
 //! @return 0, or 1 when it does not load or has no dialog.
 static int printTools(Options const& p_options)
 {
-    auto opened = robotik::StandaloneSimulation::openPlugin(
-        p_options.file, scenarioSetup(p_options));
+    auto opened = robotik::openScenario(p_options.file, choicesOf(p_options));
     if (!opened)
     {
         std::cerr << opened.error() << '\n';
@@ -843,25 +640,6 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
             {
                 runs = robotik::planRuns(experiment, options->seed);
             }
-            // Each run loads its plugin and reads its files again: a case
-            // never inherits the world nor the plugin state of the previous
-            // one.
-            auto const openCase =
-                [&experiment, &options](robotik::ExperimentCase item)
-            {
-                robotik::StandaloneSimulation::PluginSetup setup;
-                std::filesystem::path const file = item.scenario;
-                setup.scenario = [&experiment,
-                                  llm = options->llm,
-                                  item = std::move(item)](
-                                     robotik::AssetResolver const& p_assets)
-                {
-                    return robotik::scenarioOf(
-                        experiment, item, p_assets, llm);
-                };
-                return robotik::StandaloneSimulation::openPlugin(
-                    file, std::move(setup));
-            };
             if (options->external)
             {
                 std::vector<robotik::ExternalRun> played;
@@ -869,12 +647,14 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
                 {
                     robotik::ExperimentCase item =
                         robotik::caseOf(experiment, planned).take();
+                    std::string const scenario = item.scenario.stem().string();
                     played.push_back(robotik::ExternalRun{
                         item.id,
-                        item.scenario.stem().string(),
+                        scenario,
                         planned.seed,
                         item.inputs,
-                        [openCase, item]() { return openCase(item); } });
+                        [&experiment, &options, item]()
+                        { return robotik::openCase(experiment, item, options->llm); } });
                 }
                 std::optional<std::vector<robotik::RunRecord>> records =
                     playExternal(std::move(played),
@@ -886,27 +666,23 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
                     return 1;
                 }
                 report.runs = std::move(*records);
-                runs.clear();
             }
-            for (robotik::ExperimentRun const& planned : runs)
+            else
             {
-                robotik::ExperimentCase const item =
-                    robotik::caseOf(experiment, planned).take();
-                report.runs.push_back(
-                    run(openCase(item),
-                        item.scenario.stem().string(),
-                        item.id,
-                        planned.seed,
-                        experiment.metrics,
-                        options->trace,
-                        options->pace));
-                robotik::RunRecord const& last = report.runs.back();
-                if (!last.error.empty())
+                // Each run loads its plugin and reads its files again: a
+                // case never inherits the world nor the plugin state of the
+                // previous one.
+                robotik::ExperimentOptions played{ .runs = std::move(runs),
+                                                   .llm = options->llm,
+                                                   .pace = options->pace,
+                                                   .log = &std::cout,
+                                                   .recorded = printRecord };
+                if (options->trace)
                 {
-                    std::cerr << item.id << ": " << last.error << '\n';
+                    played.finished = [](robotik::Simulation const& p_simulation)
+                    { robotik::writeTrace(p_simulation, std::cout); };
                 }
-                std::cout << (last.passed ? "[PASS] " : "[FAIL] ") << item.id
-                          << " seed=" << last.seed << std::endl;
+                report.runs = robotik::playExperiment(experiment, played).runs;
             }
             if (options->keep_failures)
             {
@@ -926,10 +702,7 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
         {
             // The inputs and the model given on the command line.
             auto const openScenario = [&options]()
-            {
-                return robotik::StandaloneSimulation::openPlugin(
-                    options->file, scenarioSetup(*options));
-            };
+            { return robotik::openScenario(options->file, choicesOf(*options)); };
             std::string const scenario = options->file.stem().string();
             if (options->external)
             {
@@ -958,16 +731,18 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
                     std::cerr << opened.error() << '\n';
                     return 1;
                 }
-                report.experiment =
-                    opened.value().simulation().scenario().mission.id;
-                report.runs.push_back(run(std::move(opened),
-                                          scenario,
-                                          "default",
-                                          options->seed,
-                                          { "time" },
-                                          true,
-                                          options->pace,
-                                          options->flowshop));
+                robotik::Simulation const& simulation =
+                    opened.value().simulation();
+                report.experiment = simulation.scenario().mission.id;
+                report.runs.push_back(robotik::playRun(
+                    opened.value(),
+                    { .seed = options->seed, .pace = options->pace, .log = &std::cout }));
+                // A scenario alone always prints what it did.
+                robotik::writeTrace(simulation, std::cout);
+                if (!options->flowshop.empty())
+                {
+                    chronometer(simulation, options->flowshop);
+                }
             }
             for (robotik::Check const& check : report.runs.back().checks)
             {

@@ -14,8 +14,10 @@ Without this split, each demo would be its own program with its own window code,
 |---------|--------------|--------|
 | `robotik-sim` | the window: 3D scene, panels, run bar; `--headless` runs as `robotik-run` | `src/sim/` |
 | `robotik-run` | the command line: a run, an experiment or a factory; prints the verdicts; exit code 0, 1 or 2 | `src/run/` (one line) and `src/host/` |
-| `robotik-host` (library) | what both hosts share: the headless run, the reports, the socket for another simulator | `src/host/` |
+| `robotik-host` (library) | what both hosts share: the command line of the headless run and what it prints, the socket for another simulator | `src/host/` |
 | `robotik-llm-http` (library) | the language models over HTTP | `src/llm/` |
+
+The loops of a run are not in a host. `playRun`, `playExperiment` and `playFactory` ([Play.hpp](../../include/RobotIK/Simulation/Package/Play.hpp)) are in `librobotik-simulation`: the step, the timeout, the safety net of 600 s and the wait for a language model. robotik-run calls them, and so does `rk_run` of the C interface, which PyRobotIK calls for `rk.run()`. A run gives the same record in the three programs.
 
 ## 🖼 The window is a client
 
