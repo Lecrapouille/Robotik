@@ -63,6 +63,7 @@
 #pragma once
 
 #include "RobotIK/Common/Version.hpp"
+#include "RobotIK/Simulation/Scene/SceneView.hpp"
 
 #include <cstdint>
 #include <filesystem>
@@ -329,5 +330,12 @@ private:
     //! Folders already scanned, to load a package once.
     std::vector<std::filesystem::path> m_roots_seen;
 };
+
+// -----------------------------------------------------------------------------
+//! The framing that a plugin asks in the @c host.view section of its
+//! plugin.yaml, for @ref SceneView::start; the default framing when
+//! @p_package is null or has none.
+// -----------------------------------------------------------------------------
+[[nodiscard]] ViewFraming framingOf(PluginPackage const* p_package);
 
 } // namespace robotik

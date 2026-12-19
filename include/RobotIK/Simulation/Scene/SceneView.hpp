@@ -22,6 +22,8 @@
 //! - Expects: the simulation calls the view after it changed the world, never
 //!   the reverse.
 //! - Errors: a 3D file that cannot be loaded throws @c std::runtime_error.
+//! - The view is chosen when the simulation is opened (@ref robotik::ViewMaker),
+//!   never attached later: the meshes are loaded with the world.
 // ****************************************************************************
 
 #pragma once
@@ -30,7 +32,11 @@
 #include "Compages/World/Entity.hpp"
 #include "RobotIK/Common/Math.hpp"
 
+#include <array>
 #include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -50,6 +56,49 @@ namespace ecs
 {
 struct Shape;
 }
+
+// ****************************************************************************
+//! Where the camera of a 3D view looks from, and what the view shows around
+//! the robots. A plugin gives its own in the @c host.view section of its
+//! plugin.yaml (@ref robotik::framingOf); the values are in the frame of the
+//! view, Y up.
+//!
+//! Why data in the simulation library: the package that asks the framing and
+//! the view that applies it are in two libraries that do not see each other;
+//! @ref robotik::SceneView::start carries it from one to the other.
+// ****************************************************************************
+struct ViewFraming
+{
+    //! The position of the camera at the start.
+    Vector3m eye{ Length(1.6), Length(1.2), Length(1.6) };
+    //! The point the camera turns around and looks at.
+    Vector3m target{ Length(0.35), Length(0.15), Length(0.0) };
+    //! The closest and the farthest the mouse wheel brings the camera to its
+    //! target: a few centimetres to a few metres for a robot cell.
+    Length closest{ 0.15 };
+    Length farthest{ 20.0 };
+    //! What the camera draws, from its near plane to its far plane; unset:
+    //! the defaults of the view.
+    std::optional<Length> near_plane{};
+    std::optional<Length> far_plane{};
+    //! The colour of the background (red, green, blue in 0..1); unset: the
+    //! colour of the view.
+    std::optional<std::array<float, 3>> background{};
+    //! Draw a grid on the floor when the world paints no ground: the
+    //! distances and the heights are read at a glance.
+    bool floor = true;
+};
+
+class SceneView;
+
+//! Makes the view of a simulation on its ECS world, when the simulation is
+//! opened (@c StandaloneSimulation::open, @c StandaloneMission::open, a
+//! @c SimulationEnvironment). The simulation owns the view it gets; an empty
+//! maker opens it headless. A drawing library gives one
+//! (@c RenderedScene::maker in librobotik-viewer), so that the simulation
+//! library never links it.
+using ViewMaker =
+    std::function<std::unique_ptr<SceneView>(compages::world::World&)>;
 
 // ****************************************************************************
 //! What a renderer adds to the ECS world built by RobotIK.
@@ -88,6 +137,22 @@ class SceneView
 public:
 
     virtual ~SceneView() = default;
+
+    // -------------------------------------------------------------------------
+    //! The world is built: puts the floor and the camera of the view in
+    //! place. Called once, by the program that opened the simulation, after
+    //! the robots and the objects are loaded (a world that painted its
+    //! ground gets no floor grid).
+    //! @param p_world_frame The entity of the world frame
+    //!   (@c RoboticCell::worldFrame): the floor stays there when a robot
+    //!   with a floating base moves.
+    //! @param p_framing What the plugin asks (@ref robotik::framingOf).
+    // -------------------------------------------------------------------------
+    virtual void start(compages::world::Entity /*p_world_frame*/,
+                       ViewFraming const& /*p_framing*/)
+    {
+        /* no-op */
+    }
 
     // -------------------------------------------------------------------------
     //! Loads a robot URDF with its meshes.

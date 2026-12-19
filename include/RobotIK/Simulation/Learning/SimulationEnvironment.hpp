@@ -50,6 +50,7 @@
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
 #include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Scene/SceneView.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -282,13 +283,18 @@ public:
     //!   drives).
     //! @param p_parts Observation, action, reward and optional scenario logic.
     //! @param p_timing Physics step, control period and step budget.
+    //! @param p_view Makes the 3D view of the cell (@ref ViewMaker); empty:
+    //!   headless. A view that only watches gives no picture to the robot
+    //!   cameras (@c RenderedScene::Options::cameras), so the episodes stay
+    //!   the same as headless.
     //! @throws std::invalid_argument when a part is missing or the control
     //!   period is not a positive multiple of the physics step.
     // -------------------------------------------------------------------------
     SimulationEnvironment(CellDesc p_desc,
                           SimulatedMissionSpec p_spec,
                           Parts p_parts,
-                          EnvironmentTiming p_timing);
+                          EnvironmentTiming p_timing,
+                          ViewMaker const& p_view = {});
     ~SimulationEnvironment() override;
 
     //! @return Floats of an observation.

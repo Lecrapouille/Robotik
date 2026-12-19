@@ -19,7 +19,10 @@
 //!   (entities marked @c RenderFlags::Helper), so they cannot fool the
 //!   perception.
 //! - Expects: an OpenGL context current on the thread that calls
-//!   @ref robotik::RenderedCamera::capture.
+//!   @ref robotik::RenderedCamera::capture. The robot needs its picture
+//!   during the step, so a simulation whose cameras are drawn steps on the
+//!   thread of that context (the other hooks of the view wait for
+//!   @ref robotik::RenderedScene::render).
 //! - Errors: @ref robotik::RenderedCamera::capture returns false and keeps
 //!   the last picture when the GPU fails.
 //! - Not real time: it draws a whole scene and allocates the picture at the
@@ -32,11 +35,12 @@
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 
 #include "Compages/Renderer/Render/RenderTarget.hpp"
-#include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/Entity.hpp"
 
 namespace robotik
 {
+
+class RenderedScene;
 
 // ****************************************************************************
 //! A robot camera drawn by Compages: the source of the pictures of a
@@ -64,11 +68,12 @@ class RenderedCamera final: public FrameSource
 public:
 
     // -------------------------------------------------------------------------
-    //! Adds a camera entity to @p_scene, fixed to @p_link at the mount of
-    //! @p_camera, with its field of view. The active camera of the scene
-    //! does not change.
+    //! Adds a camera entity to the scene of @p_owner, fixed to @p_link at
+    //! the mount of @p_camera, with its field of view. The active camera of
+    //! the scene does not change. The first capture sends what waits to the
+    //! GPU (@ref RenderedScene::upload).
     // -------------------------------------------------------------------------
-    RenderedCamera(compages::renderer::Scene& p_scene,
+    RenderedCamera(RenderedScene& p_owner,
                    Camera const& p_camera,
                    compages::world::Entity p_link);
 
@@ -94,7 +99,8 @@ public:
 
 private:
 
-    compages::renderer::Scene& m_scene;
+    //! The view that owns the scene: sends it to the GPU before a capture.
+    RenderedScene& m_owner;
     compages::world::Entity m_entity;
     compages::renderer::RenderTarget m_target;
 };

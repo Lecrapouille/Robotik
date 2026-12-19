@@ -5,23 +5,28 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-// The 3D view of a simulation, drawn offscreen: an OpenGL context without a
-// window (EGL). Skipped on a computer that cannot make one.
+
+// The 3D view of a simulation: opened with the simulation, drawn offscreen
+// (an OpenGL context without a window, EGL). The tests that draw are skipped
+// on a computer that cannot make one.
 
 #include "main.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginCatalog.hpp"
-#include "RobotIK/Simulation/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
+#include "RobotIK/Viewer/OffscreenGpu.hpp"
 #include "RobotIK/Viewer/RenderedScene.hpp"
 
-#include "Compages/GPU/GPU.hpp"
-#include "Compages/Headless/HeadlessContext.hpp"
+#include "Compages/GPU/Errors.hpp"
+#include "Compages/GPU/Statistics.hpp"
+#include "Compages/World/Controllers/Controls.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cstddef>
-#include <optional>
+#include <cstdlib>
 
 //! An arm with a camera on its wrist, and a red cube in front of it.
 static char const* const VIEWED = R"(
@@ -38,66 +43,35 @@ entities:
     pose: { position: [0.40, 0.20, 0.02] }
 )";
 
-// ****************************************************************************
-//! An OpenGL context without a window, and the GPU layer of Compages on it,
-//! for one test; @c ready is false when the computer cannot make one.
-// ****************************************************************************
-struct OffscreenGpu
+// -----------------------------------------------------------------------------
+//! @return The scenario of the arm and the cube.
+static robotik::Scenario viewedScenario()
 {
-    // -----------------------------------------------------------------------------
-    OffscreenGpu()
-    {
-        auto opened = compages::HeadlessContext::open();
-        if (!opened)
-        {
-            why = opened.error();
-            return;
-        }
-        context.emplace(std::move(opened.value()));
-        if (auto started = compages::gpu::init(&compages::HeadlessContext::load); !started)
-        {
-            why = started.error();
-            return;
-        }
-        // A test before may have built a scene with no GPU: its error waits
-        // in the frame error channel of Compages, which is global.
-        if (compages::gpu::hasFrameError())
-        {
-            (void)compages::gpu::takeFrameError();
-        }
-        ready = true;
-    }
-
-    // -----------------------------------------------------------------------------
-    ~OffscreenGpu()
-    {
-        if (ready)
-        {
-            compages::gpu::shutdown();
-        }
-    }
-
-    std::optional<compages::HeadlessContext> context;
-    std::string why;
-    bool ready = false;
-};
+    robotik::Scenario scenario;
+    scenario.mission.id = "viewed";
+    scenario.cell =
+        robotik::readWorld(robotik::ConfigNode::parse(VIEWED).take(), ".", testAssets()).take();
+    return scenario;
+}
 
 // -----------------------------------------------------------------------------
-//! @return How many pixels of an RGBA picture are not the background.
-static std::size_t countDrawn(std::vector<std::byte> const& p_rgba)
+//! @return How many pixels of an RGB picture are not the background.
+static std::size_t countDrawn(robotik::Image const& p_rgb)
 {
     auto const& back = robotik::RenderedScene::BACKGROUND;
     auto channel = [](float p_value) { return static_cast<int>(p_value * 255.0F + 0.5F); };
     std::size_t drawn = 0;
-    for (std::size_t i = 0; i + 3 < p_rgba.size(); i += 4)
+    for (std::uint32_t y = 0; y < p_rgb.getHeight(); ++y)
     {
-        int const red = std::to_integer<int>(p_rgba[i]);
-        int const green = std::to_integer<int>(p_rgba[i + 1]);
-        int const blue = std::to_integer<int>(p_rgba[i + 2]);
-        if (std::abs(red - channel(back[0])) > 3 || std::abs(green - channel(back[1])) > 3 ||
-            std::abs(blue - channel(back[2])) > 3)
+        auto const* row = p_rgb.getRow<std::uint8_t>(y);
+        for (std::uint32_t x = 0; x < p_rgb.getWidth(); ++x)
         {
-            ++drawn;
+            if (std::abs(row[3U * x] - channel(back[0])) > 3 ||
+                std::abs(row[3U * x + 1U] - channel(back[1])) > 3 ||
+                std::abs(row[3U * x + 2U] - channel(back[2])) > 3)
+            {
+                ++drawn;
+            }
         }
     }
     return drawn;
@@ -106,56 +80,112 @@ static std::size_t countDrawn(std::vector<std::byte> const& p_rgba)
 // -----------------------------------------------------------------------------
 TEST(RenderedScene, DrawsTheSimulationAndTheRobotCamera)
 {
-    OffscreenGpu gpu;
-    if (!gpu.ready)
+    auto gpu = robotik::OffscreenGpu::open();
+    if (!gpu)
     {
-        GTEST_SKIP() << "no OpenGL context without a window: " << gpu.why;
+        GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
     }
+    // The simulation makes its view on its world, and owns it.
+    robotik::RenderedScene* view = nullptr;
+    auto opened = robotik::StandaloneSimulation::open(
+        viewedScenario(), nullptr, robotik::RenderedScene::maker({}, &view));
+    ASSERT_TRUE(opened) << opened.error();
+    robotik::StandaloneSimulation& run = opened.value();
+    ASSERT_NE(view, nullptr);
+    EXPECT_FALSE(view->hasGround());
+    ASSERT_EQ(view->getCameras().size(), 1U);
+    // start() gave the camera of the view its rig.
+    EXPECT_NE(view->getScene().world().routines().find<compages::world::Rig>(
+                  view->getViewCamera()),
+              nullptr);
+
+    for (int i = 0; i < 10; ++i)
     {
-        // The world, its view, then the simulation that draws into it.
-        robotik::Scenario scenario;
-        scenario.mission.id = "viewed";
-        scenario.cell =
-            robotik::readWorld(robotik::ConfigNode::parse(VIEWED).take(), ".", testAssets())
-                .take();
-        compages::world::World world;
-        robotik::RenderedScene view(world);
-        robotik::Simulation simulation(world, std::move(scenario), &view);
-        view.frame(simulation.cell().worldFrame(), robotik::framingOf(nullptr));
-        robotik::Result<void> const prepared = view.prepare();
-        ASSERT_TRUE(prepared) << prepared.error();
-        EXPECT_FALSE(view.hasGround());
-        ASSERT_EQ(view.getCameras().size(), 1U);
-
-        for (int i = 0; i < 10; ++i)
-        {
-            simulation.step(robotik::Seconds(0.01));
-        }
-        world.update(compages::world::ViewFrame{});
-
-        // The view of the operator: the floor grid, the arm and the cube.
-        compages::renderer::RenderTarget target;
-        ASSERT_TRUE(target.resize(320U, 240U));
-        view.getScene().render(view.getViewCamera(), target);
-        auto pixels = target.readColor();
-        ASSERT_TRUE(pixels);
-        EXPECT_GT(countDrawn(pixels.value()), 320U * 240U / 10U);
-
-        // The wrist camera draws its own picture, read by the robot code.
-        robotik::Camera const& camera =
-            simulation.cell().robot().requireSensor<robotik::Camera>("wrist_camera");
-        robotik::CameraFrame frame;
-        ASSERT_TRUE(view.getCameras().front()->capture(camera, frame));
-        EXPECT_EQ(frame.rgb.getWidth(), camera.getIntrinsics().width);
-        EXPECT_EQ(frame.rgb.getHeight(), camera.getIntrinsics().height);
+        run.step(robotik::Seconds(0.01));
     }
+
+    // The view of the operator: the floor grid, the arm and the cube.
+    auto picture = view->takePicture(run.simulation().time(), 320U, 240U);
+    ASSERT_TRUE(picture) << picture.error();
+    EXPECT_EQ(picture.value().getWidth(), 320U);
+    EXPECT_GT(countDrawn(picture.value()), 320U * 240U / 10U);
+
+    // The wrist camera draws its own picture, read by the robot code.
+    robotik::Camera const& camera =
+        run.simulation().cell().robot().requireSensor<robotik::Camera>("wrist_camera");
+    robotik::CameraFrame frame;
+    ASSERT_TRUE(view->getCameras().front()->capture(camera, frame));
+    EXPECT_EQ(frame.rgb.getWidth(), camera.getIntrinsics().width);
+    EXPECT_EQ(frame.rgb.getHeight(), camera.getIntrinsics().height);
+}
+
+// -----------------------------------------------------------------------------
+TEST(RenderedScene, StepsWithoutDrawing)
+{
+    auto gpu = robotik::OffscreenGpu::open();
+    if (!gpu)
+    {
+        GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
+    }
+    // A view that only watches: the robot camera stays blind, as headless.
+    robotik::RenderedScene* view = nullptr;
+    auto opened = robotik::StandaloneSimulation::open(
+        viewedScenario(), nullptr, robotik::RenderedScene::maker({ .cameras = false }, &view));
+    ASSERT_TRUE(opened) << opened.error();
+    ASSERT_NE(view, nullptr);
+    EXPECT_TRUE(view->getCameras().empty());
+    robotik::Camera const& camera =
+        opened.value().simulation().cell().robot().requireSensor<robotik::Camera>("wrist_camera");
+    EXPECT_EQ(camera.getSource(), nullptr);
+
+    // The steps and the paint draw nothing: the GPU waits for a picture.
+    using namespace robotik::literals;
+    compages::world::Entity const cube = opened.value().simulation().cell().entity("red_cube");
+    ASSERT_TRUE(view->openCanvas(cube, 0.04_m, 0.04_m));
+    compages::gpu::resetFrameStatistics();
+    for (int i = 0; i < 10; ++i)
+    {
+        opened.value().step(robotik::Seconds(0.01));
+        view->ink(0.0_m, 0.0_m, 0.1F, 0.2F, 0.9F);
+    }
+    EXPECT_EQ(compages::gpu::frameStatistics().passes, 0U);
+    EXPECT_EQ(compages::gpu::frameStatistics().draw_calls, 0U);
+    EXPECT_FALSE(compages::gpu::hasFrameError());
+
+    // The picture sends the sheet and its paint, then draws.
+    auto picture = view->takePicture(opened.value().simulation().time(), 160U, 120U);
+    ASSERT_TRUE(picture) << picture.error();
+    EXPECT_GT(compages::gpu::frameStatistics().draw_calls, 0U);
+}
+
+// -----------------------------------------------------------------------------
+TEST(RenderedScene, MissionOpensWithItsView)
+{
+    auto gpu = robotik::OffscreenGpu::open();
+    if (!gpu)
+    {
+        GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
+    }
+    // The path of a SimulationEnvironment: a cell and its mission, with a
+    // view that only watches.
+    robotik::RenderedScene* view = nullptr;
+    auto opened = robotik::StandaloneMission::open(
+        viewedScenario().cell, {}, nullptr, robotik::RenderedScene::maker({ .cameras = false }, &view));
+    ASSERT_TRUE(opened) << opened.error();
+    ASSERT_NE(view, nullptr);
+    EXPECT_NE(view->getScene().world().routines().find<compages::world::Rig>(
+                  view->getViewCamera()),
+              nullptr);
+    opened.value().step(robotik::Seconds(0.01));
+    auto picture = view->takePicture(opened.value().cell().time(), 160U, 120U);
+    ASSERT_TRUE(picture) << picture.error();
+    EXPECT_GT(countDrawn(picture.value()), 160U * 120U / 10U);
 }
 
 // -----------------------------------------------------------------------------
 TEST(RenderedScene, FramingFollowsThePluginManifest)
 {
-    using namespace robotik::literals;
-    robotik::RenderedScene::Framing const none = robotik::framingOf(nullptr);
+    robotik::ViewFraming const none = robotik::framingOf(nullptr);
     EXPECT_TRUE(none.floor);
     EXPECT_FALSE(none.near_plane.has_value());
     EXPECT_FALSE(none.background.has_value());
@@ -167,12 +197,12 @@ TEST(RenderedScene, FramingFollowsThePluginManifest)
     package.floor = false;
     package.has_background = true;
     package.background[2] = 1.0F;
-    robotik::RenderedScene::Framing const asked = robotik::framingOf(&package);
+    robotik::ViewFraming const asked = robotik::framingOf(&package);
     EXPECT_DOUBLE_EQ(asked.eye.x.value(), 3.0);
     EXPECT_DOUBLE_EQ(asked.farthest.value(), 50.0);
     EXPECT_FALSE(asked.floor);
     ASSERT_TRUE(asked.near_plane.has_value());
     EXPECT_FLOAT_EQ(static_cast<float>(asked.near_plane->value()), package.clip[0]);
     ASSERT_TRUE(asked.background.has_value());
-    EXPECT_FLOAT_EQ(asked.background->z, 1.0F);
+    EXPECT_FLOAT_EQ((*asked.background)[2], 1.0F);
 }

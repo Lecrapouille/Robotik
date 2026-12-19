@@ -318,10 +318,11 @@ void App::load(bool p_keep_tool)
     scene_view.reset();
     camera_pictures = {};
     world = std::make_unique<compages::world::World>();
-    scene_view = std::make_unique<robotik::RenderedScene>(*world);
+    robotik::RenderedScene::Options view_options;
 #ifdef ROBOTIK_FONTS_DIR
-    scene_view->setFont(std::filesystem::path(ROBOTIK_FONTS_DIR) / "Roboto-Medium.ttf");
+    view_options.font = std::filesystem::path(ROBOTIK_FONTS_DIR) / "Roboto-Medium.ttf";
 #endif
+    scene_view = std::make_unique<robotik::RenderedScene>(*world, view_options);
     scene = &scene_view->getScene();
     view_camera = scene_view->getViewCamera();
     try
@@ -439,12 +440,12 @@ void App::load(bool p_keep_tool)
     // Compages uses Y pointing up. After converting the robot model, the robot
     // stands on the XZ plane. View the table from above and in front. A package
     // can replace this camera setting (host.view of plugin.yaml).
-    scene_view->frame(simulation->cell().worldFrame(),
+    scene_view->start(simulation->cell().worldFrame(),
                       robotik::framingOf(
                           plugins.catalog().matchScenario(scenario_path).package));
-    if (robotik::Result<void> prepared = scene_view->prepare(); !prepared)
+    if (robotik::Result<void> uploaded = scene_view->upload(); !uploaded)
     {
-        error = prepared.error();
+        error = uploaded.error();
     }
     m_lag = robotik::Seconds(0.0);
     m_reported = false;

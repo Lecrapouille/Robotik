@@ -29,7 +29,8 @@ static SimulatedMissionSpec forLearning(SimulatedMissionSpec p_spec)
 SimulationEnvironment::SimulationEnvironment(CellDesc p_desc,
                                              SimulatedMissionSpec p_spec,
                                              Parts p_parts,
-                                             EnvironmentTiming p_timing)
+                                             EnvironmentTiming p_timing,
+                                             ViewMaker const& p_view)
     : m_parts(std::move(p_parts)), m_timing(p_timing)
 {
     if (m_parts.observation == nullptr || m_parts.action == nullptr ||
@@ -56,7 +57,8 @@ SimulationEnvironment::SimulationEnvironment(CellDesc p_desc,
     m_cell.emplace(robotik::require(
         StandaloneMission::open(std::move(p_desc),
                              forLearning(std::move(p_spec)),
-                             m_parts.logic.get())));
+                             m_parts.logic.get(),
+                             p_view)));
     m_parts.observation->setup(m_cell->mission());
     m_parts.action->setup(m_cell->mission());
     m_parts.reward->setup(m_cell->mission());

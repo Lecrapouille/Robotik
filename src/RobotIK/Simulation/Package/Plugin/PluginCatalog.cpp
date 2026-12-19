@@ -679,4 +679,30 @@ void PluginCatalog::loadPackage(std::filesystem::path const& p_root)
     m_packages.push_back(std::move(package));
 }
 
+// -----------------------------------------------------------------------------
+ViewFraming framingOf(PluginPackage const* p_package)
+{
+    ViewFraming framing;
+    if (p_package == nullptr || !p_package->has_view)
+    {
+        return framing;
+    }
+    auto point = [](float const (&p_xyz)[3])
+    { return Vector3m(Length(p_xyz[0]), Length(p_xyz[1]), Length(p_xyz[2])); };
+    framing.eye = point(p_package->eye);
+    framing.target = point(p_package->target);
+    framing.closest = Length(p_package->distance[0]);
+    framing.farthest = Length(p_package->distance[1]);
+    framing.near_plane = Length(p_package->clip[0]);
+    framing.far_plane = Length(p_package->clip[1]);
+    if (p_package->has_background)
+    {
+        framing.background = std::array<float, 3>{ p_package->background[0],
+                                                   p_package->background[1],
+                                                   p_package->background[2] };
+    }
+    framing.floor = p_package->floor;
+    return framing;
+}
+
 } // namespace robotik

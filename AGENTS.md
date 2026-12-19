@@ -117,7 +117,9 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
               StandaloneSimulation, RunReport, Factory, Plugin/ (PluginABI.h,
               PluginAPI.hpp, catalog, session)
   Viewer/   RenderedScene (SceneView over a Compages Scene: light, floor, view
-            camera, meshes, people; frame(), prepare(), framingOf(package)),
+            camera, meshes, people; maker() = ViewMaker, start(), update(),
+            render(), takePicture(); a step uses no GPU but the robot cameras),
+            Viewer (GLFW window, orbit camera, no ImGui), OffscreenGpu (EGL),
             RenderedCamera (pictures of a robot camera)
 src/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run)  src/run/  robotik-run (CLI host)
 src/host/  robotik-host, shared by the hosts: headless run, TCP socket of another simulator (--external)
@@ -129,6 +131,7 @@ src/capi/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, o
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
+examples/    small programs over the libraries, built, not run by the tests (robotik-example-view: a window)
 tests/       GoogleTest; tests/Plugin uses doc/tutorials/HelloWorld as fixture
 external/    third-party sources (do not edit)      build/  outputs (generated)
 external/cmake/  CMake superbuild of MuJoCo + Pinocchio (+Eigen, Boost, urdfdom), desktop and Emscripten;

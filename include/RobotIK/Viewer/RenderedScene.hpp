@@ -12,23 +12,29 @@
 //! cameras.
 //!
 //! The simulation library never draws, so that it runs on a server without
-//! a screen. A program that wants to see the simulation makes a
-//! @ref robotik::RenderedScene and gives it to the simulation as its
-//! @ref robotik::SceneView. The simulator (robotik-sim) does it; any other
-//! program can do the same and see the same scene.
+//! a screen. A program that wants to see the simulation opens it with
+//! @ref robotik::RenderedScene::maker as its @ref robotik::ViewMaker. The
+//! simulator (robotik-sim), the window @ref robotik::Viewer and a test that
+//! takes pictures without a screen show the same scene.
 //!
 //! @par Contract
 //! - Promises: the scene draws what the simulation tells it, and changes
 //!   nothing in the simulation. librobotik-rt, core, simulation and the C
 //!   interface never link librobotik-viewer: a program without a screen
-//!   does not carry OpenGL.
-//! - Expects: the view is given when the simulation is built (meshes are
-//!   loaded with the world, not later), and the OpenGL context is current
-//!   on the thread that steps the simulation (the hooks @c ink, @c animate
-//!   and the camera captures use the GPU during the step).
+//!   does not carry OpenGL. During a step, the hooks only change memory of
+//!   the CPU (the paint of a sheet, the clip of a person, a bubble): the
+//!   GPU work waits for @ref robotik::RenderedScene::render, so a step
+//!   draws nothing.
+//! - Expects: the view is given when the simulation is opened, with an
+//!   OpenGL context current (@ref robotik::Viewer or
+//!   @ref robotik::OffscreenGpu): Compages sends the meshes to the GPU when
+//!   it loads them. The robot cameras are the exception to the rule above:
+//!   the robot needs their picture during the step, so with
+//!   @ref robotik::RenderedScene::Options::cameras the simulation steps on
+//!   the thread of the OpenGL context.
 //! - Errors: a 3D file that cannot be read throws @c std::runtime_error
 //!   (the contract of @ref robotik::SceneView); @ref
-//!   robotik::RenderedScene::prepare returns the GPU errors as a
+//!   robotik::RenderedScene::upload returns the GPU errors as a
 //!   @ref robotik::Result.
 //! - Not real time: it loads files and allocates; it runs on the host, not
 //!   on the robot (doc/architecture/14-the-real-time-core.md).
@@ -38,13 +44,17 @@
 
 #include "RobotIK/Simulation/Scene/SceneView.hpp"
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Viewer/RenderedCamera.hpp"
 
 #include "Compages/Core/Vector.hpp"
 #include "Compages/Renderer/Procedural/CanvasTexture.hpp"
+#include "Compages/Renderer/Render/RenderTarget.hpp"
 #include "Compages/Renderer/Scene/Scene.hpp"
+#include "Compages/World/Controllers/ViewFrame.hpp"
 
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -56,36 +66,34 @@
 namespace robotik
 {
 
-struct PluginPackage;
-
 // ****************************************************************************
 //! The 3D view of a simulation, drawn by Compages: the implementation of
-//! @ref robotik::SceneView that the simulator uses.
+//! @ref robotik::SceneView that the simulator, the window
+//! @ref robotik::Viewer and the tests use.
 //!
-//! Why one class: the simulator, a small program with a window and a test
-//! that draws offscreen must show the same scene (the same light, floor and
-//! camera), so the scene is set up here and not in each host.
+//! Why one class: every program that shows a simulation must show the same
+//! scene (the same light, floor and camera), so the scene is set up here
+//! and not in each host.
 //!
 //! How: the constructor makes a Compages scene on the world of the
 //! simulation, with a sun, a background and the camera of the view. The
-//! simulation then calls the hooks of @ref robotik::SceneView while it
-//! loads (meshes, cameras, ground picture) and while it runs (paint, clips
-//! of the people, speech bubbles). After the simulation is built, the host
-//! calls @ref frame (floor and camera of the view) and @ref prepare.
+//! simulation calls the hooks of @ref robotik::SceneView while it loads
+//! (meshes, cameras, ground picture), then @ref start (floor and camera of
+//! the view), then while it runs (paint, clips of the people, speech
+//! bubbles). The host calls @ref update and @ref render when it wants a
+//! picture, and only then is the GPU used.
 //!
-//! Limits: one view per world. The drawing itself (the window, the size of
-//! the picture, the mouse) belongs to the host: it calls
-//! @c getScene().render(getViewCamera(), target).
+//! Limits: one view per world. The window, the size of the picture and the
+//! mouse belong to the host (@ref robotik::Viewer is one).
 //!
 //! @code
-//! // A world, its 3D view, then the simulation that draws into it.
-//! compages::world::World world;
-//! robotik::RenderedScene view(world);
-//! robotik::Simulation simulation(world, std::move(scenario), &view, logic);
-//! view.frame(simulation.cell().worldFrame(), robotik::framingOf(package));
-//! robotik::require(view.prepare());
-//! // At each frame of the window:
-//! view.getScene().render(view.getViewCamera(), target);
+//! // Opens a scenario with its 3D view, then takes a picture without a
+//! // screen (an OpenGL context is current, robotik::OffscreenGpu).
+//! robotik::RenderedScene* view = nullptr;
+//! ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::open(
+//!     file, nullptr, robotik::RenderedScene::maker({}, &view)));
+//! run.step(robotik::Seconds(0.1));
+//! ROBOTIK_TRY_LET(picture, view->takePicture(run.simulation().time(), 320, 240));
 //! @endcode
 // ****************************************************************************
 class RenderedScene final: public SceneView
@@ -93,31 +101,18 @@ class RenderedScene final: public SceneView
 public:
 
     // *************************************************************************
-    //! Where the camera of the view looks from, and what the scene shows
-    //! around the robots. The values are in the frame of the scene, Y up.
-    //! A plugin gives its own in the @c host.view section of plugin.yaml
-    //! (@ref robotik::framingOf).
+    //! What the program asks of the view when it opens the simulation.
     // *************************************************************************
-    struct Framing
+    struct Options
     {
-        //! The position of the camera at the start.
-        Vector3m eye{ Length(1.6), Length(1.2), Length(1.6) };
-        //! The point the camera turns around and looks at.
-        Vector3m target{ Length(0.35), Length(0.15), Length(0.0) };
-        //! The closest and the farthest the mouse wheel brings the camera to
-        //! its target: a few centimetres to a few metres for a robot cell.
-        Length closest{ 0.15 };
-        Length farthest{ 20.0 };
-        //! What the camera draws, from its near plane to its far plane;
-        //! unset: the defaults of Compages.
-        std::optional<Length> near_plane;
-        std::optional<Length> far_plane;
-        //! The colour of the background (red, green, blue in 0..1); unset:
-        //! @ref BACKGROUND.
-        std::optional<compages::Vector3f> background;
-        //! Draw a grid on the floor when the world paints no ground: the
-        //! distances and the heights are read at a glance.
-        bool floor = true;
+        //! The view gives their pictures to the robot cameras. Set it to
+        //! false for a view that only watches (Gymnasium @c render_mode):
+        //! the robot then sees what it sees headless (@c perception.blind),
+        //! so the run is the same with and without the view.
+        bool cameras = true;
+        //! The font of the speech bubbles of the people (a TrueType file).
+        //! Empty: the people say nothing visible.
+        std::filesystem::path font{};
     };
 
     //! The dark grey behind the scene (red, green, blue in 0..1): the
@@ -129,31 +124,65 @@ public:
     //! Makes the Compages scene of @p_world, with its light, its background
     //! and the camera of the view. @p_world must outlive the scene.
     // -------------------------------------------------------------------------
-    explicit RenderedScene(compages::world::World& p_world);
+    RenderedScene(compages::world::World& p_world, Options p_options);
 
     // -------------------------------------------------------------------------
-    //! Puts the floor and the camera of the view in place. Call it once,
-    //! after the simulation is built: a world that paints its ground
-    //! (@ref paintGround) gets no grid.
-    //! @param p_world_frame The entity of the world frame
-    //!   (@c RoboticCell::worldFrame): the floor stays there when a robot
-    //!   with a floating base moves.
+    //! The maker to give to @c StandaloneSimulation::open,
+    //! @c StandaloneMission::open or a @c SimulationEnvironment: the
+    //! simulation makes the view on its world and owns it.
+    //! @param p_options What the view does.
+    //! @param p_made Receives the view when the simulation makes it, to draw
+    //!   it later; null when not needed. It stays valid while the simulation
+    //!   lives.
     // -------------------------------------------------------------------------
-    void frame(compages::world::Entity p_world_frame, Framing const& p_framing);
+    [[nodiscard]] static ViewMaker maker(Options p_options,
+                                         RenderedScene** p_made = nullptr);
 
     // -------------------------------------------------------------------------
-    //! Sends the meshes and the textures to the GPU. Call it after
-    //! @ref frame, with the OpenGL context current.
+    //! Moves the scene to the time of the simulation, before a picture: the
+    //! routines of the world (the camera of the view turned by the mouse),
+    //! the clips and the skins of the people, the transforms.
+    //! @param p_now The time of the simulation: the clips play for the time
+    //!   it moved since the last update (nothing while it is paused).
+    //! @param p_frame The size of the picture and the input of the mouse and
+    //!   the keys; its @c elapsed and @c total are set from @p_now.
+    // -------------------------------------------------------------------------
+    void update(Seconds p_now, compages::world::ViewFrame p_frame = {});
+
+    // -------------------------------------------------------------------------
+    //! Draws what the camera of the view sees into @p_target, after
+    //! @ref upload. Call @ref update first.
     //! @return The first error of the GPU, if any.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Result<void> prepare();
+    [[nodiscard]] Result<void> render(compages::renderer::RenderTarget& p_target);
 
     // -------------------------------------------------------------------------
-    //! The font of the speech bubbles of the people (a TrueType file).
-    //! Without one, the people say nothing visible. Call it before the
-    //! simulation is built.
+    //! Same, into the render pass the host opened (a window): the picture
+    //! takes the size of the pass.
+    //! @return The first error of the GPU, if any.
     // -------------------------------------------------------------------------
-    void setFont(std::filesystem::path const& p_font);
+    [[nodiscard]] Result<void> render();
+
+    // -------------------------------------------------------------------------
+    //! A picture of the camera of the view, without a window: the scene is
+    //! moved to @p_now (@ref update), drawn and read back. Needs a current
+    //! OpenGL context (@ref robotik::OffscreenGpu or a window). It waits for
+    //! the GPU: for a report or an RL @c rgb_array, not for every step.
+    //! @return The colours (RGB8, top row first), or the error of the GPU.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<Image> takePicture(Seconds p_now,
+                                            std::uint32_t p_width,
+                                            std::uint32_t p_height);
+
+    // -------------------------------------------------------------------------
+    //! Sends to the GPU what changed since the last call: everything the
+    //! first time (meshes, textures), then the paint of the sheet. Cheap
+    //! when nothing changed. @ref render, @ref takePicture and the robot
+    //! cameras call it; a host that draws the Compages scene itself calls it
+    //! before.
+    //! @return The first error of the GPU, if any.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> upload();
 
     // -------------------------------------------------------------------------
     //! Marks @p_entity as a help for the operator (teach axes, waypoint
@@ -163,6 +192,8 @@ public:
     static void overlay(compages::world::Entity p_entity);
 
     // --- The hooks of SceneView, called by the simulation --------------------
+
+    void start(compages::world::Entity p_world_frame, ViewFraming const& p_framing) override;
 
     compages::world::Entity loadRobot(compages::world::World& p_world,
                                       std::filesystem::path const& p_urdf) override;
@@ -243,14 +274,16 @@ private:
     double m_sheet_height = 1.0;
     bool m_sheet_ready = false;
     std::map<compages::world::EntityId, ActorModel> m_actors;
-    std::filesystem::path m_font;
+    Options m_options;
     bool m_font_loaded = false;
+    //! The scene was sent to the GPU once (@ref upload).
+    bool m_uploaded = false;
+    //! The paint changed since the last @ref upload.
+    bool m_paint_dirty = false;
+    //! The time of the last @ref update; unset before the first.
+    std::optional<Seconds> m_last_update;
+    //! The picture of @ref takePicture, kept between calls.
+    compages::renderer::RenderTarget m_picture;
 };
-
-// -----------------------------------------------------------------------------
-//! The framing that a plugin asks in the @c host.view section of its
-//! plugin.yaml; the default framing when @p_package is null or has none.
-// -----------------------------------------------------------------------------
-[[nodiscard]] RenderedScene::Framing framingOf(PluginPackage const* p_package);
 
 } // namespace robotik

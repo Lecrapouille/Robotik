@@ -15,7 +15,6 @@
 
 #include "Compages/GPU/Errors.hpp"
 #include "Compages/GPU/RenderPass.hpp"
-#include "Compages/Renderer/Animation/AnimationSystem.hpp"
 #include "Compages/World/Controllers/ViewFrame.hpp"
 
 #include <GLFW/glfw3.h>
@@ -80,17 +79,20 @@ void runMainLoop(Window& p_window, App& p_app)
                 simulated =
                     compages::si::Seconds(std::max(0.0, now.value() - before));
             }
-            p_app.world->update(viewFrame(p_app,
-                                          p_window,
-                                          simulated,
-                                          compages::si::Seconds(elapsed),
-                                          now));
-            // The clips and the skins of the models, with the same time.
-            compages::gpu::check(compages::renderer::AnimationSystem::tick(
-                *p_app.world, p_app.scene->assets(), simulated));
+            // The scene follows the time of the simulation (the clips stop
+            // while it is paused); the camera rig follows the wall clock.
+            p_app.scene_view->update(robotik::Seconds(now.value()),
+                                     viewFrame(p_app,
+                                               p_window,
+                                               simulated,
+                                               compages::si::Seconds(elapsed),
+                                               now));
             if (p_app.view.valid())
             {
-                p_app.scene->render(p_app.view_camera, p_app.view);
+                if (robotik::Result<void> drawn = p_app.scene_view->render(p_app.view); !drawn)
+                {
+                    std::cerr << drawn.error() << '\n';
+                }
             }
         }
         // --- Model of the Asset tab of Files, in its own world ---

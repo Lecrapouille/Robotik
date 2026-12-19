@@ -8,6 +8,7 @@
 #include "RobotIK/Viewer/RenderedCamera.hpp"
 
 #include "RobotIK/Robot/Sensors/Image.hpp"
+#include "RobotIK/Viewer/RenderedScene.hpp"
 
 #include "Compages/World/Components/Camera.hpp"
 
@@ -21,14 +22,15 @@ namespace robotik
 
 // -----------------------------------------------------------------------------
 RenderedCamera::RenderedCamera(
-    compages::renderer::Scene& p_scene,
+    RenderedScene& p_owner,
     Camera const& p_camera,
     compages::world::Entity p_link)
-    : m_scene(p_scene)
+    : m_owner(p_owner)
 {
-    compages::world::Entity const active = p_scene.activeCamera();
+    compages::renderer::Scene& scene = p_owner.getScene();
+    compages::world::Entity const active = scene.activeCamera();
 
-    m_entity = p_scene.camera(p_camera.getName()).parent(p_link);
+    m_entity = scene.camera(p_camera.getName()).parent(p_link);
     sync(p_camera);
     auto& lens = m_entity.get<compages::world::Camera>();
     lens.fov =
@@ -39,7 +41,7 @@ RenderedCamera::RenderedCamera(
     lens.sees_helpers = false;
     if (active)
     {
-        p_scene.activeCamera(active);
+        scene.activeCamera(active);
     }
 }
 
@@ -53,8 +55,14 @@ bool RenderedCamera::capture(Camera const& p_camera,
         std::cerr << "Robot camera: " << sized.error() << '\n';
         return false;
     }
+    // The meshes and the paint go to the GPU before the first picture.
+    if (auto uploaded = m_owner.upload(); !uploaded)
+    {
+        std::cerr << "Robot camera: " << uploaded.error() << '\n';
+        return false;
+    }
     sync(p_camera);
-    m_scene.render(m_entity, m_target);
+    m_owner.getScene().render(m_entity, m_target);
     // RGBA, the top row first, as RobotIK images: only the alpha goes.
     auto pixels = m_target.readColor();
     if (!pixels)

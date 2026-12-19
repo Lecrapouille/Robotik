@@ -11,6 +11,8 @@
 #include "RobotIK/Simulation/Package/Plugin/PluginCatalog.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
+#include "Compages/GPU/Errors.hpp"
+#include "Compages/Renderer/Animation/AnimationSystem.hpp"
 #include "Compages/Renderer/Animation/Animator.hpp"
 #include "Compages/Renderer/Components/MeshRenderer.hpp"
 #include "Compages/Renderer/Components/Text.hpp"
@@ -73,8 +75,8 @@ static std::filesystem::path floorGrid()
 }
 
 // -----------------------------------------------------------------------------
-RenderedScene::RenderedScene(compages::world::World& p_world)
-    : m_scene(std::make_unique<compages::renderer::Scene>(p_world))
+RenderedScene::RenderedScene(compages::world::World& p_world, Options p_options)
+    : m_scene(std::make_unique<compages::renderer::Scene>(p_world)), m_options(std::move(p_options))
 {
     m_scene->background(BACKGROUND[0], BACKGROUND[1], BACKGROUND[2])
         .ambient(0.35F, 0.35F, 0.38F);
@@ -86,7 +88,21 @@ RenderedScene::RenderedScene(compages::world::World& p_world)
 }
 
 // -----------------------------------------------------------------------------
-void RenderedScene::frame(compages::world::Entity p_world_frame, Framing const& p_framing)
+ViewMaker RenderedScene::maker(Options p_options, RenderedScene** p_made)
+{
+    return [options = std::move(p_options), p_made](compages::world::World& p_world)
+    {
+        auto view = std::make_unique<RenderedScene>(p_world, options);
+        if (p_made != nullptr)
+        {
+            *p_made = view.get();
+        }
+        return std::unique_ptr<SceneView>(std::move(view));
+    };
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::start(compages::world::Entity p_world_frame, ViewFraming const& p_framing)
 {
     if (!m_grounded && p_framing.floor)
     {
@@ -125,26 +141,116 @@ void RenderedScene::frame(compages::world::Entity p_world_frame, Framing const& 
     if (p_framing.background)
     {
         // The Scene clears its view with its background.
-        m_scene->background(p_framing.background->x,
-                            p_framing.background->y,
-                            p_framing.background->z);
+        m_scene->background((*p_framing.background)[0],
+                            (*p_framing.background)[1],
+                            (*p_framing.background)[2]);
     }
 }
 
 // -----------------------------------------------------------------------------
-Result<void> RenderedScene::prepare()
+Result<void> RenderedScene::upload()
 {
-    if (auto prepared = m_scene->prepare(); !prepared)
+    if (!m_uploaded)
     {
-        return failure(prepared.error());
+        if (auto prepared = m_scene->prepare(); !prepared)
+        {
+            return failure(prepared.error());
+        }
+        m_uploaded = true;
+    }
+    if (m_paint_dirty)
+    {
+        m_paint_dirty = false;
+        if (auto synced = m_paint.sync(); !synced)
+        {
+            return failure(synced.error());
+        }
     }
     return {};
 }
 
 // -----------------------------------------------------------------------------
-void RenderedScene::setFont(std::filesystem::path const& p_font)
+void RenderedScene::update(Seconds p_now, compages::world::ViewFrame p_frame)
 {
-    m_font = p_font;
+    double const now = p_now.value();
+    double const moved =
+        m_last_update ? std::max(0.0, now - m_last_update->value()) : 0.0;
+    m_last_update = p_now;
+    p_frame.elapsed = compages::si::Seconds(moved);
+    p_frame.total = compages::si::Seconds(now);
+    m_scene->world().update(p_frame);
+    // The clips and the skins of the people, with the time of the simulation.
+    if (auto ticked = compages::renderer::AnimationSystem::tick(
+            m_scene->world(), m_scene->assets(), p_frame.elapsed);
+        !ticked)
+    {
+        std::cerr << "RobotIK view: " << ticked.error() << '\n';
+    }
+}
+
+// -----------------------------------------------------------------------------
+Result<void> RenderedScene::render(compages::renderer::RenderTarget& p_target)
+{
+    ROBOTIK_TRY(upload());
+    m_scene->render(m_view_camera, p_target);
+    if (compages::gpu::hasFrameError())
+    {
+        return failure(compages::gpu::takeFrameError());
+    }
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+Result<void> RenderedScene::render()
+{
+    ROBOTIK_TRY(upload());
+    m_scene->render(m_view_camera.id());
+    if (compages::gpu::hasFrameError())
+    {
+        return failure(compages::gpu::takeFrameError());
+    }
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+Result<Image> RenderedScene::takePicture(Seconds p_now,
+                                         std::uint32_t p_width,
+                                         std::uint32_t p_height)
+{
+    if (auto sized = m_picture.resize(p_width, p_height); !sized)
+    {
+        return failure(sized.error());
+    }
+    compages::world::ViewFrame frame;
+    frame.width = p_width;
+    frame.height = p_height;
+    update(p_now, frame);
+    ROBOTIK_TRY(render(m_picture));
+    auto pixels = m_picture.readColor();
+    if (!pixels)
+    {
+        return failure(pixels.error());
+    }
+    std::vector<std::byte> const& bytes = pixels.value();
+    if (bytes.size() < std::size_t(p_width) * p_height * 4U)
+    {
+        return failure("RobotIK view: the picture read back is too small");
+    }
+    // RGBA, the top row first, as RobotIK images: only the alpha goes.
+    Image picture;
+    picture.resize(p_width, p_height, PixelFormat::RGB8);
+    for (std::uint32_t y = 0; y < p_height; ++y)
+    {
+        auto* row = picture.getRow<std::uint8_t>(y);
+        std::byte const* from = bytes.data() + std::size_t(y) * p_width * 4U;
+        for (std::uint32_t x = 0; x < p_width; ++x)
+        {
+            row[3U * x] = std::to_integer<std::uint8_t>(from[4U * x]);
+            row[3U * x + 1U] = std::to_integer<std::uint8_t>(from[4U * x + 1U]);
+            row[3U * x + 2U] = std::to_integer<std::uint8_t>(from[4U * x + 2U]);
+        }
+    }
+    return picture;
 }
 
 // -----------------------------------------------------------------------------
@@ -234,8 +340,13 @@ FrameSource*
 RenderedScene::makeFrameSource(Camera& p_camera,
                                compages::world::Entity p_link)
 {
+    // A view that only watches leaves the robot as blind as headless.
+    if (!m_options.cameras)
+    {
+        return nullptr;
+    }
     m_cameras.push_back(std::make_unique<RenderedCamera>(
-        *m_scene, p_camera, p_link));
+        *this, p_camera, p_link));
     return m_cameras.back().get();
 }
 
@@ -330,7 +441,8 @@ void RenderedScene::ink(Length p_y,
     float const u = static_cast<float>(y / m_sheet_width);
     float const v = static_cast<float>(z / m_sheet_height);
     m_paint.paintLocal({ u, v, 0.0F }, color, 0.035F);
-    (void)m_paint.sync();
+    // Sent to the GPU by the next upload, not during the step.
+    m_paint_dirty = true;
 }
 
 // -----------------------------------------------------------------------------
@@ -365,9 +477,9 @@ void RenderedScene::drawActor(compages::world::Entity p_entity,
     actor.model.parent(p_entity).position(0.0F, 0.0F, 0.0F).rotation(turn * axes).scale(scale);
     actor.bubble = m_scene->world().entity(p_entity.name() + "_says");
     actor.bubble.parent(p_entity);
-    if (!m_font_loaded && !m_font.empty())
+    if (!m_font_loaded && !m_options.font.empty())
     {
-        m_scene->font(m_font);
+        m_scene->font(m_options.font);
         m_font_loaded = true;
     }
 }
@@ -452,31 +564,6 @@ void RenderedScene::setShown(compages::world::Entity p_entity, bool p_shown)
     }
     // No visibility switch in the renderer yet: a scale of zero hides it.
     actor->model.scale(p_shown ? actor->scale : compages::Vector3f(0.0F, 0.0F, 0.0F));
-}
-
-// -----------------------------------------------------------------------------
-RenderedScene::Framing framingOf(PluginPackage const* p_package)
-{
-    RenderedScene::Framing framing;
-    if (p_package == nullptr || !p_package->has_view)
-    {
-        return framing;
-    }
-    auto point = [](float const (&p_xyz)[3])
-    { return Vector3m(Length(p_xyz[0]), Length(p_xyz[1]), Length(p_xyz[2])); };
-    framing.eye = point(p_package->eye);
-    framing.target = point(p_package->target);
-    framing.closest = Length(p_package->distance[0]);
-    framing.farthest = Length(p_package->distance[1]);
-    framing.near_plane = Length(p_package->clip[0]);
-    framing.far_plane = Length(p_package->clip[1]);
-    if (p_package->has_background)
-    {
-        framing.background = compages::Vector3f(
-            p_package->background[0], p_package->background[1], p_package->background[2]);
-    }
-    framing.floor = p_package->floor;
-    return framing;
 }
 
 } // namespace robotik

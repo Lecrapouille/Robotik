@@ -1,0 +1,102 @@
+# 🪟 Show a simulation in a window
+
+[⏫ Guides](README.md)
+
+You run a scenario from your own C++ program, and you want to see the robots move. robotik-sim shows the scenario, but with all its panels, and it runs its own loop. This guide opens the same 3D scene in a plain window, from a loop that your program keeps. It also takes a picture of the scene on a computer without a screen.
+
+The window and the pictures come from `librobotik-viewer`. It is the only RobotIK library that links OpenGL ([The layers](../architecture/02-the-layers.md)). A program that does not draw does not link it.
+
+## 🧪 Try the example
+
+The example program [examples/ViewScenario.cpp](../../examples/ViewScenario.cpp) is built with the project. Give it a scenario of a plugin:
+
+```bash
+make robotik-example-view robotik_pick_and_place
+./build/linux-gcc-debug/bin/robotik-example-view build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place.scenario.yaml
+```
+
+A window opens and the arm moves the cubes. Turn the camera with the left button of the mouse, move it with the right button, and bring it closer with the wheel. The program stops when you close the window, or when the scenario ends. Its exit code is the one of `robotik-run`: 0 when the run passed, 2 when it failed, 1 when it could not start.
+
+## 🪟 Open the window, then the simulation
+
+Open the window first. Compages sends the meshes to the GPU when the simulation loads them, so the OpenGL context of the window must exist before.
+
+```cpp
+#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Viewer/Viewer.hpp"
+
+using namespace robotik::literals;
+
+ROBOTIK_TRY_LET(viewer, robotik::Viewer::open({ .title = "RobotIK view" }));
+ROBOTIK_TRY_LET(simulation,
+                robotik::StandaloneSimulation::openPlugin(scenario, { .view = viewer.makeView() }));
+```
+
+`makeView()` gives a maker of the view (`ViewMaker`). The simulation calls it on its world when it opens, and it owns the view. Then the simulation puts the floor and the camera where the `host.view` section of `plugin.yaml` asks ([plugin.yaml](../reference/plugin.md)).
+
+The view is chosen when the simulation opens, and it cannot be added later. The meshes are loaded with the world. A view added later would have to load the world a second time.
+
+## 🔁 Write the loop
+
+Your program keeps the pace. The window adds no clock: `draw` waits for the next refresh of the screen, and that is all.
+
+```cpp
+while (viewer.isOpen() && !simulation.simulation().finished())
+{
+    simulation.step(0.01_s);
+    viewer.draw(simulation.simulation().time());
+}
+```
+
+`draw` gets the time of the simulation. The people of a story play their clips for the time that the simulation moved, so they stop when you stop the steps. Step the simulation on the thread that opened the window: the OpenGL context is current there.
+
+Destroy the simulation before the window. Do not call `draw` after the simulation that made the view is destroyed: the view went with it.
+
+## 📷 Take a picture without a screen
+
+A server, a test or a report has no screen. `OffscreenGpu` makes an OpenGL context without a window (EGL, Linux only). `RenderedScene::takePicture` draws the camera of the view into an image:
+
+```cpp
+#include "RobotIK/Viewer/OffscreenGpu.hpp"
+#include "RobotIK/Viewer/RenderedScene.hpp"
+
+ROBOTIK_TRY_LET(gpu, robotik::OffscreenGpu::open());
+robotik::RenderedScene* view = nullptr;
+ROBOTIK_TRY_LET(simulation, robotik::StandaloneSimulation::open(
+    scenario, nullptr, robotik::RenderedScene::maker({}, &view)));
+simulation.step(0.1_s);
+ROBOTIK_TRY_LET(picture, view->takePicture(simulation.simulation().time(), 640, 480));
+```
+
+The picture is RGB, top row first, as the pictures of the robot cameras. `takePicture` waits for the GPU. Take one for a report or for each step of a recorded episode, not for each physics step. The test [tests/Viewer/TestRenderedScene.cpp](../../tests/Viewer/TestRenderedScene.cpp) does the same.
+
+## 👁 Watch without changing the run
+
+With a `RenderedScene`, the robot cameras get real pictures. Without a view, they get none, and the scenario feeds the perception from the truth (`perception.blind`, [scenario file](../reference/scenario-file.md)). So by default, a run with a view is not the same run as a run without one.
+
+To watch a run without changing it, give the option `cameras = false`. The robot cameras then stay as blind as without a view:
+
+```cpp
+robotik::Viewer::open({ .view = { .cameras = false } });
+robotik::RenderedScene::maker({ .cameras = false }, &view);
+```
+
+A learning environment uses this option. An episode must not depend on whether someone watches it. `SimulationEnvironment` takes the same maker as its last argument ([Build reinforcement learning environments](reinforcement-learning.md)).
+
+## ⏱ What runs on the GPU, and when
+
+The simulation calls the view during a step: paint on a sheet, the clip of a person, a speech bubble. These calls only change memory of the CPU. The GPU work waits for `draw`, `takePicture` or the next robot camera, which first send what changed (`RenderedScene::upload`). A step draws nothing: the test `RenderedScene.StepsWithoutDrawing` counts the passes and the draws of the GPU during ten steps, and finds none.
+
+The robot cameras are the exception. The robot needs its picture during the step, so a camera draws the scene when the robot samples it. This is why the steps run on the thread of the OpenGL context.
+
+## 🚧 Limits
+
+- One window per program, and one scene per window. Several environments side by side are not done yet.
+- The window has no panel and no text. For the panels, use robotik-sim.
+- The window is not tested in the web page. `OffscreenGpu` does not exist there.
+- The Python binding of the window and of `takePicture` (Gymnasium `render_mode`) is not done yet.
+
+## 🔗 See also
+
+- [The layers](../architecture/02-the-layers.md): why only `librobotik-viewer` links OpenGL.
+- [Viewer.hpp](../../include/RobotIK/Viewer/Viewer.hpp), [RenderedScene.hpp](../../include/RobotIK/Viewer/RenderedScene.hpp) and [OffscreenGpu.hpp](../../include/RobotIK/Viewer/OffscreenGpu.hpp): the contracts.

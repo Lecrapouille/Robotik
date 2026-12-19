@@ -71,6 +71,13 @@ endif
 robotik-viewer.DESCRIPTION := RobotIK viewer: the 3D view of a simulation, drawn by Compages
 robotik-viewer.SOURCES := $(call robotik-sources,Viewer)
 robotik-viewer.DEPENDS := robotik-simulation Compages
+# The window of robotik::Viewer (GLFW) and the context without a window of
+# robotik::OffscreenGpu (EGL, Linux only). On the web, GLFW comes with the
+# page (-sUSE_GLFW=3).
+ifeq ($(TARGET_OS),Linux)
+    robotik-viewer.DEPENDS += Compages-Headless
+    robotik-viewer.PKG_CONFIG := glfw3 egl
+endif
 robotik-simulation.PROJECT_INFO := 1
 # The executables of BUILD/bin find the asset packs in ../share/robotik/packs
 # and the language models in ../share/robotik/llms, as once installed: links

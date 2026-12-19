@@ -41,15 +41,24 @@ StandaloneSimulation::~StandaloneSimulation()
 
 // ----------------------------------------------------------------------------
 Result<StandaloneSimulation> StandaloneSimulation::open(Scenario p_scenario,
-                                                        ScenarioLogic* p_logic)
+                                                        ScenarioLogic* p_logic,
+                                                        ViewMaker const& p_view)
 {
     // The cell and the assertions report a wrong world by throwing: this
     // is the border where it becomes a message.
     try
     {
         StandaloneSimulation opened;
+        if (p_view)
+        {
+            opened.m_view = p_view(*opened.m_world);
+        }
         opened.m_simulation = std::make_unique<Simulation>(
-            *opened.m_world, std::move(p_scenario), nullptr, p_logic);
+            *opened.m_world, std::move(p_scenario), opened.m_view.get(), p_logic);
+        if (opened.m_view)
+        {
+            opened.m_view->start(opened.m_simulation->cell().worldFrame(), ViewFraming{});
+        }
         return opened;
     }
     catch (std::exception const& error)
@@ -61,12 +70,13 @@ Result<StandaloneSimulation> StandaloneSimulation::open(Scenario p_scenario,
 // ----------------------------------------------------------------------------
 Result<StandaloneSimulation>
 StandaloneSimulation::open(std::filesystem::path const& p_file,
-                           ScenarioLogic* p_logic)
+                           ScenarioLogic* p_logic,
+                           ViewMaker const& p_view)
 {
     Scenario scenario;
     ROBOTIK_TRY_ASSIGN(scenario,
                        loadScenario(p_file, AssetResolver::standard()));
-    return open(std::move(scenario), p_logic);
+    return open(std::move(scenario), p_logic, p_view);
 }
 
 // ----------------------------------------------------------------------------
@@ -105,8 +115,18 @@ StandaloneSimulation::openPlugin(std::filesystem::path const& p_file,
     // The cell and the assertions report a wrong world by throwing.
     try
     {
+        if (p_setup.view)
+        {
+            opened.m_view = p_setup.view(*opened.m_world);
+        }
         opened.m_simulation = std::make_unique<Simulation>(
-            *opened.m_world, std::move(scenario), nullptr, plugin.logic());
+            *opened.m_world, std::move(scenario), opened.m_view.get(), plugin.logic());
+        if (opened.m_view)
+        {
+            opened.m_view->start(
+                opened.m_simulation->cell().worldFrame(),
+                framingOf(plugin.catalog().matchScenario(p_file).package));
+        }
     }
     catch (std::exception const& error)
     {

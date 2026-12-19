@@ -22,6 +22,7 @@ The code uses these conventions:
 | Run a job: skills, controller, beliefs | `Mission` | [`Mission`](robotic-cell.md#-mission-what-the-robots-do) |
 | Read the world state, simulation time, and ground truth | `RoboticCell` (and `Simulation` for the verdict) | [`RoboticCell`](robotic-cell.md#-roboticcell-what-exists) |
 | Run a plugin scenario without a window | `StandaloneSimulation::openPlugin` | [`StandaloneSimulation`](robotic-cell.md#-standalonesimulation) |
+| See a simulation in a window, or take a picture of it without a screen | `Viewer`, `RenderedScene`, `OffscreenGpu` | [Show a simulation in a window](../../guides/show-a-simulation-in-a-window.md) |
 | Choose between the robot API, its runtime, and a standalone robot | `Robot`, `RobotRuntime`, `StandaloneRobot` | [The robot](robot.md#-three-classes-one-robot) |
 | Read joints and sensors or compute kinematics from a skill | `Robot` | [The robot](robot.md#-robot-the-methods-you-use-most) |
 | Step a robot, connect a backend, read ground truth, or write a driver | `RobotRuntime`, `RobotBackend`, `PhysicsWorld` | [The robot](robot.md#-robotruntime-the-methods-you-use-most) |
