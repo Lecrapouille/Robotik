@@ -89,14 +89,24 @@ The simulation calls the view during a step: paint on a sheet, the clip of a per
 
 The robot cameras are the exception. The robot needs its picture during the step, so a camera draws the scene when the robot samples it. This is why the steps run on the thread of the OpenGL context.
 
+## 🤖 A robot alone
+
+`StandaloneRobot` takes the view in its `Setup`, as a simulation does: `setup.view = viewer.makeView();` before `StandaloneRobot::open`. The camera starts at its default place, because a robot alone has no package to frame it.
+
+## 🐍 From C and from Python
+
+`librobotik-c` does not link OpenGL, so its open functions take the view as a pair of a C function and a pointer: `rk_view_maker`, the last argument of `rk_robot_open`, `rk_simulation_open` and `rk_pool_open`. NULL opens without a view. A pool gives the view to its environment 0 only. A second library, `librobotik-viewer-c` ([robotik_viewer_c.h](../../src/capi/robotik_viewer_c.h)), makes the pair: `rkv_window_open` or `rkv_offscreen_open`, then `rkv_maker`, then `rkv_draw` or `rkv_picture`. It keeps its own error message (`rkv_last_error`). The test `ViewerCApi.PicturesOfARobotWithoutAScreen` shows the calls in order.
+
+PyRobotIK wraps them: `rk.Viewer` and `rk.Offscreen`, given as `view=` to `Robot`, `Mission.load` and `rl.VectorEnv`, and the `render_mode` of Gymnasium on `rl.Environment`. Its guide "Watch a robot in 3D" (`doc/guides/watch-in-3d.md` of PyRobotIK) gives the steps.
+
 ## 🚧 Limits
 
 - One window per program, and one scene per window. Several environments side by side are not done yet.
 - The window has no panel and no text. For the panels, use robotik-sim.
 - The window is not tested in the web page. `OffscreenGpu` does not exist there.
-- The Python binding of the window and of `takePicture` (Gymnasium `render_mode`) is not done yet.
 
 ## 🔗 See also
 
 - [The layers](../architecture/02-the-layers.md): why only `librobotik-viewer` links OpenGL.
+- [robotik_viewer_c.h](../../src/capi/robotik_viewer_c.h): the view from C.
 - [Viewer.hpp](../../include/RobotIK/Viewer/Viewer.hpp), [RenderedScene.hpp](../../include/RobotIK/Viewer/RenderedScene.hpp) and [OffscreenGpu.hpp](../../include/RobotIK/Viewer/OffscreenGpu.hpp): the contracts.

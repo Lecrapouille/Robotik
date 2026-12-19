@@ -233,4 +233,11 @@ RenderedScene* Viewer::getView() const
     return m_impl ? m_impl->view : nullptr;
 }
 
+// -----------------------------------------------------------------------------
+void Viewer::setView(RenderedScene* p_view)
+{
+    m_impl->view = p_view;
+    m_impl->failed = false;
+}
+
 } // namespace robotik

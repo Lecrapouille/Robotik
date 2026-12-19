@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+// -----------------------------------------------------------------------------
 //! The 6-axis arm of the asset pack, as a C caller gives it.
 static std::string armFile()
 {
@@ -28,7 +29,7 @@ TEST(CApi, TheVersionIsTheOneOfTheHeader)
 // ----------------------------------------------------------------------------
 TEST(CApi, MovesAJointOfARobotOpenedAlone)
 {
-    rk_robot* arm = rk_robot_open(armFile().c_str(), 1, 0, 0);
+    rk_robot* arm = rk_robot_open(armFile().c_str(), 1, 0, 0, nullptr);
     ASSERT_NE(arm, nullptr) << rk_last_error();
 
     int const count = rk_joint_count(arm, RK_OWNER_ROBOT);
@@ -52,7 +53,7 @@ TEST(CApi, MovesAJointOfARobotOpenedAlone)
 // ----------------------------------------------------------------------------
 TEST(CApi, ABadPeriodIsAnErrorAndMovesNothing)
 {
-    rk_robot* arm = rk_robot_open(armFile().c_str(), 1, 0, 0);
+    rk_robot* arm = rk_robot_open(armFile().c_str(), 1, 0, 0, nullptr);
     ASSERT_NE(arm, nullptr) << rk_last_error();
     EXPECT_EQ(rk_robot_step(arm, 0.0, 1), RK_ERROR);
     EXPECT_NE(std::string(rk_last_error()).find("not positive"), std::string::npos)
@@ -81,7 +82,7 @@ TEST(CApi, MistakesOfTheCallerAreCodesNotCrashes)
     rk_simulation_close(nullptr);
     rk_pool_close(nullptr);
 
-    rk_robot* arm = rk_robot_open(armFile().c_str(), 0, 0, 0);
+    rk_robot* arm = rk_robot_open(armFile().c_str(), 0, 0, 0, nullptr);
     ASSERT_NE(arm, nullptr) << rk_last_error();
     // A joint, an owner, a mode or a frame that does not exist.
     double limits[5] = {};
@@ -105,14 +106,14 @@ TEST(CApi, MistakesOfTheCallerAreCodesNotCrashes)
 // ----------------------------------------------------------------------------
 TEST(CApi, AFileThatDoesNotOpenIsAMessage)
 {
-    EXPECT_EQ(rk_robot_open("robotik.robots.generic.arm6.no_such_robot", 1, 0, 0),
+    EXPECT_EQ(rk_robot_open("robotik.robots.generic.arm6.no_such_robot", 1, 0, 0, nullptr),
               nullptr);
     EXPECT_NE(std::string(rk_last_error()).find("no_such_robot"), std::string::npos);
-    EXPECT_EQ(rk_robot_open(nullptr, 1, 0, 0), nullptr);
-    EXPECT_EQ(rk_simulation_open("no/such.scenario.yaml", nullptr), nullptr);
+    EXPECT_EQ(rk_robot_open(nullptr, 1, 0, 0, nullptr), nullptr);
+    EXPECT_EQ(rk_simulation_open("no/such.scenario.yaml", nullptr, nullptr), nullptr);
     EXPECT_STRNE(rk_last_error(), "");
     EXPECT_EQ(rk_pool_open("no/such.scenario.yaml", nullptr, nullptr, 0, 0, 1,
-                           nullptr, nullptr, nullptr, 0, 0, 0.05, 0.01, 0),
+                           nullptr, nullptr, nullptr, 0, 0, 0.05, 0.01, 0, nullptr),
               nullptr);
     EXPECT_STRNE(rk_last_error(), "");
 }

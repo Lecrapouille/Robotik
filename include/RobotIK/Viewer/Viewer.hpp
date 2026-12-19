@@ -122,6 +122,11 @@ public:
     //! @return The view drawn, or null before a simulation made one.
     [[nodiscard]] RenderedScene* getView() const;
 
+    //! Draws @p_view from now on, or nothing when null: call it with null
+    //! before the simulation that owns the view is destroyed, when the
+    //! window stays open; @ref makeView calls it with the view it makes.
+    void setView(RenderedScene* p_view);
+
 private:
 
     struct Impl;

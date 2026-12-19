@@ -303,12 +303,34 @@ std::vector<std::string> split(char const* p_lines)
 }
 
 // ----------------------------------------------------------------------------
+//! The C++ maker of a view of the C interface; empty for NULL (headless).
+//! The view the C maker returns is owned by the opened object.
+// ----------------------------------------------------------------------------
+robotik::ViewMaker viewOf(rk_view_maker const* p_view)
+{
+    if (p_view == nullptr || p_view->make == nullptr)
+    {
+        return {};
+    }
+    rk_view_maker const maker = *p_view;
+    return [maker](compages::world::World& p_world) -> std::unique_ptr<robotik::SceneView>
+    {
+        void* made = maker.make(&p_world, maker.user);
+        if (made == nullptr)
+        {
+            throw std::runtime_error("the view could not be made");
+        }
+        return std::unique_ptr<robotik::SceneView>(static_cast<robotik::SceneView*>(made));
+    };
+}
+
+// ----------------------------------------------------------------------------
 //! Opens a scenario with the library of its package. RobotIK looks for the
 //! plugin packages next to the program, which is not RobotIK here (Python):
 //! @p p_plugins names their folder.
 // ----------------------------------------------------------------------------
 robotik::Result<robotik::StandaloneSimulation>
-openScenario(char const* p_file, char const* p_plugins)
+openScenario(char const* p_file, char const* p_plugins, robotik::ViewMaker p_view = {})
 {
     if (p_file == nullptr)
     {
@@ -319,6 +341,7 @@ openScenario(char const* p_file, char const* p_plugins)
     {
         setup.plugins = p_plugins;
     }
+    setup.view = std::move(p_view);
     return robotik::StandaloneSimulation::openPlugin(p_file, std::move(setup));
 }
 
@@ -356,10 +379,11 @@ class ScenarioEnvironment final: public robotik::Environment
 public:
 
     // -----------------------------------------------------------------------------
-    explicit ScenarioEnvironment(LearningSpec const& p_spec)
+    ScenarioEnvironment(LearningSpec const& p_spec, robotik::ViewMaker p_view)
         : m_spec(p_spec),
           m_standalone(take(openScenario(p_spec.file.c_str(),
-                                         p_spec.plugins.c_str())))
+                                         p_spec.plugins.c_str(),
+                                         std::move(p_view))))
     {
         m_joints = robot().getJoints().countJoints();
     }
@@ -512,7 +536,8 @@ RK_API char const* rk_last_error(void)
 RK_API rk_robot* rk_robot_open(char const* p_model,
                                int p_physics,
                                int p_floor,
-                               int p_floating)
+                               int p_floating,
+                               rk_view_maker const* p_view)
 {
     return guarded<rk_robot*>(nullptr, [&]() -> rk_robot* {
         if (p_model == nullptr)
@@ -531,6 +556,7 @@ RK_API rk_robot* rk_robot_open(char const* p_model,
             physics.floor = p_floor != 0;
             setup.physics = physics;
         }
+        setup.view = viewOf(p_view);
         return new rk_robot{ take(robotik::StandaloneRobot::open(p_model, setup)) };
     });
 }
@@ -766,10 +792,12 @@ RK_API int rk_inverse_kinematics(void* p_handle,
 // ============================================================================
 
 // ----------------------------------------------------------------------------
-RK_API rk_simulation* rk_simulation_open(char const* p_file, char const* p_plugins)
+RK_API rk_simulation* rk_simulation_open(char const* p_file,
+                                         char const* p_plugins,
+                                         rk_view_maker const* p_view)
 {
     return guarded<rk_simulation*>(nullptr, [&]() -> rk_simulation* {
-        return new rk_simulation{ take(openScenario(p_file, p_plugins)), {} };
+        return new rk_simulation{ take(openScenario(p_file, p_plugins, viewOf(p_view))), {} };
     });
 }
 
@@ -806,6 +834,14 @@ RK_API int rk_simulation_step(rk_simulation* p_sim, double p_dt, int p_count)
             sim.step(robotik::Seconds(p_dt));
         }
         return sim.finished() ? 1 : 0;
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API double rk_simulation_time(rk_simulation* p_sim)
+{
+    return guarded(std::numeric_limits<double>::quiet_NaN(), [&] {
+        return need(p_sim).standalone.simulation().time().value();
     });
 }
 
@@ -918,7 +954,8 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
                              double p_failure,
                              double p_control,
                              double p_physics,
-                             int p_max_steps)
+                             int p_max_steps,
+                             rk_view_maker const* p_view)
 {
     return guarded<rk_pool*>(nullptr, [&]() -> rk_pool* {
         if (p_file == nullptr)
@@ -954,9 +991,16 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
         spec.physics = p_physics;
         spec.max_steps = static_cast<std::uint32_t>(std::max(0, p_max_steps));
         LearningSpec const copy = spec;
+        robotik::ViewMaker const view = viewOf(p_view);
+        // The pool builds its environments on this thread: environment 0
+        // loads its meshes where the OpenGL context is current.
         handle->pool = std::make_unique<robotik::EnvironmentPool>(
             static_cast<std::size_t>(p_count),
-            [copy](std::size_t) { return std::make_unique<ScenarioEnvironment>(copy); },
+            [copy, view](std::size_t p_index)
+            {
+                return std::make_unique<ScenarioEnvironment>(
+                    copy, p_index == 0U ? view : robotik::ViewMaker{});
+            },
             robotik::Seed(p_seed),
             static_cast<std::size_t>(std::max(0, p_threads)));
         handle->ends.assign(static_cast<std::size_t>(p_count), 0U);

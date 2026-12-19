@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+
+// ****************************************************************************
+//! @file robotik_viewer_c.h
+//! The C interface of the 3D view of RobotIK (librobotik-viewer-c.so): a
+//! window that shows a robot or a scenario, and pictures taken without a
+//! screen, for the programs that use librobotik-c (Python with ctypes).
+//!
+//! Why a library apart from librobotik-c: only this one links OpenGL
+//! (through librobotik-viewer). A training server loads librobotik-c alone
+//! and carries no OpenGL; a program loads this one only when it wants to
+//! see the robots.
+//!
+//! How: open a view (@ref rkv_window_open or @ref rkv_offscreen_open), give
+//! its maker (@ref rkv_maker) to @c rk_robot_open, @c rk_simulation_open or
+//! @c rk_pool_open, then draw (@ref rkv_draw) or take pictures
+//! (@ref rkv_picture) between two steps.
+//!
+//! @par Contract
+//! - Promises: no C++ exception leaves a function of this file. A function
+//!   that fails returns @c RK_ERROR (or NULL) and keeps the reason for
+//!   @ref rkv_last_error, in the calling thread.
+//! - Expects: the view is opened before the object it draws, on the thread
+//!   that steps that object (the OpenGL context is current there: Compages
+//!   sends the meshes to the GPU when they load). Call @ref rkv_detach
+//!   before the object is closed when the view stays open. One view of
+//!   either kind at a time in a program.
+//! - Not real time; desktop only.
+//!
+//! @code
+//! rkv_view* view = rkv_offscreen_open(0);
+//! rk_view_maker const maker = rkv_maker(view);
+//! rk_simulation* sim = rk_simulation_open(file, plugins, &maker);
+//! rk_simulation_step(sim, 0.01, 100);
+//! unsigned char rgb[320 * 240 * 3];
+//! rkv_picture(view, rk_simulation_time(sim), 320, 240, rgb);
+//! rkv_detach(view);
+//! rk_simulation_close(sim);
+//! rkv_close(view);
+//! @endcode
+// ****************************************************************************
+
+#pragma once
+
+#include "robotik_c.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+//! A window, or an OpenGL context without a window, and the last view
+//! made by its maker (C++: robotik::Viewer or robotik::OffscreenGpu, and
+//! robotik::RenderedScene).
+typedef struct rkv_view rkv_view;
+
+//! @return Why the last failed call of this thread failed; empty text when
+//!   none failed.
+RK_API char const* rkv_last_error(void);
+
+//! Opens a window with an OpenGL context, current on this thread.
+//! @param p_title The title of the window.
+//! @param p_width The width of the window, in screen pixels.
+//! @param p_height The height of the window.
+//! @param p_cameras 1: the views made give their pictures to the robot
+//!   cameras; 0: they only watch, and the run is the same as headless.
+//! @return The view, or NULL (@ref rkv_last_error: no screen, no OpenGL 4.5).
+RK_API rkv_view* rkv_window_open(char const* p_title,
+                                 int p_width,
+                                 int p_height,
+                                 int p_cameras);
+
+//! Opens an OpenGL context without a window (EGL), current on this thread,
+//! for pictures on a computer without a screen.
+//! @param p_cameras As for @ref rkv_window_open.
+//! @return The view, or NULL (@ref rkv_last_error: no GPU, no EGL).
+RK_API rkv_view* rkv_offscreen_open(int p_cameras);
+
+//! Closes the window or the context. Close the objects it draws first.
+//! NULL is allowed.
+RK_API void rkv_close(rkv_view* p_view);
+
+//! @return The maker to give to an @c rk_*_open function; each object
+//!   opened with it replaces the view drawn. A maker of a NULL view makes
+//!   nothing (headless).
+RK_API rk_view_maker rkv_maker(rkv_view* p_view);
+
+//! The object that owns the view drawn is about to be closed: the view
+//! draws nothing until the next object is opened with its maker.
+RK_API void rkv_detach(rkv_view* p_view);
+
+//! Draws the view in the window and shows it; waits for the next refresh of
+//! the screen.
+//! @param p_now The clock of the object drawn (s): the clips of the people
+//!   play for the time it moved.
+//! @return @c RK_OK; @c RK_ERROR for a view without a window, or when the
+//!   GPU failed.
+RK_API int rkv_draw(rkv_view* p_view, double p_now);
+
+//! @return 1 while the window is open; 0 once the user closed it, or for a
+//!   view without a window.
+RK_API int rkv_is_open(rkv_view* p_view);
+
+//! Takes a picture of the view, from its camera: RGB, 3 bytes a pixel, top
+//! row first. Waits for the GPU.
+//! @param p_now As for @ref rkv_draw.
+//! @param p_out @p p_width * @p p_height * 3 bytes.
+//! @return @c RK_OK, or @c RK_ERROR (no view made yet, a GPU error).
+RK_API int rkv_picture(rkv_view* p_view,
+                       double p_now,
+                       int p_width,
+                       int p_height,
+                       unsigned char* p_out);
+
+#ifdef __cplusplus
+}
+#endif

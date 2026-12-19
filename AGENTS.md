@@ -127,7 +127,9 @@ src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHtt
              hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)
 src/capi/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, opaque handles, RK_ERROR +
              `rk_last_error`, no exception crosses it) over StandaloneRobot/Simulation and EnvironmentPool;
-             loaded by PyRobotIK with ctypes; a change of a function raises RK_API_VERSION; tests in tests/CApi
+             loaded by PyRobotIK with ctypes; a change of a function raises RK_API_VERSION; tests in tests/CApi;
+             the opens take an `rk_view_maker` (NULL: headless). robotik-viewer-c (`robotik_viewer_c.h`, `rkv_*`,
+             own error `rkv_last_error`) over librobotik-viewer: window or EGL context, the maker, draw, picture
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)

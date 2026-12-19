@@ -27,6 +27,7 @@ StandaloneRobot::~StandaloneRobot()
     // the runtime, then the world.
     m_scene.reset();
     m_runtime.reset();
+    m_view.reset();
 }
 
 // ----------------------------------------------------------------------------
@@ -67,8 +68,18 @@ Result<StandaloneRobot> StandaloneRobot::open(std::string const& p_model,
             robot.m_runtime->connect(std::move(backend));
         }
         robot.m_runtime->hold(p_setup.home);
-        robot.m_scene =
-            std::make_unique<RobotScene>(*robot.m_world, *robot.m_runtime);
+        if (p_setup.view)
+        {
+            robot.m_view = p_setup.view(*robot.m_world);
+        }
+        robot.m_scene = std::make_unique<RobotScene>(
+            *robot.m_world, *robot.m_runtime, robot.m_view.get());
+        if (robot.m_view)
+        {
+            // No cell, so no world frame: an entity at the origin holds the
+            // floor, which stays there when a free base walks away.
+            robot.m_view->start(robot.m_world->entity("world_frame"), ViewFraming{});
+        }
         return robot;
     }
     catch (std::exception const& error)

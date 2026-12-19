@@ -18,4 +18,15 @@ ifneq ($(TARGET_OS),Emscripten)
     robotik-c.CXXFLAGS := $(ROBOTIK_CXXFLAGS) -fvisibility=hidden -fvisibility-inlines-hidden
     robotik-c.LDFLAGS := $(ROBOTIK_LDFLAGS) -Wl,--exclude-libs,ALL
     robotik-c.DEPENDS := robotik-simulation json
+
+    # The 3D view, apart: only this library links OpenGL (robotik_viewer_c.h).
+    TARGETS += robotik-viewer-c
+    robotik-viewer-c.TYPE := shared
+    robotik-viewer-c.DESCRIPTION := C interface of the 3D view of RobotIK: a window and pictures without a screen
+    robotik-viewer-c.SOURCES := robotik_viewer_c.cpp
+    robotik-viewer-c.PUBLIC_INCLUDES := .
+    robotik-viewer-c.DEFINES := ROBOTIK_C_BUILD
+    robotik-viewer-c.CXXFLAGS := $(ROBOTIK_CXXFLAGS) -fvisibility=hidden -fvisibility-inlines-hidden
+    robotik-viewer-c.LDFLAGS := $(ROBOTIK_LDFLAGS) -Wl,--exclude-libs,ALL
+    robotik-viewer-c.DEPENDS := robotik-viewer
 endif

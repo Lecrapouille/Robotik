@@ -37,7 +37,7 @@
 //!
 //! @code
 //! rk_robot* arm = rk_robot_open("robotik.robots.generic.arm6.robot_6axis",
-//!                               1, 1, 0);
+//!                               1, 1, 0, NULL);
 //! if (arm == NULL) { puts(rk_last_error()); return 1; }
 //! rk_joint_command(arm, RK_OWNER_ROBOT, 0, RK_JOINT_POSITION, 0.8);
 //! if (rk_robot_step(arm, 0.01, 100) == RK_UNHEALTHY)
@@ -120,6 +120,22 @@ typedef struct rk_simulation rk_simulation;
 //! Copies of a scenario as learning environments (C++: EnvironmentPool).
 typedef struct rk_pool rk_pool;
 
+//! Makes the 3D view of a robot, a scenario or a learning environment when
+//! it is opened (C++: ViewMaker). This library never draws: the maker comes
+//! from librobotik-viewer-c (@c rkv_maker in robotik_viewer_c.h), which a
+//! program loads only when it wants to see the robots. Give NULL instead of
+//! a maker for a run without a view (headless).
+typedef struct rk_view_maker
+{
+    //! Makes the view on @p p_world (a compages::world::World) and returns
+    //! it (a robotik::SceneView, given to the opened object, which deletes
+    //! it), or NULL when it cannot. Both libraries come from the same
+    //! RobotIK build: the C++ objects pass as void*.
+    void* (*make)(void* p_world, void* p_user);
+    //! Given back to @ref make.
+    void* user;
+} rk_view_maker;
+
 //! @return @ref RK_API_VERSION of the library loaded.
 RK_API int rk_api_version(void);
 
@@ -138,11 +154,13 @@ RK_API char const* rk_last_error(void);
 //!   1: MuJoCo.
 //! @param p_floor 1: MuJoCo adds a floor.
 //! @param p_floating 1: the base is free (a walking robot); 0: bolted.
+//! @param p_view Makes the 3D view of the robot, or NULL for none.
 //! @return The robot, or NULL (@ref rk_last_error).
 RK_API rk_robot* rk_robot_open(char const* p_model,
                                int p_physics,
                                int p_floor,
-                               int p_floating);
+                               int p_floating,
+                               rk_view_maker const* p_view);
 
 //! Frees the robot. NULL is allowed.
 RK_API void rk_robot_close(rk_robot* p_robot);
@@ -245,9 +263,12 @@ RK_API int rk_inverse_kinematics(void* p_handle,
 //! Opens a scenario with the library of its plugin package.
 //! @param p_plugins Folder of the plugin packages (lib/robotik/plugins of
 //!   the build), or NULL / empty for ROBOTIK_PLUGINS and the default.
+//! @param p_view Makes the 3D view of the scenario, placed as the
+//!   @c host.view section of its package asks, or NULL for none.
 //! @return The scenario, or NULL (@ref rk_last_error).
 RK_API rk_simulation* rk_simulation_open(char const* p_file,
-                                         char const* p_plugins);
+                                         char const* p_plugins,
+                                         rk_view_maker const* p_view);
 
 //! Frees the scenario. NULL is allowed.
 RK_API void rk_simulation_close(rk_simulation* p_sim);
@@ -260,6 +281,11 @@ RK_API int rk_simulation_reset(rk_simulation* p_sim, long long p_seed);
 //! Steps @p p_count times by @p p_dt seconds, or until the run ends.
 //! @return 1 when the run ended, 0 when not, @ref RK_ERROR.
 RK_API int rk_simulation_step(rk_simulation* p_sim, double p_dt, int p_count);
+
+//! @return The clock of the scenario (s since the start), or NaN for a
+//!   NULL handle (@ref rk_last_error). Cheaper than @ref rk_simulation_state, for a
+//!   view that follows the run.
+RK_API double rk_simulation_time(rk_simulation* p_sim);
 
 //! Ends the run now and evaluates the final assertions.
 //! @return @ref RK_OK or @ref RK_ERROR.
@@ -299,6 +325,11 @@ RK_API int rk_simulation_achieve(rk_simulation* p_sim, char const* p_goals);
 //! @param p_control Seconds between two actions.
 //! @param p_physics Seconds of one physics step.
 //! @param p_max_steps Actions per episode before a time limit; 0: none.
+//! @param p_view Makes the 3D view of environment 0 only, or NULL for none.
+//!   Environment 0 is built on the calling thread (the thread of the
+//!   OpenGL context), then stepped by a worker: give a view that only
+//!   watches, whose steps use no GPU (@c rkv_offscreen_open with
+//!   @c cameras 0), and draw between two @ref rk_pool_step.
 //! @return The pool, or NULL (@ref rk_last_error).
 RK_API rk_pool* rk_pool_open(char const* p_file,
                              char const* p_plugins,
@@ -313,7 +344,8 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
                              double p_failure,
                              double p_control,
                              double p_physics,
-                             int p_max_steps);
+                             int p_max_steps,
+                             rk_view_maker const* p_view);
 
 //! Frees the pool and joins its threads. NULL is allowed.
 RK_API void rk_pool_close(rk_pool* p_pool);
