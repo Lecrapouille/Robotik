@@ -77,8 +77,12 @@ Result<StandaloneRobot> StandaloneRobot::open(std::string const& p_model,
         if (robot.m_view)
         {
             // No cell, so no world frame: an entity at the origin holds the
-            // floor, which stays there when a free base walks away.
-            robot.m_view->start(robot.m_world->entity("world_frame"), ViewFraming{});
+            // floor, which stays there when a free base walks away. It turns
+            // as the robot does from its URDF (z up) to the world of the
+            // view, as the frame of a cell does (RoboticCell::worldFrame).
+            compages::world::Entity frame = robot.m_world->entity("world_frame");
+            frame.rotation(robot.m_scene->getUrdfFrame());
+            robot.m_view->start(frame, ViewFraming{});
         }
         return robot;
     }

@@ -11,6 +11,8 @@
 #include "main.hpp"
 
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
+#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 #include "RobotIK/Viewer/Mosaic.hpp"
 #include "RobotIK/Viewer/OffscreenGpu.hpp"
@@ -99,5 +101,31 @@ TEST(Mosaic, EachSimulationTakesTheNextTile)
     EXPECT_EQ(mosaic.getScene(1), nullptr);
     picture = robotik::require(mosaic.takePicture(now, 320, 120));
     EXPECT_GT(emptyShare(picture, 162, 320), 0.99);
+    mosaic.forget();
+}
+
+// -----------------------------------------------------------------------------
+TEST(Mosaic, ARobotAloneStandsOnItsFloor)
+{
+    auto gpu = robotik::OffscreenGpu::open();
+    if (!gpu)
+    {
+        GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
+    }
+    robotik::Mosaic mosaic({}, { .cameras = false });
+    robotik::StandaloneRobot::Setup setup;
+    setup.view = mosaic.maker();
+    robotik::StandaloneRobot robot = robotik::require(robotik::StandaloneRobot::open(
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(), setup));
+    // The floor hangs from the world frame: it turns from z up (the URDF) to
+    // the world of the view as the robot does, as in a cell.
+    compages::Quatf const frame = robot.getWorld().lookup("world_frame").rotation();
+    compages::Quatf const urdf = robot.getScene().getUrdfFrame();
+    float dot = 0.0F;
+    for (size_t i = 0; i < 4u; ++i)
+    {
+        dot += frame[i] * urdf[i];
+    }
+    EXPECT_NEAR(std::abs(dot), 1.0F, 1e-5F);
     mosaic.forget();
 }
