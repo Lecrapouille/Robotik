@@ -509,7 +509,7 @@ Result<T> read(ParamSpec const& p_spec,
 //! Reads every argument, then calls the function; the first error wins.
 template <typename Fn, typename Arguments, std::size_t... I>
 Result<Launch> invoke(Fn& p_fn,
-                      std::span<ParamSpec const> p_params,
+                      [[maybe_unused]] std::span<ParamSpec const> p_params,
                       ToolArgs const& p_args,
                       ObjectsByType const& p_objects,
                       std::index_sequence<I...>)

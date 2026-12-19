@@ -119,7 +119,7 @@ struct ConditionQuery
     //! it instead of @ref answer. A program built without exceptions needs
     //! it to refuse an unknown entity at load; without it, the error comes
     //! at the first answer.
-    std::function<Result<void>(std::vector<std::string> const&)> check;
+    std::function<Result<void>(std::vector<std::string> const&)> check = {};
 };
 
 // ****************************************************************************

@@ -17,21 +17,6 @@
 #include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
 
-// -----------------------------------------------------------------------------
-//! Limits of the camera rig: from a few centimetres to a few metres for a
-//! robot cell, or what the package asks.
-static void tuneViewRig(compages::world::World& p_world,
-                        compages::world::Entity p_camera,
-                        std::array<float, 2> const& p_distance)
-{
-    if (compages::world::Rig* rig =
-            p_world.routines().find<compages::world::Rig>(p_camera))
-    {
-        rig->controller.min_distance = p_distance[0];
-        rig->controller.max_distance = p_distance[1];
-    }
-}
-
 #include <array>
 #include <fstream>
 #include <iostream>
@@ -329,19 +314,16 @@ void App::load(bool p_keep_tool)
     simulation.reset();
     logic.reset();
     plugins.release();
+    scene = nullptr;
     scene_view.reset();
-    scene.reset();
+    camera_pictures = {};
     world = std::make_unique<compages::world::World>();
-    scene = std::make_unique<compages::renderer::Scene>(*world);
-    auto const clear = viewClearColor();
-    scene->background(clear.x, clear.y, clear.z).ambient(0.35F, 0.35F, 0.38F);
-    // A sun about 40 degrees high, from the side: the shadows stretch on
-    // the floor and show where each object stands.
-    scene->sun("Sun").rotation(robotik::Radians(-0.75F),
-                               compages::Vector3f(1.0F, 0.0F, 0.6F));
-    view_camera = scene->camera("ViewCamera");
-    scene->activeCamera(view_camera);
-    scene_view = std::make_unique<SimulatorView>(*scene);
+    scene_view = std::make_unique<robotik::RenderedScene>(*world);
+#ifdef ROBOTIK_FONTS_DIR
+    scene_view->setFont(std::filesystem::path(ROBOTIK_FONTS_DIR) / "Roboto-Medium.ttf");
+#endif
+    scene = &scene_view->getScene();
+    view_camera = scene_view->getViewCamera();
     try
     {
         scenario_text = readText(scenario_path);
@@ -456,48 +438,11 @@ void App::load(bool p_keep_tool)
 
     // Compages uses Y pointing up. After converting the robot model, the robot
     // stands on the XZ plane. View the table from above and in front. A package
-    // can replace this camera setting.
-    robotik::PluginPackage const* package =
-        plugins.catalog().matchScenario(scenario_path).package;
-    bool const has_view = package != nullptr && package->has_view;
-    if (!scene_view->hasGround() && (!has_view || package->floor))
-    {
-        // A grid on the floor: distances and heights read at a glance.
-        static std::filesystem::path const grid = floorGrid();
-        compages::world::Entity floor =
-            scene->plane("Floor", compages::renderer::texture(grid.string()));
-        // In the world, not on the robot: a floating base would carry it.
-        floor.parent(simulation->cell().worldFrame())
-            .position(0.0F, 0.0F, -0.001F)
-            .scale(3.0F);
-        noShadow(floor);
-    }
-    if (has_view)
-    {
-        view_camera.position(package->eye[0], package->eye[1], package->eye[2])
-            .add<compages::world::Rig>(compages::Vector3f(
-                package->target[0], package->target[1], package->target[2]));
-        tuneViewRig(*world,
-                    view_camera,
-                    { package->distance[0], package->distance[1] });
-        auto& lens = view_camera.get<compages::world::Camera>();
-        lens.near_plane = package->clip[0];
-        lens.far_plane = package->clip[1];
-        if (package->has_background)
-        {
-            // The Scene clears its view with its background.
-            scene->background(package->background[0],
-                              package->background[1],
-                              package->background[2]);
-        }
-    }
-    else
-    {
-        view_camera.position(1.6F, 1.2F, 1.6F)
-            .add<compages::world::Rig>(compages::Vector3f(0.35F, 0.15F, 0.0F));
-        tuneViewRig(*world, view_camera, { 0.15F, 20.0F });
-    }
-    if (auto prepared = scene->prepare(); !prepared)
+    // can replace this camera setting (host.view of plugin.yaml).
+    scene_view->frame(simulation->cell().worldFrame(),
+                      robotik::framingOf(
+                          plugins.catalog().matchScenario(scenario_path).package));
+    if (robotik::Result<void> prepared = scene_view->prepare(); !prepared)
     {
         error = prepared.error();
     }

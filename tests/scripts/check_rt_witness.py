@@ -610,6 +610,31 @@ def main():
         for line in includes[label]:
             print("   " + line)
 
+    # 4b. No graphics below the viewer: a program without a screen (a
+    # robot, a CI server, Python through the C interface) carries no OpenGL.
+    print("== No OpenGL in rt, core, simulation and the C interface: ", end="")
+    graphic = []
+    for name in ("robotik-rt", "robotik-core", "robotik-simulation", "robotik-c"):
+        path = build / "lib" / f"lib{name}.so"
+        if not path.exists():
+            continue
+        linked = [n for n in needed(path)
+                  if re.search(r"viewer|libGL|libEGL|glfw|GLESv", n)]
+        symbols = run(["nm", "-DC", "--defined-only", str(path)],
+                      env=dict(os.environ, LC_ALL="C"))
+        drawn = len(re.findall(r" compages::(gpu|renderer)::", symbols))
+        if linked or drawn:
+            graphic.append(f"lib{name}.so: {', '.join(linked) or ''}"
+                           f"{' ' if linked and drawn else ''}"
+                           f"{f'{drawn} Compages GPU or renderer symbols' if drawn else ''}")
+    if graphic:
+        print("FAILS")
+        for line in graphic:
+            print("   " + line)
+        failed.append("graphics")
+    else:
+        print("ok")
+
     # 5. Run.
     if "link" not in failed:
         urdf = root / "tests" / "data" / "robots" / "simple_revolute_robot.urdf"

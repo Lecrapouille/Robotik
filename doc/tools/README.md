@@ -97,12 +97,12 @@ An error names the file and the first compiler errors. Do not add the file to `W
 
 The problem: a program that drives motors must link `librobotik-rt` alone, and its control loop must not allocate memory ([The real-time core](../architecture/14-the-real-time-core.md)). Neither can be seen by reading the code: an allocation can hide in a library, and a missing symbol appears only at the link.
 
-How it works: the script writes a small C++ program, the **witness**, into the build folder. The witness builds a team of one arm with an IMU, a range scanner and a fake driver that loses the link ten times, plays a planned move and solves an inverse kinematics at each of 1000 steps. The script then:
+How it works: the script writes a small C++ program, the **witness**, into the build folder. The witness builds a team of one arm with an IMU, a range scanner and a fake driver that loses the link for 10 steps in each 100, plays a planned move and solves an inverse kinematics at each of 1000 steps. The script then:
 
 1. compiles the witness with the include folders of `robotik-rt` only (no MuJoCo, no 3D world, no BlackThorn);
 2. links it with `librobotik-rt` alone;
 3. lists the libraries that `librobotik-rt` needs (with `readelf`) and refuses one that is not in `ALLOWED_NEEDED`;
-4. lists the includes of forbidden libraries in `Common/`, `Hal/` and `Robot/` (`FORBIDDEN_INCLUDES`);
+4. lists the includes of forbidden libraries in `Common/`, `Hal/` and `Robot/` (`FORBIDDEN_INCLUDES`), then refuses an OpenGL library (in the `readelf` list) or a symbol of the Compages GPU and renderer layers (with `nm`) in `librobotik-rt`, `librobotik-core`, `librobotik-simulation` and `librobotik-c`: only `librobotik-viewer` may draw;
 5. runs the witness. The witness replaces `malloc` with a version that counts its calls, and starts counting after `RobotTeam::activate()`. It exits with code 3 if a step allocates;
 6. compiles a second program with the options of `robotik-core`, links it with `librobotik-core` and `librobotik-rt`, and runs a mission on a robot without physics.
 7. compiles a third program with the options of `robotik-simulation`, links it with the three libraries, and counts the allocations of 200 steps of a learning environment (`SimulationEnvironment`, one arm in MuJoCo) driven by an `Agent`. It exits with code 3 if a step allocates.
@@ -116,6 +116,7 @@ make rt-witness
 == Forbidden includes in Common/Hal/Robot: 1
 -- pugixml / tinyxml2
    src/RobotIK/Robot/RobotModelFile.cpp:32  #include <pugixml.hpp>
+== No OpenGL in rt, core, simulation and the C interface: ok
 == Run: exit 0
    allocations in 1000 steps: 0 without sensors (a move played, 1000 inverse kinematics solved), 0 with an IMU and a range scanner
 == Mission linked with librobotik-core and librobotik-rt alone: ok

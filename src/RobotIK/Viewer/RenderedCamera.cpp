@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+#include "RobotIK/Viewer/RenderedCamera.hpp"
+
+#include "RobotIK/Robot/Sensors/Image.hpp"
+
+#include "Compages/World/Components/Camera.hpp"
+
+#include <cstring>
+#include <iostream>
+#include <numbers>
+#include <vector>
+
+namespace robotik
+{
+
+// -----------------------------------------------------------------------------
+RenderedCamera::RenderedCamera(
+    compages::renderer::Scene& p_scene,
+    Camera const& p_camera,
+    compages::world::Entity p_link)
+    : m_scene(p_scene)
+{
+    compages::world::Entity const active = p_scene.activeCamera();
+
+    m_entity = p_scene.camera(p_camera.getName()).parent(p_link);
+    sync(p_camera);
+    auto& lens = m_entity.get<compages::world::Camera>();
+    lens.fov =
+        units::angle::radian_t(p_camera.getIntrinsics().getFov().value());
+    lens.near_plane = 0.03F;
+    lens.far_plane = 20.0F;
+    // The robot does not see the helps drawn for the operator.
+    lens.sees_helpers = false;
+    if (active)
+    {
+        p_scene.activeCamera(active);
+    }
+}
+
+// -----------------------------------------------------------------------------
+bool RenderedCamera::capture(Camera const& p_camera,
+                             CameraFrame& p_frame) noexcept
+{
+    CameraIntrinsics const& intrinsics = p_camera.getIntrinsics();
+    if (auto sized = m_target.resize(intrinsics.width, intrinsics.height); !sized)
+    {
+        std::cerr << "Robot camera: " << sized.error() << '\n';
+        return false;
+    }
+    sync(p_camera);
+    m_scene.render(m_entity, m_target);
+    // RGBA, the top row first, as RobotIK images: only the alpha goes.
+    auto pixels = m_target.readColor();
+    if (!pixels)
+    {
+        return false;
+    }
+    std::vector<std::byte> const& bytes = pixels.value();
+    p_frame.rgb.resize(
+        intrinsics.width, intrinsics.height, PixelFormat::RGB8);
+    if (bytes.size() < std::size_t(intrinsics.width) * intrinsics.height * 4U)
+    {
+        return false;
+    }
+    for (std::uint32_t y = 0; y < intrinsics.height; ++y)
+    {
+        auto* row = p_frame.rgb.getRow<std::uint8_t>(y);
+        std::byte const* from = bytes.data() + std::size_t(y) * intrinsics.width * 4U;
+        for (std::uint32_t x = 0; x < intrinsics.width; ++x)
+        {
+            row[3U * x] = std::to_integer<std::uint8_t>(from[4U * x]);
+            row[3U * x + 1U] = std::to_integer<std::uint8_t>(from[4U * x + 1U]);
+            row[3U * x + 2U] = std::to_integer<std::uint8_t>(from[4U * x + 2U]);
+        }
+    }
+    // An RGB-D camera: the distance along the optical axis, in metres
+    // (+infinity where nothing was drawn).
+    if (p_camera.getConfig().depth)
+    {
+        auto metres = m_target.readDepth(m_entity.get<compages::world::Camera>());
+        if (!metres)
+        {
+            return false;
+        }
+        p_frame.depth.resize(intrinsics.width, intrinsics.height, PixelFormat::Depth32F);
+        for (std::uint32_t y = 0; y < intrinsics.height; ++y)
+        {
+            std::memcpy(p_frame.depth.getRow<float>(y),
+                        metres.value().data() +
+                            std::size_t(y) * intrinsics.width,
+                        std::size_t(intrinsics.width) * sizeof(float));
+        }
+    }
+    else
+    {
+        p_frame.depth = Image{};
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+void RenderedCamera::sync(Camera const& p_camera)
+{
+    // Compages cameras look down their -Z, optical frames down their +Z.
+    Pose const& mount = p_camera.getConfig().mount;
+    Quaternion const rotation =
+        (mount.rotation *
+         Quaternion::fromAngleAxis(Radians(std::numbers::pi), { 1.0, 0.0, 0.0 }))
+            .normalized();
+    m_entity
+        .position(static_cast<float>(mount.position.x),
+                  static_cast<float>(mount.position.y),
+                  static_cast<float>(mount.position.z))
+        .rotation(compages::Quatf(static_cast<float>(rotation.w),
+                                        static_cast<float>(rotation.x),
+                                        static_cast<float>(rotation.y),
+                                        static_cast<float>(rotation.z)));
+}
+
+} // namespace robotik

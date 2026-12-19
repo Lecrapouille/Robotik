@@ -9,7 +9,13 @@
 
 #include "SimFrame.hpp"
 #include "SimulatorDisplay.hpp"
-#include "SimulatorView.hpp"
+#include "CameraPictures.hpp"
+#include "RobotIK/Viewer/RenderedScene.hpp"
+
+#include "Compages/Renderer/Render/RenderTarget.hpp"
+
+//! A picture the Scene draws into (colour, depth): the 3D view, a preview.
+using RenderTarget = compages::renderer::RenderTarget;
 
 #include "RobotIK/Hal/Pacer.hpp"
 #include "RobotIK/Simulation/Package/ExternalRuns.hpp"
@@ -553,8 +559,12 @@ struct App
     robotik::PluginSession plugins;
 
     std::unique_ptr<compages::world::World> world;
-    std::unique_ptr<compages::renderer::Scene> scene;
-    std::unique_ptr<SimulatorView> scene_view;
+    //! The 3D view of the simulation; it owns the Compages scene.
+    std::unique_ptr<robotik::RenderedScene> scene_view;
+    //! The scene of @ref scene_view; null before the first load.
+    compages::renderer::Scene* scene = nullptr;
+    //! The pictures of the robot cameras shown by the panels.
+    CameraPictures camera_pictures;
     std::unique_ptr<robotik::ScenarioLogic> logic;
     std::unique_ptr<robotik::Simulation> simulation;
     //! Plays the messages of the other simulator on @ref simulation; null

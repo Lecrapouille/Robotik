@@ -12,7 +12,9 @@ three libraries: Common < Hal < Robot is librobotik-rt (what runs on the
 robot); Autonomy and Mission form librobotik-core. Backends, Sim (scenes,
 files), Cell and Package form librobotik-simulation. Cell and Autonomy
 use Robot independently. Package combines Cell and Mission and adds
-files and plugins.
+files and plugins. Viewer (librobotik-viewer) draws a simulation with the
+Compages renderer; no other layer may include it, so a program without a
+screen carries no OpenGL.
 
 Common contains shared helpers. Hal defines the interfaces for motor drivers
 and physics engines. Backends implements those interfaces. Robot runs one
@@ -55,6 +57,10 @@ LAYERS = {
     "Cell": ["Common", "Hal", "Backends", "Robot", "Sim", "Cell"],
     "Package": ["Common", "Hal", "Backends", "Robot", "Sim", "Cell",
                 "Autonomy", "Mission", "Package"],
+    # librobotik-viewer: the 3D view of a simulation (Compages renderer,
+    # OpenGL). No other layer lists it: nothing below includes it.
+    "Viewer": ["Common", "Hal", "Backends", "Robot", "Sim", "Cell",
+               "Autonomy", "Mission", "Package", "Viewer"],
 }
 # Physical folders of each simulation layer. Keep the compiler boundaries
 # inside Simulation too. A backend must still build without Robot.

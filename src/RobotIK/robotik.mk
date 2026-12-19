@@ -15,6 +15,10 @@
 #   robotik-simulation  Simulation: engines, assets, scenes,
 #                       cells, simulated missions, files, plugins. Uses
 #                       robotik-core. The hosts and the plugins link it.
+#   robotik-viewer      Viewer: the 3D view of a simulation, drawn by the
+#                       Compages renderer (OpenGL). Uses robotik-simulation.
+#                       No library below it and not the C interface link
+#                       it: a program without a screen carries no OpenGL.
 #
 # Shared, so that the simulator and the plugins it loads share one copy of
 # each (its registries, its signals). Paths are relative to this directory.
@@ -25,7 +29,7 @@ robotik-sources = $(patsubst $(HERE)%,%,$(foreach d,$(1),$(call rwildcard,$(HERE
 # What the three libraries share: warnings, private headers, link checks.
 # Plugins and apps see include/ only; src/ holds the private headers of the
 # core, for the core, its tests and its hosts.
-ROBOTIK_LIBS := robotik-rt robotik-core robotik-simulation
+ROBOTIK_LIBS := robotik-rt robotik-core robotik-simulation robotik-viewer
 ROBOTIK_CXXFLAGS := -Wno-switch-enum -Wno-old-style-cast -Wno-sign-conversion \
     -Wno-duplicated-branches -Wno-useless-cast -Wno-ctor-dtor-privacy -Wno-float-equal
 # GCC 11 crashes (internal compiler error) on the Eigen headers of Pinocchio
@@ -63,6 +67,10 @@ robotik-simulation.DEPENDS := robotik-core Compages-World pugixml TimedPetriMaxP
 ifneq ($(TARGET_OS),Emscripten)
     robotik-simulation.LIBS := -ldl
 endif
+
+robotik-viewer.DESCRIPTION := RobotIK viewer: the 3D view of a simulation, drawn by Compages
+robotik-viewer.SOURCES := $(call robotik-sources,Viewer)
+robotik-viewer.DEPENDS := robotik-simulation Compages
 robotik-simulation.PROJECT_INFO := 1
 # The executables of BUILD/bin find the asset packs in ../share/robotik/packs
 # and the language models in ../share/robotik/llms, as once installed: links

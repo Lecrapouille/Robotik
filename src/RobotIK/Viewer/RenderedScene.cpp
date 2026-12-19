@@ -1,0 +1,482 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+#include "RobotIK/Viewer/RenderedScene.hpp"
+
+#include "RobotIK/Robot/Sensors/Image.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginCatalog.hpp"
+#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
+
+#include "Compages/Renderer/Animation/Animator.hpp"
+#include "Compages/Renderer/Components/MeshRenderer.hpp"
+#include "Compages/Renderer/Components/Text.hpp"
+#include "Compages/World/Components/Camera.hpp"
+#include "Compages/World/Controllers/Controls.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <iostream>
+#include <numbers>
+#include <stdexcept>
+#include <vector>
+
+namespace robotik
+{
+
+// -----------------------------------------------------------------------------
+//! The entity casts no shadow (a floor, a ground picture).
+static void noShadow(compages::world::Entity p_entity)
+{
+    if (auto* mesh = p_entity.find<compages::renderer::MeshRenderer>())
+    {
+        mesh->flags =
+            mesh->flags | compages::renderer::RenderFlags::NoShadowCaster;
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! A grey floor picture with a grid (a line every 10 cm on 3 m), written
+//! into the temporary folder; its path.
+static std::filesystem::path floorGrid()
+{
+    // 3 m across: a line every 10 cm, a stronger one every 50 cm.
+    constexpr int SIZE = 1500;
+    constexpr int CELL = SIZE / 30;
+    std::filesystem::path const path =
+        std::filesystem::temp_directory_path() / "robotik_floor.ppm";
+    std::ofstream file(path, std::ios::binary);
+    file << "P6\n" << SIZE << ' ' << SIZE << "\n255\n";
+    std::vector<unsigned char> row(static_cast<std::size_t>(SIZE) * 3U);
+    for (int v = 0; v < SIZE; ++v)
+    {
+        for (int u = 0; u < SIZE; ++u)
+        {
+            auto line = [](int p_at, int p_every, int p_width)
+            { return p_at % p_every < p_width; };
+            bool const major = line(u, CELL * 5, 4) || line(v, CELL * 5, 4);
+            bool const minor = line(u, CELL, 2) || line(v, CELL, 2);
+            unsigned char const shade = major ? 58 : minor ? 70 : 82;
+            std::size_t const i = static_cast<std::size_t>(u) * 3U;
+            row[i] = shade;
+            row[i + 1U] = static_cast<unsigned char>(shade + 2);
+            row[i + 2U] = static_cast<unsigned char>(shade + 5);
+        }
+        file.write(reinterpret_cast<char const*>(row.data()),
+                   static_cast<std::streamsize>(row.size()));
+    }
+    return path;
+}
+
+// -----------------------------------------------------------------------------
+RenderedScene::RenderedScene(compages::world::World& p_world)
+    : m_scene(std::make_unique<compages::renderer::Scene>(p_world))
+{
+    m_scene->background(BACKGROUND[0], BACKGROUND[1], BACKGROUND[2])
+        .ambient(0.35F, 0.35F, 0.38F);
+    // A sun about 40 degrees high, from the side: the shadows stretch on
+    // the floor and show where each object stands.
+    m_scene->sun("Sun").rotation(Radians(-0.75F), compages::Vector3f(1.0F, 0.0F, 0.6F));
+    m_view_camera = m_scene->camera("ViewCamera");
+    m_scene->activeCamera(m_view_camera);
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::frame(compages::world::Entity p_world_frame, Framing const& p_framing)
+{
+    if (!m_grounded && p_framing.floor)
+    {
+        // A grid on the floor: distances and heights read at a glance.
+        static std::filesystem::path const grid = floorGrid();
+        compages::world::Entity floor =
+            m_scene->plane("Floor", compages::renderer::texture(grid.string()));
+        // In the world, not on the robot: a floating base would carry it.
+        floor.parent(p_world_frame).position(0.0F, 0.0F, -0.001F).scale(3.0F);
+        noShadow(floor);
+    }
+    auto metres = [](Vector3m const& p_point)
+    {
+        return compages::Vector3f(static_cast<float>(p_point.x.value()),
+                                  static_cast<float>(p_point.y.value()),
+                                  static_cast<float>(p_point.z.value()));
+    };
+    compages::Vector3f const eye = metres(p_framing.eye);
+    m_view_camera.position(eye.x, eye.y, eye.z)
+        .add<compages::world::Rig>(metres(p_framing.target));
+    if (compages::world::Rig* rig =
+            m_scene->world().routines().find<compages::world::Rig>(m_view_camera))
+    {
+        rig->controller.min_distance = static_cast<float>(p_framing.closest.value());
+        rig->controller.max_distance = static_cast<float>(p_framing.farthest.value());
+    }
+    auto& lens = m_view_camera.get<compages::world::Camera>();
+    if (p_framing.near_plane)
+    {
+        lens.near_plane = static_cast<float>(p_framing.near_plane->value());
+    }
+    if (p_framing.far_plane)
+    {
+        lens.far_plane = static_cast<float>(p_framing.far_plane->value());
+    }
+    if (p_framing.background)
+    {
+        // The Scene clears its view with its background.
+        m_scene->background(p_framing.background->x,
+                            p_framing.background->y,
+                            p_framing.background->z);
+    }
+}
+
+// -----------------------------------------------------------------------------
+Result<void> RenderedScene::prepare()
+{
+    if (auto prepared = m_scene->prepare(); !prepared)
+    {
+        return failure(prepared.error());
+    }
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::setFont(std::filesystem::path const& p_font)
+{
+    m_font = p_font;
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::overlay(compages::world::Entity p_entity)
+{
+    compages::renderer::RenderFlags& flags =
+        p_entity.get<compages::renderer::MeshRenderer>().flags;
+    flags = flags | compages::renderer::RenderFlags::Helper;
+}
+
+// -----------------------------------------------------------------------------
+compages::world::Entity
+RenderedScene::loadModel(compages::world::World& /*p_world*/,
+                         std::filesystem::path const& p_urdf)
+{
+    auto loaded = m_scene->loadFile(p_urdf);
+    if (!loaded)
+    {
+        throw std::runtime_error(loaded.error());
+    }
+    return loaded.value();
+}
+
+// -----------------------------------------------------------------------------
+compages::world::Entity
+RenderedScene::loadRobot(compages::world::World& /*p_world*/,
+                         std::filesystem::path const& p_urdf)
+{
+    auto loaded = m_scene->loadFile(p_urdf);
+    if (!loaded)
+    {
+        throw std::runtime_error(loaded.error());
+    }
+    return loaded.value();
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::drawObject(compages::world::Entity p_entity,
+                               ecs::Shape const& p_object)
+{
+    auto const look = compages::renderer::color(
+        p_object.color[0], p_object.color[1], p_object.color[2]);
+    auto const x = static_cast<float>(p_object.size[0].value());
+    auto const y = static_cast<float>(p_object.size[1].value());
+    auto const z = static_cast<float>(p_object.size[2].value());
+    // A decoration (a beam, a trail) is drawn for the eye only: the robot
+    // cameras do not see it, as the range sensors do not.
+    bool const decoration = p_entity.has<ecs::Decoration>();
+    auto part = [&](char const* p_name,
+                    float p_px,
+                    float p_py,
+                    float p_pz,
+                    float p_sx,
+                    float p_sy,
+                    float p_sz)
+    {
+        compages::world::Entity mesh = m_scene->box(p_object.name + p_name, look)
+                                           .parent(p_entity)
+                                           .position(p_px, p_py, p_pz)
+                                           .scale(p_sx, p_sy, p_sz);
+        if (decoration)
+        {
+            overlay(mesh);
+        }
+    };
+    if (p_object.type == ecs::Shape::Type::BOX)
+    {
+        part("_mesh", 0.0F, 0.0F, 0.0F, x, y, z);
+        return;
+    }
+    // Open-top bin: same wall thickness (m) as scene::innerBounds /
+    // CONTAINER_WALL. The parts do not overlap: two faces in the same plane
+    // would flicker. North and south run the full length, east and west fit
+    // between them, the floor fits inside the four walls.
+    float const wall = static_cast<float>(ecs::CONTAINER_WALL.value());
+    float const inner_x = std::max(x - 2.0F * wall, 0.0F);
+    float const inner_y = std::max(y - 2.0F * wall, 0.0F);
+    part("_floor", 0.0F, 0.0F, (wall - z) * 0.5F, inner_x, inner_y, wall);
+    part("_north", 0.0F, (y - wall) * 0.5F, 0.0F, x, wall, z);
+    part("_south", 0.0F, (wall - y) * 0.5F, 0.0F, x, wall, z);
+    part("_east", (x - wall) * 0.5F, 0.0F, 0.0F, wall, inner_y, z);
+    part("_west", (wall - x) * 0.5F, 0.0F, 0.0F, wall, inner_y, z);
+}
+
+// -----------------------------------------------------------------------------
+FrameSource*
+RenderedScene::makeFrameSource(Camera& p_camera,
+                               compages::world::Entity p_link)
+{
+    m_cameras.push_back(std::make_unique<RenderedCamera>(
+        *m_scene, p_camera, p_link));
+    return m_cameras.back().get();
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::paintGround(Image const& p_image,
+                                Length p_width,
+                                Length p_height)
+{
+    double const width = p_width.value();
+    double const height = p_height.value();
+    if (p_image.getFormat() != PixelFormat::RGB8 || p_image.isEmpty())
+    {
+        return;
+    }
+    m_ground_file =
+        std::filesystem::temp_directory_path() / "robotik_ground.ppm";
+    std::ofstream file(m_ground_file, std::ios::binary);
+    file << "P6\n"
+         << p_image.getWidth() << ' ' << p_image.getHeight() << "\n255\n";
+    file.write(reinterpret_cast<char const*>(p_image.getData()),
+               static_cast<std::streamsize>(p_image.getBytes().size()));
+    if (!file)
+    {
+        return;
+    }
+    file.close();
+    // The plane lies in XY and faces +Z. Compages uses Y pointing up; robot
+    // ground coordinates use Z pointing up.
+    compages::world::Entity ground = m_scene->plane(
+        "Ground", compages::renderer::texture(m_ground_file.string()));
+    ground
+        .rotation(Radians(-0.5F * std::numbers::pi_v<float>),
+                  compages::Vector3f(1.0F, 0.0F, 0.0F))
+        .position(0.0F, 0.0F, 0.0F)
+        .scale(static_cast<float>(width), static_cast<float>(height), 1.0F);
+    noShadow(ground);
+    m_grounded = true;
+}
+
+// -----------------------------------------------------------------------------
+bool RenderedScene::openCanvas(compages::world::Entity p_parent,
+                               Length p_width,
+                               Length p_height)
+{
+    double const width = p_width.value();
+    double const height = p_height.value();
+    if (!p_parent || width < 1e-4 || height < 1e-4)
+    {
+        return false;
+    }
+    if (!m_paint.create(512U, 512U))
+    {
+        return false;
+    }
+    if (!m_paint.bind(m_scene->assets(), "painter_canvas"))
+    {
+        return false;
+    }
+    // Unit plane faces +Z and lies in XY. This quaternion sends that +Z onto
+    // the parent's +X (the painted normal) and the plane's +Y onto +Z.
+    m_sheet =
+        m_scene->plane("CanvasPaint")
+            .parent(p_parent)
+            .position(0.012F, 0.0F, 0.0F)
+            .rotation(compages::Quatf(0.5F, 0.5F, 0.5F, 0.5F))
+            .scale(static_cast<float>(width), static_cast<float>(height), 1.0F);
+    m_paint.applyLook(*m_scene, m_sheet.id());
+    m_sheet_width = width;
+    m_sheet_height = height;
+    m_sheet_ready = true;
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::ink(Length p_y,
+                        Length p_z,
+                        float p_red,
+                        float p_green,
+                        float p_blue)
+{
+    double const y = p_y.value();
+    double const z = p_z.value();
+    if (!m_sheet_ready)
+    {
+        return;
+    }
+    auto const color = compages::renderer::CanvasTexture::Color::rgb(
+        static_cast<std::uint8_t>(p_red * 255.0F),
+        static_cast<std::uint8_t>(p_green * 255.0F),
+        static_cast<std::uint8_t>(p_blue * 255.0F));
+    // Mapping covers the unit plane (-0.5..0.5). Scale turns that into metres.
+    float const u = static_cast<float>(y / m_sheet_width);
+    float const v = static_cast<float>(z / m_sheet_height);
+    m_paint.paintLocal({ u, v, 0.0F }, color, 0.035F);
+    (void)m_paint.sync();
+}
+
+// -----------------------------------------------------------------------------
+RenderedScene::ActorModel* RenderedScene::findActor(compages::world::Entity p_entity)
+{
+    auto const found = m_actors.find(p_entity.id());
+    return found == m_actors.end() ? nullptr : &found->second;
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::drawActor(compages::world::Entity p_entity,
+                              std::filesystem::path const& p_model,
+                              Radians p_yaw,
+                              double p_scale)
+{
+    auto loaded = m_scene->loadFile(p_model);
+    if (!loaded)
+    {
+        throw std::runtime_error(loaded.error());
+    }
+    ActorModel& actor = m_actors[p_entity.id()];
+    actor.model = loaded.value();
+    // glTF is Y up and faces +Z; an actor is Z up and faces +X. The turn of
+    // 120 degrees about (1, 1, 1) sends glTF x, y, z to y, z, x.
+    compages::Quatf const axes = compages::Quatf::fromAngleAxis(
+        Radians(2.0 * std::numbers::pi / 3.0),
+        compages::vector::normalize(compages::Vector3f(1.0F, 1.0F, 1.0F)));
+    compages::Quatf const turn = compages::Quatf::fromAngleAxis(
+        p_yaw, compages::Vector3f(0.0F, 0.0F, 1.0F));
+    auto const scale = static_cast<float>(p_scale);
+    actor.scale = compages::Vector3f(scale, scale, scale);
+    actor.model.parent(p_entity).position(0.0F, 0.0F, 0.0F).rotation(turn * axes).scale(scale);
+    actor.bubble = m_scene->world().entity(p_entity.name() + "_says");
+    actor.bubble.parent(p_entity);
+    if (!m_font_loaded && !m_font.empty())
+    {
+        m_scene->font(m_font);
+        m_font_loaded = true;
+    }
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::animate(compages::world::Entity p_entity,
+                            std::string const& p_clip,
+                            Seconds p_fade,
+                            bool p_loop,
+                            LinearVelocity p_ground_speed)
+{
+    double const ground_speed = p_ground_speed.value();
+    ActorModel* actor = findActor(p_entity);
+    if (actor == nullptr || p_clip.empty() || actor->missing.contains(p_clip))
+    {
+        return;
+    }
+    if (!m_scene->play(actor->model, p_clip, compages::si::Seconds(p_fade.value())))
+    {
+        actor->missing.insert(p_clip);
+        std::cerr << "RobotIK: actor '" << p_entity.name() << "' has no clip '" << p_clip
+                  << "'\n";
+        return;
+    }
+    auto* animator = actor->model.find<compages::renderer::Animator>();
+    if (animator == nullptr)
+    {
+        return;
+    }
+    animator->loop = p_loop;
+    float speed = 1.0F;
+    if (ground_speed > 0.0)
+    {
+        // The feet stay on the floor: the clip goes as fast as the body.
+        auto stride = actor->strides.find(p_clip);
+        if (stride == actor->strides.end())
+        {
+            double const measured = m_scene->groundSpeed(actor->model, p_clip).value();
+            stride = actor->strides.emplace(p_clip, measured).first;
+        }
+        if (stride->second > 1e-3)
+        {
+            speed = static_cast<float>(ground_speed / stride->second);
+        }
+    }
+    animator->speed = speed;
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::say(compages::world::Entity p_entity,
+                        std::string const& p_text,
+                        Length p_height)
+{
+    double const height = p_height.value();
+    ActorModel* actor = findActor(p_entity);
+    if (actor == nullptr || !m_font_loaded)
+    {
+        return;
+    }
+    if (p_text.empty())
+    {
+        actor->bubble.remove<compages::renderer::Tooltip>();
+        return;
+    }
+    actor->bubble.position(0.0F, 0.0F, static_cast<float>(height));
+    actor->bubble.set(compages::renderer::Tooltip{ .title = p_entity.name(),
+                                                   .text = p_text,
+                                                   .color = { 0.10F, 0.10F, 0.12F },
+                                                   .accent = { 0.15F, 0.35F, 0.75F },
+                                                   .background = { 0.97F, 0.97F, 0.94F },
+                                                   .opacity = 0.9F,
+                                                   .pixels = 14.0F });
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::setShown(compages::world::Entity p_entity, bool p_shown)
+{
+    ActorModel* actor = findActor(p_entity);
+    if (actor == nullptr)
+    {
+        return;
+    }
+    // No visibility switch in the renderer yet: a scale of zero hides it.
+    actor->model.scale(p_shown ? actor->scale : compages::Vector3f(0.0F, 0.0F, 0.0F));
+}
+
+// -----------------------------------------------------------------------------
+RenderedScene::Framing framingOf(PluginPackage const* p_package)
+{
+    RenderedScene::Framing framing;
+    if (p_package == nullptr || !p_package->has_view)
+    {
+        return framing;
+    }
+    auto point = [](float const (&p_xyz)[3])
+    { return Vector3m(Length(p_xyz[0]), Length(p_xyz[1]), Length(p_xyz[2])); };
+    framing.eye = point(p_package->eye);
+    framing.target = point(p_package->target);
+    framing.closest = Length(p_package->distance[0]);
+    framing.farthest = Length(p_package->distance[1]);
+    framing.near_plane = Length(p_package->clip[0]);
+    framing.far_plane = Length(p_package->clip[1]);
+    if (p_package->has_background)
+    {
+        framing.background = compages::Vector3f(
+            p_package->background[0], p_package->background[1], p_package->background[2]);
+    }
+    framing.floor = p_package->floor;
+    return framing;
+}
+
+} // namespace robotik

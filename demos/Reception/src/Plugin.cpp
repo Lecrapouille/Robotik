@@ -112,7 +112,7 @@ public:
         reception::registerNodes(
             p_mission.factory(), { "greeted", "answered" }, p_mission.cell().robot(),
             p_mission.getBeliefs(),
-            [&p_mission] { return p_mission.cell().time(); }, m_attention);
+            [&p_mission]() noexcept { return p_mission.cell().time(); }, m_attention);
     }
 
     // -----------------------------------------------------------------------------

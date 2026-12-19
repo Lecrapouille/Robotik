@@ -51,11 +51,17 @@ layers (`src/RobotIK/robotik.mk`, linked with `--no-undefined`):
 librobotik-rt (Common, Hal, Robot: what runs on the robot; needs Pinocchio,
 no MuJoCo, no Compages World, no YAML), librobotik-core (Autonomy, Mission)
 and librobotik-simulation (Backends, Sim, Cell, Package), which the hosts,
-the plugins and the tests link. `make rt-witness` links a small program
+the plugins and the tests link. librobotik-viewer (Viewer, the highest
+layer: `RenderedScene`, the `SceneView` drawn by the Compages renderer,
+and `RenderedCamera`) is the only one with OpenGL; no other layer, and not
+librobotik-c, includes or links it. `make rt-witness` links a small program
 with librobotik-rt alone, and a mission with librobotik-core and
-librobotik-rt. Words: doc/reference/glossary.md.
+librobotik-rt, and refuses OpenGL or Compages renderer symbols below the
+viewer. Words: doc/reference/glossary.md.
 
 ```text
+                Viewer                viewer = Viewer (OpenGL)
+                  |
                 Package
                 /    \
             Cell    Mission           core = Mission, Autonomy
@@ -110,7 +116,10 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
               StandaloneMission, ScenarioLogic, Simulation (mission and verdict),
               StandaloneSimulation, RunReport, Factory, Plugin/ (PluginABI.h,
               PluginAPI.hpp, catalog, session)
-src/sim/  robotik-sim (ImGui host; --headless = robotik-run)  src/run/  robotik-run (CLI host)
+  Viewer/   RenderedScene (SceneView over a Compages Scene: light, floor, view
+            camera, meshes, people; frame(), prepare(), framingOf(package)),
+            RenderedCamera (pictures of a robot camera)
+src/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run)  src/run/  robotik-run (CLI host)
 src/host/  robotik-host, shared by the hosts: headless run, TCP socket of another simulator (--external)
 src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
              hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)

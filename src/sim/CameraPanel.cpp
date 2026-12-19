@@ -93,19 +93,18 @@ pictureOf(App& p_app, robotik::Camera const& p_camera, std::size_t p_index)
     {
         return picture;
     }
-    SimulatorView& view = *p_app.scene_view;
-    if (view.showFrame(p_index, p_camera.getFrame(), p_app.ui.camera_depth))
+    if (p_app.camera_pictures.show(p_index, p_camera.getFrame(), p_app.ui.camera_depth))
     {
-        ShownPicture const& shown = view.frameTarget(p_index);
+        ShownPicture const& shown = p_app.camera_pictures.get(p_index);
         picture = { &shown.color, shown.width, shown.height };
     }
     else if (auto const* source =
-                 dynamic_cast<RenderedCamera const*>(p_camera.getSource());
-             source != nullptr && source->target().valid())
+                 dynamic_cast<robotik::RenderedCamera const*>(p_camera.getSource());
+             source != nullptr && source->getTarget().valid())
     {
         // What its own renderer last drew (the cameras of every robot and
         // of the cell share the view, so not an index there).
-        RenderTarget const& drawn = source->target();
+        RenderTarget const& drawn = source->getTarget();
         picture = { &drawn.color(), drawn.width(), drawn.height() };
     }
     return picture;

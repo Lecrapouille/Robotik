@@ -20,7 +20,7 @@
 //! @ref robotik::ecs::Shape is an ECS component (data on entities). This file
 //!     is
 //! layout math on that component: cavity size, placement checks, penetration
-//! while carried. Same rules drive rendering (@c SimulatorView) and kinematic
+//! while carried. Same rules drive rendering (@c RenderedScene) and kinematic
 //! props (@ref robotik::AbstractGrasp) without duplicating wall thickness.
 //!
 //! @par Coordinates

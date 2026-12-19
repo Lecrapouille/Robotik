@@ -7,14 +7,13 @@
 
 #pragma once
 
+#include "RobotIK/Viewer/RenderedScene.hpp"
+
 #include "Compages/Core/Vector.hpp"
 
-#define VIEW_CLEAR_R 0.12F
-#define VIEW_CLEAR_G 0.14F
-#define VIEW_CLEAR_B 0.18F
-#define VIEW_CLEAR_A 1.0F
-
+//! The colour behind the 3D views and the previews: the one of the scene.
 inline compages::Vector4f viewClearColor()
 {
-    return { VIEW_CLEAR_R, VIEW_CLEAR_G, VIEW_CLEAR_B, VIEW_CLEAR_A };
+    auto const& rgb = robotik::RenderedScene::BACKGROUND;
+    return { rgb[0], rgb[1], rgb[2], 1.0F };
 }
