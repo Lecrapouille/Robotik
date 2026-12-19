@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Viewer/RenderedScene.hpp"
+#include "Pictures.hpp"
 
 #include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginCatalog.hpp"
@@ -231,26 +232,8 @@ Result<Image> RenderedScene::takePicture(Seconds p_now,
     {
         return failure(pixels.error());
     }
-    std::vector<std::byte> const& bytes = pixels.value();
-    if (bytes.size() < std::size_t(p_width) * p_height * 4U)
-    {
-        return failure("RobotIK view: the picture read back is too small");
-    }
     // RGBA, the top row first, as RobotIK images: only the alpha goes.
-    Image picture;
-    picture.resize(p_width, p_height, PixelFormat::RGB8);
-    for (std::uint32_t y = 0; y < p_height; ++y)
-    {
-        auto* row = picture.getRow<std::uint8_t>(y);
-        std::byte const* from = bytes.data() + std::size_t(y) * p_width * 4U;
-        for (std::uint32_t x = 0; x < p_width; ++x)
-        {
-            row[3U * x] = std::to_integer<std::uint8_t>(from[4U * x]);
-            row[3U * x + 1U] = std::to_integer<std::uint8_t>(from[4U * x + 1U]);
-            row[3U * x + 2U] = std::to_integer<std::uint8_t>(from[4U * x + 2U]);
-        }
-    }
-    return picture;
+    return pictureOf(pixels.value(), p_width, p_height);
 }
 
 // -----------------------------------------------------------------------------

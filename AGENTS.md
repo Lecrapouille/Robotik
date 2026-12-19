@@ -120,7 +120,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
   Viewer/   RenderedScene (SceneView over a Compages Scene: light, floor, view
             camera, meshes, people; maker() = ViewMaker, start(), update(),
             render(), takePicture(); a step uses no GPU but the robot cameras),
-            Viewer (GLFW window, orbit camera, no ImGui), OffscreenGpu (EGL),
+            Viewer (GLFW window, orbit camera, no ImGui, a grid of tiles), OffscreenGpu (EGL),
+            Mosaic (one RenderedScene per tile: the first copies of a pool side by side),
             RenderedCamera (pictures of a robot camera)
 src/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run)  src/run/  robotik-run (CLI host)
 src/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
@@ -130,7 +131,7 @@ src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHtt
 src/capi/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, opaque handles, RK_ERROR +
              `rk_last_error`, no exception crosses it) over StandaloneRobot/Simulation and EnvironmentPool;
              loaded by PyRobotIK with ctypes; a change of a function raises RK_API_VERSION; tests in tests/CApi;
-             the opens take an `rk_view_maker` (NULL: headless); `rk_run` plays a scenario as robotik-run
+             the opens take an `rk_view_maker` (NULL: headless; `rk_pool_open` shows its first `p_shown` copies); `rk_run` plays a scenario as robotik-run
              (playRun) and returns the --report JSON; it registers the HTTP language models (robotik-llm-http). robotik-viewer-c (`robotik_viewer_c.h`, `rkv_*`,
              own error `rkv_last_error`) over librobotik-viewer: window or EGL context, the maker, draw, picture
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/

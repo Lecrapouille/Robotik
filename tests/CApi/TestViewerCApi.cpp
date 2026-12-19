@@ -19,6 +19,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdlib>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -43,7 +44,7 @@ static std::size_t countDrawn(std::vector<unsigned char> const& p_rgb)
 // -----------------------------------------------------------------------------
 TEST(ViewerCApi, PicturesOfARobotWithoutAScreen)
 {
-    rkv_view* view = rkv_offscreen_open(0);
+    rkv_view* view = rkv_offscreen_open(0, 1, 1);
     if (view == nullptr)
     {
         GTEST_SKIP() << "no OpenGL context without a window: " << rkv_last_error();
@@ -80,4 +81,93 @@ TEST(ViewerCApi, NullViewIsHeadless)
     rk_robot_close(arm);
     EXPECT_EQ(rkv_draw(nullptr, 0.0), RK_ERROR);
     rkv_close(nullptr);
+}
+
+// -----------------------------------------------------------------------------
+//! @return The share of the pixels of a quarter of an RGB picture of
+//!   @p_width x @p_height that differ between @p_a and @p_b.
+static double changedShare(std::vector<unsigned char> const& p_a,
+                           std::vector<unsigned char> const& p_b,
+                           int p_width, int p_column, int p_row, int p_size)
+{
+    std::size_t changed = 0;
+    for (int y = p_row * p_size; y < (p_row + 1) * p_size; ++y)
+    {
+        for (int x = p_column * p_size; x < (p_column + 1) * p_size; ++x)
+        {
+            std::size_t const i = 3U * (std::size_t(y) * std::size_t(p_width) + std::size_t(x));
+            if (std::abs(p_a[i] - p_b[i]) + std::abs(p_a[i + 1] - p_b[i + 1]) + std::abs(p_a[i + 2] - p_b[i + 2]) > 6)
+            {
+                ++changed;
+            }
+        }
+    }
+    return double(changed) / double(p_size * p_size);
+}
+
+// -----------------------------------------------------------------------------
+TEST(ViewerCApi, AGridShowsTheCopiesOfAPool)
+{
+    std::error_code error;
+    std::filesystem::path const plugins =
+        std::filesystem::read_symlink("/proc/self/exe", error).parent_path().parent_path() / "lib" / "robotik" / "plugins";
+    std::filesystem::path const scenario = plugins / "HelloWorld/scenarios/hello.scenario.yaml";
+    if (!std::filesystem::is_regular_file(plugins / "HelloWorld/librobotik_hello_world.so"))
+    {
+        GTEST_SKIP() << "hello world plugin is not built";
+    }
+    rkv_view* view = rkv_offscreen_open(0, 2, 2);
+    if (view == nullptr)
+    {
+        GTEST_SKIP() << "no OpenGL context without a window: " << rkv_last_error();
+    }
+    EXPECT_EQ(rkv_offscreen_open(0, 0, 2), nullptr);
+    rk_view_maker const maker = rkv_maker(view);
+    // Four copies stepped by four threads, all shown.
+    EXPECT_EQ(rk_pool_open(scenario.c_str(), plugins.c_str(), nullptr, 4, 4, 1, nullptr, nullptr,
+                           nullptr, 0, 0, 0.05, 0.01, 0, &maker, 5),
+              nullptr);
+    rk_pool* pool = rk_pool_open(scenario.c_str(), plugins.c_str(), nullptr, 4, 4, 1, nullptr, nullptr,
+                                 nullptr, 0, 0, 0.05, 0.01, 0, &maker, 4);
+    ASSERT_NE(pool, nullptr) << rk_last_error();
+    long long sizes[3] = {};
+    ASSERT_EQ(rk_pool_sizes(pool, sizes), RK_OK);
+    float* actions = nullptr;
+    float const* observations = nullptr;
+    float const* rewards = nullptr;
+    std::uint8_t const* dones = nullptr;
+    std::uint8_t const* ends = nullptr;
+    ASSERT_EQ(rk_pool_buffers(pool, &actions, &observations, &rewards, &dones, &ends), RK_OK);
+    ASSERT_EQ(rk_pool_reset(pool), RK_OK);
+
+    constexpr int SIZE = 96;
+    std::vector<unsigned char> before(std::size_t(2 * SIZE) * std::size_t(2 * SIZE) * 3U);
+    std::vector<unsigned char> after(before.size());
+    ASSERT_EQ(rkv_picture(view, 0.0, 2 * SIZE, 2 * SIZE, before.data()), RK_OK) << rkv_last_error();
+    // Copy 0 holds its arm where it is (an observation starts with the
+    // positions of the joints); the others turn their first joint, more and
+    // more.
+    for (long long i = 0; i < sizes[0]; ++i)
+    {
+        for (long long j = 0; j < sizes[2]; ++j)
+        {
+            actions[i * sizes[2] + j] = observations[i * sizes[1] + j];
+        }
+        actions[i * sizes[2]] += 0.6F * float(i);
+    }
+    for (int step = 0; step < 30; ++step)
+    {
+        ASSERT_EQ(rk_pool_step(pool), RK_OK) << rk_last_error();
+    }
+    ASSERT_EQ(rkv_picture(view, 1.5, 2 * SIZE, 2 * SIZE, after.data()), RK_OK) << rkv_last_error();
+    // Reading order: copy 0 at the top left, copy 3 at the bottom right
+    // (the rows of the picture start at the top).
+    EXPECT_LT(changedShare(before, after, 2 * SIZE, 0, 0, SIZE), 0.01);
+    EXPECT_GT(changedShare(before, after, 2 * SIZE, 1, 0, SIZE), 0.01);
+    EXPECT_GT(changedShare(before, after, 2 * SIZE, 0, 1, SIZE), 0.01);
+    EXPECT_GT(changedShare(before, after, 2 * SIZE, 1, 1, SIZE), 0.01);
+
+    rkv_detach(view);
+    rk_pool_close(pool);
+    rkv_close(view);
 }

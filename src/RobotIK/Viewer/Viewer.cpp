@@ -29,7 +29,9 @@ struct Viewer::Impl
     // -------------------------------------------------------------------------
     ~Impl()
     {
-        // The GPU objects are freed through the context of the window.
+        // The GPU objects are freed through the context of the window,
+        // before it goes: the picture of the mosaic first.
+        mosaic.reset();
         if (started)
         {
             compages::gpu::shutdown();
@@ -99,12 +101,11 @@ struct Viewer::Impl
         return frame;
     }
 
-    RenderedScene::Options view_options;
     GLFWwindow* window = nullptr;
     bool glfw_ready = false;
     bool started = false;
-    //! The view made by the last simulation opened, owned by it.
-    RenderedScene* view = nullptr;
+    //! The scenes of the simulations opened, owned by them.
+    std::unique_ptr<Mosaic> mosaic;
     //! An error of the GPU was written: not again at each picture.
     bool failed = false;
     float scroll = 0.0F;
@@ -125,7 +126,7 @@ Result<Viewer> Viewer::open(Options p_options)
 {
     Viewer viewer;
     Impl& impl = *viewer.m_impl;
-    impl.view_options = std::move(p_options.view);
+    impl.mosaic = std::make_unique<Mosaic>(p_options.grid, std::move(p_options.view));
     if (glfwInit() == GLFW_FALSE)
     {
         return failure("Cannot start GLFW (no screen?)");
@@ -168,14 +169,8 @@ Result<Viewer> Viewer::open(Options p_options)
 // -----------------------------------------------------------------------------
 ViewMaker Viewer::makeView()
 {
-    Impl* impl = m_impl.get();
-    return [impl](compages::world::World& p_world)
-    {
-        auto view = std::make_unique<RenderedScene>(p_world, impl->view_options);
-        impl->view = view.get();
-        impl->failed = false;
-        return std::unique_ptr<SceneView>(std::move(view));
-    };
+    m_impl->failed = false;
+    return m_impl->mosaic->maker();
 }
 
 // -----------------------------------------------------------------------------
@@ -198,15 +193,13 @@ bool Viewer::draw(Seconds p_now)
     compages::world::ViewFrame const frame = impl.readInput(width, height);
     bool drawn = true;
     {
-        auto const& back = RenderedScene::BACKGROUND;
+        auto const& back = Mosaic::GAP;
         compages::gpu::RenderPass pass(compages::gpu::PassDesc{
             .width = static_cast<std::uint32_t>(width),
             .height = static_cast<std::uint32_t>(height),
             .color = { back[0], back[1], back[2], 1.0F } });
-        if (impl.view != nullptr)
         {
-            impl.view->update(p_now, frame);
-            if (Result<void> rendered = impl.view->render(); !rendered)
+            if (Result<void> rendered = impl.mosaic->render(p_now, frame); !rendered)
             {
                 drawn = false;
                 if (!impl.failed)
@@ -228,16 +221,9 @@ bool Viewer::isOpen() const
 }
 
 // -----------------------------------------------------------------------------
-RenderedScene* Viewer::getView() const
+Mosaic& Viewer::getMosaic()
 {
-    return m_impl ? m_impl->view : nullptr;
-}
-
-// -----------------------------------------------------------------------------
-void Viewer::setView(RenderedScene* p_view)
-{
-    m_impl->view = p_view;
-    m_impl->failed = false;
+    return *m_impl->mosaic;
 }
 
 } // namespace robotik

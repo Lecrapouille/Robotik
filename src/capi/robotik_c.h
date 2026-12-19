@@ -359,11 +359,14 @@ RK_API char const* rk_run(char const* p_file,
 //! @param p_control Seconds between two actions.
 //! @param p_physics Seconds of one physics step.
 //! @param p_max_steps Actions per episode before a time limit; 0: none.
-//! @param p_view Makes the 3D view of environment 0 only, or NULL for none.
-//!   Environment 0 is built on the calling thread (the thread of the
-//!   OpenGL context), then stepped by a worker: give a view that only
-//!   watches, whose steps use no GPU (@c rkv_offscreen_open with
-//!   @c cameras 0), and draw between two @ref rk_pool_step.
+//! @param p_view Makes the 3D views of the environments shown, or NULL for
+//!   none. The environments are built on the calling thread (the thread of
+//!   the OpenGL context), then stepped by the workers: give a view that only
+//!   watches, whose steps use no GPU (@c cameras 0), and draw between two
+//!   @ref rk_pool_step.
+//! @param p_shown The environments shown, from 0: 1 for environment 0
+//!   alone, the number of tiles of the view for a grid (@c rkv_window_open).
+//!   0, or a NULL view: none. At most @p p_count.
 //! @return The pool, or NULL (@ref rk_last_error).
 RK_API rk_pool* rk_pool_open(char const* p_file,
                              char const* p_plugins,
@@ -379,7 +382,8 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
                              double p_control,
                              double p_physics,
                              int p_max_steps,
-                             rk_view_maker const* p_view);
+                             rk_view_maker const* p_view,
+                             int p_shown);
 
 //! Frees the pool and joins its threads. NULL is allowed.
 RK_API void rk_pool_close(rk_pool* p_pool);

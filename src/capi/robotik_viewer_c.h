@@ -20,7 +20,9 @@
 //! How: open a view (@ref rkv_window_open or @ref rkv_offscreen_open), give
 //! its maker (@ref rkv_maker) to @c rk_robot_open, @c rk_simulation_open or
 //! @c rk_pool_open, then draw (@ref rkv_draw) or take pictures
-//! (@ref rkv_picture) between two steps.
+//! (@ref rkv_picture) between two steps. A view of a grid of tiles shows
+//! several objects side by side, each one in its tile (C++:
+//! robotik::Mosaic): the copies of a pool (@c p_shown of @c rk_pool_open).
 //!
 //! @par Contract
 //! - Promises: no C++ exception leaves a function of this file. A function
@@ -34,7 +36,7 @@
 //! - Not real time; desktop only.
 //!
 //! @code
-//! rkv_view* view = rkv_offscreen_open(0);
+//! rkv_view* view = rkv_offscreen_open(0, 1, 1);
 //! rk_view_maker const maker = rkv_maker(view);
 //! rk_simulation* sim = rk_simulation_open(file, plugins, &maker);
 //! rk_simulation_step(sim, 0.01, 100);
@@ -54,9 +56,9 @@
 extern "C" {
 #endif
 
-//! A window, or an OpenGL context without a window, and the last view
-//! made by its maker (C++: robotik::Viewer or robotik::OffscreenGpu, and
-//! robotik::RenderedScene).
+//! A window, or an OpenGL context without a window, and the views made by
+//! its maker, one per tile (C++: robotik::Viewer or robotik::OffscreenGpu,
+//! and robotik::Mosaic).
 typedef struct rkv_view rkv_view;
 
 //! @return Why the last failed call of this thread failed; empty text when
@@ -69,29 +71,37 @@ RK_API char const* rkv_last_error(void);
 //! @param p_height The height of the window.
 //! @param p_cameras 1: the views made give their pictures to the robot
 //!   cameras; 0: they only watch, and the run is the same as headless.
-//! @return The view, or NULL (@ref rkv_last_error: no screen, no OpenGL 4.5).
+//! @param p_columns The tiles across: 1 for one object.
+//! @param p_rows The tiles down: 1 for one object.
+//! @return The view, or NULL (@ref rkv_last_error: no screen, no OpenGL
+//!   4.5, a grid without a tile).
 RK_API rkv_view* rkv_window_open(char const* p_title,
                                  int p_width,
                                  int p_height,
-                                 int p_cameras);
+                                 int p_cameras,
+                                 int p_columns,
+                                 int p_rows);
 
 //! Opens an OpenGL context without a window (EGL), current on this thread,
 //! for pictures on a computer without a screen.
-//! @param p_cameras As for @ref rkv_window_open.
-//! @return The view, or NULL (@ref rkv_last_error: no GPU, no EGL).
-RK_API rkv_view* rkv_offscreen_open(int p_cameras);
+//! @param p_cameras, p_columns, p_rows As for @ref rkv_window_open.
+//! @return The view, or NULL (@ref rkv_last_error: no GPU, no EGL, a grid
+//!   without a tile).
+RK_API rkv_view* rkv_offscreen_open(int p_cameras, int p_columns, int p_rows);
 
 //! Closes the window or the context. Close the objects it draws first.
 //! NULL is allowed.
 RK_API void rkv_close(rkv_view* p_view);
 
-//! @return The maker to give to an @c rk_*_open function; each object
-//!   opened with it replaces the view drawn. A maker of a NULL view makes
-//!   nothing (headless).
+//! @return The maker to give to an @c rk_*_open function. Each view it
+//!   makes takes the next tile; when the grid is full, the next one starts
+//!   again at the first tile (with one tile: each object opened replaces
+//!   the last). A maker of a NULL view makes nothing (headless).
 RK_API rk_view_maker rkv_maker(rkv_view* p_view);
 
-//! The object that owns the view drawn is about to be closed: the view
-//! draws nothing until the next object is opened with its maker.
+//! The objects that own the views drawn are about to be closed: the view
+//! draws nothing until the next object is opened with its maker, which
+//! starts at the first tile.
 RK_API void rkv_detach(rkv_view* p_view);
 
 //! Draws the view in the window and shows it; waits for the next refresh of
@@ -106,8 +116,8 @@ RK_API int rkv_draw(rkv_view* p_view, double p_now);
 //!   view without a window.
 RK_API int rkv_is_open(rkv_view* p_view);
 
-//! Takes a picture of the view, from its camera: RGB, 3 bytes a pixel, top
-//! row first. Waits for the GPU.
+//! Takes a picture of the view, from its camera: the whole grid, RGB, 3
+//! bytes a pixel, top row first. Waits for the GPU.
 //! @param p_now As for @ref rkv_draw.
 //! @param p_out @p p_width * @p p_height * 3 bytes.
 //! @return @c RK_OK, or @c RK_ERROR (no view made yet, a GPU error).

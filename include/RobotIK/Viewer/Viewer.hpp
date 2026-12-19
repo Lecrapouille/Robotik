@@ -33,6 +33,7 @@
 
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Viewer/Mosaic.hpp"
 #include "RobotIK/Viewer/RenderedScene.hpp"
 
 #include <cstdint>
@@ -44,15 +45,15 @@ namespace robotik
 
 // ****************************************************************************
 //! A window (GLFW) with an OpenGL context, that draws one
-//! @ref robotik::RenderedScene.
+//! @ref robotik::RenderedScene, or a grid of them (@ref robotik::Mosaic).
 //!
 //! How: @ref open makes the window; @ref makeView gives the maker of the
 //! view to the simulation when it is opened; @ref draw, called by the loop
 //! of the program, moves the camera with the mouse, draws the scene and
 //! shows it. The program keeps the pace: the window adds no clock.
 //!
-//! Limits: one scene per window (several environments side by side come
-//! later); no panel, no text.
+//! Limits: one window per program; no panel, no text (no number on the
+//! tiles of a grid).
 //!
 //! @code
 //! ROBOTIK_TRY_LET(viewer, robotik::Viewer::open({ .title = "pick" }));
@@ -81,6 +82,9 @@ public:
         std::uint32_t height = 720;
         //! What the view does (robot cameras, font of the bubbles).
         RenderedScene::Options view{};
+        //! The tiles: 1 x 1 shows one simulation; 4 x 4 the first 16
+        //! copies of a learning pool, side by side.
+        Mosaic::Grid grid{};
     };
 
     // -------------------------------------------------------------------------
@@ -92,10 +96,11 @@ public:
 
     // -------------------------------------------------------------------------
     //! The maker of the view, to give to the simulation when it is opened
-    //! (@c StandaloneSimulation::open, @c PluginSetup::view). The window
-    //! draws the last view made, which the simulation owns: call @ref draw
-    //! only while that simulation lives; a simulation opened again with
-    //! this maker replaces it.
+    //! (@c StandaloneSimulation::open, @c PluginSetup::view). Each call
+    //! fills the next tile of the grid (@ref Mosaic::maker); the
+    //! simulations own their view: call @ref draw only while they live, or
+    //! forget them first (@ref getMosaic). With one tile, a simulation
+    //! opened again with this maker replaces the last one.
     // -------------------------------------------------------------------------
     [[nodiscard]] ViewMaker makeView();
 
@@ -119,13 +124,10 @@ public:
     //! @return False once the user closed the window.
     [[nodiscard]] bool isOpen() const;
 
-    //! @return The view drawn, or null before a simulation made one.
-    [[nodiscard]] RenderedScene* getView() const;
-
-    //! Draws @p_view from now on, or nothing when null: call it with null
-    //! before the simulation that owns the view is destroyed, when the
-    //! window stays open; @ref makeView calls it with the view it makes.
-    void setView(RenderedScene* p_view);
+    //! @return The scenes drawn, one per tile: @c getMosaic().getScene(0)
+    //!   is the view of a single simulation; @c forget() before the
+    //!   simulations close, when the window stays open.
+    [[nodiscard]] Mosaic& getMosaic();
 
 private:
 

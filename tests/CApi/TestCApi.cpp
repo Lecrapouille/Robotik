@@ -115,7 +115,7 @@ TEST(CApi, AFileThatDoesNotOpenIsAMessage)
     EXPECT_EQ(rk_simulation_open("no/such.scenario.yaml", nullptr, nullptr), nullptr);
     EXPECT_STRNE(rk_last_error(), "");
     EXPECT_EQ(rk_pool_open("no/such.scenario.yaml", nullptr, nullptr, 0, 0, 1,
-                           nullptr, nullptr, nullptr, 0, 0, 0.05, 0.01, 0, nullptr),
+                           nullptr, nullptr, nullptr, 0, 0, 0.05, 0.01, 0, nullptr, 0),
               nullptr);
     EXPECT_STRNE(rk_last_error(), "");
 }

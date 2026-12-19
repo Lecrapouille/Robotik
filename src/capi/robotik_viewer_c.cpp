@@ -12,12 +12,14 @@
 
 #include "robotik_viewer_c.h"
 
+#include "RobotIK/Viewer/Mosaic.hpp"
 #include "RobotIK/Viewer/OffscreenGpu.hpp"
 #include "RobotIK/Viewer/RenderedScene.hpp"
 #include "RobotIK/Viewer/Viewer.hpp"
 
 #include <cstring>
 #include <exception>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -30,11 +32,18 @@ struct rkv_view
     std::optional<robotik::Viewer> window;
     //! The context without a window, or empty for a window.
     std::optional<robotik::OffscreenGpu> offscreen;
-    //! What each view made does (robot cameras).
-    robotik::RenderedScene::Options options;
-    //! The last view made, owned by the object opened with the maker; null
-    //! before the first and after @ref rkv_detach.
-    robotik::RenderedScene* scene = nullptr;
+    //! The tiles of a view without a window (a window has its own); freed
+    //! before the context, which is declared before.
+    std::unique_ptr<robotik::Mosaic> pictures;
+    //! Makes the scene of the next tile (@ref robotik::Mosaic::maker).
+    robotik::ViewMaker maker;
+
+    // -----------------------------------------------------------------------------
+    //! @return The scenes of the objects opened with the maker.
+    robotik::Mosaic& mosaic()
+    {
+        return window ? window->getMosaic() : *pictures;
+    }
 };
 
 namespace
@@ -86,16 +95,21 @@ void* makeView(void* p_world, void* p_user)
 {
     return guarded<void*>(nullptr, [&]() -> void* {
         rkv_view& view = need(static_cast<rkv_view*>(p_user));
-        auto* scene = new robotik::RenderedScene(
-            *static_cast<compages::world::World*>(p_world), view.options);
-        view.scene = scene;
-        if (view.window)
-        {
-            view.window->setView(scene);
-        }
         // The opened object takes it as a robotik::SceneView.
-        return static_cast<robotik::SceneView*>(scene);
+        return view.maker(*static_cast<compages::world::World*>(p_world)).release();
     });
+}
+
+// ----------------------------------------------------------------------------
+//! @return The grid of the arguments, or throws when one is not positive.
+// ----------------------------------------------------------------------------
+robotik::Mosaic::Grid gridOf(int p_columns, int p_rows)
+{
+    if (p_columns <= 0 || p_rows <= 0)
+    {
+        throw std::invalid_argument("a grid needs at least one column and one row");
+    }
+    return { static_cast<std::uint32_t>(p_columns), static_cast<std::uint32_t>(p_rows) };
 }
 
 } // namespace
@@ -107,7 +121,12 @@ RK_API char const* rkv_last_error(void)
 }
 
 // ----------------------------------------------------------------------------
-RK_API rkv_view* rkv_window_open(char const* p_title, int p_width, int p_height, int p_cameras)
+RK_API rkv_view* rkv_window_open(char const* p_title,
+                                 int p_width,
+                                 int p_height,
+                                 int p_cameras,
+                                 int p_columns,
+                                 int p_rows)
 {
     return guarded<rkv_view*>(nullptr, [&]() -> rkv_view* {
         if (p_width <= 0 || p_height <= 0)
@@ -115,34 +134,39 @@ RK_API rkv_view* rkv_window_open(char const* p_title, int p_width, int p_height,
             throw std::invalid_argument("the size of the window must be positive");
         }
         auto view = std::make_unique<rkv_view>();
-        view->options.cameras = p_cameras != 0;
         robotik::Viewer::Options options;
         options.title = p_title == nullptr ? "RobotIK" : p_title;
         options.width = static_cast<std::uint32_t>(p_width);
         options.height = static_cast<std::uint32_t>(p_height);
-        options.view = view->options;
+        options.view.cameras = p_cameras != 0;
+        options.grid = gridOf(p_columns, p_rows);
         auto opened = robotik::Viewer::open(std::move(options));
         if (!opened)
         {
             throw std::runtime_error(opened.error());
         }
         view->window.emplace(opened.take());
+        view->maker = view->window->makeView();
         return view.release();
     });
 }
 
 // ----------------------------------------------------------------------------
-RK_API rkv_view* rkv_offscreen_open(int p_cameras)
+RK_API rkv_view* rkv_offscreen_open(int p_cameras, int p_columns, int p_rows)
 {
     return guarded<rkv_view*>(nullptr, [&]() -> rkv_view* {
+        robotik::Mosaic::Grid const grid = gridOf(p_columns, p_rows);
         auto view = std::make_unique<rkv_view>();
-        view->options.cameras = p_cameras != 0;
         auto opened = robotik::OffscreenGpu::open();
         if (!opened)
         {
             throw std::runtime_error(opened.error());
         }
         view->offscreen.emplace(opened.take());
+        robotik::RenderedScene::Options options;
+        options.cameras = p_cameras != 0;
+        view->pictures = std::make_unique<robotik::Mosaic>(grid, options);
+        view->maker = view->pictures->maker();
         return view.release();
     });
 }
@@ -172,11 +196,7 @@ RK_API void rkv_detach(rkv_view* p_view)
     {
         return;
     }
-    p_view->scene = nullptr;
-    if (p_view->window)
-    {
-        p_view->window->setView(nullptr);
-    }
+    p_view->mosaic().forget();
 }
 
 // ----------------------------------------------------------------------------
@@ -207,7 +227,13 @@ RK_API int rkv_picture(rkv_view* p_view, double p_now, int p_width, int p_height
 {
     return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
         rkv_view& view = need(p_view);
-        if (view.scene == nullptr)
+        robotik::Mosaic& mosaic = view.mosaic();
+        bool shown = false;
+        for (std::size_t i = 0; i < mosaic.countTiles(); ++i)
+        {
+            shown = shown || mosaic.getScene(i) != nullptr;
+        }
+        if (!shown)
         {
             throw std::logic_error("no view to take a picture of: open an object with the maker first");
         }
@@ -215,7 +241,7 @@ RK_API int rkv_picture(rkv_view* p_view, double p_now, int p_width, int p_height
         {
             throw std::invalid_argument("a picture needs a positive size and a buffer");
         }
-        auto picture = view.scene->takePicture(robotik::Seconds(p_now),
+        auto picture = mosaic.takePicture(robotik::Seconds(p_now),
                                                static_cast<std::uint32_t>(p_width),
                                                static_cast<std::uint32_t>(p_height));
         if (!picture)

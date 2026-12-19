@@ -89,20 +89,29 @@ The simulation calls the view during a step: paint on a sheet, the clip of a per
 
 The robot cameras are the exception. The robot needs its picture during the step, so a camera draws the scene when the robot samples it. This is why the steps run on the thread of the OpenGL context.
 
+## 🧩 Several copies side by side
+
+A learning program steps tens of copies of one scenario (`EnvironmentPool`). To see how they differ, give the window a grid: `Viewer::open({ .grid = { .columns = 4, .rows = 4 } })`. Each call of the maker makes the scene of the next tile, in reading order: the first 16 copies opened with `viewer.makeView()` fill the grid. `draw` then draws every scene into its tile of the same picture (`Mosaic`, [Mosaic.hpp](../../include/RobotIK/Viewer/Mosaic.hpp)). The same mouse turns the cameras of every tile, so the copies stay under the same point of view. A thin dark line separates the tiles.
+
+The pool builds its copies on the thread that calls it, where the OpenGL context is current, then steps them on its threads. That is safe with views that only watch (`cameras = false`): a step of a copy changes the memory of its own scene, and draws nothing. Draw between two steps of the pool, never during one. Without a window, a `Mosaic` and an `OffscreenGpu` give a picture of the whole grid (`Mosaic::takePicture`), for a video of the training. The test `Mosaic.EachSimulationTakesTheNextTile` shows the order of the tiles, and `ViewerCApi.AGridShowsTheCopiesOfAPool` four copies stepped by four threads.
+
+When the grid is full, the next call of the maker starts again at the first tile. Call `getMosaic().forget()` before the copies close when the window stays open.
+
 ## 🤖 A robot alone
 
 `StandaloneRobot` takes the view in its `Setup`, as a simulation does: `setup.view = viewer.makeView();` before `StandaloneRobot::open`. The camera starts at its default place, because a robot alone has no package to frame it.
 
 ## 🐍 From C and from Python
 
-`librobotik-c` does not link OpenGL, so its open functions take the view as a pair of a C function and a pointer: `rk_view_maker`, an argument of `rk_robot_open`, `rk_simulation_open`, `rk_pool_open` and `rk_run`. NULL opens without a view. `rk_run` plays the whole run in C++: it calls its `rk_stepped` function after each step, so that the caller draws the window. A pool gives the view to its environment 0 only. A second library, `librobotik-viewer-c` ([robotik_viewer_c.h](../../src/capi/robotik_viewer_c.h)), makes the pair: `rkv_window_open` or `rkv_offscreen_open`, then `rkv_maker`, then `rkv_draw` or `rkv_picture`. It keeps its own error message (`rkv_last_error`). The test `ViewerCApi.PicturesOfARobotWithoutAScreen` shows the calls in order.
+`librobotik-c` does not link OpenGL, so its open functions take the view as a pair of a C function and a pointer: `rk_view_maker`, an argument of `rk_robot_open`, `rk_simulation_open`, `rk_pool_open` and `rk_run`. NULL opens without a view. `rkv_window_open` and `rkv_offscreen_open` take the columns and rows of the grid. `rk_run` plays the whole run in C++: it calls its `rk_stepped` function after each step, so that the caller draws the window. A pool gives a view to its environments `0 … p_shown-1` (`p_shown` of `rk_pool_open`: 1 for one tile, the number of tiles for a grid). A second library, `librobotik-viewer-c` ([robotik_viewer_c.h](../../src/capi/robotik_viewer_c.h)), makes the pair: `rkv_window_open` or `rkv_offscreen_open`, then `rkv_maker`, then `rkv_draw` or `rkv_picture`. It keeps its own error message (`rkv_last_error`). The test `ViewerCApi.PicturesOfARobotWithoutAScreen` shows the calls in order.
 
-PyRobotIK wraps them: `rk.Viewer` and `rk.Offscreen`, given as `view=` to `Robot`, `Mission.load`, `rl.VectorEnv` and `rk.run`, and the `render_mode` of Gymnasium on `rl.Environment`. Its guide "Watch a robot in 3D" (`doc/guides/watch-in-3d.md` of PyRobotIK) gives the steps.
+PyRobotIK wraps them: `rk.Viewer` and `rk.Offscreen` (with `grid=(4, 4)` for a `VectorEnv`), given as `view=` to `Robot`, `Mission.load`, `rl.VectorEnv` and `rk.run`, and the `render_mode` of Gymnasium on `rl.Environment`. Its guide "Watch a robot in 3D" (`doc/guides/watch-in-3d.md` of PyRobotIK) gives the steps.
 
 ## 🚧 Limits
 
-- One window per program, and one scene per window. Several environments side by side are not done yet.
-- The window has no panel and no text. For the panels, use robotik-sim.
+- One window per program.
+- The window has no panel and no text: no number on the tiles of a grid, no return of the episode. For the panels, use robotik-sim.
+- A grid shows the first copies of a pool, not copies chosen by their index.
 - The window is not tested in the web page. `OffscreenGpu` does not exist there.
 
 ## 🔗 See also

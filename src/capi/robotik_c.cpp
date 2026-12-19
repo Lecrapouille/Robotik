@@ -990,7 +990,8 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
                              double p_control,
                              double p_physics,
                              int p_max_steps,
-                             rk_view_maker const* p_view)
+                             rk_view_maker const* p_view,
+                             int p_shown)
 {
     return guarded<rk_pool*>(nullptr, [&]() -> rk_pool* {
         if (p_file == nullptr)
@@ -1004,6 +1005,10 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
         if (!(p_control > 0.0) || !(p_physics > 0.0))
         {
             fail("the control and physics periods must be positive");
+        }
+        if (p_shown < 0 || p_shown > p_count)
+        {
+            fail("the environments shown are between 0 and the count of the pool");
         }
         auto handle = std::make_unique<rk_pool>();
         LearningSpec& spec = handle->spec;
@@ -1027,14 +1032,15 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
         spec.max_steps = static_cast<std::uint32_t>(std::max(0, p_max_steps));
         LearningSpec const copy = spec;
         robotik::ViewMaker const view = viewOf(p_view);
-        // The pool builds its environments on this thread: environment 0
-        // loads its meshes where the OpenGL context is current.
+        auto const shown = static_cast<std::size_t>(p_shown);
+        // The pool builds its environments on this thread: the ones shown
+        // load their meshes where the OpenGL context is current.
         handle->pool = std::make_unique<robotik::EnvironmentPool>(
             static_cast<std::size_t>(p_count),
-            [copy, view](std::size_t p_index)
+            [copy, view, shown](std::size_t p_index)
             {
                 return std::make_unique<ScenarioEnvironment>(
-                    copy, p_index == 0U ? view : robotik::ViewMaker{});
+                    copy, p_index < shown ? view : robotik::ViewMaker{});
             },
             robotik::Seed(p_seed),
             static_cast<std::size_t>(std::max(0, p_threads)));
