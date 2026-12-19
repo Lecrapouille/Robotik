@@ -83,6 +83,7 @@ Result<StandaloneRobot> StandaloneRobot::open(std::string const& p_model,
             compages::world::Entity frame = robot.m_world->entity("world_frame");
             frame.rotation(robot.m_scene->getUrdfFrame());
             robot.m_view->start(frame, ViewFraming{});
+            robot.m_view->record(robot.m_runtime->getTime());
         }
         return robot;
     }

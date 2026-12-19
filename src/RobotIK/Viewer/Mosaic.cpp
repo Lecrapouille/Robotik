@@ -38,9 +38,53 @@ ViewMaker Mosaic::maker()
             forget();
         }
         auto scene = std::make_unique<RenderedScene>(p_world, m_view);
+        for (Pose const& mark : m_marks)
+        {
+            scene->addMark(mark);
+        }
         m_scenes[m_next++] = scene.get();
         return std::unique_ptr<SceneView>(std::move(scene));
     };
+}
+
+// -----------------------------------------------------------------------------
+void Mosaic::setTrail(std::string p_frame, std::size_t p_points)
+{
+    m_view.trail = std::move(p_frame);
+    m_view.trail_points = p_points;
+    for (RenderedScene* scene : m_scenes)
+    {
+        if (scene != nullptr)
+        {
+            scene->setTrail(m_view.trail, p_points);
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Mosaic::addMark(Pose const& p_pose)
+{
+    m_marks.push_back(p_pose);
+    for (RenderedScene* scene : m_scenes)
+    {
+        if (scene != nullptr)
+        {
+            scene->addMark(p_pose);
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Mosaic::clearMarks()
+{
+    m_marks.clear();
+    for (RenderedScene* scene : m_scenes)
+    {
+        if (scene != nullptr)
+        {
+            scene->clearMarks();
+        }
+    }
 }
 
 // -----------------------------------------------------------------------------

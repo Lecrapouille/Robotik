@@ -113,6 +113,12 @@ public:
         //! The font of the speech bubbles of the people (a TrueType file).
         //! Empty: the people say nothing visible.
         std::filesystem::path font{};
+        //! The frame of each robot whose path the view draws (@ref setTrail):
+        //! a link of the URDF, such as @c tool0. Empty: no path.
+        std::string trail{};
+        //! The most points a path keeps: the oldest go first. A point is kept
+        //! when the frame moved by 1 mm or more since the last one.
+        std::size_t trail_points = 2000;
     };
 
     //! The dark grey behind the scene (red, green, blue in 0..1): the
@@ -185,6 +191,30 @@ public:
     [[nodiscard]] Result<void> upload();
 
     // -------------------------------------------------------------------------
+    //! Draws the path that a frame of each robot follows, as a line of one
+    //! colour per robot, to see where a tool went. The robot cameras never
+    //! see it. The path starts again at a reset of the simulation, and the
+    //! frame is found again on each robot of the world.
+    //! @param p_frame A link of the URDF of the robots (@c tool0); empty:
+    //!   no path. A robot without it draws none.
+    //! @param p_points The most points of a path (@ref Options::trail_points).
+    // -------------------------------------------------------------------------
+    void setTrail(std::string p_frame, std::size_t p_points);
+
+    // -------------------------------------------------------------------------
+    //! Draws the three axes of @p_pose (X red, Y green, Z blue) until
+    //! @ref clearMarks: a point a program asks the robot to reach. The robot
+    //! cameras never see it.
+    //! @param p_pose In the frame of the world of the simulation (z up).
+    // -------------------------------------------------------------------------
+    void addMark(Pose const& p_pose);
+
+    // -------------------------------------------------------------------------
+    //! Removes the axes of @ref addMark.
+    // -------------------------------------------------------------------------
+    void clearMarks();
+
+    // -------------------------------------------------------------------------
     //! Marks @p_entity as a help for the operator (teach axes, waypoint
     //! markers): the view shows it, the robot cameras never see it, since it
     //! would fool the perception. Its other flags (no shadow) stay.
@@ -217,6 +247,7 @@ public:
              std::string const& p_text,
              Length p_height) override;
     void setShown(compages::world::Entity p_entity, bool p_shown) override;
+    void record(Seconds p_now) noexcept override;
 
     [[nodiscard]] bool hasGround() const override
     {
@@ -260,8 +291,21 @@ private:
         compages::Vector3f scale{ 1.0F, 1.0F, 1.0F };
     };
 
+    //! The path of the trail frame of one robot.
+    struct Trail
+    {
+        compages::world::Entity frame;
+        //! In the frame of Compages, oldest first; capacity reserved.
+        std::vector<compages::Vector3f> points;
+    };
+
     //! @return The model of a person entity, or null.
     ActorModel* findActor(compages::world::Entity p_entity);
+    //! Finds the trail frame on each robot of the world, and empties the
+    //! paths.
+    void findTrails();
+    //! Queues the paths and the marks to the lines the next render draws.
+    void drawHelps();
 
     std::unique_ptr<compages::renderer::Scene> m_scene;
     compages::world::Entity m_view_camera;
@@ -284,6 +328,13 @@ private:
     std::optional<Seconds> m_last_update;
     //! The picture of @ref takePicture, kept between calls.
     compages::renderer::RenderTarget m_picture;
+    //! The frame of the world given by @ref start: the marks are in it.
+    compages::world::Entity m_world_frame;
+    std::vector<Trail> m_trails;
+    //! The time of the last @ref record: an earlier one is a reset.
+    std::optional<Seconds> m_last_record;
+    //! The poses of @ref addMark, in the world of the simulation.
+    std::vector<Pose> m_marks;
 };
 
 } // namespace robotik

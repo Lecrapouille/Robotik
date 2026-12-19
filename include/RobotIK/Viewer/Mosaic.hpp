@@ -115,6 +115,26 @@ public:
                                             std::uint32_t p_height);
 
     // -------------------------------------------------------------------------
+    //! Draws the path of a frame of each robot in every tile, now and in
+    //! the tiles made later (@ref RenderedScene::setTrail).
+    //! @param p_frame A link of the URDF (@c tool0); empty: no path.
+    //! @param p_points The most points of a path.
+    // -------------------------------------------------------------------------
+    void setTrail(std::string p_frame, std::size_t p_points);
+
+    // -------------------------------------------------------------------------
+    //! Draws the axes of @p_pose in every tile, now and in the tiles made
+    //! later, until @ref clearMarks (@ref RenderedScene::addMark).
+    //! @param p_pose In the frame of the world of the simulations (z up).
+    // -------------------------------------------------------------------------
+    void addMark(Pose const& p_pose);
+
+    // -------------------------------------------------------------------------
+    //! Removes the axes of @ref addMark from every tile.
+    // -------------------------------------------------------------------------
+    void clearMarks();
+
+    // -------------------------------------------------------------------------
     //! Forgets every scene: call it before the simulations that own them
     //! close, when the window stays open. The tiles are free again.
     // -------------------------------------------------------------------------
@@ -153,6 +173,8 @@ private:
     std::size_t m_next = 0U;
     //! The picture of @ref takePicture, kept between calls.
     compages::renderer::RenderTarget m_picture;
+    //! The poses of @ref addMark, given to the tiles made later.
+    std::vector<Pose> m_marks;
 };
 
 } // namespace robotik

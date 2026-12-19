@@ -57,6 +57,10 @@ enum class Workspace : std::uint8_t
 
 inline constexpr std::size_t WORKSPACE_COUNT = 4U;
 
+//! The frame whose path View > Tool path draws: the tool flange of the
+//! URDF convention of industrial arms. A robot without it draws no path.
+inline constexpr char const* TOOL_PATH_FRAME = "tool0";
+
 // ****************************************************************************
 //! Optional windows, available in every simulation workspace.
 // ****************************************************************************
@@ -372,6 +376,8 @@ struct UiState
     bool focus_plugin_panel = false;
     bool show_shortcuts = false;
     bool show_open = false;
+    //! Draw the path of the tool frame of each robot (View menu).
+    bool tool_path = false;
     //! Scenario to load at the start of the next frame.
     std::filesystem::path pending_scenario;
     //! The scenario shown loads again at the start of the next frame (a

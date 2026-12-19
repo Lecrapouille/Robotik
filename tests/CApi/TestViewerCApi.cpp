@@ -72,6 +72,46 @@ TEST(ViewerCApi, PicturesOfARobotWithoutAScreen)
 }
 
 // -----------------------------------------------------------------------------
+TEST(ViewerCApi, ThePathOfTheToolAndTheMarksAreDrawn)
+{
+    rkv_view* view = rkv_offscreen_open(0, 1, 1);
+    if (view == nullptr)
+    {
+        GTEST_SKIP() << "no OpenGL context without a window: " << rkv_last_error();
+    }
+    EXPECT_EQ(rkv_trail(view, "tool0", 1), RK_ERROR);
+    EXPECT_EQ(rkv_mark(view, nullptr), RK_ERROR);
+    ASSERT_EQ(rkv_trail(view, "tool0", 2000), RK_OK) << rkv_last_error();
+    rk_view_maker const maker = rkv_maker(view);
+    rk_robot* arm = rk_robot_open(repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").c_str(), 1, 0, 0, &maker);
+    ASSERT_NE(arm, nullptr) << rk_last_error();
+    // The arm stands straight up: the shoulder leans it, the tool draws an
+    // arc above the floor.
+    ASSERT_EQ(rk_joint_command(arm, RK_OWNER_ROBOT, 1, RK_JOINT_POSITION, 0.8), RK_OK);
+    ASSERT_EQ(rk_robot_step(arm, 0.01, 150), RK_OK) << rk_last_error();
+    double const now = rk_robot_time(arm);
+    std::vector<unsigned char> with(320U * 240U * 3U);
+    std::vector<unsigned char> without(with.size());
+    ASSERT_EQ(rkv_picture(view, now, 320, 240, with.data()), RK_OK) << rkv_last_error();
+    ASSERT_EQ(rkv_trail(view, nullptr, 2000), RK_OK);
+    ASSERT_EQ(rkv_picture(view, now, 320, 240, without.data()), RK_OK) << rkv_last_error();
+    EXPECT_NE(with, without);
+
+    // A mark at a point in front of the arm, then removed.
+    double const pose[7] = { 0.4, 0.0, 0.3, 1.0, 0.0, 0.0, 0.0 };
+    ASSERT_EQ(rkv_mark(view, pose), RK_OK) << rkv_last_error();
+    ASSERT_EQ(rkv_picture(view, now, 320, 240, with.data()), RK_OK) << rkv_last_error();
+    EXPECT_NE(with, without);
+    rkv_clear_marks(view);
+    ASSERT_EQ(rkv_picture(view, now, 320, 240, with.data()), RK_OK) << rkv_last_error();
+    EXPECT_EQ(with, without);
+
+    rkv_detach(view);
+    rk_robot_close(arm);
+    rkv_close(view);
+}
+
+// -----------------------------------------------------------------------------
 TEST(ViewerCApi, NullViewIsHeadless)
 {
     rk_view_maker const maker = rkv_maker(nullptr);

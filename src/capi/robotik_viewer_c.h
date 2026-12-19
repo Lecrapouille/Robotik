@@ -127,6 +127,25 @@ RK_API int rkv_picture(rkv_view* p_view,
                        int p_height,
                        unsigned char* p_out);
 
+//! Draws the path that a frame of each robot follows (a tool), in every
+//! tile, now and for the objects opened later. The robot cameras never see
+//! it; the path starts again when the object is reset.
+//! @param p_frame A link of the URDF (@c "tool0"); NULL or empty: no path.
+//! @param p_points The most points of a path, 2 or more: the oldest go
+//!   first; a point is kept when the frame moved by 1 mm.
+//! @return @c RK_OK, or @c RK_ERROR (fewer than 2 points).
+RK_API int rkv_trail(rkv_view* p_view, char const* p_frame, int p_points);
+
+//! Draws the three axes of a pose (X red, Y green, Z blue) in every tile,
+//! until @ref rkv_clear_marks: a point the program asks the robot to reach.
+//! @param p_pose 7 values in the world (z up): x, y, z (m), then the
+//!   rotation w, x, y, z, as @c rk_frame_pose writes them.
+//! @return @c RK_OK, or @c RK_ERROR (NULL pose).
+RK_API int rkv_mark(rkv_view* p_view, double const* p_pose);
+
+//! Removes the axes of @ref rkv_mark.
+RK_API void rkv_clear_marks(rkv_view* p_view);
+
 #ifdef __cplusplus
 }
 #endif

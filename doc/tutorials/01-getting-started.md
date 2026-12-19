@@ -124,6 +124,8 @@ The interface uses charcoal surfaces and one amber accent, with a 14 px font and
 
 **Windows.** Every editor is available from the **Windows** menu, including Plugin, Files, Package details, Assets and the loaded plugin's own panels. Choose an editor to open it or bring its existing tab to the front. Close it with the tab's `x` (the only close button). Each editor has one window across all layout presets. Each preset remembers its own editors: what you open or move in Robot is still there when you come back from Mission.
 
+**View → Tool path** draws the path of the frame `tool0` of each robot in the 3D view, a line of one colour per robot. The robot cameras do not see it.
+
 **Layout** has two recovery actions. **Place open panels** keeps the open editors and returns them to the current preset's positions. **Restore recommended layout** restores that preset's default editors. The current positions, visibility and preset are saved in `~/.config/robotik/simulator.ini`. The first launch after this interface update starts with the new default layout.
 
 **Selection.** A click on a skill, a resource, a robot or an object (in the Timeline, the Execution graph, the Resources or World model panel, a click in the 3D view, or a link of the Inspector) selects it in every panel, and the Timeline highlights its row. Selecting never commands the robot. The shared **Inspector** shows the selection the same way for every kind of item: its kind (SKILL, RESOURCE, ROBOT, OBJECT) with **Pin** and **Overview** beside it, its name and state, one sentence that says what it does now ("Waiting. busy: arm held by Approach(box)", "Free: no skill holds it", "Believed 33.9 mm from where it really is"), then a table of facts, all visible:

@@ -334,6 +334,19 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! The step moved the entities (also after a reset and at the start): a
+    //! view that draws the path of a frame (a tool) reads its place here.
+    //! Called at every step, after the entities took the poses of the
+    //! physics: CPU only, no allocation, no search by name.
+    //! @param p_now The time of the simulation; a time before the last one
+    //!   means a reset (the path starts again).
+    // -------------------------------------------------------------------------
+    virtual void record(Seconds /*p_now*/) noexcept
+    {
+        /* no-op */
+    }
+
+    // -------------------------------------------------------------------------
     //! @return True when a ground image was painted: the host then does not
     //!   draw its own floor.
     // -------------------------------------------------------------------------

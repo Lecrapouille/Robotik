@@ -921,6 +921,16 @@ static void mainMenu(App& p_app)
         panelMenu(p_app);
         ImGui::EndMenu();
     }
+    if (ImGui::BeginMenu("View"))
+    {
+        if (ImGui::MenuItem("Tool path", nullptr, &p_app.ui.tool_path) && p_app.scene_view)
+        {
+            robotik::RenderedScene::Options const defaults;
+            p_app.scene_view->setTrail(p_app.ui.tool_path ? TOOL_PATH_FRAME : "",
+                                       defaults.trail_points);
+        }
+        ImGui::EndMenu();
+    }
     if (ImGui::BeginMenu("Layout"))
     {
         for (std::size_t i = 0; i < WORKSPACE_COUNT; ++i)

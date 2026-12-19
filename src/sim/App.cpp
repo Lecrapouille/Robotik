@@ -322,6 +322,10 @@ void App::load(bool p_keep_tool)
 #ifdef ROBOTIK_FONTS_DIR
     view_options.font = std::filesystem::path(ROBOTIK_FONTS_DIR) / "Roboto-Medium.ttf";
 #endif
+    if (ui.tool_path)
+    {
+        view_options.trail = TOOL_PATH_FRAME;
+    }
     scene_view = std::make_unique<robotik::RenderedScene>(*world, view_options);
     scene = &scene_view->getScene();
     view_camera = scene_view->getViewCamera();

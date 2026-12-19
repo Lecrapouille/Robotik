@@ -11,7 +11,9 @@
 #include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginCatalog.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
+#include "RobotIK/Simulation/Scene/Components/Robots.hpp"
 
+#include "Compages/Core/Transformation.hpp"
 #include "Compages/GPU/Errors.hpp"
 #include "Compages/Renderer/Animation/AnimationSystem.hpp"
 #include "Compages/Renderer/Animation/Animator.hpp"
@@ -76,6 +78,42 @@ static std::filesystem::path floorGrid()
 }
 
 // -----------------------------------------------------------------------------
+//! Depth-first search of an entity by name under @p_root.
+static compages::world::Entity findNamed(compages::world::Entity p_root,
+                                         std::string_view p_name)
+{
+    if (!p_root || p_root.name() == p_name)
+    {
+        return p_root;
+    }
+    compages::world::Entity found;
+    p_root.children(
+        [&found, p_name](compages::world::Entity p_child)
+        {
+            if (!found)
+            {
+                found = findNamed(p_child, p_name);
+            }
+        });
+    return found;
+}
+
+// -----------------------------------------------------------------------------
+//! The colour of the path of the robot @p_index: they differ when several
+//! robots share a world.
+static compages::Vector3f trailColor(std::size_t p_index)
+{
+    static constexpr std::array<std::array<float, 3>, 4> COLORS{ {
+        { 0.20F, 0.85F, 0.95F }, // cyan
+        { 0.98F, 0.62F, 0.18F }, // orange
+        { 0.70F, 0.45F, 0.98F }, // violet
+        { 0.45F, 0.92F, 0.40F }, // green
+    } };
+    std::array<float, 3> const& color = COLORS[p_index % COLORS.size()];
+    return { color[0], color[1], color[2] };
+}
+
+// -----------------------------------------------------------------------------
 RenderedScene::RenderedScene(compages::world::World& p_world, Options p_options)
     : m_scene(std::make_unique<compages::renderer::Scene>(p_world)), m_options(std::move(p_options))
 {
@@ -105,6 +143,8 @@ ViewMaker RenderedScene::maker(Options p_options, RenderedScene** p_made)
 // -----------------------------------------------------------------------------
 void RenderedScene::start(compages::world::Entity p_world_frame, ViewFraming const& p_framing)
 {
+    m_world_frame = p_world_frame;
+    findTrails();
     if (!m_grounded && p_framing.floor)
     {
         // A grid on the floor: distances and heights read at a glance.
@@ -193,6 +233,7 @@ void RenderedScene::update(Seconds p_now, compages::world::ViewFrame p_frame)
 Result<void> RenderedScene::render(compages::renderer::RenderTarget& p_target)
 {
     ROBOTIK_TRY(upload());
+    drawHelps();
     m_scene->render(m_view_camera, p_target);
     if (compages::gpu::hasFrameError())
     {
@@ -205,6 +246,7 @@ Result<void> RenderedScene::render(compages::renderer::RenderTarget& p_target)
 Result<void> RenderedScene::render()
 {
     ROBOTIK_TRY(upload());
+    drawHelps();
     m_scene->render(m_view_camera.id());
     if (compages::gpu::hasFrameError())
     {
@@ -234,6 +276,106 @@ Result<Image> RenderedScene::takePicture(Seconds p_now,
     }
     // RGBA, the top row first, as RobotIK images: only the alpha goes.
     return pictureOf(pixels.value(), p_width, p_height);
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::setTrail(std::string p_frame, std::size_t p_points)
+{
+    m_options.trail = std::move(p_frame);
+    m_options.trail_points = std::max<std::size_t>(p_points, 2U);
+    findTrails();
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::findTrails()
+{
+    m_trails.clear();
+    m_last_record.reset();
+    if (m_options.trail.empty())
+    {
+        return;
+    }
+    m_scene->world().each<ecs::RobotTag>(
+        [this](compages::world::Entity p_root, ecs::RobotTag&)
+        {
+            compages::world::Entity const frame = findNamed(p_root, m_options.trail);
+            if (frame)
+            {
+                Trail trail{ frame, {} };
+                trail.points.reserve(m_options.trail_points);
+                m_trails.push_back(std::move(trail));
+            }
+        });
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::record(Seconds p_now) noexcept
+{
+    bool const reset = m_last_record && p_now < *m_last_record;
+    m_last_record = p_now;
+    // 1 mm: a robot at rest adds no point, so the path keeps its history.
+    constexpr float MOVED = 0.001F;
+    for (Trail& trail : m_trails)
+    {
+        if (reset)
+        {
+            trail.points.clear();
+        }
+        compages::Vector3f const at = trail.frame.worldPosition();
+        std::vector<compages::Vector3f>& points = trail.points;
+        if (!points.empty() && (at - points.back()).norm() < MOVED)
+        {
+            continue;
+        }
+        if (points.size() == points.capacity())
+        {
+            // Full: drop the oldest quarter at once, not one point each step.
+            points.erase(points.begin(),
+                         points.begin() + static_cast<std::ptrdiff_t>(points.size() / 4U));
+        }
+        points.push_back(at);
+    }
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::addMark(Pose const& p_pose)
+{
+    m_marks.push_back(p_pose);
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::clearMarks()
+{
+    m_marks.clear();
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::drawHelps()
+{
+    compages::renderer::DebugDraw& debug = m_scene->debug();
+    for (std::size_t i = 0; i < m_trails.size(); ++i)
+    {
+        if (m_trails[i].points.size() >= 2U)
+        {
+            debug.polyline(m_trails[i].points, trailColor(i));
+        }
+    }
+    if (m_marks.empty() || !m_world_frame)
+    {
+        return;
+    }
+    compages::Matrix44f const& world = m_world_frame.worldMatrix();
+    for (Pose const& mark : m_marks)
+    {
+        compages::Vector3f const position(static_cast<float>(mark.position.x),
+                                          static_cast<float>(mark.position.y),
+                                          static_cast<float>(mark.position.z));
+        compages::Quatf const rotation(static_cast<float>(mark.rotation.w),
+                                       static_cast<float>(mark.rotation.x),
+                                       static_cast<float>(mark.rotation.y),
+                                       static_cast<float>(mark.rotation.z));
+        debug.frame(compages::translate(world, position) * rotation.toMatrix(), 0.1F);
+    }
 }
 
 // -----------------------------------------------------------------------------

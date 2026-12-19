@@ -137,7 +137,12 @@ public:
     // -------------------------------------------------------------------------
     RobotRuntime::StepStatus step(Seconds p_dt)
     {
-        return m_scene->step(p_dt);
+        RobotRuntime::StepStatus const status = m_scene->step(p_dt);
+        if (m_view)
+        {
+            m_view->record(m_runtime->getTime());
+        }
+        return status;
     }
 
     StandaloneRobot(StandaloneRobot&&) = default;

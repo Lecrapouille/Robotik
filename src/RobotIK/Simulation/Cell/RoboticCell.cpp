@@ -602,6 +602,10 @@ void RoboticCell::syncScenes()
     }
     m_devices_scene->followRobot();
     m_world.update();
+    if (m_view != nullptr)
+    {
+        m_view->record(time());
+    }
 }
 
 // -----------------------------------------------------------------------------

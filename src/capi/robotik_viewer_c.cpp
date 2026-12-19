@@ -253,3 +253,44 @@ RK_API int rkv_picture(rkv_view* p_view, double p_now, int p_width, int p_height
         return static_cast<int>(RK_OK);
     });
 }
+
+// ----------------------------------------------------------------------------
+RK_API int rkv_trail(rkv_view* p_view, char const* p_frame, int p_points)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        rkv_view& view = need(p_view);
+        if (p_points < 2)
+        {
+            throw std::invalid_argument("a path keeps 2 points or more");
+        }
+        view.mosaic().setTrail(p_frame == nullptr ? std::string() : std::string(p_frame),
+                               static_cast<std::size_t>(p_points));
+        return static_cast<int>(RK_OK);
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rkv_mark(rkv_view* p_view, double const* p_pose)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        rkv_view& view = need(p_view);
+        if (p_pose == nullptr)
+        {
+            throw std::invalid_argument("no pose to mark");
+        }
+        robotik::Pose pose;
+        pose.position = { p_pose[0], p_pose[1], p_pose[2] };
+        pose.rotation = robotik::Quaternion(p_pose[3], p_pose[4], p_pose[5], p_pose[6]);
+        view.mosaic().addMark(pose);
+        return static_cast<int>(RK_OK);
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API void rkv_clear_marks(rkv_view* p_view)
+{
+    if (p_view != nullptr)
+    {
+        p_view->mosaic().clearMarks();
+    }
+}

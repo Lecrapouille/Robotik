@@ -97,15 +97,21 @@ The pool builds its copies on the thread that calls it, where the OpenGL context
 
 When the grid is full, the next call of the maker starts again at the first tile. Call `getMosaic().forget()` before the copies close when the window stays open.
 
+## ✏ Draw the path of a tool
+
+A path tells where a tool went, and a mark tells where it must go. Give the view the name of a link of the URDF: `Viewer::open({ .view = { .trail = "tool0" } })`. The view then draws the path of that frame on each robot of the world, as a line of one colour per robot. `getMosaic().setTrail("tool0", 2000)` changes it later, in every tile, and an empty name removes it. `getMosaic().addMark(pose)` draws the three axes of a pose of the world (z up) until `clearMarks()`.
+
+The simulation calls the hook `SceneView::record(now)` after each step, when the entities have the poses of the physics. `RenderedScene` then reads the place of the frame, found once by its name, into a buffer reserved at the start. It adds a point only when the frame moved by 1 mm or more, and drops the oldest quarter when the buffer is full (`trail_points`, 2000 by default). A time earlier than the last one means a reset: the path starts again. The lines go to the debug drawing of Compages just before each picture, so the robot cameras never see them (`Camera::sees_helpers`). A headless run has no view and pays nothing. The test `ViewerCApi.ThePathOfTheToolAndTheMarksAreDrawn` compares pictures with and without the path and a mark. In robotik-sim, the menu View > Tool path draws the path of `tool0`.
+
 ## 🤖 A robot alone
 
 `StandaloneRobot` takes the view in its `Setup`, as a simulation does: `setup.view = viewer.makeView();` before `StandaloneRobot::open`. The camera starts at its default place, because a robot alone has no package to frame it.
 
 ## 🐍 From C and from Python
 
-`librobotik-c` does not link OpenGL, so its open functions take the view as a pair of a C function and a pointer: `rk_view_maker`, an argument of `rk_robot_open`, `rk_simulation_open`, `rk_pool_open` and `rk_run`. NULL opens without a view. `rkv_window_open` and `rkv_offscreen_open` take the columns and rows of the grid. `rk_run` plays the whole run in C++: it calls its `rk_stepped` function after each step, so that the caller draws the window. A pool gives a view to its environments `0 … p_shown-1` (`p_shown` of `rk_pool_open`: 1 for one tile, the number of tiles for a grid). A second library, `librobotik-viewer-c` ([robotik_viewer_c.h](../../src/capi/robotik_viewer_c.h)), makes the pair: `rkv_window_open` or `rkv_offscreen_open`, then `rkv_maker`, then `rkv_draw` or `rkv_picture`. It keeps its own error message (`rkv_last_error`). The test `ViewerCApi.PicturesOfARobotWithoutAScreen` shows the calls in order.
+`librobotik-c` does not link OpenGL, so its open functions take the view as a pair of a C function and a pointer: `rk_view_maker`, an argument of `rk_robot_open`, `rk_simulation_open`, `rk_pool_open` and `rk_run`. NULL opens without a view. `rkv_window_open` and `rkv_offscreen_open` take the columns and rows of the grid. `rk_run` plays the whole run in C++: it calls its `rk_stepped` function after each step, so that the caller draws the window. A pool gives a view to its environments `0 … p_shown-1` (`p_shown` of `rk_pool_open`: 1 for one tile, the number of tiles for a grid). A second library, `librobotik-viewer-c` ([robotik_viewer_c.h](../../src/capi/robotik_viewer_c.h)), makes the pair: `rkv_window_open` or `rkv_offscreen_open`, then `rkv_maker`, then `rkv_draw` or `rkv_picture`. `rkv_trail`, `rkv_mark` and `rkv_clear_marks` draw the path of a tool and the marks. It keeps its own error message (`rkv_last_error`). The test `ViewerCApi.PicturesOfARobotWithoutAScreen` shows the calls in order.
 
-PyRobotIK wraps them: `rk.Viewer` and `rk.Offscreen` (with `grid=(4, 4)` for a `VectorEnv`), given as `view=` to `Robot`, `Mission.load`, `rl.VectorEnv` and `rk.run`, and the `render_mode` of Gymnasium on `rl.Environment`. Its guide "Watch a robot in 3D" (`doc/guides/watch-in-3d.md` of PyRobotIK) gives the steps.
+PyRobotIK wraps them: `rk.Viewer` and `rk.Offscreen` (with `grid=(4, 4)` for a `VectorEnv`, `trail="tool0"` and `mark` for the path of a tool), given as `view=` to `Robot`, `Mission.load`, `rl.VectorEnv` and `rk.run`, and the `render_mode` of Gymnasium on `rl.Environment`. Its guide "Watch a robot in 3D" (`doc/guides/watch-in-3d.md` of PyRobotIK) gives the steps.
 
 ## 🚧 Limits
 
