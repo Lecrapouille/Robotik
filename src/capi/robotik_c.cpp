@@ -32,9 +32,13 @@
 #include "RobotIK/Simulation/Package/RunReport.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Simulation/Scenario/Assertions.hpp"
+#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
+#include "RobotIK/Simulation/Scene/Components/Robots.hpp"
 #include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
 
 #include "HttpLanguageModels.hpp"
+
+#include "Compages/World/Entity.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -47,11 +51,31 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
+
+// ****************************************************************************
+//! The bodies of an ECS world, as a program that draws them itself reads
+//! them: the robots and their links, the objects, the actors.
+//!
+//! Why a list kept between calls: the poses come at each step, the bodies
+//! rarely change. The caller reads the list once (rk_scene_bodies), then
+//! only the poses, in the same order.
+// ****************************************************************************
+struct rk_scene
+{
+    //! The world read; it belongs to the object of the scene.
+    compages::world::World* world = nullptr;
+    //! The entities of the bodies, in the order of the last list.
+    std::vector<compages::world::EntityId> bodies;
+    //! The last text returned to the caller.
+    std::string text;
+};
 
 // ****************************************************************************
 //! A robot opened alone.
@@ -59,6 +83,8 @@
 struct rk_robot
 {
     robotik::StandaloneRobot standalone;
+    //! Its scene, made at the first rk_robot_scene.
+    std::unique_ptr<rk_scene> scene = nullptr;
 
     // -----------------------------------------------------------------------------
     robotik::Robot& robot()
@@ -75,6 +101,8 @@ struct rk_simulation
     robotik::StandaloneSimulation standalone;
     //! The last text returned to the caller: it lives until the next call.
     std::string text;
+    //! Its scene, made at the first rk_simulation_scene.
+    std::unique_ptr<rk_scene> scene = nullptr;
 
     // -----------------------------------------------------------------------------
     robotik::Simulation& simulation()
@@ -357,6 +385,136 @@ openScenario(char const* p_file,
 }
 
 // ----------------------------------------------------------------------------
+//! The turn from the world of the simulation (z up, RobotIK) to the world of
+//! Compages (y up): the turn the URDF loader gives the root of a robot, and
+//! the cell its world frame (RobotScene::getUrdfFrame).
+// ----------------------------------------------------------------------------
+compages::Quatf const& compagesFromRobotik()
+{
+    static compages::Quatf const up = compages::Quatf::fromAngleAxis(
+        units::angle::radian_t(-0.5 * std::numbers::pi),
+        compages::Vector3f(1.0f, 0.0f, 0.0f));
+    return up;
+}
+
+// ----------------------------------------------------------------------------
+//! Lists the bodies of the world of @p p_scene in its list, and returns them
+//! as JSON: robots and their links (depth first), then objects and actors.
+// ----------------------------------------------------------------------------
+nlohmann::json listBodies(rk_scene& p_scene)
+{
+    compages::world::World& world = *p_scene.world;
+    p_scene.bodies.clear();
+    nlohmann::json bodies = nlohmann::json::array();
+    auto add = [&](compages::world::EntityId p_id, char const* p_kind, int p_parent)
+    {
+        nlohmann::json body = { { "name", world.name(p_id) },
+                                { "kind", p_kind },
+                                { "parent", p_parent } };
+        if (auto const* shape = world.has<robotik::ecs::Shape>(p_id)
+                                    ? &world.get<robotik::ecs::Shape>(p_id)
+                                    : nullptr)
+        {
+            body["size"] = { shape->size[0].value(), shape->size[1].value(),
+                             shape->size[2].value() };
+            body["color"] = { shape->color[0], shape->color[1], shape->color[2] };
+        }
+        bodies.push_back(std::move(body));
+        p_scene.bodies.push_back(p_id);
+        return static_cast<int>(p_scene.bodies.size()) - 1;
+    };
+    // A link is a named entity under the root of a robot: the URDF loader
+    // names one entity per link, the tool hangs on the flange.
+    auto links = [&](auto&& p_self, compages::world::EntityId p_parent, int p_index) -> void
+    {
+        for (compages::world::EntityId child = world.firstChild(p_parent); child.valid();
+             child = world.nextSibling(child))
+        {
+            if (!world.name(child).empty())
+            {
+                p_self(p_self, child, add(child, "link", p_index));
+            }
+        }
+    };
+    std::vector<compages::world::EntityId> robots;
+    std::as_const(world).each<robotik::ecs::RobotTag>(
+        [&](compages::world::EntityId p_id, robotik::ecs::RobotTag const&)
+        { robots.push_back(p_id); });
+    for (compages::world::EntityId robot : robots)
+    {
+        links(links, robot, add(robot, "robot", -1));
+    }
+    // The objects of the world file, without the shapes drawn for the eye.
+    std::vector<compages::world::EntityId> shapes;
+    std::as_const(world).each<robotik::ecs::Shape>(
+        [&](compages::world::EntityId p_id, robotik::ecs::Shape const&)
+        {
+            if (!world.has<robotik::ecs::Decoration>(p_id))
+            {
+                shapes.push_back(p_id);
+            }
+        });
+    for (compages::world::EntityId id : shapes)
+    {
+        bool const bin = world.get<robotik::ecs::Shape>(id).type ==
+                         robotik::ecs::Shape::Type::CONTAINER;
+        add(id, bin ? "container" : "box", -1);
+    }
+    // The actors: the other entities of the world frame of a cell.
+    compages::world::EntityId const frame = world.lookup("robotik.world").id();
+    if (frame.valid())
+    {
+        for (compages::world::EntityId child = world.firstChild(frame); child.valid();
+             child = world.nextSibling(child))
+        {
+            if (!world.name(child).empty() && !world.has<robotik::ecs::Shape>(child) &&
+                !world.has<robotik::ecs::RobotTag>(child))
+            {
+                add(child, "actor", -1);
+            }
+        }
+    }
+    return bodies;
+}
+
+// ----------------------------------------------------------------------------
+//! Writes the pose of each listed body in the world of the simulation.
+// ----------------------------------------------------------------------------
+int writePoses(rk_scene& p_scene, double* p_out, int p_capacity)
+{
+    if (p_scene.bodies.empty())
+    {
+        listBodies(p_scene);
+    }
+    compages::world::World const& world = *p_scene.world;
+    compages::Quatf const back = compagesFromRobotik().conjugate();
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    int const count = static_cast<int>(p_scene.bodies.size());
+    for (int i = 0; i < std::min(count, std::max(0, p_capacity)); ++i)
+    {
+        double* const out = p_out + 7 * i;
+        compages::world::EntityId const id = p_scene.bodies[static_cast<std::size_t>(i)];
+        if (!world.alive(id))
+        {
+            std::fill(out, out + 7, nan);
+            continue;
+        }
+        compages::Matrix44f const& matrix = world.worldMatrix(id);
+        compages::Vector3f const position = back * compages::translation(matrix);
+        compages::Quatf const rotation = back * compages::Quatf::fromMatrix(matrix);
+        for (std::size_t k = 0; k < 3U; ++k)
+        {
+            out[k] = static_cast<double>(position[k]);
+        }
+        for (std::size_t k = 0; k < 4U; ++k)
+        {
+            out[3U + k] = static_cast<double>(rotation[k]);
+        }
+    }
+    return count;
+}
+
+// ----------------------------------------------------------------------------
 //! The inputs of rk_run: one name=value per line.
 // ----------------------------------------------------------------------------
 std::map<std::string, std::string, std::less<>> inputsOf(char const* p_text)
@@ -421,6 +579,13 @@ public:
                                          std::move(p_view))))
     {
         m_joints = robot().getJoints().countJoints();
+    }
+
+    // -----------------------------------------------------------------------------
+    //! The ECS world of the copy: its bodies.
+    compages::world::World& world()
+    {
+        return m_standalone.getWorld();
     }
 
     // -----------------------------------------------------------------------------
@@ -536,6 +701,8 @@ struct rk_pool
     std::size_t seen = 0;
     //! The last text returned to the caller.
     std::string text;
+    //! The scene of each copy, made at its first rk_pool_scene.
+    std::vector<std::unique_ptr<rk_scene>> scenes;
 
     // -----------------------------------------------------------------------------
     //! The joints of the first environment: the same in every copy.
@@ -592,7 +759,7 @@ RK_API rk_robot* rk_robot_open(char const* p_model,
             setup.physics = physics;
         }
         setup.view = viewOf(p_view);
-        return new rk_robot{ take(robotik::StandaloneRobot::open(p_model, setup)) };
+        return new rk_robot{ take(robotik::StandaloneRobot::open(p_model, setup)), nullptr };
     });
 }
 
@@ -832,7 +999,7 @@ RK_API rk_simulation* rk_simulation_open(char const* p_file,
                                          rk_view_maker const* p_view)
 {
     return guarded<rk_simulation*>(nullptr, [&]() -> rk_simulation* {
-        return new rk_simulation{ take(openScenario(p_file, p_plugins, viewOf(p_view))), {} };
+        return new rk_simulation{ take(openScenario(p_file, p_plugins, viewOf(p_view))), {}, nullptr };
     });
 }
 
@@ -1175,10 +1342,12 @@ RK_API char const* rk_run(char const* p_file,
             options.seed = static_cast<std::uint64_t>(p_seed);
         }
         options.log = p_trace != 0 ? &std::cout : nullptr;
+        rk_scene scene;
+        scene.world = &opened.getWorld();
         if (p_stepped != nullptr)
         {
-            options.stepped = [p_stepped, p_user](robotik::Simulation const& p_simulation)
-            { p_stepped(p_simulation.time().value(), p_user); };
+            options.stepped = [p_stepped, p_user, &scene](robotik::Simulation const& p_simulation)
+            { p_stepped(p_simulation.time().value(), &scene, p_user); };
         }
         robotik::RunReport report;
         report.experiment = opened.simulation().scenario().mission.id;
@@ -1192,5 +1361,83 @@ RK_API char const* rk_run(char const* p_file,
         robotik::writeJson(report, json);
         t_report = json.str();
         return t_report.c_str();
+    });
+}
+
+// ============================================================================
+// The scene
+// ============================================================================
+
+// ----------------------------------------------------------------------------
+RK_API rk_scene* rk_robot_scene(rk_robot* p_robot)
+{
+    return guarded<rk_scene*>(nullptr, [&] {
+        rk_robot& robot = need(p_robot);
+        if (!robot.scene)
+        {
+            robot.scene = std::make_unique<rk_scene>();
+            robot.scene->world = &robot.standalone.getWorld();
+        }
+        return robot.scene.get();
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API rk_scene* rk_simulation_scene(rk_simulation* p_sim)
+{
+    return guarded<rk_scene*>(nullptr, [&] {
+        rk_simulation& sim = need(p_sim);
+        if (!sim.scene)
+        {
+            sim.scene = std::make_unique<rk_scene>();
+            sim.scene->world = &sim.standalone.getWorld();
+        }
+        return sim.scene.get();
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API rk_scene* rk_pool_scene(rk_pool* p_pool, int p_copy)
+{
+    return guarded<rk_scene*>(nullptr, [&] {
+        rk_pool& handle = need(p_pool);
+        if (p_copy < 0 || static_cast<std::size_t>(p_copy) >= handle.pool->size())
+        {
+            fail("no copy " + std::to_string(p_copy) + " in a pool of " +
+                 std::to_string(handle.pool->size()));
+        }
+        handle.scenes.resize(handle.pool->size());
+        std::unique_ptr<rk_scene>& scene = handle.scenes[static_cast<std::size_t>(p_copy)];
+        if (!scene)
+        {
+            scene = std::make_unique<rk_scene>();
+            scene->world = &static_cast<ScenarioEnvironment&>(
+                                handle.pool->environment(static_cast<std::size_t>(p_copy)))
+                                .world();
+        }
+        return scene.get();
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API char const* rk_scene_bodies(rk_scene* p_scene)
+{
+    return guarded<char const*>(nullptr, [&] {
+        rk_scene& scene = need(p_scene);
+        scene.text = listBodies(scene).dump();
+        return scene.text.c_str();
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_scene_poses(rk_scene* p_scene, double* p_out, int p_capacity)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        rk_scene& scene = need(p_scene);
+        if (p_out == nullptr && p_capacity > 0)
+        {
+            fail("no array for the poses");
+        }
+        return writePoses(scene, p_out, p_capacity);
     });
 }

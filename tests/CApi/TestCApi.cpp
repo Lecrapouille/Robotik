@@ -122,7 +122,7 @@ TEST(CApi, AFileThatDoesNotOpenIsAMessage)
 
 // -----------------------------------------------------------------------------
 //! Counts the steps of rk_run and keeps the last time.
-static void countStep(double p_time, void* p_user)
+static void countStep(double p_time, rk_scene* /*p_scene*/, void* p_user)
 {
     auto* const seen = static_cast<std::vector<double>*>(p_user);
     seen->push_back(p_time);
@@ -163,5 +163,150 @@ TEST(CApi, ARunThatCannotStartIsAMessage)
     EXPECT_EQ(rk_run(nullptr, -1, nullptr, nullptr, nullptr, 0, nullptr, nullptr,
                      nullptr),
               nullptr);
+    EXPECT_STRNE(rk_last_error(), "");
+}
+
+// ----------------------------------------------------------------------------
+//! The index of the body named @p p_name in the JSON of rk_scene_bodies, or -1.
+static int bodyIndex(nlohmann::json const& p_bodies, std::string const& p_name)
+{
+    for (std::size_t i = 0; i < p_bodies.size(); ++i)
+    {
+        if (p_bodies[i]["name"] == p_name)
+        {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+// ----------------------------------------------------------------------------
+TEST(CApi, TheSceneOfARobotListsItsLinksWhereTheKinematicsPutsThem)
+{
+    rk_robot* arm = rk_robot_open(armFile().c_str(), 0, 0, 0, nullptr);
+    ASSERT_NE(arm, nullptr) << rk_last_error();
+    ASSERT_EQ(rk_joint_command(arm, RK_OWNER_ROBOT, 1, RK_JOINT_POSITION, 0.5), RK_OK);
+    ASSERT_EQ(rk_robot_step(arm, 0.01, 10), RK_OK) << rk_last_error();
+
+    rk_scene* scene = rk_robot_scene(arm);
+    ASSERT_NE(scene, nullptr) << rk_last_error();
+    EXPECT_EQ(rk_robot_scene(arm), scene);
+    char const* text = rk_scene_bodies(scene);
+    ASSERT_NE(text, nullptr) << rk_last_error();
+    nlohmann::json const bodies = nlohmann::json::parse(text);
+    ASSERT_GE(bodies.size(), 8U);
+    EXPECT_EQ(bodies[0]["kind"], "robot");
+    EXPECT_EQ(bodies[0]["parent"], -1);
+    int const base = bodyIndex(bodies, "base_link");
+    int const link1 = bodyIndex(bodies, "link1");
+    int const tool = bodyIndex(bodies, "tool0");
+    ASSERT_GE(base, 0);
+    ASSERT_GE(link1, 0);
+    ASSERT_GE(tool, 0);
+    EXPECT_EQ(bodies[static_cast<std::size_t>(base)]["parent"], 0);
+    EXPECT_EQ(bodies[static_cast<std::size_t>(link1)]["parent"], base);
+    EXPECT_EQ(bodies[static_cast<std::size_t>(tool)]["kind"], "link");
+
+    // The pose of the tool is the one of the forward kinematics, z up.
+    std::vector<double> poses(7U * bodies.size());
+    EXPECT_EQ(rk_scene_poses(scene, poses.data(), static_cast<int>(bodies.size())),
+              static_cast<int>(bodies.size()));
+    double expected[7];
+    ASSERT_EQ(rk_frame_pose(arm, RK_OWNER_ROBOT, "tool0", nullptr, 1, expected), RK_OK);
+    for (std::size_t k = 0; k < 3U; ++k)
+    {
+        EXPECT_NEAR(poses[7U * static_cast<std::size_t>(tool) + k], expected[k], 1e-4);
+    }
+    // Fewer places than bodies: the count, and nothing written past them.
+    std::vector<double> one(7U, -1.0);
+    EXPECT_EQ(rk_scene_poses(scene, one.data(), 1), static_cast<int>(bodies.size()));
+    EXPECT_EQ(rk_scene_poses(scene, nullptr, 0), static_cast<int>(bodies.size()));
+    rk_robot_close(arm);
+}
+
+// ----------------------------------------------------------------------------
+TEST(CApi, TheSceneOfAScenarioHasItsObjectsAndItsActors)
+{
+    std::string const file = repoFile(
+        "tests/Plugin/fixtures/scenarios_only/scenarios/desk_walk.scenario.yaml").string();
+    rk_simulation* sim = rk_simulation_open(file.c_str(), nullptr, nullptr);
+    ASSERT_NE(sim, nullptr) << rk_last_error();
+    rk_scene* scene = rk_simulation_scene(sim);
+    ASSERT_NE(scene, nullptr) << rk_last_error();
+    nlohmann::json const bodies = nlohmann::json::parse(rk_scene_bodies(scene));
+    int const desk = bodyIndex(bodies, "desk");
+    int const visitor = bodyIndex(bodies, "visitor");
+    ASSERT_GE(desk, 0) << bodies.dump();
+    ASSERT_GE(visitor, 0) << bodies.dump();
+    nlohmann::json const& box = bodies[static_cast<std::size_t>(desk)];
+    EXPECT_EQ(box["kind"], "box");
+    EXPECT_NEAR(box["size"][2].get<double>(), 0.75, 1e-9);
+    EXPECT_EQ(bodies[static_cast<std::size_t>(visitor)]["kind"], "actor");
+    EXPECT_GE(bodyIndex(bodies, "tool0"), 0);
+
+    // The desk stands where the world file puts it, in the world (z up).
+    std::vector<double> poses(7U * bodies.size());
+    ASSERT_EQ(rk_scene_poses(scene, poses.data(), static_cast<int>(bodies.size())),
+              static_cast<int>(bodies.size()));
+    double const* at = poses.data() + 7U * static_cast<std::size_t>(desk);
+    EXPECT_NEAR(at[0], 2.0, 1e-4);
+    EXPECT_NEAR(at[1], 0.0, 1e-4);
+    EXPECT_NEAR(at[2], 0.375, 1e-4);
+    EXPECT_NEAR(std::abs(at[3]), 1.0, 1e-4);
+    rk_simulation_close(sim);
+}
+
+// ----------------------------------------------------------------------------
+//! Reads the scene of rk_run at each step: the number of bodies, at most once.
+static void readScene(double /*p_time*/, rk_scene* p_scene, void* p_user)
+{
+    auto* const count = static_cast<int*>(p_user);
+    if (*count == 0)
+    {
+        *count = rk_scene_poses(p_scene, nullptr, 0);
+    }
+}
+
+// ----------------------------------------------------------------------------
+TEST(CApi, ARunGivesItsSceneAtEachStep)
+{
+    std::string const file = repoFile(
+        "tests/Plugin/fixtures/scenarios_only/scenarios/desk_walk.scenario.yaml").string();
+    int count = 0;
+    ASSERT_NE(rk_run(file.c_str(), 1, nullptr, nullptr, nullptr, 0, nullptr, readScene,
+                     &count),
+              nullptr)
+        << rk_last_error();
+    EXPECT_GT(count, 3);
+}
+
+// ----------------------------------------------------------------------------
+TEST(CApi, EachCopyOfAPoolHasItsScene)
+{
+    std::string const file = repoFile(
+        "tests/Plugin/fixtures/scenarios_only/scenarios/desk_walk.scenario.yaml").string();
+    rk_pool* pool = rk_pool_open(file.c_str(), nullptr, nullptr, 2, 1, 1, nullptr, nullptr,
+                                 nullptr, 0, 0, 0.05, 0.01, 0, nullptr, 0);
+    ASSERT_NE(pool, nullptr) << rk_last_error();
+    rk_scene* first = rk_pool_scene(pool, 0);
+    rk_scene* second = rk_pool_scene(pool, 1);
+    ASSERT_NE(first, nullptr) << rk_last_error();
+    ASSERT_NE(second, nullptr) << rk_last_error();
+    EXPECT_NE(first, second);
+    EXPECT_EQ(rk_pool_scene(pool, 0), first);
+    EXPECT_GE(bodyIndex(nlohmann::json::parse(rk_scene_bodies(second)), "desk"), 0);
+    EXPECT_EQ(rk_pool_scene(pool, 2), nullptr);
+    EXPECT_EQ(rk_pool_scene(pool, -1), nullptr);
+    rk_pool_close(pool);
+}
+
+// ----------------------------------------------------------------------------
+TEST(CApi, AMissingSceneIsAnError)
+{
+    EXPECT_EQ(rk_robot_scene(nullptr), nullptr);
+    EXPECT_EQ(rk_simulation_scene(nullptr), nullptr);
+    EXPECT_EQ(rk_pool_scene(nullptr, 0), nullptr);
+    EXPECT_EQ(rk_scene_bodies(nullptr), nullptr);
+    EXPECT_EQ(rk_scene_poses(nullptr, nullptr, 0), RK_ERROR);
     EXPECT_STRNE(rk_last_error(), "");
 }

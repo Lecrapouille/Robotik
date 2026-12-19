@@ -67,7 +67,7 @@ extern "C" {
 //! Version of this interface. It changes when a function is removed, or
 //! when its arguments or its meaning change; a caller compares it with
 //! @ref rk_api_version before its first call.
-#define RK_API_VERSION 1
+#define RK_API_VERSION 2
 
 // ============================================================================
 // Results and errors
@@ -119,6 +119,10 @@ typedef struct rk_robot rk_robot;
 typedef struct rk_simulation rk_simulation;
 //! Copies of a scenario as learning environments (C++: EnvironmentPool).
 typedef struct rk_pool rk_pool;
+//! The bodies of a robot, a scenario or a copy of a pool, with their poses:
+//! what a program reads to draw them itself (@ref rk_scene_bodies). It
+//! belongs to its object: never closed, valid as long as the object.
+typedef struct rk_scene rk_scene;
 
 //! Makes the 3D view of a robot, a scenario or a learning environment when
 //! it is opened (C++: ViewMaker). This library never draws: the maker comes
@@ -310,8 +314,10 @@ RK_API int rk_simulation_achieve(rk_simulation* p_sim, char const* p_goals);
 
 //! Called by @ref rk_run after each step of the run.
 //! @param p_time The clock of the scenario (s since the start).
+//! @param p_scene The bodies of the run (@ref rk_scene_bodies), valid
+//!   during the call only.
 //! @param p_user The pointer given to @ref rk_run.
-typedef void (*rk_stepped)(double p_time, void* p_user);
+typedef void (*rk_stepped)(double p_time, rk_scene* p_scene, void* p_user);
 
 //! Plays a scenario in this process from its start to its end, as
 //! robotik-run does (the same step, timeout and safety net), then evaluates
@@ -423,6 +429,46 @@ RK_API char const* rk_pool_joint_names(rk_pool* p_pool);
 RK_API int rk_pool_joint_limits(rk_pool* p_pool,
                                 double* p_lower,
                                 double* p_upper);
+
+// ============================================================================
+// The scene: the bodies of an object and their poses, to draw them yourself
+// ============================================================================
+
+//! @return The scene of a robot opened alone, or NULL.
+RK_API rk_scene* rk_robot_scene(rk_robot* p_robot);
+
+//! @return The scene of a scenario, or NULL.
+RK_API rk_scene* rk_simulation_scene(rk_simulation* p_sim);
+
+//! @return The scene of the copy @p p_copy (0 to count - 1) of a pool, or
+//!   NULL. Read it between two @ref rk_pool_step.
+RK_API rk_scene* rk_pool_scene(rk_pool* p_pool, int p_copy);
+
+//! Lists the bodies of the scene now, and keeps the list for
+//! @ref rk_scene_poses. Call it again when a body appears or goes.
+//! @return A JSON array, one object per body, valid until the next call on
+//!   the scene; or NULL (@ref rk_last_error). Each object has:
+//!   - @c name: the name of the body (a link of the URDF, an entity of the
+//!     world file);
+//!   - @c kind: @c "robot" (the root of a robot), @c "link" (a link of a
+//!     robot or of its tool), @c "box", @c "container" (an open bin) or
+//!     @c "actor" (a person, a model of the world file);
+//!   - @c parent: the index in the array of the body it hangs from (a link
+//!     from its parent link, the first link from its robot), or -1;
+//!   - @c size (m, full extents along x, y, z) and @c color (RGB in [0, 1]):
+//!     for @c "box" and @c "container" only.
+//!   The scene of an object opened with a view also lists the meshes that
+//!   the view hung on the links.
+RK_API char const* rk_scene_bodies(rk_scene* p_scene);
+
+//! The poses of the bodies listed by the last @ref rk_scene_bodies (lists
+//! them first if it was never called), in the world of the simulation (z
+//! up, as @c rk_frame_pose with @c p_world 1).
+//! @param p_out 7 values per body (x, y, z, qw, qx, qy, qz); NaN for a body
+//!   that went.
+//! @param p_capacity The bodies @p p_out can hold; no more are written.
+//! @return The number of bodies listed, or @ref RK_ERROR.
+RK_API int rk_scene_poses(rk_scene* p_scene, double* p_out, int p_capacity);
 
 #ifdef __cplusplus
 }
