@@ -20,6 +20,9 @@
 //! - Errors: a trajectory that does not fit the robot is refused by
 //!   @ref play and @ref goTo (@c false). A pose out of reach during the
 //!   replay stops it. @ref getError tells why.
+//! - Limits: the player plans each segment when it reaches it, so it
+//!   allocates in the cycle once per segment; @ref robotik::MotionPlayer does
+//!   not (ROADMAP-TEMPS-REEL.md, P8).
 // ****************************************************************************
 
 #pragma once

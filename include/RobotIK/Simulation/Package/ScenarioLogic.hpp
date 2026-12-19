@@ -14,6 +14,15 @@
 //! assertions of the scenario decide (see doc/reference/glossary.md:
 //! "Metric", "Assertion").
 //!
+//! Why three methods per step rather than one: the code that decides
+//! (@c act) must also run on a real robot, where no truth exists. Giving it
+//! only a @ref robotik::RobotContext makes the compiler refuse a read of the
+//! truth there. What the world does by itself (@c simulate: a belt moves a
+//! part) and what judges the run (@c observe) get the truth, but cannot
+//! command a skill. A mistake of side is then a compile error, not a test
+//! that passes in simulation and fails on the robot
+//! (doc/architecture/10-truth-and-belief.md).
+//!
 //! @par Contract
 //! - Promises: @c setup once, @c reset at each episode; after each physics
 //!   step @c act, @c simulate, then @c observe; @c measure publishes

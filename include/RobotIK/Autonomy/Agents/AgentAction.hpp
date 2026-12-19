@@ -10,8 +10,16 @@
 //! The command an @ref robotik::Agent gives back: a flat list of numbers in
 //! the order of the action space of its environment.
 //!
+//! Why a list of numbers: a learned policy (a neural network) or a simulated
+//! brain works on vectors, not on joints and grippers. The environment says
+//! what each number commands (its action space), so the same agent code runs
+//! on any robot that has the same space.
+//!
 //! @par Contract
 //! - Promises: plain data; the environment gives the numbers their meaning.
+//! - Limits: the caller sizes @c values once, before the loop, and lends
+//!   them to @ref robotik::Agent::update at each step: resizing them in the
+//!   loop allocates (doc/architecture/14-the-real-time-core.md).
 // ****************************************************************************
 
 #pragma once

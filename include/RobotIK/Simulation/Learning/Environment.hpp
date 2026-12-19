@@ -11,7 +11,7 @@
 //! several worlds together to collect results faster.
 //!
 //! Measurements and commands are lists of float values. Updates write to
-//! existing memory, without allocating storage. A pool places each environment
+//! the memory of the caller, sized once. A pool places each environment
 //! in one row of shared arrays for the learning program. @ref robotik::Space
 //! gives each value a name, limits and a unit.
 //!
@@ -21,7 +21,12 @@
 //! The two combine, and are not to be confused.
 //!
 //! @par Contract
-//! - Promises: a step allocates nothing; same seed, same episode.
+//! - Promises: a step writes into the buffers of the caller and never
+//!   resizes them; same seed, same episode.
+//! - Limits: the witness of @c make @c rt-witness (step 7) checks that a
+//!   step of a @ref robotik::SimulationEnvironment with one arm allocates
+//!   nothing; a scenario logic or an observation of yours may still
+//!   allocate, and is not counted.
 //! - Expects: the buffers have the size of the spaces.
 // ****************************************************************************
 

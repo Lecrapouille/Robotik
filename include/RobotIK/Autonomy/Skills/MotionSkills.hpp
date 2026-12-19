@@ -14,6 +14,13 @@
 //! Later updates use those numbers to access @ref robotik::JointSet directly.
 //! Cancelling a move holds the joints at their current positions.
 //!
+//! Why the search on the first update: a skill is built from joint names,
+//! without a robot; it meets its robot in the first update, and finds each
+//! name once there rather than at every step (the rules of
+//! doc/architecture/13-fast-data.md). Use these skills rather than writing a
+//! move by hand: they hold the arm when cancelled, which a hand-written skill
+//! often forgets.
+//!
 //! @par Contract
 //! - Promises: a cancelled motion holds the joints where they are.
 //! - Expects: joint names exist in the robot.

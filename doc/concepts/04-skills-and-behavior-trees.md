@@ -309,6 +309,56 @@ Choose the composite by what must stop the behavior. A `ReactiveSequence` reads 
 
 There is no global state such as "greeting" or "walking". Two behaviors that use different resources run at the same time under a `Parallel`: the head of the reception robot follows the person while its voice speaks. The full tree is `demos/Reception/scenarios/reception.bt.yaml`. From C++, `registerConditions` (`Autonomy/Skills/SkillNodes.hpp`) adds the same nodes to any factory.
 
+## ⚙ How RobotIK runs one tick
+
+The sections above say what each part does. This section says in which order the code calls them in one step, and why. It is useful when you debug a tree that seems one step late, or when you write a new kind of controller.
+
+`Mission::step` decides first and moves after. The tree does not call the skills: it only asks the scheduler, and the scheduler calls the skills. So one class alone gives and takes the resources.
+
+```mermaid
+sequenceDiagram
+    participant M as Mission::step
+    participant T as Tree (BlackThorn)
+    participant A as Action node (SkillNodes)
+    participant S as SkillScheduler
+    participant K as Skill
+    participant R as RobotTeam
+    M->>M: update the beliefs (detections), set the time of the contexts
+    M->>T: tick()
+    T->>A: tick()
+    A->>S: request(skill), first tick only: keeps the RunId
+    A->>S: state(run)
+    A-->>T: RUNNING, SUCCESS or FAILURE
+    M->>S: update(cell context, robot contexts)
+    S->>S: cancel, end safe stops, fail runs that lost a resource
+    S->>S: admit the waiting runs by priority, preempt if needed
+    S->>K: tick(context) for each running skill
+    K-->>S: Status (the skill wrote joint targets)
+    M->>R: step(dt): write, physics, read, sense
+```
+
+| Class | Header | Its job in the tick |
+|-------|--------|---------------------|
+| `Mission` | `Mission/Mission.hpp` | chooses the controller (planner, tree or GRAFCET), then updates the scheduler, then moves the team |
+| `bt::Tree` | BlackThorn, hidden behind `Autonomy/Skills/SkillNodes.hpp` | evaluates the nodes from the root |
+| the `Action` and `Condition` nodes | `Autonomy/Skills/SkillNodes.hpp` | turn a node into a request, and a PDDL condition into a read of the beliefs |
+| `SkillScheduler` | `Autonomy/Skills/SkillScheduler.hpp` | holds the runs, the resources and the priorities; ticks the skills |
+| `Skill` | `Autonomy/Skills/Skill.hpp` | computes the commands from its `RobotContext` |
+
+### ⏱ Why a result is seen one step later
+
+The tree ticks before the scheduler. A run requested in this step is admitted and ticked in the same step, but the node reads its state before that. So the node sees `SUCCESS` one step after the skill finished. At 100 steps per second this is 10 ms. The order is on purpose: all the requests of one step are known before the scheduler admits any of them, so the priorities decide, not the order of the nodes in the file.
+
+### 🗃 How the scheduler stores the runs
+
+The scheduler numbers the skills when you add them (`SkillId`) and keeps one array per field: the state, the reason, the priority, the order of the request, the cancel flag. The `RunId` that a node keeps is a ticket: it tells this run from an older run of the same skill, so a node can only cancel its own run. The arrays are sized when the skills are added. After the first steps, an update reuses the same memory.
+
+### 🚧 Limits of the tick
+
+- `Mission::step` with a clock that did not move skips the decision part: the tree is not ticked, the team still steps.
+- The real-time witness (`make rt-witness`) counts the allocations of the robot step only. The tree, the scheduler and the skills are not counted yet. A skill should still not allocate on its success path ([Real-time design](../architecture/14-the-real-time-core.md)).
+- The planner is a controller like the tree, but it can search for a long time inside one step ([The PDDL planner](05-pddl-planner.md#-how-robotik-implements-the-planner)).
+
 ## 💬 Where the planner and dialog fit
 
 You can write a tree yourself or give the [PDDL planner](05-pddl-planner.md) a goal. The planner uses the robot’s beliefs to choose actions. The executor builds a tree to run them.

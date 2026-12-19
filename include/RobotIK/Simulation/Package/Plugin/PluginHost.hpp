@@ -13,6 +13,11 @@
 //! It is the host side of the C border (@ref RobotIKHostAPI). It knows no
 //! window toolkit: the simulator draws the menus and panels it holds.
 //!
+//! Why: a plugin must add a menu or a panel without linking the window
+//! library of the simulator, and it must also run in robotik-run, where there
+//! is no window. The plugin describes what it wants; each host shows it, or
+//! ignores it when it has no window (doc/architecture/12-hosts-and-plugins.md).
+//!
 //! @par Contract
 //! - Promises: the plugin only reaches the host through these services; the
 //!   menus and panels it adds are removed when it unloads.

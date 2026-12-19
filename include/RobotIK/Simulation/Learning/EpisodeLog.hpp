@@ -7,11 +7,26 @@
 
 // ****************************************************************************
 //! @file EpisodeLog.hpp
-//! Saves the results and settings of learning runs, so they can be compared or
-//! repeated.
+//! Saves the results and settings of learning runs (episodes), so they can be
+//! compared or repeated.
+//!
+//! Why: reinforcement learning plays thousands of episodes with random
+//! starts. A return that changed after a commit means nothing unless you
+//! know which seed, policy, spaces and RobotIK version gave it. The log
+//! keeps these, so a bad episode can be played again alone, and two logs of
+//! the same seeds tell whether a change of the code altered the results.
+//!
+//! When: once, after a batch of episodes (a training, a benchmark, a CI
+//! job). Not inside the loop of the environment: it writes a file.
 //!
 //! @par Contract
-//! - Promises: enough to replay each episode: its seed and what produced it.
+//! - Promises: enough to replay each episode: its seed and what produced it;
+//!   the RobotIK version and commit are added by @ref writeEpisodeLog.
+//! - Expects: the episodes come from the environment the log describes.
+//! - Errors: a stream error is left in the state of the stream.
+//! - Limits: RobotIK has no reader for this file; compare two logs with a
+//!   JSON tool. The log does not keep the actions of each step: a replay
+//!   plays the policy again from the seed.
 // ****************************************************************************
 
 #pragma once
@@ -61,7 +76,7 @@ struct EpisodeLog
     Space observation;
     //! Layout of the action vector.
     Space action;
-    //! Time between two actions [s].
+    //! Time between two actions of the policy.
     Seconds control_period{ 0.0 };
     //! Episode length limit, in steps.
     std::uint32_t max_steps = 0;

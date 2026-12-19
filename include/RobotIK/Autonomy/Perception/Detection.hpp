@@ -12,9 +12,13 @@
 //!
 //! A detection lives in image space and, at best, in the camera frame. Turning
 //! it into robot or world coordinates is the job of @ref robotik::Beliefs or
-//! of
-//! @ref robotik::localize, which use the camera pose stored next to the
-//!     detections.
+//! of @ref robotik::localize, which use the camera pose stored next to the
+//! detections.
+//!
+//! Why keep the image coordinates: a detection is what a detector saw at one
+//! instant. The position in the world depends on where the camera was then,
+//! so the conversion is done later, with the pose stored at the same time. A
+//! wrong camera pose then gives a wrong belief, not a wrong detection.
 //!
 //! @par Contract
 //! - Promises: plain data in image space and, at best, in the camera frame.

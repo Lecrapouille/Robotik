@@ -13,6 +13,11 @@
 //! (@ref robotik::BackchainTree). @ref robotik::PlanExecutor fills them; the
 //! algorithms that compute them are private to the core.
 //!
+//! Why public: the Planner panel, the run report and the tests read what the
+//! planner did, but the planner itself (Kairos, the ordering of the steps,
+//! PA-BT) is private to the core. These types carry the results across that
+//! border, with no Kairos type in them.
+//!
 //! @par Contract
 //! - Promises: plain data, no algorithm; names are PDDL names.
 // ****************************************************************************

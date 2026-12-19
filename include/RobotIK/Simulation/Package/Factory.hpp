@@ -11,6 +11,13 @@
 //! beliefs, stepped on one clock, and the buffers that carry the parts from
 //! one cell to the next (FactoryFile.hpp).
 //!
+//! Why: one cell cannot show the throughput of a line. A slow station
+//! upstream starves the next one, and a full buffer blocks the station
+//! before it. The factory runs each cell as its own scenario, and joins them
+//! only by buffers of parts, as on a real line: a cell knows the parts
+//! waiting and the room downstream, never the truth of another cell
+//! (doc/concepts/10-cells-and-factories.md).
+//!
 //! @par Contract
 //! - Promises: every cell moves by the same @c dt at each step; a buffer
 //!   never gives a part before its transit time, nor holds more than its
@@ -20,6 +27,8 @@
 //!   facts @c parts_waiting and @c output_room of its beliefs.
 //! - Errors: @ref Factory::open returns a @c Result (a file, a cell or an
 //!   assertion that cannot be loaded).
+//! - Limits: only in robotik-run, not in the simulator window; no seed per
+//!   run and no run report (each cell uses the seed of its scenario).
 // ****************************************************************************
 
 #pragma once

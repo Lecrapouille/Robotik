@@ -17,8 +17,16 @@
 //! map_T_base = map_T_tag * inverse(camera_T_tag) * inverse(base_T_camera)
 //! @endcode
 //!
+//! Why markers: a robot that drives does not know exactly where it is, and
+//! its wheels slip. A printed marker (a fiducial) at a known place gives a
+//! full pose from one image. When: a mobile robot with a camera that sees
+//! such markers (AprilTag, ArUco).
+//!
 //! @par Contract
 //! - Promises: no pose when no known marker is seen.
+//! - Limits: one image at a time. Several markers seen together are averaged;
+//!   nothing is kept between images (no filter), and the wheels are not
+//!   used. A marker at a wrong place on the map gives a wrong pose.
 // ****************************************************************************
 
 #pragma once
@@ -51,8 +59,8 @@ struct Landmark
 //!
 //! @code
 //! if (auto const where = robotik::localize(detections, landmarks))
-//!     std::cout << where->pose.position.x << " from " << where->landmarks << "
-//!     tags\n";
+//!     std::cout << where->pose.position.x << " from " << where->landmarks
+//!               << " tags\n";
 //! @endcode
 // ****************************************************************************
 struct Localization

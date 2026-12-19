@@ -15,6 +15,13 @@
 //! shuts the plugin down and deletes the scenario logic. @ref
 //! robotik::PluginSession::unload closes the library after that.
 //!
+//! Why a session: the code of the scenario logic lives in the library of the
+//! plugin. If the library closes while the simulation still holds the logic,
+//! the next call jumps into freed memory. The session holds the three
+//! objects (the library, the plugin, the logic) and makes the host follow
+//! one order to release them. Both hosts use it, so the order is written
+//! once (doc/architecture/12-hosts-and-plugins.md).
+//!
 //! @par Contract
 //! - Promises: assertion and skill events reach the plugin after the step, in
 //!   order.

@@ -13,9 +13,17 @@
 //! The injector only flips resource availability; skills never know whether
 //! a failure was injected, simulated or real.
 //!
+//! Why: a robot that only works when every device works is not tested. A
+//! fault at a fixed time is repeatable, so a CI run shows whether the tree
+//! recovers; random faults with a seed test many cases, and the seed replays
+//! one of them (doc/guides/recover-from-a-fault.md).
+//!
 //! @par Contract
 //! - Promises: same seed, same random faults.
 //! - Expects: the resources named exist.
+//! - Limits: a fault removes a resource or gives it back. It does not change
+//!   the values a sensor reads (noise, delay and missed detections are set in
+//!   the world file).
 // ****************************************************************************
 
 #pragma once

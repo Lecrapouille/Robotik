@@ -50,7 +50,7 @@ class RobotRuntime;
 //! @li the simulation: @ref sample, which measures the true value on the
 //!     robot and its backend, then degrades it. It gets the
 //!     @ref RobotRuntime, not the @ref Robot of the skills: a sensor may
-//!     read the simulator (the ECS world, the backend), a skill may not;
+//!     read the simulator (the physics, the backend), a skill may not;
 //! @li the measurement: the reading, a @ref Measurement header plus typed
 //!     data, published once its latency has elapsed.
 //!

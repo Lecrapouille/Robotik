@@ -10,6 +10,12 @@
 //! Keeps the identity of a robot part after finding it by name, so later calls
 //! do not search again.
 //!
+//! Why: finding a link by its name walks the tree of the robot and compares
+//! text. That is fine once, too slow for a sensor that reads its link at
+//! every step (doc/architecture/13-fast-data.md). When: find the link in a
+//! constructor, @c setup or the first update; keep the handle; read the
+//! pose with it at each step.
+//!
 //! @par Contract
 //! - Promises: a @ref robotik::LinkRef stays good for the life of the robot
 //!   that made it, across resets (the kinematic model is built once).

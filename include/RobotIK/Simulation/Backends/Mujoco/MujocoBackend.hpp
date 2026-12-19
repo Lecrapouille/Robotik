@@ -13,12 +13,20 @@
 //! Each loaded robot model becomes its own connected group of bodies in the
 //! shared MuJoCo world. Robots and objects can therefore make contact.
 //!
+//! Why one shared world: two arms that pass a part, or a robot that pushes a
+//! box, must touch each other. Separate physics per robot could not compute
+//! these contacts. The cell advances the world once per period, in substeps
+//! of @ref robotik::MujocoOptions::timestep (1 ms by default), after every
+//! robot has written its commands (doc/architecture/07-backends.md).
+//!
 //! @par Contract
 //! - Promises: one physics for every robot and body of a world; contacts,
 //!   welds and wrenches come from MuJoCo.
 //! - Expects: chains are loaded before the first step; names are unique.
 //! - Errors: a URDF that MuJoCo cannot read, or an unknown chain or link,
 //!   throws @c std::runtime_error when the cell is built.
+//! - Limits: simulation only (librobotik-simulation). On a real robot a
+//!   driver takes the place of this backend.
 // ****************************************************************************
 
 #pragma once

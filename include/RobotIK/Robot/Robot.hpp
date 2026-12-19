@@ -14,8 +14,9 @@
 //! sends commands, nothing more. The program that runs the robot owns a
 //! @ref robotik::RobotRuntime (RobotRuntime.hpp), which owns the
 //! @ref robotik::Robot and lends it to the skills. The runtime alone holds
-//! the ECS world, the drawn entities, the backend and the true base; the
-//! @ref robotik::Robot does not even store them. So a skill cannot step the
+//! the backend, the physics and the true base, and the simulator draws the
+//! robot apart (@c RobotScene); the @ref robotik::Robot does not even store
+//! them. So a skill cannot step the
 //! world nor read its truth, and the same skill drives a simulated arm or a
 //! real one (see doc/reference/glossary.md: "Backend").
 //!

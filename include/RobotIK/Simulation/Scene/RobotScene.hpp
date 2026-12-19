@@ -11,6 +11,10 @@
 //! joints and the true base, its sensors show their readings. The robot runs
 //! without it; the simulator adds it.
 //!
+//! Why apart from the robot: a robot on hardware has no 3D world, and
+//! librobotik-rt must not need Compages. So the robot does not know how it is
+//! drawn; the scene reads it after each step.
+//!
 //! @par Contract
 //! - Promises: after each step of the scene or cell, the link entities sit at the
 //!   measured joints and the root entity at the true base; each new sensor

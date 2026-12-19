@@ -21,6 +21,11 @@
 //! simulator: a real robot could not observe it. A policy trained on it must
 //! not be taken for a deployable one.
 //!
+//! Why: a learning library sees only numbers. Without a name, a unit and
+//! limits for each, nobody can check that a policy reads the speed where it
+//! expects the speed, or scale the numbers before training. The space is
+//! also written in the episode log, so two runs can be compared.
+//!
 //! @par Contract
 //! - Promises: each dimension has a name, bounds and a unit.
 // ****************************************************************************

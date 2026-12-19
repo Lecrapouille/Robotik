@@ -10,6 +10,13 @@
 //! Replays a planned move on the joints of a robot, one control step at a
 //! time.
 //!
+//! Why apart from the planning: computing a smooth move takes time and
+//! memory; playing it must not, because it runs at each control period. So
+//! the move is planned before (@ref robotik::planJointMove, outside the
+//! cycle) and the player only reads its table (doc/architecture/14-the-real-time-core.md).
+//! When: a skill plans in its first tick, then plays at each tick. For a
+//! list of saved targets, use @ref robotik::TrajectoryPlayer.
+//!
 //! @par Contract
 //! - Promises: each @ref robotik::MotionPlayer::update gives every joint of
 //!   the move its reference position and speed (@ref robotik::JointSet::follow),

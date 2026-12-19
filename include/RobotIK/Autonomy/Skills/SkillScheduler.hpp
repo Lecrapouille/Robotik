@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file Scheduler.hpp
+//! @file SkillScheduler.hpp
 //! Chooses which requested skills may run now, then updates them. It checks
 //! device use, priorities and conditions before each skill starts.
 //!

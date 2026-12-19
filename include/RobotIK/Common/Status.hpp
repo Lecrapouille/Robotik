@@ -9,6 +9,11 @@
 //! @file Status.hpp
 //! Names the states of an action: not started, running, succeeded or failed.
 //!
+//! Why in Common: a skill, a behavior tree, a GRAFCET and the planner all
+//! answer "still running, done or failed". One type for the four lets them
+//! call each other, and keeps the tree library (BlackThorn) out of the
+//! public headers (TreeTypes.hpp).
+//!
 //! @par Contract
 //! - States: idle, running, success and failure.
 // ****************************************************************************

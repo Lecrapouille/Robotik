@@ -37,13 +37,13 @@ Use them in assertions: `(== planner.replans 0)` says "the first plan was the ri
 
 | Class (header) | Role |
 |----------------|------|
-| `PlanningDomain` (`RobotIK/Planning/PlanningDomain.hpp`) | `observe(predicate, observer)`, `bind(action, nodes, parameters)` |
-| `PlanExecutor` (`RobotIK/Planning/PlanExecutor.hpp`) | The planner controller: `plan()`, `done()` (steps finished), `running(step)`, `after()` and `order()` (what each step waits for), `history()`, `observe(context)`, `problem(context)`, `replan(cause)` |
+| `PlanningDomain` (`RobotIK/Autonomy/Planning/PlanningDomain.hpp`) | `observe(predicate, observer)`, `bind(action, nodes, parameters)` |
+| `PlanExecutor` (`RobotIK/Autonomy/Planning/PlanExecutor.hpp`) | The planner controller: `plan()`, `done()` (steps finished), `running(step)`, `after()` and `order()` (what each step waits for), `history()`, `observe(context)`, `problem(context)`, `replan(cause)` |
 | `StepOrder`, `PlanEvent`, `PlanningResult`, `PlanningOptions`, `BackchainTree` (`RobotIK/Autonomy/Planning/PlanTypes.hpp`) | What the planner gives back: the answer of a search, the partial order of a plan, the tree of PA-BT; `PlanExecutor::order()`, `history()`, `backchain()` give those of the run |
 | `PlanningEngine`, `orderSteps`, `StepFootprint`, `achievers`, `groundPreconditions` (`src/RobotIK/Autonomy/Planning/`) | Private to the core and its tests: the planner interface (`makeKairosPlanner()`) and the algorithms. No Kairos type leaves `src/RobotIK/Autonomy/Planning/Kairos/` |
-| `Literal`, `Atom`, `DomainSchema` (`RobotIK/Planning/Pddl.hpp`) | Symbols, and what RobotIK reads of a domain |
+| `Literal`, `Atom`, `DomainSchema` (`RobotIK/Autonomy/Planning/Pddl.hpp`) | Symbols, and what RobotIK reads of a domain |
 
-`Simulation::planning()` gives the `PlanningDomain` to fill; `Simulation::planner()` the executor, or null without a planner.
+`Mission::planning()` gives the `PlanningDomain` to fill; `Mission::planner()` gives the executor, or null without a planner. A scenario logic reaches them through its `SimulatedMission`.
 
 ## 🐞 Debugging
 

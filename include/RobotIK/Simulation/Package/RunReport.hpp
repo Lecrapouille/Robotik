@@ -10,9 +10,24 @@
 //! Saves how a run ended, its checks and measurements, and the information
 //! needed to repeat it.
 //!
+//! Why: a verdict alone says too little. "Passed" with the true poses
+//! copied into the beliefs is not "passed" with real detectors; a failure
+//! that nobody can replay cannot be fixed. So each run keeps its verdicts
+//! beside how real it was and how to play it again. A CI job reads the JSON;
+//! a person reads the text.
+//!
+//! When: the headless host fills one @ref robotik::RunRecord per run (a
+//! scenario, or each case and seed of an experiment) after the run ends,
+//! then writes the report (@c robotik-run @c --report @c r.json). Nothing
+//! here runs during a step.
+//!
 //! @par Contract
 //! - Promises: a report tells how real the run was (physics and perception
 //!   fidelity) next to its verdicts, and how to replay it (file, case, seed).
+//! - Errors: a stream error is left in the state of the stream.
+//! - Limits: RobotIK writes reports, it does not read them back. The JSON
+//!   keys have no version number; doc/reference/experiment-file.md shows a
+//!   report.
 // ****************************************************************************
 
 #pragma once
@@ -43,7 +58,7 @@ class Simulation;
 // ****************************************************************************
 struct PlanSummary
 {
-    //! Simulated time of the search (s).
+    //! Simulated time of the search.
     Seconds time{ 0.0 };
     //! "start", or what went wrong with the previous plan.
     std::string cause;

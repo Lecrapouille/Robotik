@@ -10,6 +10,15 @@
 //! A skill that drives no robot: a conveyor, a light, a device fixed to the
 //! cell. It reads the @ref robotik::CellContext, not a robot context.
 //!
+//! Why: a belt or a light is not a robot. A @ref robotik::RobotContext would
+//! invent a robot with no joints for it. A cell skill reads what belongs to
+//! the whole cell (the beliefs, the time, the devices fixed to the cell) and
+//! reserves its device as a resource, like any skill.
+//!
+//! When: a device of the @c cell: section of a world, or a belt between two
+//! stations of a factory. A skill that moves a robot derives from
+//! @ref robotik::Skill.
+//!
 //! @par Contract
 //! - Promises: the scheduler ticks it like any skill, with the context of
 //!   the cell.

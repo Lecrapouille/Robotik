@@ -13,8 +13,14 @@
 //! It is the input of a policy, not a result of perception: a detection of
 //! a camera is a @ref robotik::Detection (Perception/Detection.hpp).
 //!
+//! Why a list of numbers: a policy is trained on one fixed layout of numbers.
+//! The environment builds this list from the sensors and the beliefs, in the
+//! order of its observation space; the policy never names a joint or a camera.
+//!
 //! @par Contract
 //! - Promises: plain data; the environment gives the numbers their meaning.
+//! - Limits: the values carry no unit and no name; read them with the space
+//!   of the environment that made them.
 // ****************************************************************************
 
 #pragma once
@@ -36,7 +42,9 @@ namespace robotik
 //! robotik::AgentObservation obs;
 //! obs.timestamp = Seconds(0.5);
 //! obs.values = { q0, q1, target_x, target_y };
-//! robotik::AgentAction action = agent.update(obs, Seconds(0.01));
+//! robotik::AgentAction action;
+//! action.values.resize(2); // the size of the action space
+//! agent.update(obs, Seconds(0.01), action.values);
 //! @endcode
 // ****************************************************************************
 struct AgentObservation

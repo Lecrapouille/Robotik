@@ -11,6 +11,10 @@
 //! (@ref robotik::MissionSpec), plus what only a simulation has: the faults
 //! it injects, the story of the people and the values of the scenario logic.
 //!
+//! Why two descriptions: @ref robotik::MissionSpec must run on real robots,
+//! where faults are not injected and nobody plays a story. What only a
+//! simulation has stays here, so librobotik-core never needs it.
+//!
 //! @par Contract
 //! - Promises: plain data and free functions; nothing here reads a file.
 //! - Expects: a robot named by a skill or a fault exists in the cell.

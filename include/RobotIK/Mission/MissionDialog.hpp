@@ -12,6 +12,12 @@
 //! answers go to the speaker of the robot; a complete request starts a skill
 //! or a goal of the planner.
 //!
+//! Why in the mission and not in a skill: a conversation lasts many steps,
+//! while skills start and stop. A language model can take seconds to
+//! answer, so the dialog asks it and reads the reply in a later step; the
+//! robot goes on moving meanwhile. Why only beliefs: the same dialog must
+//! work on a real robot, where nobody knows the truth.
+//!
 //! @par Contract
 //! - Promises: the language model sees the beliefs only
 //!   (@ref robotik::describe), never the truth. With the scripted model the

@@ -8,8 +8,7 @@
 // ****************************************************************************
 //! @file Trajectory.hpp
 //! Describes saved target positions and the order in which the robot must reach
-//! them. Each target is a waypoint; the ordered list is a trajectory. See
-//! doc/concepts/07-waypoints-and-trajectories.md.
+//! them. Each target is a waypoint; the ordered list is a trajectory.
 //! @ref robotik::TrajectoryPlayer replays them. The page
 //! doc/concepts/07-waypoints-and-trajectories.md explains the words.
 //!

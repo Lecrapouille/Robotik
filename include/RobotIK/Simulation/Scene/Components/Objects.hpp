@@ -14,10 +14,24 @@
 //! RL rewards may read them, skills never do (they read the
 //! @ref robotik::Beliefs).
 //!
+//! Why: a skill must work on a real robot, where nobody knows the true pose
+//! of a cube. If a skill could read these components, it would pass in the
+//! simulator and fail on hardware. So the code that decides reads beliefs,
+//! and the truth is kept for the code that judges (doc/architecture/10-truth-and-belief.md).
+//!
+//! How: the world file creates one entity per object; the physics engine
+//! writes its pose at each step; the scene draws it. From C++, ask the cell
+//! (@c RoboticCell::requirePose, @c requireQuery) rather than reading the
+//! components: the cell finds the entity by its id each time.
+//!
 //! @par Contract
 //! - Promises: plain data, no logic.
 //! - Expects: only metrics, assertions, RL rewards and the grasp models read
 //!   them; skills read beliefs (@ref robotik::Beliefs).
+//! - Limits: @c make check-layers keeps @c Autonomy/ away from these
+//!   headers. One path copies them into the beliefs on purpose: a scenario
+//!   with @c perception.fidelity: truth asks @c SimulatedMission to do it (a
+//!   mock of the detectors), and the run report says so.
 // ****************************************************************************
 
 #pragma once

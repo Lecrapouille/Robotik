@@ -85,6 +85,7 @@ How it works: the script writes a small C++ program, the **witness**, into the b
 4. lists the includes of forbidden libraries in `Common/`, `Hal/` and `Robot/` (`FORBIDDEN_INCLUDES`);
 5. runs the witness. The witness replaces `malloc` with a version that counts its calls, and starts counting after `RobotTeam::activate()`. It exits with code 3 if a step allocates;
 6. compiles a second program with the options of `robotik-core`, links it with `librobotik-core` and `librobotik-rt`, and runs a mission on a robot without physics.
+7. compiles a third program with the options of `robotik-simulation`, links it with the three libraries, and counts the allocations of 200 steps of a learning environment (`SimulationEnvironment`, one arm in MuJoCo) driven by an `Agent`. It exits with code 3 if a step allocates.
 
 ```bash
 make rt-witness
@@ -98,7 +99,12 @@ make rt-witness
 == Run: exit 0
    allocations in 1000 steps: 0 without sensors (a move played, 1000 inverse kinematics solved), 0 with an IMU and a range scanner
 == Mission linked with librobotik-core and librobotik-rt alone: ok
+== Learning environment (SimulationEnvironment and Agent): ok
+   run: exit 0
+   allocations in 200 steps of a SimulationEnvironment driven by an Agent: 0 (0 in the first step); joint 0 at 0.300 rad
 ```
+
+To see where an allocation comes from, run the witness under gdb with a breakpoint on `rt_witness_allocated`, as the comment of the generated program says. This found the last one: the 3D world of Compages made a new stack each time it computed the positions of the entities (item 12 of P8 in [ROADMAP-TEMPS-REEL.md](../../ROADMAP-TEMPS-REEL.md)).
 
 The pugixml line is known: the runtime reads the URDF with a private copy of pugixml, at construction, never in the loop. Read the report, not only the exit code: without `--strict` (`python3 tests/scripts/check_rt_witness.py . --strict`), the script exits 0 even when a check fails. The counter sees only the steps that the witness runs: code that the witness does not call is not measured.
 

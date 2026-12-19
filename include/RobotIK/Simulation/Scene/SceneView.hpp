@@ -12,6 +12,10 @@
 //! The simulation works without it (headless): a graphical host implements
 //! these hooks, the library only calls them when a view is given.
 //!
+//! Why an interface: a CI server, a reinforcement-learning run and a test
+//! have no screen and no graphics card. The core calls these hooks; only the
+//! simulator links the code that draws (doc/architecture/12-hosts-and-plugins.md).
+//!
 //! @par Contract
 //! - Promises: every call may be skipped: a null @ref robotik::SceneView is a
 //!   headless run and the simulation does not change.

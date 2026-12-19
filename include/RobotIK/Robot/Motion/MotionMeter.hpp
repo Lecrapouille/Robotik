@@ -11,6 +11,13 @@
 //! the error to the reference of a planned move, with their largest values
 //! since the last reset.
 //!
+//! Why: a move can reach its target and still shake the arm or the part it
+//! carries. The meter turns this into numbers that a scenario can test: the
+//! mission publishes them as the metrics @c motion.<robot>.max_acceleration,
+//! @c max_jerk and @c max_tracking_error, so an assertion such as
+//! @c (< motion.arm.max_jerk 50) fails when a change makes the moves rougher.
+//! Each robot runtime owns one and updates it at each step.
+//!
 //! @par Contract
 //! - Promises: @ref robotik::MotionMeter::update reads the measured speeds
 //!   of the joints, never the commands; the acceleration and the jerk are

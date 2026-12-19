@@ -73,7 +73,7 @@ Reading and writing are two moments. A step is `secure`, `write`, the physics (i
    mission on a robot without physics: Raise succeeded at 1.37 s
 ```
 
-The second program links a `Mission` with core and rt, and runs the skill `Raise` on a robot without physics. It proves that a mission does not need the simulation. [Documentation tools](../tools/README.md#-check-the-build) explains each step of the script.
+The second program links a `Mission` with core and rt, and runs the skill `Raise` on a robot without physics. It proves that a mission does not need the simulation. A third program counts the allocations of a learning environment driven by an agent (`SimulationEnvironment`, `Agent`): an agent writes its command into the memory of the caller, and the 3D world of Compages keeps the memory of its updates, so a step allocates nothing. [Documentation tools](../tools/README.md#-check-the-build) explains each step of the script.
 
 ## 🚧 Limits
 

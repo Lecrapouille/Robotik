@@ -15,6 +15,11 @@
 //! zero and no limits, return the actual value. This case draws no random
 //! number, so it leaves other random sequences unchanged.
 //!
+//! Why: a perfect sensor hides bugs. A skill that works with exact
+//! readings can fail on a robot whose camera is off by 2 cm, or whose
+//! readings arrive 30 ms late. The noise model makes the simulator wrong in
+//! the same ways as the hardware, and the seed makes the errors repeatable.
+//!
 //! @par Contract
 //! - Promises: an ideal channel returns the true value and draws no random
 //!   number.

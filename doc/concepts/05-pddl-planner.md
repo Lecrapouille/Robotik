@@ -279,8 +279,61 @@ What changes from the search:
 
 On PickAndPlace (`pick_and_place_pddl` and `pick_and_place_pabt`) both ways end at 6.89 s: on one arm with one cube, the search and the tree grown from the goal choose the same actions.
 
+## ⚙ How RobotIK implements the planner
+
+The sections above explain what the planner does for a scenario. This section explains how the code is built, for a reader who debugs a plan or changes the core.
+
+### 🧱 The classes
+
+The planner is a controller of the mission, in the same place as a behavior tree: `Mission::step` ticks it before it updates the scheduler ([How RobotIK runs one tick](04-skills-and-behavior-trees.md#-how-robotik-runs-one-tick)). It lives in `Autonomy/`, so it reads the beliefs and never the truth of the simulator.
+
+| Class | Where | What it does |
+|-------|-------|--------------|
+| `PlanExecutor` | `include/RobotIK/Autonomy/Planning/PlanExecutor.hpp` | the controller: its state, the plans, the tree of the plan, the history |
+| `PlanningDomain` | `include/RobotIK/Autonomy/Planning/PlanningDomain.hpp` | what the scenario logic fills: the observers (a predicate read from the beliefs) and the bindings (a PDDL action → the nodes of its skills) |
+| `PlanningEngine` | `src/RobotIK/Autonomy/Planning/PlanningEngine.hpp` (private) | the interface of a planner: check a domain, solve a problem in PDDL text |
+| `makeKairosPlanner()` | `src/RobotIK/Autonomy/Planning/Kairos/` | the only implementation; the only code that includes Kairos |
+| `orderSteps` | `src/RobotIK/Autonomy/Planning/PlanGraph.hpp` (private) | finds which steps of a plan wait for which others |
+| `backchainTree` | `src/RobotIK/Autonomy/Planning/Backchaining.hpp` (private) | grows the tree of PA-BT from the goal |
+
+Why is the engine behind an interface? The rest of RobotIK speaks PDDL text and receives a list of actions. Another planner can replace Kairos in one folder, and no Kairos type appears in a public header.
+
+### 🔄 The states of the executor
+
+```mermaid
+stateDiagram-v2
+    [*] --> Planning
+    Planning --> Executing: a plan is found
+    Planning --> Succeeded: the goal already holds (empty plan)
+    Planning --> Waiting: no plan found (timeout, no solution)
+    Planning --> Failed: the problem is invalid
+    Executing --> Succeeded: the tree succeeds and the goal holds in the beliefs
+    Executing --> Waiting: a step fails, or the goal does not hold
+    Waiting --> Planning: replan.delay has passed
+    Waiting --> Failed: no replan left (replan.max)
+```
+
+At each tick, the executor does the work of its state:
+
+1. In `Planning`, it reads each observer (`observe`), writes a PDDL problem from the true atoms and the goal (`problem`), and asks the engine to solve it. The answer is a list of actions with their start times. The executor then builds a behavior tree from it: one subtree per step, with the "Done already?" check, the nodes of the binding and the check of the effects (`verify`).
+2. In `Executing`, it ticks this tree. On a failure it stops the tree, cancels the skills it started, keeps the cause and waits.
+3. In `Waiting`, it waits `replan.delay` of the mission clock, so that the beliefs can change before it plans again.
+
+Each plan is kept in `history()` with its time, its cause, the atoms it read, the problem text and the answer. The Planner panel, `--trace` and the run report read this history. You can see why the robot planned again without running the scenario again.
+
+### 👯 How the steps are ordered
+
+`orderSteps` reads, for each step, the atoms that each end of its action reads and changes, and the resources of its skills (its footprint). A step waits for an earlier step when they touch the same atom in a way that changes the answer (one writes what the other reads or writes), or when they need the same exclusive resource. Otherwise the two steps can run together. The domain does not say anything about parallelism: the order comes from the actions themselves.
+
+### ⏱ Real time and the clock
+
+A search runs inside one tick, on the thread of the mission. It can take milliseconds or seconds, and it allocates memory. The planner is therefore not part of the control period of a robot: on hardware, keep it on a computer or a thread that is not the one of the motors ([The real-time core](../architecture/14-the-real-time-core.md)). In a simulation the clock stops during the search, so the result does not change.
+
+The `timeout` of the search is the only wall-clock time of a run. When a search stops on its timeout, the trace says "the result depends on the machine": a CI must not rely on it.
+
 ## 🚧 Limits
 
+- A search blocks the step of the mission while it runs (see above).
 - The order between steps is read from the atoms each end of an action names. A quantified variable (`forall (?y - zone) ...`) matches any object, so a step with a `forall` waits for more steps than needed.
 - Two steps that overlap in a temporal plan and need the same exclusive resource are not ordered by the executor: the scheduler makes the second one wait for the resource.
 - Two steps running together share the blackboard of the tree: two `parameters` of the same name in parallel bindings would clash.

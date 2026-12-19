@@ -10,8 +10,23 @@
 //! Marks the simulated objects that belong to a robot, so a viewer can find and
 //! show them.
 //!
+//! Why: the 3D world of the simulator (an ECS world of Compages) holds robots,
+//! cubes, cameras and markers as entities, which are only numbers. A panel
+//! that lists the robots, or draws the waypoints of a teach pendant, needs a
+//! label to find them. These components are the labels. They hold no state
+//! of the robot: the joints and the sensors stay in @ref robotik::Robot, and
+//! a robot on hardware has no entity at all.
+//!
+//! How: @ref robotik::RobotScene adds @ref robotik::ecs::RobotTag and
+//! @ref robotik::ecs::RobotIdentity on the root entity of each robot when it
+//! builds the scene; the teach panel of the simulator adds a
+//! @ref robotik::ecs::TeachMarker per waypoint.
+//!
 //! @par Contract
 //! - Promises: plain data, no logic.
+//! - Limits: only for the viewer and the tools of the simulator. Code that
+//!   decides (skills, trees) never reads them; it finds a robot with
+//!   @c requireRobot(id).
 // ****************************************************************************
 
 #pragma once
@@ -35,7 +50,7 @@ namespace robotik::ecs
 // ****************************************************************************
 struct RobotTag
 {
-    //! Reserved lifecycle flag (always true for loaded robots).
+    //! Reserved for a future life cycle of the robots; always true today.
     bool alive = true;
 };
 

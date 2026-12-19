@@ -17,12 +17,19 @@
 //! assertions after each step. A @ref robotik::SceneView adds a window when
 //! provided.
 //!
+//! When: to run a scenario file and get a verdict (the hosts, the tests, an
+//! experiment). To run a mission on real robots, use @ref robotik::Mission
+//! on a @ref robotik::RobotTeam instead: it has no assertions and no truth
+//! (doc/guides/run-a-mission-without-the-simulator.md).
+//!
 //! @par Contract
 //! - Promises: the verdicts are frozen when the run ends; @c ended is emitted
 //!   once; @c assertionChanged when an assertion changes color.
 //! - Expects: a scenario read by @ref robotik::loadScenario.
 //! - Errors: a scenario whose cell cannot be built throws
 //!   @c std::runtime_error in the constructor.
+//! - Limits: one scenario per object; an experiment makes one Simulation per
+//!   run, and a factory one per cell.
 // ****************************************************************************
 
 #pragma once
