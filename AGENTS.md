@@ -25,16 +25,6 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Code in the control cycle, a motor driver, real time, allocations | `robotik-plugin` (Real-time design) | doc/architecture/14-the-real-time-core.md, ROADMAP-TEMPS-REEL.md |
 | A Python check script or a diagram | `robotik-docs` | doc/tools/README.md |
 
-## Clarify before implementing
-
-Use the global Codex skill `grilling` before designing a new architecture,
-introducing a public API, implementing a feature with unclear requirements,
-or making a decision with significant long-term consequences. Wait for the
-user to confirm the plan before implementation.
-
-For other tasks, skip the interview when the requirements are clear.
-This includes straightforward fixes and routine refactoring.
-
 ## Layout
 
 Layers, each usable without the ones above (`make check-layers`
