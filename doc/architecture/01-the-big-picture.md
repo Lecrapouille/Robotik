@@ -31,7 +31,7 @@ RobotIK is built as three shared libraries. Each one uses only the libraries bel
 
 The direction matters. The real-time library knows nothing about MuJoCo or the 3D world, so a program on a robot does not carry them. The simulation is a client of the two other libraries, in the same way that a motor driver will be. [The layers](02-the-layers.md) explains the parts inside each library. [The real-time core](14-the-real-time-core.md) explains what "runs on the robot" requires.
 
-![The 3D simulator and the tests add a simulated world around the same decision and control code. A standalone program can run this code with a test driver. Physical motor drivers are planned.](images/robotik-backends.svg)
+![The 3D simulator (with the 3D view of librobotik-viewer), the tests and Python programs (through the C API robotik-c) add a simulated world around the same decision and control code. A standalone program can run this code with a test driver. Physical motor drivers are planned.](images/robotik-backends.svg)
 
 ## 🧰 The libraries that RobotIK uses
 

@@ -18,6 +18,7 @@ rect { stroke-width: 1.8; }
 .file { fill: #f1faec; stroke: #59944a; }
 .yours { fill: #fff6e6; stroke: #cb811a; }
 .planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
+.rtplanned { fill: #e4f8ed; stroke: #168659; stroke-dasharray: 7 6; }
 .line, .arrow { fill: none; stroke: #52657a; stroke-width: 2; }
 .arrow { marker-end: url(#arrow); }
 .fault { fill: #fff0ef; stroke: #c55748; }

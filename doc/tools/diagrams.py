@@ -49,6 +49,7 @@ rect { stroke-width: 1.8; }
 .file { fill: #f1faec; stroke: #59944a; }
 .yours { fill: #fff6e6; stroke: #cb811a; }
 .planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
+.rtplanned { fill: #e4f8ed; stroke: #168659; stroke-dasharray: 7 6; }
 .line, .arrow { fill: none; stroke: #52657a; stroke-width: 2; }
 .arrow { marker-end: url(#arrow); }
 .fault { fill: #fff0ef; stroke: #c55748; }
@@ -63,7 +64,7 @@ rect { stroke-width: 1.8; }
 
     def panel(self, x, y, w, h, kind, title, *lines):
         self.box(x, y, w, h, kind=kind)
-        colour = {"sim": " blue", "core": " green", "rt": " green"}.get(kind, "")
+        colour = {"sim": " blue", "core": " green", "rt": " green", "rtplanned": " green"}.get(kind, "")
         baseline = y + h / 2 + 7 - len(lines) * 14
         self.center(x + w / 2, baseline, title, "label" + colour)
         for i, line in enumerate(lines, 1):
@@ -71,21 +72,23 @@ rect { stroke-width: 1.8; }
 
 
 # README and chapter 2: applications share decisions and control.
-s = Overview(470, "What the simulator and robot programs share",
-             "The 3D simulator and automated tests run the same simulated world. A standalone program can run with a test driver. All three use the same decisions and robot control. Physical motor drivers are planned.")
-for x, name in [(24, "3D simulator"), (318, "Automated tests"), (612, "Robot program")]:
-    s.box(x, 20, 264, 52, name, kind="item", center=True)
-s.path("M156 72V100M450 72V100M744 72V100M303 200V228M744 200V228", "line")
-s.panel(24, 100, 558, 100, "sim", "Simulated world",
+s = Overview(580, "What the simulator and robot programs share",
+             "The 3D simulator draws the simulated world with librobotik-viewer. Automated tests run the same world without a window. Python programs reach it through the C API robotik-c. A standalone program can run with a test driver. All of them use the same decisions and robot control. Physical motor drivers are planned.")
+for x, name in [(24, "3D simulator"), (242, "Automated tests"), (460, "Python, RL"), (676, "Robot program")]:
+    s.box(x, 20, 200, 52, name, kind="item", center=True)
+s.path("M124 72V100M124 180V208M342 72V208M560 72V100M560 180V208M776 72V208"
+       "M342 308V336M776 308V336M342 432V460M660 508H676", "line")
+s.panel(24, 100, 200, 80, "sim", "3D view", "librobotik-viewer")
+s.panel(460, 100, 200, 80, "sim", "C API", "robotik-c")
+s.panel(24, 208, 636, 100, "sim", "Simulated world",
         "Move objects, introduce faults and check results", "librobotik-simulation")
-s.panel(612, 100, 264, 100, "panel", "Test driver",
+s.panel(676, 208, 200, 100, "panel", "Test driver",
         "Try commands", "without a 3D world")
-s.panel(24, 228, 852, 96, "core", "Decisions",
+s.panel(24, 336, 852, 96, "core", "Decisions",
         "Choose the next action from the goal and the latest observations", "librobotik-core")
-s.path("M303 324V352M582 400H612", "line")
-s.panel(24, 352, 558, 96, "rt", "Robot control",
+s.panel(24, 460, 636, 96, "rt", "Robot control",
         "Send commands and read the sensors", "librobotik-rt")
-s.panel(612, 352, 264, 96, "planned", "Physical robot", "Motor driver planned")
+s.panel(676, 460, 200, 96, "rtplanned", "Physical robot", "Motor driver planned")
 s.save(f"{A}/robotik-backends.svg")
 
 # Chapter 1: the trace of pick_and_place_faults, seed 7, without a window.

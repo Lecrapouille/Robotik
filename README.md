@@ -40,11 +40,13 @@ If you are discovering the world or robotic, please read these documents first:
 
 How do you know a robot still does its job after you change the code? An arm picks up a red cube and drops it into a box. To make it a test, give it 30 seconds, require an empty gripper at the end and no collision during the run.
 
-Now [turn the wrist camera off](demos/PickAndPlace/scenarios/pick_and_place_faults.scenario.yaml) for the first second. Does the arm wait for a fresh observation or move without one? Pause in the 3D simulator at the first failed attempt, or run the same test without a window after every commit: both use the same decision and control code.
+Now [turn the wrist camera off](demos/PickAndPlace/scenarios/pick_and_place_faults.scenario.yaml) for the first second. Does the arm wait for a fresh observation or move without one? Pause in the 3D simulator at the first failed attempt, run the same test without a window after every commit, or drive it from Python through the C API: all use the same decision and control code. The 3D view is a library of its own (`librobotik-viewer`, the only one with OpenGL), so the tests and the robot never link it.
 
-![The 3D simulator and automated tests share the same simulated world. A standalone program can use the same decision and control code with a test driver. Physical motor drivers are planned.](doc/architecture/images/robotik-backends.svg)
+![The 3D simulator draws the simulated world with librobotik-viewer. Automated tests run it without a window. Python programs reach it through the C API robotik-c. A standalone program uses the same decision and control code with a test driver. Physical motor drivers are planned.](doc/architecture/images/robotik-backends.svg)
 
 The simulator knows where the cube is; the robot knows only what its sensors tell it. Comparing the two tells a missed detection from a failed grasp ([The big picture](doc/architecture/01-the-big-picture.md)).
+
+The blue parts exist only in simulation. The green parts are the robot software: decisions and control, the same code in the simulator and, with a motor driver, on a real robot.
 
 ## 🔁 What can you reuse?
 

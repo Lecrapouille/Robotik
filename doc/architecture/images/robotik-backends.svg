@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 580" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">What the simulator and robot programs share</title>
-<desc id="desc">The 3D simulator and automated tests run the same simulated world. A standalone program can run with a test driver. All three use the same decisions and robot control. Physical motor drivers are planned.</desc>
+<desc id="desc">The 3D simulator draws the simulated world with librobotik-viewer. Automated tests run the same world without a window. Python programs reach it through the C API robotik-c. A standalone program can run with a test driver. All of them use the same decisions and robot control. Physical motor drivers are planned.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
 <style>
 text { font-family: 'DejaVu Sans', sans-serif; font-size: 19px; fill: #18334d; }
@@ -18,37 +18,45 @@ rect { stroke-width: 1.8; }
 .file { fill: #f1faec; stroke: #59944a; }
 .yours { fill: #fff6e6; stroke: #cb811a; }
 .planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
+.rtplanned { fill: #e4f8ed; stroke: #168659; stroke-dasharray: 7 6; }
 .line, .arrow { fill: none; stroke: #52657a; stroke-width: 2; }
 .arrow { marker-end: url(#arrow); }
 .fault { fill: #fff0ef; stroke: #c55748; }
 .guide { stroke: #7993ad; stroke-width: 1.5; stroke-dasharray: 4 4; }
 </style>
-<rect width="900" height="470" rx="16" fill="#ffffff"/>
-<rect x="24" y="20" width="264" height="52" rx="10" class="item"/>
-<text x="156.0" y="52.0" text-anchor="middle">3D simulator</text>
-<rect x="318" y="20" width="264" height="52" rx="10" class="item"/>
-<text x="450.0" y="52.0" text-anchor="middle">Automated tests</text>
-<rect x="612" y="20" width="264" height="52" rx="10" class="item"/>
-<text x="744.0" y="52.0" text-anchor="middle">Robot program</text>
-<path d="M156 72V100M450 72V100M744 72V100M303 200V228M744 200V228" class="line"/>
-<rect x="24" y="100" width="558" height="100" rx="10" class="sim"/>
-<text x="303.0" y="129.0" class="label blue" text-anchor="middle">Simulated world</text>
-<text x="303.0" y="157.0" class="detail" text-anchor="middle">Move objects, introduce faults and check results</text>
-<text x="303.0" y="185.0" class="detail" text-anchor="middle">librobotik-simulation</text>
-<rect x="612" y="100" width="264" height="100" rx="10" class="panel"/>
-<text x="744.0" y="129.0" class="label" text-anchor="middle">Test driver</text>
-<text x="744.0" y="157.0" class="detail" text-anchor="middle">Try commands</text>
-<text x="744.0" y="185.0" class="detail" text-anchor="middle">without a 3D world</text>
-<rect x="24" y="228" width="852" height="96" rx="10" class="core"/>
-<text x="450.0" y="255.0" class="label green" text-anchor="middle">Decisions</text>
-<text x="450.0" y="283.0" class="detail" text-anchor="middle">Choose the next action from the goal and the latest observations</text>
-<text x="450.0" y="311.0" class="detail" text-anchor="middle">librobotik-core</text>
-<path d="M303 324V352M582 400H612" class="line"/>
-<rect x="24" y="352" width="558" height="96" rx="10" class="rt"/>
-<text x="303.0" y="379.0" class="label green" text-anchor="middle">Robot control</text>
-<text x="303.0" y="407.0" class="detail" text-anchor="middle">Send commands and read the sensors</text>
-<text x="303.0" y="435.0" class="detail" text-anchor="middle">librobotik-rt</text>
-<rect x="612" y="352" width="264" height="96" rx="10" class="planned"/>
-<text x="744.0" y="393.0" class="label" text-anchor="middle">Physical robot</text>
-<text x="744.0" y="421.0" class="detail" text-anchor="middle">Motor driver planned</text>
+<rect width="900" height="580" rx="16" fill="#ffffff"/>
+<rect x="24" y="20" width="200" height="52" rx="10" class="item"/>
+<text x="124.0" y="52.0" text-anchor="middle">3D simulator</text>
+<rect x="242" y="20" width="200" height="52" rx="10" class="item"/>
+<text x="342.0" y="52.0" text-anchor="middle">Automated tests</text>
+<rect x="460" y="20" width="200" height="52" rx="10" class="item"/>
+<text x="560.0" y="52.0" text-anchor="middle">Python, RL</text>
+<rect x="676" y="20" width="200" height="52" rx="10" class="item"/>
+<text x="776.0" y="52.0" text-anchor="middle">Robot program</text>
+<path d="M124 72V100M124 180V208M342 72V208M560 72V100M560 180V208M776 72V208M342 308V336M776 308V336M342 432V460M660 508H676" class="line"/>
+<rect x="24" y="100" width="200" height="80" rx="10" class="sim"/>
+<text x="124.0" y="133.0" class="label blue" text-anchor="middle">3D view</text>
+<text x="124.0" y="161.0" class="detail" text-anchor="middle">librobotik-viewer</text>
+<rect x="460" y="100" width="200" height="80" rx="10" class="sim"/>
+<text x="560.0" y="133.0" class="label blue" text-anchor="middle">C API</text>
+<text x="560.0" y="161.0" class="detail" text-anchor="middle">robotik-c</text>
+<rect x="24" y="208" width="636" height="100" rx="10" class="sim"/>
+<text x="342.0" y="237.0" class="label blue" text-anchor="middle">Simulated world</text>
+<text x="342.0" y="265.0" class="detail" text-anchor="middle">Move objects, introduce faults and check results</text>
+<text x="342.0" y="293.0" class="detail" text-anchor="middle">librobotik-simulation</text>
+<rect x="676" y="208" width="200" height="100" rx="10" class="panel"/>
+<text x="776.0" y="237.0" class="label" text-anchor="middle">Test driver</text>
+<text x="776.0" y="265.0" class="detail" text-anchor="middle">Try commands</text>
+<text x="776.0" y="293.0" class="detail" text-anchor="middle">without a 3D world</text>
+<rect x="24" y="336" width="852" height="96" rx="10" class="core"/>
+<text x="450.0" y="363.0" class="label green" text-anchor="middle">Decisions</text>
+<text x="450.0" y="391.0" class="detail" text-anchor="middle">Choose the next action from the goal and the latest observations</text>
+<text x="450.0" y="419.0" class="detail" text-anchor="middle">librobotik-core</text>
+<rect x="24" y="460" width="636" height="96" rx="10" class="rt"/>
+<text x="342.0" y="487.0" class="label green" text-anchor="middle">Robot control</text>
+<text x="342.0" y="515.0" class="detail" text-anchor="middle">Send commands and read the sensors</text>
+<text x="342.0" y="543.0" class="detail" text-anchor="middle">librobotik-rt</text>
+<rect x="676" y="460" width="200" height="96" rx="10" class="rtplanned"/>
+<text x="776.0" y="501.0" class="label green" text-anchor="middle">Physical robot</text>
+<text x="776.0" y="529.0" class="detail" text-anchor="middle">Motor driver planned</text>
 </svg>
