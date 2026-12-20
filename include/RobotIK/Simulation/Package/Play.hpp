@@ -129,9 +129,14 @@ struct ExperimentOptions
     //! Called after each run, before its simulation closes (to print its
     //! trace); empty for none. Not called for a run that did not open.
     std::function<void(Simulation const&)> finished{};
-    //! Called with the record of each run, as soon as it is made; empty for
-    //! none.
+    //! Called with the record of each run, in the order of @ref runs, as
+    //! soon as it and the runs before it are made; empty for none.
     std::function<void(RunRecord const&)> recorded{};
+    //! The runs played at the same time, each on a thread of its own: 1 one
+    //! after the other, 0 one per core. The report is the same, in the same
+    //! order; @ref finished is then called by one run at a time, in the
+    //! order the runs end.
+    std::size_t jobs = 1;
 };
 
 // ----------------------------------------------------------------------------
@@ -171,8 +176,10 @@ openCase(Experiment const& p_experiment,
                                 RunOptions const& p_options);
 
 // ----------------------------------------------------------------------------
-//! Plays the runs of an experiment one after the other. A run that does not
-//! open is a record with its @c error, and the next one is played.
+//! Plays the runs of an experiment, @ref ExperimentOptions::jobs at a time.
+//! A run that does not open, or that throws, is a record with its
+//! @c error, and the next one is played. Each run opens its own simulation:
+//! the runs share nothing, so the report does not depend on the threads.
 //! @return The report: the id of the experiment and the record of each run.
 // ----------------------------------------------------------------------------
 [[nodiscard]] RunReport playExperiment(Experiment const& p_experiment,

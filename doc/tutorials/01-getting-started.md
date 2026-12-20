@@ -248,6 +248,7 @@ Options:
 | `--trace` | Prints the history of the skills |
 | `--only-failed report.json` | Plays again only the runs of an experiment that failed in this report, with the same seeds and inputs ([Play the failures again](../reference/experiment-file.md#-play-the-failures-again)) |
 | `--keep-failures` | Adds the runs of an experiment that failed to its regressions file |
+| `--jobs N` | Plays N runs of an experiment at the same time, each on a thread (0: one per core; 1, the default: one after the other). The report is the same, in the same order. With `--trace`, one run at a time |
 | `--input name=value` | Gives a value to an input of the scenario ([Inputs](../reference/scenario-file.md#-inputs)); repeat it for each input |
 | `--real-time [factor]` | Runs at the speed of the wall clock (times the factor, 1 by default) instead of as fast as possible: for a demo to watch, or a robot in the loop |
 

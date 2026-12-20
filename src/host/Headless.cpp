@@ -68,6 +68,9 @@ struct Options
     std::filesystem::path only_failed;
     //! --keep-failures: add the failed runs to the regressions file.
     bool keep_failures = false;
+    //! --jobs N: the runs of an experiment played at the same time (0: one
+    //! per core).
+    std::size_t jobs = 1;
     //! --flowshop out.json: measure the cycle time of the run and write
     //! its event graph for TimedPetriNetEditor.
     std::filesystem::path flowshop;
@@ -95,7 +98,7 @@ static void usage()
                  "        [--real-time [factor]]\n"
                  "        [--input name=value]... [--llm name]\n"
                  "        [--only-failed report.json] "
-                 "[--keep-failures]\n"
+                 "[--keep-failures] [--jobs N]\n"
                  "        [--external port] [--flowshop graph.json]\n"
                  "   or: "
               << s_program << " <x.scenario.yaml> --check\n"
@@ -160,6 +163,10 @@ static std::optional<Options> parse(int argc, char** argv)
         else if (argument == "--keep-failures")
         {
             options.keep_failures = true;
+        }
+        else if (argument == "--jobs" && i + 1 < argc)
+        {
+            options.jobs = std::stoul(argv[++i]);
         }
         else if (argument == "--trace")
         {
@@ -672,11 +679,14 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
                 // Each run loads its plugin and reads its files again: a
                 // case never inherits the world nor the plugin state of the
                 // previous one.
+                // With --trace, one run at a time: each trace follows the line
+                // of its run.
                 robotik::ExperimentOptions played{ .runs = std::move(runs),
                                                    .llm = options->llm,
                                                    .pace = options->pace,
                                                    .log = &std::cout,
-                                                   .recorded = printRecord };
+                                                   .recorded = printRecord,
+                                                   .jobs = options->trace ? 1U : options->jobs };
                 if (options->trace)
                 {
                     played.finished = [](robotik::Simulation const& p_simulation)

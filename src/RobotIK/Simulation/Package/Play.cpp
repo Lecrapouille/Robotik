@@ -11,10 +11,15 @@
 #include "RobotIK/Simulation/Package/Factory.hpp"
 #include "RobotIK/Simulation/Story/Story.hpp"
 
+#include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <exception>
+#include <mutex>
 #include <ostream>
 #include <thread>
 #include <utility>
+#include <vector>
 
 namespace robotik
 {
@@ -176,48 +181,107 @@ RunRecord playRun(StandaloneSimulation& p_opened, RunOptions const& p_options)
 }
 
 // ----------------------------------------------------------------------------
+//! Plays run @p p_planned of an experiment. @p p_finished is called with the
+//! simulation of the run before it closes, under @p p_lock.
+// ----------------------------------------------------------------------------
+static RunRecord playPlanned(Experiment const& p_experiment,
+                             ExperimentOptions const& p_options,
+                             ExperimentRun const& p_planned,
+                             std::mutex& p_lock)
+{
+    Result<ExperimentCase> found = caseOf(p_experiment, p_planned);
+    if (!found)
+    {
+        return failedRun(found.error(), {}, p_planned.case_id, p_planned.seed);
+    }
+    ExperimentCase const item = found.take();
+    std::string const scenario = item.scenario.stem().string();
+    try
+    {
+        Result<StandaloneSimulation> opened =
+            openCase(p_experiment, item, p_options.llm);
+        if (!opened)
+        {
+            return failedRun(opened.error(), scenario, item.id, p_planned.seed);
+        }
+        RunOptions const options{ .case_id = item.id,
+                                  .seed = p_planned.seed,
+                                  .metrics = p_experiment.metrics,
+                                  .pace = p_options.pace,
+                                  .log = p_options.log };
+        RunRecord record = playRun(opened.value(), options);
+        if (p_options.finished)
+        {
+            std::lock_guard const lock(p_lock);
+            p_options.finished(opened.value().simulation());
+        }
+        return record;
+    }
+    catch (std::exception const& e)
+    {
+        // On a worker thread an exception would end the program: the run
+        // fails, the others go on.
+        return failedRun(e.what(), scenario, item.id, p_planned.seed);
+    }
+}
+
+// ----------------------------------------------------------------------------
 RunReport playExperiment(Experiment const& p_experiment,
                          ExperimentOptions const& p_options)
 {
     RunReport report;
     report.experiment = p_experiment.id;
-    for (ExperimentRun const& planned : p_options.runs)
+    std::size_t const count = p_options.runs.size();
+    report.runs.resize(count);
+    std::mutex lock;
+    std::size_t workers = p_options.jobs != 0U
+                              ? p_options.jobs
+                              : std::max(1U, std::thread::hardware_concurrency());
+    workers = std::min(workers, count);
+    if (workers <= 1U)
     {
-        Result<ExperimentCase> found = caseOf(p_experiment, planned);
-        if (!found)
+        for (std::size_t k = 0; k < count; ++k)
         {
-            report.runs.push_back(failedRun(found.error(), {},
-                                            planned.case_id, planned.seed));
-        }
-        else
-        {
-            ExperimentCase const item = found.take();
-            std::string const scenario = item.scenario.stem().string();
-            Result<StandaloneSimulation> opened =
-                openCase(p_experiment, item, p_options.llm);
-            if (!opened)
+            report.runs[k] = playPlanned(p_experiment, p_options, p_options.runs[k], lock);
+            if (p_options.recorded)
             {
-                report.runs.push_back(
-                    failedRun(opened.error(), scenario, item.id, planned.seed));
+                p_options.recorded(report.runs[k]);
             }
-            else
+        }
+        return report;
+    }
+
+    // Each worker takes the next run to play; the records are given to
+    // `recorded` in the order of the runs, as soon as the runs before are done.
+    std::atomic<std::size_t> next{ 0U };
+    std::vector<bool> done(count, false);
+    std::size_t given = 0U;
+    auto work = [&]()
+    {
+        for (std::size_t k = next++; k < count; k = next++)
+        {
+            RunRecord record = playPlanned(p_experiment, p_options, p_options.runs[k], lock);
+            std::lock_guard const guard(lock);
+            report.runs[k] = std::move(record);
+            done[k] = true;
+            for (; given < count && done[given]; ++given)
             {
-                RunOptions const options{ .case_id = item.id,
-                                          .seed = planned.seed,
-                                          .metrics = p_experiment.metrics,
-                                          .pace = p_options.pace,
-                                          .log = p_options.log };
-                report.runs.push_back(playRun(opened.value(), options));
-                if (p_options.finished)
+                if (p_options.recorded)
                 {
-                    p_options.finished(opened.value().simulation());
+                    p_options.recorded(report.runs[given]);
                 }
             }
         }
-        if (p_options.recorded)
-        {
-            p_options.recorded(report.runs.back());
-        }
+    };
+    std::vector<std::thread> threads;
+    threads.reserve(workers);
+    for (std::size_t w = 0; w < workers; ++w)
+    {
+        threads.emplace_back(work);
+    }
+    for (std::thread& thread : threads)
+    {
+        thread.join();
     }
     return report;
 }

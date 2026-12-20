@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <sstream>
 #include <string>
+#include <vector>
 
 // -----------------------------------------------------------------------------
 //! A scenario of a package without a library: a person walks to a desk.
@@ -91,4 +92,41 @@ TEST(Play, PlaysEveryRunOfAnExperiment)
     EXPECT_TRUE(robotik::passed(report));
     EXPECT_EQ(report.runs.front().seed, 1U);
     EXPECT_EQ(report.runs[1].seed, 2U);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Play, RunsPlayedAtTheSameTimeGiveTheSameReportInTheSameOrder)
+{
+    std::filesystem::path const package = builtPlugins() / "HelloWorld";
+    if (!std::filesystem::is_regular_file(package / "librobotik_hello_world.so"))
+    {
+        GTEST_SKIP() << "hello world plugin is not built";
+    }
+    robotik::Result<robotik::Experiment> loaded =
+        robotik::loadExperiment(package / "experiments/hello.experiment.yaml");
+    ASSERT_TRUE(loaded) << loaded.error();
+    robotik::Experiment const experiment = loaded.take();
+    auto play = [&experiment](std::size_t p_jobs, std::vector<std::string>& p_order)
+    {
+        robotik::ExperimentOptions options{ .runs = robotik::planRuns(experiment, std::nullopt),
+                                            .jobs = p_jobs };
+        options.recorded = [&p_order](robotik::RunRecord const& p_record)
+        { p_order.push_back(p_record.case_id + "/" + std::to_string(p_record.seed)); };
+        return robotik::playExperiment(experiment, options);
+    };
+    std::vector<std::string> alone;
+    std::vector<std::string> together;
+    robotik::RunReport const one = play(1U, alone);
+    robotik::RunReport const four = play(4U, together);
+
+    ASSERT_EQ(four.runs.size(), one.runs.size());
+    EXPECT_EQ(together, alone) << "recorded is called in the order of the runs";
+    for (std::size_t k = 0; k < one.runs.size(); ++k)
+    {
+        EXPECT_EQ(four.runs[k].case_id, one.runs[k].case_id);
+        EXPECT_EQ(four.runs[k].seed, one.runs[k].seed);
+        EXPECT_EQ(four.runs[k].passed, one.runs[k].passed);
+        EXPECT_EQ(four.runs[k].outcome, one.runs[k].outcome);
+        EXPECT_EQ(four.runs[k].time, one.runs[k].time);
+    }
 }
