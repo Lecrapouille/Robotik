@@ -85,6 +85,13 @@ public:
         //! The tiles: 1 x 1 shows one simulation; 4 x 4 the first 16
         //! copies of a learning pool, side by side.
         Mosaic::Grid grid{};
+        //! True: @ref draw waits for the next refresh of the screen, and
+        //! paces a loop that draws after each step. False: it shows the
+        //! picture at once, for a caller that keeps its own pace (the C
+        //! interface). Under Wayland, the desktop gives no refresh to a
+        //! window it does not show (another workspace, a locked screen):
+        //! with true, @ref draw then waits until the window is shown again.
+        bool vsync = true;
     };
 
     // -------------------------------------------------------------------------
@@ -107,7 +114,7 @@ public:
     // -------------------------------------------------------------------------
     //! One picture: reads the mouse and the keyboard, moves the scene to the
     //! time of the simulation, draws it and shows it. Waits for the next
-    //! refresh of the screen.
+    //! refresh of the screen when @ref Options::vsync is true.
     //! @param p_now The time of the simulation: the clips of the people
     //!   play for the time it moved (nothing while it is paused).
     //! @return False when the GPU failed (the error is written once on the

@@ -154,7 +154,7 @@ Result<Viewer> Viewer::open(Options p_options)
     glfwMakeContextCurrent(impl.window);
     glfwSetWindowUserPointer(impl.window, &impl);
     glfwSetScrollCallback(impl.window, &Impl::onScroll);
-    glfwSwapInterval(1);
+    glfwSwapInterval(p_options.vsync ? 1 : 0);
     // The web backend needs no loader: the pointer is not read there.
     if (auto ready = compages::gpu::init(
             reinterpret_cast<compages::gpu::LoadProc>(glfwGetProcAddress));

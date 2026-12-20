@@ -176,6 +176,9 @@ RK_API rkv_view* rkv_window_open(char const* p_title,
         options.height = static_cast<std::uint32_t>(p_height);
         options.view.cameras = false;
         options.grid = gridOf(p_columns, p_rows);
+        // The caller keeps the pace (at most 60 pictures a second from
+        // Python): a window that the desktop hides must not stop it.
+        options.vsync = false;
         auto opened = robotik::Viewer::open(std::move(options));
         if (!opened)
         {

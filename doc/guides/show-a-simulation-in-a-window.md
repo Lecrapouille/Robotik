@@ -38,7 +38,7 @@ The view is chosen when the simulation opens, and it cannot be added later. The 
 
 ## 🔁 Write the loop
 
-Your program keeps the pace. The window adds no clock: `draw` waits for the next refresh of the screen, and that is all.
+Your program keeps the pace. The window adds no clock: `draw` waits for the next refresh of the screen, and that is all. Under Wayland, the desktop gives no refresh to a window it does not show (another workspace, a locked screen), so `draw` then waits until the window is shown again. A program that keeps its own pace opens the window with `.vsync = false`, as the C interface does (`rkv_draw` never waits for the screen).
 
 ```cpp
 while (viewer.isOpen() && !simulation.simulation().finished())

@@ -113,8 +113,10 @@ RK_API rk_view_maker rkv_eyes(rkv_view* p_view);
 //! starts at the first tile.
 RK_API void rkv_detach(rkv_view* p_view);
 
-//! Draws the view in the window and shows it; waits for the next refresh of
-//! the screen.
+//! Draws the view in the window and shows it at once, without waiting for
+//! the refresh of the screen: the caller keeps the pace (draw at most 60
+//! times a second). A window that the desktop does not show (another
+//! workspace, a locked screen) does not stop the caller.
 //! @param p_now The clock of the object drawn (s): the clips of the people
 //!   play for the time it moved.
 //! @return @c RK_OK; @c RK_ERROR for a view without a window, or when the
