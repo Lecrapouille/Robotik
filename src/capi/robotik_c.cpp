@@ -32,6 +32,11 @@
 #include "RobotIK/Simulation/Package/RunReport.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Simulation/Scenario/Assertions.hpp"
+#include "RobotIK/Robot/Sensors/Camera.hpp"
+#include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
+#include "RobotIK/Robot/Sensors/Imu.hpp"
+#include "RobotIK/Robot/Sensors/Microphone.hpp"
+#include "RobotIK/Robot/Sensors/RangeScanner.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 #include "RobotIK/Simulation/Scene/Components/Robots.hpp"
 #include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
@@ -1361,6 +1366,115 @@ RK_API char const* rk_run(char const* p_file,
         robotik::writeJson(report, json);
         t_report = json.str();
         return t_report.c_str();
+    });
+}
+
+// ============================================================================
+// Sensors
+// ============================================================================
+
+// ----------------------------------------------------------------------------
+//! The text of the last rk_sensors of this thread (a robot opened alone has
+//! no text of its own).
+// ----------------------------------------------------------------------------
+static std::string& sensorText()
+{
+    thread_local std::string t_text;
+    return t_text;
+}
+
+// ----------------------------------------------------------------------------
+//! The name of the type of a sensor, as rk_sensors writes it.
+// ----------------------------------------------------------------------------
+static char const* sensorType(robotik::Sensor const& p_sensor)
+{
+    if (dynamic_cast<robotik::Camera const*>(&p_sensor) != nullptr)
+    {
+        return "camera";
+    }
+    if (dynamic_cast<robotik::Imu const*>(&p_sensor) != nullptr)
+    {
+        return "imu";
+    }
+    if (dynamic_cast<robotik::RangeScanner const*>(&p_sensor) != nullptr)
+    {
+        return "range";
+    }
+    if (dynamic_cast<robotik::ForceTorqueSensor const*>(&p_sensor) != nullptr)
+    {
+        return "force_torque";
+    }
+    if (dynamic_cast<robotik::Microphone const*>(&p_sensor) != nullptr)
+    {
+        return "microphone";
+    }
+    return "sensor";
+}
+
+// ----------------------------------------------------------------------------
+RK_API char const* rk_sensors(void* p_handle, int p_owner)
+{
+    return guarded<char const*>(nullptr, [&] {
+        robotik::SensorSet const& sensors = robotOf(p_handle, p_owner).getSensors();
+        nlohmann::json list = nlohmann::json::array();
+        for (std::size_t i = 0; i < sensors.countDevices(); ++i)
+        {
+            list.push_back({ { "name", sensors[i].getName() },
+                             { "type", sensorType(sensors[i]) } });
+        }
+        std::string& text = p_owner == RK_OWNER_SIMULATION
+                                ? static_cast<rk_simulation*>(p_handle)->text
+                                : sensorText();
+        text = list.dump();
+        return text.c_str();
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_camera_frame(void* p_handle,
+                           int p_owner,
+                           char const* p_name,
+                           double* p_info,
+                           uint8_t* p_out,
+                           long long p_capacity)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        if (p_name == nullptr || p_info == nullptr)
+        {
+            fail("no camera name or no place for its size");
+        }
+        robotik::Robot const& robot = robotOf(p_handle, p_owner);
+        robotik::Sensor const* sensor = robot.getSensors().find(p_name);
+        if (sensor == nullptr)
+        {
+            fail(std::string("the robot has no sensor '") + p_name + "'");
+        }
+        auto const* camera = dynamic_cast<robotik::Camera const*>(sensor);
+        if (camera == nullptr)
+        {
+            fail(std::string("the sensor '") + p_name + "' is not a camera");
+        }
+        robotik::CameraFrame const& frame = camera->getFrame();
+        robotik::Image const& rgb = frame.rgb;
+        std::uint32_t const channels =
+            rgb.getFormat() == robotik::PixelFormat::RGB8    ? 3U
+            : rgb.getFormat() == robotik::PixelFormat::Gray8 ? 1U
+                                                             : 0U;
+        bool const has = frame.valid && !rgb.isEmpty() && channels != 0U;
+        p_info[0] = has ? static_cast<double>(rgb.getWidth()) : 0.0;
+        p_info[1] = has ? static_cast<double>(rgb.getHeight()) : 0.0;
+        p_info[2] = has ? static_cast<double>(channels) : 0.0;
+        p_info[3] = has ? frame.stamp.value() : 0.0;
+        if (!has)
+        {
+            return 0;
+        }
+        auto const bytes = rgb.getBytes();
+        if (p_out != nullptr && p_capacity >= static_cast<long long>(bytes.size()))
+        {
+            std::copy(bytes.begin(), bytes.end(), p_out);
+        }
+        return 1;
     });
 }
 

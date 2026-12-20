@@ -16,8 +16,11 @@
 #include "robotik_c.h"
 #include "robotik_viewer_c.h"
 
+#include <nlohmann/json.hpp>
+
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -44,7 +47,7 @@ static std::size_t countDrawn(std::vector<unsigned char> const& p_rgb)
 // -----------------------------------------------------------------------------
 TEST(ViewerCApi, PicturesOfARobotWithoutAScreen)
 {
-    rkv_view* view = rkv_offscreen_open(0, 1, 1);
+    rkv_view* view = rkv_offscreen_open(1, 1);
     if (view == nullptr)
     {
         GTEST_SKIP() << "no OpenGL context without a window: " << rkv_last_error();
@@ -57,7 +60,7 @@ TEST(ViewerCApi, PicturesOfARobotWithoutAScreen)
     EXPECT_EQ(rkv_draw(view, 0.0), RK_ERROR);
     EXPECT_EQ(rkv_is_open(view), 0);
 
-    rk_view_maker const maker = rkv_maker(view);
+    rk_view_maker const maker = rkv_maker(view, 0);
     rk_robot* arm = rk_robot_open(repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").c_str(), 1, 0, 0, &maker);
     ASSERT_NE(arm, nullptr) << rk_last_error();
     ASSERT_EQ(rk_robot_step(arm, 0.01, 10), RK_OK) << rk_last_error();
@@ -74,7 +77,7 @@ TEST(ViewerCApi, PicturesOfARobotWithoutAScreen)
 // -----------------------------------------------------------------------------
 TEST(ViewerCApi, ThePathOfTheToolAndTheMarksAreDrawn)
 {
-    rkv_view* view = rkv_offscreen_open(0, 1, 1);
+    rkv_view* view = rkv_offscreen_open(1, 1);
     if (view == nullptr)
     {
         GTEST_SKIP() << "no OpenGL context without a window: " << rkv_last_error();
@@ -82,7 +85,7 @@ TEST(ViewerCApi, ThePathOfTheToolAndTheMarksAreDrawn)
     EXPECT_EQ(rkv_trail(view, "tool0", 1), RK_ERROR);
     EXPECT_EQ(rkv_mark(view, nullptr), RK_ERROR);
     ASSERT_EQ(rkv_trail(view, "tool0", 2000), RK_OK) << rkv_last_error();
-    rk_view_maker const maker = rkv_maker(view);
+    rk_view_maker const maker = rkv_maker(view, 0);
     rk_robot* arm = rk_robot_open(repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").c_str(), 1, 0, 0, &maker);
     ASSERT_NE(arm, nullptr) << rk_last_error();
     // The arm stands straight up: the shoulder leans it, the tool draws an
@@ -114,7 +117,7 @@ TEST(ViewerCApi, ThePathOfTheToolAndTheMarksAreDrawn)
 // -----------------------------------------------------------------------------
 TEST(ViewerCApi, NullViewIsHeadless)
 {
-    rk_view_maker const maker = rkv_maker(nullptr);
+    rk_view_maker const maker = rkv_maker(nullptr, 0);
     EXPECT_EQ(maker.make, nullptr);
     rk_robot* arm = rk_robot_open(repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").c_str(), 0, 0, 0, &maker);
     ASSERT_NE(arm, nullptr) << rk_last_error();
@@ -156,13 +159,13 @@ TEST(ViewerCApi, AGridShowsTheCopiesOfAPool)
     {
         GTEST_SKIP() << "hello world plugin is not built";
     }
-    rkv_view* view = rkv_offscreen_open(0, 2, 2);
+    rkv_view* view = rkv_offscreen_open(2, 2);
     if (view == nullptr)
     {
         GTEST_SKIP() << "no OpenGL context without a window: " << rkv_last_error();
     }
-    EXPECT_EQ(rkv_offscreen_open(0, 0, 2), nullptr);
-    rk_view_maker const maker = rkv_maker(view);
+    EXPECT_EQ(rkv_offscreen_open(0, 2), nullptr);
+    rk_view_maker const maker = rkv_maker(view, 0);
     // Four copies stepped by four threads, all shown.
     EXPECT_EQ(rk_pool_open(scenario.c_str(), plugins.c_str(), nullptr, 4, 4, 1, nullptr, nullptr,
                            nullptr, 0, 0, 0.05, 0.01, 0, &maker, 5),
@@ -209,5 +212,53 @@ TEST(ViewerCApi, AGridShowsTheCopiesOfAPool)
 
     rkv_detach(view);
     rk_pool_close(pool);
+    rkv_close(view);
+}
+
+// -----------------------------------------------------------------------------
+TEST(ViewerCApi, TheSimulationChoosesWhetherItsCamerasSee)
+{
+    std::error_code error;
+    std::filesystem::path const plugins =
+        std::filesystem::read_symlink("/proc/self/exe", error).parent_path().parent_path() / "lib" / "robotik" / "plugins";
+    std::filesystem::path const scenario =
+        plugins / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml";
+    if (!std::filesystem::is_regular_file(plugins / "PickAndPlace/librobotik_pick_and_place.so"))
+    {
+        GTEST_SKIP() << "pick and place plugin is not built";
+    }
+    rkv_view* view = rkv_offscreen_open(1, 1);
+    if (view == nullptr)
+    {
+        GTEST_SKIP() << "no OpenGL context without a window: " << rkv_last_error();
+    }
+    double info[4] = {};
+    // The same view, two makers: the scene of the first one only watches.
+    for (int cameras : { 0, 1 })
+    {
+        rk_view_maker const maker = rkv_maker(view, cameras);
+        rk_simulation* sim = rk_simulation_open(scenario.c_str(), plugins.c_str(), &maker);
+        ASSERT_NE(sim, nullptr) << rk_last_error();
+        nlohmann::json const sensors = nlohmann::json::parse(rk_sensors(sim, RK_OWNER_SIMULATION));
+        ASSERT_FALSE(sensors.empty());
+        EXPECT_EQ(sensors[0]["name"], "wrist_camera");
+        EXPECT_EQ(sensors[0]["type"], "camera");
+        ASSERT_EQ(rk_simulation_step(sim, 0.01, 20), 0) << rk_last_error();
+        int const has = rk_camera_frame(sim, RK_OWNER_SIMULATION, "wrist_camera", info, nullptr, 0);
+        EXPECT_EQ(has, cameras) << rk_last_error();
+        if (cameras != 0)
+        {
+            auto const bytes = static_cast<std::size_t>(info[0] * info[1] * info[2]);
+            ASSERT_GT(bytes, 0U);
+            std::vector<unsigned char> rgb(bytes, 0U);
+            EXPECT_EQ(rk_camera_frame(sim, RK_OWNER_SIMULATION, "wrist_camera", info, rgb.data(),
+                                      static_cast<long long>(rgb.size())),
+                      1);
+            EXPECT_GT(std::count_if(rgb.begin(), rgb.end(), [](unsigned char v) { return v != 0U; }), 0);
+        }
+        EXPECT_EQ(rk_camera_frame(sim, RK_OWNER_SIMULATION, "nope", info, nullptr, 0), RK_ERROR);
+        rkv_detach(view);
+        rk_simulation_close(sim);
+    }
     rkv_close(view);
 }

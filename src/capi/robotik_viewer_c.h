@@ -36,8 +36,8 @@
 //! - Not real time; desktop only.
 //!
 //! @code
-//! rkv_view* view = rkv_offscreen_open(0, 1, 1);
-//! rk_view_maker const maker = rkv_maker(view);
+//! rkv_view* view = rkv_offscreen_open(1, 1);
+//! rk_view_maker const maker = rkv_maker(view, 0);
 //! rk_simulation* sim = rk_simulation_open(file, plugins, &maker);
 //! rk_simulation_step(sim, 0.01, 100);
 //! unsigned char rgb[320 * 240 * 3];
@@ -69,8 +69,6 @@ RK_API char const* rkv_last_error(void);
 //! @param p_title The title of the window.
 //! @param p_width The width of the window, in screen pixels.
 //! @param p_height The height of the window.
-//! @param p_cameras 1: the views made give their pictures to the robot
-//!   cameras; 0: they only watch, and the run is the same as headless.
 //! @param p_columns The tiles across: 1 for one object.
 //! @param p_rows The tiles down: 1 for one object.
 //! @return The view, or NULL (@ref rkv_last_error: no screen, no OpenGL
@@ -78,16 +76,15 @@ RK_API char const* rkv_last_error(void);
 RK_API rkv_view* rkv_window_open(char const* p_title,
                                  int p_width,
                                  int p_height,
-                                 int p_cameras,
                                  int p_columns,
                                  int p_rows);
 
 //! Opens an OpenGL context without a window (EGL), current on this thread,
 //! for pictures on a computer without a screen.
-//! @param p_cameras, p_columns, p_rows As for @ref rkv_window_open.
+//! @param p_columns, p_rows As for @ref rkv_window_open.
 //! @return The view, or NULL (@ref rkv_last_error: no GPU, no EGL, a grid
 //!   without a tile).
-RK_API rkv_view* rkv_offscreen_open(int p_cameras, int p_columns, int p_rows);
+RK_API rkv_view* rkv_offscreen_open(int p_columns, int p_rows);
 
 //! Closes the window or the context. Close the objects it draws first.
 //! NULL is allowed.
@@ -97,7 +94,13 @@ RK_API void rkv_close(rkv_view* p_view);
 //!   makes takes the next tile; when the grid is full, the next one starts
 //!   again at the first tile (with one tile: each object opened replaces
 //!   the last). A maker of a NULL view makes nothing (headless).
-RK_API rk_view_maker rkv_maker(rkv_view* p_view);
+//! @param p_cameras 1: the scene of the object also renders the pictures of
+//!   its robot cameras, in the context of this view (the object steps on
+//!   this thread); 0: the scene only watches, and the robots are as blind
+//!   as without a view. The object chooses, not the view: a run is the same
+//!   with a window, without a screen or with a context made only for its
+//!   cameras.
+RK_API rk_view_maker rkv_maker(rkv_view* p_view, int p_cameras);
 
 //! The objects that own the views drawn are about to be closed: the view
 //! draws nothing until the next object is opened with its maker, which

@@ -310,3 +310,18 @@ TEST(CApi, AMissingSceneIsAnError)
     EXPECT_EQ(rk_scene_poses(nullptr, nullptr, 0), RK_ERROR);
     EXPECT_STRNE(rk_last_error(), "");
 }
+
+// ----------------------------------------------------------------------------
+TEST(CApi, ARobotOpenedAloneHasNoSensor)
+{
+    rk_robot* arm = rk_robot_open(armFile().c_str(), 0, 0, 0, nullptr);
+    ASSERT_NE(arm, nullptr) << rk_last_error();
+    char const* text = rk_sensors(arm, RK_OWNER_ROBOT);
+    ASSERT_NE(text, nullptr) << rk_last_error();
+    EXPECT_STREQ(text, "[]");
+    double info[4] = {};
+    EXPECT_EQ(rk_camera_frame(arm, RK_OWNER_ROBOT, "wrist_camera", info, nullptr, 0), RK_ERROR);
+    EXPECT_EQ(rk_camera_frame(arm, RK_OWNER_ROBOT, nullptr, info, nullptr, 0), RK_ERROR);
+    EXPECT_EQ(rk_sensors(nullptr, RK_OWNER_ROBOT), nullptr);
+    rk_robot_close(arm);
+}

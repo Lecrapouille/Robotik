@@ -67,7 +67,7 @@ extern "C" {
 //! Version of this interface. It changes when a function is removed, or
 //! when its arguments or its meaning change; a caller compares it with
 //! @ref rk_api_version before its first call.
-#define RK_API_VERSION 2
+#define RK_API_VERSION 3
 
 // ============================================================================
 // Results and errors
@@ -429,6 +429,39 @@ RK_API char const* rk_pool_joint_names(rk_pool* p_pool);
 RK_API int rk_pool_joint_limits(rk_pool* p_pool,
                                 double* p_lower,
                                 double* p_upper);
+
+// ============================================================================
+// Sensors, of a robot opened alone or of the robot of a scenario
+// ============================================================================
+
+//! The sensors of the robot.
+//! @return A JSON array, one object per sensor in the order of the robot
+//!   file: @c name and @c type (@c "camera", @c "imu", @c "range",
+//!   @c "force_torque", @c "microphone" or @c "sensor"); valid until the
+//!   next call on the handle (for a robot opened alone: the next call of
+//!   this function in this thread). NULL (@ref rk_last_error) for a NULL
+//!   handle.
+RK_API char const* rk_sensors(void* p_handle, int p_owner);
+
+//! The colours of the last picture of a camera of the robot. A camera has a
+//! picture when something renders it: the scene of a view made with
+//! @c rkv_maker(view, 1) (robotik_viewer_c.h); without it, the robot is
+//! blind and the camera has none.
+//! @param p_name The name of the camera.
+//! @param p_info 4 values written: width, height, channels (3 for RGB, 1
+//!   for gray; 0 without a picture) and the time of the picture (s).
+//! @param p_out Width x height x channels bytes, rows from the top, or NULL
+//!   to read @p p_info only.
+//! @param p_capacity The bytes of @p p_out; nothing is copied when it is
+//!   too small.
+//! @return 1 when the camera has a picture, 0 when it has none yet, or
+//!   @ref RK_ERROR (an unknown name, a sensor that is not a camera).
+RK_API int rk_camera_frame(void* p_handle,
+                           int p_owner,
+                           char const* p_name,
+                           double* p_info,
+                           uint8_t* p_out,
+                           long long p_capacity);
 
 // ============================================================================
 // The scene: the bodies of an object and their poses, to draw them yourself

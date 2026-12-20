@@ -94,6 +94,15 @@ public:
     [[nodiscard]] ViewMaker maker();
 
     // -------------------------------------------------------------------------
+    //! The same maker, with the robot cameras of its views chosen here, not
+    //! by the options of the grid: the simulation decides whether its
+    //! cameras see, the grid only shows it.
+    //! @param p_cameras True: the views give their pictures to the robot
+    //!   cameras; false: they only watch.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] ViewMaker maker(bool p_cameras);
+
+    // -------------------------------------------------------------------------
     //! Draws every tile into the render pass the host opened (a window),
     //! the empty ones in the colour of the gaps.
     //! @param p_now The time of the simulations: the clips of the people
