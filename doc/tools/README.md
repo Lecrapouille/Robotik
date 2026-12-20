@@ -36,12 +36,12 @@ The same colour has the same meaning in every diagram:
 | Colour (`kind`) | Meaning |
 |-----------------|---------|
 | orange (`yours`) | the code that you write (plugin, skill, scenario logic) |
-| green (`file`) | the files that you write (YAML, PDDL) |
+| violet (`file`) | the files that you write (YAML, PDDL) |
 | blue (`box`) | RobotIK |
 | grey (`lib`) | a third-party library |
 | dashed (`future`) | planned, not done yet |
 
-The overview diagrams of the README and of the first architecture pages use the class `Overview` (in `diagrams.py`). It has its own sheet with a white background, so that it reads the same on a light or a dark GitHub page. Its method `panel(x, y, w, h, kind, title, *lines)` draws a box with a centred title. Its colours follow the libraries: blue (`sim`) for `librobotik-simulation`, green (`core`, `rt`) for `librobotik-core` and `librobotik-rt`, and a dashed border (`planned`) for the hardware that is not supported yet.
+The overview diagrams of the README and of the first architecture pages use the class `Overview` (in `diagrams.py`). It has its own sheet with a white background, so that it reads the same on a light or a dark GitHub page. Its method `panel(x, y, w, h, kind, title, *lines)` draws a box with a centred title. Its colours follow the libraries: blue (`sim`) for `librobotik-simulation`, green (`core`, `rt`) for `librobotik-core` and `librobotik-rt`, and a dashed border (`planned`) for the hardware that is not supported yet. Orange (`yours`) and violet (`file`) keep their meaning, and white (`panel`, `item`) is outside RobotIK. Green is kept for the code that runs on the robot: the files are violet so that the two never look alike. The legend for the readers is in the README and in [Read the diagrams](../README.md#-read-the-diagrams): keep these tables in step.
 
 `diagrams.py` is one long script, cut in groups. Each diagram is a block of about twenty lines that ends with `s.save(...)`. To change a diagram:
 

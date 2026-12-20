@@ -4,6 +4,8 @@
 
 A person says "put a cube in the bin" to a robot arm. The robot must find what to do (a goal for the planner), with which values (which cube, which bin), and ask for what is missing ("which object?"). A large language model (LLM) reads words well, but it cannot be trusted to move an arm: it can invent an object, forget a value, or answer with a sentence when an action was asked. RobotIK lets the model choose and fill a form, and keeps the decisions to the C++ code, the planner and the skills.
 
+The dialog is the top of the [decision layers](README.md#-decide-what-to-do), and it is optional. It needs the [skills](07-skills-and-behavior-trees.md): a request can start a skill. It uses the [planner](08-pddl-planner.md) when there is one: a request can give it a goal. Without a dialog, the same mission runs from its scenario file.
+
 ## 🧭 The idea: the model fills a form
 
 The model receives a short list of **dialog tools**. A dialog tool is a form: its arguments are the fields, and what it starts is what the robot does. The model reads the sentence and calls a dialog tool with the values it found. The robot then asks a question for each required value that is still missing, and starts the action when the form is full.
@@ -140,4 +142,4 @@ The scripted model answers at once: it is a mock of a model without delay, and t
 
 - [A robot that talks](../tutorials/11-a-robot-that-talks.md): the tutorial.
 - [Dialog](../reference/scenario-file.md#-dialog): the keys of `dialog:`, of `x.llm.yaml` and of `x.dialog_script.yaml`.
-- [Perceiving people](09-perceiving-people.md#-hear-a-perfect-transcript-first): the microphone and the story.
+- [Perceiving people](10-perceiving-people.md#-hear-a-perfect-transcript-first): the microphone and the story.

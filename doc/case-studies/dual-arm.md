@@ -2,7 +2,7 @@
 
 [⏫ Case studies](README.md)
 
-**Two robots in one world, planned together.** Two 6-axis arms share one physics, one scheduler and their beliefs ([Several robots](../reference/world-file.md#-several-robots)). The PDDL planner plans for both, and the executor runs at the same time the steps that do not depend on each other ([Steps that run together](../concepts/05-pddl-planner.md#-steps-that-run-together)). No behavior tree is written.
+**Two robots in one world, planned together.** Two 6-axis arms share one physics, one scheduler and their beliefs ([Several robots](../reference/world-file.md#-several-robots)). The PDDL planner plans for both, and the executor runs at the same time the steps that do not depend on each other ([Steps that run together](../concepts/08-pddl-planner.md#-steps-that-run-together)). No behavior tree is written.
 
 ![The conveyor cell at 6 s: the belt brings the parts, and each arm takes the parts of its lane to its bin.](images/dual-arm-conveyor.png) ![The tray cell at 15 s: the left arm carries the tray with four glasses from below, the right arm draws on it with the drill.](images/dual-arm-tray.png)
 

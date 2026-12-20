@@ -161,7 +161,7 @@ Write the comments for a reader who is not a robotics engineer:
   doc/reference/glossary.md, or the comment links a page that explains it.
   A new word adds its glossary line in the same change. A tool or idea that
   needs more than three sentences gets its own concept page (example:
-  doc/concepts/06-teach-pendant.md).
+  doc/concepts/04-teach-pendant.md).
 - Prefer the everyday word: "the value of every joint" or "the position of
   the arm", not "configuration"; "smooth move that starts and ends at zero
   speed", not "rest-to-rest quintic". Keep the technical word once, in

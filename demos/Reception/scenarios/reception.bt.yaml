@@ -3,7 +3,7 @@
 # the voice behaviors in priority order at each update. Each Sequence checks
 # its start condition once and then finishes its actions. A higher-priority
 # behavior can interrupt it and cancel its skill. Conditions read only the
-# robot estimates. See doc/concepts/04-skills-and-behavior-trees.md, "Reactive
+# robot estimates. See doc/concepts/07-skills-and-behavior-trees.md, "Reactive
 # behaviors".
 BehaviorTree:
   Parallel:

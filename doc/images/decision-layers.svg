@@ -15,7 +15,7 @@ rect { stroke-width: 1.8; }
 .sim { fill: #eff7ff; stroke: #237bca; }
 .core { fill: #f0fbf5; stroke: #159164; }
 .rt { fill: #e4f8ed; stroke: #168659; }
-.file { fill: #f1faec; stroke: #59944a; }
+.file { fill: #f4f0fb; stroke: #7d5bb5; }
 .yours { fill: #fff6e6; stroke: #cb811a; }
 .planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
 .rtplanned { fill: #e4f8ed; stroke: #168659; stroke-dasharray: 7 6; }
@@ -36,12 +36,12 @@ rect { stroke-width: 1.8; }
 <text x="298" y="164">The red cube must be inside the box.</text>
 <text x="298" y="190" class="detail">You can also start here with a scenario file.</text>
 <path d="M145 198 L145 214" class="arrow"/>
-<rect x="24" y="216" width="242" height="56" rx="10" class="sim"/>
+<rect x="24" y="216" width="242" height="56" rx="10" class="core"/>
 <text x="145.0" y="250.0" text-anchor="middle">Planner</text>
 <text x="298" y="238">Find the cube, grasp it, carry it and let go.</text>
 <text x="298" y="264" class="detail">Which actions will reach the goal?</text>
 <path d="M145 272 L145 288" class="arrow"/>
-<rect x="24" y="290" width="242" height="56" rx="10" class="sim"/>
+<rect x="24" y="290" width="242" height="56" rx="10" class="core"/>
 <text x="145.0" y="324.0" text-anchor="middle">Behavior tree</text>
 <text x="298" y="312">If the camera is off, retry detection.</text>
 <text x="298" y="338" class="detail">When should the robot retry or stop?</text>
@@ -51,7 +51,7 @@ rect { stroke-width: 1.8; }
 <text x="298" y="386">Move the arm and turn on suction.</text>
 <text x="298" y="412" class="detail">How does this robot perform each action?</text>
 <path d="M145 420 L145 436" class="arrow"/>
-<rect x="24" y="438" width="242" height="56" rx="10" class="sim"/>
+<rect x="24" y="438" width="242" height="56" rx="10" class="rt"/>
 <text x="145.0" y="472.0" text-anchor="middle">Motor control</text>
 <text x="298" y="460">Send joint commands and read the sensors.</text>
 <text x="298" y="486" class="detail">Is the suction cup holding anything?</text>

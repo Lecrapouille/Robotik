@@ -4,7 +4,7 @@
 
 Before you buy the motors of an arm, you must know which torque, which speed and which acceleration each joint needs. A motor too small overheats, or cannot follow the plan. A motor too large is heavy, and the joints below it must carry it. This guide gives the steps and the formulas for one joint, with joint2 (the shoulder) of the arm6 robot as the example. Then it shows how to give the result to RobotIK and check it in a scenario.
 
-The section [Notions to know first](#-notions-to-know-first) explains torque, inertia and the two torque limits of a motor; the [glossary](../reference/glossary.md#-motors-and-sizing) defines each word. The words of the moves come from [Joint and linear moves](../concepts/08-joint-and-linear-moves.md): time law, jerk, mass matrix, feedforward. The method is the usual one of servo motor catalogues. It does not replace the tools of a motor supplier.
+The section [Notions to know first](#-notions-to-know-first) explains torque, inertia and the two torque limits of a motor; the [glossary](../reference/glossary.md#-motors-and-sizing) defines each word. The words of the moves come from [Joint and linear moves](../concepts/06-joint-and-linear-moves.md): time law, jerk, mass matrix, feedforward. The method is the usual one of servo motor catalogues. It does not replace the tools of a motor supplier.
 
 ## 📋 What you need
 
@@ -83,7 +83,7 @@ This formula holds only when the move reaches both $a$ and $v$. Two conditions s
 v \ge \frac{a^2}{j} \qquad D \ge v \left( \frac{v}{a} + \frac{a}{j} \right)
 ```
 
-If a condition fails, the move is shorter than its limits allow, and $T$ comes from the other cases of the time law. [The double S figure](../concepts/08-joint-and-linear-moves.md#-the-time-law-speed-acceleration-and-jerk) shows a move that reaches $v$. Start from the cycle time that the task needs, and choose the three limits so that each move fits in its time.
+If a condition fails, the move is shorter than its limits allow, and $T$ comes from the other cases of the time law. [The double S figure](../concepts/06-joint-and-linear-moves.md#-the-time-law-speed-acceleration-and-jerk) shows a move that reaches $v$. Start from the cycle time that the task needs, and choose the three limits so that each move fits in its time.
 
 The example keeps the estimates that RobotIK uses when the world file gives nothing. The URDF gives $v$ = 1.8 rad/s. Then $a$ = $v$ / 0.4 s = 4.5 rad/s², and $j$ = $a$ / 0.4 s = 11.25 rad/s³. With the jerk, the joint needs $v/a + a/j$ = 0.8 s to reach $v$. The conditions hold: $a^2/j$ = 1.8 ≤ 1.8, and 1.5 rad ≥ 1.8 × 0.8 = 1.44 rad. A move of 1.5 rad lasts 0.83 + 0.4 + 0.4 = 1.63 s.
 
@@ -214,7 +214,7 @@ Then run the scenario and read the result:
 
 ## 🔗 See also
 
-- [Joint and linear moves](../concepts/08-joint-and-linear-moves.md): the time law, the mass matrix and the gravity compensation.
+- [Joint and linear moves](../concepts/06-joint-and-linear-moves.md): the time law, the mass matrix and the gravity compensation.
 - [Measure and check the moves of an arm](measure-arm-moves.md): the metrics and the Joint plots panel.
 - [World file](../reference/world-file.md#-entities): the `joints:` section.
 - K. M. Lynch and F. C. Park, *Modern Robotics*, chapter 8: the dynamics of a chain of joints.

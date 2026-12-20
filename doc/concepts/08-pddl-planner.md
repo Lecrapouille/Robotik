@@ -4,7 +4,7 @@
 
 This page explains how a scenario can give a **goal** instead of a behavior tree, how the planner finds the steps, how it reacts when reality does not follow the plan, and what a plugin writes to use it. To run one first, follow the tutorial [A planned pick and place](../tutorials/08-a-planned-pick-and-place.md); the keys and the calls are in [the planner reference](../reference/pddl-planner.md).
 
-You should know [skills and behavior trees](04-skills-and-behavior-trees.md) and [worlds and scenarios](02-worlds-scenarios-experiments.md) first.
+You should know [skills and behavior trees](07-skills-and-behavior-trees.md) and [worlds and scenarios](02-worlds-scenarios-experiments.md) first.
 
 ## 🤔 Why a planner
 
@@ -14,7 +14,7 @@ The planner works from **what**: the scenario gives a **goal** instead of a tree
 
 That matters when the order depends on the situation. If the robot already holds the cube, there is nothing to pick. If the camera already saw the box, there is nothing to detect. If the brush is dirty, it must be rinsed first. A tree needs a branch for each case. A planner skips steps that are already satisfied and **replans** when a step fails or the world changes.
 
-The planner reads the robot's **belief** (what perception says), not the **ground truth** (where things really are in the simulation). Skills work the same way. Assertions at the end still use ground truth to say whether the scenario logic really succeeded. [Truth, description and belief](02-worlds-scenarios-experiments.md#-truth-description-and-belief) defines belief, ground truth, description, and oracle.
+The planner reads the robot's **belief** (what perception says), not the **ground truth** (where things really are in the simulation). Skills work the same way. Assertions at the end still use ground truth to say whether the scenario logic really succeeded. [Truth, description and belief](02-worlds-scenarios-experiments.md#-truth-description-and-belief) defines belief, ground truth and description, and the perception fidelity that may copy the truth into the beliefs.
 
 The planner returns a **plan**: symbolic steps like `(pick red_cube)`, not joint trajectories. **Skills** run on the robot (`Approach`, `Grasp`, …). The plugin connects each PDDL action to skills with a **binding** ([what goes where](#-what-goes-where)). The executor turns the plan into a behavior tree for the run. If a skill fails, the rest of the plan is dropped and Kairos plans again ([how a plan runs](#-how-a-plan-runs)).
 
@@ -29,7 +29,7 @@ The words of this page:
 | **Predicate** | A symbolic fact (true or false). You declare names in the domain. Kairos reads their value from **observers** (belief) and from `planner.facts` ([what goes where](#-what-goes-where)). Examples: `(holding red_cube)`, `(in red_cube box)`, `hand_empty`. |
 | **Action** | A symbolic step in the domain (not a skill): preconditions and effects in PDDL. Example: `pick` means "the robot should end up holding the object", not how to move the arm. |
 | **Plan** | The ordered list of actions Kairos returns, e.g. `(detect red_cube) (pick red_cube) (place red_cube box)`. It is a recipe on paper: it does not run the robot. |
-| **Skill** | C++ code that moves the robot or reads sensors for one step, through `RobotContext` ([05](04-skills-and-behavior-trees.md)). Examples: `Detect`, `Approach`, `Grasp`. |
+| **Skill** | C++ code that moves the robot or reads sensors for one step, through `RobotContext` ([05](07-skills-and-behavior-trees.md)). Examples: `Detect`, `Approach`, `Grasp`. |
 | **ScenarioLogic** | The plugin C++ class for a scenario (`PickPlaceLogic`, `PainterLogic`, …): it registers skills, publishes metrics, and ends the run. With a planner, it also registers **observers** and **bindings** on `PlanningDomain` ([04](../tutorials/04-your-first-plugin.md)). |
 | **Ground truth** | The real state of the simulated world (poses, contacts, what is inside what): what `RoboticCell::requirePose` and `RoboticCell::requireQuery` report. Assertions, metrics, and RL read it; the planner and skills do not. |
 | **Belief** | What the robot thinks is true: the `Beliefs`, updated by perception. Observers turn belief into PDDL predicates for the planner. |
@@ -125,13 +125,14 @@ Write one literal per line, or a flow list: `[ (in red_cube box), hand_empty ]`.
 
 ```cpp
 // --- State, from the beliefs only --------------------------------------
-p_domain.observe("seen", [](RobotContext const& p_context, Args p_args) {
+p_domain.observe("seen", [](CellContext const& p_context, Args p_args) {
     robotik::WorldObject const* object = p_context.beliefs.find(p_args[0]);
     return robotik::truth(object != nullptr && observed(*object));
 });
 
-p_domain.observe("holding", [](RobotContext const& p_context, Args p_args) {
-    return robotik::truth(robotik::heldObject(p_context.robot) == p_args[0]);
+p_domain.observe("holding", [](CellContext const& p_context, Args p_args) {
+    return robotik::truth(
+        robotik::heldObject(robotik::onlyRobot(p_context)) == p_args[0]);
 });
 
 ...
@@ -140,9 +141,12 @@ p_domain.observe("holding", [](RobotContext const& p_context, Args p_args) {
 p_domain.bind("detect", { "Detect({0})" });
 p_domain.bind("pick", { "Approach({0})", "Reach({0})", "Grasp({0})", "Approach({0})" });
 p_domain.bind("place", { "Transit({1})", "Approach({1})", "Release" });
+
+// --- What a person may ask in words ------------------------------------
+p_domain.offer("in");
 ```
 
-The scenario logic calls this in `ScenarioLogic::setup`, on `p_simulation.planning()`. An observer gets the entity ids (`p_args`) and returns `Truth::True`, `Truth::False` or `Truth::Unknown`. A binding lists the behavior tree nodes of the action; `{0}` is its first argument.
+The scenario logic calls this in `ScenarioLogic::setup`, on `p_mission.planning()`. An observer reads the `CellContext` (the beliefs, the time and every robot, read only: `onlyRobot(p_context)` gives the robot of a cell that has one), gets the entity ids (`p_args`) and returns `Truth::True`, `Truth::False` or `Truth::Unknown`. A binding lists the behavior tree nodes of the action; `{0}` is its first argument.
 
 A behavior tree node may read a value on its blackboard instead of its name. The Painter gestures read the color:
 
@@ -156,6 +160,20 @@ domain.bind("dip", { "Dip", "Home" }, { { "color", "{0}" } });
 - predicate 'holding' has no observer (PlanningDomain::observe in the scenario logic) and no fact (planner.facts)
 - action 'place' has no binding (PlanningDomain::bind in the scenario logic)
 ```
+
+### 🗣 What a language model sees
+
+A person does not write PDDL. With a [dialog](09-talking-to-the-robot.md), the person says "put the red cube in the bin", and a language model must turn this sentence into the goal `(in red_cube box)`. The domain already holds what the model needs, so nothing is written twice.
+
+`p_domain.offer("in")` makes the predicate `in` a goal that a person may ask for: the dialog tool `achieve_in`. The arguments of the tool are the parameters of the predicate, named after their types (`graspable`, `bin`). The comment written after the predicate in the domain file is the description that the model reads:
+
+```lisp
+(in ?o - graspable ?b - bin))      ; resting inside the bin
+```
+
+For each argument, the model gets the list of the entities of the world of this type: a `cube` is also a `graspable`, as the domain says. A value that is not in the list is refused, and the robot asks again. An argument that the person does not give stays open: the goal becomes `(exists (?b - bin) (in red_cube ?b))`, and the planner chooses the bin.
+
+The same comments describe the facts. At each request, the model gets the facts that the observers find true, in words: `(in red_cube box): resting inside the bin`. A predicate that is not offered (`seen`, `hand_empty`) stays a step inside the plan: the model reads it as a fact, but a person cannot ask for it. Write the comment of a predicate for a person, not for a programmer: the model reads it, not your C++.
 
 ## 🏃 How a plan runs
 
@@ -285,7 +303,7 @@ The sections above explain what the planner does for a scenario. This section ex
 
 ### 🧱 The classes
 
-The planner is a controller of the mission, in the same place as a behavior tree: `Mission::step` ticks it before it updates the scheduler ([How RobotIK runs one tick](04-skills-and-behavior-trees.md#-how-robotik-runs-one-tick)). It lives in `Autonomy/`, so it reads the beliefs and never the truth of the simulator.
+The planner is a controller of the mission, in the same place as a behavior tree: `Mission::step` ticks it before it updates the scheduler ([How RobotIK runs one tick](07-skills-and-behavior-trees.md#-how-robotik-runs-one-tick)). It lives in `Autonomy/`, so it reads the beliefs and never the truth of the simulator.
 
 | Class | Where | What it does |
 |-------|-------|--------------|
@@ -342,5 +360,6 @@ The `timeout` of the search is the only wall-clock time of a run. When a search 
 
 ## 🔗 Next
 
+- [Talking to the robot](09-talking-to-the-robot.md): the layer above the planner, where a person asks for a goal in words.
 - [Case studies](../case-studies/README.md): the PDDL scenarios of PickAndPlace, Painter and DualArm.
 - [API reference](../reference/api/README.md): the other classes a scenario logic uses.

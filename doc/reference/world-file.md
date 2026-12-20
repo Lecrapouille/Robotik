@@ -51,7 +51,7 @@ world:
 
 `home` gives the position held at each reset, joint by joint, in SI units: radians for a joint that turns, metres for a joint that slides. The reader takes the kind of each joint from the URDF of the `model`; a joint that the model does not have is a load error.
 
-`joints` gives the largest acceleration and jerk of some joints, for the planner of the moves ([Joint and linear moves](../concepts/08-joint-and-linear-moves.md#-the-time-law-speed-acceleration-and-jerk)). A URDF file gives the speed of a joint, but not these two values. Take them from the data sheet of the motor, or compute them ([Size the motors of an arm](../guides/size-arm-motors.md)). The unit is the unit of the joint: rad/s² and rad/s³ for a joint that turns, m/s² and m/s³ for a joint that slides.
+`joints` gives the largest acceleration and jerk of some joints, for the planner of the moves ([Joint and linear moves](../concepts/06-joint-and-linear-moves.md#-the-time-law-speed-acceleration-and-jerk)). A URDF file gives the speed of a joint, but not these two values. Take them from the data sheet of the motor, or compute them ([Size the motors of an arm](../guides/size-arm-motors.md)). The unit is the unit of the joint: rad/s² and rad/s³ for a joint that turns, m/s² and m/s³ for a joint that slides.
 
 ```yaml
 - id: robot
@@ -65,7 +65,7 @@ A joint not named, or a value not given, keeps a cautious estimate: the accelera
 
 Use a `prop` when you want a simple, exact scene. Use a `body` when physics matters: "does the easel slide when the brush pushes it?".
 
-Any entity may also have a `kind`: its type for the PDDL planner (`kind: cube`). Only entities with a `kind` are objects of the planning problem ([The PDDL planner](../concepts/05-pddl-planner.md#-what-goes-where)).
+Any entity may also have a `kind`: its type for the PDDL planner (`kind: cube`). Only entities with a `kind` are objects of the planning problem ([The PDDL planner](../concepts/08-pddl-planner.md#-what-goes-where)).
 
 ## 🏷 Models are asset ids
 
@@ -230,7 +230,7 @@ Rules:
 - The queries take the robot id: `pose(right.tcp)`, `(collision_count left)`, `(joint_limits_respected right)`. A contact with the other robot is a collision.
 - The shared beliefs are in the **world frame** (with one robot, they stay in its base frame: see [Truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)).
 
-How a skill drives one robot of the cell: [Several robots](../concepts/04-skills-and-behavior-trees.md#-several-robots).
+How a skill drives one robot of the cell: [Several robots](../concepts/07-skills-and-behavior-trees.md#-several-robots).
 
 ## 📷 Devices of the cell
 
@@ -258,7 +258,7 @@ Rules:
 - `cell` is reserved: no entity takes this id.
 - In C++, the devices of the cell are a robot without joints (`RoboticCell::getDevices()`), outside `robots()`. A skill reads them through `CellContext::devices`: `p_context.devices->requireSensor<robotik::Camera>("top_camera")`.
 
-Why the cell has devices: [Cells and factories](../concepts/10-cells-and-factories.md#-devices-of-the-cell).
+Why the cell has devices: [Cells and factories](../concepts/11-cells-and-factories.md#-devices-of-the-cell).
 
 ### A cell without robot
 
@@ -306,7 +306,7 @@ Each sensor and each actuator is also a **resource** with the same name: skills 
 | `imu` | specific force (+9.81 up at rest), angular velocity, attitude | the sensor |
 | `range` | one distance per beam; `max_range` when nothing is hit | XY plane of the sensor |
 | `force_torque` | force and torque received by the link from its parent | the measured link |
-| `microphone` | the sentences said within `range` (default 5 m), as text: a perfect transcript of the story ([Perceiving people](../concepts/09-perceiving-people.md#-hear-a-perfect-transcript-first)) | none |
+| `microphone` | the sentences said within `range` (default 5 m), as text: a perfect transcript of the story ([Perceiving people](../concepts/10-perceiving-people.md#-hear-a-perfect-transcript-first)) | none |
 
 | Actuator | Commands |
 |----------|----------|

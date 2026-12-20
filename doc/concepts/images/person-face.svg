@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Who it is: the face</title>
+<desc id="desc">The box of a track gives the upper part of the body. YuNet finds the face and five points. The face is turned and scaled into a square of 112 pixels. SFace turns the square into 128 numbers, the embedding. The cosine with the embedding of each known person decides: above 0.363 it is the same person and the old id comes back; else a new identity starts.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+</style>
+<rect width="900" height="360" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Who it is: from a face to an identity</text>
+<rect x="24" y="80" width="186" height="76" rx="10" class="box"/>
+<text x="117.0" y="113.0" text-anchor="middle">Box of a track</text>
+<text x="117.0" y="137.0" class="small" text-anchor="middle">upper half</text>
+<path d="M210 118 L242 118" class="arrow"/>
+<rect x="246" y="80" width="186" height="76" rx="10" class="yours"/>
+<text x="339.0" y="113.0" text-anchor="middle">YuNet</text>
+<text x="339.0" y="137.0" class="small" text-anchor="middle">face, 5 points</text>
+<path d="M432 118 L464 118" class="arrow"/>
+<rect x="468" y="80" width="186" height="76" rx="10" class="box"/>
+<text x="561.0" y="113.0" text-anchor="middle">Aligned face</text>
+<text x="561.0" y="137.0" class="small" text-anchor="middle">square of 112 px</text>
+<path d="M654 118 L686 118" class="arrow"/>
+<rect x="690" y="80" width="186" height="76" rx="10" class="yours"/>
+<text x="783.0" y="113.0" text-anchor="middle">SFace</text>
+<text x="783.0" y="137.0" class="small" text-anchor="middle">128 numbers</text>
+<path d="M783 156 L783 180 L450 180 L450 196" class="arrow"/>
+<rect x="300" y="198" width="300" height="60" rx="10" class="box"/>
+<text x="450.0" y="234.0" text-anchor="middle">Cosine with each known face</text>
+<path d="M380 258 L380 278 L200 278 L200 290" class="arrow"/>
+<path d="M520 258 L520 278 L700 278 L700 290" class="arrow"/>
+<rect x="60" y="292" width="280" height="52" rx="10" class="ok"/>
+<text x="200.0" y="324.0" text-anchor="middle">above 0.363: the old id</text>
+<rect x="560" y="292" width="280" height="52" rx="10" class="box"/>
+<text x="700.0" y="324.0" text-anchor="middle">else: a new identity</text>
+<rect x="672.8" y="24" width="18" height="18" rx="3" class="yours"/>
+<text x="698.8" y="39" class="small">your code</text>
+<rect x="782.5999999999999" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="808.5999999999999" y="39" class="small">RobotIK</text>
+</svg>

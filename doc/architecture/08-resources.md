@@ -4,7 +4,7 @@
 
 In a kitchen with one oven, two cooks must not use it at the same time with two different temperatures. A robot has the same problem. Several parts of a program want to move it: a behavior tree, a plan, a button of the simulator, the scenario logic, later an AI. Two of them must never drive the same arm at once. RobotIK solves this with resources and a referee, the scheduler.
 
-This page explains how it works inside. How to declare the resources of a skill is in [Skills, the scheduler and behavior trees](../concepts/04-skills-and-behavior-trees.md).
+This page explains how it works inside. How to declare the resources of a skill is in [Skills, the scheduler and behavior trees](../concepts/07-skills-and-behavior-trees.md).
 
 ## 🔩 A resource and its lease
 

@@ -189,7 +189,7 @@ enum class StepStatus : std::uint8_t
 //! Planning reads the robot estimates. Step order depends on the facts read and
 //! changed at each action start and end. A @c forall can therefore add
 //! unnecessary waits. The @c pabt method reads only plain preconditions. See
-//! doc/concepts/05-pddl-planner.md, "Limits".
+//! doc/concepts/08-pddl-planner.md, "Limits".
 //!
 //! @code
 //! std::vector<robotik::PlanningEntity> const entities = {

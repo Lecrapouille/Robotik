@@ -4,7 +4,7 @@
 
 An operator teaches an arm three positions: above a box, inside the box, then above it again. Each saved target is a waypoint. The ordered list is a trajectory. The trajectory player computes the joint commands between these targets over time.
 
-The [teach pendant](06-teach-pendant.md) and trajectory files use the same data types. A recorded motion can therefore become an input to a scenario without a second description of its targets.
+The [teach pendant](04-teach-pendant.md) and trajectory files use the same data types. A recorded motion can therefore become an input to a scenario without a second description of its targets.
 
 ## 📖 A target, a list and a player
 
@@ -77,7 +77,7 @@ Reaching two poses does not say how to move between them. A tool can reach both 
 | Cartesian poses, `path: joint` (default) | IK at each target, then joint interpolation | The tool can follow a curve |
 | Cartesian poses, `path: linear` | A straight position segment and interpolated orientation; IK at each update | The moved link follows the segment if IK continues to converge |
 
-Industrial robots name the two moves **MoveJ** (joint move: the second and third rows) and **MoveL** (linear move: the last row). A usual program uses MoveJ to go from one place to another, and MoveL for the last centimetres near an object. See [Joint and linear moves](08-joint-and-linear-moves.md).
+Industrial robots name the two moves **MoveJ** (joint move: the second and third rows) and **MoveL** (linear move: the last row). A usual program uses MoveJ to go from one place to another, and MoveL for the last centimetres near an object. See [Joint and linear moves](06-joint-and-linear-moves.md).
 
 A cartesian trajectory with `path: joint` still has cartesian targets. The `path` setting changes the movement between targets, rather than their representation.
 

@@ -2,7 +2,7 @@
 
 [⏫ Concepts](README.md)
 
-Lesson 4 of [Your first plugin](../tutorials/04-your-first-plugin.md) showed a skill called by a behavior tree. This page explains the three pieces, how they talk, and how to write your own.
+Lesson 4 of [Your first plugin](../tutorials/04-your-first-plugin.md) showed a skill called by a behavior tree. This page explains the three pieces, how they talk, and how to write your own. Skills are the lowest of the [decision layers](README.md#-decide-what-to-do): the planner of the next page and the language model of the page after it both end in skills.
 
 The one sentence to remember:
 
@@ -22,7 +22,8 @@ class Skill
 public:
     virtual void reset();                                          // a new run starts
     virtual Status tick(RobotContext& p_context, Seconds p_dt) = 0; // one step of work
-    virtual void cancel(RobotContext& p_context);                   // stop safely
+    virtual void cancel(RobotContext& p_context);                   // ask for a safe stop
+    virtual Status stopping(RobotContext& p_context, Seconds p_dt); // RUNNING until safe
 };
 ```
 
@@ -30,18 +31,28 @@ public:
 |--------|--------|----------|
 | `reset()` | Each time the skill starts | Clear the state of the last run |
 | `tick(context, dt)` | Each step while running | Command the robot a little; return `RUNNING`, `SUCCESS` or `FAILURE` |
-| `cancel(context)` | When cancelled, preempted, or a resource is lost | Put the hardware in a safe state (stop the joints, open the gripper...) |
+| `cancel(context)` | When cancelled, preempted, or a resource is lost | Ask for a safe state (hold the joints, open the gripper...) |
+| `stopping(context, dt)` | After `cancel`, each step while the run is `Stopping` | Return `RUNNING` until the hardware is safe; the default stops at once. Skipped after a lost resource or an urgent stop |
+
+A tick that fails returns `fail("grasp_not_confirmed", "suction holds nothing after 2 s")`: a short code for the tree and words for a person (`SkillFailure`).
 
 A skill sees only the `RobotContext`:
 
 ```cpp
-struct RobotContext
+struct CellContext                             // what every skill of the cell sees
 {
-    Robot& robot;              // joints, sensors, actuators, resources, kinematics
-    Beliefs& beliefs;   // what the robot believes about the objects
-    Seconds time{};            // robot clock at the start of the tick
-    Seconds dt{};              // duration of the tick
-    std::span<Robot* const> team{}; // every robot of the world; empty for a robot alone
+    Beliefs& beliefs;                          // what the robot believes about the objects
+    Seconds time{};                            // clock of the cell at the start of the tick
+    Seconds dt{};                              // duration of the tick
+    std::span<Robot const* const> team{};      // every robot of the cell, read only
+    Robot* devices = nullptr;                  // the devices fixed to the cell, if any
+    std::string_view id{};                     // id of the cell (world file)
+    Seconds time_of_day{};                     // the hour, for a story or a dialog
+};
+
+struct RobotContext: CellContext
+{
+    Robot& robot;                              // the robot this skill drives
 };
 ```
 
@@ -55,7 +66,8 @@ There is **no simulator in there**. A skill cannot tell MuJoCo from a real robot
 | `Stop` | `StopSkill` | Added by every simulation. Reserves **all** actuators with the highest priority and holds the joints: an emergency stop. It never ends by itself (always `RUNNING`). One per robot, `left.Stop`, when the world has several |
 | — | `MoveJointSkill(joint, target)` | One joint to an angle |
 | — | `MoveJointsSkill(posture)` | Several joints: `JointPosture{ .angles = { { "joint1", 0.5_rad } } }` (angles for the joints that turn, `.lengths` for those that slide) |
-| — | `MoveTCPSkill(frame)` + `setGoal(pose)` | A frame to a pose (IK once per goal). Useful **inside** your own skills |
+| — | `MoveTCPSkill(frame)` + `setGoal(pose)` | A frame to a pose (IK once per goal): a joint move. Useful **inside** your own skills |
+| — | `MoveLinearSkill(frame, pose)` + `setGoal(pose)` | A frame to a pose on a straight line, planned before the arm moves ([Joint and linear moves](06-joint-and-linear-moves.md)) |
 
 Pick-and-place skills (`DetectSkill`, `ApproachSkill`, `GraspSkill`, `ReleaseSkill`) are in `demos/PickAndPlace/src`.
 
@@ -64,7 +76,8 @@ Pick-and-place skills (`DetectSkill`, `ApproachSkill`, `GraspSkill`, `ReleaseSki
 A skill is added to the scheduler with a description:
 
 ```cpp
-robotik::ResourceManager const& resources = p_simulation.robot().getResources();
+// in ScenarioLogic::setup(robotik::SimulatedMission& p_mission, ...)
+robotik::ResourceManager const& resources = p_mission.cell().robot().getResources();
 
 robotik::SkillSpec grasp;
 grasp.name = "Grasp(red_cube)";                       // unique; also the BT action name
@@ -78,7 +91,7 @@ grasp.preconditions = {
     { "gripper is empty",
       [](robotik::RobotContext const& c) { return !gripperHolds(c); } } };
 
-p_simulation.skills().add<GraspSkill>(std::move(grasp), /* constructor args */ "red_cube");
+p_mission.skills().add<GraspSkill>(std::move(grasp), /* constructor args */ "red_cube");
 ```
 
 Do this in `ScenarioLogic::setup`. The simulation then makes every skill a behavior tree action with the same name.
@@ -90,8 +103,12 @@ Do this in `ScenarioLogic::setup`. The simulation then makes every skill a behav
 | `priority` | Higher first. A higher-priority request may **preempt** a running skill |
 | `wait` | `true`: wait while a resource is busy or a precondition is false. `false`: fail at once |
 | `cancellable` | `false` forbids preemption |
+| `urgent` | `true` for an emergency skill (`Stop`): the skills it preempts end at once, without their stopping phase |
+| `stop_timeout` | Longest stopping phase (1 s by default); after it the run ends anyway, and the trace says the stop was forced |
 | `preconditions` | Conditions checked before the start. The text is shown when the skill is blocked |
 | `robot` | Id of the robot the skill drives (`left`). The skill gets the `RobotContext` of that robot. Empty: the skill drives no robot (a belt) and reads the shared beliefs, or it drives the robot of a cell that has one |
+| `description` | What the skill does, for a person: "Go back to the rest pose." A skill with a description can be asked for by a person ([below](#-what-a-language-model-sees)) |
+| `keywords` | Words that start the skill at once, without the language model ("stop"); needs a `description` |
 
 ### 👥 Several robots
 
@@ -121,7 +138,7 @@ public:
 };
 ```
 
-The planner, its observers and the conditions of a tree read the same context (`Mission::getCellContext()`). Why: [Cells and factories](10-cells-and-factories.md).
+The planner, its observers and the conditions of a tree read the same context (`Mission::getCellContext()`). Why: [Cells and factories](11-cells-and-factories.md).
 
 ## 🔒 Resources
 
@@ -170,7 +187,7 @@ Each `request` returns a ticket (`RunId`): read the state of your run and cancel
 The tree is only one client of the scheduler. A test, a GUI button or an RL policy can use it directly:
 
 ```cpp
-robotik::SkillScheduler& skills = simulation.skills();
+robotik::SkillScheduler& skills = simulation.mission().skills();
 robotik::SkillId const home = skills.find("Home");
 robotik::RunId const run = skills.request(home);
 while (skills.state(run) != robotik::SkillState::Succeeded)
@@ -357,16 +374,33 @@ The scheduler numbers the skills when you add them (`SkillId`) and keeps one arr
 
 - `Mission::step` with a clock that did not move skips the decision part: the tree is not ticked, the team still steps.
 - The real-time witness (`make rt-witness`) counts the allocations of the robot step only. The tree, the scheduler and the skills are not counted yet. A skill should still not allocate on its success path ([Real-time design](../architecture/14-the-real-time-core.md)).
-- The planner is a controller like the tree, but it can search for a long time inside one step ([The PDDL planner](05-pddl-planner.md#-how-robotik-implements-the-planner)).
+- The planner is a controller like the tree, but it can search for a long time inside one step ([The PDDL planner](08-pddl-planner.md#-how-robotik-implements-the-planner)).
 
 ## 💬 Where the planner and dialog fit
 
-You can write a tree yourself or give the [PDDL planner](05-pddl-planner.md) a goal. The planner uses the robot’s beliefs to choose actions. The executor builds a tree to run them.
+You can write a tree yourself or give the [PDDL planner](08-pddl-planner.md) a goal. The planner uses the robot’s beliefs to choose actions. The executor builds a tree to run them.
 
 ![A request becomes a goal. The planner chooses actions, the tree handles a failed grasp and the skills control the gripper.](../images/decision-layers.svg)
 
-A [dialog tool](11-talking-to-the-robot.md) can also start a skill directly. For example, the `home` tool requests `Home` without a plan. The scheduler still checks the resources the skill needs.
+A [dialog tool](09-talking-to-the-robot.md) can also start a skill directly. For example, the `home` tool requests `Home` without a plan. The scheduler still checks the resources the skill needs.
+
+### 🗣 What a language model sees
+
+A language model does not read your C++. It reads a short text: the list of the things that a person may ask for, and what the robot believes. RobotIK writes this text from the data that you give to the skills, so the skills and the text cannot disagree.
+
+A skill is offered to a person only when its `SkillSpec` has a `description`. The skill `Home` becomes the dialog tool `home`, with this description as the text that the model reads:
+
+```cpp
+skills.add<robotik::HomeSkill>(robotik::SkillSpec{
+    .name = "Home",
+    .description = "Go back to the rest pose.",   // the model reads this
+    .keywords = { "home" } });                     // this word starts it without the model
+```
+
+A skill without a description, such as `Transit(red_cube)`, is a step inside a plan: a person cannot ask for it, and the model does not see it. The `keywords` start the skill at once when a sentence holds one of them, without a call to the model: a "stop" never waits for a network.
+
+The model also gets the activity of the robot: the skills that run, the last ones that ended, the goal and the steps of the plan. It is the same scheduler state that the Timeline shows. `robotik-run x.scenario.yaml --tools` prints the whole text. [Talking to the robot](09-talking-to-the-robot.md) explains the conversation, and the goals of the planner that a person may ask for ([The PDDL planner](08-pddl-planner.md#-what-a-language-model-sees)).
 
 Why keep the tree when a planner exists? A plan is ideal; the world is not. `MoveTo(box)` can fail because something blocks the path, the grasp slipped, or a sensor failed. The tree reacts: retry, fall back, re-plan, abort.
 
-A skill is also a **slot**, not one implementation: `Reach(target)` can be done with IK, with a motion planner, or with a learned policy. The scenario and the tree do not change.
+A skill is also a **slot**, not one implementation: `Reach(target)` can be done with IK, with a motion planner, or with a learned policy. The scenario and the tree do not change. A vision-language-action model (VLA), which reads the images and a sentence and gives joint commands, fits in this slot too: the walks of HumanoidWalk and MicroDuck are ONNX policies inside a skill.

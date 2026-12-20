@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 842" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">The layers of RobotIK</title>
+<desc id="desc">Read from the bottom. The hardware abstraction (HAL) hides MuJoCo or a motor driver. The real-time robot layer moves the joints; open it with RobotTeam. Autonomy decides with skills, behavior trees and the PDDL planner; open it with Mission. The optional dialog turns the words of a person into a goal or a skill. The scenario layer adds the simulated world, faults and assertions; open it with StandaloneRobot, StandaloneCell, StandaloneMission or Simulation. The 3D simulator, the tests and Python use the scenario layer; a robot program uses Mission and RobotTeam directly.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
+<style>
+text { font-family: 'DejaVu Sans', sans-serif; font-size: 19px; fill: #18334d; }
+.heading { font-size: 25px; font-weight: bold; }
+.label { font-size: 21px; font-weight: bold; }
+.blue { fill: #125da6; }
+.green { fill: #096644; }
+.detail { fill: #38536c; font-size: 17px; }
+rect { stroke-width: 1.8; }
+.panel, .item { fill: #fff; stroke: #6684a3; }
+.sim { fill: #eff7ff; stroke: #237bca; }
+.core { fill: #f0fbf5; stroke: #159164; }
+.rt { fill: #e4f8ed; stroke: #168659; }
+.file { fill: #f4f0fb; stroke: #7d5bb5; }
+.yours { fill: #fff6e6; stroke: #cb811a; }
+.planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
+.rtplanned { fill: #e4f8ed; stroke: #168659; stroke-dasharray: 7 6; }
+.line, .arrow { fill: none; stroke: #52657a; stroke-width: 2; }
+.arrow { marker-end: url(#arrow); }
+.fault { fill: #fff0ef; stroke: #c55748; }
+.guide { stroke: #7993ad; stroke-width: 1.5; stroke-dasharray: 4 4; }
+</style>
+<rect width="900" height="842" rx="16" fill="#ffffff"/>
+<text x="450" y="43" class="heading" text-anchor="middle">The layers of RobotIK</text>
+<rect x="24" y="66" width="200" height="52" rx="10" class="item"/>
+<text x="124.0" y="98.0" text-anchor="middle">3D simulator</text>
+<rect x="242" y="66" width="200" height="52" rx="10" class="item"/>
+<text x="342.0" y="98.0" text-anchor="middle">Automated tests</text>
+<rect x="460" y="66" width="200" height="52" rx="10" class="item"/>
+<text x="560.0" y="98.0" text-anchor="middle">Python, RL</text>
+<rect x="676" y="66" width="200" height="52" rx="10" class="item"/>
+<text x="776.0" y="98.0" text-anchor="middle">Robot program</text>
+<path d="M124 118V146M342 118V146M560 118V146M776 118V274" class="line"/>
+<rect x="24" y="146" width="636" height="100" rx="10" class="sim"/>
+<text x="342.0" y="175.0" class="label blue" text-anchor="middle">Scenarios (simulation only)</text>
+<text x="342.0" y="203.0" class="detail" text-anchor="middle">World, physics, faults, assertions, experiments</text>
+<text x="342.0" y="231.0" class="detail" text-anchor="middle">Simulation · StandaloneMission · StandaloneCell · StandaloneRobot</text>
+<path d="M342 246V274" class="line"/>
+<path d="M450 350V378M450 478V506M450 606V634" class="line"/>
+<rect x="24" y="274" width="852" height="76" rx="10" class="core"/>
+<text x="450.0" y="305.0" class="label green" text-anchor="middle">Dialog (optional)</text>
+<text x="450.0" y="333.0" class="detail" text-anchor="middle">A language model turns words into a goal or a skill</text>
+<rect x="24" y="378" width="852" height="100" rx="10" class="core"/>
+<text x="450.0" y="407.0" class="label green" text-anchor="middle">Autonomy</text>
+<text x="450.0" y="435.0" class="detail" text-anchor="middle">Skills, behavior trees, PDDL planner, beliefs</text>
+<text x="450.0" y="463.0" class="detail" text-anchor="middle">Mission</text>
+<rect x="24" y="506" width="852" height="100" rx="10" class="rt"/>
+<text x="450.0" y="535.0" class="label green" text-anchor="middle">Real-time robot</text>
+<text x="450.0" y="563.0" class="detail" text-anchor="middle">Joints, sensors, kinematics, planned moves</text>
+<text x="450.0" y="591.0" class="detail" text-anchor="middle">RobotTeam · Robot</text>
+<rect x="24" y="634" width="852" height="76" rx="10" class="rt"/>
+<text x="450.0" y="665.0" class="label green" text-anchor="middle">Hardware abstraction (HAL)</text>
+<text x="450.0" y="693.0" class="detail" text-anchor="middle">RobotBackend: commands in, measures out</text>
+<path d="M231 710V738M669 710V738" class="line"/>
+<rect x="24" y="738" width="414" height="76" rx="10" class="sim"/>
+<text x="231.0" y="769.0" class="label blue" text-anchor="middle">MuJoCo</text>
+<text x="231.0" y="797.0" class="detail" text-anchor="middle">physics of the simulation</text>
+<rect x="462" y="738" width="414" height="76" rx="10" class="rtplanned"/>
+<text x="669.0" y="769.0" class="label green" text-anchor="middle">Motor driver</text>
+<text x="669.0" y="797.0" class="detail" text-anchor="middle">planned</text>
+</svg>

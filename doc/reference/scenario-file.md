@@ -264,7 +264,7 @@ A robot bolted to a table has the same base in both levels. The report gives the
 
 ## 👂 Hearing
 
-A `microphone` gives the robot the words of the sentences said near it ([Perceiving people](../concepts/09-perceiving-people.md#-hear-a-perfect-transcript-first)). A sentence of the story can also carry its meaning: the slots it tells and asks ([What a sentence means](story-file.md#-what-a-sentence-means)). A real robot must find the meaning in the words itself, with a parser or a language model.
+A `microphone` gives the robot the words of the sentences said near it ([Perceiving people](../concepts/10-perceiving-people.md#-hear-a-perfect-transcript-first)). A sentence of the story can also carry its meaning: the slots it tells and asks ([What a sentence means](story-file.md#-what-a-sentence-means)). A real robot must find the meaning in the words itself, with a parser or a language model.
 
 ```yaml
 hearing: { fidelity: meaning }    # text (default) | meaning
@@ -279,7 +279,7 @@ The report gives the level: `hearing` in `--report`, and `microphones: perfect t
 
 ## 💬 Dialog
 
-A `dialog` block lets people talk to a robot: a language model reads what the microphone of the robot hears and calls a dialog tool ([Talking to the robot](../concepts/11-talking-to-the-robot.md)). The robot needs a `microphone` and a `speaker`.
+A `dialog` block lets people talk to a robot: a language model reads what the microphone of the robot hears and calls a dialog tool ([Talking to the robot](../concepts/09-talking-to-the-robot.md)). The robot needs a `microphone` and a `speaker`.
 
 The C++ decides what a person may ask, never the scenario. The model receives every skill with a description (`SkillSpec::description`: the generic skills `Home` and `Stop` have one), every predicate that the scenario logic offers with `PlanningDomain::offer("in")` (the dialog tool `achieve_in`), and every dialog tool that it binds. A scenario cannot hide one of them.
 
@@ -313,7 +313,7 @@ hearing: { fidelity: text }
 
 The keys `tools`, `goals`, `role` and `language` of older scenarios are load errors that name what replaces them.
 
-While a real model thinks, the skill `Reply` of the robot runs and the hosts follow the wall clock at x1; the scripted model answers at once ([The time of the model](../concepts/11-talking-to-the-robot.md#-the-time-of-the-model)). With a `dialog`, the planner may have no `goal`: it waits for a request. The end of a goal does not end the run. With a behavior tree, a `Launch::skill` writes `(memory tool_<skill>)` and the tree starts the skill. A goal offered by the scenario logic needs a planner.
+While a real model thinks, the skill `Reply` of the robot runs and the hosts follow the wall clock at x1; the scripted model answers at once ([The time of the model](../concepts/09-talking-to-the-robot.md#-the-time-of-the-model)). With a `dialog`, the planner may have no `goal`: it waits for a request. The end of a goal does not end the run. With a behavior tree, a `Launch::skill` writes `(memory tool_<skill>)` and the tree starts the skill. A goal offered by the scenario logic needs a planner.
 
 ### 🗣 The sentences of the user
 
@@ -527,7 +527,7 @@ A failed assertion keeps the **measured value**, the **expected bound** and the 
 
 ### ❓ Conditions
 
-A condition uses the notation of PDDL: the operator comes first, inside parentheses. You read `(< time 30)` as "time is less than 30". The planner goals use the same notation (`(in red_cube box)`, see [the PDDL planner](../concepts/05-pddl-planner.md)), so you learn one way to write a fact.
+A condition uses the notation of PDDL: the operator comes first, inside parentheses. You read `(< time 30)` as "time is less than 30". The planner goals use the same notation (`(in red_cube box)`, see [the PDDL planner](../concepts/08-pddl-planner.md)), so you learn one way to write a fact.
 
 | You write | It is true when |
 |-----------|-----------------|
@@ -547,7 +547,7 @@ A value is a number, a metric, or a query on the world:
 | `time_of_day` | The hour of the clock, as the seconds since midnight: 36000 at 10:00 ([Time of day](#-time-of-day)) |
 | `controller.success` | 1 if the controller succeeded |
 | `grafcet.firings` | Transitions fired by a GRAFCET controller ([GRAFCET](#-grafcet)) |
-| `motion.<robot>.max_acceleration`, `max_jerk` | Largest measured acceleration and jerk of any joint of the robot since the start, filtered over 20 ms, in the unit of each joint (rad or m per s², s³) ([Joint and linear moves](../concepts/08-joint-and-linear-moves.md)) |
+| `motion.<robot>.max_acceleration`, `max_jerk` | Largest measured acceleration and jerk of any joint of the robot since the start, filtered over 20 ms, in the unit of each joint (rad or m per s², s³) ([Joint and linear moves](../concepts/06-joint-and-linear-moves.md)) |
 | `motion.<robot>.max_tracking_error` | Largest distance between the reference of a planned move and the measured joint (rad or m) |
 | `(input x)`, `(input x value)` | The value of an input of the scenario ([Inputs](#-inputs)) |
 | plugin metrics | Any name published by the plugin: `hello.ticks`, `laps`, `cross_track.max`… |
@@ -595,7 +595,7 @@ trajectory:
     - { position: [0.06, 0.08, 0.16], rpy: [1.5707963267948966, 0.0, -1.5707963267948966] }
 ```
 
-A point is a waypoint: a target, with a name and a duration if you want. [Waypoints and trajectories](../concepts/07-waypoints-and-trajectories.md) explains the two kinds.
+A point is a waypoint: a target, with a name and a duration if you want. [Waypoints and trajectories](../concepts/05-waypoints-and-trajectories.md) explains the two kinds.
 
 | Key | Role |
 |-----|------|

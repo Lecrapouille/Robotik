@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">The life of a track</title>
+<desc id="desc">A sure box that matches no track starts a new track, without an id. After three matches, the track is confirmed and gets its id, person_7. Each image, a sure or an unsure box within 1 m keeps it alive. A track without a match for one second is dropped, and its id is never used again. An unsure box never starts a track.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+</style>
+<rect width="900" height="330" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">The tracker: from a box to a person</text>
+<rect x="24" y="110" width="180" height="76" rx="10" class="box"/>
+<text x="114.0" y="143.0" text-anchor="middle">Sure box</text>
+<text x="114.0" y="167.0" class="small" text-anchor="middle">matches no track</text>
+<rect x="250" y="110" width="180" height="76" rx="10" class="box"/>
+<text x="340.0" y="143.0" text-anchor="middle">New track</text>
+<text x="340.0" y="167.0" class="small" text-anchor="middle">no id yet</text>
+<rect x="476" y="110" width="180" height="76" rx="10" class="ok"/>
+<text x="566.0" y="143.0" text-anchor="middle">Confirmed</text>
+<text x="566.0" y="167.0" class="small" text-anchor="middle">person_7</text>
+<rect x="702" y="110" width="174" height="76" rx="10" class="fail"/>
+<text x="789.0" y="143.0" text-anchor="middle">Dropped</text>
+<text x="789.0" y="167.0" class="small" text-anchor="middle">id never used again</text>
+<path d="M204 148 L246 148" class="arrow"/>
+<path d="M430 148 L472 148" class="arrow"/>
+<text x="451" y="100" class="small" text-anchor="middle">3 matches</text>
+<path d="M656 148 L698 148" class="arrow"/>
+<text x="679" y="84" class="small" text-anchor="middle">no match</text>
+<text x="679" y="100" class="small" text-anchor="middle">for 1 s</text>
+<path d="M530 186V226H602V190" class="arrow"/>
+<text x="566" y="250" class="small" text-anchor="middle">a sure or an unsure box within 1 m: still alive</text>
+<text x="32" y="300" class="note">An unsure box (score 0.1 to 0.5) keeps a confirmed track alive. It never starts a track.</text>
+</svg>

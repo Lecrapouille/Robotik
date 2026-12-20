@@ -2,7 +2,7 @@
 
 [⏫ Guides](README.md)
 
-A real robot loses a camera, a gripper or an arm during a job. This guide breaks a device of the HelloWorld skills scenario on purpose, then makes the behavior tree react to it. Faults are listed in [the scenario file](../reference/scenario-file.md); the resources and the scheduler are explained in [Skills, the scheduler and behavior trees](../concepts/04-skills-and-behavior-trees.md).
+A real robot loses a camera, a gripper or an arm during a job. This guide breaks a device of the HelloWorld skills scenario on purpose, then makes the behavior tree react to it. Faults are listed in [the scenario file](../reference/scenario-file.md); the resources and the scheduler are explained in [Skills, the scheduler and behavior trees](../concepts/07-skills-and-behavior-trees.md).
 
 ## 💥 Inject a fault
 

@@ -13,8 +13,8 @@ If words like *joint*, *frame* or *gripper* are new to you, read [Robotics in te
 | Add my own behavior | [Your first plugin](tutorials/04-your-first-plugin.md) | [Write a skill and run it in a tree](tutorials/06-skills-and-a-behavior-tree.md) |
 | Find out why a grasp failed | [See and grasp](tutorials/09-see-and-grasp.md) | [Disable the camera and recover](guides/recover-from-a-fault.md) |
 | Give the robot a goal | [A planned pick and place](tutorials/08-a-planned-pick-and-place.md) | [Ask the robot in words](tutorials/11-a-robot-that-talks.md) |
-| Connect a real sensor | [A USB camera](tutorials/12-a-real-camera.md) | [How the robot perceives people](concepts/09-perceiving-people.md) |
-| Coordinate several robots | [Two arms sharing a task](case-studies/dual-arm.md) | [Cells and factories](concepts/10-cells-and-factories.md) |
+| Connect a real sensor | [A USB camera](tutorials/12-a-real-camera.md) | [How the robot perceives people](concepts/10-perceiving-people.md) |
+| Coordinate several robots | [Two arms sharing a task](case-studies/dual-arm.md) | [Cells and factories](concepts/11-cells-and-factories.md) |
 | Connect another simulator | [Install Pollen's MicroDuck simulator](guides/install-microduck-simulator.md) | [Control the simulated duck](../demos/MicroDuck/README.md#-control-the-official-pollen-simulator) |
 | Connect a simulator from Python | [PyRobotIK](https://github.com/Lecrapouille/PyRobotik) | [RobotIK's external simulator protocol](reference/external-simulator.md) |
 | Train a robot | [Build a learning environment](guides/reinforcement-learning.md) | [Pick and place with reinforcement learning](case-studies/pick-and-place-rl.md) |
@@ -29,3 +29,22 @@ If words like *joint*, *frame* or *gripper* are new to you, read [Robotics in te
 - [Case studies](case-studies/README.md) connect each demo to its code, scenarios and tests.
 - [Architecture](architecture/README.md) explains how the libraries work together and where their responsibilities end.
 - [Reference](reference/README.md) covers the file formats, [C++ API](reference/api/README.md) and [glossary](reference/glossary.md).
+
+## 🎨 Read the diagrams
+
+The diagrams of the documentation use the same colours, so a colour tells what a box is before you read it:
+
+| Colour | Meaning | Examples |
+|--------|---------|----------|
+| orange | the code that you write | a skill, a scenario logic, a plugin, a detector of a demo |
+| violet | the files that you write | a world, a scenario, a behavior tree, a PDDL domain, a goal |
+| green | RobotIK code that runs on the robot as in the simulator | the robot control (`librobotik-rt`), the decisions (`librobotik-core`) |
+| blue | RobotIK; a box filled with blue exists only in simulation | the simulated world, the scenarios, the 3D view, the C interface |
+| grey | a library that RobotIK uses | MuJoCo, Pinocchio, Kairos, BlackThorn, Compages |
+| white | outside RobotIK | a person, a request, a program that uses RobotIK |
+| dashed border | planned, not done yet | a motor driver |
+| red, light green | a failure, a success or the truth | a failed skill, a passed check |
+
+An arrow goes from the part that calls, sends or uses to the part that is called, receives or is used. A plain line without a head joins a part to the parts below it, which it uses. A dashed arrow is a path taken again (plan again, try again).
+
+The diagrams are SVG files drawn by a script: [Draw a diagram](tools/README.md#-draw-a-diagram) explains how to change one.

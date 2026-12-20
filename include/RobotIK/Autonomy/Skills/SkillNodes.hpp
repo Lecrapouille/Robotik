@@ -78,7 +78,7 @@ void registerSkills(bt::NodeFactory& p_factory, SkillScheduler& p_scheduler);
 //! and the branch stops (its skills are cancelled) as soon as it is false;
 //! with a @c ReactiveSelector, the first branch whose condition holds runs.
 //! This is how a tree says "greet a person who comes, unless an alarm
-//! rings" without a state machine (doc/concepts/04-skills-and-behavior-trees.md,
+//! rings" without a state machine (doc/concepts/07-skills-and-behavior-trees.md,
 //! "Reactive behaviors").
 //!
 //! A condition can use @c ${key} to read a text value from the tree shared

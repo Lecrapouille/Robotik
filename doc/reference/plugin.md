@@ -227,4 +227,4 @@ A scenario given by its path brings its package with it: `robotik-run demos/Pain
 - **Units are SI**: metres, radians, seconds. Use the typed handles (`Revolute`, `Prismatic`, `Seconds`, `Radians`) when you can.
 - **Headless first.** `view` is null and there is no camera image in headless: your scenario logic must still work (see `perception.blind`).
 
-Next: [Skills, the scheduler and behavior trees](../concepts/04-skills-and-behavior-trees.md).
+Next: [Skills, the scheduler and behavior trees](../concepts/07-skills-and-behavior-trees.md).

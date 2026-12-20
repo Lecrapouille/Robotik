@@ -4,7 +4,7 @@
 
 An arm reaches its goal, and the scenario passes. Yet the arm can still shake, lag behind its plan, or ask its motors for more than they can give. This guide shows how to measure the acceleration, the jerk and the tracking error of the joints. It tells where to write a limit on them, and how to find the cause of a peak.
 
-Read [Joint and linear moves](../concepts/08-joint-and-linear-moves.md) first: it explains the time law, the track mode and the feedforward that this guide measures. The example is the `pick_and_place` scenario of the PickAndPlace demo.
+Read [Joint and linear moves](../concepts/06-joint-and-linear-moves.md) first: it explains the time law, the track mode and the feedforward that this guide measures. The example is the `pick_and_place` scenario of the PickAndPlace demo.
 
 ## 📐 The metrics
 
@@ -132,7 +132,7 @@ A peak has one of three causes. The plan asks for it, the joint loop does not fo
 | The slope of the reference is at the limit, and the measure goes a little over it | the plan uses all of its limit | keep a margin in the assertion, or lower the limit (`limitsOf(joints, 0.9)`) |
 | The measure is late on the reference during the whole move | the joint loop: no feedforward, gains too low, effort limit reached | look at the effort plot: is it at its red line? |
 | A short peak with no change of the reference | the world: a contact, a grasp, a release | look at the trace: which skill touched an object at that time? |
-| The peak is at the start of a move that follows a blend | the blend | see [Blending](../concepts/08-joint-and-linear-moves.md#-blending-do-not-stop-at-every-waypoint) |
+| The peak is at the start of a move that follows a blend | the blend | see [Blending](../concepts/06-joint-and-linear-moves.md#-blending-do-not-stop-at-every-waypoint) |
 
 ### 🧪 The pick_and_place case
 
@@ -147,7 +147,7 @@ The first measures of pick_and_place gave these values:
 
 The acceleration came from joint6 at 0.45 s, in the first Approach: the plan, under the limit of 7.5 rad/s².
 
-The jerk of 25.1 came from joint5 at the end of the first Approach, and from joint1 at the end of Transit. The measure was late on the plan during the whole move: joint1 was 0.042 rad late at 1.1 rad/s. At the stop, the joint caught up with its plan, and that gave the peak. The joint loop was a plain PD: it pushed only when the joint was already late. The [feedforward](../concepts/08-joint-and-linear-moves.md#-feedforward-give-the-effort-before-the-error) removed most of the delay.
+The jerk of 25.1 came from joint5 at the end of the first Approach, and from joint1 at the end of Transit. The measure was late on the plan during the whole move: joint1 was 0.042 rad late at 1.1 rad/s. At the stop, the joint caught up with its plan, and that gave the peak. The joint loop was a plain PD: it pushed only when the joint was already late. The [feedforward](../concepts/06-joint-and-linear-moves.md#-feedforward-give-the-effort-before-the-error) removed most of the delay.
 
 The jerk of 20.0 that remains is on joint6 at 1.83 s, at the end of the first Approach. There, the reference acceleration goes down by 0.1875 every 10 ms: 18.75 rad/s³, the limit of joint6. The measure goes 6 % over it during about 40 ms, and no other joint changes its phase at that time. This is the second row of the table: the plan uses all of its limit.
 
@@ -162,6 +162,6 @@ The values were read with temporary prints in `MotionMeter::update` at each new 
 
 ## 🔗 See also
 
-- [Joint and linear moves](../concepts/08-joint-and-linear-moves.md): the time law, the track mode, the feedforward and the gravity compensation.
+- [Joint and linear moves](../concepts/06-joint-and-linear-moves.md): the time law, the track mode, the feedforward and the gravity compensation.
 - [Scenario file](../reference/scenario-file.md#-assertions): the assertions and the list of metrics.
 - [Write a good demo](write-a-good-demo.md): assertions that answer one question.

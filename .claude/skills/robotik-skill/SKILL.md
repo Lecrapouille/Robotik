@@ -164,7 +164,7 @@ Scenario `controller.planner` (goal) + `scenarios/<x>.domain.pddl` + world
 action (BT node names; parameters go to the step blackboard). Missing
 observer/binding/kind → scenario refused with the list. Examples:
 `demos/PickAndPlace/src/PickPlacePlanning.cpp`, Painter `registerPlanning`.
-Metrics `planner.plans|replans|steps|done`. Details: doc/concepts/05-pddl-planner.md.
+Metrics `planner.plans|replans|steps|done`. Details: doc/concepts/08-pddl-planner.md.
 `method: pabt` (PA-BT): no search, a reactive tree grows from the goal with
 the same observers and bindings (`src/RobotIK/Autonomy/Planning/Backchaining.hpp`, private); reads
 only plain preconditions, reaches the goal conditions one after the other.

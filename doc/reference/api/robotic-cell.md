@@ -60,7 +60,7 @@ Some questions about a mission are free functions, because they only read the pu
 |----------|---------|
 | `beliefFrame(mission)` | The frame of the beliefs in the world: the estimated base for one robot, the world frame for several robots. A skill uses `toBase(context, point)` (`RobotIK/Autonomy/Context.hpp`) |
 | `perceptionOf(mission, "id")`, `perceptionSummary(mission)` | Perception fidelity for one object (`truth`, `noisy_truth`, `sensed`), or a summary for the run report |
-| `hasOracle(mission)` | True when the simulator feeds the beliefs of one object or more |
+| `hasPerceptionMock(mission)` | True when the simulator feeds the beliefs of one object or more |
 
 ## 🤖 A mission on real robots
 
@@ -118,7 +118,7 @@ The cell supplies one clock for the mission, its contexts, its trees and its pla
 | `requireQuery("skill_succeeded", { "Pick" })` | `std::optional<double>`: a query of the mission by name and arguments, without parsing a condition string. A simulated mission also answers the queries of its story and of its cell (the truth) |
 | `metrics()` | `time`, `controller.success`, the motion and planner counters; a simulated mission adds the plugin metrics |
 | `vocabulary()` | The metrics and the queries a condition may use: compile a condition once with `robotik::compileCondition("(inside a b)", mission.vocabulary())`, then evaluate it with `robotik::evaluate(condition, mission.metrics())` |
-| `requireTrajectory("name")`, `requireTrajectory("name", robot)` | On a simulated mission: a trajectory of the scenario; the poses of a cartesian one are moved into the base frame of the robot ([Waypoints and trajectories](../../concepts/07-waypoints-and-trajectories.md)) |
+| `requireTrajectory("name")`, `requireTrajectory("name", robot)` | On a simulated mission: a trajectory of the scenario; the poses of a cartesian one are moved into the base frame of the robot ([Waypoints and trajectories](../../concepts/05-waypoints-and-trajectories.md)) |
 
 ## 🏭 `RoboticCell`: what exists
 

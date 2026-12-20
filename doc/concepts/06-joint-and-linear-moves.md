@@ -4,7 +4,7 @@
 
 An arm must go from above a box to a cube on the table. Two questions have separate answers. Where does the tool pass on its way? That is the **path**. When is the tool at each point of the path? That is the **time law** (French: *loi horaire*). This page explains the two kinds of path that industrial robots use, and how RobotIK computes the time law. It also tells why RobotIK computes the whole move before the arm moves.
 
-It uses the words of [Waypoints and trajectories](07-waypoints-and-trajectories.md).
+It uses the words of [Waypoints and trajectories](05-waypoints-and-trajectories.md).
 
 ## 🛤 Two kinds of path: MoveJ and MoveL
 
@@ -135,7 +135,7 @@ The plan respects its limits on paper; the arm can still shake (a contact, a gai
 
 ## 🔗 See also
 
-- [Waypoints and trajectories](07-waypoints-and-trajectories.md): the targets that these moves reach.
-- [Skills, the scheduler and behavior trees](04-skills-and-behavior-trees.md): who starts a move.
+- [Waypoints and trajectories](05-waypoints-and-trajectories.md): the targets that these moves reach.
+- [Skills, the scheduler and behavior trees](07-skills-and-behavior-trees.md): who starts a move.
 - [Pick and place](../case-studies/pick-and-place.md): which move each step of the demo uses.
 - [The motion roadmap](../../ROADMAP-MOTION.md): what comes next (collisions, path planning).

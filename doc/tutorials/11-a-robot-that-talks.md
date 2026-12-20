@@ -4,7 +4,7 @@
 
 A visitor says "Hello robot!" to an arm. The arm answers, asks the name of the visitor, says what it can do, and goes back to its rest position when the visitor asks. A language model (LLM) reads the sentences and chooses the answer. The C++ code decides what the robot can do. In this tutorial you run this chatbot with a script, read its four files, then talk to it with a real model.
 
-You use the `Chatbot` tutorial plugin, in `doc/tutorials/Chatbot/`. Read [Talking to the robot](../concepts/11-talking-to-the-robot.md) for the why.
+You use the `Chatbot` tutorial plugin, in `doc/tutorials/Chatbot/`. Read [Talking to the robot](../concepts/09-talking-to-the-robot.md) for the why.
 
 ## ▶ 1. Run the chatbot with a script
 
@@ -182,7 +182,7 @@ A run on a laptop with Qwen 3 4B gave (the lines of the story, of the skill `Rep
 [PASS] default                  seed=1      dialog done at 2.5 s  time=2.5
 ```
 
-The time does not stop while the model thinks, as on a real robot: the skill `Reply` ran during each reply. Each sentence of the person waited for the answer of the robot, so the conversation kept its order. The model called `greet` with the name it heard, and called `home` at the end. `qwen3:4b-instruct` answers at once, without a thinking step. The model `qwen3:4b` thinks before each answer: it chooses a tool better, but a reply then takes 10 to 40 seconds, and the same run fails the assertion `(< time 30)` ([The time of the model](../concepts/11-talking-to-the-robot.md#-the-time-of-the-model)).
+The time does not stop while the model thinks, as on a real robot: the skill `Reply` ran during each reply. Each sentence of the person waited for the answer of the robot, so the conversation kept its order. The model called `greet` with the name it heard, and called `home` at the end. `qwen3:4b-instruct` answers at once, without a thinking step. The model `qwen3:4b` thinks before each answer: it chooses a tool better, but a reply then takes 10 to 40 seconds, and the same run fails the assertion `(< time 30)` ([The time of the model](../concepts/09-talking-to-the-robot.md#-the-time-of-the-model)).
 
 Your run can give other words. To keep a good conversation as a test, copy `local.llm.yaml` to `~/.config/robotik/llms/` and remove the `#` before `record:`: the run writes each exchange as a script that the scripted model plays again.
 
@@ -229,4 +229,4 @@ Every dialog tool that the C++ binds is offered to the model: the scenario has n
 
 ## 🔗 Next
 
-The next tutorial, [A real camera](12-a-real-camera.md), gives the robot real eyes. The [Talking to the robot](../concepts/11-talking-to-the-robot.md) concept explains how the robot fills a form from what a person says, and how the planner takes a goal from a sentence. The `pick_and_place_chat` scenario of PickAndPlace asks for a goal in French, and `check_in_llm` of Reception registers a visitor who does not know the time of the meeting.
+The next tutorial, [A real camera](12-a-real-camera.md), gives the robot real eyes. The [Talking to the robot](../concepts/09-talking-to-the-robot.md) concept explains how the robot fills a form from what a person says, and how the planner takes a goal from a sentence. The `pick_and_place_chat` scenario of PickAndPlace asks for a goal in French, and `check_in_llm` of Reception registers a visitor who does not know the time of the meeting.

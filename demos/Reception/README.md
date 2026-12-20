@@ -4,9 +4,9 @@ People walk, queue and talk in the hall of a reception robot, as the story of th
 
 ## 🧠 The robot
 
-The tree [scenarios/reception.bt.yaml](scenarios/reception.bt.yaml) runs two things at once: the eyes (the skill `LookAt`) and the voice, a list of reactive behaviors (greet, register, show the way) in the manner of the schedules of Half-Life ([Reactive behaviors](../../doc/concepts/04-skills-and-behavior-trees.md#-reactive-behaviors)). The greeting and directions are in the scenario parameters: one skill `Say(id)` each. The skill `CheckIn` checks the agenda and speaks its result.
+The tree [scenarios/reception.bt.yaml](scenarios/reception.bt.yaml) runs two things at once: the eyes (the skill `LookAt`) and the voice, a list of reactive behaviors (greet, register, show the way) in the manner of the schedules of Half-Life ([Reactive behaviors](../../doc/concepts/07-skills-and-behavior-trees.md#-reactive-behaviors)). The greeting and directions are in the scenario parameters: one skill `Say(id)` each. The skill `CheckIn` checks the agenda and speaks its result.
 
-The robot sees the people with the camera of its head: YOLOX finds them, the tracker follows them, YuNet and SFace tell who they are ([Perceiving people](../../doc/concepts/09-perceiving-people.md)). `make robotik_reception` downloads the three networks into `data/models/` and checks their SHA256. Headless there is no image: the scenario asks for the true positions of the people instead (`perception: { blind: truth }`). The metric `reception.gaze_error` is the angle between where the head looks and the person attended to.
+The robot sees the people with the camera of its head: YOLOX finds them, the tracker follows them, YuNet and SFace tell who they are ([Perceiving people](../../doc/concepts/10-perceiving-people.md)). `make robotik_reception` downloads the three networks into `data/models/` and checks their SHA256. Headless there is no image: the scenario asks for the true positions of the people instead (`perception: { blind: truth }`). The metric `reception.gaze_error` is the angle between where the head looks and the person attended to.
 
 ## ▶ Run
 

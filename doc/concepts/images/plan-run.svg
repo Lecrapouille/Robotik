@@ -10,7 +10,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .note {font-size: 15px; fill: #52657a; font-style: italic;}
 .box {fill: #fff; stroke: #397baf; stroke-width: 2;}
 .yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
-.file {fill: #eef4ea; stroke: #5f8f4e; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
 .lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
 .future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
 .fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
@@ -34,27 +34,27 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M450 114 L450 125" class="arrow"/>
 <path d="M450 180 L450 191" class="arrow"/>
 <path d="M450 266 L450 277" class="arrow"/>
-<rect x="80" y="352" width="788" height="30" rx="10" class="fail"/>
-<text x="96" y="373" class="small">a skill fails</text>
-<text x="470" y="373" class="small">cancel, wait replan.delay, plan again</text>
-<rect x="80" y="390" width="788" height="30" rx="10" class="fail"/>
-<text x="96" y="411" class="small">Check: an effect is false</text>
-<text x="470" y="411" class="small">cancel, wait replan.delay, plan again</text>
-<rect x="80" y="428" width="788" height="30" rx="10" class="fail"/>
-<text x="96" y="449" class="small">tree done, goal false</text>
-<text x="470" y="449" class="small">wait replan.delay, plan again</text>
-<rect x="80" y="466" width="788" height="30" rx="10" class="ok"/>
-<text x="96" y="487" class="small">tree done, goal not false</text>
-<text x="470" y="487" class="small">success</text>
-<rect x="80" y="504" width="788" height="30" rx="10" class="fail"/>
-<text x="96" y="525" class="small">replan.max reached, or no valid problem</text>
-<text x="470" y="525" class="small">failure</text>
+<rect x="110" y="352" width="758" height="30" rx="10" class="fail"/>
+<text x="126" y="373" class="small">a skill fails</text>
+<text x="490" y="373" class="small">cancel, wait replan.delay, plan again</text>
+<rect x="110" y="390" width="758" height="30" rx="10" class="fail"/>
+<text x="126" y="411" class="small">Check: an effect is false</text>
+<text x="490" y="411" class="small">cancel, wait replan.delay, plan again</text>
+<rect x="110" y="428" width="758" height="30" rx="10" class="fail"/>
+<text x="126" y="449" class="small">tree done, goal false</text>
+<text x="490" y="449" class="small">wait replan.delay, plan again</text>
+<rect x="110" y="466" width="758" height="30" rx="10" class="ok"/>
+<text x="126" y="487" class="small">tree done, goal not false</text>
+<text x="490" y="487" class="small">success</text>
+<rect x="110" y="504" width="758" height="30" rx="10" class="fail"/>
+<text x="126" y="525" class="small">replan.max reached, or no valid problem</text>
+<text x="490" y="525" class="small">failure</text>
 <path d="M56 332V543" class="line"/>
-<path d="M56 367 L76 367" class="arrow"/>
-<path d="M56 405 L76 405" class="arrow"/>
-<path d="M56 443 L76 443" class="arrow"/>
-<path d="M56 481 L76 481" class="arrow"/>
-<path d="M56 519 L76 519" class="arrow"/>
+<path d="M56 367 L106 367" class="arrow"/>
+<path d="M56 405 L106 405" class="arrow"/>
+<path d="M56 443 L106 443" class="arrow"/>
+<path d="M56 481 L106 481" class="arrow"/>
+<path d="M56 519 L106 519" class="arrow"/>
 <path d="M868 367H884V20H450V60" class="darrow"/>
 <text x="700" y="16" class="small"></text>
 <text x="868" y="562" class="note" text-anchor="end">dashed: plan again from the first box</text>

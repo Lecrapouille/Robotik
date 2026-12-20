@@ -7,14 +7,14 @@
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `domain` | required | The PDDL domain, relative to the package root |
-| `method` | `search` | `search`: a planner finds the plan; `pabt`: a reactive tree grows from the goal ([Without search: a tree grown from the goal (PA-BT)](../concepts/05-pddl-planner.md#-without-search-a-tree-grown-from-the-goal-pa-bt)) |
+| `method` | `search` | `search`: a planner finds the plan; `pabt`: a reactive tree grows from the goal ([Without search: a tree grown from the goal (PA-BT)](../concepts/08-pddl-planner.md#-without-search-a-tree-grown-from-the-goal-pa-bt)) |
 | `facts` | none | True atoms that never change and are not observed |
 | `goal` | required (or `goal_pddl`) | Literals to reach: `(in a b)`, `(not (holding a))`, `hand_empty` |
 | `goal_pddl` | none | The goal in PDDL, for what a list cannot say (`(forall ...)`). Not checked on the beliefs. Not with `pabt` |
 | `replan.max` | 3 | New plans allowed after the first one (`pabt`: new tries after a failed action) |
 | `replan.delay` | 0.5 | Simulated seconds waited before a new plan |
 | `verify` | true | Check the effects of each action on the beliefs. `observed`: an effect counts only when a belief was seen again after the start of the step (a failed grasp is not taken for a held object); `false`: no check |
-| `parallel` | true | Run together the steps that do not depend on each other ([Steps that run together](../concepts/05-pddl-planner.md#-steps-that-run-together)); `false` runs the plan step by step |
+| `parallel` | true | Run together the steps that do not depend on each other ([Steps that run together](../concepts/08-pddl-planner.md#-steps-that-run-together)); `false` runs the plan step by step |
 | `search` | `lama` | Kairos search: `ff`, `lama`, `eager-lama`, `novelty`, `lama-novelty`, `ehc`, `goals` |
 | `timeout` | 10 | Wall-clock limit of one search, in seconds |
 

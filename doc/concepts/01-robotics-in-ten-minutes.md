@@ -29,6 +29,14 @@ The program runs in a **loop**, many times per second:
 
 That is all. Everything else in robotics is a better way to do one of those three steps.
 
+### 🏭 A robot or an automatic machine?
+
+A washing machine, a lift or a conveyor of a factory runs the same loop: it reads its sensors, decides, sends commands and waits. So what makes a robot?
+
+An automatic machine does one job, in a sequence of steps written in advance: when the door is closed, fill with water; when the floor button is pressed, go up. The parts it handles are always at the same place, and when something unexpected happens, it stops and waits for a person.
+
+A robot adds three things to the loop. It has a **model of its body**, so it can compute how to put its tool at a point that nobody wrote in advance. It **perceives** the world, so it finds a cube that is not always at the same place. And it **decides**: when a grasp fails, it tries again or chooses another action. The same robot can also do another job with another program or another tool.
+
 ## 📖 The words you will meet
 
 ### 🦴 The body: links and joints
@@ -47,7 +55,15 @@ A robot arm is a chain of rigid pieces, the **links**, connected by **joints**.
 | **Joint limits** | The angle (or length) a joint cannot pass | -170° … +170° |
 | **Home** | A safe, known position the robot goes back to | arm folded |
 
-The body is written in a file called **URDF** (Unified Robot Description Format). It is XML: one `<link>` per piece, one `<joint>` per connection. You do not need to write URDF to use RobotIK: some robots are already given in `data/packs/`.
+The body is written in a file called **URDF** (Unified Robot Description Format). It is XML: one `<link>` per piece, one `<joint>` per connection. You can write your own URDF file, or use one given by RobotIK: some robots are already in `data/packs/` (a generic 6-axis arm, two ABB arms, a SCARA arm, a mobile robot...).
+
+### 🔧 The tool and the TCP
+
+At the end of the arm there is a mounting face, the **flange**. A **tool** is fixed on it: a gripper, a vacuum cup, a drill, a brush.
+
+The **TCP** (Tool Center Point) is the point of the tool that does the work: the tip of the drill, the centre of the vacuum cup. When we say "move the robot to this point", we mean "move the TCP to this point".
+
+A robot file describes the bare arm, without a tool. You attach a tool to it in the world file, and you can change it without changing the robot file. RobotIK gives five tools in the asset pack `robotik.tools`: a flat plate, a vacuum cup, a gripper with two fingers, a drill and a welding torch. A tool can bring its actuator: the vacuum cup comes with the actuator that turns the suction on and off. [Tools and frames](03-tools-and-frames.md) explains how a tool is mounted and changed, and [Mount a tool on a robot](../guides/mount-a-tool.md) gives the steps.
 
 ### 📐 Frames and poses
 
@@ -65,14 +81,6 @@ Example: `40 cm forward, 20 cm left, 2 cm up, turned 90° around z`  is expresse
 ```yaml
 pose: { position: [0.40, 0.20, 0.02], rpy: [0.0, 0.0, 1.57] }
 ```
-
-### 🔧 The tool and the TCP
-
-At the end of the arm there is a mounting face, the **flange**. A **tool** is fixed on it: a gripper, a vacuum cup, a drill, a brush.
-
-The **TCP** (Tool Center Point) is the point of the tool that does the work: the tip of the drill, the centre of the vacuum cup. When we say "move the robot to this point", we mean "move the TCP to this point".
-
-The TCP is marked at the tool tip in the [arm illustration](#-the-body-links-and-joints).
 
 ### 🔄 Forward and inverse kinematics
 

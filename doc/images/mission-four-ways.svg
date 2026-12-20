@@ -15,7 +15,7 @@ rect { stroke-width: 1.8; }
 .sim { fill: #eff7ff; stroke: #237bca; }
 .core { fill: #f0fbf5; stroke: #159164; }
 .rt { fill: #e4f8ed; stroke: #168659; }
-.file { fill: #f1faec; stroke: #59944a; }
+.file { fill: #f4f0fb; stroke: #7d5bb5; }
 .yours { fill: #fff6e6; stroke: #cb811a; }
 .planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
 .rtplanned { fill: #e4f8ed; stroke: #168659; stroke-dasharray: 7 6; }
@@ -37,8 +37,8 @@ rect { stroke-width: 1.8; }
 <text x="742.0" y="134.0" class="detail" text-anchor="middle">Find, grasp and release</text>
 <path d="M158 154V176H742V154M450 154V176" class="line"/>
 <path d="M450 176 L450 196" class="arrow"/>
-<rect x="316" y="198" width="268" height="60" rx="10" class="sim"/>
-<text x="450.0" y="235.0" class="label blue" text-anchor="middle">RobotIK</text>
+<rect x="316" y="198" width="268" height="60" rx="10" class="core"/>
+<text x="450.0" y="235.0" class="label green" text-anchor="middle">RobotIK</text>
 <path d="M450 258V278M126 278H774" class="line"/>
 <path d="M126 278 L126 298" class="arrow"/>
 <rect x="24" y="300" width="204" height="80" rx="10" class="sim"/>

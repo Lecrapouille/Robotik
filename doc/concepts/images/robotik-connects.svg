@@ -10,7 +10,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .note {font-size: 15px; fill: #52657a; font-style: italic;}
 .box {fill: #fff; stroke: #397baf; stroke-width: 2;}
 .yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
-.file {fill: #eef4ea; stroke: #5f8f4e; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
 .lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
 .future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
 .fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}

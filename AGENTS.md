@@ -12,10 +12,10 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Create / change a plugin (C++ + manifest) | `robotik-plugin` | doc/tutorials/04-your-first-plugin.md |
 | Write world / scenario / experiment YAML, assertions | `robotik-scenario` | doc/reference/scenario-file.md, world-file.md, ROADMAP-SCENARIOS.md (families of runs) |
 | Make people (actors) move and talk in a scenario | `robotik-scenario` | doc/reference/story-file.md, ROADMAP-HRI.md |
-| Write a skill, a behavior tree, handle faults | `robotik-skill` | doc/concepts/04-skills-and-behavior-trees.md |
+| Write a skill, a behavior tree, handle faults | `robotik-skill` | doc/concepts/07-skills-and-behavior-trees.md |
 | Arm motion: trajectories, IK, collisions, path planning | — | ROADMAP-MOTION.md |
-| Plan from a PDDL goal (domain, observers, bindings) | `robotik-skill` | doc/concepts/05-pddl-planner.md |
-| People talk to the robot: language model, dialog tools, `dialog:` | `robotik-scenario` | doc/concepts/11-talking-to-the-robot.md |
+| Plan from a PDDL goal (domain, observers, bindings) | `robotik-skill` | doc/concepts/08-pddl-planner.md |
+| People talk to the robot: language model, dialog tools, `dialog:` | `robotik-scenario` | doc/concepts/09-talking-to-the-robot.md |
 | Change the simulator interface (panels, layouts, scenario editor) | `robotik-simulator` | doc/tutorials/01-getting-started.md |
 | Edit the documentation | `robotik-docs` | doc/README.md |
 | Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-three-programs.md |
@@ -144,7 +144,7 @@ walking robot pushing a box in a room, ONNX policy), Reception (people
 played by a story in the hall of a reception robot; the robot looks at,
 greets and answers them: reactive tree, people tracker, YOLOX/YuNet/SFace
 on ONNX, speaker and microphone; see ROADMAP-HRI.md), FactoryLine (two
-stations joined by a belt: a factory file, doc/concepts/10-cells-and-factories.md),
+stations joined by a belt: a factory file, doc/concepts/11-cells-and-factories.md),
 Webcam (tutorial: a real USB camera, `UsbCamera` frame source on OpenCV, YuNet
 finds a face; `watch`: a world without robot, the camera in `cell:`; `look`: the
 simulated arm looks at the face).
@@ -170,7 +170,7 @@ make check-valgrind          # = make memcheck: tests under valgrind (values rea
 ```
 
 Headless exit code: 0 pass, 2 a run failed, 1 load error. `make` copies
-`worlds/ scenarios/ experiments/ factories/ data/` over `build/linux-gcc-debug/lib/robotik/plugins/<Name>/`: edit
+`worlds/ scenarios/ controllers/ experiments/ factories/ data/` over `build/linux-gcc-debug/lib/robotik/plugins/<Name>/`: edit
 sources, not `build/`. Third parties are MyMakefile 3 targets: the core
 ones in `external/external.mk` (Compages, BlackThorn
 read by their `.mk` files), a plugin's own in its `<Name>.mk`; their commits

@@ -46,7 +46,7 @@ rect { stroke-width: 1.8; }
 .sim { fill: #eff7ff; stroke: #237bca; }
 .core { fill: #f0fbf5; stroke: #159164; }
 .rt { fill: #e4f8ed; stroke: #168659; }
-.file { fill: #f1faec; stroke: #59944a; }
+.file { fill: #f4f0fb; stroke: #7d5bb5; }
 .yours { fill: #fff6e6; stroke: #cb811a; }
 .planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
 .rtplanned { fill: #e4f8ed; stroke: #168659; stroke-dasharray: 7 6; }
@@ -133,7 +133,7 @@ s.panel(316, 72, 268, 82, "file", "Scenario file", "Goal, events and checks")
 s.panel(608, 72, 268, 82, "yours", "Skills in C++", "Find, grasp and release")
 s.path("M158 154V176H742V154M450 154V176", "line")
 s.arrow([(450, 176), (450, 196)])
-s.panel(316, 198, 268, 60, "sim", "RobotIK")
+s.panel(316, 198, 268, 60, "core", "RobotIK")
 s.path("M450 258V278M126 278H774", "line")
 for x, title, note in [(24, "3D simulator", "Watch the robot"),
                        (240, "Automated test", "Check each change"),
@@ -150,10 +150,10 @@ s.center(450, 43, s.title, "heading")
 rows = [
     ("Request", "“Put the red cube in the box.”", "Optional dialog with an LLM", "panel"),
     ("Goal", "The red cube must be inside the box.", "You can also start here with a scenario file.", "file"),
-    ("Planner", "Find the cube, grasp it, carry it and let go.", "Which actions will reach the goal?", "sim"),
-    ("Behavior tree", "If the camera is off, retry detection.", "When should the robot retry or stop?", "sim"),
+    ("Planner", "Find the cube, grasp it, carry it and let go.", "Which actions will reach the goal?", "core"),
+    ("Behavior tree", "If the camera is off, retry detection.", "When should the robot retry or stop?", "core"),
     ("Skills", "Move the arm and turn on suction.", "How does this robot perform each action?", "yours"),
-    ("Motor control", "Send joint commands and read the sensors.", "Is the suction cup holding anything?", "sim"),
+    ("Motor control", "Send joint commands and read the sensors.", "Is the suction cup holding anything?", "rt"),
 ]
 for i, (title, example, question, kind) in enumerate(rows):
     y = 68 + 74 * i
@@ -194,6 +194,48 @@ for i, (title, line) in enumerate([("Behavior tree", "x.bt.yaml"), ("PDDL domain
                                    ("Trajectory", "x.trajectory.yaml"), ("GRAFCET", "x.grafcet.json")]):
     s.panel(332 + 272 * (i % 2), 384 + 96 * (i // 2), 256, 80, "file", title, line)
 s.save(f"{R}/doc/images/plugin-files.svg")
+
+
+# README and architecture 01: the layers of RobotIK and the class to open at each one.
+s = Overview(842, "The layers of RobotIK",
+             "Read from the bottom. The hardware abstraction (HAL) hides MuJoCo or a motor driver. The real-time robot layer moves the joints; open it with RobotTeam. Autonomy decides with skills, behavior trees and the PDDL planner; open it with Mission. The optional dialog turns the words of a person into a goal or a skill. The scenario layer adds the simulated world, faults and assertions; open it with StandaloneRobot, StandaloneCell, StandaloneMission or Simulation. The 3D simulator, the tests and Python use the scenario layer; a robot program uses Mission and RobotTeam directly.")
+s.center(450, 43, s.title, "heading")
+for x, name in [(24, "3D simulator"), (242, "Automated tests"), (460, "Python, RL"), (676, "Robot program")]:
+    s.box(x, 66, 200, 52, name, kind="item", center=True)
+s.path("M124 118V146M342 118V146M560 118V146M776 118V274", "line")
+s.panel(24, 146, 636, 100, "sim", "Scenarios (simulation only)",
+        "World, physics, faults, assertions, experiments",
+        "Simulation · StandaloneMission · StandaloneCell · StandaloneRobot")
+s.path("M342 246V274", "line")
+s.path("M450 350V378M450 478V506M450 606V634", "line")
+s.panel(24, 274, 852, 76, "core", "Dialog (optional)", "A language model turns words into a goal or a skill")
+s.panel(24, 378, 852, 100, "core", "Autonomy",
+        "Skills, behavior trees, PDDL planner, beliefs", "Mission")
+s.panel(24, 506, 852, 100, "rt", "Real-time robot",
+        "Joints, sensors, kinematics, planned moves", "RobotTeam · Robot")
+s.panel(24, 634, 852, 76, "rt", "Hardware abstraction (HAL)", "RobotBackend: commands in, measures out")
+s.path("M231 710V738M669 710V738", "line")
+s.panel(24, 738, 414, 76, "sim", "MuJoCo", "physics of the simulation")
+s.panel(462, 738, 414, 76, "rtplanned", "Motor driver", "planned")
+s.save(f"{A}/stack.svg")
+
+# Concepts README: the decision layers are optional and sit on each other.
+s = Overview(520, "The decision layers",
+             "Each layer is optional and uses the one below it. A language model turns the words of a person into a goal or a skill. The PDDL planner turns a goal into a plan and runs it as a behavior tree. A behavior tree orders the skills and handles failures. The skills command the robot.")
+s.center(450, 43, s.title, "heading")
+for i, (kind, title, line, page, need) in enumerate([
+        ("panel", "Language model", "words of a person → a goal or a skill", "concept 09", "optional"),
+        ("core", "PDDL planner", "a goal → a plan, run as a behavior tree", "concept 08", "optional"),
+        ("core", "Behavior tree", "the order of the skills, retry, fall back", "concept 07", "optional"),
+        ("yours", "Skills", "one action of the robot, in C++", "concept 07", "always"),
+        ("rt", "Robot", "joints, sensors, moves", "concepts 04-06", "always")]):
+    y = 72 + 88 * i
+    s.panel(170, y, 540, 68, kind, title, line)
+    s.text(154, y + 41, need, "detail", "end")
+    s.text(726, y + 41, page, "detail")
+    if i < 4:
+        s.arrow([(450, y + 68), (450, y + 86)])
+s.save(f"{C}/decision-stack.svg")
 
 
 # Concept 01: sense, think, act
@@ -594,12 +636,12 @@ outs = [("a skill fails", "cancel, wait replan.delay, plan again", "fail"),
         ("replan.max reached, or no valid problem", "failure", "fail")]
 y = 352
 for a, b, k in outs:
-    s.box(80, y, 788, 30, None, [], k)
-    s.text(96, y + 21, a, "small"); s.text(470, y + 21, b, "small")
+    s.box(110, y, 758, 30, None, [], k)
+    s.text(126, y + 21, a, "small"); s.text(490, y + 21, b, "small")
     y += 38
 s.path("M56 332V543", "line")
 for i in range(5):
-    s.arrow([(56, 367 + i * 38), (76, 367 + i * 38)])
+    s.arrow([(56, 367 + i * 38), (106, 367 + i * 38)])
 s.path("M868 367H884V20H450V60", "darrow")
 s.text(700, 16, "", "small")
 s.text(868, 562, "dashed: plan again from the first box", "note", anchor="end")
@@ -618,17 +660,18 @@ s = Svg(900, 250, "PickAndPlace: the skills in order",
         "Home, Detect, Approach, Reach, Grasp, Approach, Transit to the box, Approach the box, Release, Home.",
         "PickAndPlace: the skills of one pick and place")
 names = ["Home", "Detect", "Approach", "Reach", "Grasp", "Approach", "Transit(box)", "Approach(box)", "Release", "Home"]
-x, y = 32, 80
+w = 146
 for i, n in enumerate(names):
-    w = 146
-    if i == 5:
-        x, y = 32, 160
+    # top row left to right, bottom row right to left: the path turns once
+    col, y = (i, 80) if i < 5 else (9 - i, 170)
+    x = 32 + col * 172
     s.box(x, y, w, 50, n, [], "yours", center=True)
-    if i not in (4, 9):
+    if i < 4:
         s.arrow([(x + w, y + 25), (x + w + 22, y + 25)])
-    x += w + 26
+    elif 4 < i < 9:
+        s.arrow([(x, y + 25), (x - 22, y + 25)])
 gx = 32 + 4 * 172 + 73
-s.arrow([(gx, 130), (gx, 145), (105, 145), (105, 155)])
+s.arrow([(gx, 130), (gx, 166)])
 s.save(f"{K}/pick-and-place-chain.svg")
 
 
@@ -1000,3 +1043,86 @@ s.box(610, 360, 260, 80, "CSV", ["RMS of <joint>.effort"], "ok")
 for x in (160, 450, 740):
     s.arrow([(450, 305), (450, 330), (x, 330), (x, 358)])
 s.save(f"{G}/sizing-to-robotik.svg")
+
+# ---- group 6: perceiving people (concept 10) ----
+
+# Concept 10: the distance from the height of the box (pinhole camera)
+s = Svg(900, 360, "How far is a person",
+        "A side view of a camera. The person of height H, at distance d, is seen h pixels tall on the image, at the focal length f. The distance is f times H divided by h. Near the robot, the depth image gives the distance; beyond 5 m its error grows and the height of the box is used too.",
+        "How far: the depth, then the height of the box")
+cx, cy, fx, px_, top, feet = 120, 200, 270, 720, 112, 288
+s.box(70, 178, 50, 44, kind="box")
+s.circle(cx, cy, 5, fill="#20334b")
+s.text(95, 250, "camera", "small", "middle")
+s.path(f"M{fx} 130V270", "line")
+s.text(fx, 122, "image", "small", "middle")
+s.path(f"M{cx} {cy}L{px_} {top}M{cx} {cy}L{px_} {feet}", "dashed")
+y_head = cy + (top - cy) * (fx - cx) / (px_ - cx)
+y_feet = cy + (feet - cy) * (fx - cx) / (px_ - cx)
+s.parts.append(f'<path d="M{fx} {y_head:.1f}V{y_feet:.1f}" fill="none" stroke="#c98a1b" stroke-width="5"/>')
+s.text(fx + 12, cy + 6, "h pixels", "small")
+s.circle(px_, top + 14, 13, fill="#fff7e6", stroke="#c98a1b")
+s.path(f"M{px_} {top + 27}V{feet - 70}M{px_ - 30} {top + 60}H{px_ + 30}M{px_} {feet - 70}L{px_ - 22} {feet}M{px_} {feet - 70}L{px_ + 22} {feet}", "line")
+s.path(f"M{px_ + 60} {top}V{feet}", "line")
+s.text(px_ + 70, cy + 6, "H = 1.7 m", "small")
+s.arrow([(cx, 318), (px_ - 4, 318)])
+s.text((cx + px_) / 2, 310, "d = f · H / h", anchor="middle")
+s.path(f"M{cx} 262H{fx}", "line")
+s.text((cx + fx) / 2, 282, "f (pixels)", "small", "middle")
+s.text(330, 80, "Under 5 m: the depth image. Beyond: the height of the box too.", "note")
+s.save(f"{C}/person-distance.svg")
+
+# Concept 10: the life of a track
+s = Svg(900, 330, "The life of a track",
+        "A sure box that matches no track starts a new track, without an id. After three matches, the track is confirmed and gets its id, person_7. Each image, a sure or an unsure box within 1 m keeps it alive. A track without a match for one second is dropped, and its id is never used again. An unsure box never starts a track.",
+        "The tracker: from a box to a person")
+s.box(24, 110, 180, 76, "Sure box", ["matches no track"], "box", center=True)
+s.box(250, 110, 180, 76, "New track", ["no id yet"], "box", center=True)
+s.box(476, 110, 180, 76, "Confirmed", ["person_7"], "ok", center=True)
+s.box(702, 110, 174, 76, "Dropped", ["id never used again"], "fail", center=True)
+s.arrow([(204, 148), (246, 148)])
+s.arrow([(430, 148), (472, 148)])
+s.text(451, 100, "3 matches", "small", "middle")
+s.arrow([(656, 148), (698, 148)])
+s.text(679, 84, "no match", "small", "middle")
+s.text(679, 100, "for 1 s", "small", "middle")
+s.path("M530 186V226H602V190", "arrow")
+s.text(566, 250, "a sure or an unsure box within 1 m: still alive", "small", "middle")
+s.text(32, 300, "An unsure box (score 0.1 to 0.5) keeps a confirmed track alive. It never starts a track.", "note")
+s.save(f"{C}/person-track.svg")
+
+# Concept 10: who it is, from the face
+s = Svg(900, 360, "Who it is: the face",
+        "The box of a track gives the upper part of the body. YuNet finds the face and five points. The face is turned and scaled into a square of 112 pixels. SFace turns the square into 128 numbers, the embedding. The cosine with the embedding of each known person decides: above 0.363 it is the same person and the old id comes back; else a new identity starts.",
+        "Who it is: from a face to an identity")
+steps = [("Box of a track", ["upper half"]), ("YuNet", ["face, 5 points"]),
+         ("Aligned face", ["square of 112 px"]), ("SFace", ["128 numbers"])]
+for i, (title, lines) in enumerate(steps):
+    x = 24 + 222 * i
+    s.box(x, 80, 186, 76, title, lines, "yours" if title in ("YuNet", "SFace") else "box", center=True)
+    if i < 3:
+        s.arrow([(x + 186, 118), (x + 218, 118)])
+s.arrow([(783, 156), (783, 180), (450, 180), (450, 196)])
+s.box(300, 198, 300, 60, "Cosine with each known face", [], "box", center=True)
+s.arrow([(380, 258), (380, 278), (200, 278), (200, 290)])
+s.arrow([(520, 258), (520, 278), (700, 278), (700, 290)])
+s.box(60, 292, 280, 52, "above 0.363: the old id", [], "ok", center=True)
+s.box(560, 292, 280, 52, "else: a new identity", [], "box", center=True)
+s.legend(["yours", "box"])
+s.save(f"{C}/person-face.svg")
+
+# Concept 10: the approach speed
+s = Svg(900, 320, "The approach speed",
+        "A top view. The tracker gives the speed v of the person. The part of v on the line from the person to the robot is the approach speed: positive when the person comes nearer, negative when it goes away, zero when it passes by.",
+        "Who comes: the speed toward the robot")
+s.box(60, 150, 120, 56, "robot", [], "box", center=True)
+s.circle(640, 178, 14, fill="#fff7e6", stroke="#c98a1b")
+s.text(664, 184, "person", "small")
+s.path("M180 178H624", "dashed")
+s.parts.append('<path d="M626 168L496 88" fill="none" stroke="#20334b" stroke-width="3" marker-end="url(#arrow)"/>')
+s.text(560, 96, "v", anchor="end")
+s.parts.append('<path d="M624 178H500" fill="none" stroke="#c98a1b" stroke-width="5" marker-end="url(#arrow)"/>')
+s.path("M496 88V172", "dashed")
+s.text(562, 214, "approach speed", "small", "middle")
+s.text(32, 270, "(approaching p): the approach speed is 0.25 m/s or more, and the person is nearer than 5 m.", "note")
+s.save(f"{C}/approach-speed.svg")

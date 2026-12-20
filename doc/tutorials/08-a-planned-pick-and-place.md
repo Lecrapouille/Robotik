@@ -21,7 +21,7 @@ The domain does not move the robot. Two parts of your C++ code connect it to the
 
 ![The planner reads the domain, the goal and the state from the observers. It finds a plan. The bindings run the skills of each action. The camera updates the beliefs, and the observers read them. If a step fails, the planner plans again.](images/planner-loop.svg)
 
-The [glossary](../reference/glossary.md#-planning) defines these words, and [The PDDL planner](../concepts/05-pddl-planner.md) explains the choices of RobotIK.
+The [glossary](../reference/glossary.md#-planning) defines these words, and [The PDDL planner](../concepts/08-pddl-planner.md) explains the choices of RobotIK.
 
 ## ▶ 1. Run the planned scenario
 
@@ -147,7 +147,7 @@ The assertions read the truth. `(in red_cube box)` is what the robot believes. `
 
 ```cpp
 p_domain.observe("seen",
-                 [](RobotContext const& p_context, Args p_args)
+                 [](CellContext const& p_context, Args p_args)
                  {
                      robotik::WorldObject const* object =
                          p_context.beliefs.find(p_args[0]);
@@ -163,7 +163,7 @@ p_domain.bind(
 p_domain.bind("place", { "Transit({1})", "Approach({1})", "Release" });
 ```
 
-The observer receives a `RobotContext`, as a skill does. It looks for the object in `beliefs`, the beliefs of the robot. If the robot has no belief about the object, the fact is false.
+The observer receives a `CellContext`: the beliefs, the time and the robots of the cell, read only. It has no robot to command, as the planner decides for the whole cell; `onlyRobot(p_context)` gives the robot of a cell that has one. It looks for the object in `beliefs`, the beliefs of the robot. If the robot has no belief about the object, the fact is false.
 
 In a binding, `{0}` is the first parameter of the action and `{1}` the second one. For `(place red_cube box)`, `Transit({1})` is the skill `Transit(box)`.
 

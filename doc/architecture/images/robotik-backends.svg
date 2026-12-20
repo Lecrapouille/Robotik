@@ -15,7 +15,7 @@ rect { stroke-width: 1.8; }
 .sim { fill: #eff7ff; stroke: #237bca; }
 .core { fill: #f0fbf5; stroke: #159164; }
 .rt { fill: #e4f8ed; stroke: #168659; }
-.file { fill: #f1faec; stroke: #59944a; }
+.file { fill: #f4f0fb; stroke: #7d5bb5; }
 .yours { fill: #fff6e6; stroke: #cb811a; }
 .planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
 .rtplanned { fill: #e4f8ed; stroke: #168659; stroke-dasharray: 7 6; }

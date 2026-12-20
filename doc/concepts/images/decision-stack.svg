@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">The decision layers</title>
+<desc id="desc">Each layer is optional and uses the one below it. A language model turns the words of a person into a goal or a skill. The PDDL planner turns a goal into a plan and runs it as a behavior tree. A behavior tree orders the skills and handles failures. The skills command the robot.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
+<style>
+text { font-family: 'DejaVu Sans', sans-serif; font-size: 19px; fill: #18334d; }
+.heading { font-size: 25px; font-weight: bold; }
+.label { font-size: 21px; font-weight: bold; }
+.blue { fill: #125da6; }
+.green { fill: #096644; }
+.detail { fill: #38536c; font-size: 17px; }
+rect { stroke-width: 1.8; }
+.panel, .item { fill: #fff; stroke: #6684a3; }
+.sim { fill: #eff7ff; stroke: #237bca; }
+.core { fill: #f0fbf5; stroke: #159164; }
+.rt { fill: #e4f8ed; stroke: #168659; }
+.file { fill: #f4f0fb; stroke: #7d5bb5; }
+.yours { fill: #fff6e6; stroke: #cb811a; }
+.planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
+.rtplanned { fill: #e4f8ed; stroke: #168659; stroke-dasharray: 7 6; }
+.line, .arrow { fill: none; stroke: #52657a; stroke-width: 2; }
+.arrow { marker-end: url(#arrow); }
+.fault { fill: #fff0ef; stroke: #c55748; }
+.guide { stroke: #7993ad; stroke-width: 1.5; stroke-dasharray: 4 4; }
+</style>
+<rect width="900" height="520" rx="16" fill="#ffffff"/>
+<text x="450" y="43" class="heading" text-anchor="middle">The decision layers</text>
+<rect x="170" y="72" width="540" height="68" rx="10" class="panel"/>
+<text x="440.0" y="99.0" class="label" text-anchor="middle">Language model</text>
+<text x="440.0" y="127.0" class="detail" text-anchor="middle">words of a person → a goal or a skill</text>
+<text x="154" y="113" class="detail" text-anchor="end">optional</text>
+<text x="726" y="113" class="detail">concept 09</text>
+<path d="M450 140 L450 158" class="arrow"/>
+<rect x="170" y="160" width="540" height="68" rx="10" class="core"/>
+<text x="440.0" y="187.0" class="label green" text-anchor="middle">PDDL planner</text>
+<text x="440.0" y="215.0" class="detail" text-anchor="middle">a goal → a plan, run as a behavior tree</text>
+<text x="154" y="201" class="detail" text-anchor="end">optional</text>
+<text x="726" y="201" class="detail">concept 08</text>
+<path d="M450 228 L450 246" class="arrow"/>
+<rect x="170" y="248" width="540" height="68" rx="10" class="core"/>
+<text x="440.0" y="275.0" class="label green" text-anchor="middle">Behavior tree</text>
+<text x="440.0" y="303.0" class="detail" text-anchor="middle">the order of the skills, retry, fall back</text>
+<text x="154" y="289" class="detail" text-anchor="end">optional</text>
+<text x="726" y="289" class="detail">concept 07</text>
+<path d="M450 316 L450 334" class="arrow"/>
+<rect x="170" y="336" width="540" height="68" rx="10" class="yours"/>
+<text x="440.0" y="363.0" class="label" text-anchor="middle">Skills</text>
+<text x="440.0" y="391.0" class="detail" text-anchor="middle">one action of the robot, in C++</text>
+<text x="154" y="377" class="detail" text-anchor="end">always</text>
+<text x="726" y="377" class="detail">concept 07</text>
+<path d="M450 404 L450 422" class="arrow"/>
+<rect x="170" y="424" width="540" height="68" rx="10" class="rt"/>
+<text x="440.0" y="451.0" class="label green" text-anchor="middle">Robot</text>
+<text x="440.0" y="479.0" class="detail" text-anchor="middle">joints, sensors, moves</text>
+<text x="154" y="465" class="detail" text-anchor="end">always</text>
+<text x="726" y="465" class="detail">concepts 04-06</text>
+</svg>

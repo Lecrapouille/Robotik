@@ -147,4 +147,4 @@ In `watch` there is no arm: `WatchLogic` has no `act`, and the belief `face` is 
 
 ## 🔗 Next
 
-The next step is a real microphone: the words that you say go to the [chatbot](11-a-robot-that-talks.md) instead of a script. The [Perceiving people](../concepts/09-perceiving-people.md) concept explains how the Reception demo tracks several people and tells them apart by their faces.
+The next step is a real microphone: the words that you say go to the [chatbot](11-a-robot-that-talks.md) instead of a script. The [Perceiving people](../concepts/10-perceiving-people.md) concept explains how the Reception demo tracks several people and tells them apart by their faces.

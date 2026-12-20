@@ -40,6 +40,8 @@ The files live in a plugin folder:
   ┗ 📄 hello.experiment.yaml
 ```
 
+HelloWorld keeps its behavior trees next to its scenarios. A plugin with many controllers can put them in their own folder, `controllers/`: the behavior trees (`x.bt.yaml`), the PDDL domains (`x.domain.pddl`) and the GRAFCETs (`x.grafcet.json`). The scenario names them by their path from the root of the plugin (`behavior_tree: controllers/pick.bt.yaml`), and `make` copies this folder with the others.
+
 > **Important.** A scenario or an experiment must be listed in `plugin.yaml`. Otherwise Headless answers `scenario is not in a plugin package`.
 
 > **Important.** RobotIK refuses a key it does not know, in every file (world, scenario, experiment, trajectory, `plugin.yaml`). A typo stops the load with exit code 1 and names the closest key: `scenario: unknown key 'timout' (did you mean 'timeout'?)`. Free values for your scenario logic go under `scenario.parameters`, which is not checked. In a flow map (`{ ... }`), put a text with a comma between quotes: `name: "Pick and place (PA-BT, faults)"`.
@@ -55,7 +57,7 @@ The name of a file says its role: `<name>.<role>.yaml`. You see what a file is w
 | `.scenario.yaml` | scenario | `scenarios/wave.scenario.yaml` |
 | `.rl.yaml` | scenario driven by a learned policy (reinforcement learning) | `scenarios/pick_and_place.rl.yaml` |
 | `.bt.yaml` | behavior tree | `scenarios/skills.bt.yaml` |
-| `.domain.pddl` | PDDL domain of the planner ([The PDDL planner](05-pddl-planner.md)) | `scenarios/pick_and_place.domain.pddl` |
+| `.domain.pddl` | PDDL domain of the planner ([The PDDL planner](08-pddl-planner.md)) | `scenarios/pick_and_place.domain.pddl` |
 | `.trajectory.yaml` | trajectory ([Trajectories](../reference/scenario-file.md#-trajectories)) | `scenarios/trajectories/red_stroke.trajectory.yaml` |
 | `.story.yaml` | places and behaviors a story imports ([Behaviors](../reference/story-file.md#-behaviors-written-once)) | `scenarios/hall.story.yaml` |
 | `.experiment.yaml` | experiment | `experiments/hello.experiment.yaml` |
@@ -83,13 +85,13 @@ Rules:
 
 A robot among people meets many situations. The visitor gives a name or not, comes early or late, and the host is here or not. Three such choices give 4 × 7 × 2 = 56 situations. Ten choices give thousands. One file per situation does not scale, and nobody keeps thousands of files right.
 
-RobotIK writes each part once and lets the computer build the combinations, as Esterel builds the product of small parallel programs:
+RobotIK writes each part once and lets the computer build the combinations, as [Esterel](https://en.wikipedia.org/wiki/Esterel) builds the product of small parallel programs:
 
 | Part | Written once, in | Says |
 |------|------------------|------|
 | Inputs | the scenario (`inputs:`, `constraints:`) | what changes from one run to the next, and its limits |
 | Environment | the story | how the people react, whatever the values |
-| Oracle | the assertions (`when:`, `response:`) | what must hold, as a function of the values |
+| Expected result | the assertions (`when:`, `response:`) | what must hold, as a function of the values |
 | Choice of runs | the experiment (`generate:`) | which combinations to play |
 
 The experiment does not need every combination. Most faults come from one value or from two values together. `pairwise` plays a small set of runs where every pair of values of two inputs appears at least once: for the 56 situations above, 28 runs (4 × 7: each pair of the two largest inputs once). The gain grows with the number of inputs: ten inputs of three values give 59049 combinations, and 15 runs can cover every pair. RobotIK looks at 20000 combinations at most for now: past that, fix some inputs or draw `random` runs. A failed run keeps its values and its seed, so it can be played again alone, and a regressions file keeps it in the tests ([Play the failures again](../reference/experiment-file.md#-play-the-failures-again)).
@@ -127,8 +129,6 @@ perception:
 | `truth` | The true pose, copied | Skip perception: test the plan or the motion only |
 
 `truth` is a **mock**: like a car simulator that gives the lane marks and the pedestrians instead of a photo-realistic image to process. It is a choice, made by the scenario and written in the report: each run says the level of each object (`perception: truth, red_cube: sensed`). The level of an object is its `overrides` entry, or `fidelity`; when it is `sensed` and no camera has an image source (headless, no rendering), `blind` is used.
-
-The old key `oracle` is still read: `always` is `fidelity: truth`, `when_blind` is `blind: truth`, `never` is the default.
 
 **Frame of the beliefs.** With one robot, the beliefs are in its base frame. With several robots, they share the beliefs in the **world frame**: each camera turns its detections into the world with the base pose of its robot, and a skill brings a belief into its own base with `robotik::toBase(context, belief)`, in both cases (`robotik::beliefFrame(mission)` says which frame is used).
 

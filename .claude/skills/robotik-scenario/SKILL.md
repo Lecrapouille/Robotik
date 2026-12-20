@@ -124,7 +124,7 @@ scenario:
   world: worlds/cell.world.yaml
   seed: 42
   controller: { behavior_tree: scenarios/main.bt.yaml }   # omit → ScenarioLogic::status ends the run
-  # or instead of a tree (doc/concepts/05-pddl-planner.md); entities need `kind: <pddl type>`:
+  # or instead of a tree (doc/concepts/08-pddl-planner.md); entities need `kind: <pddl type>`:
   # controller:
   #   planner:
   #     domain: scenarios/x.domain.pddl
@@ -257,7 +257,7 @@ C++: `Mission::requireTrajectory(name[, robot])` → `Trajectory` (variant of
 `JointTrajectory` / `CartesianTrajectory`, poses moved to the robot base);
 `toPoses`, `toJoint`, `toCartesian`; replay with `TrajectoryPlayer`;
 `saveTrajectory` writes one (Teach Pendant panel: Save).
-Doc: doc/concepts/07-waypoints-and-trajectories.md.
+Doc: doc/concepts/05-waypoints-and-trajectories.md.
 
 ## Experiment
 

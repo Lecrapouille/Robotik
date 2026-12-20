@@ -154,4 +154,4 @@ The same skills `dip` and `mark` run once per colour, with the colour of their s
 ## 🔗 See also
 
 - [The Painter case study](../case-studies/painter.md): the whole demo.
-- [Skills, the scheduler and behavior trees](../concepts/04-skills-and-behavior-trees.md): the other nodes of BlackThorn.
+- [Skills, the scheduler and behavior trees](../concepts/07-skills-and-behavior-trees.md): the other nodes of BlackThorn.

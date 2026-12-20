@@ -42,7 +42,9 @@ YOLOv8 and YOLO11 of Ultralytics are more accurate, but their license is the AGP
 
 The RealSense D435 of the head gives a depth image next to the colour image. `DepthEstimator` takes the median depth around the centre of the box, which falls on the body. With the lens model, the pixel and the depth give a point in front of the camera.
 
-The depth of the D435 gets worse with the distance: its error grows with the square of the distance, about 2 % at 2 m. The door of the hall is 8 m away. Beyond 5 m, `PersonTracker` also uses the height of the box. A person of height H, seen h pixels tall by a lens of focal length f (in pixels), is at the distance f · H / h. The two distances are mixed, each with the weight of its precision. H is 1.7 m: a child looks farther than it is, by the ratio of the heights.
+The depth of the D435 gets worse with the distance: its error grows with the square of the distance, about 2 % at 2 m. The door of the hall is 8 m away. Beyond 5 m, `PersonTracker` also uses the height of the box. A person of height $H$, seen $h$ pixels tall by a lens of focal length $f$ (in pixels), is at the distance $d = f H / h$. The two distances are mixed, each with the weight of its precision. $H$ is 1.7 m: a child looks farther than it is, by the ratio of the heights.
+
+![A side view of a camera: a person of height H at distance d is seen h pixels tall at the focal length f, so d = f · H / h. Under 5 m the depth image gives the distance; beyond, the height of the box is used too.](images/person-distance.svg)
 
 ## 🔢 The same person from image to image: the tracker
 
@@ -55,6 +57,8 @@ Each person followed is a **track**: a position and a speed on the floor, smooth
 
 A sure box that matches nothing starts a track. A track gets its id after three matches, so one false box makes no person. A track without a match for one second is dropped. Its id is never used again. The belief of a track is `person_<id>`.
 
+![A sure box that matches no track starts a new track without an id. After three matches the track is confirmed as person_7. A sure or an unsure box within 1 m keeps it alive. Without a match for one second it is dropped, and its id is never used again.](images/person-track.svg)
+
 Two people who cross very close may swap their ids: the tracker does not look at their appearance. The face, below, repairs this for the people who come back.
 
 ## 🪪 Who it is: the face
@@ -65,6 +69,8 @@ A track lives while the person stays in view. When a visitor leaves and comes ba
 
 Two embeddings of the same person point in nearly the same direction. Their cosine is near 1, and SFace says it is the same person above 0.363. A person is not in two places: an identity seen on another track less than a second ago is not given to this face. The people of the simulation are made from the same body of MakeHuman, and a child can look like its mother to SFace. A face that matches no one starts a new identity, named after the track where it was first seen. A person who comes back on a new track gets the old id, so the beliefs about this person, and what the robot remembers of it, stay. Each new view of a known face moves the mean embedding of the person, which gets surer.
 
+![The box of a track gives the upper half of the body. YuNet finds the face and five points, the face is aligned into a square of 112 pixels, and SFace turns it into 128 numbers. The cosine with each known face decides: above 0.363 the old id comes back, else a new identity starts.](images/person-face.svg)
+
 The ArcFace models of InsightFace are more accurate, but they are for research only, not for a product. SFace has a free license.
 
 A face must be about 64 pixels wide to be recognised: with 720 pixels over 42 degrees, this is a face at 2.2 m. The robot sees a person far away, but it knows who it is only near the desk.
@@ -73,9 +79,11 @@ A face must be about 64 pixels wide to be recognised: with 720 pixels over 42 de
 
 The tracker gives a speed. The part of this speed on the line from the person to the robot is the **approach speed**: positive when the person comes nearer, negative when it goes away, zero when it passes by. The query `(approaching p)` holds when this speed is 0.25 m/s or more and the person is nearer than 5 m. The query has no hysteresis: a tree that must not change its mind keeps what it decided with `(memory k)`.
 
+![A top view: the tracker gives the speed v of the person. Its part on the line from the person to the robot is the approach speed.](images/approach-speed.svg)
+
 ## 👁 Look at the person: the gaze
 
-The skill `LookAt` of the plugin turns the head toward the face of the person the robot attends to. The point of the face is the belief, lifted to 1.5 m above the floor. Seen in the frame of the yaw link of the head, the point gives the turn left or right, atan2(y, x). Seen in the frame of the pitch link, it gives the turn up or down, atan2(−z, √(x² + y²)). The joints move at 1.5 rad/s at most, inside their limits. Below 0.02 rad of error they do not move, so the head does not shake. When the person is not seen any more, the head looks at the last place seen for two seconds, then to the front.
+The skill `LookAt` of the plugin turns the head toward the face of the person the robot attends to. The point of the face is the belief, lifted to 1.5 m above the floor. Seen in the frame of the yaw link of the head, the point gives the turn left or right, atan2(y, x). Seen in the frame of the pitch link, it gives the turn up or down, $\operatorname{atan2}(-z, \sqrt{x^2 + y^2})$. The joints move at 1.5 rad/s at most, inside their limits. Below 0.02 rad of error they do not move, so the head does not shake. When the person is not seen any more, the head looks at the last place seen for two seconds, then to the front.
 
 ## 🎯 Whom to look at: the attention
 
@@ -109,6 +117,6 @@ A sentence of the story may carry its meaning: the slots it tells (`name: Alice 
 
 ## 🔗 See also
 
-- [Skills, the scheduler and behavior trees](04-skills-and-behavior-trees.md#-reactive-behaviors): the conditions on the beliefs, and the reactive behaviors.
+- [Skills, the scheduler and behavior trees](07-skills-and-behavior-trees.md#-reactive-behaviors): the conditions on the beliefs, and the reactive behaviors.
 - [Story file](../reference/story-file.md): how the people of the simulation move and talk.
 - [ROADMAP-HRI.md](../../ROADMAP-HRI.md): what is still missing for the reception robot.

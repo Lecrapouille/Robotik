@@ -16,7 +16,7 @@
 //! before it. The factory runs each cell as its own scenario, and joins them
 //! only by buffers of parts, as on a real line: a cell knows the parts
 //! waiting and the room downstream, never the truth of another cell
-//! (doc/concepts/10-cells-and-factories.md).
+//! (doc/concepts/11-cells-and-factories.md).
 //!
 //! @par Contract
 //! - Promises: every cell moves by the same @c dt at each step; a buffer
