@@ -134,3 +134,76 @@ TEST(EnvironmentPool, ThreadsDoNotChangeTheResults)
         EXPECT_DOUBLE_EQ(serial[i].reward, parallel[i].reward);
     }
 }
+
+//! An environment whose step throws: a skill holds its robot, a file is wrong.
+class BrokenEnvironment final: public robotik::Environment
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    explicit BrokenEnvironment(bool p_broken) : m_broken(p_broken) {}
+
+    // -----------------------------------------------------------------------------
+    std::size_t observationSize() const override
+    {
+        return 1U;
+    }
+
+    // -----------------------------------------------------------------------------
+    std::size_t actionSize() const override
+    {
+        return 1U;
+    }
+
+    // -----------------------------------------------------------------------------
+    void reset(robotik::Seed /*p_seed*/, std::span<float> p_observation) override
+    {
+        p_observation[0] = 0.0F;
+    }
+
+    // -----------------------------------------------------------------------------
+    robotik::StepResult step(std::span<float const> /*p_action*/,
+                             std::span<float> p_observation) override
+    {
+        if (m_broken)
+        {
+            throw std::logic_error("the arm is held by a skill");
+        }
+        p_observation[0] += 1.0F;
+        return {};
+    }
+
+private:
+
+    bool m_broken;
+};
+
+// -----------------------------------------------------------------------------
+TEST(EnvironmentPool, AnExceptionOfAWorkerIsThrownByStep)
+{
+    for (std::size_t threads : { 1U, 4U })
+    {
+        // Environments 2 and 5 throw: the error names the lowest.
+        robotik::EnvironmentPool pool(
+            6U,
+            [](std::size_t p_index)
+            { return std::make_unique<BrokenEnvironment>(p_index == 2U || p_index == 5U); },
+            robotik::Seed{ 1 },
+            threads);
+        pool.reset();
+        try
+        {
+            pool.step();
+            FAIL() << "step did not throw on " << threads << " threads";
+        }
+        catch (std::runtime_error const& e)
+        {
+            EXPECT_STREQ(e.what(), "environment 2 of the pool: the arm is held by a skill");
+        }
+        // The others made their step, and the pool still works.
+        EXPECT_EQ(pool.observation(0)[0], 1.0F);
+        EXPECT_EQ(pool.observation(4)[0], 1.0F);
+        EXPECT_THROW(pool.step(), std::runtime_error);
+        EXPECT_EQ(pool.observation(0)[0], 2.0F);
+    }
+}

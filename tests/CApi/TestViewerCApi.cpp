@@ -306,3 +306,34 @@ TEST(ViewerCApi, EveryCopyOfAPoolSeesWhenThePoolHasEyes)
     rk_pool_close(pool);
     rkv_close(view);
 }
+
+// -----------------------------------------------------------------------------
+TEST(ViewerCApi, ACopyThatThrowsInAWorkerIsAnErrorNotACrash)
+{
+    std::error_code error;
+    std::filesystem::path const plugins =
+        std::filesystem::read_symlink("/proc/self/exe", error).parent_path().parent_path() / "lib" / "robotik" / "plugins";
+    std::filesystem::path const scenario =
+        plugins / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml";
+    if (!std::filesystem::is_regular_file(plugins / "PickAndPlace/librobotik_pick_and_place.so"))
+    {
+        GTEST_SKIP() << "pick and place plugin is not built";
+    }
+    // The skills of this scenario hold the arm: the actions of the pool may
+    // not command it, and the step of each copy throws on its worker.
+    rk_pool* pool = rk_pool_open(scenario.c_str(), plugins.c_str(), nullptr, 2, 2, 1, nullptr, nullptr,
+                                 nullptr, 0, 0, 0.05, 0.01, 0, nullptr, 0, nullptr);
+    ASSERT_NE(pool, nullptr) << rk_last_error();
+    ASSERT_EQ(rk_pool_reset(pool), RK_OK) << rk_last_error();
+    // The planner gives the arm to a skill after a few steps.
+    int status = RK_OK;
+    for (int step = 0; step < 40 && status == RK_OK; ++step)
+    {
+        status = rk_pool_step(pool);
+    }
+    EXPECT_EQ(status, RK_ERROR);
+    EXPECT_NE(std::string(rk_last_error()).find("environment 0 of the pool"), std::string::npos)
+        << rk_last_error();
+    EXPECT_NE(std::string(rk_last_error()).find("held by skill"), std::string::npos) << rk_last_error();
+    rk_pool_close(pool);
+}

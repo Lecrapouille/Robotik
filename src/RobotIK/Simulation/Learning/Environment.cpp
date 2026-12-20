@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <string>
 
 namespace robotik
 {
@@ -66,6 +67,7 @@ EnvironmentPool::EnvironmentPool(std::size_t p_count,
     m_returns.assign(p_count, 0.0);
     m_steps.assign(p_count, 0U);
     m_finished_episodes.assign(p_count, Episode{});
+    m_errors.assign(p_count, nullptr);
 
     std::size_t workers =
         p_threads != 0U ? p_threads
@@ -136,13 +138,22 @@ void EnvironmentPool::run(std::size_t p_worker)
     std::size_t const stride = std::max<std::size_t>(1U, m_workers.size());
     for (std::size_t i = p_worker; i < m_environments.size(); i += stride)
     {
-        if (m_reset)
+        // An exception must not leave a worker thread (std::terminate): the
+        // calling thread throws it once the generation ended.
+        try
         {
-            restart(i);
+            if (m_reset)
+            {
+                restart(i);
+            }
+            else
+            {
+                advance(i);
+            }
         }
-        else
+        catch (...)
         {
-            advance(i);
+            m_errors[i] = std::current_exception();
         }
     }
 }
@@ -179,16 +190,42 @@ void EnvironmentPool::dispatch(bool p_reset)
     if (m_workers.empty())
     {
         run(0U);
+    }
+    else
+    {
+        {
+            std::lock_guard const lock(m_mutex);
+            m_pending = m_workers.size();
+            ++m_generation;
+        }
+        m_start.notify_all();
+        std::unique_lock lock(m_mutex);
+        m_finished.wait(lock, [this]() { return m_pending == 0U; });
+    }
+    rethrow();
+}
+
+// -----------------------------------------------------------------------------
+void EnvironmentPool::rethrow()
+{
+    // The lowest index: the error does not depend on the threads.
+    auto const first = std::ranges::find_if(
+        m_errors, [](std::exception_ptr const& p_error) { return p_error != nullptr; });
+    if (first == m_errors.end())
+    {
         return;
     }
+    std::exception_ptr const error = *first;
+    auto const index = static_cast<std::size_t>(first - m_errors.begin());
+    std::ranges::fill(m_errors, nullptr);
+    try
     {
-        std::lock_guard const lock(m_mutex);
-        m_pending = m_workers.size();
-        ++m_generation;
+        std::rethrow_exception(error);
     }
-    m_start.notify_all();
-    std::unique_lock lock(m_mutex);
-    m_finished.wait(lock, [this]() { return m_pending == 0U; });
+    catch (std::exception const& e)
+    {
+        throw std::runtime_error("environment " + std::to_string(index) + " of the pool: " + e.what());
+    }
 }
 
 // -----------------------------------------------------------------------------

@@ -37,6 +37,7 @@
 
 #include <condition_variable>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -264,9 +265,16 @@ public:
     }
 
     //! Restarts every environment at its episode 0.
+    //! @throw What an environment threw (see @ref step).
     void reset();
 
     //! Steps every environment with its row of @ref actions.
+    //! @throw What an environment threw, on the calling thread, once every
+    //!   worker finished: a @c std::runtime_error that names the
+    //!   environment (the one of the lowest index when several threw), or
+    //!   the exception itself when it is not a @c std::exception. The other
+    //!   environments made their step; the one that threw is left as it
+    //!   was then: reset the pool before stepping it again.
     void step();
 
     // --- Buffers (row i belongs to environment i) ----------------------------
@@ -336,8 +344,12 @@ private:
     void advance(std::size_t p_index);
     //! Starts the next episode of environment @p_index.
     void restart(std::size_t p_index);
-    //! Runs one generation on every worker and waits for them.
+    //! Runs one generation on every worker and waits for them, then throws
+    //! what an environment threw (@ref step).
     void dispatch(bool p_reset);
+    //! Throws the error of the lowest environment that threw, if any, and
+    //! forgets the errors.
+    void rethrow();
 
 private:
 
@@ -370,6 +382,9 @@ private:
     std::vector<Episode> m_finished_episodes;
     //! Every finished episode.
     std::vector<Episode> m_episodes;
+    //! What each environment threw during the last generation, or null. A
+    //! worker writes only the rows of its environments.
+    std::vector<std::exception_ptr> m_errors;
 
     // Workers: environment i runs on worker i % workers.
     //! Worker threads; empty runs on the calling thread.
