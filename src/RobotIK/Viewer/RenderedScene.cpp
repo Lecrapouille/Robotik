@@ -313,6 +313,18 @@ void RenderedScene::record(Seconds p_now) noexcept
 {
     bool const reset = m_last_record && p_now < *m_last_record;
     m_last_record = p_now;
+    if (reset)
+    {
+        // A picture of the run before is not for the new one.
+        for (auto& camera : m_cameras)
+        {
+            camera->forget();
+        }
+    }
+    if (!m_deferred)
+    {
+        renderCameras();
+    }
     // 1 mm: a robot at rest adds no point, so the path keeps its history.
     constexpr float MOVED = 0.001F;
     for (Trail& trail : m_trails)
@@ -335,6 +347,21 @@ void RenderedScene::record(Seconds p_now) noexcept
         }
         points.push_back(at);
     }
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::renderCameras() noexcept
+{
+    for (auto& camera : m_cameras)
+    {
+        camera->render();
+    }
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::deferCameras(bool p_deferred) noexcept
+{
+    m_deferred = p_deferred;
 }
 
 // -----------------------------------------------------------------------------

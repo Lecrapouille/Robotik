@@ -67,7 +67,7 @@ extern "C" {
 //! Version of this interface. It changes when a function is removed, or
 //! when its arguments or its meaning change; a caller compares it with
 //! @ref rk_api_version before its first call.
-#define RK_API_VERSION 3
+#define RK_API_VERSION 4
 
 // ============================================================================
 // Results and errors
@@ -367,12 +367,19 @@ RK_API char const* rk_run(char const* p_file,
 //! @param p_max_steps Actions per episode before a time limit; 0: none.
 //! @param p_view Makes the 3D views of the environments shown, or NULL for
 //!   none. The environments are built on the calling thread (the thread of
-//!   the OpenGL context), then stepped by the workers: give a view that only
-//!   watches, whose steps use no GPU (@c cameras 0), and draw between two
+//!   the OpenGL context), then stepped by the workers; draw between two
 //!   @ref rk_pool_step.
 //! @param p_shown The environments shown, from 0: 1 for environment 0
 //!   alone, the number of tiles of the view for a grid (@c rkv_window_open).
 //!   0, or a NULL view: none. At most @p p_count.
+//! @param p_eyes NULL: the robots are blind, as in robotik-run, and the
+//!   steps use no GPU (give then a @p p_view that only watches,
+//!   @c rkv_maker(view, 0)). Else every copy renders its robot cameras: the
+//!   copies not shown get their scene from @p p_eyes (@c rkv_eyes), the
+//!   copies shown from @p p_view (give @c rkv_maker(view, 1)), and
+//!   @ref rk_pool_step draws the pictures after the step of the workers, on
+//!   the calling thread. A camera then sees the world at the end of the
+//!   action before (@ref rk_pool_camera_frame).
 //! @return The pool, or NULL (@ref rk_last_error).
 RK_API rk_pool* rk_pool_open(char const* p_file,
                              char const* p_plugins,
@@ -389,7 +396,8 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
                              double p_physics,
                              int p_max_steps,
                              rk_view_maker const* p_view,
-                             int p_shown);
+                             int p_shown,
+                             rk_view_maker const* p_eyes);
 
 //! Frees the pool and joins its threads. NULL is allowed.
 RK_API void rk_pool_close(rk_pool* p_pool);
@@ -446,7 +454,9 @@ RK_API char const* rk_sensors(void* p_handle, int p_owner);
 //! The colours of the last picture of a camera of the robot. A camera has a
 //! picture when something renders it: the scene of a view made with
 //! @c rkv_maker(view, 1) (robotik_viewer_c.h); without it, the robot is
-//! blind and the camera has none.
+//! blind and the camera has none. The scene draws the picture after the
+//! step in which the camera asked for it, and the camera takes it at its
+//! next sample: a picture shows the world one step before its time.
 //! @param p_name The name of the camera.
 //! @param p_info 4 values written: width, height, channels (3 for RGB, 1
 //!   for gray; 0 without a picture) and the time of the picture (s).
@@ -462,6 +472,18 @@ RK_API int rk_camera_frame(void* p_handle,
                            double* p_info,
                            uint8_t* p_out,
                            long long p_capacity);
+
+//! @ref rk_camera_frame for the robot of copy @p p_copy of a pool. The
+//! copies render their cameras when the pool was opened with eyes
+//! (@ref rk_pool_open); the pictures are drawn after each
+//! @ref rk_pool_step, so a camera shows the world at the end of the action
+//! before. @c RK_ERROR also for a copy the pool does not have.
+RK_API int rk_pool_camera_frame(rk_pool* p_pool,
+                                int p_copy,
+                                char const* p_name,
+                                double* p_info,
+                                uint8_t* p_out,
+                                long long p_capacity);
 
 // ============================================================================
 // The scene: the bodies of an object and their poses, to draw them yourself

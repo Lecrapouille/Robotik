@@ -347,6 +347,29 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Draws the pictures the robot cameras asked for during the steps, at
+    //! the poses of the world now: the next samples of the cameras take
+    //! them. @ref record calls it, unless @ref deferCameras was called; call
+    //! it on the thread where the OpenGL context is current, between two
+    //! steps. Does nothing in a view that renders no camera.
+    // -------------------------------------------------------------------------
+    virtual void renderCameras() noexcept
+    {
+        /* no-op */
+    }
+
+    // -------------------------------------------------------------------------
+    //! @param p_deferred True: @ref record no longer draws the cameras, the
+    //!   owner of the loop calls @ref renderCameras after the steps. For
+    //!   copies stepped on threads where no OpenGL context is current (a
+    //!   pool of learning environments).
+    // -------------------------------------------------------------------------
+    virtual void deferCameras(bool /*p_deferred*/) noexcept
+    {
+        /* no-op */
+    }
+
+    // -------------------------------------------------------------------------
     //! @return True when a ground image was painted: the host then does not
     //!   draw its own floor.
     // -------------------------------------------------------------------------

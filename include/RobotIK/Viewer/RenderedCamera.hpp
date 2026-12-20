@@ -52,6 +52,14 @@ class RenderedScene;
 //! simulation loads its world; a host reads @ref getTarget to show what the
 //! camera drew last.
 //!
+//! How: the picture is drawn after the step, not during it. A sample of the
+//! camera that finds no new picture asks for one and takes nothing; the
+//! scene draws the cameras that asked once the step ended
+//! (@ref RenderedScene::renderCameras), on the thread of the OpenGL
+//! context; the next sample takes the picture. The robot so sees the world
+//! of the end of the step before, as a real camera that has a latency, and
+//! the copies of a pool can step on other threads.
+//!
 //! @code
 //! // In a panel of the simulator: the last picture drawn by the camera.
 //! if (auto const* source =
@@ -78,12 +86,25 @@ public:
                    compages::world::Entity p_link);
 
     // -------------------------------------------------------------------------
-    //! Draws the scene from the camera and writes the colours (RGB8, top
-    //! row first) and, for an RGB-D camera, the depth along the optical axis
-    //! (+infinity where nothing was drawn) into @p_frame.
-    //! @return false when the GPU could not draw or read the picture.
+    //! Gives @p_frame the picture drawn after the last step: the colours
+    //! (RGB8, top row first) and, for an RGB-D camera, the depth along the
+    //! optical axis (+infinity where nothing was drawn). Each picture is
+    //! given once. Without a new picture, asks for one (@ref render).
+    //! @return false when there is no new picture yet.
     // -------------------------------------------------------------------------
     bool capture(Camera const& p_camera, CameraFrame& p_frame) noexcept override;
+
+    // -------------------------------------------------------------------------
+    //! Draws the scene from the camera when a capture asked for a picture
+    //! since the last one: the next capture takes it. Call it on the thread
+    //! where the OpenGL context is current, between two steps.
+    // -------------------------------------------------------------------------
+    void render() noexcept;
+
+    // -------------------------------------------------------------------------
+    //! Drops the picture not taken and the request: a new run starts.
+    // -------------------------------------------------------------------------
+    void forget() noexcept;
 
     // -------------------------------------------------------------------------
     //! Moves the camera entity to the mount of @p_camera: call it after a
@@ -99,10 +120,22 @@ public:
 
 private:
 
+    //! Draws the picture into @ref m_picture.
+    //! @return false when the GPU could not draw or read it.
+    bool draw() noexcept;
+
     //! The view that owns the scene: sends it to the GPU before a capture.
     RenderedScene& m_owner;
+    //! The sensor drawn; lives as long as the simulation that owns the scene.
+    Camera const& m_camera;
     compages::world::Entity m_entity;
     compages::renderer::RenderTarget m_target;
+    //! The last picture drawn, waiting for a capture.
+    CameraFrame m_picture;
+    //! A capture asked for a picture: the next @ref render draws it.
+    bool m_wanted = false;
+    //! @ref m_picture holds a picture no capture took yet.
+    bool m_fresh = false;
 };
 
 } // namespace robotik

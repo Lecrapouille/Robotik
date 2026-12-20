@@ -40,6 +40,8 @@ struct rkv_view
     robotik::ViewMaker watching;
     //! The same, whose scene gives their pictures to the robot cameras.
     robotik::ViewMaker seeing;
+    //! Makes a scene that is not a tile and renders the robot cameras.
+    robotik::ViewMaker eyes;
 
     // -----------------------------------------------------------------------------
     //! Keeps the two makers of the mosaic, once it exists.
@@ -47,6 +49,7 @@ struct rkv_view
     {
         watching = mosaic().maker(false);
         seeing = mosaic().maker(true);
+        eyes = mosaic().eyes();
     }
 
     // -----------------------------------------------------------------------------
@@ -120,6 +123,17 @@ void* makeSeeing(void* p_world, void* p_user)
     return guarded<void*>(nullptr, [&]() -> void* {
         rkv_view& view = need(static_cast<rkv_view*>(p_user));
         return view.seeing(*static_cast<compages::world::World*>(p_world)).release();
+    });
+}
+
+// ----------------------------------------------------------------------------
+//! A scene that is not a tile and renders the robot cameras.
+// ----------------------------------------------------------------------------
+void* makeEyes(void* p_world, void* p_user)
+{
+    return guarded<void*>(nullptr, [&]() -> void* {
+        rkv_view& view = need(static_cast<rkv_view*>(p_user));
+        return view.eyes(*static_cast<compages::world::World*>(p_world)).release();
     });
 }
 
@@ -206,6 +220,18 @@ RK_API rk_view_maker rkv_maker(rkv_view* p_view, int p_cameras)
     if (p_view != nullptr)
     {
         maker.make = p_cameras != 0 ? &makeSeeing : &makeWatching;
+        maker.user = p_view;
+    }
+    return maker;
+}
+
+// ----------------------------------------------------------------------------
+RK_API rk_view_maker rkv_eyes(rkv_view* p_view)
+{
+    rk_view_maker maker{};
+    if (p_view != nullptr)
+    {
+        maker.make = &makeEyes;
         maker.user = p_view;
     }
     return maker;

@@ -105,10 +105,11 @@ public:
     // *************************************************************************
     struct Options
     {
-        //! The view gives their pictures to the robot cameras. Set it to
-        //! false for a view that only watches (Gymnasium @c render_mode):
-        //! the robot then sees what it sees headless (@c perception.blind),
-        //! so the run is the same with and without the view.
+        //! The view gives their pictures to the robot cameras, drawn after
+        //! each step (@ref renderCameras). Set it to false for a view that
+        //! only watches (Gymnasium @c render_mode): the robot then sees what
+        //! it sees headless (@c perception.blind), so the run is the same
+        //! with and without the view.
         bool cameras = true;
         //! The font of the speech bubbles of the people (a TrueType file).
         //! Empty: the people say nothing visible.
@@ -248,6 +249,8 @@ public:
              Length p_height) override;
     void setShown(compages::world::Entity p_entity, bool p_shown) override;
     void record(Seconds p_now) noexcept override;
+    void renderCameras() noexcept override;
+    void deferCameras(bool p_deferred) noexcept override;
 
     [[nodiscard]] bool hasGround() const override
     {
@@ -319,6 +322,8 @@ private:
     bool m_sheet_ready = false;
     std::map<compages::world::EntityId, ActorModel> m_actors;
     Options m_options;
+    //! @ref record does not draw the cameras (@ref deferCameras).
+    bool m_deferred = false;
     bool m_font_loaded = false;
     //! The scene was sent to the GPU once (@ref upload).
     bool m_uploaded = false;

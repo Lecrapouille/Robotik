@@ -168,10 +168,10 @@ TEST(ViewerCApi, AGridShowsTheCopiesOfAPool)
     rk_view_maker const maker = rkv_maker(view, 0);
     // Four copies stepped by four threads, all shown.
     EXPECT_EQ(rk_pool_open(scenario.c_str(), plugins.c_str(), nullptr, 4, 4, 1, nullptr, nullptr,
-                           nullptr, 0, 0, 0.05, 0.01, 0, &maker, 5),
+                           nullptr, 0, 0, 0.05, 0.01, 0, &maker, 5, nullptr),
               nullptr);
     rk_pool* pool = rk_pool_open(scenario.c_str(), plugins.c_str(), nullptr, 4, 4, 1, nullptr, nullptr,
-                                 nullptr, 0, 0, 0.05, 0.01, 0, &maker, 4);
+                                 nullptr, 0, 0, 0.05, 0.01, 0, &maker, 4, nullptr);
     ASSERT_NE(pool, nullptr) << rk_last_error();
     long long sizes[3] = {};
     ASSERT_EQ(rk_pool_sizes(pool, sizes), RK_OK);
@@ -260,5 +260,49 @@ TEST(ViewerCApi, TheSimulationChoosesWhetherItsCamerasSee)
         rkv_detach(view);
         rk_simulation_close(sim);
     }
+    rkv_close(view);
+}
+
+// -----------------------------------------------------------------------------
+TEST(ViewerCApi, EveryCopyOfAPoolSeesWhenThePoolHasEyes)
+{
+    std::error_code error;
+    std::filesystem::path const plugins =
+        std::filesystem::read_symlink("/proc/self/exe", error).parent_path().parent_path() / "lib" / "robotik" / "plugins";
+    std::filesystem::path const scenario =
+        plugins / "PickAndPlace/scenarios/pick_and_place.rl.yaml";
+    if (!std::filesystem::is_regular_file(plugins / "PickAndPlace/librobotik_pick_and_place.so"))
+    {
+        GTEST_SKIP() << "pick and place plugin is not built";
+    }
+    rkv_view* view = rkv_offscreen_open(1, 1);
+    if (view == nullptr)
+    {
+        GTEST_SKIP() << "no OpenGL context without a window: " << rkv_last_error();
+    }
+    // Copy 0 is the tile, the two others only see; three threads step them.
+    rk_view_maker const seeing = rkv_maker(view, 1);
+    rk_view_maker const eyes = rkv_eyes(view);
+    rk_pool* pool = rk_pool_open(scenario.c_str(), plugins.c_str(), nullptr, 3, 3, 1, nullptr, nullptr,
+                                 nullptr, 0, 0, 0.05, 0.01, 0, &seeing, 1, &eyes);
+    ASSERT_NE(pool, nullptr) << rk_last_error();
+    ASSERT_EQ(rk_pool_reset(pool), RK_OK) << rk_last_error();
+    double info[4] = {};
+    for (int copy = 0; copy < 3; ++copy)
+    {
+        EXPECT_EQ(rk_pool_camera_frame(pool, copy, "wrist_camera", info, nullptr, 0), 0);
+    }
+    for (int step = 0; step < 3; ++step)
+    {
+        ASSERT_EQ(rk_pool_step(pool), RK_OK) << rk_last_error();
+    }
+    for (int copy = 0; copy < 3; ++copy)
+    {
+        EXPECT_EQ(rk_pool_camera_frame(pool, copy, "wrist_camera", info, nullptr, 0), 1) << copy;
+        EXPECT_GT(info[0] * info[1] * info[2], 0.0);
+    }
+    EXPECT_EQ(rk_pool_camera_frame(pool, 3, "wrist_camera", info, nullptr, 0), RK_ERROR);
+    rkv_detach(view);
+    rk_pool_close(pool);
     rkv_close(view);
 }

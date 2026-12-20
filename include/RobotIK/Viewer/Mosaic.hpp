@@ -103,6 +103,14 @@ public:
     [[nodiscard]] ViewMaker maker(bool p_cameras);
 
     // -------------------------------------------------------------------------
+    //! Makes a scene that renders the robot cameras and is not a tile: the
+    //! copies of a pool that the grid does not show but whose robots see.
+    //! The scene loads its meshes in the context of the mosaic; the object
+    //! opened owns it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] ViewMaker eyes();
+
+    // -------------------------------------------------------------------------
     //! Draws every tile into the render pass the host opened (a window),
     //! the empty ones in the colour of the gaps.
     //! @param p_now The time of the simulations: the clips of the people

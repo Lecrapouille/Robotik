@@ -182,6 +182,13 @@ public:
         return *m_world;
     }
 
+    //! @return The 3D view made by the maker given to @ref open, or null
+    //!   (headless).
+    [[nodiscard]] SceneView* getView()
+    {
+        return m_view.get();
+    }
+
 private:
 
     StandaloneSimulation();

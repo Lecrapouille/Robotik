@@ -115,7 +115,7 @@ TEST(CApi, AFileThatDoesNotOpenIsAMessage)
     EXPECT_EQ(rk_simulation_open("no/such.scenario.yaml", nullptr, nullptr), nullptr);
     EXPECT_STRNE(rk_last_error(), "");
     EXPECT_EQ(rk_pool_open("no/such.scenario.yaml", nullptr, nullptr, 0, 0, 1,
-                           nullptr, nullptr, nullptr, 0, 0, 0.05, 0.01, 0, nullptr, 0),
+                           nullptr, nullptr, nullptr, 0, 0, 0.05, 0.01, 0, nullptr, 0, nullptr),
               nullptr);
     EXPECT_STRNE(rk_last_error(), "");
 }
@@ -286,7 +286,7 @@ TEST(CApi, EachCopyOfAPoolHasItsScene)
     std::string const file = repoFile(
         "tests/Plugin/fixtures/scenarios_only/scenarios/desk_walk.scenario.yaml").string();
     rk_pool* pool = rk_pool_open(file.c_str(), nullptr, nullptr, 2, 1, 1, nullptr, nullptr,
-                                 nullptr, 0, 0, 0.05, 0.01, 0, nullptr, 0);
+                                 nullptr, 0, 0, 0.05, 0.01, 0, nullptr, 0, nullptr);
     ASSERT_NE(pool, nullptr) << rk_last_error();
     rk_scene* first = rk_pool_scene(pool, 0);
     rk_scene* second = rk_pool_scene(pool, 1);

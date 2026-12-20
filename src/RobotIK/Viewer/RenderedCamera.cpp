@@ -15,6 +15,7 @@
 #include <cstring>
 #include <iostream>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 namespace robotik
@@ -25,7 +26,7 @@ RenderedCamera::RenderedCamera(
     RenderedScene& p_owner,
     Camera const& p_camera,
     compages::world::Entity p_link)
-    : m_owner(p_owner)
+    : m_owner(p_owner), m_camera(p_camera)
 {
     compages::renderer::Scene& scene = p_owner.getScene();
     compages::world::Entity const active = scene.activeCamera();
@@ -46,9 +47,43 @@ RenderedCamera::RenderedCamera(
 }
 
 // -----------------------------------------------------------------------------
-bool RenderedCamera::capture(Camera const& p_camera,
+bool RenderedCamera::capture(Camera const& /*p_camera*/,
                              CameraFrame& p_frame) noexcept
 {
+    if (!m_fresh)
+    {
+        m_wanted = true;
+        return false;
+    }
+    m_fresh = false;
+    std::swap(p_frame.rgb, m_picture.rgb);
+    std::swap(p_frame.depth, m_picture.depth);
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+void RenderedCamera::render() noexcept
+{
+    if (!m_wanted)
+    {
+        return;
+    }
+    m_wanted = false;
+    m_fresh = draw();
+}
+
+// -----------------------------------------------------------------------------
+void RenderedCamera::forget() noexcept
+{
+    m_wanted = false;
+    m_fresh = false;
+}
+
+// -----------------------------------------------------------------------------
+bool RenderedCamera::draw() noexcept
+{
+    Camera const& p_camera = m_camera;
+    CameraFrame& p_frame = m_picture;
     CameraIntrinsics const& intrinsics = p_camera.getIntrinsics();
     if (auto sized = m_target.resize(intrinsics.width, intrinsics.height); !sized)
     {

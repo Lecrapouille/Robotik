@@ -110,13 +110,16 @@ TEST(RenderedScene, DrawsTheSimulationAndTheRobotCamera)
     EXPECT_EQ(picture.value().getWidth(), 320U);
     EXPECT_GT(countDrawn(picture.value()), 320U * 240U / 10U);
 
-    // The wrist camera draws its own picture, read by the robot code.
+    // The wrist camera draws its own picture after a step, read by the robot
+    // code at the next sample.
     robotik::Camera const& camera =
         run.simulation().cell().robot().requireSensor<robotik::Camera>("wrist_camera");
-    robotik::CameraFrame frame;
-    ASSERT_TRUE(view->getCameras().front()->capture(camera, frame));
+    robotik::CameraFrame const& frame = camera.getFrame();
+    ASSERT_TRUE(frame.valid);
+    EXPECT_GT(frame.stamp.value(), 0.0);
     EXPECT_EQ(frame.rgb.getWidth(), camera.getIntrinsics().width);
     EXPECT_EQ(frame.rgb.getHeight(), camera.getIntrinsics().height);
+    EXPECT_TRUE(view->getCameras().front()->getTarget().valid());
 }
 
 // -----------------------------------------------------------------------------

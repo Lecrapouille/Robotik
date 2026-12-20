@@ -56,6 +56,18 @@ ViewMaker Mosaic::maker(bool p_cameras)
 }
 
 // -----------------------------------------------------------------------------
+ViewMaker Mosaic::eyes()
+{
+    return [this](compages::world::World& p_world)
+    {
+        RenderedScene::Options options = m_view;
+        options.cameras = true;
+        options.trail.clear();
+        return std::unique_ptr<SceneView>(std::make_unique<RenderedScene>(p_world, options));
+    };
+}
+
+// -----------------------------------------------------------------------------
 void Mosaic::setTrail(std::string p_frame, std::size_t p_points)
 {
     m_view.trail = std::move(p_frame);

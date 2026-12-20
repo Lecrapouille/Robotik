@@ -102,6 +102,12 @@ RK_API void rkv_close(rkv_view* p_view);
 //!   cameras.
 RK_API rk_view_maker rkv_maker(rkv_view* p_view, int p_cameras);
 
+//! @return The maker of a scene that renders the robot cameras in the
+//!   context of this view, but is not a tile: give it to @c rk_pool_open
+//!   (@c p_eyes) for the copies that the view does not show. A maker of a
+//!   NULL view makes nothing.
+RK_API rk_view_maker rkv_eyes(rkv_view* p_view);
+
 //! The objects that own the views drawn are about to be closed: the view
 //! draws nothing until the next object is opened with its maker, which
 //! starts at the first tile.

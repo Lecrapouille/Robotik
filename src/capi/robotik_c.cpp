@@ -594,6 +594,13 @@ public:
     }
 
     // -----------------------------------------------------------------------------
+    //! The 3D view of the copy, or null.
+    robotik::SceneView* view()
+    {
+        return m_standalone.getView();
+    }
+
+    // -----------------------------------------------------------------------------
     std::size_t observationSize() const override
     {
         return 2U * m_joints + m_spec.observations.size();
@@ -708,6 +715,38 @@ struct rk_pool
     std::string text;
     //! The scene of each copy, made at its first rk_pool_scene.
     std::vector<std::unique_ptr<rk_scene>> scenes;
+    //! The copies render their robot cameras after each rk_pool_step.
+    bool cameras = false;
+
+    // -----------------------------------------------------------------------------
+    //! Copy @p p_copy, or throws when the pool has none of this index.
+    ScenarioEnvironment& copy(int p_copy)
+    {
+        if (p_copy < 0 || static_cast<std::size_t>(p_copy) >= pool->size())
+        {
+            fail("no copy " + std::to_string(p_copy) + " in a pool of " +
+                 std::to_string(pool->size()));
+        }
+        return static_cast<ScenarioEnvironment&>(pool->environment(static_cast<std::size_t>(p_copy)));
+    }
+
+    // -----------------------------------------------------------------------------
+    //! The copies draw the pictures their cameras asked for during the step,
+    //! on this thread, where the OpenGL context is current.
+    void renderCameras()
+    {
+        if (!cameras)
+        {
+            return;
+        }
+        for (std::size_t i = 0; i < pool->size(); ++i)
+        {
+            if (robotik::SceneView* view = copy(static_cast<int>(i)).view())
+            {
+                view->renderCameras();
+            }
+        }
+    }
 
     // -----------------------------------------------------------------------------
     //! The joints of the first environment: the same in every copy.
@@ -1163,7 +1202,8 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
                              double p_physics,
                              int p_max_steps,
                              rk_view_maker const* p_view,
-                             int p_shown)
+                             int p_shown,
+                             rk_view_maker const* p_eyes)
 {
     return guarded<rk_pool*>(nullptr, [&]() -> rk_pool* {
         if (p_file == nullptr)
@@ -1204,19 +1244,30 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
         spec.max_steps = static_cast<std::uint32_t>(std::max(0, p_max_steps));
         LearningSpec const copy = spec;
         robotik::ViewMaker const view = viewOf(p_view);
+        robotik::ViewMaker const eyes = viewOf(p_eyes);
         auto const shown = static_cast<std::size_t>(p_shown);
         // The pool builds its environments on this thread: the ones shown
         // load their meshes where the OpenGL context is current.
         handle->pool = std::make_unique<robotik::EnvironmentPool>(
             static_cast<std::size_t>(p_count),
-            [copy, view, shown](std::size_t p_index)
+            [copy, view, eyes, shown](std::size_t p_index)
             {
                 return std::make_unique<ScenarioEnvironment>(
-                    copy, p_index < shown ? view : robotik::ViewMaker{});
+                    copy, p_index < shown && view ? view : eyes);
             },
             robotik::Seed(p_seed),
             static_cast<std::size_t>(std::max(0, p_threads)));
         handle->ends.assign(static_cast<std::size_t>(p_count), 0U);
+        // The workers step the copies where no OpenGL context is current:
+        // the cameras are drawn after the step, on this thread.
+        handle->cameras = static_cast<bool>(eyes);
+        for (int i = 0; handle->cameras && i < p_count; ++i)
+        {
+            if (robotik::SceneView* scene = handle->copy(i).view())
+            {
+                scene->deferCameras(true);
+            }
+        }
         return handle.release();
     });
 }
@@ -1264,6 +1315,7 @@ RK_API int rk_pool_reset(rk_pool* p_pool)
     return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
         rk_pool& handle = need(p_pool);
         handle.pool->reset();
+        handle.renderCameras();
         handle.seen = handle.pool->episodes().size();
         std::fill(handle.ends.begin(), handle.ends.end(), 0U);
         return RK_OK;
@@ -1278,6 +1330,7 @@ RK_API int rk_pool_step(rk_pool* p_pool)
     return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
         rk_pool& handle = need(p_pool);
         handle.pool->step();
+        handle.renderCameras();
         std::fill(handle.ends.begin(), handle.ends.end(), 0U);
         auto const episodes = handle.pool->episodes();
         for (std::size_t k = handle.seen; k < episodes.size(); ++k)
@@ -1431,6 +1484,53 @@ RK_API char const* rk_sensors(void* p_handle, int p_owner)
 }
 
 // ----------------------------------------------------------------------------
+//! The picture of the camera @p p_name of @p p_robot, as rk_camera_frame
+//! gives it; throws for an unknown name or a sensor that is not a camera.
+// ----------------------------------------------------------------------------
+static int copyFrame(robotik::Robot const& p_robot,
+                     char const* p_name,
+                     double* p_info,
+                     uint8_t* p_out,
+                     long long p_capacity)
+{
+    if (p_name == nullptr || p_info == nullptr)
+    {
+        fail("no camera name or no place for its size");
+    }
+    robotik::Sensor const* sensor = p_robot.getSensors().find(p_name);
+    if (sensor == nullptr)
+    {
+        fail(std::string("the robot has no sensor '") + p_name + "'");
+    }
+    auto const* camera = dynamic_cast<robotik::Camera const*>(sensor);
+    if (camera == nullptr)
+    {
+        fail(std::string("the sensor '") + p_name + "' is not a camera");
+    }
+    robotik::CameraFrame const& frame = camera->getFrame();
+    robotik::Image const& rgb = frame.rgb;
+    std::uint32_t const channels =
+        rgb.getFormat() == robotik::PixelFormat::RGB8    ? 3U
+        : rgb.getFormat() == robotik::PixelFormat::Gray8 ? 1U
+                                                         : 0U;
+    bool const has = frame.valid && !rgb.isEmpty() && channels != 0U;
+    p_info[0] = has ? static_cast<double>(rgb.getWidth()) : 0.0;
+    p_info[1] = has ? static_cast<double>(rgb.getHeight()) : 0.0;
+    p_info[2] = has ? static_cast<double>(channels) : 0.0;
+    p_info[3] = has ? frame.stamp.value() : 0.0;
+    if (!has)
+    {
+        return 0;
+    }
+    auto const bytes = rgb.getBytes();
+    if (p_out != nullptr && p_capacity >= static_cast<long long>(bytes.size()))
+    {
+        std::copy(bytes.begin(), bytes.end(), p_out);
+    }
+    return 1;
+}
+
+// ----------------------------------------------------------------------------
 RK_API int rk_camera_frame(void* p_handle,
                            int p_owner,
                            char const* p_name,
@@ -1439,42 +1539,20 @@ RK_API int rk_camera_frame(void* p_handle,
                            long long p_capacity)
 {
     return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
-        if (p_name == nullptr || p_info == nullptr)
-        {
-            fail("no camera name or no place for its size");
-        }
-        robotik::Robot const& robot = robotOf(p_handle, p_owner);
-        robotik::Sensor const* sensor = robot.getSensors().find(p_name);
-        if (sensor == nullptr)
-        {
-            fail(std::string("the robot has no sensor '") + p_name + "'");
-        }
-        auto const* camera = dynamic_cast<robotik::Camera const*>(sensor);
-        if (camera == nullptr)
-        {
-            fail(std::string("the sensor '") + p_name + "' is not a camera");
-        }
-        robotik::CameraFrame const& frame = camera->getFrame();
-        robotik::Image const& rgb = frame.rgb;
-        std::uint32_t const channels =
-            rgb.getFormat() == robotik::PixelFormat::RGB8    ? 3U
-            : rgb.getFormat() == robotik::PixelFormat::Gray8 ? 1U
-                                                             : 0U;
-        bool const has = frame.valid && !rgb.isEmpty() && channels != 0U;
-        p_info[0] = has ? static_cast<double>(rgb.getWidth()) : 0.0;
-        p_info[1] = has ? static_cast<double>(rgb.getHeight()) : 0.0;
-        p_info[2] = has ? static_cast<double>(channels) : 0.0;
-        p_info[3] = has ? frame.stamp.value() : 0.0;
-        if (!has)
-        {
-            return 0;
-        }
-        auto const bytes = rgb.getBytes();
-        if (p_out != nullptr && p_capacity >= static_cast<long long>(bytes.size()))
-        {
-            std::copy(bytes.begin(), bytes.end(), p_out);
-        }
-        return 1;
+        return copyFrame(robotOf(p_handle, p_owner), p_name, p_info, p_out, p_capacity);
+    });
+}
+
+// ----------------------------------------------------------------------------
+RK_API int rk_pool_camera_frame(rk_pool* p_pool,
+                                int p_copy,
+                                char const* p_name,
+                                double* p_info,
+                                uint8_t* p_out,
+                                long long p_capacity)
+{
+    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
+        return copyFrame(need(p_pool).copy(p_copy).robot(), p_name, p_info, p_out, p_capacity);
     });
 }
 
