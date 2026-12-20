@@ -154,7 +154,9 @@ Result<Viewer> Viewer::open(Options p_options)
     glfwMakeContextCurrent(impl.window);
     glfwSetWindowUserPointer(impl.window, &impl);
     glfwSetScrollCallback(impl.window, &Impl::onScroll);
-    glfwSwapInterval(p_options.vsync ? 1 : 0);
+    // draw never waits for the screen: the caller keeps its pace, and a
+    // window that the desktop hides (Wayland) does not stop it.
+    glfwSwapInterval(0);
     // The web backend needs no loader: the pointer is not read there.
     if (auto ready = compages::gpu::init(
             reinterpret_cast<compages::gpu::LoadProc>(glfwGetProcAddress));

@@ -38,13 +38,16 @@ The view is chosen when the simulation opens, and it cannot be added later. The 
 
 ## 🔁 Write the loop
 
-Your program keeps the pace. The window adds no clock: `draw` waits for the next refresh of the screen, and that is all. Under Wayland, the desktop gives no refresh to a window it does not show (another workspace, a locked screen), so `draw` then waits until the window is shown again. A program that keeps its own pace opens the window with `.vsync = false`, as the C interface does (`rkv_draw` never waits for the screen).
+Your program keeps the pace. The window adds no clock, and `draw` does not wait for the refresh of the screen: it shows the picture at once. Without a wait, the loop runs as fast as it can. To watch in real time, wait after each step until the wall clock reaches the time of the simulation, as [examples/ViewScenario.cpp](../../examples/ViewScenario.cpp) does. (A window that waited for the screen would stop the loop under Wayland, where the desktop gives no refresh to a window it does not show.)
 
 ```cpp
+auto const start = std::chrono::steady_clock::now();
 while (viewer.isOpen() && !simulation.simulation().finished())
 {
     simulation.step(0.01_s);
     viewer.draw(simulation.simulation().time());
+    std::this_thread::sleep_until(
+        start + std::chrono::duration<double>(simulation.simulation().time().value()));
 }
 ```
 
