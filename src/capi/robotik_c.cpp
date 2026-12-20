@@ -584,6 +584,7 @@ public:
                                          std::move(p_view))))
     {
         m_joints = robot().getJoints().countJoints();
+        refuseHeldJoints();
     }
 
     // -----------------------------------------------------------------------------
@@ -671,6 +672,51 @@ public:
     }
 
 private:
+
+    // -----------------------------------------------------------------------------
+    //! The actions of the pool command the joints directly, as a command
+    //! outside the skills. When the scenario has a controller (behavior
+    //! tree, planner, GRAFCET), a skill it runs that reserves the resource
+    //! of a joint alone would refuse them on a worker thread: refuse the
+    //! scenario now, with the names. A skill that only the plugin registers,
+    //! and no controller runs, holds nothing.
+    void refuseHeldJoints()
+    {
+        robotik::Mission const& mission = m_standalone.simulation().mission();
+        if (mission.planner() == nullptr && mission.grafcet() == nullptr &&
+            mission.tree() == nullptr)
+        {
+            return;
+        }
+        robotik::JointSet const& joints = robot().getJoints();
+        robotik::SkillScheduler const& skills =
+            mission.skills();
+        if (joints.getArbiter() != &skills.getResources())
+        {
+            return;
+        }
+        for (robotik::SkillId id = 0; id < skills.size(); ++id)
+        {
+            for (robotik::ResourceRequirement const& need : skills.description(id).resources)
+            {
+                if (need.access != robotik::Access::Exclusive)
+                {
+                    continue;
+                }
+                for (robotik::JointId joint = 0; joint < m_joints; ++joint)
+                {
+                    if (joints.getGuard(joint) == need.id)
+                    {
+                        fail("the controller of the scenario runs skills, and the skill '" + skills.name(id) + "' reserves '" +
+                             skills.getResources().getName(need.id) + "', which drives the joint '" +
+                             std::string(joints.getName(joint)) +
+                             "' that the actions of the pool command: give a scenario whose controller "
+                             "does not move this robot (as a .rl.yaml file)");
+                    }
+                }
+            }
+        }
+    }
 
     // -----------------------------------------------------------------------------
     void observe(std::span<float> p_observation)

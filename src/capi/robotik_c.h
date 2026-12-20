@@ -380,7 +380,10 @@ RK_API char const* rk_run(char const* p_file,
 //!   @ref rk_pool_step draws the pictures after the step of the workers, on
 //!   the calling thread. A camera then sees the world at the end of the
 //!   action before (@ref rk_pool_camera_frame).
-//! @return The pool, or NULL (@ref rk_last_error).
+//! @return The pool, or NULL (@ref rk_last_error); NULL also when the
+//!   controller of the scenario (behavior tree, planner, GRAFCET) runs a
+//!   skill that reserves a joint of the robot that the actions command:
+//!   the skill would refuse the actions during a step.
 RK_API rk_pool* rk_pool_open(char const* p_file,
                              char const* p_plugins,
                              char const* p_robot,

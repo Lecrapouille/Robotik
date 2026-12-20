@@ -308,32 +308,34 @@ TEST(ViewerCApi, EveryCopyOfAPoolSeesWhenThePoolHasEyes)
 }
 
 // -----------------------------------------------------------------------------
-TEST(ViewerCApi, ACopyThatThrowsInAWorkerIsAnErrorNotACrash)
+TEST(ViewerCApi, APoolRefusesAScenarioWhoseSkillsHoldTheRobot)
 {
     std::error_code error;
     std::filesystem::path const plugins =
         std::filesystem::read_symlink("/proc/self/exe", error).parent_path().parent_path() / "lib" / "robotik" / "plugins";
-    std::filesystem::path const scenario =
-        plugins / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml";
     if (!std::filesystem::is_regular_file(plugins / "PickAndPlace/librobotik_pick_and_place.so"))
     {
         GTEST_SKIP() << "pick and place plugin is not built";
     }
-    // The skills of this scenario hold the arm: the actions of the pool may
-    // not command it, and the step of each copy throws on its worker.
-    rk_pool* pool = rk_pool_open(scenario.c_str(), plugins.c_str(), nullptr, 2, 2, 1, nullptr, nullptr,
+    // The skills of this scenario reserve the arm: the actions of the pool
+    // could not command it. Refused at the open, not at a step on a worker.
+    std::filesystem::path const held =
+        plugins / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml";
+    EXPECT_EQ(rk_pool_open(held.c_str(), plugins.c_str(), nullptr, 2, 2, 1, nullptr, nullptr,
+                           nullptr, 0, 0, 0.05, 0.01, 0, nullptr, 0, nullptr),
+              nullptr);
+    std::string const message = rk_last_error();
+    EXPECT_NE(message.find("reserves 'robot.arm'"), std::string::npos) << message;
+    EXPECT_NE(message.find("joint1"), std::string::npos) << message;
+    // The scenario for learning of the same package has no skill on the arm.
+    std::filesystem::path const free = plugins / "PickAndPlace/scenarios/pick_and_place.rl.yaml";
+    rk_pool* pool = rk_pool_open(free.c_str(), plugins.c_str(), nullptr, 2, 2, 1, nullptr, nullptr,
                                  nullptr, 0, 0, 0.05, 0.01, 0, nullptr, 0, nullptr);
     ASSERT_NE(pool, nullptr) << rk_last_error();
     ASSERT_EQ(rk_pool_reset(pool), RK_OK) << rk_last_error();
-    // The planner gives the arm to a skill after a few steps.
-    int status = RK_OK;
-    for (int step = 0; step < 40 && status == RK_OK; ++step)
+    for (int step = 0; step < 40; ++step)
     {
-        status = rk_pool_step(pool);
+        ASSERT_EQ(rk_pool_step(pool), RK_OK) << rk_last_error();
     }
-    EXPECT_EQ(status, RK_ERROR);
-    EXPECT_NE(std::string(rk_last_error()).find("environment 0 of the pool"), std::string::npos)
-        << rk_last_error();
-    EXPECT_NE(std::string(rk_last_error()).find("held by skill"), std::string::npos) << rk_last_error();
     rk_pool_close(pool);
 }

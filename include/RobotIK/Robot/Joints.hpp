@@ -799,6 +799,23 @@ public:
     // -------------------------------------------------------------------------
     //! @return Joint name from the model file, for messages and saved files.
     // -------------------------------------------------------------------------
+    //! @return The resource that guards joint @p_id (@ref guard), or
+    //!   @ref NO_RESOURCE when any writer may command it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] ResourceId getGuard(JointId p_id) const
+    {
+        return m_guards[p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The manager of the resources of @ref getGuard, or null.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] ResourceManager const* getArbiter() const
+    {
+        return m_arbiter;
+    }
+
+    // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& getName(JointId p_id) const
     {
         return m_names[p_id];
