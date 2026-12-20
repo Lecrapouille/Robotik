@@ -54,8 +54,7 @@
 //! images; @c truth copies the true pose of the objects, as a mock of the
 //! detectors; @c noisy_truth adds noise, delay and misses to it. @c blind is
 //! used when no camera has an image source (a headless run). The run report
-//! tells which level each run used. The older key @c oracle is still read
-//! (@c always is @c fidelity: @c truth, @c when_blind is @c blind: @c truth).
+//! tells which level each run used.
 //!
 //! Files are relative to the package root and stay inside it
 //! (@ref PackagePath.hpp).

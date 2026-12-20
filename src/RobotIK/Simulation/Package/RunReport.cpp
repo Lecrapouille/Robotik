@@ -116,7 +116,7 @@ RunRecord captureRun(Simulation const& p_simulation,
     record.outcome = toString(p_simulation.outcome());
     record.time = p_simulation.time();
     record.passed = p_simulation.passed();
-    record.oracle = robotik::hasOracle(p_simulation.mission());
+    record.perception_mock = robotik::hasPerceptionMock(p_simulation.mission());
     record.perception = robotik::perceptionSummary(p_simulation.mission());
     record.localization =
         toString(p_simulation.scenario().mission.localization);
@@ -305,7 +305,7 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
             continue;
         }
         p_out << " " << run.outcome << " at " << run.time.value() << " s"
-              << (run.oracle ? " (perception " + run.perception + ")" : "")
+              << (run.perception_mock ? " (perception " + run.perception + ")" : "")
               << (run.physics.empty() || run.physics == "abstract"
                       ? ""
                       : " (physics " + run.physics + ")")

@@ -318,7 +318,7 @@ private:
     //! Where the beliefs about each prop come from, by id.
     std::map<std::string, PerceptionFidelity, std::less<>> m_perception_levels;
     //! The simulator feeds the beliefs of a prop or more.
-    bool m_oracle = false;
+    bool m_perception_mock = false;
     //! A prop or more is seen by the perception pipeline (gate its updates).
     bool m_any_sensed = true;
     //! Noise and misses of the noisy_truth level.
@@ -351,7 +351,7 @@ private:
 //! @return True when the simulator feeds the beliefs of a prop or more
 //!   (see @ref PerceptionFidelity): written in the run report.
 // ----------------------------------------------------------------------------
-[[nodiscard]] bool hasOracle(SimulatedMission const& p_mission);
+[[nodiscard]] bool hasPerceptionMock(SimulatedMission const& p_mission);
 
 // ----------------------------------------------------------------------------
 //! @param p_mission The mission.

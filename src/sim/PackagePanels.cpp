@@ -184,7 +184,7 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
     field("perception",
           "%s%s",
           robotik::perceptionSummary(p_app.simulation->mission()).c_str(),
-          robotik::hasOracle(p_app.simulation->mission())
+          robotik::hasPerceptionMock(p_app.simulation->mission())
               ? " (the simulator gives the true poses)"
               : "");
     if (p_package != nullptr)

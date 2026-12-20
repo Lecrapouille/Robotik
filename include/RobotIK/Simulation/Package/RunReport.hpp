@@ -123,7 +123,7 @@ struct RunRecord
     bool passed = false;
     //! The simulator gave the beliefs of a prop or more (see
     //! @ref PerceptionFidelity).
-    bool oracle = false;
+    bool perception_mock = false;
     //! Perception level of the props, e.g. "truth, red_cube: sensed" (see
     //! @ref PerceptionFidelity).
     std::string perception;

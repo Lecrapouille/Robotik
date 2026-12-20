@@ -171,7 +171,7 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
         PickPlaceLogic logic;
         compages::world::World world;
         robotik::Simulation blind(world, build("sensed"), nullptr, &logic);
-        EXPECT_FALSE(robotik::hasOracle(blind.mission()));
+        EXPECT_FALSE(robotik::hasPerceptionMock(blind.mission()));
         // Headless, no image: the robot never sees the cube.
         for (int i = 0; i < 300 && !blind.finished(); ++i)
         {
@@ -184,7 +184,7 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
     {
         PickPlaceLogic logic;
         compages::world::World world;
-        robotik::Simulation oracle(world, build("truth"), nullptr, &logic);
-        EXPECT_TRUE(robotik::hasOracle(oracle.mission()));
+        robotik::Simulation mocked(world, build("truth"), nullptr, &logic);
+        EXPECT_TRUE(robotik::hasPerceptionMock(mocked.mission()));
     }
 }

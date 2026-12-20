@@ -125,7 +125,7 @@ Status ApproachSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
 {
     if (!m_planned)
     {
-        // Believed pose from perception (or oracle), not ECS ground truth.
+        // Believed pose from perception (or a perception mock), not ECS ground truth.
         WorldObject const* object = p_context.beliefs.find(m_object);
         VacuumGripper const* gripper = findGripper(p_context.robot, m_gripper);
         if (object == nullptr)

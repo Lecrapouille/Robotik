@@ -141,7 +141,7 @@ void PickPlaceObservation::setup(robotik::SimulatedMission& p_mission)
 // -----------------------------------------------------------------------------
 void PickPlaceObservation::reset(robotik::SimulatedMission& p_mission)
 {
-    if (robotik::hasOracle(p_mission))
+    if (robotik::hasPerceptionMock(p_mission))
     {
         p_mission.observe();
     }

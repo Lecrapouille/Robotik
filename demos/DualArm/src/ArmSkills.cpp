@@ -65,7 +65,7 @@ Status HoverSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 {
     if (!m_planned)
     {
-        // Believed pose (perception or oracle), never the ground truth.
+        // Believed pose (perception or a perception mock), never the ground truth.
         robotik::WorldObject const* object =
             p_context.beliefs.find(m_object);
         robotik::VacuumGripper const* cup = cupOf(p_context.robot);

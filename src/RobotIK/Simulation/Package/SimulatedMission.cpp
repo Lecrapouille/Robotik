@@ -221,7 +221,7 @@ SimulatedMission::SimulatedMission(compages::world::World& p_world,
         PerceptionFidelity const level =
             fidelityOf(spec.perception, entity.id, blind);
         m_perception_levels[entity.id] = level;
-        m_oracle = m_oracle || level != PerceptionFidelity::Sensed;
+        m_perception_mock = m_perception_mock || level != PerceptionFidelity::Sensed;
         m_any_sensed = m_any_sensed || level == PerceptionFidelity::Sensed;
     }
     useBeliefGate(m_any_sensed);
@@ -359,7 +359,7 @@ void SimulatedMission::beforeDecide(Seconds p_now, Seconds p_elapsed)
 // -----------------------------------------------------------------------------
 void SimulatedMission::afterMove()
 {
-    if (m_oracle)
+    if (m_perception_mock)
     {
         perceiveTruth();
     }
@@ -933,7 +933,7 @@ PerceptionFidelity perceptionOf(SimulatedMission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-bool hasOracle(SimulatedMission const& p_mission)
+bool hasPerceptionMock(SimulatedMission const& p_mission)
 {
     for (EntityDesc const& entity : p_mission.cell().getDesc().entities)
     {

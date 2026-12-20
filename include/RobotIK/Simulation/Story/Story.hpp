@@ -146,7 +146,7 @@ struct Utterance
     //! Whom it was said to, or empty.
     std::string to;
     //! What the sentence tells: a value per slot (@c name: Alice Dupont).
-    //! The oracle reads it with @c (told who slot); a microphone gives it
+    //! An assertion reads it with @c (told who slot); a microphone gives it
     //! to the robot when the hearing is @c meaning.
     std::map<std::string, std::string, std::less<>> tells;
     //! The slots the sentence asks for (@c (asked who slot)).

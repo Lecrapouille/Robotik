@@ -1038,7 +1038,7 @@ world:
         runFor(simulation, 10.0);
         EXPECT_TRUE(simulation.passed()) << logOf(simulation);
         EXPECT_TRUE(logic.asked);
-        // The oracle knows what was told; the robot gets it only with the
+        // The assertions know what was told; the robot gets it only with the
         // hearing "meaning" (a mock of understanding).
         EXPECT_EQ(logic.name,
                   std::string(hearing) == "meaning" ? "Alice Dupont" : "");

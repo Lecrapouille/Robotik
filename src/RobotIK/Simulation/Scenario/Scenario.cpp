@@ -375,8 +375,7 @@ readPerceptionLevel(std::string const& p_text, std::string const& p_where)
 }
 
 // ----------------------------------------------------------------------------
-//! Reads the @c perception: section. The older @c oracle: key still works:
-//! @c always is @c fidelity: truth, @c when_blind is @c blind: truth.
+//! Reads the @c perception: section.
 //! @param p_scenario Scenario to fill.
 //! @param p_node The @c perception: node (may be null).
 // ----------------------------------------------------------------------------
@@ -384,26 +383,9 @@ static Result<void> readPerception(Scenario& p_scenario,
                                    ConfigNode const& p_node)
 {
     ROBOTIK_TRY(p_node.checkKeys(
-        { "oracle", "fidelity", "blind", "overrides", "noise", "max_age" },
+        { "fidelity", "blind", "overrides", "noise", "max_age" },
         "perception"));
     PerceptionSpec& perception = p_scenario.mission.perception;
-    if (p_node.has("oracle"))
-    {
-        std::string const oracle = p_node.text("oracle");
-        if (oracle == "always")
-        {
-            perception.fidelity = PerceptionFidelity::Truth;
-        }
-        else if (oracle == "when_blind")
-        {
-            perception.blind = PerceptionFidelity::Truth;
-        }
-        else if (oracle != "never")
-        {
-            return failure(
-                "perception.oracle must be never, when_blind or always");
-        }
-    }
     if (p_node.has("fidelity"))
     {
         ROBOTIK_TRY_ASSIGN(perception.fidelity,

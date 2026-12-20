@@ -67,7 +67,7 @@ public:
 
     [[nodiscard]] robotik::Space space() const override;
     void setup(robotik::SimulatedMission& p_mission) override;
-    //! The episode starts with one look at the scene (oracle runs).
+    //! The episode starts with one look at the scene (runs with a perception mock).
     void reset(robotik::SimulatedMission& p_mission) override;
     void observe(robotik::SimulatedMission const& p_mission,
                  robotik::EpisodeClock const& p_clock,

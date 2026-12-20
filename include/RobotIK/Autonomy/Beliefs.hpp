@@ -228,7 +228,7 @@ public:
                  Seconds p_stamp);
 
     // -------------------------------------------------------------------------
-    //! Overwrites the belief (oracle / RL). No gate. Stamps @p_stamp so
+    //! Overwrites the belief (perception mock / RL). No gate. Stamps @p_stamp so
     //! Detect sees a fresh observation.
     //! @param p_name Object name.
     //! @param p_position New center (m).

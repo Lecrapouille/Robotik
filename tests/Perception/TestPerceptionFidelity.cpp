@@ -44,21 +44,6 @@ static void runFor(robotik::Simulation& p_simulation, double p_limit)
 }
 
 // ----------------------------------------------------------------------------
-TEST(PerceptionFidelity, LegacyOracleKeyStillWorks)
-{
-    // A scenario without a perception section: only the old key is set.
-    robotik::Scenario const always = pickAndPlace(
-        "doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml",
-        { { "scenario.perception.oracle", "always" } });
-    EXPECT_EQ(always.mission.perception.fidelity, robotik::PerceptionFidelity::Truth);
-    robotik::Scenario const blind = pickAndPlace(
-        "doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml",
-        { { "scenario.perception.oracle", "when_blind" } });
-    EXPECT_EQ(blind.mission.perception.fidelity, robotik::PerceptionFidelity::Sensed);
-    EXPECT_EQ(blind.mission.perception.blind, robotik::PerceptionFidelity::Truth);
-}
-
-// ----------------------------------------------------------------------------
 TEST(PerceptionFidelity, EachObjectSaysWhereItsBeliefComesFrom)
 {
     PickPlaceLogic logic;
@@ -81,7 +66,7 @@ TEST(PerceptionFidelity, EachObjectSaysWhereItsBeliefComesFrom)
     // The report says it: a mocked perception is never hidden.
     runFor(simulation, 1.0);
     robotik::RunRecord const record = robotik::captureRun(simulation, "case", {});
-    EXPECT_TRUE(record.oracle);
+    EXPECT_TRUE(record.perception_mock);
     EXPECT_NE(record.perception.find("truth"), std::string::npos) << record.perception;
     EXPECT_NE(record.perception.find("box: sensed"), std::string::npos) << record.perception;
 }

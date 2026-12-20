@@ -15,11 +15,11 @@
 
 // -----------------------------------------------------------------------------
 //! Says whether beliefs are filled from the ground truth.
-static void oracleLine(robotik::Simulation const& p_simulation)
+static void perceptionLine(robotik::Simulation const& p_simulation)
 {
-    if (robotik::hasOracle(p_simulation.mission()))
+    if (robotik::hasPerceptionMock(p_simulation.mission()))
     {
-        badge("ORACLE", ORANGE);
+        badge("MOCK", ORANGE);
         ImGui::SameLine();
         ImGui::TextDisabled(
             "the ground truth feeds the beliefs (no camera image)");
@@ -47,7 +47,7 @@ void beliefsPanel(App& p_app)
         return;
     }
     robotik::Simulation& simulation = *p_app.simulation;
-    oracleLine(simulation);
+    perceptionLine(simulation);
     ImGui::SameLine();
     helpMarker(
         "Truth is the state of the simulated world. Belief is what the robot "
