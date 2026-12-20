@@ -40,7 +40,11 @@ TEST(Play, PlaysAScenarioToItsEndWithTheSeedAsked)
     ASSERT_TRUE(opened) << opened.error();
     std::size_t steps = 0U;
     robotik::RunOptions options{ .seed = 7U };
-    options.stepped = [&steps](robotik::Simulation const&) noexcept { ++steps; };
+    options.stepped = [&steps](robotik::Simulation const&) noexcept
+    {
+        ++steps;
+        return true;
+    };
     robotik::RunRecord const record = robotik::playRun(opened.value(), options);
 
     EXPECT_TRUE(record.error.empty()) << record.error;

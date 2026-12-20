@@ -107,8 +107,10 @@ struct RunOptions
     //! nothing.
     std::ostream* log = nullptr;
     //! Called after each step with the simulation, to draw a view or show
-    //! a progress; empty for none. It runs in the thread of the run.
-    std::function<void(Simulation const&)> stepped{};
+    //! a progress; empty for none. It runs in the thread of the run. It
+    //! returns false to stop the run there (the user closed the window):
+    //! the record then gives the verdicts at that time.
+    std::function<bool(Simulation const&)> stepped{};
 };
 
 // ****************************************************************************

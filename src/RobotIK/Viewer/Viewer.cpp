@@ -182,6 +182,9 @@ bool Viewer::draw(Seconds p_now)
     glfwPollEvents();
     if (glfwWindowShouldClose(impl.window) == GLFW_TRUE)
     {
+        // The user closed the window: it goes from the screen now, not when
+        // the program closes the viewer.
+        glfwHideWindow(impl.window);
         return false;
     }
     int width = 0;

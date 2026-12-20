@@ -122,10 +122,19 @@ TEST(CApi, AFileThatDoesNotOpenIsAMessage)
 
 // -----------------------------------------------------------------------------
 //! Counts the steps of rk_run and keeps the last time.
-static void countStep(double p_time, rk_scene* /*p_scene*/, void* p_user)
+static int countStep(double p_time, rk_scene* /*p_scene*/, void* p_user)
 {
     auto* const seen = static_cast<std::vector<double>*>(p_user);
     seen->push_back(p_time);
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
+//! Stops rk_run at its tenth step.
+static int stopAtTen(double /*p_time*/, rk_scene* /*p_scene*/, void* p_user)
+{
+    auto* const steps = static_cast<int*>(p_user);
+    return ++*steps >= 10 ? 1 : 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -145,6 +154,19 @@ TEST(CApi, RunsAScenarioToItsEndAndGivesTheReport)
     EXPECT_EQ(run["scenario"], "desk_walk");
     ASSERT_FALSE(seen.empty());
     EXPECT_GT(seen.back(), seen.front());
+}
+
+// -----------------------------------------------------------------------------
+TEST(CApi, ARunStopsWhenItsCallbackSaysSo)
+{
+    std::string const file = repoFile(
+        "tests/Plugin/fixtures/scenarios_only/scenarios/desk_walk.scenario.yaml").string();
+    int steps = 0;
+    char const* const text = rk_run(file.c_str(), 5, nullptr, nullptr, nullptr, 0,
+                                    nullptr, stopAtTen, &steps);
+    ASSERT_NE(text, nullptr) << rk_last_error();
+    EXPECT_EQ(steps, 10);
+    EXPECT_EQ(nlohmann::json::parse(text)["runs"].size(), 1U);
 }
 
 // -----------------------------------------------------------------------------
@@ -258,13 +280,14 @@ TEST(CApi, TheSceneOfAScenarioHasItsObjectsAndItsActors)
 
 // ----------------------------------------------------------------------------
 //! Reads the scene of rk_run at each step: the number of bodies, at most once.
-static void readScene(double /*p_time*/, rk_scene* p_scene, void* p_user)
+static int readScene(double /*p_time*/, rk_scene* p_scene, void* p_user)
 {
     auto* const count = static_cast<int*>(p_user);
     if (*count == 0)
     {
         *count = rk_scene_poses(p_scene, nullptr, 0);
     }
+    return 0;
 }
 
 // ----------------------------------------------------------------------------

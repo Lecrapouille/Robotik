@@ -171,9 +171,9 @@ RunRecord playRun(StandaloneSimulation& p_opened, RunOptions const& p_options)
         simulated += now >= last ? (now - last).value() : now.value();
         last = now;
         host += dt;
-        if (p_options.stepped)
+        if (p_options.stepped && !p_options.stepped(simulation))
         {
-            p_options.stepped(simulation);
+            break;
         }
     }
     simulation.conclude();

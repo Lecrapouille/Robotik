@@ -113,7 +113,8 @@ public:
     //! @param p_now The time of the simulation: the clips of the people
     //!   play for the time it moved (nothing while it is paused).
     //! @return False when the GPU failed (the error is written once on the
-    //!   standard error) or the window was closed.
+    //!   standard error) or the window was closed. A window that the user
+    //!   closed goes from the screen at this call.
     // -------------------------------------------------------------------------
     bool draw(Seconds p_now);
 

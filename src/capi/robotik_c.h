@@ -67,7 +67,7 @@ extern "C" {
 //! Version of this interface. It changes when a function is removed, or
 //! when its arguments or its meaning change; a caller compares it with
 //! @ref rk_api_version before its first call.
-#define RK_API_VERSION 4
+#define RK_API_VERSION 5
 
 // ============================================================================
 // Results and errors
@@ -317,7 +317,9 @@ RK_API int rk_simulation_achieve(rk_simulation* p_sim, char const* p_goals);
 //! @param p_scene The bodies of the run (@ref rk_scene_bodies), valid
 //!   during the call only.
 //! @param p_user The pointer given to @ref rk_run.
-typedef void (*rk_stepped)(double p_time, rk_scene* p_scene, void* p_user);
+//! @return 0 to go on; another value stops the run there (the user closed
+//!   the window): @ref rk_run then gives the verdicts at that time.
+typedef int (*rk_stepped)(double p_time, rk_scene* p_scene, void* p_user);
 
 //! Plays a scenario in this process from its start to its end, as
 //! robotik-run does (the same step, timeout and safety net), then evaluates

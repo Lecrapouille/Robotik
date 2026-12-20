@@ -1451,7 +1451,7 @@ RK_API char const* rk_run(char const* p_file,
         if (p_stepped != nullptr)
         {
             options.stepped = [p_stepped, p_user, &scene](robotik::Simulation const& p_simulation)
-            { p_stepped(p_simulation.time().value(), &scene, p_user); };
+            { return p_stepped(p_simulation.time().value(), &scene, p_user) == 0; };
         }
         robotik::RunReport report;
         report.experiment = opened.simulation().scenario().mission.id;
