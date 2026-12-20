@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <string>
 
 namespace robotik
@@ -169,6 +170,55 @@ void Beliefs::place(std::string_view p_name,
 }
 
 // -----------------------------------------------------------------------------
+//! True when @p p_detection shows all the top face of @p p_object at
+//! @p p_point: the face projects inside the picture, and the detection box
+//! is about as large as the face would look (Beliefs::WHOLE_VIEW).
+// -----------------------------------------------------------------------------
+static bool seenWhole(Detections const& p_detections,
+                      Detection const& p_detection,
+                      WorldObject const& p_object,
+                      Vector3 const& p_point)
+{
+    if (p_object.size.x <= 0.0 || p_object.size.y <= 0.0)
+    {
+        return true;
+    }
+    CameraIntrinsics const& lens = p_detections.intrinsics;
+    Pose const to_camera = p_detections.camera.inverse();
+    double lo_u = std::numeric_limits<double>::max();
+    double lo_v = lo_u;
+    double hi_u = -lo_u;
+    double hi_v = -lo_u;
+    for (double const dx : { -0.5, 0.5 })
+    {
+        for (double const dy : { -0.5, 0.5 })
+        {
+            Vector3 const corner{ p_point.x + dx * p_object.size.x,
+                                  p_point.y + dy * p_object.size.y,
+                                  p_point.z };
+            auto const pixel = lens.project(to_camera * corner);
+            if (!pixel)
+            {
+                return false;
+            }
+            lo_u = std::min(lo_u, (*pixel)[0]);
+            hi_u = std::max(hi_u, (*pixel)[0]);
+            lo_v = std::min(lo_v, (*pixel)[1]);
+            hi_v = std::max(hi_v, (*pixel)[1]);
+        }
+    }
+    if (lo_u < 0.0 || lo_v < 0.0 || hi_u > double(lens.width) - 1.0 ||
+        hi_v > double(lens.height) - 1.0)
+    {
+        return false;
+    }
+    std::array<int, 4> const& box = p_detection.box;
+    double const across = double(box[2] - box[0] + 1) / std::max(1.0, hi_u - lo_u);
+    double const down = double(box[3] - box[1] + 1) / std::max(1.0, hi_v - lo_v);
+    return across >= Beliefs::WHOLE_VIEW && down >= Beliefs::WHOLE_VIEW;
+}
+
+// -----------------------------------------------------------------------------
 void Beliefs::update(Detections const& p_detections)
 {
     Pose const& camera = p_detections.camera;
@@ -213,6 +263,10 @@ void Beliefs::update(Detections const& p_detections)
                 continue;
             }
             point = camera.position + ray * (height / ray.z);
+            if (!seenWhole(p_detections, detection, *object, point))
+            {
+                continue;
+            }
         }
         (void)observe(
             detection.label, point, detection.confidence, p_detections.stamp);

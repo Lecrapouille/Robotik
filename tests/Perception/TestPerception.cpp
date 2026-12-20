@@ -57,7 +57,9 @@ class FixedDetector final: public robotik::CameraDetector
 public:
 
     // -----------------------------------------------------------------------------
-    explicit FixedDetector(std::array<float, 2> p_center) : m_center(p_center)
+    explicit FixedDetector(std::array<float, 2> p_center,
+                           std::array<int, 4> p_box = { 0, 0, 0, 0 })
+        : m_center(p_center), m_box(p_box)
     {
     }
 
@@ -69,12 +71,14 @@ public:
         detection.label = "cube";
         detection.confidence = 0.9F;
         detection.center = m_center;
+        detection.box = m_box;
         p_detections.items.push_back(detection);
     }
 
 private:
 
     std::array<float, 2> m_center;
+    std::array<int, 4> m_box;
 };
 
 // -----------------------------------------------------------------------------
@@ -171,6 +175,27 @@ TEST(Camera, SamplesAtItsFrequencyFromItsSource)
 }
 
 // -----------------------------------------------------------------------------
+//! The box, in pixels, of the top face of a 4 cm cube centred on @p p_top.
+static std::array<int, 4> faceBox(robotik::CameraFrame const& p_frame,
+                                  robotik::Vector3 const& p_top)
+{
+    std::array<int, 4> box{ 100000, 100000, -100000, -100000 };
+    for (double const dx : { -0.02, 0.02 })
+    {
+        for (double const dy : { -0.02, 0.02 })
+        {
+            auto const pixel = p_frame.intrinsics.project(
+                p_frame.pose.inverse() * (p_top + robotik::Vector3{ dx, dy, 0.0 }));
+            box[0] = std::min(box[0], static_cast<int>(std::floor((*pixel)[0])));
+            box[1] = std::min(box[1], static_cast<int>(std::floor((*pixel)[1])));
+            box[2] = std::max(box[2], static_cast<int>(std::ceil((*pixel)[0])));
+            box[3] = std::max(box[3], static_cast<int>(std::ceil((*pixel)[1])));
+        }
+    }
+    return box;
+}
+
+// -----------------------------------------------------------------------------
 TEST(Beliefs, MonocularDetectionLandsOnTheTopPlane)
 {
     robotik::CameraFrame frame;
@@ -185,8 +210,10 @@ TEST(Beliefs, MonocularDetectionLandsOnTheTopPlane)
     ASSERT_TRUE(pixel);
 
     robotik::PerceptionPipeline pipeline;
-    pipeline.add<FixedDetector>(std::array<float, 2>{
-        static_cast<float>((*pixel)[0]), static_cast<float>((*pixel)[1]) });
+    pipeline.add<FixedDetector>(
+        std::array<float, 2>{ static_cast<float>((*pixel)[0]),
+                              static_cast<float>((*pixel)[1]) },
+        faceBox(frame, top));
     robotik::Beliefs beliefs;
     beliefs.add("cube", { 0.25, 0.15, 0.02 }, { 0.04, 0.04, 0.04 });
     EXPECT_FALSE(observed(*beliefs.find("cube")));
@@ -199,6 +226,44 @@ TEST(Beliefs, MonocularDetectionLandsOnTheTopPlane)
     EXPECT_NEAR(cube->position.y, 0.1, 1e-3);
     EXPECT_NEAR(cube->position.z, 0.02, 1e-9);
     EXPECT_EQ(cube->seen, robotik::Seconds(1.0));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Beliefs, AnObjectSeenInPartDoesNotMoveTheBelief)
+{
+    robotik::CameraFrame frame;
+    frame.pose = downward();
+    frame.intrinsics = robotik::CameraIntrinsics::fromFov(
+        320U, 240U, robotik::Radians(70.0 * std::numbers::pi / 180.0));
+    frame.stamp = robotik::Seconds(1.0);
+    robotik::Vector3 const top{ 0.3, 0.1, 0.04 };
+    std::array<int, 4> box = faceBox(frame, top);
+
+    // The gripper hides the left half of the cube: the centre of what is
+    // seen moves right, and the box is half as wide as the face.
+    box[0] = (box[0] + box[2]) / 2;
+    auto const shifted = frame.intrinsics.project(
+        frame.pose.inverse() * (top + robotik::Vector3{ 0.01, 0.0, 0.0 }));
+    robotik::PerceptionPipeline pipeline;
+    pipeline.add<FixedDetector>(
+        std::array<float, 2>{ static_cast<float>((*shifted)[0]),
+                              static_cast<float>((*shifted)[1]) },
+        box);
+    robotik::Beliefs beliefs;
+    beliefs.add("cube", { 0.3, 0.1, 0.02 }, { 0.04, 0.04, 0.04 });
+    beliefs.update(pipeline.process(frame));
+    robotik::WorldObject const* cube = beliefs.find("cube");
+    EXPECT_FALSE(observed(*cube));
+    EXPECT_NEAR(cube->position.x, 0.3, 1e-9);
+
+    // A cube whose face leaves the picture is not seen whole either (a wide
+    // gate: only the picture refuses it).
+    beliefs.setGate(robotik::Length(10.0));
+    robotik::PerceptionPipeline border;
+    border.add<FixedDetector>(std::array<float, 2>{ 1.0F, 120.0F },
+                              std::array<int, 4>{ 0, 100, 20, 140 });
+    beliefs.update(border.process(frame));
+    EXPECT_FALSE(observed(*beliefs.find("cube")));
 }
 
 // -----------------------------------------------------------------------------

@@ -87,6 +87,8 @@ for (robotik::EntityDesc const* prop : props)
 
 `ColorDetector` (`demos/PickAndPlace/src/ColorDetector.hpp`) looks for the largest region of each colour in the image. Its result is a detection: a label (`red_cube`) and a place in the image. At each step, the cell turns the detections into beliefs in the `Beliefs`: a position, a size, the time when the object was seen.
 
+The camera has no depth, so `Beliefs` puts the cube where the ray through the centre of the region meets the plane of its top face. When the cup comes close, it hides a part of the cube, and the centre of the visible region moves. So a detection whose box is smaller than the top face would look, or whose face would leave the image, does not move the belief: the belief keeps the last position where the cube was seen whole.
+
 ![Camera, CameraFrame, PerceptionPipeline with its detectors, Detections, Beliefs.](../concepts/images/perception-pipeline.svg)
 
 The detector is code of the plugin. A learned detector would implement the same interface (`robotik::CameraDetector`), and the skills would not change.

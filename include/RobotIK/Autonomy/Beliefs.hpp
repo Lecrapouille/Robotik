@@ -245,10 +245,21 @@ public:
     //! object updates the object of the same label. A detection labelled
     //! @ref PERSON_LABEL with a track id @c n (see @ref PersonTracker) and a
     //! 3D point updates the person @c person_n; without a track id it is
-    //! ignored.
+    //! ignored. A detection with neither a 3D point nor a pose (one camera,
+    //! no depth) is placed on the top face of the object; it is ignored
+    //! when the object is seen only in part: its top face would leave the
+    //! picture, or the detection box is smaller than the face would look
+    //! (@ref WHOLE_VIEW), as when the gripper hides the object it nears.
+    //! The belief then keeps the last position seen whole.
     //! @param p_detections Detections with the camera pose of the frame.
     // -------------------------------------------------------------------------
     void update(Detections const& p_detections);
+
+    //! The smallest part of the expected size, across and down, that a
+    //! detection box must have to be seen whole. A box seen whole measures
+    //! 0.95 to 1.25 times the projected top face (its sides add to it); a
+    //! hidden part takes it below.
+    static constexpr double WHOLE_VIEW = 0.85;
 
     // -------------------------------------------------------------------------
     //! Records that a person was seen. A new name adds the person. The
