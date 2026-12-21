@@ -23,39 +23,37 @@ namespace robotik
 Mosaic::Mosaic(Grid p_grid, RenderedScene::Options p_view)
     : m_grid{ std::max(1U, p_grid.columns), std::max(1U, p_grid.rows) },
       m_view(std::move(p_view)),
-      m_scenes(std::size_t(m_grid.columns) * m_grid.rows, nullptr)
+      m_scenes(std::size_t(m_grid.columns) * m_grid.rows)
 {
 }
 
 // -----------------------------------------------------------------------------
-ViewMaker Mosaic::maker()
+RenderedScene& Mosaic::attach(SceneFeed& p_feed)
 {
-    return [this](compages::world::World& p_world)
+    if (m_next >= m_scenes.size())
     {
-        if (m_next >= m_scenes.size())
-        {
-            // A new round of simulations: the old ones are closed.
-            forget();
-        }
-        auto scene = std::make_unique<RenderedScene>(p_world, m_view);
-        for (Pose const& mark : m_marks)
-        {
-            scene->addMark(mark);
-        }
-        m_scenes[m_next++] = scene.get();
-        return std::unique_ptr<SceneView>(std::move(scene));
-    };
+        // A new round of simulations: the old tiles go.
+        std::ranges::for_each(m_scenes, [](auto& p_scene) { p_scene.reset(); });
+        m_next = 0U;
+    }
+    auto scene = std::make_unique<RenderedScene>(p_feed.getWorld(), m_view);
+    for (Pose const& mark : m_marks)
+    {
+        scene->addMark(mark);
+    }
+    scene->attach(p_feed);
+    m_scenes[m_next] = std::move(scene);
+    return *m_scenes[m_next++];
 }
 
 // -----------------------------------------------------------------------------
-ViewMaker Mosaic::eyes()
+RenderedScene& Mosaic::attachEyes(SceneFeed& p_feed)
 {
-    return [this](compages::world::World& p_world)
-    {
-        RenderedScene::Options options = m_view;
-        options.trail.clear();
-        return std::unique_ptr<SceneView>(std::make_unique<RenderedScene>(p_world, options));
-    };
+    RenderedScene::Options options = m_view;
+    options.trail.clear();
+    auto& scene = m_eyes.emplace_back(std::make_unique<RenderedScene>(p_feed.getWorld(), options));
+    scene->attach(p_feed);
+    return *scene;
 }
 
 // -----------------------------------------------------------------------------
@@ -63,7 +61,7 @@ void Mosaic::setTrail(std::string p_frame, std::size_t p_points)
 {
     m_view.trail = std::move(p_frame);
     m_view.trail_points = p_points;
-    for (RenderedScene* scene : m_scenes)
+    for (auto const& scene : m_scenes)
     {
         if (scene != nullptr)
         {
@@ -76,7 +74,7 @@ void Mosaic::setTrail(std::string p_frame, std::size_t p_points)
 void Mosaic::addMark(Pose const& p_pose)
 {
     m_marks.push_back(p_pose);
-    for (RenderedScene* scene : m_scenes)
+    for (auto const& scene : m_scenes)
     {
         if (scene != nullptr)
         {
@@ -89,7 +87,7 @@ void Mosaic::addMark(Pose const& p_pose)
 void Mosaic::clearMarks()
 {
     m_marks.clear();
-    for (RenderedScene* scene : m_scenes)
+    for (auto const& scene : m_scenes)
     {
         if (scene != nullptr)
         {
@@ -101,7 +99,8 @@ void Mosaic::clearMarks()
 // -----------------------------------------------------------------------------
 void Mosaic::forget()
 {
-    std::ranges::fill(m_scenes, nullptr);
+    std::ranges::for_each(m_scenes, [](auto& p_scene) { p_scene.reset(); });
+    m_eyes.clear();
     m_next = 0U;
 }
 
@@ -115,7 +114,7 @@ void Mosaic::place(std::uint32_t p_width, std::uint32_t p_height)
     float const height = 1.0F / float(m_grid.rows);
     for (std::size_t i = 0; i < m_scenes.size(); ++i)
     {
-        if (m_scenes[i] == nullptr)
+        if (m_scenes[i] == nullptr || !m_scenes[i]->isAttached())
         {
             continue;
         }
@@ -140,9 +139,10 @@ void Mosaic::place(std::uint32_t p_width, std::uint32_t p_height)
 Result<void> Mosaic::render(Seconds p_now, compages::world::ViewFrame p_frame)
 {
     place(p_frame.width, p_frame.height);
-    for (RenderedScene* scene : m_scenes)
+    for (auto const& scene : m_scenes)
     {
-        if (scene == nullptr)
+        // An empty tile, or a simulation that closed.
+        if (scene == nullptr || !scene->isAttached())
         {
             continue;
         }

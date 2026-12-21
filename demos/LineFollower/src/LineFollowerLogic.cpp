@@ -92,8 +92,7 @@ void LineFollowerLogic::bindCamera(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::setup(robotik::SimulatedMission& p_mission,
-                              robotik::SceneView* p_view)
+void LineFollowerLogic::setup(robotik::SimulatedMission& p_mission)
 {
     auto backend = std::make_unique<DiffDriveBackend>("left_wheel_joint",
                                                       "right_wheel_joint");
@@ -140,13 +139,11 @@ void LineFollowerLogic::setup(robotik::SimulatedMission& p_mission,
     m_follow_skill = &static_cast<FollowLineSkill const&>(
         p_mission.skills().skill(m_follow));
 
-    if (p_view != nullptr)
-    {
-        robotik::Image const& image = m_floor->image();
-        robotik::Length const width(image.getWidth() * 0.004);
-        robotik::Length const height(image.getHeight() * 0.004);
-        p_view->paintGround(image, width, height);
-    }
+    // The track on the ground, for the eye: data in the world.
+    robotik::Image const& image = m_floor->image();
+    robotik::Length const width(image.getWidth() * 0.004);
+    robotik::Length const height(image.getHeight() * 0.004);
+    p_mission.cell().paintGround(image, width, height);
 }
 
 // -----------------------------------------------------------------------------

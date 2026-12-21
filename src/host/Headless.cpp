@@ -87,7 +87,7 @@ struct Options
 //! Program name in the messages: robotik-run, or robotik-sim --headless.
 static char const* s_program = "robotik-run";
 //! The view of each run (robotik-sim --headless), or empty.
-static robotik::ViewMaker s_view;
+static robotik::Watcher s_watch;
 
 // -----------------------------------------------------------------------------
 //! Prints the command line on the error stream.
@@ -403,7 +403,7 @@ static int runFactory(Options const& p_options)
 //! The inputs and the language model of the command line.
 static robotik::ScenarioChoices choicesOf(Options const& p_options)
 {
-    return { .inputs = p_options.inputs, .llm = p_options.llm, .view = s_view };
+    return { .inputs = p_options.inputs, .llm = p_options.llm };
 }
 
 // -----------------------------------------------------------------------------
@@ -545,10 +545,10 @@ static int printTools(Options const& p_options)
 int robotik::host::runHeadless(int argc,
                                char** argv,
                                char const* p_program,
-                               robotik::ViewMaker p_view)
+                               robotik::Watcher p_watch)
 {
     s_program = p_program;
-    s_view = std::move(p_view);
+    s_watch = std::move(p_watch);
     std::optional<Options> const options = parse(argc, argv);
     if (!options)
     {
@@ -667,7 +667,7 @@ int robotik::host::runHeadless(int argc,
                         planned.seed,
                         item.inputs,
                         [&experiment, &options, item]()
-                        { return robotik::openCase(experiment, item, options->llm, s_view); } });
+                        { return robotik::openCase(experiment, item, options->llm); } });
                 }
                 std::optional<std::vector<robotik::RunRecord>> records =
                     playExternal(std::move(played),
@@ -693,7 +693,7 @@ int robotik::host::runHeadless(int argc,
                                                    .log = &std::cout,
                                                    .recorded = printRecord,
                                                    .jobs = options->trace ? 1U : options->jobs,
-                                                   .view = s_view };
+                                                   .watch = s_watch };
                 if (options->trace)
                 {
                     played.finished = [](robotik::Simulation const& p_simulation)
@@ -746,6 +746,14 @@ int robotik::host::runHeadless(int argc,
                 if (!opened)
                 {
                     std::cerr << opened.error() << '\n';
+                    return 1;
+                }
+                // Let go before the simulation (declared after it).
+                std::shared_ptr<void> const watching =
+                    s_watch ? s_watch(opened.value()) : nullptr;
+                if (auto seen = opened.value().simulation().mission().checkPictures(); !seen)
+                {
+                    std::cerr << seen.error() << '\n';
                     return 1;
                 }
                 robotik::Simulation const& simulation =

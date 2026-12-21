@@ -46,7 +46,6 @@
 namespace robotik
 {
 
-class SceneView;
 class RoboticCell;
 class SimulatedMission;
 
@@ -116,11 +115,12 @@ public:
     //! Called once, after the scenario is built and before the first reset.
     //! Add the skills, the detectors and the extra world entities here.
     //! Tune the physics of the cell here (@c cell().physicsOptions()): it is
-    //! built just after.
+    //! built just after. What only the eye sees (a picture on the ground, a
+    //! sheet to paint) is data in the world, drawn by a view if one watches:
+    //! @c cell().paintGround, @c cell().openCanvas.
     //! @param p_mission The mission running the scenario logic.
-    //! @param p_view Rendering hooks; null for a headless run.
     // -------------------------------------------------------------------------
-    virtual void setup(SimulatedMission& /*p_mission*/, SceneView* /*p_view*/)
+    virtual void setup(SimulatedMission& /*p_mission*/)
     {
         // Nothing to do by default.
     }

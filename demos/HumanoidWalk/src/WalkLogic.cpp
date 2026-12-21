@@ -13,7 +13,6 @@
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Simulation/Assets/Config.hpp"
-#include "RobotIK/Simulation/Scene/SceneView.hpp"
 
 #include <cmath>
 #include <limits>
@@ -40,8 +39,7 @@ robotik::Seconds WalkLogic::physicsStep()
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::setup(robotik::SimulatedMission& p_mission,
-                      robotik::SceneView* p_view)
+void WalkLogic::setup(robotik::SimulatedMission& p_mission)
 {
     robotik::CellDesc const& cell = p_mission.cell().getDesc();
     m_base = robotik::onlyRobot(cell).id + "." + BASE_LINK;
@@ -107,14 +105,11 @@ void WalkLogic::setup(robotik::SimulatedMission& p_mission,
     m_walk = p_mission.skills().add<WalkSkill>(
         describe, body, *m_policy, m_command, walk, period);
 
-    if (p_view != nullptr)
-    {
-        paintGround(*p_view);
-    }
+    paintGround(p_mission.cell());
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::paintGround(robotik::SceneView& p_view)
+void WalkLogic::paintGround(robotik::RoboticCell& p_cell)
 {
     // Grey tiles of one metre: the circle of one metre is easy to read.
     constexpr std::uint32_t TILES = GROUND_SIZE_M / GROUND_TILE_M;
@@ -134,7 +129,7 @@ void WalkLogic::paintGround(robotik::SceneView& p_view)
             bytes[at + 2U] = static_cast<std::uint8_t>(level + 8U);
         }
     }
-    p_view.paintGround(ground,
+    p_cell.paintGround(std::move(ground),
                        robotik::Length(static_cast<double>(GROUND_SIZE_M)),
                        robotik::Length(static_cast<double>(GROUND_SIZE_M)));
 }

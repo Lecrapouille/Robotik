@@ -42,8 +42,7 @@ public:
     //! detector (YuNet) to the perception of the mission.
     //! @throws std::runtime_error when the world has no camera @c webcam.
     // -------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission,
-               robotik::SceneView* p_view) override;
+    void setup(robotik::SimulatedMission& p_mission) override;
 
     // -------------------------------------------------------------------------
     //! Declares the belief @c face (a prior 1 m in front, never seen), sets

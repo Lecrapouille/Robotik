@@ -37,10 +37,12 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Robot/Sensors/Image.hpp"
 
 #include <array>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace robotik::ecs
 {
@@ -134,6 +136,99 @@ struct ActorLook
     Radians yaw{ 0.0 };
     //! Scale of the model (1: the size of the file).
     double scale = 1.0;
+};
+
+// ****************************************************************************
+//! What an actor does now, as the story asks it: the clip it plays, the face
+//! it makes, whether it is shown. The story writes it at each step; a view
+//! applies it when it changed. Headless, nothing reads it.
+//!
+//! @code
+//! person.set(robotik::ecs::ActorState{ .clip = "Walk", .loop = true });
+//! @endcode
+// ****************************************************************************
+struct ActorState
+{
+    //! Name of the clip in the model file; empty: none.
+    std::string clip;
+    //! Time for the clip before to fade out.
+    Seconds fade{ 0.3 };
+    //! The clip starts again at its end.
+    bool loop = true;
+    //! Speed of the body for a walk or a run: the view plays the clip so the
+    //! feet do not slide; 0 plays it at its own speed.
+    LinearVelocity ground_speed{ 0.0 };
+    //! Name of the face expression; empty: neutral.
+    std::string expression;
+    //! How much of the expression, in [0, 1].
+    double expression_weight = 0.0;
+    //! False hides the actor (it left the scene).
+    bool shown = true;
+};
+
+// ****************************************************************************
+//! What an entity (a person, a robot) says now: a view shows it in a bubble
+//! above it. Empty text: no bubble.
+//!
+//! @code
+//! person.set(robotik::ecs::Speech{ "Hello", Length(1.9) });
+//! @endcode
+// ****************************************************************************
+struct Speech
+{
+    std::string text;
+    //! Height of the bubble above the origin of the entity.
+    Length height{ 1.9 };
+};
+
+// ****************************************************************************
+//! A picture painted on the ground, centered on the world origin (a track to
+//! follow, a map). On the world frame entity; written by
+//! @c RoboticCell::paintGround. A view draws it instead of its floor grid.
+//!
+//! @code
+//! cell.paintGround(track, 4.0_m, 3.0_m);
+//! @endcode
+// ****************************************************************************
+struct GroundPicture
+{
+    //! RGB image; row 0 is the +Y edge.
+    Image image;
+    //! Extent along the world X axis.
+    Length width{ 1.0 };
+    //! Extent along the world Y axis.
+    Length height{ 1.0 };
+};
+
+// ****************************************************************************
+//! A sheet to paint on, on the +X face of an entity, and the dots of ink put
+//! on it (@c RoboticCell::openCanvas, @c RoboticCell::ink). A view that
+//! attaches during a run draws all the dots, so the sheet keeps its paint.
+//!
+//! @code
+//! cell.openCanvas(board, 0.6_m, 0.4_m);
+//! cell.ink(board, 0.1_m, 0.0_m, { 0.1F, 0.2F, 0.9F });
+//! @endcode
+// ****************************************************************************
+struct Canvas
+{
+    //! One dot of ink.
+    struct Dot
+    {
+        //! Distance from the origin of the entity along its Y axis.
+        float y = 0.0F;
+        //! Distance from the origin of the entity along its Z axis.
+        float z = 0.0F;
+        //! Red, green, blue in [0, 1].
+        std::array<float, 3> color{ 0.0F, 0.0F, 0.0F };
+    };
+
+    //! Y extent of the sheet.
+    Length width{ 1.0 };
+    //! Z extent of the sheet.
+    Length height{ 1.0 };
+    //! In the order they were put; a view draws the ones it did not draw yet.
+    std::vector<Dot> dots;
 };
 
 } // namespace robotik::ecs

@@ -15,21 +15,22 @@
 //! candidates differ, in one window or one picture of a video.
 //!
 //! How: each tile is a @ref robotik::RenderedScene of its own, made on the
-//! world of its simulation by the maker (@ref robotik::Mosaic::maker). A
+//! world of its simulation and attached to its feed
+//! (@ref robotik::Mosaic::attach). A
 //! picture draws the scenes one after the other into their tile of the same
 //! pass (the viewport of the camera of each view). The same mouse moves the
 //! cameras of every tile: they keep the same point of view.
 //!
 //! @par Contract
-//! - Promises: a step of a simulation draws nothing (the hooks of the view
-//!   only change memory); the GPU works in @ref robotik::Mosaic::render and
+//! - Promises: a step of a simulation draws nothing (the views only read
+//!   memory then); the GPU works in @ref robotik::Mosaic::render and
 //!   @ref robotik::Mosaic::takePicture. The simulations of the tiles may be
 //!   stepped by other threads, as long as no step runs during a picture:
 //!   each tile has its own scene, so the threads share nothing.
-//! - Expects: the simulations are opened in the thread of the OpenGL
-//!   context (the meshes go to the GPU when the scene is made). They own
-//!   their scene: call @ref robotik::Mosaic::forget before they close, or
-//!   open new ones with the maker.
+//! - Expects: @ref robotik::Mosaic::attach is called in the thread of the
+//!   OpenGL context (the meshes go to the GPU when the scene draws them).
+//!   The mosaic owns its scenes; a simulation that closes first leaves its
+//!   tile empty (the scene detaches and is no longer drawn).
 //! - Not real time: it draws on the host, not on the robot.
 // ****************************************************************************
 
@@ -41,6 +42,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace robotik
@@ -53,11 +55,13 @@ namespace robotik
 //! // Four copies of a scenario, side by side (tests/Viewer/TestMosaic.cpp).
 //! // The cameras of the scenario are not drawn (perception: truth): the
 //! // threads step without the GPU. A sensed scenario asks the owner of the
-//! // pool to defer them (SceneView::deferCameras, then renderCameras).
+//! // pool to defer them (SceneFeed::setDeferred, then renderCameras).
 //! robotik::Mosaic mosaic({ .columns = 2, .rows = 2 });
 //! robotik::EnvironmentPool pool(4, [&](std::size_t) {
-//!     return std::make_unique<robotik::SimulationEnvironment>(..., mosaic.maker()); },
+//!     return std::make_unique<robotik::SimulationEnvironment>(...); },
 //!     robotik::Seed{ 1 }, 4);
+//! for (std::size_t i = 0; i < 4; ++i)
+//!     mosaic.attach(environment(i).simulation().cell().getFeed());
 //! pool.reset();
 //! pool.step();                        // 4 threads, no GPU
 //! ROBOTIK_TRY_LET(picture, mosaic.takePicture(now, 640, 480));
@@ -88,22 +92,21 @@ public:
     explicit Mosaic(Grid p_grid, RenderedScene::Options p_view = {});
 
     // -------------------------------------------------------------------------
-    //! The maker of the views, to give to each simulation when it opens.
-    //! Each call makes the scene of the next free tile, in reading order.
-    //! When the grid is full, the next call starts again at the first tile
-    //! and forgets the others: the simulations that owned them must be
-    //! closed (a grid of one tile shows the last simulation opened).
+    //! Shows a simulation in the next free tile, in reading order: makes a
+    //! scene on its world and attaches it to its feed. When the grid is
+    //! full, the next call starts again at the first tile and forgets the
+    //! others (a grid of one tile shows the last simulation attached).
+    //! @param p_feed The feed of the simulation (@c RoboticCell::getFeed).
+    //! @return The scene of the tile, owned by the mosaic.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ViewMaker maker();
+    RenderedScene& attach(SceneFeed& p_feed);
 
     // -------------------------------------------------------------------------
-    //! Makes a scene that is not a tile and draws only what the robot
+    //! Attaches a scene that is not a tile and draws only what the robot
     //! cameras ask for (a sensed scenario): the copies of a pool that the
-    //! grid does not show.
-    //! The scene loads its meshes in the context of the mosaic; the object
-    //! opened owns it.
+    //! grid does not show. Owned by the mosaic, in its OpenGL context.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ViewMaker eyes();
+    RenderedScene& attachEyes(SceneFeed& p_feed);
 
     // -------------------------------------------------------------------------
     //! Draws every tile into the render pass the host opened (a window),
@@ -147,8 +150,8 @@ public:
     void clearMarks();
 
     // -------------------------------------------------------------------------
-    //! Forgets every scene: call it before the simulations that own them
-    //! close, when the window stays open. The tiles are free again.
+    //! Detaches and destroys every scene, tiles and eyes: the tiles are free
+    //! again. Call it in the thread of the OpenGL context.
     // -------------------------------------------------------------------------
     void forget();
 
@@ -164,7 +167,7 @@ public:
     //!   tile is empty or out of the grid.
     [[nodiscard]] RenderedScene* getScene(std::size_t p_index) const
     {
-        return p_index < m_scenes.size() ? m_scenes[p_index] : nullptr;
+        return p_index < m_scenes.size() ? m_scenes[p_index].get() : nullptr;
     }
     //! @return The grid, as built.
     [[nodiscard]] Grid getGrid() const
@@ -179,8 +182,10 @@ private:
 
     Grid m_grid;
     RenderedScene::Options m_view;
-    //! The scene of each tile, owned by its simulation; null when empty.
-    std::vector<RenderedScene*> m_scenes;
+    //! The scene of each tile; null when empty.
+    std::vector<std::unique_ptr<RenderedScene>> m_scenes;
+    //! The scenes that only draw the camera pictures (@ref attachEyes).
+    std::vector<std::unique_ptr<RenderedScene>> m_eyes;
     //! The tile the next scene goes to.
     std::size_t m_next = 0U;
     //! The picture of @ref takePicture, kept between calls.

@@ -48,7 +48,7 @@
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Simulation/Scene/SceneView.hpp"
+#include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include "Compages/World/World.hpp"
@@ -83,15 +83,12 @@ public:
     //!   by default: the caller runs the skills itself.
     //! @param p_logic Scenario logic (skills, detectors, metrics), or null;
     //!   not owned: it must outlive the cell.
-    //! @param p_view Makes the 3D view of the cell (@ref ViewMaker), owned by
-    //!   the mission and started with the default framing; empty: headless.
     //! @return The cell, or why it could not be built.
     // -------------------------------------------------------------------------
     [[nodiscard]] static Result<StandaloneMission>
     open(CellDesc p_desc,
          SimulatedMissionSpec p_spec = {},
-         ScenarioLogic* p_logic = nullptr,
-         ViewMaker const& p_view = {});
+         ScenarioLogic* p_logic = nullptr);
 
     // -------------------------------------------------------------------------
     //! One step of the mission: the controller, the physics, the sensors,
@@ -132,15 +129,18 @@ public:
         return *m_world;
     }
 
+    //! @return What a 3D view attaches to (@c RenderedScene::attach).
+    [[nodiscard]] SceneFeed& getFeed()
+    {
+        return m_mission->cell().getFeed();
+    }
+
 private:
 
     StandaloneMission();
 
     //! ECS world holding the entities; declared first, destroyed last.
     std::unique_ptr<compages::world::World> m_world;
-    //! The 3D view of the world, or null (headless); destroyed after the
-    //! mission that calls it.
-    std::unique_ptr<SceneView> m_view;
     //! The mission and its cell.
     std::unique_ptr<SimulatedMission> m_mission;
 };

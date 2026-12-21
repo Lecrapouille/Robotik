@@ -41,10 +41,9 @@ char const* toString(Simulation::Outcome p_outcome)
 // ----------------------------------------------------------------------------
 Simulation::Simulation(compages::world::World& p_world,
                        Scenario p_scenario,
-                       SceneView* p_view,
                        ScenarioLogic* p_logic)
     : m_scenario(std::move(p_scenario)),
-      m_mission(p_world, m_scenario.cell, m_scenario.mission, p_view, p_logic),
+      m_mission(p_world, m_scenario.cell, m_scenario.mission, p_logic),
       m_assertions(m_scenario.assertions)
 {
     // Read every condition now: a typo stops the load, not the run.

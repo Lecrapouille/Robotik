@@ -47,8 +47,9 @@ namespace robotik
 //! A window (GLFW) with an OpenGL context, that draws one
 //! @ref robotik::RenderedScene, or a grid of them (@ref robotik::Mosaic).
 //!
-//! How: @ref open makes the window; @ref makeView gives the maker of the
-//! view to the simulation when it is opened; @ref draw, called by the loop
+//! How: @ref open makes the window; @ref watch attaches a view to a
+//! simulation, before its first step or while it runs; @ref draw, called by
+//! the loop
 //! of the program, moves the camera with the mouse, draws the scene and
 //! shows it. The program keeps the pace: the window adds no clock.
 //!
@@ -57,8 +58,8 @@ namespace robotik
 //!
 //! @code
 //! ROBOTIK_TRY_LET(viewer, robotik::Viewer::open({ .title = "pick" }));
-//! ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::openPlugin(
-//!     file, { .view = viewer.makeView() }));
+//! ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::openPlugin(file));
+//! viewer.watch(run.getFeed());
 //! while (viewer.isOpen() && !run.simulation().finished())
 //! {
 //!     run.step(robotik::Seconds(0.01));
@@ -95,14 +96,16 @@ public:
     [[nodiscard]] static Result<Viewer> open(Options p_options);
 
     // -------------------------------------------------------------------------
-    //! The maker of the view, to give to the simulation when it is opened
-    //! (@c StandaloneSimulation::open, @c PluginSetup::view). Each call
-    //! fills the next tile of the grid (@ref Mosaic::maker); the
-    //! simulations own their view: call @ref draw only while they live, or
-    //! forget them first (@ref getMosaic). With one tile, a simulation
-    //! opened again with this maker replaces the last one.
+    //! Shows a simulation in the next tile of the grid (@ref Mosaic::attach):
+    //! before its first step, or while it runs. With one tile, a simulation
+    //! watched again replaces the last one. A simulation that closes leaves
+    //! its tile empty.
+    //! @param p_feed The feed of the simulation
+    //!   (@c StandaloneSimulation::getFeed); the camera looks from its
+    //!   framing.
+    //! @return The view of the tile, owned by the window.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ViewMaker makeView();
+    RenderedScene& watch(SceneFeed& p_feed);
 
     // -------------------------------------------------------------------------
     //! One picture: reads the mouse and the keyboard, moves the scene to the

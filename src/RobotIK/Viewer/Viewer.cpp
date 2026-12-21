@@ -169,10 +169,10 @@ Result<Viewer> Viewer::open(Options p_options)
 }
 
 // -----------------------------------------------------------------------------
-ViewMaker Viewer::makeView()
+RenderedScene& Viewer::watch(SceneFeed& p_feed)
 {
     m_impl->failed = false;
-    return m_impl->mosaic->maker();
+    return m_impl->mosaic->attach(p_feed);
 }
 
 // -----------------------------------------------------------------------------

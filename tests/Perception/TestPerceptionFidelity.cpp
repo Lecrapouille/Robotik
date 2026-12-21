@@ -50,13 +50,14 @@ TEST(PerceptionFidelity, EachObjectSaysWhereItsBeliefComesFrom)
     // The box is sensed: its camera needs a source, here one without
     // pictures (no GPU).
     PickPlaceLogic logic;
+    DarkView dark;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         pickAndPlace(
             "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml",
             { { "scenario.perception.fidelity", "truth" },
               { "scenario.perception.overrides.box", "sensed" } }),
-        &logic,
-        DarkView::maker()));
+        &logic));
+    dark.attach(opened.getFeed());
     robotik::Simulation& simulation = opened.simulation();
     EXPECT_EQ(robotik::perceptionOf(simulation.mission(), "red_cube"), robotik::PerceptionFidelity::Truth);
     EXPECT_EQ(robotik::perceptionOf(simulation.mission(), "box"), robotik::PerceptionFidelity::Sensed);
@@ -105,7 +106,6 @@ TEST(PerceptionFidelity, ObservedEffectsNeedAFreshObservation)
                 "demos/PickAndPlace/scenarios/"
                 "pick_and_place_pddl.scenario.yaml",
                 { { "scenario.controller.planner.verify", "observed" } }),
-            nullptr,
             &logic);
         ASSERT_TRUE(simulation.mission().planner()->spec().observed);
         runFor(simulation, 60.0);
@@ -123,8 +123,8 @@ TEST(PerceptionFidelity, ObservedEffectsNeedAFreshObservation)
                          "pick_and_place_pddl.scenario.yaml",
                          { { "scenario.controller.planner.verify", "observed" },
                            { "scenario.perception.fidelity", "sensed" } }),
-            &dark,
             &logic);
+        dark.attach(simulation.cell().getFeed());
         runFor(simulation, 60.0);
         EXPECT_NE(simulation.outcome(), robotik::Simulation::Outcome::ControllerSucceeded);
     }

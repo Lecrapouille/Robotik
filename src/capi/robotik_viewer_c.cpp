@@ -35,18 +35,6 @@ struct rkv_view
     //! The tiles of a view without a window (a window has its own); freed
     //! before the context, which is declared before.
     std::unique_ptr<robotik::Mosaic> pictures;
-    //! Makes the scene of the next tile (@ref robotik::Mosaic::maker).
-    robotik::ViewMaker tile;
-    //! Makes a scene that is not a tile, for the robot cameras.
-    robotik::ViewMaker eyes;
-
-    // -----------------------------------------------------------------------------
-    //! Keeps the two makers of the mosaic, once it exists.
-    void makers()
-    {
-        tile = mosaic().maker();
-        eyes = mosaic().eyes();
-    }
 
     // -----------------------------------------------------------------------------
     //! @return The scenes of the objects opened with the maker.
@@ -98,27 +86,28 @@ rkv_view& need(rkv_view* p_view)
 }
 
 // ----------------------------------------------------------------------------
-//! The function of rk_view_maker: makes a RenderedScene on the world of the
-//! object being opened, which owns it, and draws it from now on. It draws
+//! The function of rk_view_maker: attaches a RenderedScene to the feed of the
+//! object being opened, owned by the mosaic of the view, and draws it from
+//! now on. It draws
 //! the robot cameras only when the scenario asks (perception: sensed).
 // ----------------------------------------------------------------------------
-void* makeTile(void* p_world, void* p_user)
+void* makeTile(void* p_feed, void* p_user)
 {
     return guarded<void*>(nullptr, [&]() -> void* {
         rkv_view& view = need(static_cast<rkv_view*>(p_user));
-        // The opened object takes it as a robotik::SceneView.
-        return view.tile(*static_cast<compages::world::World*>(p_world)).release();
+        // The mosaic owns the scene; the opened object only feeds it.
+        return &view.mosaic().attach(*static_cast<robotik::SceneFeed*>(p_feed));
     });
 }
 
 // ----------------------------------------------------------------------------
 //! A scene that is not a tile and renders the robot cameras.
 // ----------------------------------------------------------------------------
-void* makeEyes(void* p_world, void* p_user)
+void* makeEyes(void* p_feed, void* p_user)
 {
     return guarded<void*>(nullptr, [&]() -> void* {
         rkv_view& view = need(static_cast<rkv_view*>(p_user));
-        return view.eyes(*static_cast<compages::world::World*>(p_world)).release();
+        return &view.mosaic().attachEyes(*static_cast<robotik::SceneFeed*>(p_feed));
     });
 }
 
@@ -166,7 +155,6 @@ RK_API rkv_view* rkv_window_open(char const* p_title,
             throw std::runtime_error(opened.error());
         }
         view->window.emplace(opened.take());
-        view->makers();
         return view.release();
     });
 }
@@ -184,7 +172,6 @@ RK_API rkv_view* rkv_offscreen_open(int p_columns, int p_rows)
         }
         view->offscreen.emplace(opened.take());
         view->pictures = std::make_unique<robotik::Mosaic>(grid);
-        view->makers();
         return view.release();
     });
 }

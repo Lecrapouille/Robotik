@@ -45,7 +45,7 @@ The robot code (`librobotik-rt`) does not use the ECS: a robot on hardware has n
 
 ### 🎭 4. Rare events and choices of the user: classes
 
-`ScenarioLogic`, `Plugin`, `PlanningEngine`, `Skill`, `SceneView` and `RobotBackend` keep virtual methods. They run a few times per step at most, and a plugin must be able to add its own kind. A virtual call costs a few nanoseconds; it matters only in a loop over thousands of items.
+`ScenarioLogic`, `Plugin`, `PlanningEngine`, `Skill` and `RobotBackend` keep virtual methods. They run a few times per step at most, and a plugin must be able to add its own kind. A virtual call costs a few nanoseconds; it matters only in a loop over thousands of items.
 
 ## 📊 Measure before you change the storage
 

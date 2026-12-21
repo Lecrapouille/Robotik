@@ -24,8 +24,7 @@ public:
     //! @p_planner links the PDDL domain (painter.domain.pddl) to the gestures.
     explicit PainterLogic(bool p_planner = false) : m_planner(p_planner) {}
 
-    void setup(robotik::SimulatedMission& p_mission,
-               robotik::SceneView* p_view) override;
+    void setup(robotik::SimulatedMission& p_mission) override;
     void reset(robotik::SimulatedMission& p_mission,
                robotik::Seed p_seed) override;
     //! The brush leaves ink where it touches the canvas: what the world does,
@@ -44,7 +43,6 @@ private:
 private:
 
     bool m_planner = false;
-    robotik::SceneView* m_view = nullptr;
     painter::Stroke m_stroke;
     //! Waypoints of each stroke, in the world frame.
     std::map<std::string, std::vector<robotik::Pose>, std::less<>> m_paths;

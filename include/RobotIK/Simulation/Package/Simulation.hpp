@@ -14,8 +14,8 @@
 //! robotik::CellDesc describes what exists; @ref robotik::SimulatedMissionSpec describes
 //! the job. The scenario adds a time limit, a stop condition and assertions.
 //! Simulation builds the @ref robotik::SimulatedMission, advances it and checks the
-//! assertions after each step. A @ref robotik::SceneView adds a window when
-//! provided.
+//! assertions after each step. A 3D view attaches to the feed of its cell
+//! (@ref robotik::RoboticCell::getFeed) when a program wants to watch.
 //!
 //! When: to run a scenario file and get a verdict (the hosts, the tests, an
 //! experiment). To run a mission on real robots, use @ref robotik::Mission
@@ -101,7 +101,6 @@ public:
     //! Builds the cell of the scenario, then resets with the scenario seed.
     //! @param p_world ECS world receiving the entities.
     //! @param p_scenario Scenario to run.
-    //! @param p_view Rendering hooks, or null for a headless run.
     //! @param p_logic Task plugin (skills, detectors, metrics); not owned.
     //! @throws std::runtime_error when the cell cannot be built, or when a
     //!   condition of the assertions or of @c stop_when does not compile
@@ -109,7 +108,6 @@ public:
     // -------------------------------------------------------------------------
     Simulation(compages::world::World& p_world,
                Scenario p_scenario,
-               SceneView* p_view = nullptr,
                ScenarioLogic* p_logic = nullptr);
 
     // -------------------------------------------------------------------------

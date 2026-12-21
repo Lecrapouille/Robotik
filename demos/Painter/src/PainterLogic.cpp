@@ -19,8 +19,7 @@
 #include <cmath>
 
 // -----------------------------------------------------------------------------
-void PainterLogic::setup(robotik::SimulatedMission& p_mission,
-                         robotik::SceneView* p_view)
+void PainterLogic::setup(robotik::SimulatedMission& p_mission)
 {
     // The world file creates the easel and canvas. Add the painting actions.
     auto& robot = p_mission.cell().robot();
@@ -77,19 +76,14 @@ void PainterLogic::setup(robotik::SimulatedMission& p_mission,
         registerPlanning(p_mission);
     }
 
-    m_view = p_view;
-    if (p_view != nullptr)
+    // A sheet on the canvas: the ink is data in the world, drawn by a view
+    // if one watches.
+    compages::world::Entity const canvas = p_mission.cell().entity(painter::CANVAS);
+    if (!canvas)
     {
-        compages::world::Entity const canvas =
-            p_mission.cell().entity(painter::CANVAS);
-        if (!canvas)
-        {
-            throw std::runtime_error(
-                "The painter world needs a 'canvas' entity");
-        }
-        p_view->openCanvas(
-            canvas, robotik::Length(0.40), robotik::Length(0.50));
+        throw std::runtime_error("The painter world needs a 'canvas' entity");
     }
+    p_mission.cell().openCanvas(canvas, robotik::Length(0.40), robotik::Length(0.50));
 }
 
 // -----------------------------------------------------------------------------
@@ -182,14 +176,12 @@ void PainterLogic::simulate(robotik::RoboticCell& p_cell,
             m_deviation,
             std::hypot(local.y - (a.y + t * dy), local.z - (a.z + t * dz)));
     }
-    if (m_view == nullptr)
-    {
-        return;
-    }
     float red = 0.0F;
     float green = 0.0F;
     float blue = 0.0F;
     painter::colorRgb(m_stroke.color, red, green, blue);
-    m_view->ink(
-        robotik::Length(local.y), robotik::Length(local.z), red, green, blue);
+    p_cell.ink(p_cell.entity(painter::CANVAS),
+               robotik::Length(local.y),
+               robotik::Length(local.z),
+               { red, green, blue });
 }

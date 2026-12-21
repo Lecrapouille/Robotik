@@ -110,7 +110,7 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 - **ABI**: the C functions and structures between a plugin and its host. No C++ type crosses it, so a plugin built apart still works.
 - **Host**: the program that loads plugins: `robotik-sim` (window) or `robotik-run` (command line, no window).
 - **Headless**: without a window or a GPU, as in continuous integration.
-- **View** (3D view): the picture of a simulation, drawn by `librobotik-viewer` (`RenderedScene`). It is chosen when the simulation opens (`ViewMaker`), never added later; without one, the run is headless. A grid of views (`Mosaic`) shows the copies of a learning pool side by side ([Show a simulation in a window](../guides/show-a-simulation-in-a-window.md)).
+- **View** (3D view): the picture of a simulation, drawn by `librobotik-viewer` (`RenderedScene`). It attaches to the feed of a simulation (`SceneFeed`) before the first step or during the run, and detaches at any time; without one, the run is headless. A grid of views (`Mosaic`) shows the copies of a learning pool side by side ([Show a simulation in a window](../guides/show-a-simulation-in-a-window.md)).
 
 ## 🎯 Mission
 

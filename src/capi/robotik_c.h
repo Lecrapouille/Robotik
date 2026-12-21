@@ -125,17 +125,20 @@ typedef struct rk_pool rk_pool;
 typedef struct rk_scene rk_scene;
 
 //! Makes the 3D view of a robot, a scenario or a learning environment when
-//! it is opened (C++: ViewMaker). This library never draws: the maker comes
-//! from librobotik-viewer-c (@c rkv_maker in robotik_viewer_c.h), which a
-//! program loads only when it wants to see the robots. Give NULL instead of
-//! a maker for a run without a view (headless).
+//! it is opened (C++: RenderedScene::attach on the feed of the object). This
+//! library never draws: the maker comes from librobotik-viewer-c
+//! (@c rkv_maker in robotik_viewer_c.h), which a program loads only when it
+//! wants to see the robots. Give NULL instead of a maker for a run without a
+//! view (headless).
 typedef struct rk_view_maker
 {
-    //! Makes the view on @p p_world (a compages::world::World) and returns
-    //! it (a robotik::SceneView, given to the opened object, which deletes
-    //! it), or NULL when it cannot. Both libraries come from the same
+    //! Attaches a view to @p p_feed (a robotik::SceneFeed: the world, the
+    //! steps and the cameras of the object being opened) and returns it, or
+    //! NULL when it cannot. The view belongs to the maker side
+    //! (librobotik-viewer-c): when the object closes first, the view lets go
+    //! of it and draws nothing more. Both libraries come from the same
     //! RobotIK build: the C++ objects pass as void*.
-    void* (*make)(void* p_world, void* p_user);
+    void* (*make)(void* p_feed, void* p_user);
     //! Given back to @ref make.
     void* user;
 } rk_view_maker;

@@ -150,7 +150,7 @@ TEST(Simulation, AnotherToolBringsItsOwnActuators)
     scenario.assertions.clear();
     PickPlaceLogic logic;
     compages::world::World world;
-    robotik::Simulation simulation(world, std::move(scenario), nullptr, &logic);
+    robotik::Simulation simulation(world, std::move(scenario), &logic);
     EXPECT_EQ(simulation.cell().robot().getActuators().find("gripper"),
               nullptr);
     EXPECT_EQ(query(simulation, "(tool_is_attached fingers robot.flange)"),

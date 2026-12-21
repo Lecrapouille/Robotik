@@ -68,7 +68,6 @@ Result<StandaloneSimulation> openScenario(std::filesystem::path const& p_file,
 {
     StandaloneSimulation::PluginSetup setup;
     setup.plugins = p_choices.plugins;
-    setup.view = p_choices.view;
     // Neither inputs nor a model: the plugin reads the file as it is.
     if (!p_choices.inputs.empty() || !p_choices.llm.empty())
     {
@@ -90,11 +89,9 @@ Result<StandaloneSimulation> openScenario(std::filesystem::path const& p_file,
 // ----------------------------------------------------------------------------
 Result<StandaloneSimulation> openCase(Experiment const& p_experiment,
                                       ExperimentCase const& p_case,
-                                      std::string const& p_llm,
-                                      ViewMaker const& p_view)
+                                      std::string const& p_llm)
 {
     StandaloneSimulation::PluginSetup setup;
-    setup.view = p_view;
     setup.scenario = [&p_experiment, llm = p_llm, item = p_case](
                          AssetResolver const& p_assets)
     { return scenarioOf(p_experiment, item, p_assets, llm); };
@@ -200,11 +197,17 @@ static RunRecord playPlanned(Experiment const& p_experiment,
     std::string const scenario = item.scenario.stem().string();
     try
     {
-        Result<StandaloneSimulation> opened =
-            openCase(p_experiment, item, p_options.llm, p_options.view);
+        Result<StandaloneSimulation> opened = openCase(p_experiment, item, p_options.llm);
         if (!opened)
         {
             return failedRun(opened.error(), scenario, item.id, p_planned.seed);
+        }
+        // Let go before the simulation (declared after it).
+        std::shared_ptr<void> const watching =
+            p_options.watch ? p_options.watch(opened.value()) : nullptr;
+        if (Result<void> seen = opened.value().simulation().mission().checkPictures(); !seen)
+        {
+            return failedRun(seen.error(), scenario, item.id, p_planned.seed);
         }
         RunOptions const options{ .case_id = item.id,
                                   .seed = p_planned.seed,
@@ -241,7 +244,7 @@ RunReport playExperiment(Experiment const& p_experiment,
                               : std::max(1U, std::thread::hardware_concurrency());
     workers = std::min(workers, count);
     // One OpenGL context, current on this thread: the views stay on it.
-    if (workers <= 1U || p_options.view)
+    if (workers <= 1U || p_options.watch)
     {
         for (std::size_t k = 0; k < count; ++k)
         {

@@ -21,11 +21,11 @@ The loops of a run are not in a host. `playRun`, `playExperiment` and `playFacto
 
 ## 🖼 The window is a client
 
-RobotIK does not draw anything itself. Compages draws the 3D world, through a `SceneView`:
+RobotIK does not draw anything itself. The simulation publishes a feed (`SceneFeed`), and a view of `librobotik-viewer` that Compages draws can attach to it:
 
-![RobotIK draws through a SceneView, implemented by Compages.](images/rendering.svg)
+![The simulation publishes a SceneFeed; a RenderedScene drawn by Compages attaches to it.](images/rendering.svg)
 
-The core runs without a window. This is required for CI, the tests, reinforcement learning, benchmarks, servers and thousands of episodes. The simulator window is a client of RobotIK, not its centre. So every piece of code must work when the `SceneView` is null. The simulation never asks the view to load or draw an object: it puts the object in the world with what it looks like as data, and the view draws the data it finds. The view never changes a run: the perception level of the scenario decides whether the cameras are drawn, and a scenario that needs pictures does not load in a host without OpenGL ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)).
+The core runs without a window. This is required for CI, the tests, reinforcement learning, benchmarks, servers and thousands of episodes. The simulator window is a client of RobotIK, not its centre. So the simulation never knows if a view watches it. It puts each object in the world with what it looks like as data: the visuals of the links, the shape of a box, the model and the clip of a person, the picture of the ground, the ink of a sheet. The feed gives a view the world, the time of each step and the robot cameras that wait for pictures. A view attaches to the feed before the first step or while the simulation runs, and detaches at any time. The view never changes a run: the perception level of the scenario decides whether the cameras are drawn, and a scenario that needs pictures does not start without a view that draws them ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)).
 
 ## 🔌 How a host loads a plugin
 

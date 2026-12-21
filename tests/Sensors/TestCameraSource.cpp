@@ -68,7 +68,7 @@ class OwnCameraLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission, robotik::SceneView* /*p_view*/) override
+    void setup(robotik::SimulatedMission& p_mission) override
     {
         p_mission.cell().runtime().getSensors().find<robotik::Camera>("wrist_camera")->setSource(
             &m_gray);
@@ -90,20 +90,30 @@ public:
 };
 
 // -----------------------------------------------------------------------------
-TEST(CameraSource, ASensedCameraNeedsAHostThatDraws)
+TEST(CameraSource, ASensedCameraNeedsAViewBeforeTheFirstStep)
 {
-    // robotik-run has no OpenGL: the run would be blind, so it does not load.
-    auto opened = robotik::StandaloneSimulation::open(watched(robotik::PerceptionFidelity::Sensed));
-    ASSERT_FALSE(opened);
-    EXPECT_NE(opened.error().find("'robot.wrist_camera'"), std::string::npos) << opened.error();
-    EXPECT_NE(opened.error().find("perception.fidelity: truth"), std::string::npos)
-        << opened.error();
+    // The simulation opens without a view: the camera waits in the feed.
+    auto opened = robotik::require(
+        robotik::StandaloneSimulation::open(watched(robotik::PerceptionFidelity::Sensed)));
+    ASSERT_EQ(opened.getFeed().getCameras().size(), 1u);
+    EXPECT_EQ(opened.getFeed().getCameras()[0].name, "robot.wrist_camera");
 
-    // A host that draws gives the camera a source.
-    auto drawn = robotik::StandaloneSimulation::open(
-        watched(robotik::PerceptionFidelity::Sensed), nullptr, DarkView::maker());
-    ASSERT_TRUE(drawn) << drawn.error();
-    EXPECT_NE(wristOf(drawn.value()).getSource(), nullptr);
+    // Nothing draws it: the run would be blind, so the check says why, and
+    // the first step refuses to start.
+    auto seen = opened.simulation().mission().checkPictures();
+    ASSERT_FALSE(seen);
+    EXPECT_NE(seen.error().find("'robot.wrist_camera'"), std::string::npos) << seen.error();
+    EXPECT_NE(seen.error().find("perception.fidelity: truth"), std::string::npos) << seen.error();
+    EXPECT_THROW(opened.step(robotik::Seconds(0.01)), std::exception);
+
+    // A view that attaches before the first step gives the camera a source.
+    DarkView dark;
+    auto drawn = robotik::require(
+        robotik::StandaloneSimulation::open(watched(robotik::PerceptionFidelity::Sensed)));
+    dark.attach(drawn.getFeed());
+    EXPECT_TRUE(drawn.simulation().mission().checkPictures());
+    EXPECT_NE(wristOf(drawn).getSource(), nullptr);
+    EXPECT_NO_THROW(drawn.step(robotik::Seconds(0.01)));
 }
 
 // -----------------------------------------------------------------------------
@@ -111,10 +121,15 @@ TEST(CameraSource, ATruthScenarioDrawsNoCameraEvenWithAView)
 {
     for (bool const view : { false, true })
     {
+        DarkView dark;
         auto opened = robotik::StandaloneSimulation::open(
-            watched(robotik::PerceptionFidelity::Truth), nullptr,
-            view ? DarkView::maker() : robotik::ViewMaker{});
+            watched(robotik::PerceptionFidelity::Truth));
         ASSERT_TRUE(opened) << opened.error();
+        EXPECT_TRUE(opened.value().getFeed().getCameras().empty());
+        if (view)
+        {
+            dark.attach(opened.value().getFeed());
+        }
         EXPECT_EQ(wristOf(opened.value()).getSource(), nullptr) << "view: " << view;
     }
 }
@@ -126,8 +141,10 @@ TEST(CameraSource, TheViewDoesNotChangeTheRun)
     // the same frames (none) at each step.
     auto bare = robotik::require(
         robotik::StandaloneSimulation::open(watched(robotik::PerceptionFidelity::Truth)));
-    auto viewed = robotik::require(robotik::StandaloneSimulation::open(
-        watched(robotik::PerceptionFidelity::Truth), nullptr, DarkView::maker()));
+    DarkView dark;
+    auto viewed = robotik::require(
+        robotik::StandaloneSimulation::open(watched(robotik::PerceptionFidelity::Truth)));
+    dark.attach(viewed.getFeed());
     for (int i = 0; i < 50; ++i)
     {
         bare.step(robotik::Seconds(0.01));
@@ -154,9 +171,12 @@ TEST(CameraSource, ACameraWithItsOwnSourceIsNeverDrawn)
 
     // With a view, the simulator still leaves it alone.
     OwnCameraLogic other;
+    DarkView dark;
     auto viewed = robotik::StandaloneSimulation::open(
-        watched(robotik::PerceptionFidelity::Sensed), &other, DarkView::maker());
+        watched(robotik::PerceptionFidelity::Sensed), &other);
     ASSERT_TRUE(viewed) << viewed.error();
+    EXPECT_TRUE(viewed.value().getFeed().getCameras().empty());
+    dark.attach(viewed.value().getFeed());
     EXPECT_EQ(wristOf(viewed.value()).getSource(), &other.m_gray);
     for (int i = 0; i < 20; ++i)
     {

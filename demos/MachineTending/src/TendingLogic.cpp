@@ -88,8 +88,7 @@ static void moveDoors(robotik::RoboticCell& p_cell,
 }
 
 // -----------------------------------------------------------------------------
-void TendingLogic::setup(robotik::SimulatedMission& p_mission,
-                         robotik::SceneView* /*p_view*/)
+void TendingLogic::setup(robotik::SimulatedMission& p_mission)
 {
     robotik::ConfigNode const& parameters = p_mission.getParameters();
     robotik::Seconds const u1 = robotik::require(parameters.quantity("u1", 10.0_s));
@@ -274,8 +273,7 @@ void TendingLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void JobsLogic::setup(robotik::SimulatedMission& p_mission,
-                      robotik::SceneView* /*p_view*/)
+void JobsLogic::setup(robotik::SimulatedMission& p_mission)
 {
     robotik::ConfigNode const& parameters = p_mission.getParameters();
     robotik::ResourceManager& resources = p_mission.cell().getResources();

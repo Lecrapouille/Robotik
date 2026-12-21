@@ -8,45 +8,41 @@
 // ****************************************************************************
 //! @file DarkView.hpp
 //! A view without a GPU whose cameras never give a picture: a sensed
-//! scenario opens without OpenGL, and its detectors see nothing (a dark
+//! scenario runs without OpenGL, and its detectors see nothing (a dark
 //! room). For the tests of the perception without a camera image.
 //!
 //! @par Contract
-//! - Promises: each camera of the simulation gets a source, which never has
-//!   a picture; the models load without meshes.
-//! - Expects: nothing.
+//! - Promises: each camera of the feed that waits for pictures gets a source,
+//!   which never has a picture.
+//! - Expects: the view outlives the steps of the simulation (declare it
+//!   first).
 // ****************************************************************************
 
 #pragma once
 
 #include "RobotIK/Robot/Sensors/Camera.hpp"
-#include "RobotIK/Simulation/Scene/SceneView.hpp"
-
-#include "Compages/World/Import/UrdfLoader.hpp"
-
-#include <memory>
-#include <stdexcept>
+#include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 
 // ****************************************************************************
 //! The view of a dark room: cameras without pictures.
 // ****************************************************************************
-class DarkView final: public robotik::SceneView
+class DarkView final
 {
 public:
 
     // -------------------------------------------------------------------------
-    //! @return A maker of dark views, for StandaloneSimulation::open.
+    //! Gives a source without pictures to each camera of @p_feed that waits
+    //! for some, as a view that attaches does.
     // -------------------------------------------------------------------------
-    static robotik::ViewMaker maker()
+    void attach(robotik::SceneFeed& p_feed)
     {
-        return [](compages::world::World&)
-        { return std::unique_ptr<robotik::SceneView>(std::make_unique<DarkView>()); };
-    }
-
-    robotik::FrameSource* makeFrameSource(robotik::Camera& /*p_camera*/,
-                                          compages::world::Entity /*p_link*/) override
-    {
-        return &m_dark;
+        for (robotik::SceneFeed::FedCamera const& fed : p_feed.getCameras())
+        {
+            if (fed.camera->getSource() == nullptr)
+            {
+                fed.camera->setSource(&m_dark);
+            }
+        }
     }
 
 private:

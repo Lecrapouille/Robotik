@@ -21,10 +21,9 @@ static constexpr robotik::Seconds LOST_AFTER{ 1.0 };
 static constexpr robotik::Seconds SMOOTHING{ 0.3 };
 
 // -----------------------------------------------------------------------------
-void LookLogic::setup(robotik::SimulatedMission& p_mission,
-                      robotik::SceneView* p_view)
+void LookLogic::setup(robotik::SimulatedMission& p_mission)
 {
-    WatchLogic::setup(p_mission, p_view);
+    WatchLogic::setup(p_mission);
     robotik::ConfigNode const& parameters = p_mission.getParameters();
     m_lost_after =
         robotik::require(parameters.quantity("lost_after", LOST_AFTER));

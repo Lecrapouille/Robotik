@@ -40,8 +40,7 @@ class WalkLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::SimulatedMission& p_mission,
-               robotik::SceneView* p_view) override;
+    void setup(robotik::SimulatedMission& p_mission) override;
     void reset(robotik::SimulatedMission& p_mission,
                robotik::Seed p_seed) override;
     void observe(robotik::SimulatedMission const& p_mission,
@@ -79,7 +78,7 @@ private:
     std::unique_ptr<WalkPolicy> m_policy;
     //! Ground truth reference of the base link: "<robot id>.base_link".
     std::string m_base;
-    void paintGround(robotik::SceneView& p_view);
+    void paintGround(robotik::RoboticCell& p_cell);
 
     robotik::SkillId m_walk = robotik::NO_SKILL;
     robotik::PlanarVelocity m_command{};

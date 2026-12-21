@@ -51,7 +51,7 @@ perception + BT: `demos/PickAndPlace/`.
 class MyLogic final: public robotik::ScenarioLogic
 {
 public:
-    void setup(robotik::SimulatedMission& p_mission, robotik::SceneView* p_view) override; // skills, detectors; p_view null headless
+    void setup(robotik::SimulatedMission& p_mission) override; // skills, detectors; the look is world data (cell().paintGround, openCanvas)
     void reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed) override;      // clear episode state
     void act(robotik::RobotContext& p_ctx, Seconds p_dt) override;         // command: robot + beliefs, no truth
     void simulate(robotik::RoboticCell& p_cell, Seconds p_dt) override;           // the world itself (conveyor, ink); sim only
@@ -203,7 +203,7 @@ Known leaks (October 2026), to fix:
 |-------|------|-------------------|
 | `Simulation/Cell/Grasp/AbstractGrasp.cpp`, `Simulation/Cell/RoboticCell.cpp` `trackPropPenetration` | the abstract level puts a released box at the centre of the container below (vacuum only) | done for `rigid` (`RigidGrasp`); a gripper interface for fingers (`contact`, doc/reference/04-scenario-file.md "Physics fidelity") |
 | `Simulation/Cell/RoboticCell.cpp` `(holding g)` | only for `VacuumGripper` | a gripper interface (`holding`, `label`, `RoboticCell::held`) for any grasping actuator |
-| `Simulation/Scene/SceneView.hpp` `openCanvas`, `ink` | the Painter sheet in the backend interface | a generic dynamic texture on an entity |
+| `Simulation/Cell/RoboticCell.hpp` `openCanvas`, `ink` (`ecs::Canvas`) | the Painter sheet as a component of the cell | a generic dynamic texture on an entity |
 | `Mission/Mission.cpp` built-in `Home` | needs an arm joint group; no sense for a humanoid or a fly | `Home` only when the robot declares a `home:` pose |
 | `src/sim/TeachPanel.cpp` `triggerTool` | knows vacuum, gripper, drill and `drill_spindle_joint` | each tool declares its trigger (actuator) in its pack |
 | `ecs::Shape` | box and container only | sphere, cylinder, mesh |

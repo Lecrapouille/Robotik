@@ -32,8 +32,7 @@ class ConveyorLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::SimulatedMission& p_mission,
-               robotik::SceneView* p_view) override;
+    void setup(robotik::SimulatedMission& p_mission) override;
     void reset(robotik::SimulatedMission& p_mission,
                robotik::Seed p_seed) override;
     void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;

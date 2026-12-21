@@ -31,8 +31,7 @@ public:
     //! Does all of WatchLogic::setup, then reads the parameters lost_after
     //! and smoothing.
     // -------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission,
-               robotik::SceneView* p_view) override;
+    void setup(robotik::SimulatedMission& p_mission) override;
 
     // -------------------------------------------------------------------------
     //! Does all of WatchLogic::reset, then finds joint1 (yaw), joint5

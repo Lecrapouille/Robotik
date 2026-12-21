@@ -24,8 +24,7 @@ public:
     {
     }
 
-    void setup(robotik::SimulatedMission& p_mission,
-               robotik::SceneView* p_view) override;
+    void setup(robotik::SimulatedMission& p_mission) override;
 
     [[nodiscard]] ColorDetector* detector() const
     {

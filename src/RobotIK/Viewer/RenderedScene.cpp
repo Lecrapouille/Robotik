@@ -37,7 +37,7 @@ namespace robotik
 namespace
 {
 //! Tag of an entity whose shape or actor model this view drew. Not empty:
-//! EnTT stores no value of an empty type, and Entity::set returns it.
+//! EnTT stores no value of an empty type, and World::set returns a reference to it.
 struct Drawn
 {
     bool drawn = true;
@@ -138,24 +138,77 @@ RenderedScene::RenderedScene(compages::world::World& p_world, Options p_options)
 }
 
 // -----------------------------------------------------------------------------
-ViewMaker RenderedScene::maker(Options p_options, RenderedScene** p_made)
+RenderedScene::~RenderedScene()
 {
-    return [options = std::move(p_options), p_made](compages::world::World& p_world)
+    detach();
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::attach(SceneFeed& p_feed)
+{
+    if (&p_feed.getWorld() != &m_scene->world())
     {
-        auto view = std::make_unique<RenderedScene>(p_world, options);
-        if (p_made != nullptr)
+        raise<std::logic_error>("RenderedScene::attach: the feed is not on the world of the view");
+    }
+    detach();
+    m_closed = false;
+    m_feed = &p_feed;
+    start(p_feed.getFrame(), p_feed.getFraming());
+    // The cameras that wait for pictures, and that no other view feeds.
+    for (SceneFeed::FedCamera const& fed : p_feed.getCameras())
+    {
+        if (fed.camera->getSource() == nullptr)
         {
-            *p_made = view.get();
+            fed.camera->setSource(makeFrameSource(*fed.camera, fed.link));
+            m_fed.push_back(fed.camera);
         }
-        return std::unique_ptr<SceneView>(std::move(view));
-    };
+    }
+    m_on_step = ScopedConnection<Seconds>(p_feed.stepped,
+                                          [this](Seconds p_now) { record(p_now); });
+    m_on_render = ScopedConnection<>(p_feed.rendering, [this]() { renderCameras(); });
+    m_on_close = ScopedConnection<>(p_feed.closing, [this]() { close(); });
+    // The world as it is now: the paths start here.
+    record(p_feed.getTime());
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::detach()
+{
+    if (m_feed == nullptr)
+    {
+        return;
+    }
+    for (Camera* camera : m_fed)
+    {
+        camera->setSource(nullptr);
+    }
+    m_fed.clear();
+    m_cameras.clear();
+    m_on_step = {};
+    m_on_render = {};
+    m_on_close = {};
+    m_feed = nullptr;
+    m_last_record.reset();
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::close() noexcept
+{
+    // Inside the emit of the feed: the connections are only cleared, which
+    // the signal allows.
+    detach();
+    m_closed = true;
+    m_actors.clear();
+    m_trails.clear();
 }
 
 // -----------------------------------------------------------------------------
 void RenderedScene::start(compages::world::Entity p_world_frame, ViewFraming const& p_framing)
 {
     m_world_frame = p_world_frame;
+    m_living = 0; // Look again at every entity.
     drawNew();
+    applyChanges();
     findTrails();
     if (!m_grounded && p_framing.floor)
     {
@@ -231,7 +284,12 @@ void RenderedScene::update(Seconds p_now, compages::world::ViewFrame p_frame)
     m_last_update = p_now;
     p_frame.elapsed = compages::si::Seconds(moved);
     p_frame.total = compages::si::Seconds(now);
+    if (m_closed)
+    {
+        return;
+    }
     drawNew();
+    applyChanges();
     m_scene->world().update(p_frame);
     // The clips and the skins of the people, with the time of the simulation.
     if (auto ticked = compages::renderer::AnimationSystem::tick(
@@ -245,6 +303,10 @@ void RenderedScene::update(Seconds p_now, compages::world::ViewFrame p_frame)
 // -----------------------------------------------------------------------------
 Result<void> RenderedScene::render(compages::renderer::RenderTarget& p_target)
 {
+    if (m_closed)
+    {
+        return failure("the simulation of this view is closed");
+    }
     ROBOTIK_TRY(upload());
     drawHelps();
     m_scene->render(m_view_camera, p_target);
@@ -258,6 +320,10 @@ Result<void> RenderedScene::render(compages::renderer::RenderTarget& p_target)
 // -----------------------------------------------------------------------------
 Result<void> RenderedScene::render()
 {
+    if (m_closed)
+    {
+        return failure("the simulation of this view is closed");
+    }
     ROBOTIK_TRY(upload());
     drawHelps();
     m_scene->render(m_view_camera.id());
@@ -334,7 +400,7 @@ void RenderedScene::record(Seconds p_now) noexcept
             camera->forget();
         }
     }
-    if (!m_deferred)
+    if (m_feed != nullptr && !m_feed->isDeferred())
     {
         renderCameras(); // Draws the entities added since, first.
     }
@@ -366,6 +432,7 @@ void RenderedScene::record(Seconds p_now) noexcept
 void RenderedScene::renderCameras() noexcept
 {
     drawNew();
+    applyChanges();
     // No step recorded yet: no world to give a time to.
     if (!m_last_record)
     {
@@ -375,12 +442,6 @@ void RenderedScene::renderCameras() noexcept
     {
         camera->render(*m_last_record);
     }
-}
-
-// -----------------------------------------------------------------------------
-void RenderedScene::deferCameras(bool p_deferred) noexcept
-{
-    m_deferred = p_deferred;
 }
 
 // -----------------------------------------------------------------------------
@@ -467,6 +528,16 @@ void RenderedScene::drawNew() noexcept
                 actors.push_back(id);
             }
         }
+        for (auto native : world.view<ecs::GroundPicture>())
+        {
+            compages::world::EntityId const id(native);
+            if (!m_grounded && !world.has<Drawn>(id))
+            {
+                compages::world::Entity entity(world, id);
+                entity.set(Drawn{});
+                drawGround(entity.get<ecs::GroundPicture>());
+            }
+        }
         for (compages::world::EntityId const id : shapes)
         {
             compages::world::Entity entity(world, id);
@@ -546,12 +617,11 @@ RenderedScene::makeFrameSource(Camera& p_camera,
 }
 
 // -----------------------------------------------------------------------------
-void RenderedScene::paintGround(Image const& p_image,
-                                Length p_width,
-                                Length p_height)
+void RenderedScene::drawGround(ecs::GroundPicture const& p_ground)
 {
-    double const width = p_width.value();
-    double const height = p_height.value();
+    Image const& p_image = p_ground.image;
+    double const width = p_ground.width.value();
+    double const height = p_ground.height.value();
     if (p_image.getFormat() != PixelFormat::RGB8 || p_image.isEmpty())
     {
         return;
@@ -582,9 +652,9 @@ void RenderedScene::paintGround(Image const& p_image,
 }
 
 // -----------------------------------------------------------------------------
-bool RenderedScene::openCanvas(compages::world::Entity p_parent,
-                               Length p_width,
-                               Length p_height)
+bool RenderedScene::openSheet(compages::world::Entity p_parent,
+                              Length p_width,
+                              Length p_height)
 {
     double const width = p_width.value();
     double const height = p_height.value();
@@ -616,28 +686,83 @@ bool RenderedScene::openCanvas(compages::world::Entity p_parent,
 }
 
 // -----------------------------------------------------------------------------
-void RenderedScene::ink(Length p_y,
-                        Length p_z,
-                        float p_red,
-                        float p_green,
-                        float p_blue)
+void RenderedScene::applyChanges() noexcept
 {
-    double const y = p_y.value();
-    double const z = p_z.value();
-    if (!m_sheet_ready)
+    compages::world::World& world = m_scene->world();
+    try
     {
-        return;
+        // The people: the clip, the bubble, shown or hidden, when changed.
+        for (auto& [id, actor] : m_actors)
+        {
+            compages::world::Entity entity(world, id);
+            if (auto const* state = entity.find<ecs::ActorState>())
+            {
+                if (state->clip != actor.clip)
+                {
+                    actor.clip = state->clip;
+                    animate(entity, state->clip, state->fade, state->loop, state->ground_speed);
+                }
+                if (state->shown != actor.shown)
+                {
+                    actor.shown = state->shown;
+                    // No visibility switch in the renderer yet: a scale of
+                    // zero hides it.
+                    actor.model.scale(actor.shown ? actor.scale
+                                                  : compages::Vector3f(0.0F, 0.0F, 0.0F));
+                }
+            }
+            if (auto const* speech = entity.find<ecs::Speech>())
+            {
+                if (speech->text != actor.says)
+                {
+                    actor.says = speech->text;
+                    say(entity, speech->text, speech->height);
+                }
+            }
+        }
+        // The sheet: one per view, the first the world has.
+        if (!m_sheet_ready)
+        {
+            for (auto native : world.view<ecs::Canvas>())
+            {
+                compages::world::Entity entity(world, compages::world::EntityId(native));
+                ecs::Canvas const& canvas = entity.get<ecs::Canvas>();
+                if (openSheet(entity, canvas.width, canvas.height))
+                {
+                    m_canvas = entity.id();
+                    m_inked = 0;
+                }
+                break;
+            }
+        }
+        if (m_sheet_ready)
+        {
+            auto const* canvas = compages::world::Entity(world, m_canvas).find<ecs::Canvas>();
+            if (canvas != nullptr && canvas->dots.size() < m_inked)
+            {
+                m_inked = 0; // Opened again: emptied.
+            }
+            for (; canvas != nullptr && m_inked < canvas->dots.size(); ++m_inked)
+            {
+                ecs::Canvas::Dot const& dot = canvas->dots[m_inked];
+                auto const color = compages::renderer::CanvasTexture::Color::rgb(
+                    static_cast<std::uint8_t>(dot.color[0] * 255.0F),
+                    static_cast<std::uint8_t>(dot.color[1] * 255.0F),
+                    static_cast<std::uint8_t>(dot.color[2] * 255.0F));
+                // Mapping covers the unit plane (-0.5..0.5). Scale turns that
+                // into metres.
+                float const u = static_cast<float>(dot.y / m_sheet_width);
+                float const v = static_cast<float>(dot.z / m_sheet_height);
+                m_paint.paintLocal({ u, v, 0.0F }, color, 0.035F);
+                // Sent to the GPU by the next upload, not during the step.
+                m_paint_dirty = true;
+            }
+        }
     }
-    auto const color = compages::renderer::CanvasTexture::Color::rgb(
-        static_cast<std::uint8_t>(p_red * 255.0F),
-        static_cast<std::uint8_t>(p_green * 255.0F),
-        static_cast<std::uint8_t>(p_blue * 255.0F));
-    // Mapping covers the unit plane (-0.5..0.5). Scale turns that into metres.
-    float const u = static_cast<float>(y / m_sheet_width);
-    float const v = static_cast<float>(z / m_sheet_height);
-    m_paint.paintLocal({ u, v, 0.0F }, color, 0.035F);
-    // Sent to the GPU by the next upload, not during the step.
-    m_paint_dirty = true;
+    catch (std::exception const& error)
+    {
+        std::cerr << "RobotIK view: " << error.what() << '\n';
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -746,18 +871,6 @@ void RenderedScene::say(compages::world::Entity p_entity,
                                                    .background = { 0.97F, 0.97F, 0.94F },
                                                    .opacity = 0.9F,
                                                    .pixels = 14.0F });
-}
-
-// -----------------------------------------------------------------------------
-void RenderedScene::setShown(compages::world::Entity p_entity, bool p_shown)
-{
-    ActorModel* actor = findActor(p_entity);
-    if (actor == nullptr)
-    {
-        return;
-    }
-    // No visibility switch in the renderer yet: a scale of zero hides it.
-    actor->model.scale(p_shown ? actor->scale : compages::Vector3f(0.0F, 0.0F, 0.0F));
 }
 
 } // namespace robotik

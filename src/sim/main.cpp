@@ -73,11 +73,14 @@ int main(int argc, char** argv)
         // sensed scenario says that it needs pictures.
         std::optional<robotik::OffscreenGpu> gpu;
         bool tried = false;
-        robotik::ViewMaker const scene = robotik::RenderedScene::maker({});
-        robotik::ViewMaker offscreen =
-            [&gpu, &tried, scene](compages::world::World& p_world)
-            -> std::unique_ptr<robotik::SceneView>
+        robotik::Watcher offscreen =
+            [&gpu, &tried](robotik::StandaloneSimulation& p_opened) -> std::shared_ptr<void>
         {
+            // A scenario that reads no picture needs no OpenGL.
+            if (p_opened.getFeed().getCameras().empty())
+            {
+                return nullptr;
+            }
             if (!tried)
             {
                 tried = true;
@@ -91,7 +94,14 @@ int main(int argc, char** argv)
                               << opened.error() << ")\n";
                 }
             }
-            return gpu ? scene(p_world) : nullptr;
+            if (!gpu)
+            {
+                return nullptr;
+            }
+            auto view = std::make_shared<robotik::RenderedScene>(p_opened.getWorld(),
+                                                                 robotik::RenderedScene::Options{});
+            view->attach(p_opened.getFeed());
+            return view;
         };
         int const code = robotik::host::runHeadless(static_cast<int>(headless.size()),
                                                     headless.data(),

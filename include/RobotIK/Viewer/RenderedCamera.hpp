@@ -27,7 +27,7 @@
 //! - Promises: a picture given to the camera carries the time and the
 //!   optical pose of the world it shows (@c CameraFrame::stamp and
 //!   @c CameraFrame::pose), even when it is drawn after the steps of a
-//!   pool (@ref robotik::SceneView::deferCameras): then its stamp is the
+//!   pool (@ref robotik::SceneFeed::setDeferred): then its stamp is the
 //!   step before the sample that takes it.
 //! - Errors: @ref robotik::RenderedCamera::capture returns false and keeps
 //!   the last picture when the GPU fails.
@@ -54,9 +54,9 @@ class RenderedScene;
 //!
 //! Why a frame source: the robot code reads a picture through
 //! @ref robotik::FrameSource, the same way on a real USB camera and here.
-//! When: made by @ref robotik::RenderedScene::makeFrameSource after the setup
-//! of the scenario logic, before the robots start
-//! (@ref robotik::RoboticCell::simulateCameras); a host reads @ref getTarget
+//! When: made by the view when it attaches to the feed of a simulation
+//! (@ref robotik::RenderedScene::attach), for each camera the feed lists
+//! (@ref robotik::RoboticCell::feedCameras); a host reads @ref getTarget
 //! to show what the camera drew last.
 //!
 //! How: the picture is drawn after the step, not during it. A sample of the

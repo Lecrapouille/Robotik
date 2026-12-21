@@ -15,7 +15,7 @@
 //! scenario logic only links names:
 //!
 //! @code
-//! void setup(robotik::RoboticCell& p_cell, robotik::SceneView*) override
+//! void setup(robotik::SimulatedMission& p_mission) override
 //! {
 //!     robotik::PlanningDomain& domain = p_mission.planning();
 //!     // State: computed on the beliefs, never on the ground truth.

@@ -51,7 +51,7 @@ Good free libraries exist for most of the work. RobotIK does not write them agai
 | [BlackThorn](https://github.com/Lecrapouille/BlackThorn) | runs behavior trees: "do this, then that, and if it fails do this other thing" | `SkillNodes.hpp` | core |
 | [Kairos](https://github.com/PlanSys2/kairos) | finds a list of actions that reaches a goal (planner) | `PlanningEngine` | core |
 | [MuJoCo](https://github.com/google-deepmind/mujoco) | moves the bodies as the real world would: weight, speed, contacts (physics) | `MujocoBackend` | simulation |
-| [Compages](https://github.com/Lecrapouille/Compages) | keeps the list of the objects of the world and draws them in 3D; its maths types are used everywhere | `RobotScene`, `SceneView` | simulation (maths: rt) |
+| [Compages](https://github.com/Lecrapouille/Compages) | keeps the list of the objects of the world and draws them in 3D; its maths types are used everywhere | `RobotScene`, `SceneFeed` | simulation (maths: rt) |
 | OpenCV, ONNX Runtime | read images, run neural networks (only in some plugins) | the detectors and policies of the plugins | plugins |
 
 ## 📷 An example: one job, two camera failures

@@ -397,7 +397,7 @@ void App::load(bool p_keep_tool)
         owns_clock = plugins.ownsClock();
         scenario_title = plugins.scenarioName();
         simulation = std::make_unique<robotik::Simulation>(
-            *world, std::move(scenario), scene_view.get(), plugins.logic());
+            *world, std::move(scenario), plugins.logic());
         plugins.attach(simulation.get());
         if (plugins.start() != ROBOTIK_PLUGIN_OK)
         {
@@ -444,9 +444,11 @@ void App::load(bool p_keep_tool)
     // Compages uses Y pointing up. After converting the robot model, the robot
     // stands on the XZ plane. View the table from above and in front. A package
     // can replace this camera setting (host.view of plugin.yaml).
-    scene_view->start(simulation->cell().worldFrame(),
-                      robotik::framingOf(
-                          plugins.catalog().matchScenario(scenario_path).package));
+    // The view watches the simulation before its first step: the robot
+    // cameras of a sensed scenario get their pictures from it.
+    robotik::SceneFeed& feed = simulation->cell().getFeed();
+    feed.setFraming(robotik::framingOf(plugins.catalog().matchScenario(scenario_path).package));
+    scene_view->attach(feed);
     if (robotik::Result<void> uploaded = scene_view->upload(); !uploaded)
     {
         error = uploaded.error();

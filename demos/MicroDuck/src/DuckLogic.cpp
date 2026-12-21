@@ -28,8 +28,7 @@
 //! up a lag the simulation never catches up.
 #define MAX_LAG_S 0.05
 // ----------------------------------------------------------------------------
-void DuckLogic::setup(robotik::SimulatedMission& p_mission,
-                      robotik::SceneView* /*p_view*/)
+void DuckLogic::setup(robotik::SimulatedMission& p_mission)
 {
     robotik::CellDesc const& cell = p_mission.cell().getDesc();
     m_base = robotik::onlyRobot(cell).id + "." + TRUNK;

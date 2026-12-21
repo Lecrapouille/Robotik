@@ -57,6 +57,7 @@
 #include <functional>
 #include <iosfwd>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -73,6 +74,14 @@ inline constexpr Seconds HEADLESS_STEP{ 0.01 };
 //! without a timeout or a plugin that never advances the clock.
 inline constexpr Seconds HEADLESS_TIMEOUT{ 600.0 };
 
+// ----------------------------------------------------------------------------
+//! Attaches a 3D view to a simulation just opened and returns it: the run
+//! keeps it alive until it ends, then lets it go before the simulation.
+//! robotik-sim --headless gives one that draws the camera pictures of a
+//! sensed scenario offscreen. Empty: headless.
+// ----------------------------------------------------------------------------
+using Watcher = std::function<std::shared_ptr<void>(StandaloneSimulation&)>;
+
 // ****************************************************************************
 //! What the user chose for a scenario before it opens (@ref openScenario).
 // ****************************************************************************
@@ -86,8 +95,6 @@ struct ScenarioChoices
     std::string llm{};
     //! One more folder of plugin packages, searched first; empty for none.
     std::filesystem::path plugins{};
-    //! Makes the 3D view (@ref ViewMaker); empty: headless.
-    ViewMaker view{};
 };
 
 // ****************************************************************************
@@ -139,17 +146,17 @@ struct ExperimentOptions
     //! order; @ref finished is then called by one run at a time, in the
     //! order the runs end.
     std::size_t jobs = 1;
-    //! Makes the 3D view of each run (@ref ViewMaker): the pictures of the
+    //! Attaches a 3D view to each run (@ref Watcher): the pictures of the
     //! cameras of a sensed scenario (robotik-sim --headless draws them
     //! offscreen). Empty: headless. With a view, the runs are played one
     //! after the other on the calling thread, where its OpenGL context is
     //! current, whatever @ref jobs.
-    ViewMaker view{};
+    Watcher watch{};
 };
 
 // ----------------------------------------------------------------------------
 //! Opens a scenario file of a plugin package with the inputs, the language
-//! model and the view chosen by the user.
+//! model chosen by the user.
 //! @return The simulation, reset with the seed of the file, or why it does
 //!   not load (a file, an input value, a plugin).
 // ----------------------------------------------------------------------------
@@ -162,14 +169,11 @@ openScenario(std::filesystem::path const& p_file,
 //! inputs of the case.
 //! @param p_llm Name of the language model of every dialog; empty keeps the
 //!   one of the case.
-//! @param p_view Makes the 3D view of the run (@ref ViewMaker); empty:
-//!   headless.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<StandaloneSimulation>
 openCase(Experiment const& p_experiment,
          ExperimentCase const& p_case,
-         std::string const& p_llm = {},
-         ViewMaker const& p_view = {});
+         std::string const& p_llm = {});
 
 // ----------------------------------------------------------------------------
 //! Plays an opened scenario until it ends (see the file), then evaluates

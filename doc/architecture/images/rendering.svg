@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 216" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Rendering is separate</title>
-<desc id="desc">RobotIK draws through a SceneView, which Compages implements. Without a window, the SceneView is null and nothing is drawn.</desc>
+<desc id="desc">The simulation publishes a SceneFeed: the world, the steps, the cameras that wait for pictures. A RenderedScene drawn by Compages attaches to it, before the first step or later. Without a view, nothing is drawn.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
 <style>
 text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
@@ -21,16 +21,18 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
 <rect width="900" height="216" rx="16" fill="#f5f8fc"/>
-<text x="32" y="40" class="heading">RobotIK draws through a SceneView</text>
+<text x="32" y="40" class="heading">The simulation publishes a feed; a view attaches to it</text>
 <rect x="32" y="80" width="220" height="60" rx="10" class="box"/>
-<text x="142.0" y="116.0" text-anchor="middle">RobotIK</text>
+<text x="142.0" y="105.0" text-anchor="middle">Simulation</text>
+<text x="142.0" y="129.0" class="small" text-anchor="middle">librobotik-simulation</text>
 <rect x="340" y="80" width="220" height="60" rx="10" class="box"/>
-<text x="450.0" y="105.0" text-anchor="middle">SceneView</text>
-<text x="450.0" y="129.0" class="small" text-anchor="middle">null when headless</text>
+<text x="450.0" y="105.0" text-anchor="middle">SceneFeed</text>
+<text x="450.0" y="129.0" class="small" text-anchor="middle">world, steps, cameras</text>
 <rect x="648" y="80" width="220" height="60" rx="10" class="lib"/>
-<text x="758.0" y="105.0" text-anchor="middle">Compages</text>
-<text x="758.0" y="129.0" class="small" text-anchor="middle">3D rendering</text>
+<text x="758.0" y="105.0" text-anchor="middle">RenderedScene</text>
+<text x="758.0" y="129.0" class="small" text-anchor="middle">librobotik-viewer, Compages</text>
 <path d="M252 110 L335 110" class="arrow"/>
-<path d="M560 110 L643 110" class="arrow"/>
+<path d="M643 110 L565 110" class="arrow"/>
+<text x="578" y="100" class="small">attach</text>
 <text x="880" y="204" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

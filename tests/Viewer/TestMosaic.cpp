@@ -77,7 +77,8 @@ TEST(Mosaic, EachSimulationTakesTheNextTile)
     robotik::Seconds const now(0.0);
 
     std::optional<robotik::StandaloneSimulation> first(
-        robotik::require(robotik::StandaloneSimulation::open(armScenario(), nullptr, mosaic.maker())));
+        robotik::require(robotik::StandaloneSimulation::open(armScenario())));
+    mosaic.attach(first->getFeed());
     ASSERT_NE(mosaic.getScene(0), nullptr);
     EXPECT_EQ(mosaic.getScene(1), nullptr);
     robotik::Image picture = robotik::require(mosaic.takePicture(now, 320, 120));
@@ -85,7 +86,8 @@ TEST(Mosaic, EachSimulationTakesTheNextTile)
     EXPECT_GT(emptyShare(picture, 162, 320), 0.99); // nothing yet
 
     std::optional<robotik::StandaloneSimulation> second(
-        robotik::require(robotik::StandaloneSimulation::open(armScenario(), nullptr, mosaic.maker())));
+        robotik::require(robotik::StandaloneSimulation::open(armScenario())));
+    mosaic.attach(second->getFeed());
     picture = robotik::require(mosaic.takePicture(now, 320, 120));
     EXPECT_LT(emptyShare(picture, 0, 158), 0.05);
     EXPECT_LT(emptyShare(picture, 162, 320), 0.05);
@@ -96,7 +98,8 @@ TEST(Mosaic, EachSimulationTakesTheNextTile)
     first.reset();
     mosaic.forget();
     std::optional<robotik::StandaloneSimulation> third(
-        robotik::require(robotik::StandaloneSimulation::open(armScenario(), nullptr, mosaic.maker())));
+        robotik::require(robotik::StandaloneSimulation::open(armScenario())));
+    mosaic.attach(third->getFeed());
     EXPECT_NE(mosaic.getScene(0), nullptr);
     EXPECT_EQ(mosaic.getScene(1), nullptr);
     picture = robotik::require(mosaic.takePicture(now, 320, 120));
@@ -113,10 +116,9 @@ TEST(Mosaic, ARobotAloneStandsOnItsFloor)
         GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
     }
     robotik::Mosaic mosaic({});
-    robotik::StandaloneRobot::Setup setup;
-    setup.view = mosaic.maker();
     robotik::StandaloneRobot robot = robotik::require(robotik::StandaloneRobot::open(
-        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(), setup));
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(), {}));
+    mosaic.attach(robot.getFeed());
     // The floor hangs from the world frame: it turns from z up (the URDF) to
     // the world of the view as the robot does, as in a cell.
     compages::Quatf const frame = robot.getWorld().lookup("world_frame").rotation();

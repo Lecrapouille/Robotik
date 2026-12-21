@@ -12,7 +12,7 @@
 #include "RobotIK/Simulation/Story/StoryWorld.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
-#include "RobotIK/Simulation/Scene/SceneView.hpp"
+#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -31,8 +31,9 @@ namespace robotik
 {
 
 // ****************************************************************************
-//! The world of the story of a mission: the actors are entities of its cell,
-//! drawn by its view when it has one.
+//! The world of the story of a mission: the actors are entities of its cell.
+//! What they do is written on them as data (@ref ecs::ActorState,
+//! @ref ecs::Speech); a view that watches draws it.
 // ****************************************************************************
 class MissionStoryWorld final: public StoryWorld
 {
@@ -41,12 +42,8 @@ public:
     // ------------------------------------------------------------------------
     //! A view on the mission for one call of the story; cheap to build.
     //! @param p_mission The mission: its clock, its metrics, its cell.
-    //! @param p_view What draws the actors, or null (headless).
     // ------------------------------------------------------------------------
-    MissionStoryWorld(SimulatedMission& p_mission, SceneView* p_view)
-        : m_mission(p_mission), m_view(p_view)
-    {
-    }
+    explicit MissionStoryWorld(SimulatedMission& p_mission) : m_mission(p_mission) {}
 
     // ------------------------------------------------------------------------
     //! @return The clock of the mission.
@@ -91,7 +88,7 @@ public:
     }
 
     // ------------------------------------------------------------------------
-    //! Plays the clip in the view, if any.
+    //! Writes the clip in the state of the actor: a view plays it.
     // ------------------------------------------------------------------------
     void animateActor(std::string_view p_id,
                       std::string const& p_clip,
@@ -99,60 +96,60 @@ public:
                       bool p_loop,
                       LinearVelocity p_ground_speed) override
     {
-        if (m_view != nullptr)
-        {
-            m_view->animate(m_mission.cell().entity(p_id),
-                            p_clip,
-                            p_fade,
-                            p_loop,
-                            p_ground_speed);
-        }
+        ecs::ActorState& state = stateOf(p_id);
+        state.clip = p_clip;
+        state.fade = p_fade;
+        state.loop = p_loop;
+        state.ground_speed = p_ground_speed;
     }
 
     // ------------------------------------------------------------------------
-    //! Shows the sentence in the view, if any.
+    //! Writes the sentence on the actor: a view shows it in a bubble.
     // ------------------------------------------------------------------------
     void showSpeech(std::string_view p_id,
                     std::string const& p_text,
                     Length p_above) override
     {
-        if (m_view != nullptr)
-        {
-            m_view->say(m_mission.cell().entity(p_id), p_text, p_above);
-        }
+        m_mission.cell().entity(p_id).set(ecs::Speech{ p_text, p_above });
     }
 
     // ------------------------------------------------------------------------
-    //! Shows the face expression in the view, if any.
+    //! Writes the face expression in the state of the actor.
     // ------------------------------------------------------------------------
     void setExpression(std::string_view p_id,
                        std::string const& p_name,
                        double p_weight) override
     {
-        if (m_view != nullptr)
-        {
-            m_view->setExpression(
-                m_mission.cell().entity(p_id), p_name, p_weight);
-        }
+        ecs::ActorState& state = stateOf(p_id);
+        state.expression = p_name;
+        state.expression_weight = p_weight;
     }
 
     // ------------------------------------------------------------------------
-    //! Shows or hides the actor in the view, if any.
+    //! Shows or hides the actor: written in its state.
     // ------------------------------------------------------------------------
     void setShown(std::string_view p_id, bool p_shown) override
     {
-        if (m_view != nullptr)
-        {
-            m_view->setShown(m_mission.cell().entity(p_id), p_shown);
-        }
+        stateOf(p_id).shown = p_shown;
     }
 
 private:
 
+    // -----------------------------------------------------------------------------
+    //! @return The state of an actor, made at the first call.
+    ecs::ActorState& stateOf(std::string_view p_id)
+    {
+        compages::world::Entity entity = m_mission.cell().entity(p_id);
+        if (auto* state = entity.find<ecs::ActorState>())
+        {
+            return *state;
+        }
+        entity.set(ecs::ActorState{});
+        return entity.get<ecs::ActorState>();
+    }
+
     //! The mission whose story plays.
     SimulatedMission& m_mission;
-    //! What draws the actors, or null.
-    SceneView* m_view;
 };
 
 // -----------------------------------------------------------------------------
@@ -167,9 +164,8 @@ static CellDesc checked(CellDesc p_desc, SimulatedMissionSpec const& p_spec)
 // -----------------------------------------------------------------------------
 SimulatedMissionCell::SimulatedMissionCell(compages::world::World& p_world,
                                            CellDesc p_desc,
-                                           SimulatedMissionSpec p_spec,
-                                           SceneView* p_view)
-    : m_cell(p_world, checked(std::move(p_desc), p_spec), p_view),
+                                           SimulatedMissionSpec p_spec)
+    : m_cell(p_world, checked(std::move(p_desc), p_spec)),
       m_simulated(std::move(p_spec))
 {
 }
@@ -191,18 +187,13 @@ static std::vector<PlanningEntity> namedEntities(CellDesc const& p_desc)
 SimulatedMission::SimulatedMission(compages::world::World& p_world,
                                    CellDesc p_desc,
                                    SimulatedMissionSpec p_spec,
-                                   SceneView* p_view,
                                    ScenarioLogic* p_logic)
-    : SimulatedMissionCell(p_world,
-                           std::move(p_desc),
-                           std::move(p_spec),
-                           p_view),
+    : SimulatedMissionCell(p_world, std::move(p_desc), std::move(p_spec)),
       Mission(m_cell,
               static_cast<MissionSpec const&>(m_simulated),
               namedEntities(m_cell.getDesc()),
               m_cell.getDesc().id),
       m_logic(p_logic),
-      m_view(p_view),
       m_faults(m_simulated.faults, m_simulated.random_faults)
 {
     // --- Where the beliefs about each prop come from. -----------------------
@@ -229,27 +220,15 @@ SimulatedMission::SimulatedMission(compages::world::World& p_world,
     // tune the physics or plug its own backend, built just after.
     if (m_logic != nullptr)
     {
-        m_logic->setup(*this, p_view);
+        m_logic->setup(*this);
     }
     // Pictures only for a sensed level, whatever the host: a window never
     // changes what the robot perceives. The cameras with a source of their
-    // own (given by the setup above) are real or procedural: not drawn.
+    // own (given by the setup above) are real or procedural: not drawn. A
+    // view attached to the feed gives the others their pictures.
     if (m_any_sensed)
     {
-        std::vector<std::string> const unseen = m_cell.simulateCameras();
-        if (!unseen.empty())
-        {
-            std::string names;
-            for (std::string const& name : unseen)
-            {
-                names += (names.empty() ? "'" : ", '") + name + "'";
-            }
-            throw std::runtime_error(
-                "camera " + names +
-                " needs rendered pictures (perception: sensed) and this host "
-                "draws none: run it with robotik-sim (--headless draws "
-                "offscreen), or write perception.fidelity: truth");
-        }
+        m_cell.feedCameras();
     }
     m_cell.connect();
     start();
@@ -357,7 +336,7 @@ void SimulatedMission::reset(Seed p_seed)
     }
     if (m_story)
     {
-        MissionStoryWorld world(*this, m_view);
+        MissionStoryWorld world(*this);
         m_story->reset(world, p_seed);
     }
     m_heard = 0U;
@@ -369,8 +348,34 @@ void SimulatedMission::reset(Seed p_seed)
 }
 
 // -----------------------------------------------------------------------------
+Result<void> SimulatedMission::checkPictures() const
+{
+    std::vector<std::string> const unseen = m_cell.getFeed().findUnseen();
+    if (unseen.empty())
+    {
+        return {};
+    }
+    std::string names;
+    for (std::string const& name : unseen)
+    {
+        names += (names.empty() ? "'" : ", '") + name + "'";
+    }
+    return failure("camera " + names +
+                   " needs rendered pictures (perception: sensed) and no view "
+                   "draws them: run it with robotik-sim (--headless draws "
+                   "offscreen), attach a view before the first step, or write "
+                   "perception.fidelity: truth");
+}
+
+// -----------------------------------------------------------------------------
 void SimulatedMission::beforeDecide(Seconds p_now, Seconds p_elapsed)
 {
+    if (!m_pictures_checked)
+    {
+        // Once: a scenario that reads pictures does not run blind.
+        m_pictures_checked = true;
+        robotik::require(checkPictures());
+    }
     m_faults.update(m_cell.getResources(), p_now, p_elapsed);
 }
 
@@ -391,7 +396,7 @@ void SimulatedMission::beforeListen(Seconds p_dt)
     speak();
     if (m_story)
     {
-        MissionStoryWorld world(*this, m_view);
+        MissionStoryWorld world(*this);
         m_story->step(world, p_dt);
     }
     playUser();
@@ -491,11 +496,9 @@ void SimulatedMission::speak()
             }
             for (Speaker::Sentence& sentence : voice->takeSaid())
             {
-                if (m_view != nullptr)
+                if (compages::world::Entity robot = m_cell.entity(runtime->robot().getId()))
                 {
-                    m_view->say(m_cell.entity(runtime->robot().getId()),
-                                sentence.text,
-                                Length(ROBOT_SPEECH_HEIGHT_M));
+                    robot.set(ecs::Speech{ sentence.text, Length(ROBOT_SPEECH_HEIGHT_M) });
                 }
                 if (m_story)
                 {

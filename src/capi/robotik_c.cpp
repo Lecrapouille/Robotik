@@ -343,25 +343,33 @@ std::vector<std::string> split(char const* p_lines)
 }
 
 // ----------------------------------------------------------------------------
-//! The C++ maker of a view of the C interface; empty for NULL (headless).
-//! The view the C maker returns is owned by the opened object.
+//! Attaches the view the C maker makes to @p p_feed (the maker comes from
+//! librobotik-viewer-c, which owns the view); nothing for NULL (headless).
+//! @return True when a view was attached.
 // ----------------------------------------------------------------------------
-robotik::ViewMaker viewOf(rk_view_maker const* p_view)
+bool watch(rk_view_maker const* p_view, robotik::SceneFeed& p_feed)
 {
     if (p_view == nullptr || p_view->make == nullptr)
     {
-        return {};
+        return false;
     }
-    rk_view_maker const maker = *p_view;
-    return [maker](compages::world::World& p_world) -> std::unique_ptr<robotik::SceneView>
+    if (p_view->make(&p_feed, p_view->user) == nullptr)
     {
-        void* made = maker.make(&p_world, maker.user);
-        if (made == nullptr)
-        {
-            throw std::runtime_error("the view could not be made");
-        }
-        return std::unique_ptr<robotik::SceneView>(static_cast<robotik::SceneView*>(made));
-    };
+        throw std::runtime_error("the view could not be made");
+    }
+    return true;
+}
+
+// ----------------------------------------------------------------------------
+//! Throws when a camera of the scenario waits for pictures that no view
+//! draws (perception: sensed without a view): the error of a load.
+// ----------------------------------------------------------------------------
+void requirePictures(robotik::StandaloneSimulation& p_opened)
+{
+    if (robotik::Result<void> seen = p_opened.simulation().mission().checkPictures(); !seen)
+    {
+        fail(seen.error());
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -372,7 +380,6 @@ robotik::ViewMaker viewOf(rk_view_maker const* p_view)
 robotik::Result<robotik::StandaloneSimulation>
 openScenario(char const* p_file,
              char const* p_plugins,
-             robotik::ViewMaker p_view = {},
              robotik::ScenarioChoices p_choices = {})
 {
     if (p_file == nullptr)
@@ -385,7 +392,6 @@ openScenario(char const* p_file,
     {
         p_choices.plugins = p_plugins;
     }
-    p_choices.view = std::move(p_view);
     return robotik::openScenario(p_file, p_choices);
 }
 
@@ -577,12 +583,15 @@ class ScenarioEnvironment final: public robotik::Environment
 public:
 
     // -----------------------------------------------------------------------------
-    ScenarioEnvironment(LearningSpec const& p_spec, robotik::ViewMaker p_view)
+    ScenarioEnvironment(LearningSpec const& p_spec, rk_view_maker const* p_view)
         : m_spec(p_spec),
-          m_standalone(take(openScenario(p_spec.file.c_str(),
-                                         p_spec.plugins.c_str(),
-                                         std::move(p_view))))
+          m_standalone(take(openScenario(p_spec.file.c_str(), p_spec.plugins.c_str())))
     {
+        // The workers step the copies where no OpenGL context is current:
+        // the camera pictures wait for rk_pool_step to ask them.
+        m_standalone.getFeed().setDeferred(true);
+        m_watched = watch(p_view, m_standalone.getFeed());
+        requirePictures(m_standalone);
         m_joints = robot().getJoints().countJoints();
         refuseHeldJoints();
     }
@@ -595,10 +604,17 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    //! The 3D view of the copy, or null.
-    robotik::SceneView* view()
+    //! @return True when a view watches the copy.
+    bool isWatched() const
     {
-        return m_standalone.getView();
+        return m_watched;
+    }
+
+    // -----------------------------------------------------------------------------
+    //! What a view of the copy follows.
+    robotik::SceneFeed& feed()
+    {
+        return m_standalone.getFeed();
     }
 
     // -----------------------------------------------------------------------------
@@ -740,6 +756,8 @@ private:
 
     LearningSpec m_spec;
     robotik::StandaloneSimulation m_standalone;
+    //! A view watches the copy (@ref isWatched).
+    bool m_watched = false;
     std::size_t m_joints = 0;
     std::uint32_t m_steps = 0;
 };
@@ -787,9 +805,9 @@ struct rk_pool
         }
         for (std::size_t i = 0; i < pool->size(); ++i)
         {
-            if (robotik::SceneView* view = copy(static_cast<int>(i)).view())
+            if (ScenarioEnvironment& watched = copy(static_cast<int>(i)); watched.isWatched())
             {
-                view->renderCameras();
+                watched.feed().renderCameras();
             }
         }
     }
@@ -848,8 +866,10 @@ RK_API rk_robot* rk_robot_open(char const* p_model,
             physics.floor = p_floor != 0;
             setup.physics = physics;
         }
-        setup.view = viewOf(p_view);
-        return new rk_robot{ take(robotik::StandaloneRobot::open(p_model, setup)), nullptr };
+        auto handle = std::make_unique<rk_robot>(
+            rk_robot{ take(robotik::StandaloneRobot::open(p_model, setup)), nullptr });
+        watch(p_view, handle->standalone.getFeed());
+        return handle.release();
     });
 }
 
@@ -1089,7 +1109,11 @@ RK_API rk_simulation* rk_simulation_open(char const* p_file,
                                          rk_view_maker const* p_view)
 {
     return guarded<rk_simulation*>(nullptr, [&]() -> rk_simulation* {
-        return new rk_simulation{ take(openScenario(p_file, p_plugins, viewOf(p_view))), {}, nullptr };
+        auto handle = std::make_unique<rk_simulation>(
+            rk_simulation{ take(openScenario(p_file, p_plugins)), {}, nullptr });
+        watch(p_view, handle->standalone.getFeed());
+        requirePictures(handle->standalone);
+        return handle.release();
     });
 }
 
@@ -1289,8 +1313,9 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
         spec.physics = p_physics;
         spec.max_steps = static_cast<std::uint32_t>(std::max(0, p_max_steps));
         LearningSpec const copy = spec;
-        robotik::ViewMaker const view = viewOf(p_view);
-        robotik::ViewMaker const eyes = viewOf(p_eyes);
+        // The makers live in the caller, at least until this call returns.
+        rk_view_maker const* const view = p_view != nullptr && p_view->make != nullptr ? p_view : nullptr;
+        rk_view_maker const* const eyes = p_eyes;
         auto const shown = static_cast<std::size_t>(p_shown);
         // The pool builds its environments on this thread: the ones shown
         // load their meshes where the OpenGL context is current.
@@ -1304,16 +1329,11 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
             robotik::Seed(p_seed),
             static_cast<std::size_t>(std::max(0, p_threads)));
         handle->ends.assign(static_cast<std::size_t>(p_count), 0U);
-        // The workers step the copies where no OpenGL context is current:
-        // the cameras a sensed scenario asks for are drawn after the step,
+        // The cameras a sensed scenario asks for are drawn after the step,
         // on this thread.
         for (int i = 0; i < p_count; ++i)
         {
-            if (robotik::SceneView* scene = handle->copy(i).view())
-            {
-                scene->deferCameras(true);
-                handle->cameras = true;
-            }
+            handle->cameras = handle->cameras || handle->copy(i).isWatched();
         }
         return handle.release();
     });
@@ -1440,7 +1460,9 @@ RK_API char const* rk_run(char const* p_file,
         choices.inputs = inputsOf(p_inputs);
         choices.llm = p_llm == nullptr ? "" : p_llm;
         robotik::StandaloneSimulation opened =
-            take(openScenario(p_file, p_plugins, viewOf(p_view), std::move(choices)));
+            take(openScenario(p_file, p_plugins, std::move(choices)));
+        watch(p_view, opened.getFeed());
+        requirePictures(opened);
         robotik::RunOptions options;
         if (p_seed >= 0)
         {

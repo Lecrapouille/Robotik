@@ -66,8 +66,7 @@ describe(std::string p_name,
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::setup(robotik::SimulatedMission& p_mission,
-                      robotik::SceneView* /*p_view*/)
+void TrayLogic::setup(robotik::SimulatedMission& p_mission)
 {
     for (robotik::EntityDesc const& entity :
          p_mission.cell().getDesc().entities)

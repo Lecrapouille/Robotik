@@ -30,8 +30,7 @@ public:
     // -------------------------------------------------------------------------
     //! Binds the tool greet. The tool home is the generic skill Home.
     // -------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission,
-               robotik::SceneView* /*p_view*/) override
+    void setup(robotik::SimulatedMission& p_mission) override
     {
         robotik::MissionDialog& dialog = p_mission.dialog();
         robotik::DialogTools& tools = dialog.tools();

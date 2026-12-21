@@ -28,8 +28,7 @@ StandaloneMission::~StandaloneMission()
 // ----------------------------------------------------------------------------
 Result<StandaloneMission> StandaloneMission::open(CellDesc p_desc,
                                                   SimulatedMissionSpec p_spec,
-                                                  ScenarioLogic* p_logic,
-                                                  ViewMaker const& p_view)
+                                                  ScenarioLogic* p_logic)
 {
     // A wrong description is a message, before anything is built.
     ROBOTIK_TRY(validate(p_desc, p_spec));
@@ -37,19 +36,8 @@ Result<StandaloneMission> StandaloneMission::open(CellDesc p_desc,
     try
     {
         StandaloneMission opened;
-        if (p_view)
-        {
-            opened.m_view = p_view(*opened.m_world);
-        }
-        opened.m_mission = std::make_unique<SimulatedMission>(*opened.m_world,
-                                                              std::move(p_desc),
-                                                              std::move(p_spec),
-                                                              opened.m_view.get(),
-                                                              p_logic);
-        if (opened.m_view)
-        {
-            opened.m_view->start(opened.m_mission->cell().worldFrame(), ViewFraming{});
-        }
+        opened.m_mission = std::make_unique<SimulatedMission>(
+            *opened.m_world, std::move(p_desc), std::move(p_spec), p_logic);
         return opened;
     }
     catch (std::exception const& error)

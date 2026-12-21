@@ -130,8 +130,7 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-void PollenLogic::setup(robotik::SimulatedMission& p_mission,
-                        robotik::SceneView*)
+void PollenLogic::setup(robotik::SimulatedMission& p_mission)
 {
     if (p_mission.cell().getDesc().physics.backend !=
         robotik::PhysicsSpec::Backend::External)

@@ -88,8 +88,7 @@ class FeedLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission,
-               robotik::SceneView*) override
+    void setup(robotik::SimulatedMission& p_mission) override
     {
         robotik::ResourceManager& resources = p_mission.cell().getResources();
         (void)resources.add("robot");

@@ -30,12 +30,12 @@
 static robotik::Result<int> run(char const* p_scenario)
 {
     using namespace robotik::literals;
-    // The window first: the view sends its meshes to the GPU while the
-    // simulation loads.
+    // The window gives the OpenGL context; the simulation opens headless,
+    // then the window watches it before its first step (the robot cameras
+    // of a sensed scenario get their pictures from it).
     ROBOTIK_TRY_LET(viewer, robotik::Viewer::open({ .title = "RobotIK view" }));
-    ROBOTIK_TRY_LET(simulation,
-                    robotik::StandaloneSimulation::openPlugin(p_scenario,
-                                                              { .view = viewer.makeView() }));
+    ROBOTIK_TRY_LET(simulation, robotik::StandaloneSimulation::openPlugin(p_scenario));
+    viewer.watch(simulation.getFeed());
     // The window does not wait for the screen: the loop keeps its pace. One
     // step of 10 ms, then wait until the wall clock reaches the time of the
     // simulation: real time.

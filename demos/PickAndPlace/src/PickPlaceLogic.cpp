@@ -22,8 +22,7 @@ static constexpr double TRANSIT_CLEARANCE = 0.22;
 static constexpr int SKILL_PRIORITY = 100;
 
 // -----------------------------------------------------------------------------
-void PickPlaceLogic::setup(robotik::SimulatedMission& p_mission,
-                           robotik::SceneView* /*p_view*/)
+void PickPlaceLogic::setup(robotik::SimulatedMission& p_mission)
 {
     if (!m_skills)
     {

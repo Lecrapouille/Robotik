@@ -10,7 +10,7 @@
 BlackThorn.LOCKED_VERSION := HEAD
 BlackThorn.LOCKED_COMMIT := 0bdf175feacd169d032cfb2ae2ad013fb28dfb5f
 CompagesProject.LOCKED_VERSION := HEAD
-CompagesProject.LOCKED_COMMIT := e1a857b6ce88ce37b417270afed924d1704873b9
+CompagesProject.LOCKED_COMMIT := 144f3297a3ff1fcf5a61e62de6c35d860ed34e54
 ImGuiFileDialog.LOCKED_VERSION := HEAD
 ImGuiFileDialog.LOCKED_COMMIT := badc2befb4083cdc3db335d7c9f2408dc25aeb03
 TimedPetriNetEditor.LOCKED_VERSION := master

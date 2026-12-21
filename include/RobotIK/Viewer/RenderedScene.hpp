@@ -12,8 +12,9 @@
 //! cameras.
 //!
 //! The simulation library never draws, so that it runs on a server without
-//! a screen. A program that wants to see the simulation opens it with
-//! @ref robotik::RenderedScene::maker as its @ref robotik::ViewMaker. The
+//! a screen. A program that wants to see the simulation makes a view on its
+//! world and attaches it to the feed of the simulation
+//! (@ref robotik::SceneFeed), before the first step or later. The
 //! simulator (robotik-sim), the window @ref robotik::Viewer and a test that
 //! takes pictures without a screen show the same scene.
 //!
@@ -21,28 +22,27 @@
 //! - Promises: the scene draws what the world of the simulation holds (the
 //!   URDF visuals of the links, @ref robotik::ecs::Shape,
 //!   @ref robotik::ecs::ActorLook) and changes nothing in the simulation but
-//!   the child entities that carry its meshes. The world is the same with
-//!   and without it. librobotik-rt, core, simulation and the C
+//!   the child entities that carry its meshes, and the sources of the
+//!   robot cameras that wait for pictures. The world is the same with and
+//!   without it. librobotik-rt, core, simulation and the C
 //!   interface never link librobotik-viewer: a program without a screen
-//!   does not carry OpenGL. During a step, the hooks only change memory of
-//!   the CPU (the paint of a sheet, the clip of a person, a bubble): the
-//!   GPU work waits for @ref robotik::RenderedScene::render, so a step
-//!   draws nothing.
-//! - Expects: the view is given when the simulation is opened, with an
-//!   OpenGL context current (@ref robotik::Viewer or
-//!   @ref robotik::OffscreenGpu): Compages sends the meshes to the GPU when
-//!   it loads them, at @ref robotik::RenderedScene::start, at
-//!   @ref robotik::RenderedScene::update, and at each
-//!   @ref robotik::RenderedScene::record that is not deferred, for the
-//!   entities added since. The robot cameras are the exception to the rule above:
+//!   does not carry OpenGL. After a step, the view reads what changed in the
+//!   world (the paint of a sheet, the clip of a person, a bubble) into
+//!   memory of the CPU: the GPU work waits for
+//!   @ref robotik::RenderedScene::render, so a step draws nothing.
+//! - Expects: an OpenGL context current (@ref robotik::Viewer or
+//!   @ref robotik::OffscreenGpu) when the view attaches, updates and
+//!   follows a step that is not deferred: Compages sends the meshes to the
+//!   GPU when it loads them, for the entities added since. The robot
+//!   cameras are the exception to the rule above:
 //!   when the scenario asks for their pictures (@c perception.fidelity
 //!   @c sensed, doc/concepts/12-simulated-and-real-sensors.md), the robot
 //!   needs them during the step, so the simulation steps on the thread of
 //!   the OpenGL context, or the owner of a pool defers them
-//!   (@ref robotik::SceneView::deferCameras). The view never decides
+//!   (@ref robotik::SceneFeed::setDeferred). The view never decides
 //!   whether a camera sees: a run is the same with and without it.
 //! - Errors: a 3D file that cannot be read is written on the error output
-//!   and not drawn (the contract of @ref robotik::SceneView); @ref
+//!   and not drawn; @ref
 //!   robotik::RenderedScene::upload returns the GPU errors as a
 //!   @ref robotik::Result.
 //! - Not real time: it loads files and allocates; it runs on the host, not
@@ -51,7 +51,7 @@
 
 #pragma once
 
-#include "RobotIK/Simulation/Scene/SceneView.hpp"
+#include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Viewer/RenderedCamera.hpp"
@@ -75,43 +75,51 @@
 namespace robotik
 {
 
+class Camera;
+class FrameSource;
+
 namespace ecs
 {
 struct ActorLook;
+struct GroundPicture;
 struct Shape;
 } // namespace ecs
 
 // ****************************************************************************
-//! The 3D view of a simulation, drawn by Compages: the implementation of
-//! @ref robotik::SceneView that the simulator, the window
-//! @ref robotik::Viewer and the tests use.
+//! The 3D view of a simulation, drawn by Compages: what the simulator, the
+//! window @ref robotik::Viewer, the C interface and the tests use.
 //!
 //! Why one class: every program that shows a simulation must show the same
 //! scene (the same light, floor and camera), so the scene is set up here
 //! and not in each host.
 //!
-//! How: the constructor makes a Compages scene on the world of the
-//! simulation, with a sun, a background and the camera of the view. The
-//! simulation calls the hooks of @ref robotik::SceneView while it loads
-//! (meshes, cameras, ground picture), then @ref start (floor and camera of
-//! the view), then while it runs (paint, clips of the people, speech
-//! bubbles). The host calls @ref update and @ref render when it wants a
-//! picture, and only then is the GPU used.
+//! How: the constructor makes a Compages scene on a world, with a sun, a
+//! background and the camera of the view. @ref attach joins the feed of a
+//! simulation (@ref robotik::SceneFeed): the view draws what the world holds
+//! (robots, objects, people, a painted ground, a sheet), puts its floor and
+//! its camera, gives their pictures to the robot cameras that wait for
+//! some, and follows each step. It may attach before the first step or
+//! while the simulation runs, and @ref detach at any time. The host calls
+//! @ref update and @ref render when it wants a picture, and only then is the
+//! GPU used.
 //!
 //! Limits: one view per world. The window, the size of the picture and the
-//! mouse belong to the host (@ref robotik::Viewer is one).
+//! mouse belong to the host (@ref robotik::Viewer is one). A view that
+//! detaches from a scenario that reads pictures leaves its cameras without
+//! pictures: the run is no longer the same. When the simulation closes
+//! first, the view detaches and draws nothing more.
 //!
 //! @code
-//! // Opens a scenario with its 3D view, then takes a picture without a
-//! // screen (an OpenGL context is current, robotik::OffscreenGpu).
-//! robotik::RenderedScene* view = nullptr;
-//! ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::open(
-//!     file, nullptr, robotik::RenderedScene::maker({}, &view)));
+//! // Opens a scenario headless, then watches it and takes a picture without
+//! // a screen (an OpenGL context is current, robotik::OffscreenGpu).
+//! ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::open(file));
+//! robotik::RenderedScene view(run.getWorld(), {});
+//! view.attach(run.getFeed());
 //! run.step(robotik::Seconds(0.1));
-//! ROBOTIK_TRY_LET(picture, view->takePicture(run.simulation().time(), 320, 240));
+//! ROBOTIK_TRY_LET(picture, view.takePicture(run.simulation().time(), 320, 240));
 //! @endcode
 // ****************************************************************************
-class RenderedScene final: public SceneView
+class RenderedScene final
 {
 public:
 
@@ -141,18 +149,32 @@ public:
     //! and the camera of the view. @p_world must outlive the scene.
     // -------------------------------------------------------------------------
     RenderedScene(compages::world::World& p_world, Options p_options);
+    RenderedScene(RenderedScene const&) = delete;
+    RenderedScene& operator=(RenderedScene const&) = delete;
+    //! Detaches (@ref detach).
+    ~RenderedScene();
 
     // -------------------------------------------------------------------------
-    //! The maker to give to @c StandaloneSimulation::open,
-    //! @c StandaloneMission::open or a @c SimulationEnvironment: the
-    //! simulation makes the view on its world and owns it.
-    //! @param p_options What the view does.
-    //! @param p_made Receives the view when the simulation makes it, to draw
-    //!   it later; null when not needed. It stays valid while the simulation
-    //!   lives.
+    //! Watches a simulation: draws what its world holds, puts the floor and
+    //! the camera of the view where the feed says (@ref
+    //! SceneFeed::getFraming), gives their pictures to
+    //! the robot cameras of the feed that have none, then follows each step
+    //! (paths of the tools, camera pictures, entities added). Call it on the
+    //! thread of the OpenGL context, between two steps. A view already
+    //! attached detaches first.
+    //! @param p_feed The feed of the simulation (@c RoboticCell::getFeed,
+    //!   @c StandaloneSimulation::getFeed, @c StandaloneRobot::getFeed).
+    //! @throws std::logic_error when the feed is not on the world of the
+    //!   view.
     // -------------------------------------------------------------------------
-    [[nodiscard]] static ViewMaker maker(Options p_options,
-                                         RenderedScene** p_made = nullptr);
+    void attach(SceneFeed& p_feed);
+
+    // -------------------------------------------------------------------------
+    //! Stops watching: the steps are no longer followed and the robot cameras
+    //! this view fed lose their pictures. What it drew stays in the world, so
+    //! a view attached again draws at once. Does nothing when not attached.
+    // -------------------------------------------------------------------------
+    void detach();
 
     // -------------------------------------------------------------------------
     //! Moves the scene to the time of the simulation, before a picture: the
@@ -231,33 +253,19 @@ public:
     // -------------------------------------------------------------------------
     static void overlay(compages::world::Entity p_entity);
 
-    // --- The hooks of SceneView, called by the simulation --------------------
+    // --- Getters ------------------------------------------------------------
 
-    void start(compages::world::Entity p_world_frame, ViewFraming const& p_framing) override;
+    //! True while the view follows a simulation (@ref attach).
+    [[nodiscard]] bool isAttached() const
+    {
+        return m_feed != nullptr;
+    }
 
-    FrameSource* makeFrameSource(Camera& p_camera, compages::world::Entity p_link) override;
-    void paintGround(Image const& p_image, Length p_width, Length p_height) override;
-    bool openCanvas(compages::world::Entity p_parent, Length p_width, Length p_height) override;
-    void ink(Length p_y, Length p_z, float p_red, float p_green, float p_blue) override;
-    void animate(compages::world::Entity p_entity,
-                 std::string const& p_clip,
-                 Seconds p_fade,
-                 bool p_loop,
-                 LinearVelocity p_ground_speed) override;
-    void say(compages::world::Entity p_entity,
-             std::string const& p_text,
-             Length p_height) override;
-    void setShown(compages::world::Entity p_entity, bool p_shown) override;
-    void record(Seconds p_now) noexcept override;
-    void renderCameras() noexcept override;
-    void deferCameras(bool p_deferred) noexcept override;
-
-    [[nodiscard]] bool hasGround() const override
+    //! True when the world painted its ground (no floor grid then).
+    [[nodiscard]] bool hasGround() const
     {
         return m_grounded;
     }
-
-    // --- Getters ------------------------------------------------------------
 
     //! The Compages scene: the host draws it, picks in it and adds its own
     //! helps (@ref overlay).
@@ -292,6 +300,11 @@ private:
         //! The clips the model does not have: asked once, not again.
         std::set<std::string, std::less<>> missing;
         compages::Vector3f scale{ 1.0F, 1.0F, 1.0F };
+        //! What the view applied of the state of the actor: the clip, the
+        //! words of the bubble, shown or hidden.
+        std::string clip;
+        std::string says;
+        bool shown = true;
     };
 
     //! The path of the trail frame of one robot.
@@ -312,6 +325,32 @@ private:
     void drawShape(compages::world::Entity p_entity, ecs::Shape const& p_object);
     //! Hangs the glTF model of a person from its entity.
     void drawActor(compages::world::Entity p_entity, ecs::ActorLook const& p_look);
+    //! Puts the floor and the camera of the view (@ref attach).
+    void start(compages::world::Entity p_world_frame, ViewFraming const& p_framing);
+    //! @return The source of the pictures of a robot camera, owned here.
+    FrameSource* makeFrameSource(Camera& p_camera, compages::world::Entity p_link);
+    //! After each step (@ref SceneFeed::stepped): the paths, the entities
+    //! added, the camera pictures unless the feed defers them.
+    void record(Seconds p_now) noexcept;
+    //! Draws the pictures the robot cameras asked for, at the poses of now.
+    void renderCameras() noexcept;
+    //! The simulation closes: let go of the feed and of the world.
+    void close() noexcept;
+    //! Lays the picture of the ground on the floor.
+    void drawGround(ecs::GroundPicture const& p_ground);
+    //! Applies the state of the people (clip, bubble, shown) and the new dots
+    //! of ink of the sheet.
+    void applyChanges() noexcept;
+    //! Opens the sheet on the +X face of @p_parent.
+    bool openSheet(compages::world::Entity p_parent, Length p_width, Length p_height);
+    //! Plays a clip on a person.
+    void animate(compages::world::Entity p_entity,
+                 std::string const& p_clip,
+                 Seconds p_fade,
+                 bool p_loop,
+                 LinearVelocity p_ground_speed);
+    //! Shows the words of a person in a bubble; empty: no bubble.
+    void say(compages::world::Entity p_entity, std::string const& p_text, Length p_height);
     //! Finds the trail frame on each robot of the world, and empties the
     //! paths.
     void findTrails();
@@ -332,8 +371,19 @@ private:
     //! The number of entities of the world after the last @ref drawNew.
     std::size_t m_living = 0;
     Options m_options;
-    //! @ref record does not draw the cameras (@ref deferCameras).
-    bool m_deferred = false;
+    //! The feed followed, or null (@ref attach).
+    SceneFeed* m_feed = nullptr;
+    ScopedConnection<Seconds> m_on_step;
+    ScopedConnection<> m_on_render;
+    ScopedConnection<> m_on_close;
+    //! The robot cameras this view gave a source: they lose it at
+    //! @ref detach.
+    std::vector<Camera*> m_fed;
+    //! The entity of the sheet, and the dots of ink already drawn on it.
+    compages::world::EntityId m_canvas{};
+    std::size_t m_inked = 0;
+    //! The simulation closed: the world is gone, nothing is drawn.
+    bool m_closed = false;
     bool m_font_loaded = false;
     //! The scene was sent to the GPU once (@ref upload).
     bool m_uploaded = false;

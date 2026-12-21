@@ -37,8 +37,7 @@ public:
     // -----------------------------------------------------------------------------
     //! The skills and the nodes. The sentences come from the parameters of
     //! the scenario: one skill Say(id) per sentence.
-    void setup(robotik::SimulatedMission& p_mission,
-               robotik::SceneView* /*p_view*/) override
+    void setup(robotik::SimulatedMission& p_mission) override
     {
         robotik::ResourceManager const& resources = p_mission.cell().getResources();
         robotik::SkillScheduler& skills = p_mission.skills();

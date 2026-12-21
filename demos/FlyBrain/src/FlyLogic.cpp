@@ -12,7 +12,6 @@
 #include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
-#include "RobotIK/Simulation/Scene/SceneView.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -171,8 +170,7 @@ void FlyBackend::pose(robotik::RobotIo& p_robot) const
 // --- ScenarioLogic ----------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-void FlyLogic::setup(robotik::SimulatedMission& p_mission,
-                     robotik::SceneView* p_view)
+void FlyLogic::setup(robotik::SimulatedMission& p_mission)
 {
     m_simulation = &p_mission;
     // The FlyWire tables sit in the pack of the fly body (the plugin's own).
@@ -195,11 +193,8 @@ void FlyLogic::setup(robotik::SimulatedMission& p_mission,
     m_backend = backend.get();
     p_mission.cell().runtime().connect(std::move(backend));
 
-    if (p_view == nullptr)
-    {
-        return;
-    }
-    // A meadow under the arena, then the beams of the eyes and the trail.
+    // A meadow under the arena, then the beams of the eyes and the trail:
+    // data in the world, drawn by a view if one watches.
     robotik::Image meadow(2U, 2U, robotik::PixelFormat::RGB8);
     for (std::size_t i = 0; i < meadow.getBytes().size(); i += 3U)
     {
@@ -208,8 +203,8 @@ void FlyLogic::setup(robotik::SimulatedMission& p_mission,
         meadow.getBytes()[i + 2U] = 97;
     }
     double const extent = 2.0 * (std::max(arena.x, arena.y) + 2.0);
-    p_view->paintGround(
-        meadow, robotik::Length(extent), robotik::Length(extent));
+    p_mission.cell().paintGround(
+        std::move(meadow), robotik::Length(extent), robotik::Length(extent));
 
     std::array<std::array<float, 3>, 3> const colors = {
         { { 0.95F, 0.75F, 0.2F },

@@ -40,7 +40,7 @@
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Robot/RobotTeam.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
-#include "RobotIK/Simulation/Scene/SceneView.hpp"
+#include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -112,13 +112,10 @@ public:
     //! @param p_world ECS world receiving the entities; it must outlive the
     //!   cell.
     //! @param p_desc What to build: robots, objects, physics fidelity.
-    //! @param p_view Rendering hooks, or null for a headless run.
     //! @throws std::runtime_error when the description breaks a rule of
     //!   @ref validate or a model cannot be loaded.
     // -------------------------------------------------------------------------
-    RoboticCell(compages::world::World& p_world,
-                CellDesc p_desc,
-                SceneView* p_view = nullptr);
+    RoboticCell(compages::world::World& p_world, CellDesc p_desc);
     ~RoboticCell();
 
     // -------------------------------------------------------------------------
@@ -130,17 +127,45 @@ public:
     void connect();
 
     // -------------------------------------------------------------------------
-    //! Gives the pictures drawn by the view of the cell to each camera that
-    //! has no source of its own: a camera of the simulated world. A camera
-    //! whose source a scenario logic gave in its setup (a real USB camera, a
-    //! procedural picture) is not touched. Call it after that setup, before
-    //! @ref connect; @ref SimulatedMission calls it when a perception level
-    //! is @c sensed, and only then.
-    //! @return The cameras left without pictures (@c robot.camera): the
-    //!   cell has no view, or a view that draws no picture. Empty when every
-    //!   camera has a source.
+    //! Lists in the feed (@ref getFeed) each camera that has no source of
+    //! its own: a camera of the simulated world, which waits for the
+    //! pictures of a view. A camera whose source a scenario logic gave in its
+    //! setup (a real USB camera, a procedural picture) is not listed. Call it
+    //! after that setup; @ref SimulatedMission calls it when a perception
+    //! level is @c sensed, and only then.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<std::string> simulateCameras();
+    void feedCameras();
+
+    // -------------------------------------------------------------------------
+    //! Paints a picture on the ground, centered on the world origin (a track
+    //! to follow, a map): a view draws it instead of its floor grid. Data in
+    //! the world (@ref ecs::GroundPicture): headless, nothing reads it.
+    //! @param p_image RGB image; row 0 is the +Y edge.
+    //! @param p_width Extent along the world X axis.
+    //! @param p_height Extent along the world Y axis.
+    // -------------------------------------------------------------------------
+    void paintGround(Image p_image, Length p_width, Length p_height);
+
+    // -------------------------------------------------------------------------
+    //! Opens a sheet to paint on, on the +X face of @p p_entity
+    //! (@ref ecs::Canvas). Opened again, it is emptied.
+    //! @param p_width Y extent of the entity.
+    //! @param p_height Z extent of the entity.
+    // -------------------------------------------------------------------------
+    void openCanvas(compages::world::Entity p_entity, Length p_width, Length p_height);
+
+    // -------------------------------------------------------------------------
+    //! Puts a dot of ink on the sheet of @p p_entity (@ref openCanvas); does
+    //! nothing on an entity without a sheet. The dots are kept: a view
+    //! attached later draws them all.
+    //! @param p_y Distance from the origin of the entity along its Y axis.
+    //! @param p_z Distance from the origin of the entity along its Z axis.
+    //! @param p_color Red, green, blue in [0, 1].
+    // -------------------------------------------------------------------------
+    void ink(compages::world::Entity p_entity,
+             Length p_y,
+             Length p_z,
+             std::array<float, 3> const& p_color);
 
     // -------------------------------------------------------------------------
     //! Advances the world by one step: the step of the team (@ref
@@ -275,7 +300,7 @@ public:
     //! rotor settings. The world still adds its floor.
     //!
     //! @code
-    //! void Walk::setup(robotik::Mission& p_mission, robotik::SceneView*)
+    //! void Walk::setup(robotik::SimulatedMission& p_mission)
     //! {
     //!     p_mission.cell().physicsOptions().floating_base = true;
     //!     p_mission.cell().physicsOptions().gravity_compensation = false;
@@ -338,6 +363,19 @@ public:
     [[nodiscard]] compages::world::World& getWorld()
     {
         return m_world;
+    }
+
+    //! @return What a 3D view follows: the world, each step, the cameras
+    //!   that wait for pictures (@ref SceneFeed).
+    [[nodiscard]] SceneFeed& getFeed()
+    {
+        return m_feed;
+    }
+
+    //! @copydoc getFeed()
+    [[nodiscard]] SceneFeed const& getFeed() const
+    {
+        return m_feed;
     }
 
 
@@ -403,8 +441,6 @@ private:
     MujocoOptions m_physics_options;
     //! The world of another simulator; null with another backend.
     std::shared_ptr<ExternalWorld> m_external;
-    //! Rendering hooks, or null.
-    SceneView* m_view = nullptr;
     //! The entities of each robot, in the order of @ref runtimes(); the
     //! team (the base) is destroyed after them.
     std::vector<std::unique_ptr<RobotScene>> m_scenes;
@@ -425,6 +461,9 @@ private:
     std::vector<std::unique_ptr<GraspModel>> m_grasps;
     //! The entity each gripper holds (truth, written by the grasp models).
     std::unique_ptr<HeldObjects> m_held;
+    //! Last member: destroyed first, its views let go of the world while
+    //! the entities still exist.
+    SceneFeed m_feed;
 };
 
 } // namespace robotik

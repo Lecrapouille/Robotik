@@ -30,9 +30,9 @@
 //!   @ref rkv_last_error, in the calling thread.
 //! - Expects: the view is opened before the object it draws, on the thread
 //!   that steps that object (the OpenGL context is current there: Compages
-//!   sends the meshes to the GPU when they load). Call @ref rkv_detach
-//!   before the object is closed when the view stays open. One view of
-//!   either kind at a time in a program.
+//!   sends the meshes to the GPU when they load). The view owns what it
+//!   draws: an object closed first leaves its tile empty; @ref rkv_detach
+//!   frees every tile. One view of either kind at a time in a program.
 //! - Not real time; desktop only.
 //!
 //! @code

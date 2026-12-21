@@ -447,7 +447,6 @@ TEST(Simulation, AMisplacedCanvasBreaksThePainterAssertions)
     robotik::Simulation simulation(
         world,
         robotik::readScenario(source, testAssets()).take(),
-        nullptr,
         &logic);
     simulation.mission().suspend(true);
     for (int i = 0; i < 200; ++i)

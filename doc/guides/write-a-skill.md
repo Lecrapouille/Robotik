@@ -88,7 +88,7 @@ The includes are `RobotIK/Autonomy/Skills/MotionSkills.hpp`, `RobotIK/Autonomy/B
 In the `setup` of your scenario logic, add the skill with the resource that it moves, and the name of the object:
 
 ```cpp
-void setup(robotik::SimulatedMission& p_mission, robotik::SceneView* /*p_view*/) override
+void setup(robotik::SimulatedMission& p_mission) override
 {
     p_mission.skills().add<TouchSkill>(
         { .name = "Touch",

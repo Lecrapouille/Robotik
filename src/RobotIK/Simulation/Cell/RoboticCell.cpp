@@ -213,13 +213,11 @@ RoboticCell::held(VacuumGripper const& p_gripper) const
 }
 
 // -----------------------------------------------------------------------------
-RoboticCell::RoboticCell(compages::world::World& p_world,
-                         CellDesc p_desc,
-                         SceneView* p_view)
+RoboticCell::RoboticCell(compages::world::World& p_world, CellDesc p_desc)
     : m_world(p_world),
       m_desc(std::move(p_desc)),
-      m_view(p_view),
-      m_held(std::make_unique<HeldObjects>())
+      m_held(std::make_unique<HeldObjects>()),
+      m_feed(p_world)
 {
     // Before any robot: an empty world would leave no first one.
     robotik::require(validate(m_desc));
@@ -295,6 +293,7 @@ void RoboticCell::build()
     // --- Entities: one record each, in file order. ---------------------------
     m_frame = m_world.entity(WORLD_FRAME_ENTITY);
     m_frame.rotation(getScene(getHost()).getUrdfFrame());
+    m_feed.setFrame(m_frame);
     m_records.reserve(m_desc.entities.size());
     for (EntityDesc const& spec : m_desc.entities)
     {
@@ -357,7 +356,7 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
         }
     }
 
-    // --- Sensors: the pictures of the cameras come later (simulateCameras). --
+    // --- Sensors: the pictures of the cameras come later (feedCameras). --
     std::vector<SensorDesc> sensors = p_spec.sensors;
     if (p_tool != nullptr)
     {
@@ -403,10 +402,10 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
 }
 
 // -----------------------------------------------------------------------------
-std::vector<std::string> RoboticCell::simulateCameras()
+void RoboticCell::feedCameras()
 {
-    std::vector<std::string> unseen;
-    auto give = [this, &unseen](RobotRuntime& p_robot)
+    std::vector<SceneFeed::FedCamera> fed;
+    auto list = [this, &fed](RobotRuntime& p_robot)
     {
         RobotScene const& scene = getScene(p_robot);
         SensorSet& sensors = p_robot.getSensors();
@@ -418,23 +417,45 @@ std::vector<std::string> RoboticCell::simulateCameras()
                 continue; // Not a camera, or a real or procedural one.
             }
             std::string const& parent = camera->getConfig().parent;
-            if (m_view != nullptr)
-            {
-                camera->setSource(m_view->makeFrameSource(
-                    *camera, parent.empty() ? scene.getRoot() : scene.getLink(parent)));
-            }
-            if (camera->getSource() == nullptr)
-            {
-                unseen.push_back(p_robot.robot().getId() + "." + camera->getName());
-            }
+            fed.push_back({ camera,
+                            parent.empty() ? scene.getRoot() : scene.getLink(parent),
+                            p_robot.robot().getId() + "." + camera->getName() });
         }
     };
     for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
     {
-        give(*robot);
+        list(*robot);
     }
-    give(getDevices());
-    return unseen;
+    list(getDevices());
+    m_feed.setCameras(std::move(fed));
+}
+
+// -----------------------------------------------------------------------------
+void RoboticCell::paintGround(Image p_image, Length p_width, Length p_height)
+{
+    m_frame.set(ecs::GroundPicture{ std::move(p_image), p_width, p_height });
+}
+
+// -----------------------------------------------------------------------------
+void RoboticCell::openCanvas(compages::world::Entity p_entity,
+                             Length p_width,
+                             Length p_height)
+{
+    p_entity.set(ecs::Canvas{ p_width, p_height, {} });
+}
+
+// -----------------------------------------------------------------------------
+void RoboticCell::ink(compages::world::Entity p_entity,
+                      Length p_y,
+                      Length p_z,
+                      std::array<float, 3> const& p_color)
+{
+    if (auto* canvas = p_entity.find<ecs::Canvas>())
+    {
+        canvas->dots.push_back({ static_cast<float>(p_y.value()),
+                                 static_cast<float>(p_z.value()),
+                                 p_color });
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -614,10 +635,7 @@ void RoboticCell::syncScenes()
     }
     m_devices_scene->followRobot();
     m_world.update();
-    if (m_view != nullptr)
-    {
-        m_view->record(time());
-    }
+    m_feed.step(time());
 }
 
 // -----------------------------------------------------------------------------

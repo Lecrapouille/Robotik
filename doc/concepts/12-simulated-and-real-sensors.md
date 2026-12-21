@@ -28,10 +28,10 @@ A robot perceives through a chain: a sensor gives raw data (pixels, sound), a de
 
 1. The simulator draws the pictures of a camera only when a perception level is `sensed`: the default level, or one entry of `overrides`. A `truth` scenario draws no camera, even in the window of the simulator.
 2. A camera that has a source of its own is never drawn, whatever the level. A scenario logic gives this source in its `setup`: a real USB camera, or a picture computed on the CPU (the floor camera of the line follower).
-3. A `sensed` scenario whose cameras need pictures does not load in a host that cannot draw them. It is a load error with the fix in the message, never a silent fallback.
+3. A `sensed` scenario whose cameras need pictures does not start without a view that draws them. The scenario opens, but the first step refuses to run, and the error gives the fix. It is never a silent fallback.
 4. `perception.blind` is removed. A scenario that still has it gets a load error that says what to write instead.
 
-The pictures are given to the cameras after the `setup` of the scenario logic and before the robots start (`RoboticCell::simulateCameras`, called by `SimulatedMission`). This order is what lets rule 2 work: a camera already has its source when the simulator looks at it.
+After the `setup` of the scenario logic, the cell lists the cameras that still have no source in its feed (`RoboticCell::feedCameras`, called by `SimulatedMission`). This order is what lets rule 2 work: a camera already has its source when the simulator looks at it. A view that attaches to the feed (`RenderedScene::attach`) gives each listed camera its pictures. A host attaches its view after the open and before the first step, then asks `SimulatedMission::checkPictures` whether a camera still has no source. robotik-run attaches no view, so a `sensed` scenario with cameras fails there with the message of rule 3.
 
 ```mermaid
 flowchart TD
@@ -40,8 +40,8 @@ flowchart TD
     B -- no --> D{Is one perception level sensed?}
     D -- no --> E[No picture: the beliefs come from the truth]
     D -- yes --> F{Can the host draw?}
-    F -- yes --> G[The GPU draws its pictures]
-    F -- no --> H[Load error: run it in robotik-sim, or write truth]
+    F -- yes --> G[The view attached to the feed draws its pictures]
+    F -- no --> H[The first step fails: attach a view, use robotik-sim, or write truth]
 ```
 
 ## 🖥 Which host runs which scenario

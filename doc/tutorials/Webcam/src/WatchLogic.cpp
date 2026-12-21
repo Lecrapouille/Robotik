@@ -26,8 +26,7 @@ WatchLogic::WatchLogic() = default;
 WatchLogic::~WatchLogic() = default;
 
 // -----------------------------------------------------------------------------
-void WatchLogic::setup(robotik::SimulatedMission& p_mission,
-                       robotik::SceneView* /*p_view*/)
+void WatchLogic::setup(robotik::SimulatedMission& p_mission)
 {
     robotik::ConfigNode const& parameters = p_mission.getParameters();
     std::string const device = parameters.text("device", "/dev/video0");

@@ -42,7 +42,7 @@ librobotik-rt (Common, Hal, Robot: what runs on the robot; needs Pinocchio,
 no MuJoCo, no Compages World, no YAML), librobotik-core (Autonomy, Mission)
 and librobotik-simulation (Backends, Sim, Cell, Package), which the hosts,
 the plugins and the tests link. librobotik-viewer (Viewer, the highest
-layer: `RenderedScene`, the `SceneView` drawn by the Compages renderer,
+layer: `RenderedScene`, the view drawn by the Compages renderer that attaches to a `SceneFeed`,
 and `RenderedCamera`) is the only one with OpenGL; no other layer, and not
 librobotik-c, includes or links it. `make rt-witness` links a small program
 with librobotik-rt alone, and a mission with librobotik-core and
@@ -93,7 +93,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             simulation overrides), MissionDialog (microphone, model, speaker)
   Simulation/
     Backends/ engines (Mujoco, External), only Common and Hal
-    Scene/    RobotScene, SceneView, StandaloneRobot, Components/ (ECS)
+    Scene/    RobotScene, SceneFeed (what a view attaches to: world, steps, cameras waiting
+              for pictures; no view known), StandaloneRobot, Components/ (ECS: the look as data)
     Assets/   asset packs, resolver, Config (editable YAML tree)
     Cell/     CellDesc, RoboticCell (RobotTeam with objects, physics, scenes,
               truth and world queries), StandaloneCell, Grasp/
@@ -107,12 +108,12 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
               StandaloneSimulation, RunReport, Factory, Play (playRun, playExperiment,
               playFactory, openScenario, writeTrace: the loops of robotik-run), Plugin/ (PluginABI.h,
               PluginAPI.hpp, catalog, session)
-  Viewer/   RenderedScene (SceneView over a Compages Scene: light, floor, view
-            camera, meshes, people; maker() = ViewMaker, start(), update(),
+  Viewer/   RenderedScene (a Compages Scene on a world: light, floor, view
+            camera, meshes, people; attach(SceneFeed&) any time, detach(), update(),
             render(), takePicture(); a step uses no GPU but the robot cameras),
             Viewer (GLFW window, orbit camera, no ImGui, a grid of tiles), OffscreenGpu (EGL),
             Mosaic (one RenderedScene per tile: the first copies of a pool side by side),
-            path of a frame (`Options::trail`, filled by the hook `SceneView::record` after each step) and marks,
+            path of a frame (`Options::trail`, filled on `SceneFeed::stepped` after each step) and marks,
             RenderedCamera (pictures of a robot camera)
 src/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run)  src/run/  robotik-run (CLI host)
 src/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
@@ -326,17 +327,23 @@ sources. At run time the hosts find the built packages with
   on the joint (two overloads, not one `double`). Callers write
   `using namespace robotik::literals;` and `0.01_m`, `0.2_rad`, `2.0_s`.
   Plain numbers stay inside the implementation (`.value()` once at the top).
-- Code must work headless (`SceneView*` null). The world is the same with and
-  without a view: never ask the view to load or draw; put the look in the
-  world as data (URDF links keep Compages `UrdfVisuals`, objects
-  `ecs::Shape`, people `ecs::ActorLook`), `RenderedScene` draws what it finds
-  (`start`, `update`, each `record` not deferred). A view never changes a run:
-  `perception.fidelity` decides if cameras are drawn (`sensed`: drawn,
-  load error in a host without OpenGL such as robotik-run; `truth` /
+- The simulation knows no view: `ScenarioLogic::setup(SimulatedMission&)`, no
+  view parameter anywhere below Viewer. Put the look in the world as data
+  (URDF links keep Compages `UrdfVisuals`, objects `ecs::Shape`, people
+  `ecs::ActorLook` + `ecs::ActorState` (clip, shown) + `ecs::Speech`, ground
+  `cell().paintGround` = `ecs::GroundPicture`, a sheet `cell().openCanvas` /
+  `ink` = `ecs::Canvas`). The cell publishes a `SceneFeed` (`getFeed()`:
+  world, frame, framing, time, signals `stepped`/`rendering`/`closing`, cameras
+  waiting for pictures); `RenderedScene::attach(feed)` any time (before the
+  first step or mid-run), `detach()` any time; a view outlives the simulation
+  (detaches on `closing`). A view never changes a run: `perception.fidelity`
+  decides if cameras are drawn (`sensed`: the feed lists them; `truth` /
   `noisy_truth`: never drawn). A camera given a source in `setup`
   (`Camera::setSource`: USB, procedural) is never drawn.
-  `RoboticCell::simulateCameras` runs after the logic setup, before
-  `connect`. `perception.blind` is removed (load error).
+  `RoboticCell::feedCameras` runs after the logic setup, before `connect`.
+  A host attaches its view after the open, then `SimulatedMission::checkPictures()`;
+  the first step throws the same error if a fed camera still has no source
+  (robotik-run: exit 1). `perception.blind` is removed (load error).
   robotik-sim --headless draws offscreen (EGL).
   doc/concepts/12-simulated-and-real-sensors.md.
 - Errors from files and user input are a `Result` (`ROBOTIK_TRY`,

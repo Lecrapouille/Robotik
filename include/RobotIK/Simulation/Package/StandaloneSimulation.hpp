@@ -49,7 +49,7 @@
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Simulation/Scene/SceneView.hpp"
+#include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
@@ -91,9 +91,6 @@ public:
         //! experiment case applies its overrides here); empty reads the
         //! scenario file as it is.
         std::function<Result<Scenario>(AssetResolver const&)> scenario{};
-        //! Makes the 3D view of the simulation, started with the framing of
-        //! the package (@c host.view); empty: headless.
-        ViewMaker view{};
     };
 
     // -------------------------------------------------------------------------
@@ -101,28 +98,21 @@ public:
     //! @param p_scenario Scenario to run (read from a file, or built in C++).
     //! @param p_logic Scenario logic (skills, detectors, metrics), or null;
     //!   not owned: it must outlive the simulation.
-    //! @param p_view Makes the 3D view (@ref ViewMaker), owned by the
-    //!   simulation and started with the default framing; empty: headless.
     //! @return The simulation, reset with the scenario seed, or why it could
     //!   not be built.
     // -------------------------------------------------------------------------
     [[nodiscard]] static Result<StandaloneSimulation>
-    open(Scenario p_scenario,
-         ScenarioLogic* p_logic = nullptr,
-         ViewMaker const& p_view = {});
+    open(Scenario p_scenario, ScenarioLogic* p_logic = nullptr);
 
     // -------------------------------------------------------------------------
     //! Same, from a scenario file; its models are found with
     //! @ref AssetResolver::standard.
     //! @param p_file Scenario file (@c x.scenario.yaml).
     //! @param p_logic Scenario logic, or null; not owned.
-    //! @param p_view Makes the 3D view; empty: headless.
     //! @return The simulation, or why the file or the world is wrong.
     // -------------------------------------------------------------------------
     [[nodiscard]] static Result<StandaloneSimulation>
-    open(std::filesystem::path const& p_file,
-         ScenarioLogic* p_logic = nullptr,
-         ViewMaker const& p_view = {});
+    open(std::filesystem::path const& p_file, ScenarioLogic* p_logic = nullptr);
 
     // -------------------------------------------------------------------------
     //! Builds the simulation of a scenario of a plugin package: finds the
@@ -182,11 +172,12 @@ public:
         return *m_world;
     }
 
-    //! @return The 3D view made by the maker given to @ref open, or null
-    //!   (headless).
-    [[nodiscard]] SceneView* getView()
+    //! @return What a 3D view attaches to (@c RenderedScene::attach): the
+    //!   world, each step, the cameras that wait for pictures.
+    //!   Its framing is the @c host.view section of the plugin package.
+    [[nodiscard]] SceneFeed& getFeed()
     {
-        return m_view.get();
+        return m_simulation->cell().getFeed();
     }
 
 private:
@@ -195,9 +186,6 @@ private:
 
     //! ECS world holding the entities; declared first, destroyed last.
     std::unique_ptr<compages::world::World> m_world;
-    //! The 3D view of the world, or null (headless); destroyed after the
-    //! simulation and the plugin that call it.
-    std::unique_ptr<SceneView> m_view;
     //! The plugin library and its scenario logic, or null; destroyed after
     //! the simulation that points to the scenario logic.
     std::unique_ptr<PluginSession> m_plugin;

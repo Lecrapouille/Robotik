@@ -23,11 +23,11 @@ StandaloneRobot::StandaloneRobot()
 // ----------------------------------------------------------------------------
 StandaloneRobot::~StandaloneRobot()
 {
-    // The scene refers to the runtime and the world: it goes first, then
-    // the runtime, then the world.
+    // The views let go of the world first; the scene refers to the runtime
+    // and the world: it goes next, then the runtime, then the world.
+    m_feed.reset();
     m_scene.reset();
     m_runtime.reset();
-    m_view.reset();
 }
 
 // ----------------------------------------------------------------------------
@@ -68,22 +68,15 @@ Result<StandaloneRobot> StandaloneRobot::open(std::string const& p_model,
             robot.m_runtime->connect(std::move(backend));
         }
         robot.m_runtime->hold(p_setup.home);
-        if (p_setup.view)
-        {
-            robot.m_view = p_setup.view(*robot.m_world);
-        }
         robot.m_scene = std::make_unique<RobotScene>(*robot.m_world, *robot.m_runtime);
-        if (robot.m_view)
-        {
-            // No cell, so no world frame: an entity at the origin holds the
-            // floor, which stays there when a free base walks away. It turns
-            // as the robot does from its URDF (z up) to the world of the
-            // view, as the frame of a cell does (RoboticCell::worldFrame).
-            compages::world::Entity frame = robot.m_world->entity("world_frame");
-            frame.rotation(robot.m_scene->getUrdfFrame());
-            robot.m_view->start(frame, ViewFraming{});
-            robot.m_view->record(robot.m_runtime->getTime());
-        }
+        // No cell, so no world frame: an entity at the origin holds the
+        // floor of a view, which stays there when a free base walks away. It
+        // turns as the robot does from its URDF (z up) to the world of the
+        // view, as the frame of a cell does (RoboticCell::worldFrame).
+        compages::world::Entity frame = robot.m_world->entity("world_frame");
+        frame.rotation(robot.m_scene->getUrdfFrame());
+        robot.m_feed = std::make_unique<SceneFeed>(*robot.m_world);
+        robot.m_feed->setFrame(frame);
         return robot;
     }
     catch (std::exception const& error)

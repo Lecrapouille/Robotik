@@ -14,7 +14,8 @@
 //! A C++ program builds one from a @ref robotik::CellDesc and a
 //! @ref robotik::SimulatedMissionSpec (or calls
 //! @ref robotik::StandaloneMission::open); @c Simulation builds one from a
-//! scenario file. Headless unless a @ref robotik::SceneView is given.
+//! scenario file. Headless: a 3D view attaches to the feed of its cell
+//! (@ref robotik::RoboticCell::getFeed) when a program wants to watch.
 //!
 //! @par Contract
 //! - Promises: same descriptions and same seed, same run. The beliefs
@@ -70,8 +71,7 @@ protected:
     // -------------------------------------------------------------------------
     SimulatedMissionCell(compages::world::World& p_world,
                          CellDesc p_desc,
-                         SimulatedMissionSpec p_spec,
-                         SceneView* p_view);
+                         SimulatedMissionSpec p_spec);
 
     //! The robots, the objects, the physics and the truth.
     RoboticCell m_cell;
@@ -131,7 +131,6 @@ public:
     //! @param p_desc What exists: robots, objects, physics fidelity.
     //! @param p_spec What the robots must do, and what the simulation adds
     //!   (faults, story, parameters).
-    //! @param p_view Rendering hooks, or null for a headless run.
     //! @param p_logic Scenario logic (skills, detectors, metrics); not owned,
     //!   it must outlive the mission.
     //! @throws std::runtime_error when a description breaks a rule of
@@ -140,9 +139,18 @@ public:
     SimulatedMission(compages::world::World& p_world,
                      CellDesc p_desc,
                      SimulatedMissionSpec p_spec,
-                     SceneView* p_view = nullptr,
                      ScenarioLogic* p_logic = nullptr);
     ~SimulatedMission() override;
+
+    // -------------------------------------------------------------------------
+    //! Says whether each camera that waits for simulated pictures has a
+    //! source: a scenario that reads pictures (@c perception: sensed) needs
+    //! a 3D view attached to the feed of the cell before its first step.
+    //! The first step calls it and throws its error; a host calls it after
+    //! it attached its view, to report a load error.
+    //! @return The error that names the cameras without pictures.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> checkPictures() const;
 
     // -------------------------------------------------------------------------
     //! Starts a new episode: the cell, the beliefs, the skills, the faults,
@@ -311,8 +319,8 @@ private:
 
     //! Scenario logic, not owned, or null.
     ScenarioLogic* m_logic = nullptr;
-    //! Rendering hooks, or null.
-    SceneView* m_view = nullptr;
+    //! @ref checkPictures was called by the first step.
+    bool m_pictures_checked = false;
     //! Faults of the scenario.
     FaultInjector m_faults;
     //! Where the beliefs about each prop come from, by id.

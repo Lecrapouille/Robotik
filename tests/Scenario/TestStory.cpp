@@ -71,7 +71,7 @@ static std::string buildError(std::string const& p_body,
     compages::world::World world;
     try
     {
-        robotik::Simulation simulation(world, scenario, nullptr, p_logic);
+        robotik::Simulation simulation(world, scenario, p_logic);
     }
     catch (std::exception const& p_error)
     {
@@ -744,8 +744,7 @@ class RingLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission,
-               robotik::SceneView* /*p_view*/) override
+    void setup(robotik::SimulatedMission& p_mission) override
     {
         p_mission.addStoryAction(
             { .keyword = "ring",

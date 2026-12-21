@@ -508,12 +508,13 @@ s.save(f"{C}/truth-to-belief.svg")
 
 # Concept 06: rendering
 s = Svg(900, 190, "Rendering is separate",
-        "RobotIK draws through a SceneView, which Compages implements. Without a window, the SceneView is null and nothing is drawn.",
-        "RobotIK draws through a SceneView")
-s.box(32, 80, 220, 60, "RobotIK", [], "box", center=True)
-s.box(340, 80, 220, 60, "SceneView", ["null when headless"], "box", center=True)
-s.box(648, 80, 220, 60, "Compages", ["3D rendering"], "lib", center=True)
-s.arrow([(252, 110), (335, 110)]); s.arrow([(560, 110), (643, 110)])
+        "The simulation publishes a SceneFeed: the world, the steps, the cameras that wait for pictures. A RenderedScene drawn by Compages attaches to it, before the first step or later. Without a view, nothing is drawn.",
+        "The simulation publishes a feed; a view attaches to it")
+s.box(32, 80, 220, 60, "Simulation", ["librobotik-simulation"], "box", center=True)
+s.box(340, 80, 220, 60, "SceneFeed", ["world, steps, cameras"], "box", center=True)
+s.box(648, 80, 220, 60, "RenderedScene", ["librobotik-viewer, Compages"], "lib", center=True)
+s.arrow([(252, 110), (335, 110)]); s.arrow([(643, 110), (565, 110)])
+s.text(578, 100, "attach", "small")
 s.save(f"{A}/rendering.svg")
 
 # Concept 06: hosts and plugins

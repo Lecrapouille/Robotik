@@ -91,8 +91,7 @@ class ChatLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission,
-               robotik::SceneView*) override
+    void setup(robotik::SimulatedMission& p_mission) override
     {
         robotik::DialogTools& tools = p_mission.dialog().tools();
         tools.bind(
@@ -556,8 +555,7 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission,
-               robotik::SceneView*) override
+    void setup(robotik::SimulatedMission& p_mission) override
     {
         for (std::string const& goal : m_goals)
         {

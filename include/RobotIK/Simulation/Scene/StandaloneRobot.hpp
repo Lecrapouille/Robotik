@@ -37,7 +37,7 @@
 #include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
-#include "RobotIK/Simulation/Scene/SceneView.hpp"
+#include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -104,10 +104,6 @@ public:
         std::function<std::unique_ptr<RobotBackend>(
             std::filesystem::path const& p_urdf, ToolMount const& p_tool)>
             backend{};
-        //! Makes the 3D view of the robot (@ref ViewMaker), owned by the
-        //! standalone robot and started with the default framing; empty:
-        //! headless. @ref step moves the drawn robot.
-        ViewMaker view{};
     };
 
     // -------------------------------------------------------------------------
@@ -138,10 +134,7 @@ public:
     RobotRuntime::StepStatus step(Seconds p_dt)
     {
         RobotRuntime::StepStatus const status = m_scene->step(p_dt);
-        if (m_view)
-        {
-            m_view->record(m_runtime->getTime());
-        }
+        m_feed->step(m_runtime->getTime());
         return status;
     }
 
@@ -202,19 +195,27 @@ public:
         return *m_scene;
     }
 
+    // -------------------------------------------------------------------------
+    //! @return What a 3D view attaches to (@c RenderedScene::attach): the
+    //!   world and each @ref step. A robot alone has no camera pictures.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] SceneFeed& getFeed()
+    {
+        return *m_feed;
+    }
+
 private:
 
     StandaloneRobot();
 
     //! ECS world holding the robot entities; declared first, destroyed last.
     std::unique_ptr<compages::world::World> m_world;
-    //! The 3D view of the world, or null (headless); destroyed after the
-    //! scene that calls it.
-    std::unique_ptr<SceneView> m_view;
     //! The robot.
     std::unique_ptr<RobotRuntime> m_runtime;
-    //! Its entities in the world; destroyed first.
+    //! Its entities in the world.
     std::unique_ptr<RobotScene> m_scene;
+    //! Destroyed first: the views let go of the world.
+    std::unique_ptr<SceneFeed> m_feed;
 };
 
 } // namespace robotik
