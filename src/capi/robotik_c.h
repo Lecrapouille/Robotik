@@ -381,7 +381,10 @@ RK_API char const* rk_run(char const* p_file,
 //!   cameras see (@c perception.fidelity: @c sensed; @c rkv_eyes), or NULL.
 //!   The scenario chooses, not the view: a @c truth scenario draws no
 //!   camera and its steps use no GPU; a @c sensed scenario needs a scene
-//!   for every copy (a copy without one is a load error). The copies shown
+//!   for every copy (a copy without one is a load error). The pool calls
+//!   @p p_eyes only for a copy whose cameras wait for pictures: give it
+//!   whenever a view exists, and a @c truth pool still uses no GPU. The
+//!   copies shown
 //!   get their scene from @p p_view, and @ref rk_pool_step draws the
 //!   pictures after the step of the workers, on the calling thread. A
 //!   picture then shows the world at the end of the action before, and its

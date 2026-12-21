@@ -30,9 +30,13 @@ Mosaic::Mosaic(Grid p_grid, RenderedScene::Options p_view)
 // -----------------------------------------------------------------------------
 RenderedScene& Mosaic::attach(SceneFeed& p_feed)
 {
-    if (m_next >= m_scenes.size())
+    // A new round of simulations when the grid is full, or when every
+    // simulation shown has closed (its scene detached itself): the old tiles
+    // go, and the new round starts at the first tile.
+    bool const alive = std::ranges::any_of(
+        m_scenes, [](auto const& p_scene) { return p_scene && p_scene->isAttached(); });
+    if (m_next >= m_scenes.size() || !alive)
     {
-        // A new round of simulations: the old tiles go.
         std::ranges::for_each(m_scenes, [](auto& p_scene) { p_scene.reset(); });
         m_next = 0U;
     }
@@ -49,6 +53,8 @@ RenderedScene& Mosaic::attach(SceneFeed& p_feed)
 // -----------------------------------------------------------------------------
 RenderedScene& Mosaic::attachEyes(SceneFeed& p_feed)
 {
+    // The eyes of the simulations that closed go.
+    std::erase_if(m_eyes, [](auto const& p_scene) { return !p_scene->isAttached(); });
     RenderedScene::Options options = m_view;
     options.trail.clear();
     auto& scene = m_eyes.emplace_back(std::make_unique<RenderedScene>(p_feed.getWorld(), options));

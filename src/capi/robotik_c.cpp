@@ -1112,7 +1112,12 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
                 // The workers step the copies where no OpenGL context is
                 // current: the camera pictures wait for rk_pool_step.
                 opened.getFeed().setDeferred(true);
-                watched[p_index] = watch(p_index < shown && view ? view : eyes, opened.getFeed());
+                // A copy shown gets a tile; another one gets eyes only when
+                // a camera waits for pictures: a truth pool uses no GPU.
+                rk_view_maker const* const maker = p_index < shown && view ? view
+                                                   : opened.getFeed().getCameras().empty() ? nullptr
+                                                                                           : eyes;
+                watched[p_index] = watch(maker, opened.getFeed());
                 requirePictures(opened);
                 return take(robotik::ScenarioEnvironment::open(std::move(opened), spec));
             },

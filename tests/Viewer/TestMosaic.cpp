@@ -93,10 +93,10 @@ TEST(Mosaic, EachSimulationTakesTheNextTile)
     EXPECT_LT(emptyShare(picture, 162, 320), 0.05);
     EXPECT_GT(emptyShare(picture, 159, 161), 0.99); // the line between them
 
-    // The grid is full: the next simulation starts again at the first tile.
+    // The simulations closed, and their scenes detached by themselves: the
+    // next simulation starts again at the first tile, without forget().
     second.reset();
     first.reset();
-    mosaic.forget();
     std::optional<robotik::StandaloneSimulation> third(
         robotik::require(robotik::StandaloneSimulation::open(armScenario())));
     mosaic.attach(third->getFeed());

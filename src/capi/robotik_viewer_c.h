@@ -31,8 +31,10 @@
 //! - Expects: the view is opened before the object it draws, on the thread
 //!   that steps that object (the OpenGL context is current there: Compages
 //!   sends the meshes to the GPU when they load). The view owns what it
-//!   draws: an object closed first leaves its tile empty; @ref rkv_detach
-//!   frees every tile. One view of either kind at a time in a program.
+//!   draws: an object closed first leaves its tile empty, and the next
+//!   object opened with its maker starts again at the first tile when no
+//!   object shown is still open. @ref rkv_detach frees every tile at once.
+//!   One view of either kind at a time in a program.
 //! - Not real time; desktop only.
 //!
 //! @code
@@ -42,7 +44,6 @@
 //! rk_simulation_step(sim, 0.01, 100);
 //! unsigned char rgb[320 * 240 * 3];
 //! rkv_picture(view, rk_simulation_time(sim), 320, 240, rgb);
-//! rkv_detach(view);
 //! rk_simulation_close(sim);
 //! rkv_close(view);
 //! @endcode
@@ -104,12 +105,14 @@ RK_API rk_view_maker rkv_maker(rkv_view* p_view, int p_cameras);
 //! @return The maker of a scene that draws what the robot cameras ask for
 //!   (a sensed scenario) in the context of this view, but is not a tile:
 //!   give it to @c rk_pool_open (@c p_eyes) for the copies that the view
-//!   does not show. A maker of a NULL view makes nothing.
+//!   does not show; the pool calls it only for a copy whose cameras wait for
+//!   pictures, so a truth pool uses no GPU. A maker of a NULL view makes
+//!   nothing.
 RK_API rk_view_maker rkv_eyes(rkv_view* p_view);
 
-//! The objects that own the views drawn are about to be closed: the view
-//! draws nothing until the next object is opened with its maker, which
-//! starts at the first tile.
+//! Frees every tile and every scene of the view now. Not needed when the
+//! objects close: their scenes detach by themselves, and the next object
+//! opened with the maker starts at the first tile.
 RK_API void rkv_detach(rkv_view* p_view);
 
 //! Draws the view in the window and shows it at once, without waiting for

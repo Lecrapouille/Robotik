@@ -94,8 +94,9 @@ public:
     // -------------------------------------------------------------------------
     //! Shows a simulation in the next free tile, in reading order: makes a
     //! scene on its world and attaches it to its feed. When the grid is
-    //! full, the next call starts again at the first tile and forgets the
-    //! others (a grid of one tile shows the last simulation attached).
+    //! full, or when every simulation shown has closed, the next call starts
+    //! again at the first tile and forgets the others (a grid of one tile
+    //! shows the last simulation attached).
     //! @param p_feed The feed of the simulation (@c RoboticCell::getFeed).
     //! @return The scene of the tile, owned by the mosaic.
     // -------------------------------------------------------------------------
@@ -104,7 +105,8 @@ public:
     // -------------------------------------------------------------------------
     //! Attaches a scene that is not a tile and draws only what the robot
     //! cameras ask for (a sensed scenario): the copies of a pool that the
-    //! grid does not show. Owned by the mosaic, in its OpenGL context.
+    //! grid does not show. Owned by the mosaic, in its OpenGL context; the
+    //! eyes of the simulations that closed go at the next call.
     // -------------------------------------------------------------------------
     RenderedScene& attachEyes(SceneFeed& p_feed);
 
