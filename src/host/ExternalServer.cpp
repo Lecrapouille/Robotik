@@ -35,7 +35,7 @@ ExternalServer::~ExternalServer() = default;
 // -----------------------------------------------------------------------------
 Result<void> ExternalServer::listen(unsigned short p_port)
 {
-    if (m_sockets->listener.listen(p_port) != sf::Socket::Done)
+    if (m_sockets->listener.listen(p_port) != sf::Socket::Status::Done)
     {
         return failure("cannot listen on the TCP port " +
                        std::to_string(p_port));
@@ -56,7 +56,7 @@ std::vector<std::string> ExternalServer::receive()
     std::vector<std::string> lines;
     if (!m_sockets->connected)
     {
-        if (m_sockets->listener.accept(m_sockets->client) != sf::Socket::Done)
+        if (m_sockets->listener.accept(m_sockets->client) != sf::Socket::Status::Done)
         {
             return lines;
         }
@@ -70,14 +70,14 @@ std::vector<std::string> ExternalServer::receive()
         std::size_t received = 0U;
         sf::Socket::Status const status =
             m_sockets->client.receive(buffer.data(), buffer.size(), received);
-        if (status == sf::Socket::Disconnected || status == sf::Socket::Error)
+        if (status == sf::Socket::Status::Disconnected || status == sf::Socket::Status::Error)
         {
             m_sockets->client.disconnect();
             m_sockets->connected = false;
             m_disconnected = true;
             break;
         }
-        if (status != sf::Socket::Done && status != sf::Socket::Partial)
+        if (status != sf::Socket::Status::Done && status != sf::Socket::Status::Partial)
         {
             break; // nothing more for now
         }
@@ -111,7 +111,7 @@ void ExternalServer::send(std::string const& p_line)
     }
     std::string const data = p_line + '\n';
     m_sockets->client.setBlocking(true);
-    if (m_sockets->client.send(data.data(), data.size()) != sf::Socket::Done)
+    if (m_sockets->client.send(data.data(), data.size()) != sf::Socket::Status::Done)
     {
         m_sockets->client.disconnect();
         m_sockets->connected = false;

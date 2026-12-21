@@ -24,14 +24,11 @@ jobs:
   # Linux: the platform of RobotIK. MuJoCo and Pinocchio come from
   # conda-forge (make forge): faster than the superbuild of external/cmake.
   # ============================================================================
-  # Ubuntu 24.04: SFML 2 (BlackThorn); ubuntu-latest has SFML 3. GCC 14:
-  # GCC 13 crashes (internal compiler error) on Kinematics.cpp (Eigen).
+  # Not ubuntu-24.04: its GCC 13 crashes (internal compiler error) on
+  # Kinematics.cpp (Eigen).
   build-linux:
     name: Build and test on Linux
-    runs-on: ubuntu-24.04
-    env:
-      CC: gcc-14
-      CXX: g++-14
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -41,7 +38,7 @@ jobs:
       - name: Install MyMakefile, the packages and Google Test
         uses: ./.makefile/.github/actions/setup
         with:
-          apt: libglfw3-dev libglew-dev libgl1-mesa-dev libegl1-mesa-dev libssl-dev libsfml-dev libdw-dev g++-14
+          apt: libglfw3-dev libglew-dev libgl1-mesa-dev libegl1-mesa-dev libssl-dev libsfml-dev libdw-dev
           gtest: 1.17.0
 
       - name: Install MuJoCo and Pinocchio from conda-forge
