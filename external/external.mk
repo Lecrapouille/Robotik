@@ -191,6 +191,11 @@ forge.PUBLIC_INCLUDES := include include/eigen3
 forge.PUBLIC_DEFINES := BOOST_MPL_LIMIT_LIST_SIZE=30 BOOST_MPL_LIMIT_VECTOR_SIZE=30 \
     BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS BOOST_FUSION_INVOKE_MAX_ARITY=12 \
     PINOCCHIO_ENABLE_TEMPLATE_INSTANTIATION
+# Pinocchio of conda-forge is built for the baseline x86_64: Eigen aligns
+# its matrices on 16 bytes there. A compiler that targets AVX (-march=native,
+# or a system built for x86-64-v3) would expect 32 in our code and crash on a
+# matrix made by Pinocchio. Keep the alignment of Pinocchio.
+forge.PUBLIC_DEFINES += EIGEN_MAX_ALIGN_BYTES=16
 # The libraries of conda need its libstdc++, newer than the one of an
 # older system. A DT_RPATH (--disable-new-dtags) is searched before
 # LD_LIBRARY_PATH, a DT_RUNPATH after it: a LD_LIBRARY_PATH that names

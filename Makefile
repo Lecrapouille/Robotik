@@ -124,15 +124,12 @@ remove-forge:
 CLEAN_FILES += $(FORGE_DIR) $(MAMBA_ROOT)
 
 #? Install Pinocchio and MuJoCo from conda-forge in external/forge (faster than the sources).
-# On a CPU with AVX2, conda picks packages built for it (microarch level 3):
-# Eigen then aligns its matrices on 32 bytes in Pinocchio and on 16 in our
-# code, and a matrix passed between them crashes. Ask for the baseline CPU.
 .PHONY: forge
 forge:
 	$(Q)mkdir -p $(MAMBA_ROOT)
 	$(Q)[ -x $(MAMBA_ROOT)/bin/micromamba ] || \
 	    curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C $(MAMBA_ROOT) bin/micromamba
-	$(Q)CONDA_OVERRIDE_ARCHSPEC=x86_64 $(MAMBA_ROOT)/bin/micromamba create -y -p $(FORGE_DIR) -c conda-forge pinocchio mujoco
+	$(Q)$(MAMBA_ROOT)/bin/micromamba create -y -p $(FORGE_DIR) -c conda-forge pinocchio mujoco
 
 ###############################################################################
 # Checks of the sources and of the documentation.
