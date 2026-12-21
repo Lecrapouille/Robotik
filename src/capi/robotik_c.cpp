@@ -28,6 +28,7 @@
 
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
 #include "RobotIK/Simulation/Learning/Environment.hpp"
+#include "RobotIK/Simulation/Learning/ScenarioEnvironment.hpp"
 #include "RobotIK/Simulation/Package/Play.hpp"
 #include "RobotIK/Simulation/Package/RunReport.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
@@ -549,219 +550,6 @@ std::map<std::string, std::string, std::less<>> inputsOf(char const* p_text)
     return inputs;
 }
 
-// ****************************************************************************
-//! What the generic learning environment reads and rewards, the same for
-//! every copy of the pool.
-// ****************************************************************************
-struct LearningSpec
-{
-    std::string file;
-    std::string plugins;                   //!< Folder of the plugin packages.
-    std::string robot;                     //!< Empty: the only robot.
-    std::vector<std::string> observations; //!< Conditions after the joints.
-    std::vector<std::string> rewards;      //!< Conditions, summed with weights.
-    std::vector<double> weights;           //!< One per reward condition.
-    double success = 0.0;  //!< Reward added when the scenario passes.
-    double failure = 0.0;  //!< Reward added when it fails.
-    double control = 0.05; //!< Seconds between two actions.
-    double physics = 0.01; //!< Seconds of one physics step.
-    std::uint32_t max_steps = 0; //!< 0: no time limit.
-};
-
-// ****************************************************************************
-//! One scenario file as a learning environment: the action is the target of
-//! every joint of the robot, the observation the positions and speeds of
-//! the joints then the value of each observed condition, the reward the
-//! weighted sum of the reward conditions. The episode ends with the
-//! scenario (success when it passed) or after max_steps (time limit).
-//!
-//! Why here and not in Simulation/Learning: it was the native part of
-//! PyRobotIK; it moves to the core when a C++ user needs it.
-// ****************************************************************************
-class ScenarioEnvironment final: public robotik::Environment
-{
-public:
-
-    // -----------------------------------------------------------------------------
-    ScenarioEnvironment(LearningSpec const& p_spec, rk_view_maker const* p_view)
-        : m_spec(p_spec),
-          m_standalone(take(openScenario(p_spec.file.c_str(), p_spec.plugins.c_str())))
-    {
-        // The workers step the copies where no OpenGL context is current:
-        // the camera pictures wait for rk_pool_step to ask them.
-        m_standalone.getFeed().setDeferred(true);
-        m_watched = watch(p_view, m_standalone.getFeed());
-        requirePictures(m_standalone);
-        m_joints = robot().getJoints().countJoints();
-        refuseHeldJoints();
-    }
-
-    // -----------------------------------------------------------------------------
-    //! The ECS world of the copy: its bodies.
-    compages::world::World& world()
-    {
-        return m_standalone.getWorld();
-    }
-
-    // -----------------------------------------------------------------------------
-    //! @return True when a view watches the copy.
-    bool isWatched() const
-    {
-        return m_watched;
-    }
-
-    // -----------------------------------------------------------------------------
-    //! What a view of the copy follows.
-    robotik::SceneFeed& feed()
-    {
-        return m_standalone.getFeed();
-    }
-
-    // -----------------------------------------------------------------------------
-    std::size_t observationSize() const override
-    {
-        return 2U * m_joints + m_spec.observations.size();
-    }
-
-    // -----------------------------------------------------------------------------
-    std::size_t actionSize() const override
-    {
-        return m_joints;
-    }
-
-    // -----------------------------------------------------------------------------
-    void reset(robotik::Seed p_seed, std::span<float> p_observation) override
-    {
-        m_standalone.simulation().reset(p_seed);
-        m_steps = 0;
-        observe(p_observation);
-    }
-
-    // -----------------------------------------------------------------------------
-    robotik::StepResult step(std::span<float const> p_action,
-                             std::span<float> p_observation) override
-    {
-        robotik::Simulation& sim = m_standalone.simulation();
-        robotik::JointSet& joints = robot().getJoints();
-        for (robotik::JointId i = 0; i < m_joints; ++i)
-        {
-            joints.moveTo(i, static_cast<double>(p_action[i]));
-        }
-        int const substeps = std::max(
-            1, static_cast<int>(std::lround(m_spec.control / m_spec.physics)));
-        for (int k = 0; k < substeps && !sim.finished(); ++k)
-        {
-            sim.step(robotik::Seconds(m_spec.physics));
-        }
-        ++m_steps;
-        observe(p_observation);
-
-        robotik::StepResult result;
-        double reward = 0.0;
-        for (std::size_t r = 0; r < m_spec.rewards.size(); ++r)
-        {
-            robotik::Evaluation const e = sim.evaluate(m_spec.rewards[r]);
-            reward += m_spec.weights[r] * (e.known ? e.value : 0.0);
-        }
-        if (sim.finished())
-        {
-            bool const passed = sim.passed();
-            reward += passed ? m_spec.success : m_spec.failure;
-            result.end = passed ? robotik::EpisodeEnd::Success
-                                : robotik::EpisodeEnd::Failure;
-        }
-        else if (m_spec.max_steps > 0U && m_steps >= m_spec.max_steps)
-        {
-            result.end = robotik::EpisodeEnd::TimeLimit;
-        }
-        result.reward = static_cast<float>(reward);
-        return result;
-    }
-
-    // -----------------------------------------------------------------------------
-    //! The robot driven: the one named by the spec, or the only one.
-    robotik::Robot& robot()
-    {
-        robotik::RobotTeam& team = m_standalone.simulation().mission().team();
-        return m_spec.robot.empty() ? team.robot()
-                                    : team.requireRobot(m_spec.robot);
-    }
-
-private:
-
-    // -----------------------------------------------------------------------------
-    //! The actions of the pool command the joints directly, as a command
-    //! outside the skills. When the scenario has a controller (behavior
-    //! tree, planner, GRAFCET), a skill it runs that reserves the resource
-    //! of a joint alone would refuse them on a worker thread: refuse the
-    //! scenario now, with the names. A skill that only the plugin registers,
-    //! and no controller runs, holds nothing.
-    void refuseHeldJoints()
-    {
-        robotik::Mission const& mission = m_standalone.simulation().mission();
-        if (mission.planner() == nullptr && mission.grafcet() == nullptr &&
-            mission.tree() == nullptr)
-        {
-            return;
-        }
-        robotik::JointSet const& joints = robot().getJoints();
-        robotik::SkillScheduler const& skills =
-            mission.skills();
-        if (joints.getArbiter() != &skills.getResources())
-        {
-            return;
-        }
-        for (robotik::SkillId id = 0; id < skills.size(); ++id)
-        {
-            for (robotik::ResourceRequirement const& need : skills.description(id).resources)
-            {
-                if (need.access != robotik::Access::Exclusive)
-                {
-                    continue;
-                }
-                for (robotik::JointId joint = 0; joint < m_joints; ++joint)
-                {
-                    if (joints.getGuard(joint) == need.id)
-                    {
-                        fail("the controller of the scenario runs skills, and the skill '" + skills.name(id) + "' reserves '" +
-                             skills.getResources().getName(need.id) + "', which drives the joint '" +
-                             std::string(joints.getName(joint)) +
-                             "' that the actions of the pool command: give a scenario whose controller "
-                             "does not move this robot (as a .rl.yaml file)");
-                    }
-                }
-            }
-        }
-    }
-
-    // -----------------------------------------------------------------------------
-    void observe(std::span<float> p_observation)
-    {
-        robotik::JointSet const& joints = robot().getJoints();
-        auto const positions = joints.getPositions();
-        auto const velocities = joints.getVelocities();
-        for (std::size_t i = 0; i < m_joints; ++i)
-        {
-            p_observation[i] = static_cast<float>(positions[i]);
-            p_observation[m_joints + i] = static_cast<float>(velocities[i]);
-        }
-        for (std::size_t o = 0; o < m_spec.observations.size(); ++o)
-        {
-            robotik::Evaluation const e =
-                m_standalone.simulation().evaluate(m_spec.observations[o]);
-            p_observation[2U * m_joints + o] =
-                static_cast<float>(e.known ? e.value : 0.0);
-        }
-    }
-
-    LearningSpec m_spec;
-    robotik::StandaloneSimulation m_standalone;
-    //! A view watches the copy (@ref isWatched).
-    bool m_watched = false;
-    std::size_t m_joints = 0;
-    std::uint32_t m_steps = 0;
-};
-
 } // namespace
 
 // ****************************************************************************
@@ -769,7 +557,6 @@ private:
 // ****************************************************************************
 struct rk_pool
 {
-    LearningSpec spec;
     std::unique_ptr<robotik::EnvironmentPool> pool;
     //! EpisodeEnd of each environment at the last step (0: still running).
     std::vector<std::uint8_t> ends;
@@ -779,19 +566,21 @@ struct rk_pool
     std::string text;
     //! The scene of each copy, made at its first rk_pool_scene.
     std::vector<std::unique_ptr<rk_scene>> scenes;
-    //! The copies render their robot cameras after each rk_pool_step.
-    bool cameras = false;
+    //! A view watches the copy of this index: it renders its robot cameras
+    //! after each rk_pool_step.
+    std::vector<bool> watched;
 
     // -----------------------------------------------------------------------------
     //! Copy @p p_copy, or throws when the pool has none of this index.
-    ScenarioEnvironment& copy(int p_copy)
+    robotik::ScenarioEnvironment& copy(int p_copy)
     {
         if (p_copy < 0 || static_cast<std::size_t>(p_copy) >= pool->size())
         {
             fail("no copy " + std::to_string(p_copy) + " in a pool of " +
                  std::to_string(pool->size()));
         }
-        return static_cast<ScenarioEnvironment&>(pool->environment(static_cast<std::size_t>(p_copy)));
+        return static_cast<robotik::ScenarioEnvironment&>(
+            pool->environment(static_cast<std::size_t>(p_copy)));
     }
 
     // -----------------------------------------------------------------------------
@@ -799,15 +588,11 @@ struct rk_pool
     //! on this thread, where the OpenGL context is current.
     void renderCameras()
     {
-        if (!cameras)
+        for (std::size_t i = 0; i < watched.size(); ++i)
         {
-            return;
-        }
-        for (std::size_t i = 0; i < pool->size(); ++i)
-        {
-            if (ScenarioEnvironment& watched = copy(static_cast<int>(i)); watched.isWatched())
+            if (watched[i])
             {
-                watched.feed().renderCameras();
+                copy(static_cast<int>(i)).getSimulation().getFeed().renderCameras();
             }
         }
     }
@@ -816,9 +601,7 @@ struct rk_pool
     //! The joints of the first environment: the same in every copy.
     robotik::JointSet const& joints()
     {
-        return static_cast<ScenarioEnvironment&>(pool->environment(0))
-            .robot()
-            .getJoints();
+        return copy(0).getRobot().getJoints();
     }
 };
 
@@ -1293,9 +1076,9 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
             fail("the environments shown are between 0 and the count of the pool");
         }
         auto handle = std::make_unique<rk_pool>();
-        LearningSpec& spec = handle->spec;
-        spec.file = p_file;
-        spec.plugins = p_plugins == nullptr ? "" : p_plugins;
+        std::string const file = p_file;
+        std::string const plugins = p_plugins == nullptr ? "" : p_plugins;
+        robotik::ScenarioEnvironment::Spec spec;
         spec.robot = p_robot == nullptr ? "" : p_robot;
         spec.observations = split(p_observe);
         spec.rewards = split(p_rewards);
@@ -1309,32 +1092,33 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
         }
         spec.success = p_success;
         spec.failure = p_failure;
-        spec.control = p_control;
-        spec.physics = p_physics;
+        spec.control = robotik::Seconds(p_control);
+        spec.physics = robotik::Seconds(p_physics);
         spec.max_steps = static_cast<std::uint32_t>(std::max(0, p_max_steps));
-        LearningSpec const copy = spec;
         // The makers live in the caller, at least until this call returns.
         rk_view_maker const* const view = p_view != nullptr && p_view->make != nullptr ? p_view : nullptr;
         rk_view_maker const* const eyes = p_eyes;
         auto const shown = static_cast<std::size_t>(p_shown);
+        handle->watched.assign(static_cast<std::size_t>(p_count), false);
+        std::vector<bool>& watched = handle->watched;
         // The pool builds its environments on this thread: the ones shown
         // load their meshes where the OpenGL context is current.
         handle->pool = std::make_unique<robotik::EnvironmentPool>(
             static_cast<std::size_t>(p_count),
-            [copy, view, eyes, shown](std::size_t p_index)
+            [&file, &plugins, &spec, &watched, view, eyes, shown](std::size_t p_index)
             {
-                return std::make_unique<ScenarioEnvironment>(
-                    copy, p_index < shown && view ? view : eyes);
+                robotik::StandaloneSimulation opened =
+                    take(openScenario(file.c_str(), plugins.c_str()));
+                // The workers step the copies where no OpenGL context is
+                // current: the camera pictures wait for rk_pool_step.
+                opened.getFeed().setDeferred(true);
+                watched[p_index] = watch(p_index < shown && view ? view : eyes, opened.getFeed());
+                requirePictures(opened);
+                return take(robotik::ScenarioEnvironment::open(std::move(opened), spec));
             },
             robotik::Seed(p_seed),
             static_cast<std::size_t>(std::max(0, p_threads)));
         handle->ends.assign(static_cast<std::size_t>(p_count), 0U);
-        // The cameras a sensed scenario asks for are drawn after the step,
-        // on this thread.
-        for (int i = 0; i < p_count; ++i)
-        {
-            handle->cameras = handle->cameras || handle->copy(i).isWatched();
-        }
         return handle.release();
     });
 }
@@ -1621,7 +1405,7 @@ RK_API int rk_pool_camera_frame(rk_pool* p_pool,
                                 long long p_capacity)
 {
     return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
-        return copyFrame(need(p_pool).copy(p_copy).robot(), p_name, p_info, p_out, p_capacity);
+        return copyFrame(need(p_pool).copy(p_copy).getRobot(), p_name, p_info, p_out, p_capacity);
     });
 }
 
@@ -1672,9 +1456,7 @@ RK_API rk_scene* rk_pool_scene(rk_pool* p_pool, int p_copy)
         if (!scene)
         {
             scene = std::make_unique<rk_scene>();
-            scene->world = &static_cast<ScenarioEnvironment&>(
-                                handle.pool->environment(static_cast<std::size_t>(p_copy)))
-                                .world();
+            scene->world = &handle.copy(p_copy).getSimulation().getWorld();
         }
         return scene.get();
     });

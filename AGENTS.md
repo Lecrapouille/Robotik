@@ -100,7 +100,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
               truth and world queries), StandaloneCell, Grasp/
     Story/    actors, events, actions and queries
     Faults/   fault injection
-    Learning/ RL environments
+    Learning/ RL environments: SimulationEnvironment (three parts), ScenarioEnvironment
+              (a scenario file + conditions, behind rk_pool_open), EnvironmentPool
     Scenario/ World, Scenario, Experiment, FactoryFile, Assertions,
               Trajectory, PackagePath, FileRole
     Package/  SimulatedMission (Mission with a RoboticCell), SimulatedMissionSpec,
