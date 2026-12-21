@@ -50,19 +50,33 @@ RenderedCamera::RenderedCamera(
 bool RenderedCamera::capture(Camera const& /*p_camera*/,
                              CameraFrame& p_frame) noexcept
 {
-    if (!m_fresh)
+    if (m_fresh)
     {
-        m_wanted = true;
-        return false;
+        m_fresh = false;
+        // Drawn now (the scene was synced before the sample), or after the
+        // steps of a pool, at the time of the capture that asked.
+        bool const now = m_picture.stamp == p_frame.stamp;
+        if (now || m_picture.stamp == m_asked_at)
+        {
+            if (!now)
+            {
+                p_frame.stamp = m_picture.stamp;
+                p_frame.pose = m_asked_pose;
+            }
+            std::swap(p_frame.rgb, m_picture.rgb);
+            std::swap(p_frame.depth, m_picture.depth);
+            return true;
+        }
+        // A world no capture saw: no pose to give with it.
     }
-    m_fresh = false;
-    std::swap(p_frame.rgb, m_picture.rgb);
-    std::swap(p_frame.depth, m_picture.depth);
-    return true;
+    m_asked_at = p_frame.stamp;
+    m_asked_pose = p_frame.pose;
+    m_wanted = true;
+    return false;
 }
 
 // -----------------------------------------------------------------------------
-void RenderedCamera::render() noexcept
+void RenderedCamera::render(Seconds p_now) noexcept
 {
     if (!m_wanted)
     {
@@ -70,6 +84,7 @@ void RenderedCamera::render() noexcept
     }
     m_wanted = false;
     m_fresh = draw();
+    m_picture.stamp = p_now;
 }
 
 // -----------------------------------------------------------------------------
@@ -77,6 +92,7 @@ void RenderedCamera::forget() noexcept
 {
     m_wanted = false;
     m_fresh = false;
+    m_asked_at = Seconds(-1.0);
 }
 
 // -----------------------------------------------------------------------------

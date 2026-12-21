@@ -123,6 +123,62 @@ TEST(RenderedScene, DrawsTheSimulationAndTheRobotCamera)
 }
 
 // -----------------------------------------------------------------------------
+TEST(RenderedScene, CameraFrameShowsTheTimeItWasDrawn)
+{
+    auto gpu = robotik::OffscreenGpu::open();
+    if (!gpu)
+    {
+        GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
+    }
+    robotik::RenderedScene* view = nullptr;
+    auto opened = robotik::StandaloneSimulation::open(
+        viewedScenario(), nullptr, robotik::RenderedScene::maker({}, &view));
+    ASSERT_TRUE(opened) << opened.error();
+    robotik::StandaloneSimulation& run = opened.value();
+    ASSERT_NE(view, nullptr);
+    robotik::Camera const& camera =
+        run.simulation().cell().robot().requireSensor<robotik::Camera>("wrist_camera");
+    robotik::CameraFrame const& frame = camera.getFrame();
+
+    // Drawn at each step: the scene follows the robot before the sample,
+    // so the picture taken is of the step that takes it.
+    for (int i = 0; i < 5; ++i)
+    {
+        run.step(robotik::Seconds(0.01));
+    }
+    ASSERT_TRUE(frame.valid);
+    std::uint64_t const sequence = frame.sequence;
+    for (int i = 0; i < 20 && frame.sequence == sequence; ++i)
+    {
+        run.step(robotik::Seconds(0.01));
+    }
+    ASSERT_GT(frame.sequence, sequence);
+    EXPECT_DOUBLE_EQ(frame.stamp.value(), run.simulation().time().value());
+
+    // Drawn after the steps (a pool): the picture shows the world of the
+    // last step before the drawing, and says so, not the time of the
+    // sample that takes it.
+    view->deferCameras(true);
+    for (int i = 0; i < 20; ++i)
+    {
+        run.step(robotik::Seconds(0.01));
+    }
+    robotik::Seconds const drawn = run.simulation().time();
+    robotik::Pose const pose = frame.pose;
+    view->renderCameras();
+    std::uint64_t const before = frame.sequence;
+    for (int i = 0; i < 20 && frame.sequence == before; ++i)
+    {
+        run.step(robotik::Seconds(0.01));
+    }
+    ASSERT_GT(frame.sequence, before) << "the picture drawn was never taken";
+    EXPECT_DOUBLE_EQ(frame.stamp.value(), drawn.value());
+    EXPECT_LT(frame.stamp.value(), run.simulation().time().value());
+    // The arm holds its pose: the pose of then is near the last one given.
+    EXPECT_NEAR((frame.pose.position - pose.position).norm(), 0.0, 1e-3);
+}
+
+// -----------------------------------------------------------------------------
 TEST(RenderedScene, StepsWithoutDrawing)
 {
     auto gpu = robotik::OffscreenGpu::open();

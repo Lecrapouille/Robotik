@@ -154,7 +154,11 @@ public:
     // -------------------------------------------------------------------------
     //! Writes the images of a frame.
     //! @param p_camera Camera asking for the images.
-    //! @param p_frame Frame to fill; its pose and intrinsics are already set.
+    //! @param p_frame Frame to fill; its pose, stamp and intrinsics are
+    //!   already set to the sample. A source whose images show an earlier
+    //!   instant (drawn after the steps) writes that stamp and the pose of
+    //!   then: a frame never mixes the images of one instant with the pose of
+    //!   another.
     //! @return False when no image could be produced.
     // -------------------------------------------------------------------------
     virtual bool capture(Camera const& p_camera, CameraFrame& p_frame) noexcept = 0;

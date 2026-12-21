@@ -352,9 +352,14 @@ void RenderedScene::record(Seconds p_now) noexcept
 // -----------------------------------------------------------------------------
 void RenderedScene::renderCameras() noexcept
 {
+    // No step recorded yet: no world to give a time to.
+    if (!m_last_record)
+    {
+        return;
+    }
     for (auto& camera : m_cameras)
     {
-        camera->render();
+        camera->render(*m_last_record);
     }
 }
 

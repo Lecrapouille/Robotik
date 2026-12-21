@@ -23,6 +23,11 @@
 //!   during the step, so a simulation whose cameras are drawn steps on the
 //!   thread of that context (the other hooks of the view wait for
 //!   @ref robotik::RenderedScene::render).
+//! - Promises: a picture given to the camera carries the time and the
+//!   optical pose of the world it shows (@c CameraFrame::stamp and
+//!   @c CameraFrame::pose), even when it is drawn after the steps of a
+//!   pool (@ref robotik::SceneView::deferCameras): then its stamp is the
+//!   step before the sample that takes it.
 //! - Errors: @ref robotik::RenderedCamera::capture returns false and keeps
 //!   the last picture when the GPU fails.
 //! - Not real time: it draws a whole scene and allocates the picture at the
@@ -90,6 +95,12 @@ public:
     //! (RGB8, top row first) and, for an RGB-D camera, the depth along the
     //! optical axis (+infinity where nothing was drawn). Each picture is
     //! given once. Without a new picture, asks for one (@ref render).
+    //!
+    //! The stamp and the pose of @p_frame become those of the world drawn:
+    //! the time given to @ref render, and the pose the camera had then (from
+    //! this capture, or from the one that asked). A picture of a time no
+    //! capture saw is dropped and asked again: it is never given with
+    //! another pose.
     //! @return false when there is no new picture yet.
     // -------------------------------------------------------------------------
     bool capture(Camera const& p_camera, CameraFrame& p_frame) noexcept override;
@@ -97,9 +108,11 @@ public:
     // -------------------------------------------------------------------------
     //! Draws the scene from the camera when a capture asked for a picture
     //! since the last one: the next capture takes it. Call it on the thread
-    //! where the OpenGL context is current, between two steps.
+    //! where the OpenGL context is current, between two steps, when the
+    //! scene shows the world of @p_now.
+    //! @param p_now Time of the world drawn (the time of the last step).
     // -------------------------------------------------------------------------
-    void render() noexcept;
+    void render(Seconds p_now) noexcept;
 
     // -------------------------------------------------------------------------
     //! Drops the picture not taken and the request: a new run starts.
@@ -132,6 +145,10 @@ private:
     compages::renderer::RenderTarget m_target;
     //! The last picture drawn, waiting for a capture.
     CameraFrame m_picture;
+    //! Time and optical pose given by the last capture that found no new
+    //! picture: in a pool, @ref render draws that world after the steps.
+    Seconds m_asked_at{ -1.0 };
+    Pose m_asked_pose{};
     //! A capture asked for a picture: the next @ref render draws it.
     bool m_wanted = false;
     //! @ref m_picture holds a picture no capture took yet.
