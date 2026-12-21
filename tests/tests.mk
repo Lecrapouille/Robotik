@@ -6,6 +6,8 @@
 # Unit tests, with Google Test, also of the sources of demo plugins. Paths
 # are relative to this directory.
 
+# Tests on Linux only: they need EGL (Compages-Headless).
+ifeq ($(TARGET_OS),Linux)
 TARGETS += RobotIK-tests
 RobotIK-tests.TYPE := test
 RobotIK-tests.DESCRIPTION := Unit tests for RobotIK
@@ -28,3 +30,4 @@ RobotIK-tests.PKG_CONFIG := gtest gmock glfw3 glew gl openssl
 RobotIK-tests.CXXFLAGS := -Wno-old-style-cast -Wno-sign-conversion -Wno-duplicated-branches \
     -Wno-useless-cast -Wno-ctor-dtor-privacy -Wno-float-equal -Wno-switch-enum -Wno-null-dereference
 RobotIK-tests.LIBS := -ldl
+endif

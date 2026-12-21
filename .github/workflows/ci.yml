@@ -1,0 +1,109 @@
+name: Non regression tests for RobotIK
+run-name: "Non regression tests on ${{ github.head_ref || github.ref_name }}"
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    tags:
+      - '*'
+  pull_request:
+    branches:
+      - master
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ============================================================================
+  # Linux: the platform of RobotIK. MuJoCo and Pinocchio come from
+  # conda-forge (make forge): faster than the superbuild of external/cmake.
+  # ============================================================================
+  # Ubuntu 24.04: SFML 2 (BlackThorn); ubuntu-latest has SFML 3. GCC 14:
+  # GCC 13 crashes (internal compiler error) on Kinematics.cpp (Eigen).
+  build-linux:
+    name: Build and test on Linux
+    runs-on: ubuntu-24.04
+    env:
+      CC: gcc-14
+      CXX: g++-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install MyMakefile, the packages and Google Test
+        uses: ./.makefile/.github/actions/setup
+        with:
+          apt: libglfw3-dev libglew-dev libgl1-mesa-dev libegl1-mesa-dev libssl-dev libsfml-dev libdw-dev g++-14
+          gtest: 1.17.0
+
+      - name: Install MuJoCo and Pinocchio from conda-forge
+        run: make forge
+
+      - name: Describe the build
+        id: info
+        run: make -s ci-info >> "$GITHUB_OUTPUT"
+
+      # The tests open EGL contexts: Mesa draws them without a GPU.
+      - name: Compile RobotIK and run the non regression tests
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+        run: make ci
+
+  # ============================================================================
+  # macOS and Windows: RobotIK is Linux only for now (EGL, dlopen, /proc,
+  # conda-forge linux-64). These jobs show how far the port is; they do not
+  # make the run fail.
+  # ============================================================================
+  build-macos:
+    name: Build and test on macOS (port in progress)
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install MyMakefile, the packages and Google Test
+        uses: ./.makefile/.github/actions/setup
+        with:
+          brew: glfw glew openssl sfml
+          gtest: 1.17.0
+
+      # The make of macOS is GNU Make 3.81: MyMakefile needs the gmake of brew.
+      - name: Compile RobotIK and run the non regression tests
+        run: gmake ci
+
+  build-windows:
+    name: Build and test on Windows (port in progress)
+    runs-on: windows-latest
+    continue-on-error: true
+    # MyMakefile unpacks C:/... archives: without --force-local, the tar of
+    # MSYS2 reads 'C:' as a remote host.
+    env:
+      TAR_OPTIONS: --force-local
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install MyMakefile, the packages and Google Test
+        uses: ./.makefile/.github/actions/setup
+        with:
+          msys2: cmake:p ninja:p glfw:p glew:p openssl:p sfml:p bc
+          gtest: 1.17.0
+
+      - name: Compile RobotIK and run the non regression tests
+        run: mingw32-make ci
