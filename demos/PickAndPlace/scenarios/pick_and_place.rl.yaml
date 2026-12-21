@@ -7,6 +7,8 @@ scenario:
   world: worlds/pick_place_rl_cell.world.yaml
   seed: 42
   timeout: 150
+  # The policy reads the joints, not the camera: no picture, no GPU.
+  perception: { fidelity: truth }
 
   assertions:
     - (< time 200)

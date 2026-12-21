@@ -10,7 +10,7 @@ scenario:
   controller:
     behavior_tree: scenarios/reception.bt.yaml
   seed: 1
-  perception: { blind: truth }
+  perception: { fidelity: truth }
   inputs:
     arrival:    { range: [-1200, 1800], step: 600 }   # s from the meeting (10:00)
     says_first: { one_of: [all, name, nothing] }

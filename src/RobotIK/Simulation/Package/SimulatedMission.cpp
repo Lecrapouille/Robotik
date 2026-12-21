@@ -206,11 +206,9 @@ SimulatedMission::SimulatedMission(compages::world::World& p_world,
       m_faults(m_simulated.faults, m_simulated.random_faults)
 {
     // --- Where the beliefs about each prop come from. -----------------------
-    bool const blind = m_cell.isBlind();
     MissionSpec const& spec = getSpec();
     // Beliefs a scenario logic adds itself follow the default level.
-    m_any_sensed =
-        fidelityOf(spec.perception, "", blind) == PerceptionFidelity::Sensed;
+    m_any_sensed = fidelityOf(spec.perception, "") == PerceptionFidelity::Sensed;
     for (EntityDesc const& entity : m_cell.getDesc().entities)
     {
         if (entity.type != EntityDesc::Type::Prop &&
@@ -219,7 +217,7 @@ SimulatedMission::SimulatedMission(compages::world::World& p_world,
             continue;
         }
         PerceptionFidelity const level =
-            fidelityOf(spec.perception, entity.id, blind);
+            fidelityOf(spec.perception, entity.id);
         m_perception_levels[entity.id] = level;
         m_perception_mock = m_perception_mock || level != PerceptionFidelity::Sensed;
         m_any_sensed = m_any_sensed || level == PerceptionFidelity::Sensed;
@@ -232,6 +230,26 @@ SimulatedMission::SimulatedMission(compages::world::World& p_world,
     if (m_logic != nullptr)
     {
         m_logic->setup(*this, p_view);
+    }
+    // Pictures only for a sensed level, whatever the host: a window never
+    // changes what the robot perceives. The cameras with a source of their
+    // own (given by the setup above) are real or procedural: not drawn.
+    if (m_any_sensed)
+    {
+        std::vector<std::string> const unseen = m_cell.simulateCameras();
+        if (!unseen.empty())
+        {
+            std::string names;
+            for (std::string const& name : unseen)
+            {
+                names += (names.empty() ? "'" : ", '") + name + "'";
+            }
+            throw std::runtime_error(
+                "camera " + names +
+                " needs rendered pictures (perception: sensed) and this host "
+                "draws none: run it with robotik-sim (--headless draws "
+                "offscreen), or write perception.fidelity: truth");
+        }
     }
     m_cell.connect();
     start();
@@ -929,7 +947,7 @@ PerceptionFidelity perceptionOf(SimulatedMission const& p_mission,
     {
         return PerceptionFidelity::Sensed;
     }
-    return fidelityOf(p_mission.getSpec().perception, p_id, cell.isBlind());
+    return fidelityOf(p_mission.getSpec().perception, p_id);
 }
 
 // -----------------------------------------------------------------------------

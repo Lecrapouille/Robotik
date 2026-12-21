@@ -5,6 +5,8 @@ scenario:
   world: worlds/fly_arena.world.yaml
   seed: 123456
   timeout: 40
+  # The cameras are not used by the logic: none is drawn.
+  perception: { fidelity: truth }
 
   parameters:
     brain: shiu            # shiu (13 neurons, or the FlyWire connectome) | reflex

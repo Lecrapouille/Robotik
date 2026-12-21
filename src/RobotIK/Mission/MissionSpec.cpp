@@ -63,13 +63,10 @@ ConditionQuery inputQuery(InputValues const& p_inputs)
 
 // ----------------------------------------------------------------------------
 PerceptionFidelity fidelityOf(PerceptionSpec const& p_perception,
-                              std::string_view p_id,
-                              bool p_blind)
+                              std::string_view p_id)
 {
     auto const found = p_perception.overrides.find(p_id);
-    PerceptionFidelity const level =
-        found == p_perception.overrides.end() ? p_perception.fidelity : found->second;
-    return level == PerceptionFidelity::Sensed && p_blind ? p_perception.blind : level;
+    return found == p_perception.overrides.end() ? p_perception.fidelity : found->second;
 }
 
 } // namespace robotik

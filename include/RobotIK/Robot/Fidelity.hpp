@@ -63,7 +63,6 @@ enum class PhysicsFidelity : std::uint8_t
 //! perception:
 //!   fidelity: sensed          # truth | noisy_truth | sensed (default)
 //!   overrides: { red_cube: truth }
-//!   blind: truth              # when no camera has an image (a headless run)
 //!   noise: { sigma: 0.005, dropout: 0.1, range: 2.0 }   # for noisy_truth
 //!   max_age: 2.0              # older beliefs are unknown to the planner (s)
 //! @endcode

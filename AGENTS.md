@@ -326,8 +326,15 @@ sources. At run time the hosts find the built packages with
   on the joint (two overloads, not one `double`). Callers write
   `using namespace robotik::literals;` and `0.01_m`, `0.2_rad`, `2.0_s`.
   Plain numbers stay inside the implementation (`.value()` once at the top).
-- Code must work headless (`SceneView*` null, no camera image; see
-  `perception.blind`).
+- Code must work headless (`SceneView*` null). A view never changes a run:
+  `perception.fidelity` decides if cameras are drawn (`sensed`: drawn,
+  load error in a host without OpenGL such as robotik-run; `truth` /
+  `noisy_truth`: never drawn). A camera given a source in `setup`
+  (`Camera::setSource`: USB, procedural) is never drawn.
+  `RoboticCell::simulateCameras` runs after the logic setup, before
+  `connect`. `perception.blind` is removed (load error).
+  robotik-sim --headless draws offscreen (EGL).
+  doc/concepts/12-simulated-and-real-sensors.md.
 - Errors from files and user input are a `Result` (`ROBOTIK_TRY`,
   `ROBOTIK_TRY_ASSIGN`), never an exception: the YAML readers have no
   try/catch, `ConfigNode::checkKeys` and the typed reads return a `Result`.

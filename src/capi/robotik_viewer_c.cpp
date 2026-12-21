@@ -35,20 +35,16 @@ struct rkv_view
     //! The tiles of a view without a window (a window has its own); freed
     //! before the context, which is declared before.
     std::unique_ptr<robotik::Mosaic> pictures;
-    //! Makes the scene of the next tile, which only watches
-    //! (@ref robotik::Mosaic::maker).
-    robotik::ViewMaker watching;
-    //! The same, whose scene gives their pictures to the robot cameras.
-    robotik::ViewMaker seeing;
-    //! Makes a scene that is not a tile and renders the robot cameras.
+    //! Makes the scene of the next tile (@ref robotik::Mosaic::maker).
+    robotik::ViewMaker tile;
+    //! Makes a scene that is not a tile, for the robot cameras.
     robotik::ViewMaker eyes;
 
     // -----------------------------------------------------------------------------
     //! Keeps the two makers of the mosaic, once it exists.
     void makers()
     {
-        watching = mosaic().maker(false);
-        seeing = mosaic().maker(true);
+        tile = mosaic().maker();
         eyes = mosaic().eyes();
     }
 
@@ -103,26 +99,15 @@ rkv_view& need(rkv_view* p_view)
 
 // ----------------------------------------------------------------------------
 //! The function of rk_view_maker: makes a RenderedScene on the world of the
-//! object being opened, which owns it, and draws it from now on. The scene
-//! only watches: the robot cameras get no picture from it.
+//! object being opened, which owns it, and draws it from now on. It draws
+//! the robot cameras only when the scenario asks (perception: sensed).
 // ----------------------------------------------------------------------------
-void* makeWatching(void* p_world, void* p_user)
+void* makeTile(void* p_world, void* p_user)
 {
     return guarded<void*>(nullptr, [&]() -> void* {
         rkv_view& view = need(static_cast<rkv_view*>(p_user));
         // The opened object takes it as a robotik::SceneView.
-        return view.watching(*static_cast<compages::world::World*>(p_world)).release();
-    });
-}
-
-// ----------------------------------------------------------------------------
-//! The same, whose scene renders the pictures of the robot cameras.
-// ----------------------------------------------------------------------------
-void* makeSeeing(void* p_world, void* p_user)
-{
-    return guarded<void*>(nullptr, [&]() -> void* {
-        rkv_view& view = need(static_cast<rkv_view*>(p_user));
-        return view.seeing(*static_cast<compages::world::World*>(p_world)).release();
+        return view.tile(*static_cast<compages::world::World*>(p_world)).release();
     });
 }
 
@@ -174,7 +159,6 @@ RK_API rkv_view* rkv_window_open(char const* p_title,
         options.title = p_title == nullptr ? "RobotIK" : p_title;
         options.width = static_cast<std::uint32_t>(p_width);
         options.height = static_cast<std::uint32_t>(p_height);
-        options.view.cameras = false;
         options.grid = gridOf(p_columns, p_rows);
         auto opened = robotik::Viewer::open(std::move(options));
         if (!opened)
@@ -199,9 +183,7 @@ RK_API rkv_view* rkv_offscreen_open(int p_columns, int p_rows)
             throw std::runtime_error(opened.error());
         }
         view->offscreen.emplace(opened.take());
-        robotik::RenderedScene::Options options;
-        options.cameras = false;
-        view->pictures = std::make_unique<robotik::Mosaic>(grid, options);
+        view->pictures = std::make_unique<robotik::Mosaic>(grid);
         view->makers();
         return view.release();
     });
@@ -214,12 +196,12 @@ RK_API void rkv_close(rkv_view* p_view)
 }
 
 // ----------------------------------------------------------------------------
-RK_API rk_view_maker rkv_maker(rkv_view* p_view, int p_cameras)
+RK_API rk_view_maker rkv_maker(rkv_view* p_view, int /*p_cameras*/)
 {
     rk_view_maker maker{};
     if (p_view != nullptr)
     {
-        maker.make = p_cameras != 0 ? &makeSeeing : &makeWatching;
+        maker.make = &makeTile;
         maker.user = p_view;
     }
     return maker;

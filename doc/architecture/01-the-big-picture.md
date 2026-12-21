@@ -85,7 +85,7 @@ To see these times yourself, build RobotIK ([Getting started](../tutorials/01-ge
 [PASS] (< time 30)  (time = 9.05)
 ```
 
-A run without a window makes no camera image. This scenario sets `perception: { blind: truth }`: when the camera is available but has no image, the simulation copies the true position of the cube into the beliefs. The run tests the reaction to a camera that is off, not the detector. [See and grasp](../tutorials/09-see-and-grasp.md) tests the detector on real images.
+This scenario sets `perception: { fidelity: truth }`: the simulation copies the true position of the cube into the beliefs while the camera is available, and draws no camera picture. The run is the same with or without a window ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). It tests the reaction to a camera that is off, not the detector. [See and grasp](../tutorials/09-see-and-grasp.md) tests the detector on real images.
 
 ## ⚖ Why this separation, and what it costs
 

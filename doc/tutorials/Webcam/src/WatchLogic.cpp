@@ -56,12 +56,13 @@ void WatchLogic::setup(robotik::SimulatedMission& p_mission,
     }
     robotik::Camera& camera = *found;
     robotik::CameraIntrinsics const& k = camera.getIntrinsics();
-    auto webcam = std::make_unique<UsbCamera>();
-    if (robotik::Result<void> opened = webcam->open(device, k.width, k.height);
+    // The camera is the webcam, even when it does not open: a camera with a
+    // source of its own is real, and the simulator never draws it.
+    m_webcam = std::make_unique<UsbCamera>();
+    camera.setSource(m_webcam.get());
+    if (robotik::Result<void> opened = m_webcam->open(device, k.width, k.height);
         opened)
     {
-        camera.setSource(webcam.get());
-        m_webcam = std::move(webcam);
         std::cout << "Webcam: images from " << device << '\n';
     }
     else

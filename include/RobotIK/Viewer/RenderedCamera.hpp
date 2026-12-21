@@ -10,9 +10,10 @@
 //! Gives a simulated robot camera its pictures: Compages draws the 3D scene
 //! from the place of the camera, and the camera reads the pixels.
 //!
-//! Without it, a camera of a simulation has no picture (headless run, see
-//! @c perception.blind in doc/reference/04-scenario-file.md). A
-//! @ref robotik::RenderedScene makes one for each camera of the world.
+//! A @ref robotik::RenderedScene makes one for each camera of the world that
+//! has no source of its own, when the scenario reads pictures
+//! (@c perception.fidelity @c sensed): a window never decides it
+//! (doc/concepts/12-simulated-and-real-sensors.md).
 //!
 //! @par Contract
 //! - Promises: the camera does not see the helps drawn for the operator
@@ -53,9 +54,10 @@ class RenderedScene;
 //!
 //! Why a frame source: the robot code reads a picture through
 //! @ref robotik::FrameSource, the same way on a real USB camera and here.
-//! When: made by @ref robotik::RenderedScene::makeFrameSource while the
-//! simulation loads its world; a host reads @ref getTarget to show what the
-//! camera drew last.
+//! When: made by @ref robotik::RenderedScene::makeFrameSource after the setup
+//! of the scenario logic, before the robots start
+//! (@ref robotik::RoboticCell::simulateCameras); a host reads @ref getTarget
+//! to show what the camera drew last.
 //!
 //! How: the picture is drawn after the step, not during it. A sample of the
 //! camera that finds no new picture asks for one and takes nothing; the

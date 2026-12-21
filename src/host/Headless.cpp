@@ -86,6 +86,8 @@ struct Options
 // -----------------------------------------------------------------------------
 //! Program name in the messages: robotik-run, or robotik-sim --headless.
 static char const* s_program = "robotik-run";
+//! The view of each run (robotik-sim --headless), or empty.
+static robotik::ViewMaker s_view;
 
 // -----------------------------------------------------------------------------
 //! Prints the command line on the error stream.
@@ -401,7 +403,7 @@ static int runFactory(Options const& p_options)
 //! The inputs and the language model of the command line.
 static robotik::ScenarioChoices choicesOf(Options const& p_options)
 {
-    return { .inputs = p_options.inputs, .llm = p_options.llm };
+    return { .inputs = p_options.inputs, .llm = p_options.llm, .view = s_view };
 }
 
 // -----------------------------------------------------------------------------
@@ -540,9 +542,13 @@ static int printTools(Options const& p_options)
 }
 
 // -----------------------------------------------------------------------------
-int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
+int robotik::host::runHeadless(int argc,
+                               char** argv,
+                               char const* p_program,
+                               robotik::ViewMaker p_view)
 {
     s_program = p_program;
+    s_view = std::move(p_view);
     std::optional<Options> const options = parse(argc, argv);
     if (!options)
     {
@@ -661,7 +667,7 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
                         planned.seed,
                         item.inputs,
                         [&experiment, &options, item]()
-                        { return robotik::openCase(experiment, item, options->llm); } });
+                        { return robotik::openCase(experiment, item, options->llm, s_view); } });
                 }
                 std::optional<std::vector<robotik::RunRecord>> records =
                     playExternal(std::move(played),
@@ -686,7 +692,8 @@ int robotik::host::runHeadless(int argc, char** argv, char const* p_program)
                                                    .pace = options->pace,
                                                    .log = &std::cout,
                                                    .recorded = printRecord,
-                                                   .jobs = options->trace ? 1U : options->jobs };
+                                                   .jobs = options->trace ? 1U : options->jobs,
+                                                   .view = s_view };
                 if (options->trace)
                 {
                     played.finished = [](robotik::Simulation const& p_simulation)

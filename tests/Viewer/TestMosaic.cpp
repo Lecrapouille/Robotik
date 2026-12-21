@@ -72,7 +72,7 @@ TEST(Mosaic, EachSimulationTakesTheNextTile)
     {
         GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
     }
-    robotik::Mosaic mosaic({ .columns = 2, .rows = 1 }, { .cameras = false });
+    robotik::Mosaic mosaic({ .columns = 2, .rows = 1 });
     ASSERT_EQ(mosaic.countTiles(), 2U);
     robotik::Seconds const now(0.0);
 
@@ -112,7 +112,7 @@ TEST(Mosaic, ARobotAloneStandsOnItsFloor)
     {
         GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
     }
-    robotik::Mosaic mosaic({}, { .cameras = false });
+    robotik::Mosaic mosaic({});
     robotik::StandaloneRobot::Setup setup;
     setup.view = mosaic.maker();
     robotik::StandaloneRobot robot = robotik::require(robotik::StandaloneRobot::open(

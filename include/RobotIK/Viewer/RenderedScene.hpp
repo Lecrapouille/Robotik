@@ -29,9 +29,12 @@
 //!   OpenGL context current (@ref robotik::Viewer or
 //!   @ref robotik::OffscreenGpu): Compages sends the meshes to the GPU when
 //!   it loads them. The robot cameras are the exception to the rule above:
-//!   the robot needs their picture during the step, so with
-//!   @ref robotik::RenderedScene::Options::cameras the simulation steps on
-//!   the thread of the OpenGL context.
+//!   when the scenario asks for their pictures (@c perception.fidelity
+//!   @c sensed, doc/concepts/12-simulated-and-real-sensors.md), the robot
+//!   needs them during the step, so the simulation steps on the thread of
+//!   the OpenGL context, or the owner of a pool defers them
+//!   (@ref robotik::SceneView::deferCameras). The view never decides
+//!   whether a camera sees: a run is the same with and without it.
 //! - Errors: a 3D file that cannot be read throws @c std::runtime_error
 //!   (the contract of @ref robotik::SceneView); @ref
 //!   robotik::RenderedScene::upload returns the GPU errors as a
@@ -105,12 +108,6 @@ public:
     // *************************************************************************
     struct Options
     {
-        //! The view gives their pictures to the robot cameras, drawn after
-        //! each step (@ref renderCameras). Set it to false for a view that
-        //! only watches (Gymnasium @c render_mode): the robot then sees what
-        //! it sees headless (@c perception.blind), so the run is the same
-        //! with and without the view.
-        bool cameras = true;
         //! The font of the speech bubbles of the people (a TrueType file).
         //! Empty: the people say nothing visible.
         std::filesystem::path font{};

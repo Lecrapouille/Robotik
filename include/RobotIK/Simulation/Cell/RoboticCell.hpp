@@ -129,6 +129,19 @@ public:
     void connect();
 
     // -------------------------------------------------------------------------
+    //! Gives the pictures drawn by the view of the cell to each camera that
+    //! has no source of its own: a camera of the simulated world. A camera
+    //! whose source a scenario logic gave in its setup (a real USB camera, a
+    //! procedural picture) is not touched. Call it after that setup, before
+    //! @ref connect; @ref SimulatedMission calls it when a perception level
+    //! is @c sensed, and only then.
+    //! @return The cameras left without pictures (@c robot.camera): the
+    //!   cell has no view, or a view that draws no picture. Empty when every
+    //!   camera has a source.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<std::string> simulateCameras();
+
+    // -------------------------------------------------------------------------
     //! Advances the world by one step: the step of the team (@ref
     //! RobotTeam::step), with the world between its parts: the bodies follow
     //! the physics before the sensors read them, then the grasps and the
@@ -320,12 +333,6 @@ public:
         return m_desc;
     }
 
-    //! @return True when no camera has a picture (headless, or no camera).
-    [[nodiscard]] bool isBlind() const
-    {
-        return m_blind;
-    }
-
     //! @return The ECS world of the entities.
     [[nodiscard]] compages::world::World& getWorld()
     {
@@ -360,8 +367,7 @@ private:
     //! Actuators and sensors of one robot and of its mounted tool.
     void buildDevices(RobotRuntime& p_robot,
                       EntityDesc const& p_spec,
-                      EntityDesc const* p_tool,
-                      SceneView* p_view);
+                      EntityDesc const* p_tool);
     //! Builds the ECS entity of one world entity (shape or model).
     void buildRecord(Record& p_record, SceneView* p_view);
     //! Copies the physics poses of the bodies to their ECS entities.
@@ -407,8 +413,6 @@ private:
     compages::world::Entity m_frame;
     //! One per world entity, in file order (a tool in storage has none).
     std::vector<Record> m_records;
-    //! No camera has a render source.
-    bool m_blind = true;
     //! World queries of the conditions: built-in, then added ones.
     std::vector<ConditionQuery> m_queries;
     //! Peak count of simultaneous contacts.

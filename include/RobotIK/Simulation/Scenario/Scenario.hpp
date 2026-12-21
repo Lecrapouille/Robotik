@@ -36,7 +36,6 @@
 //!     - { resource: gripper, rate: 0.01 }
 //!   perception:                            # where beliefs come from
 //!     fidelity: sensed                     # truth | noisy_truth | sensed
-//!     blind: truth                         # when no camera has an image
 //!     overrides: { red_cube: truth }       # per object
 //!   timeout: 30
 //!   stop_when: (inside red_cube box)       # optional
@@ -52,9 +51,11 @@
 //! The perception fidelity says where the beliefs of the robot come from (see
 //! doc/reference/glossary.md): @c sensed runs the detectors on the camera
 //! images; @c truth copies the true pose of the objects, as a mock of the
-//! detectors; @c noisy_truth adds noise, delay and misses to it. @c blind is
-//! used when no camera has an image source (a headless run). The run report
-//! tells which level each run used.
+//! detectors; @c noisy_truth adds noise, delay and misses to it. Only a
+//! @c sensed level has the cameras drawn: a host without OpenGL refuses it
+//! when a camera needs pictures (doc/concepts/12-simulated-and-real-sensors.md);
+//! the key @c blind is removed and gives a load error. The run report tells
+//! which level each run used.
 //!
 //! Files are relative to the package root and stay inside it
 //! (@ref PackagePath.hpp).

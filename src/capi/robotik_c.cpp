@@ -1305,13 +1305,14 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
             static_cast<std::size_t>(std::max(0, p_threads)));
         handle->ends.assign(static_cast<std::size_t>(p_count), 0U);
         // The workers step the copies where no OpenGL context is current:
-        // the cameras are drawn after the step, on this thread.
-        handle->cameras = static_cast<bool>(eyes);
-        for (int i = 0; handle->cameras && i < p_count; ++i)
+        // the cameras a sensed scenario asks for are drawn after the step,
+        // on this thread.
+        for (int i = 0; i < p_count; ++i)
         {
             if (robotik::SceneView* scene = handle->copy(i).view())
             {
                 scene->deferCameras(true);
+                handle->cameras = true;
             }
         }
         return handle.release();

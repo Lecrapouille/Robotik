@@ -186,10 +186,12 @@ TEST(RenderedScene, StepsWithoutDrawing)
     {
         GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
     }
-    // A view that only watches: the robot camera stays blind, as headless.
+    // A truth scenario: the robot camera is not drawn, as headless.
+    robotik::Scenario scenario = viewedScenario();
+    scenario.mission.perception.fidelity = robotik::PerceptionFidelity::Truth;
     robotik::RenderedScene* view = nullptr;
     auto opened = robotik::StandaloneSimulation::open(
-        viewedScenario(), nullptr, robotik::RenderedScene::maker({ .cameras = false }, &view));
+        std::move(scenario), nullptr, robotik::RenderedScene::maker({}, &view));
     ASSERT_TRUE(opened) << opened.error();
     ASSERT_NE(view, nullptr);
     EXPECT_TRUE(view->getCameras().empty());
@@ -226,10 +228,10 @@ TEST(RenderedScene, MissionOpensWithItsView)
         GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
     }
     // The path of a SimulationEnvironment: a cell and its mission, with a
-    // view that only watches.
+    // view (the mission is sensed: the view draws its camera too).
     robotik::RenderedScene* view = nullptr;
     auto opened = robotik::StandaloneMission::open(
-        viewedScenario().cell, {}, nullptr, robotik::RenderedScene::maker({ .cameras = false }, &view));
+        viewedScenario().cell, {}, nullptr, robotik::RenderedScene::maker({}, &view));
     ASSERT_TRUE(opened) << opened.error();
     ASSERT_NE(view, nullptr);
     EXPECT_NE(view->getScene().world().routines().find<compages::world::Rig>(

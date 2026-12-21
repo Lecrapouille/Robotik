@@ -51,7 +51,10 @@ namespace robotik
 //!
 //! @code
 //! // Four copies of a scenario, side by side (tests/Viewer/TestMosaic.cpp).
-//! robotik::Mosaic mosaic({ .columns = 2, .rows = 2 }, { .cameras = false });
+//! // The cameras of the scenario are not drawn (perception: truth): the
+//! // threads step without the GPU. A sensed scenario asks the owner of the
+//! // pool to defer them (SceneView::deferCameras, then renderCameras).
+//! robotik::Mosaic mosaic({ .columns = 2, .rows = 2 });
 //! robotik::EnvironmentPool pool(4, [&](std::size_t) {
 //!     return std::make_unique<robotik::SimulationEnvironment>(..., mosaic.maker()); },
 //!     robotik::Seed{ 1 }, 4);
@@ -80,9 +83,9 @@ public:
 
     // -------------------------------------------------------------------------
     //! An empty grid; a grid of 0 column or 0 row has one.
-    //! @param p_view What each view does (robot cameras, font).
+    //! @param p_view What each view does (font, path of a frame).
     // -------------------------------------------------------------------------
-    Mosaic(Grid p_grid, RenderedScene::Options p_view);
+    explicit Mosaic(Grid p_grid, RenderedScene::Options p_view = {});
 
     // -------------------------------------------------------------------------
     //! The maker of the views, to give to each simulation when it opens.
@@ -94,17 +97,9 @@ public:
     [[nodiscard]] ViewMaker maker();
 
     // -------------------------------------------------------------------------
-    //! The same maker, with the robot cameras of its views chosen here, not
-    //! by the options of the grid: the simulation decides whether its
-    //! cameras see, the grid only shows it.
-    //! @param p_cameras True: the views give their pictures to the robot
-    //!   cameras; false: they only watch.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] ViewMaker maker(bool p_cameras);
-
-    // -------------------------------------------------------------------------
-    //! Makes a scene that renders the robot cameras and is not a tile: the
-    //! copies of a pool that the grid does not show but whose robots see.
+    //! Makes a scene that is not a tile and draws only what the robot
+    //! cameras ask for (a sensed scenario): the copies of a pool that the
+    //! grid does not show.
     //! The scene loads its meshes in the context of the mosaic; the object
     //! opened owns it.
     // -------------------------------------------------------------------------

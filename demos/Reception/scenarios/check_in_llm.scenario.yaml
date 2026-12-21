@@ -13,7 +13,7 @@ scenario:
   controller:
     behavior_tree: scenarios/reception_llm.bt.yaml
   seed: 1
-  perception: { blind: truth }
+  perception: { fidelity: truth }
   hearing: { fidelity: text }
   inputs:
     arrival:    { range: [-1200, 1800], step: 600 }  # s from the meeting (10:00)

@@ -133,7 +133,7 @@ scenario:
   #       - (in red_cube box)
   #     replan: { max: 3, delay: 0.5 }   # verify: true, search: lama, timeout: 10
   trajectories: { red: scenarios/trajectories/red.trajectory.yaml }
-  perception: { blind: truth }         # fidelity: sensed (default) | noisy_truth | truth; blind: level without image; overrides: { id: level }; applies to props and actors (WorldPerson named after the actor id)
+  perception: { fidelity: truth }      # sensed (default: cameras drawn by the GPU, refused by robotik-run) | noisy_truth | truth (no picture); overrides: { id: level }; applies to props and actors (WorldPerson named after the actor id); `blind` is removed
   faults:
     - { at: 1.0, resource: arm, action: disable }
     - { at: 2.0, resource: arm, action: restore }

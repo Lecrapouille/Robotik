@@ -19,6 +19,8 @@
 
 #pragma once
 
+#include "RobotIK/Simulation/Scene/SceneView.hpp"
+
 namespace robotik::host
 {
 
@@ -34,8 +36,17 @@ namespace robotik::host
 //! @param argc Number of arguments, the program name included.
 //! @param argv The arguments; argv[0] is not read.
 //! @param p_program Name written in the usage and the error messages.
+//! @param p_view Makes the 3D view of each run, drawn without a window:
+//!   robotik-sim --headless gives one, so that the cameras of a sensed
+//!   scenario get their pictures (doc/concepts/12-simulated-and-real-sensors.md).
+//!   Empty (robotik-run): no OpenGL, and a sensed scenario whose cameras
+//!   need pictures does not load. The runs of an experiment are then played
+//!   one after the other.
 //! @return The exit code of the program.
 // ----------------------------------------------------------------------------
-[[nodiscard]] int runHeadless(int argc, char** argv, char const* p_program);
+[[nodiscard]] int runHeadless(int argc,
+                              char** argv,
+                              char const* p_program,
+                              robotik::ViewMaker p_view = {});
 
 } // namespace robotik::host

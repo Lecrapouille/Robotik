@@ -347,6 +347,8 @@ TEST(Simulation, DevicesOfTheCellAreNotARobot)
 {
     robotik::Scenario scenario = twoArms();
     scenario.cell = twoArmsWith(CELL_DEVICES).take();
+    // Not a test of the camera: it draws no picture.
+    scenario.mission.perception.fidelity = robotik::PerceptionFidelity::Truth;
     auto opened =
         robotik::require(robotik::StandaloneSimulation::open(scenario));
     robotik::Simulation& simulation = opened.simulation();

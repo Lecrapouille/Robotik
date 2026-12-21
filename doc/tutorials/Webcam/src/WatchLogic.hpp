@@ -18,9 +18,10 @@ class FaceDetector;
 //! A real camera, no robot: the webcam of the scenario watch, fixed to the
 //! cell, and a face detector. Nothing moves. LookLogic adds the arm.
 //!
-//! - setup: connects the webcam to the camera @c webcam of the world file,
-//!   in place of the renderer, and adds the face detector to the perception
-//!   of the mission. Without a webcam the run goes on, blind.
+//! - setup: connects the webcam to the camera @c webcam of the world file
+//!   (a camera with a source of its own: the simulator never draws it), and
+//!   adds the face detector to the perception of the mission. Without a
+//!   webcam the run goes on without images.
 //! - reset: declares the belief @c face and its gate.
 //! - measure: @c webcam.frames (images received), @c webcam.faces
 //!   (faces seen).
@@ -35,8 +36,9 @@ public:
     // -------------------------------------------------------------------------
     //! Reads the parameters device, duration and face_gate. Finds the camera
     //! @c webcam of the world (on the cell or on a robot) and gives it the
-    //! images of the USB webcam in place of the renderer; if the device does
-    //! not open, prints a message and the run goes on blind. Adds the face
+    //! images of the USB webcam; the simulator then never draws it. If the
+    //! device does not open, prints a message and the run goes on without
+    //! images. Adds the face
     //! detector (YuNet) to the perception of the mission.
     //! @throws std::runtime_error when the world has no camera @c webcam.
     // -------------------------------------------------------------------------

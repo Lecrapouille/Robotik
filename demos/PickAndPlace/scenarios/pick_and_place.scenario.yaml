@@ -8,9 +8,10 @@ scenario:
   controller:
     behavior_tree: scenarios/pick_and_place.bt.yaml
 
-  # Headless runs render no image: the true cube pose stands in for the
-  # camera there. The simulator renders it and uses real perception.
-  perception: { blind: truth }   # true poses when no camera has an image
+  # A test of the tree, not of the camera: the true cube pose stands in for
+  # the detector, the same in robotik-run and in robotik-sim. The camera
+  # finds the cube in pick_and_place_vision.scenario.yaml.
+  perception: { fidelity: truth }   # the simulator gives the poses: no camera picture
 
   timeout: 60
 

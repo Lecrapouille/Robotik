@@ -229,7 +229,7 @@ A scenario given by its path brings its package with it: `robotik-run demos/Pain
 - **Skills see beliefs, not truth.** In a skill, use `RobotContext` (`robot`, `beliefs`). Ground truth (`RoboticCell::requirePose`) is for metrics and assertions.
 - **Publish metrics, do not judge.** The scenario file holds the verdict.
 - **Units are SI**: metres, radians, seconds. Use the typed handles (`Revolute`, `Prismatic`, `Seconds`, `Radians`) when you can.
-- **Headless first.** `view` is null and there is no camera image in headless: your scenario logic must still work (see `perception.blind`).
+- **Headless first.** `view` is null in `robotik-run`: your scenario logic must still work. A scenario that needs camera pictures (`perception.fidelity: sensed`) does not load there; one that tests something else writes `truth` ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). A camera that your logic gives a source of its own (`Camera::setSource` in `setup`) is never drawn by the simulator.
 
 Next: [Skills, the scheduler and behavior trees](../concepts/07-skills-and-behavior-trees.md).
 

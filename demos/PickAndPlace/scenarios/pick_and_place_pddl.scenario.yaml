@@ -14,9 +14,9 @@ scenario:
       goal:
         - (in red_cube box)
 
-  # Headless runs render no image: the true cube pose stands in for the
-  # camera there. The simulator renders it and uses real perception.
-  perception: { blind: truth }   # true poses when no camera has an image
+  # A test of the plan, not of the camera: the true cube pose stands in for
+  # the detector, the same in robotik-run and in robotik-sim.
+  perception: { fidelity: truth }   # the simulator gives the poses: no camera picture
 
   timeout: 60
 

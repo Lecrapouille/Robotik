@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "main.hpp"
+#include "DarkView.hpp"
 
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
@@ -46,14 +47,16 @@ static void runFor(robotik::Simulation& p_simulation, double p_limit)
 // ----------------------------------------------------------------------------
 TEST(PerceptionFidelity, EachObjectSaysWhereItsBeliefComesFrom)
 {
+    // The box is sensed: its camera needs a source, here one without
+    // pictures (no GPU).
     PickPlaceLogic logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         pickAndPlace(
             "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml",
-            { { "scenario.perception.blind", "sensed" },
-              { "scenario.perception.fidelity", "truth" },
+            { { "scenario.perception.fidelity", "truth" },
               { "scenario.perception.overrides.box", "sensed" } }),
-        &logic));
+        &logic,
+        DarkView::maker()));
     robotik::Simulation& simulation = opened.simulation();
     EXPECT_EQ(robotik::perceptionOf(simulation.mission(), "red_cube"), robotik::PerceptionFidelity::Truth);
     EXPECT_EQ(robotik::perceptionOf(simulation.mission(), "box"), robotik::PerceptionFidelity::Sensed);
@@ -78,8 +81,7 @@ TEST(PerceptionFidelity, NoisyTruthCanMissAnObject)
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         pickAndPlace(
             "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml",
-            { { "scenario.perception.blind", "sensed" },
-              { "scenario.perception.fidelity", "noisy_truth" },
+            { { "scenario.perception.fidelity", "noisy_truth" },
               { "scenario.perception.noise.dropout", "1.0" } }),
         &logic));
     robotik::Simulation& simulation = opened.simulation();
@@ -109,18 +111,19 @@ TEST(PerceptionFidelity, ObservedEffectsNeedAFreshObservation)
         runFor(simulation, 60.0);
         EXPECT_EQ(simulation.outcome(), robotik::Simulation::Outcome::ControllerSucceeded);
     }
-    // Headless without the true poses, nothing is observed: no step may claim
-    // its effects, so the plan cannot succeed.
+    // A camera without pictures, no true poses: nothing is observed, no step
+    // may claim its effects, so the plan cannot succeed.
     {
         PickPlaceLogic logic(true, true);
         compages::world::World world;
+        DarkView dark;
         robotik::Simulation simulation(
             world,
             pickAndPlace("demos/PickAndPlace/scenarios/"
                          "pick_and_place_pddl.scenario.yaml",
                          { { "scenario.controller.planner.verify", "observed" },
-                           { "scenario.perception.blind", "sensed" } }),
-            nullptr,
+                           { "scenario.perception.fidelity", "sensed" } }),
+            &dark,
             &logic);
         runFor(simulation, 60.0);
         EXPECT_NE(simulation.outcome(), robotik::Simulation::Outcome::ControllerSucceeded);

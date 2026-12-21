@@ -21,7 +21,7 @@ scenario:
   trajectories:
     drop: scenarios/trajectories/drop.trajectory.yaml
 
-  perception: { blind: truth }      # true poses when no camera has an image
+  perception: { fidelity: truth }   # the true poses; sensed (default) draws the cameras
 
   faults:
     - { at: 4.0, resource: wrist_camera, action: disable }
@@ -43,7 +43,7 @@ scenario:
 | `seed` | Master seed. The layout, the sensor noise and the random faults come from it |
 | `controller` | The default strategy: a `behavior_tree`, a goal for the PDDL `planner` ([The PDDL planner: reference](06-pddl-planner.md)), or a `grafcet` ([GRAFCET](#-grafcet)). One of them at most. Without it, the plugin scenario logic drives the robot |
 | `trajectories` | Named paths, one file each ([Trajectories](#-trajectories)) |
-| `perception` | Where the beliefs come from: `fidelity`, `blind`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)) |
+| `perception` | Where the beliefs come from: `fidelity`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)). A `sensed` level has the cameras drawn by the GPU: a host without OpenGL (`robotik-run`) refuses it ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). `blind` is removed: a load error says what to write |
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
 | `physics` | What simulates the world, `backend`: `mujoco` (default) or `external` ([Another simulator](#-another-simulator)); physics fidelity: `abstract` (default) or `rigid`, per entity (see below) |
 | `localization` | Where the base pose of the skills comes from: `truth` (default) or `plugin` ([Localization](#-localization)) |

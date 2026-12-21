@@ -34,7 +34,7 @@ You need tutorials [4 to 6](04-your-first-plugin.md): a scenario logic, skills a
 pick_and_place: 1/1 runs passed
 ```
 
-Note `(perception truth)` on the last lines. Without a window, the camera makes no image, so the detector sees nothing. The scenario asks RobotIK to copy the true positions into the beliefs in this case. Section 5 explains this choice, and section 6 shows the real camera in the simulator.
+Note `(perception truth)` on the last lines. This scenario tests the behavior tree, not the camera: it asks RobotIK to copy the true positions into the beliefs, and the simulator draws no camera picture. Section 5 explains this choice, and section 6 runs the same tree with the camera (`pick_and_place_vision.scenario.yaml`).
 
 ## 📷 2. The camera and the cup in the world file
 
@@ -122,7 +122,7 @@ The key `perception` of the scenario chooses where the beliefs come from:
 | `noisy_truth` | the true position, with a gaussian noise (`sigma`, in metres) | test how much error the skills accept, without a detector |
 | `truth` | the true position, copied | test the motion only |
 
-`blind` gives the level to use when no camera has an image. The scenario of the demo has `perception: { blind: truth }`: in the simulator the robot uses its camera (`sensed`), and without a window it uses the truth.
+The scenario of the demo has `perception: { fidelity: truth }`: the run is the same in `robotik-run` and in the simulator. A `sensed` level needs camera pictures, which only a host with OpenGL draws: `robotik-run` refuses such a scenario with a message that says what to do ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)).
 
 Now find how much error the grasp accepts. In `demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml`, replace the `perception` line, and add an assertion that measures the error of the belief:
 
@@ -159,19 +159,37 @@ You found the limit of the skills without a detector: between 1 and 3 cm of erro
 
 ## 👀 6. See the real camera in the simulator
 
-Start the simulator on the scenario, in the **Autonomy** workspace:
+The scenario `pick_and_place_vision.scenario.yaml` is the same tree with `perception: { fidelity: sensed }`: the GPU draws the pictures of the wrist camera, and the detector fills the beliefs. Start the simulator on it, in the **Autonomy** workspace:
 
 ```bash
-./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place.scenario.yaml --workspace autonomy
+./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place_vision.scenario.yaml --workspace autonomy
 ```
 
-Press **Play**. Here the camera makes images, so the beliefs come from the detector (`sensed`). At 2.5 s:
+Press **Play**. At 2.5 s:
 
 ![The Autonomy workspace: the 3D scene, the image of the wrist camera with the detection of red_cube, the beliefs with the truth, the belief and the error of each object, and the list of detections.](images/simulator-autonomy.png)
 
 - **Cameras** shows the image of `wrist_camera`, with a frame around each detection.
 - **World model** puts the truth, the belief and the error of each object side by side. The cube is 3.9 mm wrong: the camera saw it 0.03 s ago. The box is 142.6 mm wrong: the camera saw it only once, at 0.57 s, from far. An old belief can be very wrong.
 - **Perception** lists the detections of the last image, with their confidence.
+
+The same run without a window: `robotik-sim --headless` draws the pictures offscreen (an OpenGL context without a screen), so a CI machine with a GPU or a software OpenGL can test the detector too. `robotik-run` has no OpenGL and refuses this scenario.
+
+```bash
+./build/linux-gcc-debug/bin/robotik-sim --headless build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place_vision.scenario.yaml
+```
+
+```text
+[PASS] controller.success  (controller.success = 1)
+[PASS] (inside red_cube box)  ((inside red_cube box) = 1)
+[PASS] (== (holding gripper) 0)  ((holding gripper) = 0)
+[PASS] (== (collision_count robot) 0)  ((collision_count robot) = 0)
+[PASS] (< time 30)  (time = 7.85)
+[PASS] default                  seed=42     controller succeeded at 7.85 s  time=7.85
+pick_and_place_vision: 1/1 runs passed
+```
+
+The last line has no `(perception truth)`: the beliefs came from the camera.
 
 ## 🔗 Next
 

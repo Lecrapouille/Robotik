@@ -34,5 +34,6 @@ Three layers decide what the robot does. Each one is optional and sits on the on
 
 10. [Perceiving people](10-perceiving-people.md): from the camera images to beliefs about people: find them, measure how far they are, follow them, tell who they are, and hear them.
 11. [Cells and factories](11-cells-and-factories.md): the context of a cell without a robot, the devices fixed to a cell, and a factory of cells joined by buffers, with its cycle time (a flowshop).
+12. [Simulated and real sensors](12-simulated-and-real-sensors.md): the perception level of the scenario decides where the simulator gives the information, so a window never changes a run; a real camera in a simulated world; what changes on a real robot.
 
 The inside of RobotIK (layers, backends, resources, who owns which state) is explained in its own folder: [Architecture](../architecture/README.md).

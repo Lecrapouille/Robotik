@@ -216,27 +216,36 @@ TEST(ViewerCApi, AGridShowsTheCopiesOfAPool)
 }
 
 // -----------------------------------------------------------------------------
-TEST(ViewerCApi, TheSimulationChoosesWhetherItsCamerasSee)
+TEST(ViewerCApi, TheScenarioChoosesWhetherItsCamerasSee)
 {
     std::error_code error;
     std::filesystem::path const plugins =
         std::filesystem::read_symlink("/proc/self/exe", error).parent_path().parent_path() / "lib" / "robotik" / "plugins";
-    std::filesystem::path const scenario =
+    std::filesystem::path const truth =
         plugins / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml";
+    std::filesystem::path const sensed =
+        plugins / "PickAndPlace/scenarios/pick_and_place_vision.scenario.yaml";
     if (!std::filesystem::is_regular_file(plugins / "PickAndPlace/librobotik_pick_and_place.so"))
     {
         GTEST_SKIP() << "pick and place plugin is not built";
     }
+    // Without a view, a sensed scenario does not load: it would be blind.
+    EXPECT_EQ(rk_simulation_open(sensed.c_str(), plugins.c_str(), nullptr), nullptr);
+    EXPECT_NE(std::string(rk_last_error()).find("needs rendered pictures"), std::string::npos)
+        << rk_last_error();
+
     rkv_view* view = rkv_offscreen_open(1, 1);
     if (view == nullptr)
     {
         GTEST_SKIP() << "no OpenGL context without a window: " << rkv_last_error();
     }
     double info[4] = {};
-    // The same view, two makers: the scene of the first one only watches.
+    // The same view and the same maker: the truth scenario draws no camera,
+    // the sensed one does. The argument of rkv_maker no longer decides.
     for (int cameras : { 0, 1 })
     {
-        rk_view_maker const maker = rkv_maker(view, cameras);
+        rk_view_maker const maker = rkv_maker(view, 1);
+        std::filesystem::path const& scenario = cameras != 0 ? sensed : truth;
         rk_simulation* sim = rk_simulation_open(scenario.c_str(), plugins.c_str(), &maker);
         ASSERT_NE(sim, nullptr) << rk_last_error();
         nlohmann::json const sensors = nlohmann::json::parse(rk_sensors(sim, RK_OWNER_SIMULATION));
@@ -270,7 +279,7 @@ TEST(ViewerCApi, EveryCopyOfAPoolSeesWhenThePoolHasEyes)
     std::filesystem::path const plugins =
         std::filesystem::read_symlink("/proc/self/exe", error).parent_path().parent_path() / "lib" / "robotik" / "plugins";
     std::filesystem::path const scenario =
-        plugins / "PickAndPlace/scenarios/pick_and_place.rl.yaml";
+        plugins / "PickAndPlace/scenarios/pick_and_place_vision.rl.yaml";
     if (!std::filesystem::is_regular_file(plugins / "PickAndPlace/librobotik_pick_and_place.so"))
     {
         GTEST_SKIP() << "pick and place plugin is not built";

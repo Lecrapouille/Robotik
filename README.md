@@ -183,7 +183,7 @@ scenario:
   seed: 7
   controller:
     behavior_tree: scenarios/pick_and_place.bt.yaml
-  perception: { blind: truth }
+  perception: { fidelity: truth }
   faults:
     - { at: 0.0, resource: wrist_camera, action: disable }
     - { at: 1.0, resource: wrist_camera, action: restore }
@@ -342,7 +342,7 @@ The last failed attempt and the next few steps show when the arm starts to move.
   3.97 s  Grasp(red_cube)  SUCCEEDED  (0.01 s)
 ```
 
-The arm finished in 9.05 s of simulated time, the five checks passed, exit code 0. Here `blind: truth` gives the cube's position while the camera works, without images: it tests the outage, not the detector ([See and grasp](doc/tutorials/09-see-and-grasp.md) does).
+The arm finished in 9.05 s of simulated time, the five checks passed, exit code 0. Here `fidelity: truth` gives the cube's position while the camera works, without images: it tests the outage, not the detector ([See and grasp](doc/tutorials/09-see-and-grasp.md) does). The run is the same with or without a window ([Simulated and real sensors](doc/concepts/12-simulated-and-real-sensors.md)).
 
 ### 🧪 7. The experiment: the same task, several ways
 
@@ -473,7 +473,7 @@ Start with the [tutorials](doc/tutorials/README.md). If robotics is new to you, 
 |--------|------|-------|
 | 🎓 [Tutorials](doc/tutorials/README.md) | learn by doing, in order | getting started, four programs, a cube in a box, your first plugin, move the arm, a skill and a behavior tree, your own plugin, a planned pick and place, see and grasp, find the bottleneck of a cell, a robot that talks, a real camera |
 | 🧭 [Guides](doc/guides/README.md) | the steps of one task | design a scenario, mount a tool, measure and check the moves of an arm, size the motors of an arm, share 3D models, show a simulation in a window, run a mission without the simulator, write a skill, write tree nodes, recover from a fault, install the Pollen MicroDuck simulator, reinforcement learning, write a good demo |
-| 💡 [Concepts](doc/concepts/README.md) | why it works this way | robotics in ten minutes, worlds and scenarios, tools and frames, the teach pendant, waypoints and trajectories, joint and linear moves, skills and behavior trees, the PDDL planner, talking to the robot, perceiving people, cells and factories |
+| 💡 [Concepts](doc/concepts/README.md) | why it works this way | robotics in ten minutes, worlds and scenarios, tools and frames, the teach pendant, waypoints and trajectories, joint and linear moves, skills and behavior trees, the PDDL planner, talking to the robot, perceiving people, cells and factories, simulated and real sensors |
 | 🏗 [Architecture](doc/architecture/README.md) | how RobotIK is built inside | the big picture, layers, one step, time, the robot, what a skill sees, backends, resources, skill runs, truth and belief, who owns which state, hosts and plugins, fast data, the real-time core, source layout |
 | 📖 [Reference](doc/reference/README.md) | one fact at a time | the files of a plugin in order: plugin, world, asset packs, scenario, behavior tree, planner, story, experiment, factory, another simulator; the API, the glossary |
 | 🎬 [Case studies](doc/case-studies/README.md) | one demo from end to end | HelloWorld, pick and place, painter, line follower, RL, fly brain, humanoid walk, dual arm, micro duck, reception |

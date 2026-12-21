@@ -12,6 +12,9 @@
 
 #ifdef ROBOTIK_HAS_HOST
 #    include "Headless.hpp"
+#    include "RobotIK/Viewer/OffscreenGpu.hpp"
+#    include "RobotIK/Viewer/RenderedScene.hpp"
+#    include <optional>
 #endif
 #ifdef ROBOTIK_HAS_LLM_HTTP
 #    include "HttpLanguageModels.hpp"
@@ -64,9 +67,37 @@ int main(int argc, char** argv)
     }
     if (without_window)
     {
-        return robotik::host::runHeadless(static_cast<int>(headless.size()),
-                                          headless.data(),
-                                          "robotik-sim --headless");
+        // Without a window, but with the pictures of the cameras a sensed
+        // scenario asks for: an OpenGL context without a screen (EGL),
+        // opened at the first run. Without one, each run is headless, and a
+        // sensed scenario says that it needs pictures.
+        std::optional<robotik::OffscreenGpu> gpu;
+        bool tried = false;
+        robotik::ViewMaker const scene = robotik::RenderedScene::maker({});
+        robotik::ViewMaker offscreen =
+            [&gpu, &tried, scene](compages::world::World& p_world)
+            -> std::unique_ptr<robotik::SceneView>
+        {
+            if (!tried)
+            {
+                tried = true;
+                if (auto opened = robotik::OffscreenGpu::open(); opened)
+                {
+                    gpu.emplace(opened.take());
+                }
+                else
+                {
+                    std::cerr << "robotik-sim --headless: no camera picture ("
+                              << opened.error() << ")\n";
+                }
+            }
+            return gpu ? scene(p_world) : nullptr;
+        };
+        int const code = robotik::host::runHeadless(static_cast<int>(headless.size()),
+                                                    headless.data(),
+                                                    "robotik-sim --headless",
+                                                    std::move(offscreen));
+        return code;
     }
 #endif
 

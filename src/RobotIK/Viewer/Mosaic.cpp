@@ -30,22 +30,14 @@ Mosaic::Mosaic(Grid p_grid, RenderedScene::Options p_view)
 // -----------------------------------------------------------------------------
 ViewMaker Mosaic::maker()
 {
-    return maker(m_view.cameras);
-}
-
-// -----------------------------------------------------------------------------
-ViewMaker Mosaic::maker(bool p_cameras)
-{
-    return [this, p_cameras](compages::world::World& p_world)
+    return [this](compages::world::World& p_world)
     {
         if (m_next >= m_scenes.size())
         {
             // A new round of simulations: the old ones are closed.
             forget();
         }
-        RenderedScene::Options options = m_view;
-        options.cameras = p_cameras;
-        auto scene = std::make_unique<RenderedScene>(p_world, options);
+        auto scene = std::make_unique<RenderedScene>(p_world, m_view);
         for (Pose const& mark : m_marks)
         {
             scene->addMark(mark);
@@ -61,7 +53,6 @@ ViewMaker Mosaic::eyes()
     return [this](compages::world::World& p_world)
     {
         RenderedScene::Options options = m_view;
-        options.cameras = true;
         options.trail.clear();
         return std::unique_ptr<SceneView>(std::make_unique<RenderedScene>(p_world, options));
     };

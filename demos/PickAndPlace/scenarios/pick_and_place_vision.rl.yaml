@@ -1,0 +1,14 @@
+# pick_and_place.rl.yaml, with the pictures of the wrist camera: for a
+# policy that reads them (PyRobotIK rk_pool_camera_frame). The pictures are
+# drawn by the GPU: give the pool a scene for each copy (rkv_eyes), or run
+# it in robotik-sim. The plugin advances the clock itself.
+scenario:
+  id: pick_and_place_vision_rl
+  description: Reach, grasp and deliver the red cube with a learned policy.
+  world: worlds/pick_place_rl_cell.world.yaml
+  seed: 42
+  timeout: 150
+  perception: { fidelity: sensed }   # the default: the cameras are drawn
+
+  assertions:
+    - (< time 200)

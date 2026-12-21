@@ -18,8 +18,9 @@ scenario:
     duration: 60.0          # s, then the run ends
     face_gate: 3.0          # m, largest move of the face between two images
 
-  # The camera is real: the beliefs come from its images only.
-  perception: { blind: sensed }
+  # The camera is real: the plugin gives its source, so the simulator never
+  # draws it, and the beliefs come from its images only (perception:
+  # sensed, the default).
 
   # These lines always pass: they print the images received and the faces
   # seen at the end of the run (a machine without a camera passes too).

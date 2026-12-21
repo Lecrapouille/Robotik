@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "main.hpp"
+#include "DarkView.hpp"
 
 #include "PickPlaceLogic.hpp"
 
@@ -163,16 +164,17 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
                          "pick_and_place.scenario.yaml"))
                 .take();
         EXPECT_TRUE(robotik::overrideValue(source,
-                                           "scenario.perception.blind",
+                                           "scenario.perception.fidelity",
                                            robotik::ConfigNode(p_policy)));
         return robotik::readScenario(source, testAssets()).take();
     };
     {
         PickPlaceLogic logic;
         compages::world::World world;
-        robotik::Simulation blind(world, build("sensed"), nullptr, &logic);
+        DarkView dark;
+        robotik::Simulation blind(world, build("sensed"), &dark, &logic);
         EXPECT_FALSE(robotik::hasPerceptionMock(blind.mission()));
-        // Headless, no image: the robot never sees the cube.
+        // A camera without pictures: the robot never sees the cube.
         for (int i = 0; i < 300 && !blind.finished(); ++i)
         {
             blind.step(robotik::Seconds(0.01));

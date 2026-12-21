@@ -110,6 +110,16 @@ pictureOf(App& p_app, robotik::Camera const& p_camera, std::size_t p_index)
     return picture;
 }
 
+// -----------------------------------------------------------------------------
+//! What a camera without a picture shows: a camera without a source is not
+//! drawn, because the scenario does not ask for its pictures.
+static char const* emptyText(robotik::Camera const& p_camera)
+{
+    return p_camera.getSource() == nullptr
+               ? "Not drawn: the scenario reads no picture (perception: truth)."
+               : "No frame yet: press Play or Step.";
+}
+
 //! Longest time the last boxes stay drawn while the detector finds none.
 static constexpr double HOLD_DETECTIONS_S = 0.3;
 
@@ -224,7 +234,7 @@ static void cameraCell(App& p_app,
         ImVec2 const max = ImGui::GetItemRectMax();
         ImGui::GetWindowDrawList()->AddRect(
             min, max, ImGui::GetColorU32(ImGuiCol_Border), 4.0F);
-        char const* text = "No frame yet: press Play or Step.";
+        char const* text = emptyText(p_camera);
         ImVec2 const size = ImGui::CalcTextSize(text);
         ImGui::GetWindowDrawList()->AddText(
             ImVec2((min.x + max.x - size.x) * 0.5F,
@@ -381,7 +391,7 @@ void cameraInset(App& p_app, ImVec2 p_view_at, ImVec2 p_view_size)
     }
     if (picture.texture == nullptr || picture.width == 0U)
     {
-        char const* text = "No frame yet: press Play or Step.";
+        char const* text = emptyText(camera);
         ImVec2 const size = ImGui::CalcTextSize(text);
         draw->AddText(ImVec2(at.x + (image.x - size.x) * 0.5F,
                              at.y + (image.y - size.y) * 0.5F),

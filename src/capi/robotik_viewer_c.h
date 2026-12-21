@@ -94,18 +94,17 @@ RK_API void rkv_close(rkv_view* p_view);
 //!   makes takes the next tile; when the grid is full, the next one starts
 //!   again at the first tile (with one tile: each object opened replaces
 //!   the last). A maker of a NULL view makes nothing (headless).
-//! @param p_cameras 1: the scene of the object also renders the pictures of
-//!   its robot cameras, in the context of this view (the object steps on
-//!   this thread); 0: the scene only watches, and the robots are as blind
-//!   as without a view. The object chooses, not the view: a run is the same
-//!   with a window, without a screen or with a context made only for its
-//!   cameras.
+//! @param p_cameras Ignored, kept for the ABI. The scenario chooses
+//!   whether its robot cameras see (@c perception.fidelity: @c sensed draws
+//!   them in the context of this view, the object then steps on this
+//!   thread; @c truth draws none): a run is the same with a window,
+//!   without a screen, or without a view.
 RK_API rk_view_maker rkv_maker(rkv_view* p_view, int p_cameras);
 
-//! @return The maker of a scene that renders the robot cameras in the
-//!   context of this view, but is not a tile: give it to @c rk_pool_open
-//!   (@c p_eyes) for the copies that the view does not show. A maker of a
-//!   NULL view makes nothing.
+//! @return The maker of a scene that draws what the robot cameras ask for
+//!   (a sensed scenario) in the context of this view, but is not a tile:
+//!   give it to @c rk_pool_open (@c p_eyes) for the copies that the view
+//!   does not show. A maker of a NULL view makes nothing.
 RK_API rk_view_maker rkv_eyes(rkv_view* p_view);
 
 //! The objects that own the views drawn are about to be closed: the view

@@ -42,7 +42,7 @@ The arm moves in two ways ([MoveJ and MoveL](../reference/glossary.md#-robot)). 
 
 The assertions judge the result, not the trajectory: the cube is in the box, the cup holds nothing, the arm touched nothing at any step, and the run took less than 30 s. [Design a scenario](../guides/design-a-scenario.md) builds this scenario from its question, key by key.
 
-Headless, no image is rendered: the scenario says `perception: { blind: truth }`, so the true cube position replaces the camera, and the report says `perception truth`. The simulator renders the image and runs the colour detector (`ColorDetector`). [See and grasp](../tutorials/09-see-and-grasp.md) follows this chain from the camera to the grasp.
+The scenario says `perception: { fidelity: truth }`, so the true cube position replaces the camera in every host, and the report says `perception truth`. `pick_and_place_vision.scenario.yaml` is the same tree with `sensed`: the GPU draws the image and the colour detector (`ColorDetector`) finds the cube, in `robotik-sim` or `robotik-sim --headless` ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). [See and grasp](../tutorials/09-see-and-grasp.md) follows this chain from the camera to the grasp.
 
 The same task runs with three controllers, in three menus of the simulator:
 

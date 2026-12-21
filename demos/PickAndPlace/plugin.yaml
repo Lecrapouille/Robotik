@@ -20,6 +20,7 @@ scenarios:
   directory: scenarios
   entries:
     - { id: pick_and_place, name: Pick and place, file: pick_and_place.scenario.yaml, menu: Behavior tree }
+    - { id: pick_and_place_vision, name: Pick and place (camera), file: pick_and_place_vision.scenario.yaml, menu: Behavior tree }
     - { id: pick_and_place_faults, name: Pick and place (faults), file: pick_and_place_faults.scenario.yaml, menu: Behavior tree }
     - { id: pick_and_place_pddl, name: Pick and place, file: pick_and_place_pddl.scenario.yaml, menu: PDDL planner }
     - { id: pick_and_place_pddl_faults, name: Pick and place (faults), file: pick_and_place_pddl_faults.scenario.yaml, menu: PDDL planner }
@@ -27,6 +28,7 @@ scenarios:
     - { id: pick_and_place_pabt, name: Pick and place (PA-BT), file: pick_and_place_pabt.scenario.yaml, menu: PDDL planner }
     - { id: pick_and_place_chat, name: Pick and place by talking, file: pick_and_place_chat.scenario.yaml, menu: Dialog }
     - { id: pick_and_place_rl, name: Pick and place RL, file: pick_and_place.rl.yaml, menu: Reinforcement learning, clock: plugin }
+    - { id: pick_and_place_vision_rl, name: Pick and place RL (camera), file: pick_and_place_vision.rl.yaml, menu: Reinforcement learning, clock: plugin }
 
 experiments:
   directory: experiments

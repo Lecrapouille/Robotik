@@ -5,6 +5,8 @@ scenario:
   world: worlds/station.world.yaml
   seed: 1
   timeout: 12
+  # The cameras are not used by the logic: none is drawn.
+  perception: { fidelity: truth }
   parameters:
     work: 3.0      # s, time on one part
     swing: 0.6     # rad

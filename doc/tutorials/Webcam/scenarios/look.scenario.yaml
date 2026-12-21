@@ -20,8 +20,9 @@ scenario:
     lost_after: 1.0         # s, a face not seen for this long is lost
     smoothing: 0.3          # s, time constant of the smoothing of the arm
 
-  # The camera is real: the beliefs come from its images only.
-  perception: { blind: sensed }
+  # The camera is real: the plugin gives its source, so the simulator never
+  # draws it, and the beliefs come from its images only (perception:
+  # sensed, the default).
 
   # No face is required: a machine without a camera (CI) must pass too.
   # The two last lines always pass; they print the images received and the

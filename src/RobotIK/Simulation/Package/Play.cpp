@@ -90,9 +90,11 @@ Result<StandaloneSimulation> openScenario(std::filesystem::path const& p_file,
 // ----------------------------------------------------------------------------
 Result<StandaloneSimulation> openCase(Experiment const& p_experiment,
                                       ExperimentCase const& p_case,
-                                      std::string const& p_llm)
+                                      std::string const& p_llm,
+                                      ViewMaker const& p_view)
 {
     StandaloneSimulation::PluginSetup setup;
+    setup.view = p_view;
     setup.scenario = [&p_experiment, llm = p_llm, item = p_case](
                          AssetResolver const& p_assets)
     { return scenarioOf(p_experiment, item, p_assets, llm); };
@@ -199,7 +201,7 @@ static RunRecord playPlanned(Experiment const& p_experiment,
     try
     {
         Result<StandaloneSimulation> opened =
-            openCase(p_experiment, item, p_options.llm);
+            openCase(p_experiment, item, p_options.llm, p_options.view);
         if (!opened)
         {
             return failedRun(opened.error(), scenario, item.id, p_planned.seed);
@@ -238,7 +240,8 @@ RunReport playExperiment(Experiment const& p_experiment,
                               ? p_options.jobs
                               : std::max(1U, std::thread::hardware_concurrency());
     workers = std::min(workers, count);
-    if (workers <= 1U)
+    // One OpenGL context, current on this thread: the views stay on it.
+    if (workers <= 1U || p_options.view)
     {
         for (std::size_t k = 0; k < count; ++k)
         {

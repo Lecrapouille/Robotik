@@ -280,19 +280,18 @@ void RoboticCell::build(SceneView* p_view)
     m_grasps.clear();
     m_grasps.push_back(std::make_unique<AbstractGrasp>());
 
-    m_blind = true;
     for (EntityDesc const* robot_spec : robotsOf(m_desc))
     {
         RobotRuntime& robot = requireRuntime(robot_spec->id);
         EntityDesc const* tool = mountedTool(m_desc, robot_spec->id);
-        buildDevices(robot, *robot_spec, tool, p_view);
+        buildDevices(robot, *robot_spec, tool);
     }
     EntityDesc cell;
     cell.id = CELL_DEVICES;
     cell.type = EntityDesc::Type::Robot;
     cell.sensors = m_desc.sensors;
     cell.actuators = m_desc.actuators;
-    buildDevices(getDevices(), cell, nullptr, p_view);
+    buildDevices(getDevices(), cell, nullptr);
 
     // --- Entities: one record each, in file order. ---------------------------
     m_frame = m_world.entity(WORLD_FRAME_ENTITY);
@@ -313,8 +312,7 @@ void RoboticCell::build(SceneView* p_view)
 // -----------------------------------------------------------------------------
 void RoboticCell::buildDevices(RobotRuntime& p_robot,
                                EntityDesc const& p_spec,
-                               EntityDesc const* p_tool,
-                               SceneView* p_view)
+                               EntityDesc const* p_tool)
 {
     p_robot.setStartPose(p_spec.pose);
     // Robot frames of the attachments are taken at home.
@@ -360,7 +358,7 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
         }
     }
 
-    // --- Sensors: cameras get a render source in the simulator. -------------
+    // --- Sensors: the pictures of the cameras come later (simulateCameras). --
     std::vector<SensorDesc> sensors = p_spec.sensors;
     if (p_tool != nullptr)
     {
@@ -401,16 +399,43 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
                 break;
         }
         requireFrame(spec, spec.camera.parent);
-        Camera& camera = p_robot.addSensor<Camera>(spec.name, spec.camera);
-        compages::world::Entity link =
-            spec.camera.parent.empty() ? scene.getRoot()
-                                       : scene.getLink(spec.camera.parent);
-        if (p_view != nullptr)
-        {
-            camera.setSource(p_view->makeFrameSource(camera, link));
-        }
-        m_blind = m_blind && camera.getSource() == nullptr;
+        p_robot.addSensor<Camera>(spec.name, spec.camera);
     }
+}
+
+// -----------------------------------------------------------------------------
+std::vector<std::string> RoboticCell::simulateCameras()
+{
+    std::vector<std::string> unseen;
+    auto give = [this, &unseen](RobotRuntime& p_robot)
+    {
+        RobotScene const& scene = getScene(p_robot);
+        SensorSet& sensors = p_robot.getSensors();
+        for (std::size_t i = 0; i < sensors.countDevices(); ++i)
+        {
+            auto* camera = dynamic_cast<Camera*>(&sensors[i]);
+            if (camera == nullptr || camera->getSource() != nullptr)
+            {
+                continue; // Not a camera, or a real or procedural one.
+            }
+            std::string const& parent = camera->getConfig().parent;
+            if (m_view != nullptr)
+            {
+                camera->setSource(m_view->makeFrameSource(
+                    *camera, parent.empty() ? scene.getRoot() : scene.getLink(parent)));
+            }
+            if (camera->getSource() == nullptr)
+            {
+                unseen.push_back(p_robot.robot().getId() + "." + camera->getName());
+            }
+        }
+    };
+    for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
+    {
+        give(*robot);
+    }
+    give(getDevices());
+    return unseen;
 }
 
 // -----------------------------------------------------------------------------

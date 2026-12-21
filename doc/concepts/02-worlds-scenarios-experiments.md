@@ -115,7 +115,6 @@ Skills see only the `RobotContext`: **they cannot cheat**. The ground truth goes
 ```yaml
 perception:
   fidelity: sensed          # sensed (default) | noisy_truth | truth
-  blind: truth              # used instead of sensed when no camera has an image
   overrides:                # per object
     red_cube: truth
   noise: { sigma: 0.005, dropout: 0.1, range: 2.0 }   # for noisy_truth
@@ -128,7 +127,7 @@ perception:
 | `noisy_truth` | The true pose, with gaussian noise (`sigma`, m), misses (`dropout`, a chance per step) and a range (`range`, m) | Test the robustness of a plan without writing a detector |
 | `truth` | The true pose, copied | Skip perception: test the plan or the motion only |
 
-`truth` is a **mock**: like a car simulator that gives the lane marks and the pedestrians instead of a photo-realistic image to process. It is a choice, made by the scenario and written in the report: each run says the level of each object (`perception: truth, red_cube: sensed`). The level of an object is its `overrides` entry, or `fidelity`; when it is `sensed` and no camera has an image source (headless, no rendering), `blind` is used.
+`truth` is a **mock**: like a car simulator that gives the lane marks and the pedestrians instead of a photo-realistic image to process. It is a choice, made by the scenario and written in the report: each run says the level of each object (`perception: truth, red_cube: sensed`). The level of an object is its `overrides` entry, or `fidelity`. A `sensed` level needs camera pictures: the simulator draws them, and a host without OpenGL (`robotik-run`) refuses the scenario. The level, not the window, decides: a run is the same in every host ([Simulated and real sensors](12-simulated-and-real-sensors.md)).
 
 **Frame of the beliefs.** With one robot, the beliefs are in its base frame. With several robots, they share the beliefs in the **world frame**: each camera turns its detections into the world with the base pose of its robot, and a skill brings a belief into its own base with `robotik::toBase(context, belief)`, in both cases (`robotik::beliefFrame(mission)` says which frame is used).
 

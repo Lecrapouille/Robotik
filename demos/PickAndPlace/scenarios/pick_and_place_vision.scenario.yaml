@@ -1,0 +1,24 @@
+# The camera finds the cube: the same tree as pick_and_place.scenario.yaml,
+# with the beliefs from the pictures of the wrist camera. The pictures are
+# drawn by the GPU: run it in robotik-sim, or robotik-sim --headless (an
+# OpenGL context without a screen). robotik-run has no OpenGL: it refuses it.
+scenario:
+  id: pick_and_place_vision
+  description: Pick the red cube found by the camera and put it in the box.
+  world: worlds/pick_place_cell.world.yaml
+  # Master seed: prop layout, sensor noise and random faults derive from it.
+  seed: 42
+
+  controller:
+    behavior_tree: scenarios/pick_and_place.bt.yaml
+
+  perception: { fidelity: sensed }   # the default: the camera detector fills the beliefs
+
+  timeout: 60
+
+  assertions:
+    - controller.success
+    - (inside red_cube box)
+    - (== (holding gripper) 0)
+    - { condition: (== (collision_count robot) 0), phase: always }
+    - (< time 30)

@@ -382,21 +382,23 @@ readPerceptionLevel(std::string const& p_text, std::string const& p_where)
 static Result<void> readPerception(Scenario& p_scenario,
                                    ConfigNode const& p_node)
 {
+    // The level no longer depends on a window: say what to write instead.
+    if (p_node.has("blind"))
+    {
+        return failure(
+            "perception.blind is removed: the run is the same with or without a "
+            "window. Write perception.fidelity: truth (or noisy_truth) to give "
+            "the true poses, or sensed (the default) for the camera pictures, "
+            "drawn by robotik-sim (--headless draws them offscreen)");
+    }
     ROBOTIK_TRY(p_node.checkKeys(
-        { "fidelity", "blind", "overrides", "noise", "max_age" },
-        "perception"));
+        { "fidelity", "overrides", "noise", "max_age" }, "perception"));
     PerceptionSpec& perception = p_scenario.mission.perception;
     if (p_node.has("fidelity"))
     {
         ROBOTIK_TRY_ASSIGN(perception.fidelity,
                            readPerceptionLevel(p_node.text("fidelity"),
                                                "perception.fidelity"));
-    }
-    if (p_node.has("blind"))
-    {
-        ROBOTIK_TRY_ASSIGN(
-            perception.blind,
-            readPerceptionLevel(p_node.text("blind"), "perception.blind"));
     }
     for (auto const& [id, level] : p_node.at("overrides").entries())
     {

@@ -80,7 +80,7 @@ public:
         //! The size of the window, in screen pixels.
         std::uint32_t width = 1280;
         std::uint32_t height = 720;
-        //! What the view does (robot cameras, font of the bubbles).
+        //! What the view does (font of the bubbles, path of a frame).
         RenderedScene::Options view{};
         //! The tiles: 1 x 1 shows one simulation; 4 x 4 the first 16
         //! copies of a learning pool, side by side.

@@ -7,7 +7,7 @@ scenario:
   world: worlds/hall.world.yaml
   controller: { behavior_tree: scenarios/escort.bt.yaml }
   seed: 1
-  perception: { blind: truth }
+  perception: { fidelity: truth }
   clock: { time_of_day: "09:55" }       # the meeting is at ten
   hearing: { fidelity: meaning }        # the robot gets what the words tell
   inputs:

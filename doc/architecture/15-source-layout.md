@@ -6,7 +6,7 @@ This page is a map of the folders. Use it to find the file of a class. The layer
 
 ```text
 include/RobotIK/          public headers (one umbrella: RobotIK.hpp)
-src/RobotIK/              implementation and private headers, same folders (three libraries: robotik-rt, robotik-core, robotik-simulation; see The layers)
+src/RobotIK/              implementation and private headers, same folders (four libraries: robotik-rt, robotik-core, robotik-simulation, robotik-viewer; see The layers)
 src/sim/                  robotik-sim (ImGui window, panels; --headless runs as robotik-run)
 src/run/                  robotik-run (a main of one line: the headless run of src/host/)
 src/host/                 robotik-host, shared by the hosts: the command line of the headless run and what it prints, and the TCP socket of another simulator (--external)

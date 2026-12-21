@@ -27,7 +27,7 @@ scenario:
     narrate: true
     acknowledge: "D'accord."
 
-  perception: { blind: truth }        # true poses when no camera has an image
+  perception: { fidelity: truth }     # the simulator gives the poses: no camera picture
   hearing: { fidelity: text }         # words only: the model finds the meaning
 
   assertions:

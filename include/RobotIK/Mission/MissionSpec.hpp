@@ -154,9 +154,6 @@ struct PerceptionSpec
     PerceptionFidelity fidelity = PerceptionFidelity::Sensed;
     //! Level per world entity id.
     std::map<std::string, PerceptionFidelity, std::less<>> overrides;
-    //! Level of the @c sensed objects when no camera has an image source (a
-    //! headless run); @c Sensed keeps them unseen.
-    PerceptionFidelity blind = PerceptionFidelity::Sensed;
     //! Degradation of the @c noisy_truth level.
     TruthNoise noise;
     //! A belief older than this is unknown to the planner; infinite by
@@ -167,12 +164,10 @@ struct PerceptionSpec
 // ----------------------------------------------------------------------------
 //! @param p_perception Perception section.
 //! @param p_id Entity id.
-//! @param p_blind True when no camera has an image source.
-//! @return The level of that entity.
+//! @return The level of that entity: its override, else the default.
 // ----------------------------------------------------------------------------
 [[nodiscard]] PerceptionFidelity fidelityOf(PerceptionSpec const& p_perception,
-                                            std::string_view p_id,
-                                            bool p_blind);
+                                            std::string_view p_id);
 
 // ****************************************************************************
 //! Section @c dialog: of a scenario: a person talks to the robot, a language

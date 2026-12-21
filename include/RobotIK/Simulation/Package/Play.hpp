@@ -139,6 +139,12 @@ struct ExperimentOptions
     //! order; @ref finished is then called by one run at a time, in the
     //! order the runs end.
     std::size_t jobs = 1;
+    //! Makes the 3D view of each run (@ref ViewMaker): the pictures of the
+    //! cameras of a sensed scenario (robotik-sim --headless draws them
+    //! offscreen). Empty: headless. With a view, the runs are played one
+    //! after the other on the calling thread, where its OpenGL context is
+    //! current, whatever @ref jobs.
+    ViewMaker view{};
 };
 
 // ----------------------------------------------------------------------------
@@ -156,11 +162,14 @@ openScenario(std::filesystem::path const& p_file,
 //! inputs of the case.
 //! @param p_llm Name of the language model of every dialog; empty keeps the
 //!   one of the case.
+//! @param p_view Makes the 3D view of the run (@ref ViewMaker); empty:
+//!   headless.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<StandaloneSimulation>
 openCase(Experiment const& p_experiment,
          ExperimentCase const& p_case,
-         std::string const& p_llm = {});
+         std::string const& p_llm = {},
+         ViewMaker const& p_view = {});
 
 // ----------------------------------------------------------------------------
 //! Plays an opened scenario until it ends (see the file), then evaluates

@@ -71,10 +71,10 @@ A simulation can replace a part of the robot with the truth: the poses of the ob
 | `localization` | `plugin`: the plugin estimates the base | `truth` (default): the true base |
 | `hearing` | `text`: the robot must understand the words | `meaning`: the robot gets the meaning of the sentence |
 
-The question is about the availability of the camera, not about the quality of its detector. A run without a window has no image, so the scenario gives the true pose of the cube when no camera has an image (`blind: truth`). The simulator renders the image and runs the colour detector.
+The question is about the availability of the camera, not about the quality of its detector. Mock the detector: the scenario gives the true pose of the cube. The simulator then draws no camera picture, and the run is the same in `robotik-run`, in CI and in the window of `robotik-sim`. A `sensed` scenario needs the pictures, which only a host with OpenGL draws (`robotik-sim`, or `robotik-sim --headless`): `robotik-run` refuses it ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)).
 
 ```yaml
-  perception: { blind: truth }   # true poses when no camera has an image
+  perception: { fidelity: truth }   # the simulator gives the poses: no camera picture
 ```
 
 ## 💥 5. Add what goes wrong

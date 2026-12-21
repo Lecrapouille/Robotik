@@ -22,11 +22,13 @@ flowchart LR
 
 ## 🎭 First a mock
 
-Without a renderer there is no image: a test in CI, or `robotik-run`, cannot run a detector. The scenario can then ask for the truth in place of the detectors, as for the objects ([perception fidelity](../reference/glossary.md)):
+Without a renderer there is no image: a test in CI, or `robotik-run`, cannot run a detector. The scenario can ask for the truth in place of the detectors, as for the objects ([perception fidelity](../reference/glossary.md)). The scenarios of the Reception demo do it, so they run the same in every host:
 
 ```yaml
-perception: { blind: truth }   # true positions when no camera has an image
+perception: { fidelity: truth }   # true positions of the people: no camera picture
 ```
+
+To see the detectors at work, write `fidelity: sensed` and run the scenario in `robotik-sim`, with or without its window (`--headless`). `robotik-run` has no OpenGL and refuses it ([Simulated and real sensors](12-simulated-and-real-sensors.md)).
 
 With `truth`, the mission writes the true position of each visible actor into the beliefs, under the id of the actor (`woman`). With `noisy_truth`, it adds noise and drops some observations. A hidden actor is not seen. The run report says which mock was used. The skills and the tree do not change: they read the beliefs, whatever filled them.
 
@@ -100,7 +102,7 @@ A sentence of the story may carry its meaning: the slots it tells (`name: Alice 
 - The networks are trained on photos. The people of the simulator are rendered models: check that the detector finds them. If it does not, the simulator knows the true boxes of the actors, and can make the images to train it again.
 - The tracker matches on the floor only. Two people who cross closer than the gate may swap their ids until a face repairs it.
 - The distance from the box height assumes a standing adult of 1.7 m, and a box not cut by the edge of the image.
-- No detector runs headless: the scenario must ask for a mock (`blind: truth`).
+- No detector runs in `robotik-run`: it draws no picture. A scenario for it must ask for a mock (`fidelity: truth`); `robotik-sim --headless` draws the pictures offscreen.
 - The person detector runs 10 times a second and the face search twice a second, on the part of the image above the shoulders of the people not told yet. On a 30 Hz camera this keeps the simulator at real time (about 0.1 s of computing per simulated second). A child close behind an adult may stay inside the box of the adult and be missed.
 - The microphone has no noise and never misses a word. Its speaker is the nearest belief, which may be wrong when two people talk side by side.
 

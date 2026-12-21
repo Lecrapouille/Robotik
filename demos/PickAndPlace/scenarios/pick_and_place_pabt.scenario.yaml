@@ -17,7 +17,7 @@ scenario:
       goal:
         - (in red_cube box)
 
-  perception: { blind: truth }   # true poses when no camera has an image
+  perception: { fidelity: truth }   # the simulator gives the poses: no camera picture
 
   timeout: 60
 

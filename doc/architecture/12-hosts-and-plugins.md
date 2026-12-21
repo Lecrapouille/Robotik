@@ -25,7 +25,7 @@ RobotIK does not draw anything itself. Compages draws the 3D world, through a `S
 
 ![RobotIK draws through a SceneView, implemented by Compages.](images/rendering.svg)
 
-The core runs without a window. This is required for CI, the tests, reinforcement learning, benchmarks, servers and thousands of episodes. The simulator window is a client of RobotIK, not its centre. So every piece of code must work when the `SceneView` is null and no camera has an image (`perception.blind` in a scenario says what to do then).
+The core runs without a window. This is required for CI, the tests, reinforcement learning, benchmarks, servers and thousands of episodes. The simulator window is a client of RobotIK, not its centre. So every piece of code must work when the `SceneView` is null. The view never changes a run: the perception level of the scenario decides whether the cameras are drawn, and a scenario that needs pictures does not load in a host without OpenGL ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)).
 
 ## 🔌 How a host loads a plugin
 

@@ -308,7 +308,7 @@ An **experiment** runs several variants of a scenario, with several seeds, and c
 pick_and_place_experiment: 12/12 runs passed
 ```
 
-4 variants × 3 seeds = 12 runs. `pick.json` contains every run, every assertion, every metric. (`perception truth` means that, without a window, no image is rendered, so the true cube position replaced the camera, as the scenario asks with `perception: { blind: truth }`. See [Truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief).)
+4 variants × 3 seeds = 12 runs. `pick.json` contains every run, every assertion, every metric. (`perception truth` means that the true cube position replaced the camera, as the scenario asks with `perception: { fidelity: truth }`: no image is rendered, with or without a window. See [Truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief).)
 
 ## 🧰 The other programs
 

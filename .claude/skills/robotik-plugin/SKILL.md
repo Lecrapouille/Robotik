@@ -114,7 +114,7 @@ canvas (`text`, `textColored`, `button`, `checkbox`,
   public:
       ...
   ```
-- Must run headless (no view, no camera image → `perception: { blind: truth }`).
+- Must run headless (no view). Cameras are drawn only for `perception.fidelity: sensed` (robotik-run refuses it: use `truth` unless the test is about the camera); a camera given `setSource` in `setup` is real and never drawn (doc/concepts/12-simulated-and-real-sensors.md).
 - `host.clock: plugin` (or `clock: plugin` on one scenario entry) → `update(dt)` must advance the simulation itself.
 - Models are asset ids (`robotik.robots.generic.arm6.robot_6axis`), never paths; a
   plugin-local pack goes in `demos/<Name>/data/pack.yaml` +

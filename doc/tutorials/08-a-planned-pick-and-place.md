@@ -120,9 +120,9 @@ scenario:
       goal:
         - (in red_cube box)
 
-  # Headless runs render no image: the true cube pose stands in for the
-  # camera there. The simulator renders it and uses real perception.
-  perception: { blind: truth }   # true poses when no camera has an image
+  # A test of the plan, not of the camera: the true cube pose stands in for
+  # the detector, the same in robotik-run and in robotik-sim.
+  perception: { fidelity: truth }   # the simulator gives the poses: no camera picture
 
   timeout: 60
 
@@ -137,7 +137,7 @@ scenario:
 
 The `controller` is a `planner` instead of a `behavior_tree`. Its goal is a list of PDDL facts.
 
-`perception: { blind: truth }` is needed without a window. Without a window, the camera makes no image, so it cannot see the cube. With this line, the true position of the cube replaces the camera. The run report says it (`perception truth`), so a reader of the report knows that perception was not tested.
+`perception: { fidelity: truth }` gives the robot the true position of the cube instead of the detections of its camera: this tutorial tests the plan, not the camera. The simulator then draws no camera picture, and the run is the same in `robotik-run` and in the window of `robotik-sim`. The run report says it (`perception truth`), so a reader of the report knows that perception was not tested. To find the cube with the camera, see [See and grasp](09-see-and-grasp.md).
 
 The assertions read the truth. `(in red_cube box)` is what the robot believes. `(inside red_cube box)` is what is true in the simulated world. If the camera is wrong, the plan can succeed and the assertion can still fail.
 

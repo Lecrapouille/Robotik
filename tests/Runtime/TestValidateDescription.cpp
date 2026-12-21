@@ -80,7 +80,10 @@ TEST(ValidateDescription, ACellOfDevicesNeedsNoRobot)
     camera.type = robotik::SensorDesc::Type::Camera;
     description.sensors.push_back(camera);
     CountingLogic logic;
-    auto opened = robotik::StandaloneMission::open(description, {}, &logic);
+    // Not a test of the camera: it draws no picture.
+    robotik::SimulatedMissionSpec spec;
+    spec.perception.fidelity = robotik::PerceptionFidelity::Truth;
+    auto opened = robotik::StandaloneMission::open(description, spec, &logic);
     ASSERT_TRUE(opened) << opened.error();
     robotik::SimulatedMission& mission = opened.value().mission();
     EXPECT_TRUE(mission.cell().runtimes().empty());

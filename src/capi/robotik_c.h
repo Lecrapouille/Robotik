@@ -374,14 +374,15 @@ RK_API char const* rk_run(char const* p_file,
 //! @param p_shown The environments shown, from 0: 1 for environment 0
 //!   alone, the number of tiles of the view for a grid (@c rkv_window_open).
 //!   0, or a NULL view: none. At most @p p_count.
-//! @param p_eyes NULL: the robots are blind, as in robotik-run, and the
-//!   steps use no GPU (give then a @p p_view that only watches,
-//!   @c rkv_maker(view, 0)). Else every copy renders its robot cameras: the
-//!   copies not shown get their scene from @p p_eyes (@c rkv_eyes), the
-//!   copies shown from @p p_view (give @c rkv_maker(view, 1)), and
-//!   @ref rk_pool_step draws the pictures after the step of the workers, on
-//!   the calling thread. A camera then sees the world at the end of the
-//!   action before (@ref rk_pool_camera_frame).
+//! @param p_eyes The scenes of the copies not shown, for a scenario whose
+//!   cameras see (@c perception.fidelity: @c sensed; @c rkv_eyes), or NULL.
+//!   The scenario chooses, not the view: a @c truth scenario draws no
+//!   camera and its steps use no GPU; a @c sensed scenario needs a scene
+//!   for every copy (a copy without one is a load error). The copies shown
+//!   get their scene from @p p_view, and @ref rk_pool_step draws the
+//!   pictures after the step of the workers, on the calling thread. A
+//!   picture then shows the world at the end of the action before, and its
+//!   time says so (@ref rk_pool_camera_frame).
 //! @return The pool, or NULL (@ref rk_last_error); NULL also when the
 //!   controller of the scenario (behavior tree, planner, GRAFCET) runs a
 //!   skill that reserves a joint of the robot that the actions command:
@@ -456,12 +457,12 @@ RK_API int rk_pool_joint_limits(rk_pool* p_pool,
 //!   handle.
 RK_API char const* rk_sensors(void* p_handle, int p_owner);
 
-//! The colours of the last picture of a camera of the robot. A camera has a
-//! picture when something renders it: the scene of a view made with
-//! @c rkv_maker(view, 1) (robotik_viewer_c.h); without it, the robot is
-//! blind and the camera has none. The scene draws the picture after the
-//! step in which the camera asked for it, and the camera takes it at its
-//! next sample: a picture shows the world one step before its time.
+//! The colours of the last picture of a camera of the robot. A camera of a
+//! simulation has a picture when its scenario asks for one
+//! (@c perception.fidelity: @c sensed), drawn by the scene of a view
+//! (@c rkv_maker, robotik_viewer_c.h), or when the plugin gives it a source
+//! of its own (a real camera); a @c truth scenario draws none. The time of
+//! the picture is the time of the world it shows.
 //! @param p_name The name of the camera.
 //! @param p_info 4 values written: width, height, channels (3 for RGB, 1
 //!   for gray; 0 without a picture) and the time of the picture (s).

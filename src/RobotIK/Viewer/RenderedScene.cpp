@@ -497,11 +497,6 @@ FrameSource*
 RenderedScene::makeFrameSource(Camera& p_camera,
                                compages::world::Entity p_link)
 {
-    // A view that only watches leaves the robot as blind as headless.
-    if (!m_options.cameras)
-    {
-        return nullptr;
-    }
     m_cameras.push_back(std::make_unique<RenderedCamera>(
         *this, p_camera, p_link));
     return m_cameras.back().get();
