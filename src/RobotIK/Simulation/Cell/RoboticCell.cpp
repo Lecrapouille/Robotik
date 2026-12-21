@@ -18,6 +18,7 @@
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
 
+#include "Compages/World/Import/UrdfLoader.hpp"
 #include "Compages/World/World.hpp"
 
 #include <pugixml.hpp>
@@ -226,14 +227,12 @@ RoboticCell::RoboticCell(compages::world::World& p_world,
     {
         RobotRuntime& robot =
             addRobot(spec->id, spec->model, toolMountOf(m_desc, spec->id));
-        m_scenes.push_back(
-            std::make_unique<RobotScene>(p_world, robot, p_view));
+        m_scenes.push_back(std::make_unique<RobotScene>(p_world, robot));
     }
     m_queries = builtinQueries();
-    m_devices_scene =
-        std::make_unique<RobotScene>(p_world, getDevices(), p_view);
+    m_devices_scene = std::make_unique<RobotScene>(p_world, getDevices());
     // Robot devices, props and bodies of the world file.
-    build(p_view);
+    build();
     syncScenes();
 }
 
@@ -274,7 +273,7 @@ void RoboticCell::connect()
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::build(SceneView* p_view)
+void RoboticCell::build()
 {
     // Objects without physics; the rigid ones get their model with the backend.
     m_grasps.clear();
@@ -305,7 +304,7 @@ void RoboticCell::build(SceneView* p_view)
         }
         Record& record = m_records.emplace_back();
         record.spec = &spec;
-        buildRecord(record, p_view);
+        buildRecord(record);
     }
 }
 
@@ -439,7 +438,7 @@ std::vector<std::string> RoboticCell::simulateCameras()
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::buildRecord(Record& p_record, SceneView* p_view)
+void RoboticCell::buildRecord(Record& p_record)
 {
     EntityDesc const& spec = *p_record.spec;
     switch (spec.type)
@@ -486,34 +485,24 @@ void RoboticCell::buildRecord(Record& p_record, SceneView* p_view)
                                        spec.id + "_wall_y1" };
                 }
             }
-            if (p_view != nullptr)
-            {
-                p_view->drawObject(p_record.entity, object);
-            }
             p_record.nominal = resolveNominal(spec);
             return;
         }
         case EntityDesc::Type::Actor:
         {
-            // Kinematic: the story moves it. A box stands in when the view
-            // has no model to draw, or headless.
+            // Kinematic: the story moves it. A view draws its model, or the
+            // box of its shape when it has no model.
             p_record.entity = m_world.entity(spec.id);
             p_record.entity.parent(m_frame);
             if (spec.shape)
             {
-                ecs::Shape const object = shapeOf(spec);
-                p_record.entity.set(object);
-                if (p_view != nullptr && spec.model.empty())
-                {
-                    p_view->drawObject(p_record.entity, object);
-                }
+                p_record.entity.set(shapeOf(spec));
             }
-            if (p_view != nullptr && !spec.model.empty())
+            if (!spec.model.empty())
             {
-                p_view->drawActor(p_record.entity,
-                                  spec.model,
-                                  Radians(spec.actor.model_yaw),
-                                  spec.actor.model_scale);
+                p_record.entity.set(ecs::ActorLook{ spec.model,
+                                                    Radians(spec.actor.model_yaw),
+                                                    spec.actor.model_scale });
             }
             p_record.nominal = spec.pose;
             return;
@@ -531,10 +520,6 @@ void RoboticCell::buildRecord(Record& p_record, SceneView* p_view)
         p_record.entity = m_world.entity(spec.id);
         p_record.entity.parent(m_frame).set(object).set(
             ecs::PhysicsBody{ spec.id });
-        if (p_view != nullptr)
-        {
-            p_view->drawObject(p_record.entity, object);
-        }
         return;
     }
     // MuJoCo names of a model body start with its id: two copies of a
@@ -550,10 +535,12 @@ void RoboticCell::buildRecord(Record& p_record, SceneView* p_view)
         p_record.links.insert(prefix + link);
     }
     p_record.frames = std::make_shared<Kinematics>(spec.model);
-    if (p_view != nullptr)
+    auto loaded = compages::world::loadUrdf(m_world, spec.model);
+    if (!loaded)
     {
-        p_record.entity = p_view->loadModel(m_world, spec.model);
+        throw std::runtime_error(loaded.error());
     }
+    p_record.entity = loaded.value();
 }
 // -----------------------------------------------------------------------------
 Pose RoboticCell::resolveNominal(EntityDesc const& p_spec) const
@@ -873,11 +860,8 @@ RoboticCell::Record const& RoboticCell::require(std::string_view p_id) const
 compages::world::Entity RoboticCell::decorate(ecs::Shape const& p_object)
 {
     compages::world::Entity entity = m_world.entity(p_object.name);
+    // The view draws it at its next record.
     entity.parent(m_frame).set(p_object).set(ecs::Decoration{});
-    if (m_view != nullptr)
-    {
-        m_view->drawObject(entity, p_object);
-    }
     return entity;
 }
 // -----------------------------------------------------------------------------

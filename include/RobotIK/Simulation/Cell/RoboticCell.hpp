@@ -40,6 +40,7 @@
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Robot/RobotTeam.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
+#include "RobotIK/Simulation/Scene/SceneView.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -363,13 +364,13 @@ private:
     };
 
     //! The robots, the devices and the entities of the world.
-    void build(SceneView* p_view);
+    void build();
     //! Actuators and sensors of one robot and of its mounted tool.
     void buildDevices(RobotRuntime& p_robot,
                       EntityDesc const& p_spec,
                       EntityDesc const* p_tool);
     //! Builds the ECS entity of one world entity (shape or model).
-    void buildRecord(Record& p_record, SceneView* p_view);
+    void buildRecord(Record& p_record);
     //! Copies the physics poses of the bodies to their ECS entities.
     void syncBodies();
 

@@ -39,6 +39,7 @@
 #include "RobotIK/Common/Math.hpp"
 
 #include <array>
+#include <filesystem>
 #include <string>
 
 namespace robotik::ecs
@@ -112,6 +113,27 @@ struct Decoration
 {
     //! Always true; only here so the type is not empty.
     bool decorative = true;
+};
+
+// ****************************************************************************
+//! What an actor (a person moved by the story) looks like: a glTF model with
+//! clips (Idle, Walk...). Plain data: the view that draws the world turns it
+//! into a model hanging from the entity, which faces +X with Z up; glTF files
+//! are Y up and face +Z, so the view turns the model to match, then by
+//! @ref yaw about Z. Headless, nothing reads it.
+//!
+//! @code
+//! person.set(robotik::ecs::ActorLook{ "data/people/alice.glb", Radians(0.0), 1.0 });
+//! @endcode
+// ****************************************************************************
+struct ActorLook
+{
+    //! glTF or GLB file.
+    std::filesystem::path model;
+    //! Extra turn of the model about Z.
+    Radians yaw{ 0.0 };
+    //! Scale of the model (1: the size of the file).
+    double scale = 1.0;
 };
 
 } // namespace robotik::ecs

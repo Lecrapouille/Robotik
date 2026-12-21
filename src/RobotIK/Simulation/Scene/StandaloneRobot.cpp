@@ -72,8 +72,7 @@ Result<StandaloneRobot> StandaloneRobot::open(std::string const& p_model,
         {
             robot.m_view = p_setup.view(*robot.m_world);
         }
-        robot.m_scene = std::make_unique<RobotScene>(
-            *robot.m_world, *robot.m_runtime, robot.m_view.get());
+        robot.m_scene = std::make_unique<RobotScene>(*robot.m_world, *robot.m_runtime);
         if (robot.m_view)
         {
             // No cell, so no world frame: an entity at the origin holds the

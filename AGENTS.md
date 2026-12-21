@@ -326,7 +326,11 @@ sources. At run time the hosts find the built packages with
   on the joint (two overloads, not one `double`). Callers write
   `using namespace robotik::literals;` and `0.01_m`, `0.2_rad`, `2.0_s`.
   Plain numbers stay inside the implementation (`.value()` once at the top).
-- Code must work headless (`SceneView*` null). A view never changes a run:
+- Code must work headless (`SceneView*` null). The world is the same with and
+  without a view: never ask the view to load or draw; put the look in the
+  world as data (URDF links keep Compages `UrdfVisuals`, objects
+  `ecs::Shape`, people `ecs::ActorLook`), `RenderedScene` draws what it finds
+  (`start`, `update`, each `record` not deferred). A view never changes a run:
   `perception.fidelity` decides if cameras are drawn (`sensed`: drawn,
   load error in a host without OpenGL such as robotik-run; `truth` /
   `noisy_truth`: never drawn). A camera given a source in `setup`

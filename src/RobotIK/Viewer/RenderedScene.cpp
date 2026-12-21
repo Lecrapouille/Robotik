@@ -19,6 +19,7 @@
 #include "Compages/Renderer/Animation/Animator.hpp"
 #include "Compages/Renderer/Components/MeshRenderer.hpp"
 #include "Compages/Renderer/Components/Text.hpp"
+#include "Compages/Renderer/Import/UrdfLoader.hpp"
 #include "Compages/World/Components/Camera.hpp"
 #include "Compages/World/Controllers/Controls.hpp"
 
@@ -32,6 +33,16 @@
 
 namespace robotik
 {
+
+namespace
+{
+//! Tag of an entity whose shape or actor model this view drew. Not empty:
+//! EnTT stores no value of an empty type, and Entity::set returns it.
+struct Drawn
+{
+    bool drawn = true;
+};
+} // namespace
 
 // -----------------------------------------------------------------------------
 //! The entity casts no shadow (a floor, a ground picture).
@@ -144,6 +155,7 @@ ViewMaker RenderedScene::maker(Options p_options, RenderedScene** p_made)
 void RenderedScene::start(compages::world::Entity p_world_frame, ViewFraming const& p_framing)
 {
     m_world_frame = p_world_frame;
+    drawNew();
     findTrails();
     if (!m_grounded && p_framing.floor)
     {
@@ -219,6 +231,7 @@ void RenderedScene::update(Seconds p_now, compages::world::ViewFrame p_frame)
     m_last_update = p_now;
     p_frame.elapsed = compages::si::Seconds(moved);
     p_frame.total = compages::si::Seconds(now);
+    drawNew();
     m_scene->world().update(p_frame);
     // The clips and the skins of the people, with the time of the simulation.
     if (auto ticked = compages::renderer::AnimationSystem::tick(
@@ -323,7 +336,7 @@ void RenderedScene::record(Seconds p_now) noexcept
     }
     if (!m_deferred)
     {
-        renderCameras();
+        renderCameras(); // Draws the entities added since, first.
     }
     // 1 mm: a robot at rest adds no point, so the path keeps its history.
     constexpr float MOVED = 0.001F;
@@ -352,6 +365,7 @@ void RenderedScene::record(Seconds p_now) noexcept
 // -----------------------------------------------------------------------------
 void RenderedScene::renderCameras() noexcept
 {
+    drawNew();
     // No step recorded yet: no world to give a time to.
     if (!m_last_record)
     {
@@ -419,34 +433,63 @@ void RenderedScene::overlay(compages::world::Entity p_entity)
 }
 
 // -----------------------------------------------------------------------------
-compages::world::Entity
-RenderedScene::loadModel(compages::world::World& /*p_world*/,
-                         std::filesystem::path const& p_urdf)
+void RenderedScene::drawNew() noexcept
 {
-    auto loaded = m_scene->loadFile(p_urdf);
-    if (!loaded)
+    compages::world::World& world = m_scene->world();
+    if (world.living() == m_living)
     {
-        throw std::runtime_error(loaded.error());
+        return;
     }
-    return loaded.value();
+    try
+    {
+        if (auto drawn = compages::renderer::drawUrdfVisuals(*m_scene); !drawn)
+        {
+            std::cerr << "RobotIK view: " << drawn.error() << '\n';
+        }
+        // Listed first: drawing adds entities, which an EnTT view must not
+        // see change while it walks.
+        std::vector<compages::world::EntityId> shapes;
+        std::vector<compages::world::EntityId> actors;
+        for (auto native : world.view<ecs::Shape>())
+        {
+            compages::world::EntityId const id(native);
+            // A person with a model shows it, not the box that stands in.
+            if (!world.has<Drawn>(id) && !world.has<ecs::ActorLook>(id))
+            {
+                shapes.push_back(id);
+            }
+        }
+        for (auto native : world.view<ecs::ActorLook>())
+        {
+            compages::world::EntityId const id(native);
+            if (!world.has<Drawn>(id))
+            {
+                actors.push_back(id);
+            }
+        }
+        for (compages::world::EntityId const id : shapes)
+        {
+            compages::world::Entity entity(world, id);
+            entity.set(Drawn{});
+            drawShape(entity, entity.get<ecs::Shape>());
+        }
+        for (compages::world::EntityId const id : actors)
+        {
+            compages::world::Entity entity(world, id);
+            entity.set(Drawn{});
+            drawActor(entity, entity.get<ecs::ActorLook>());
+        }
+    }
+    catch (std::exception const& error)
+    {
+        std::cerr << "RobotIK view: " << error.what() << '\n';
+    }
+    m_living = world.living();
 }
 
 // -----------------------------------------------------------------------------
-compages::world::Entity
-RenderedScene::loadRobot(compages::world::World& /*p_world*/,
-                         std::filesystem::path const& p_urdf)
-{
-    auto loaded = m_scene->loadFile(p_urdf);
-    if (!loaded)
-    {
-        throw std::runtime_error(loaded.error());
-    }
-    return loaded.value();
-}
-
-// -----------------------------------------------------------------------------
-void RenderedScene::drawObject(compages::world::Entity p_entity,
-                               ecs::Shape const& p_object)
+void RenderedScene::drawShape(compages::world::Entity p_entity,
+                              ecs::Shape const& p_object)
 {
     auto const look = compages::renderer::color(
         p_object.color[0], p_object.color[1], p_object.color[2]);
@@ -606,14 +649,13 @@ RenderedScene::ActorModel* RenderedScene::findActor(compages::world::Entity p_en
 
 // -----------------------------------------------------------------------------
 void RenderedScene::drawActor(compages::world::Entity p_entity,
-                              std::filesystem::path const& p_model,
-                              Radians p_yaw,
-                              double p_scale)
+                              ecs::ActorLook const& p_look)
 {
-    auto loaded = m_scene->loadFile(p_model);
+    auto loaded = m_scene->loadFile(p_look.model);
     if (!loaded)
     {
-        throw std::runtime_error(loaded.error());
+        std::cerr << "RobotIK view: " << loaded.error() << '\n';
+        return;
     }
     ActorModel& actor = m_actors[p_entity.id()];
     actor.model = loaded.value();
@@ -623,8 +665,8 @@ void RenderedScene::drawActor(compages::world::Entity p_entity,
         Radians(2.0 * std::numbers::pi / 3.0),
         compages::vector::normalize(compages::Vector3f(1.0F, 1.0F, 1.0F)));
     compages::Quatf const turn = compages::Quatf::fromAngleAxis(
-        p_yaw, compages::Vector3f(0.0F, 0.0F, 1.0F));
-    auto const scale = static_cast<float>(p_scale);
+        p_look.yaw, compages::Vector3f(0.0F, 0.0F, 1.0F));
+    auto const scale = static_cast<float>(p_look.scale);
     actor.scale = compages::Vector3f(scale, scale, scale);
     actor.model.parent(p_entity).position(0.0F, 0.0F, 0.0F).rotation(turn * axes).scale(scale);
     actor.bubble = m_scene->world().entity(p_entity.name() + "_says");

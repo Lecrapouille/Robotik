@@ -16,11 +16,13 @@
 #include "RobotIK/Simulation/Package/StandaloneMission.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
+#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 #include "RobotIK/Viewer/OffscreenGpu.hpp"
 #include "RobotIK/Viewer/RenderedScene.hpp"
 
 #include "Compages/GPU/Errors.hpp"
 #include "Compages/GPU/Statistics.hpp"
+#include "Compages/Renderer/Components/MeshRenderer.hpp"
 #include "Compages/World/Controllers/Controls.hpp"
 
 #include <gtest/gtest.h>
@@ -176,6 +178,54 @@ TEST(RenderedScene, CameraFrameShowsTheTimeItWasDrawn)
     EXPECT_LT(frame.stamp.value(), run.simulation().time().value());
     // The arm holds its pose: the pose of then is near the last one given.
     EXPECT_NEAR((frame.pose.position - pose.position).norm(), 0.0, 1e-3);
+}
+
+// -----------------------------------------------------------------------------
+//! @return True when an entity has a child that carries a mesh.
+static bool hasMesh(compages::world::Entity p_entity)
+{
+    bool found = false;
+    p_entity.children([&found](compages::world::Entity p_child)
+                      { found = found || p_child.has<compages::renderer::MeshRenderer>(); });
+    return found;
+}
+
+// -----------------------------------------------------------------------------
+TEST(RenderedScene, AViewMadeAfterTheWorldDrawsIt)
+{
+    auto gpu = robotik::OffscreenGpu::open();
+    if (!gpu)
+    {
+        GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
+    }
+    // The world is built headless: the links and the cube carry what they
+    // look like as data, and nothing is drawn.
+    robotik::Scenario scenario = viewedScenario();
+    scenario.mission.perception.fidelity = robotik::PerceptionFidelity::Truth;
+    auto opened = robotik::StandaloneSimulation::open(std::move(scenario));
+    ASSERT_TRUE(opened) << opened.error();
+    robotik::RoboticCell& cell = opened.value().simulation().cell();
+    compages::world::Entity const cube = cell.entity("red_cube");
+    EXPECT_FALSE(hasMesh(cube));
+
+    // A view made now finds the arm and the cube in the world.
+    robotik::RenderedScene view(cell.getWorld(), {});
+    robotik::ViewFraming framing;
+    framing.floor = false;
+    view.start(cell.worldFrame(), framing);
+    EXPECT_TRUE(hasMesh(cube));
+    auto picture = view.takePicture(cell.time(), 160U, 120U);
+    ASSERT_TRUE(picture) << picture.error();
+    // No floor: the arm and the cube alone cover about 2 % of the picture.
+    EXPECT_GT(countDrawn(picture.value()), 160U * 120U / 100U);
+
+    // An entity added during the run is drawn at the next record.
+    robotik::ecs::Shape beam;
+    beam.name = "beam";
+    compages::world::Entity const added = cell.decorate(beam);
+    EXPECT_FALSE(hasMesh(added));
+    view.record(cell.time());
+    EXPECT_TRUE(hasMesh(added));
 }
 
 // -----------------------------------------------------------------------------

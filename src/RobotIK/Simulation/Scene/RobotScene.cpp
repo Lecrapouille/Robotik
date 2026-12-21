@@ -67,18 +67,11 @@ static compages::Quatf toFloat(Quaternion const& p_q)
 }
 
 // -----------------------------------------------------------------------------
-//! Load a model into the world: through the scene view when one is given
-//! (meshes, materials), else with the URDF loader of Compages.
+//! Load a model into the world with the URDF loader of Compages: the links,
+//! and what they look like as data, which a view draws.
 static compages::world::Entity loadModel(compages::world::World& p_world,
-                                         std::filesystem::path const& p_urdf,
-                                         SceneView* p_view,
-                                         bool p_robot)
+                                         std::filesystem::path const& p_urdf)
 {
-    if (p_view != nullptr)
-    {
-        return p_robot ? p_view->loadRobot(p_world, p_urdf)
-                       : p_view->loadModel(p_world, p_urdf);
-    }
     auto loaded = compages::world::loadUrdf(p_world, p_urdf);
     if (!loaded)
     {
@@ -91,11 +84,9 @@ static compages::world::Entity loadModel(compages::world::World& p_world,
 //! Parents the mount link of the tool on the flange link of the robot.
 static void mountTool(compages::world::World& p_world,
                       compages::world::Entity p_robot,
-                      ToolMount const& p_tool,
-                      SceneView* p_view)
+                      ToolMount const& p_tool)
 {
-    compages::world::Entity const wrapper =
-        loadModel(p_world, p_tool.urdf, p_view, false);
+    compages::world::Entity const wrapper = loadModel(p_world, p_tool.urdf);
     compages::world::Entity const mount = findNamed(wrapper, p_tool.mount);
     compages::world::Entity const flange = findNamed(p_robot, p_tool.flange);
     if (!mount || !flange)
@@ -162,12 +153,10 @@ hit(Box const& p_box, Vector3 const& p_origin, Vector3 const& p_dir)
 
 // -----------------------------------------------------------------------------
 RobotScene::RobotScene(compages::world::World& p_world,
-                       RobotRuntime& p_runtime,
-                       SceneView* p_view)
+                       RobotRuntime& p_runtime)
     : m_world(p_world),
       m_runtime(p_runtime),
-      m_root(
-          loadModel(p_world, p_runtime.robot().getModel().urdf, p_view, true)),
+      m_root(loadModel(p_world, p_runtime.robot().getModel().urdf)),
       m_world_from_urdf(m_root.rotation())
 {
     Robot::Model const& model = p_runtime.robot().getModel();
@@ -175,7 +164,7 @@ RobotScene::RobotScene(compages::world::World& p_world,
     m_root.set(ecs::RobotIdentity{ model.name, model.urdf });
     if (hasTool(p_runtime.getToolMount()))
     {
-        mountTool(p_world, m_root, p_runtime.getToolMount(), p_view);
+        mountTool(p_world, m_root, p_runtime.getToolMount());
     }
     m_links.reserve(model.links.size());
     for (std::size_t i = 0; i < model.links.size(); ++i)

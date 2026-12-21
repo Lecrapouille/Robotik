@@ -15,7 +15,6 @@
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
-#include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/World.hpp"
 #include "RobotIK/Common/Math.hpp"
 
@@ -62,58 +61,13 @@ TEST(RobotRuntime, GripperJointsJoinTheArm)
     EXPECT_EQ(robot.robot().getTool(), "tcp");
 }
 
-//! The simulator loads meshes through a scene. That path must keep the fingers.
-class SceneToolView: public robotik::SceneView
-{
-public:
-
-    // -----------------------------------------------------------------------------
-    explicit SceneToolView(compages::renderer::Scene& p_scene)
-        : m_scene(p_scene)
-    {
-    }
-
-    // -----------------------------------------------------------------------------
-    compages::world::Entity
-    loadRobot(compages::world::World& /*p_world*/,
-              std::filesystem::path const& p_urdf) override
-    {
-        return load(p_urdf);
-    }
-
-    // -----------------------------------------------------------------------------
-    compages::world::Entity
-    loadModel(compages::world::World& /*p_world*/,
-              std::filesystem::path const& p_urdf) override
-    {
-        return load(p_urdf);
-    }
-
-private:
-
-    // -----------------------------------------------------------------------------
-    compages::world::Entity load(std::filesystem::path const& p_urdf)
-    {
-        auto loaded = m_scene.loadFile(p_urdf);
-        if (!loaded)
-        {
-            throw std::runtime_error(loaded.error());
-        }
-        return loaded.value();
-    }
-
-    compages::renderer::Scene& m_scene;
-};
-
 // -----------------------------------------------------------------------------
 TEST(RobotRuntime, GripperJointsJoinTheArmInTheScene)
 {
     compages::world::World world;
-    compages::renderer::Scene scene(world);
-    SceneToolView view(scene);
     robotik::RobotRuntime robot(assetFile("robotik.robots.generic.arm6.robot_6axis"),
                                 { .urdf = assetFile("robotik.tools.gripper") });
-    robotik::RobotScene drawn(world, robot, &view);
+    robotik::RobotScene drawn(world, robot);
     // The fingers hang in the scene, under the flange.
     EXPECT_TRUE(drawn.getJointLink(
         robot.robot().getJoints().find("gripper_finger_left_joint")));

@@ -34,7 +34,7 @@ ROBOTIK_TRY_LET(simulation,
 
 `makeView()` gives a maker of the view (`ViewMaker`). The simulation calls it on its world when it opens, and it owns the view. Then the simulation puts the floor and the camera where the `host.view` section of `plugin.yaml` asks ([plugin.yaml](../reference/01-plugin.md)).
 
-The view is chosen when the simulation opens, and it cannot be added later. The meshes are loaded with the world. A view added later would have to load the world a second time.
+The world does not need the view. The simulation loads the robots and puts the objects in the world, each with what it looks like as data: the visuals of the robot links, the shape and the colour of an object, the model of a person. The view draws that data when the simulation starts, and an object added during the run at the next step. The world is the same with and without a view. The view is still chosen when the simulation opens, and it cannot be added later: the robot cameras get their pictures from it before the first step.
 
 ## 🔁 Write the loop
 

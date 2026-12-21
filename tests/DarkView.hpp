@@ -43,17 +43,6 @@ public:
         { return std::unique_ptr<robotik::SceneView>(std::make_unique<DarkView>()); };
     }
 
-    compages::world::Entity loadRobot(compages::world::World& p_world,
-                                      std::filesystem::path const& p_urdf) override
-    {
-        auto loaded = compages::world::loadUrdf(p_world, p_urdf);
-        if (!loaded)
-        {
-            throw std::runtime_error(loaded.error());
-        }
-        return loaded.value();
-    }
-
     robotik::FrameSource* makeFrameSource(robotik::Camera& /*p_camera*/,
                                           compages::world::Entity /*p_link*/) override
     {

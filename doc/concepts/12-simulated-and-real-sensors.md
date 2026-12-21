@@ -127,6 +127,6 @@ Today a driver is given in C++, as the Webcam tutorial does. A key `driver:` on 
 - Only cameras are drawn. The simulator does not make sound: a microphone gets the words of the story (`hearing: text` or `meaning`), never audio for a speech-to-text model.
 - The GPU draws a picture after the step that asked for it. In a pool of environments the pictures are drawn after the steps of the workers: the picture then shows the world at the end of the action before, and its time and pose say so (`CameraFrame::stamp`, `CameraFrame::pose`).
 - A camera that the logic does not read is still drawn in a `sensed` scenario. Write `truth` when no detector uses the cameras (the FactoryLine and FlyBrain scenarios do).
-- A view still loads the meshes when the simulation opens: a viewer cannot yet be attached to a simulation that already runs ([Show a simulation in a window](../guides/show-a-simulation-in-a-window.md)).
+- The world does not depend on the view, but the robot cameras get their pictures from the view when the simulation opens: a viewer cannot yet be attached to a simulation that already runs ([Show a simulation in a window](../guides/show-a-simulation-in-a-window.md)).
 
 Next: [Truth and belief](../architecture/10-truth-and-belief.md), for how the beliefs are kept apart from the truth inside the core.

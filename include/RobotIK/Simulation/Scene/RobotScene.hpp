@@ -20,7 +20,9 @@
 //!   measured joints and the root entity at the true base; each new sensor
 //!   reading is set on the entity of the sensor link.
 //! - Expects: the runtime outlives the scene (one scene per runtime).
-//! - Errors: a URDF or tool that cannot be drawn throws
+//! - The world is the same with or without a view: the links carry what they
+//!   look like as data (Compages @c UrdfVisuals), which a view draws.
+//! - Errors: a URDF or tool that cannot be loaded throws
 //!   @c std::runtime_error.
 // ****************************************************************************
 
@@ -29,7 +31,6 @@
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Simulation/Scene/SceneView.hpp"
 
 #include "Compages/World/Entity.hpp"
 
@@ -82,12 +83,9 @@ public:
     //! Loads the robot of @p p_runtime (and its tool) into the world.
     //! @param p_world ECS world receiving the entities.
     //! @param p_runtime The robot to draw; it must outlive the scene.
-    //! @param p_view Rendering hooks (meshes, materials), or null.
     //! @throws std::runtime_error if the robot or the tool cannot be loaded.
     // -------------------------------------------------------------------------
-    RobotScene(compages::world::World& p_world,
-               RobotRuntime& p_runtime,
-               SceneView* p_view = nullptr);
+    RobotScene(compages::world::World& p_world, RobotRuntime& p_runtime);
 
     RobotScene(RobotScene const&) = delete;
     RobotScene& operator=(RobotScene const&) = delete;

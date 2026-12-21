@@ -21,14 +21,19 @@
 //!   headless run and the simulation does not change.
 //! - Expects: the simulation calls the view after it changed the world, never
 //!   the reverse.
-//! - Errors: a 3D file that cannot be loaded throws @c std::runtime_error.
-//! - The view is chosen when the simulation is opened (@ref robotik::ViewMaker),
-//!   never attached later: the meshes are loaded with the world.
+//! - The world is the same with and without a view: the simulation loads the
+//!   robots and puts the objects in the world as data (URDF visuals, shapes,
+//!   actor models); the view finds them there and draws them (doc/concepts/
+//!   12-simulated-and-real-sensors.md).
+//! - Errors: a 3D file that the view cannot read is written on the error
+//!   output and not drawn; the run goes on.
+//! - The view is still chosen when the simulation is opened
+//!   (@ref robotik::ViewMaker): the cameras get their pictures from it before
+//!   the run starts.
 // ****************************************************************************
 
 #pragma once
 
-#include "Compages/World/Import/UrdfLoader.hpp"
 #include "Compages/World/Entity.hpp"
 #include "RobotIK/Common/Math.hpp"
 
@@ -37,7 +42,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <stdexcept>
 #include <string>
 
 namespace compages::world
@@ -51,11 +55,6 @@ namespace robotik
 class Camera;
 class FrameSource;
 class Image;
-
-namespace ecs
-{
-struct Shape;
-}
 
 // ****************************************************************************
 //! Where the camera of a 3D view looks from, and what the view shows around
@@ -104,10 +103,14 @@ using ViewMaker =
 //! What a renderer adds to the ECS world built by RobotIK.
 //!
 //! Why: the library must run headless (tests, CI, RL training), so it never
-//! draws. Without a view, robots and objects are plain entities and the
-//! cameras have no image source. The simulator implements these hooks with
-//! Compages meshes and offscreen rendering; each hook does nothing by
-//! default, so a view implements only what it draws.
+//! draws. The world it builds is the same with or without a view: robots
+//! and objects are entities that carry what they look like as data (the
+//! URDF visuals of each link, @ref robotik::ecs::Shape,
+//! @ref robotik::ecs::ActorLook). A view reads that data and draws it: at
+//! @ref start, then at each @ref record for the entities added since. The
+//! other hooks give what only a view has (camera pictures, a painted
+//! ground, the clips of the actors); each does nothing by default, so a view
+//! implements only what it draws.
 //!
 //! Code that gets a @c SceneView* must accept null (headless run).
 //!
@@ -115,11 +118,9 @@ using ViewMaker =
 //! class MyView final : public robotik::SceneView
 //! {
 //! public:
-//!     compages::world::Entity
-//!     loadRobot(compages::world::World& p_world,
-//!               std::filesystem::path const& p_urdf) override
+//!     void record(robotik::Seconds p_now) noexcept override
 //!     {
-//!         return loadWithMeshes(p_world, p_urdf);
+//!         drawNewEntities(); // the URDF visuals, the shapes, the actors
 //!     }
 //! };
 //!
@@ -139,10 +140,10 @@ public:
     virtual ~SceneView() = default;
 
     // -------------------------------------------------------------------------
-    //! The world is built: puts the floor and the camera of the view in
-    //! place. Called once, by the program that opened the simulation, after
-    //! the robots and the objects are loaded (a world that painted its
-    //! ground gets no floor grid).
+    //! The world is built: draws what it holds, puts the floor and the
+    //! camera of the view in place. Called once, by the program that opened
+    //! the simulation, after the robots and the objects are loaded (a world
+    //! that painted its ground gets no floor grid).
     //! @param p_world_frame The entity of the world frame
     //!   (@c RoboticCell::worldFrame): the floor stays there when a robot
     //!   with a floating base moves.
@@ -150,48 +151,6 @@ public:
     // -------------------------------------------------------------------------
     virtual void start(compages::world::Entity /*p_world_frame*/,
                        ViewFraming const& /*p_framing*/)
-    {
-        /* no-op */
-    }
-
-    // -------------------------------------------------------------------------
-    //! Loads a robot URDF with its meshes.
-    //! @param p_world World receiving the entities.
-    //! @param p_urdf URDF file.
-    //! @return The root entity of the robot.
-    //! @throws std::runtime_error when the file cannot be loaded.
-    // -------------------------------------------------------------------------
-    virtual compages::world::Entity
-    loadRobot(compages::world::World& p_world,
-              std::filesystem::path const& p_urdf) = 0;
-
-    // -------------------------------------------------------------------------
-    //! Loads a URDF on its own (a tool, a prop). The caller parents it, for
-    //! example to @c tool_mount. By default, loads the links without meshes.
-    //! @param p_world World receiving the entities.
-    //! @param p_urdf URDF file.
-    //! @return The root entity of the model.
-    //! @throws std::runtime_error when the file cannot be loaded.
-    // -------------------------------------------------------------------------
-    virtual compages::world::Entity
-    loadModel(compages::world::World& p_world,
-              std::filesystem::path const& p_urdf)
-    {
-        auto loaded = compages::world::loadUrdf(p_world, p_urdf);
-        if (!loaded)
-        {
-            throw std::runtime_error(loaded.error());
-        }
-        return loaded.value();
-    }
-
-    // -------------------------------------------------------------------------
-    //! Adds the meshes of an object of the world file to its entity.
-    //! @param p_entity Entity of the object.
-    //! @param p_object Shape, size and color to draw.
-    // -------------------------------------------------------------------------
-    virtual void drawObject(compages::world::Entity /*p_entity*/,
-                            ecs::Shape const& /*p_object*/)
     {
         /* no-op */
     }
@@ -257,25 +216,6 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Draws an actor (a person moved by the story) with a glTF model that
-    //! has clips (Idle, Walk...). The model hangs from @p_entity, which
-    //! faces +X with Z up; glTF files are Y up and face +Z, so the view
-    //! turns the model to match, then by @p_yaw about Z.
-    //! @param p_entity Entity of the actor, moved by the story.
-    //! @param p_model glTF or GLB file.
-    //! @param p_yaw Extra turn of the model about Z.
-    //! @param p_scale Scale of the model (1: the size of the file).
-    //! @throws std::runtime_error when the file cannot be loaded.
-    // -------------------------------------------------------------------------
-    virtual void drawActor(compages::world::Entity /*p_entity*/,
-                           std::filesystem::path const& /*p_model*/,
-                           Radians /*p_yaw*/,
-                           double /*p_scale*/)
-    {
-        /* no-op */
-    }
-
-    // -------------------------------------------------------------------------
     //! Plays a clip on an actor. Called at each step, so it must be cheap
     //! when nothing changed.
     //! @param p_entity Entity of the actor.
@@ -335,9 +275,11 @@ public:
 
     // -------------------------------------------------------------------------
     //! The step moved the entities (also after a reset and at the start): a
-    //! view that draws the path of a frame (a tool) reads its place here.
-    //! Called at every step, after the entities took the poses of the
-    //! physics: CPU only, no allocation, no search by name.
+    //! view that draws the path of a frame (a tool) reads its place here,
+    //! and a view draws the entities added since its last call (a
+    //! decoration). Called at every step, after the entities took the poses
+    //! of the physics: a step that adds no entity allocates nothing and
+    //! searches no name.
     //! @param p_now The time of the simulation; a time before the last one
     //!   means a reset (the path starts again).
     // -------------------------------------------------------------------------

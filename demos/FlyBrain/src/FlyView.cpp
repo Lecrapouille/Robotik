@@ -9,12 +9,12 @@
 
 #include "FlyDraw.hpp"
 
-#include "RobotIK/Simulation/Scene/SceneView.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include "Compages/GPU/GPU.hpp"
 #include "Compages/GPU/RenderPass.hpp"
+#include "Compages/Renderer/Import/UrdfLoader.hpp"
 #include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/Components/Camera.hpp"
 #include "Compages/World/World.hpp"
@@ -29,37 +29,6 @@
 static constexpr std::size_t TRAIL = 240;
 static constexpr float PI = 3.14159265358979323846F;
 
-//! Load the robot model into the window scene. The fly demo adds its own
-//! cameras and floor.
-class FlySceneView final: public robotik::SceneView
-{
-public:
-
-    // -----------------------------------------------------------------------------
-    explicit FlySceneView(compages::renderer::Scene& p_scene) : m_scene(p_scene)
-    {
-    }
-
-    // ------------------------------------------------------------------------
-    //! Load the robot model into the window scene.
-    // ------------------------------------------------------------------------
-    compages::world::Entity
-    loadRobot(compages::world::World& /*p_world*/,
-              std::filesystem::path const& p_urdf) override
-    {
-        auto loaded = m_scene.loadFile(p_urdf);
-        if (!loaded)
-        {
-            throw std::runtime_error(loaded.error());
-        }
-        return loaded.value();
-    }
-
-private:
-
-    compages::renderer::Scene& m_scene;
-};
-
 //! Everything that must die before GLFW. The robot first, because its
 //! entities live in the world.
 struct FlyView::Gpu
@@ -68,7 +37,6 @@ struct FlyView::Gpu
     bool glfw = false;
     std::unique_ptr<compages::world::World> world;
     std::unique_ptr<compages::renderer::Scene> scene;
-    std::unique_ptr<FlySceneView> hooks;
     std::unique_ptr<robotik::RobotRuntime> robot;
     //! The entities of the robot; destroyed before it.
     std::unique_ptr<robotik::RobotScene> robot_scene;
@@ -84,7 +52,6 @@ struct FlyView::Gpu
     {
         robot_scene.reset();
         robot.reset();
-        hooks.reset();
         scene.reset();
         world.reset();
         if (glfw)
@@ -142,11 +109,16 @@ bool FlyView::open()
     m_gpu->camera = m_gpu->scene->camera("View");
     m_gpu->scene->activeCamera(m_gpu->camera);
 
-    m_gpu->hooks = std::make_unique<FlySceneView>(*m_gpu->scene);
     m_gpu->robot =
         std::make_unique<robotik::RobotRuntime>(m_scenario.robot_model);
-    m_gpu->robot_scene = std::make_unique<robotik::RobotScene>(
-        *m_gpu->world, *m_gpu->robot, m_gpu->hooks.get());
+    m_gpu->robot_scene =
+        std::make_unique<robotik::RobotScene>(*m_gpu->world, *m_gpu->robot);
+    // The links keep what they look like as data: draw it in this scene.
+    if (auto drawn = compages::renderer::drawUrdfVisuals(*m_gpu->scene); !drawn)
+    {
+        std::cerr << drawn.error() << '\n';
+        return false;
+    }
     // Insets sit on the bottom corners. y is the bottom of the window.
     m_gpu->eyes[0] =
         mountFlyEye(*m_gpu->scene, *m_gpu->robot_scene, "eye_L", "EyeLeft");

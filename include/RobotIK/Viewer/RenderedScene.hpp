@@ -18,8 +18,11 @@
 //! takes pictures without a screen show the same scene.
 //!
 //! @par Contract
-//! - Promises: the scene draws what the simulation tells it, and changes
-//!   nothing in the simulation. librobotik-rt, core, simulation and the C
+//! - Promises: the scene draws what the world of the simulation holds (the
+//!   URDF visuals of the links, @ref robotik::ecs::Shape,
+//!   @ref robotik::ecs::ActorLook) and changes nothing in the simulation but
+//!   the child entities that carry its meshes. The world is the same with
+//!   and without it. librobotik-rt, core, simulation and the C
 //!   interface never link librobotik-viewer: a program without a screen
 //!   does not carry OpenGL. During a step, the hooks only change memory of
 //!   the CPU (the paint of a sheet, the clip of a person, a bubble): the
@@ -28,15 +31,18 @@
 //! - Expects: the view is given when the simulation is opened, with an
 //!   OpenGL context current (@ref robotik::Viewer or
 //!   @ref robotik::OffscreenGpu): Compages sends the meshes to the GPU when
-//!   it loads them. The robot cameras are the exception to the rule above:
+//!   it loads them, at @ref robotik::RenderedScene::start, at
+//!   @ref robotik::RenderedScene::update, and at each
+//!   @ref robotik::RenderedScene::record that is not deferred, for the
+//!   entities added since. The robot cameras are the exception to the rule above:
 //!   when the scenario asks for their pictures (@c perception.fidelity
 //!   @c sensed, doc/concepts/12-simulated-and-real-sensors.md), the robot
 //!   needs them during the step, so the simulation steps on the thread of
 //!   the OpenGL context, or the owner of a pool defers them
 //!   (@ref robotik::SceneView::deferCameras). The view never decides
 //!   whether a camera sees: a run is the same with and without it.
-//! - Errors: a 3D file that cannot be read throws @c std::runtime_error
-//!   (the contract of @ref robotik::SceneView); @ref
+//! - Errors: a 3D file that cannot be read is written on the error output
+//!   and not drawn (the contract of @ref robotik::SceneView); @ref
 //!   robotik::RenderedScene::upload returns the GPU errors as a
 //!   @ref robotik::Result.
 //! - Not real time: it loads files and allocates; it runs on the host, not
@@ -68,6 +74,12 @@
 
 namespace robotik
 {
+
+namespace ecs
+{
+struct ActorLook;
+struct Shape;
+} // namespace ecs
 
 // ****************************************************************************
 //! The 3D view of a simulation, drawn by Compages: the implementation of
@@ -223,19 +235,10 @@ public:
 
     void start(compages::world::Entity p_world_frame, ViewFraming const& p_framing) override;
 
-    compages::world::Entity loadRobot(compages::world::World& p_world,
-                                      std::filesystem::path const& p_urdf) override;
-    compages::world::Entity loadModel(compages::world::World& p_world,
-                                      std::filesystem::path const& p_urdf) override;
-    void drawObject(compages::world::Entity p_entity, ecs::Shape const& p_object) override;
     FrameSource* makeFrameSource(Camera& p_camera, compages::world::Entity p_link) override;
     void paintGround(Image const& p_image, Length p_width, Length p_height) override;
     bool openCanvas(compages::world::Entity p_parent, Length p_width, Length p_height) override;
     void ink(Length p_y, Length p_z, float p_red, float p_green, float p_blue) override;
-    void drawActor(compages::world::Entity p_entity,
-                   std::filesystem::path const& p_model,
-                   Radians p_yaw,
-                   double p_scale) override;
     void animate(compages::world::Entity p_entity,
                  std::string const& p_clip,
                  Seconds p_fade,
@@ -301,6 +304,14 @@ private:
 
     //! @return The model of a person entity, or null.
     ActorModel* findActor(compages::world::Entity p_entity);
+    //! Draws the entities of the world that no call drew yet: the URDF
+    //! visuals, the shapes, the actors. Does nothing when the number of
+    //! entities did not change since the last call (no allocation).
+    void drawNew() noexcept;
+    //! Adds the meshes of a box or an open bin to its entity.
+    void drawShape(compages::world::Entity p_entity, ecs::Shape const& p_object);
+    //! Hangs the glTF model of a person from its entity.
+    void drawActor(compages::world::Entity p_entity, ecs::ActorLook const& p_look);
     //! Finds the trail frame on each robot of the world, and empties the
     //! paths.
     void findTrails();
@@ -318,6 +329,8 @@ private:
     double m_sheet_height = 1.0;
     bool m_sheet_ready = false;
     std::map<compages::world::EntityId, ActorModel> m_actors;
+    //! The number of entities of the world after the last @ref drawNew.
+    std::size_t m_living = 0;
     Options m_options;
     //! @ref record does not draw the cameras (@ref deferCameras).
     bool m_deferred = false;
