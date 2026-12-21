@@ -2,14 +2,14 @@
 
 [⏫ Architecture](README.md)
 
-Think of a building. The ground floor holds the floors above it, but it does not depend on them: people can live on the ground floor while the top floor is not built. RobotIK is cut in the same way. Each part, called a **layer**, uses only the layers below it. A project then takes the smallest part it needs: a program that moves one arm does not load the planner, and a test of a skill does not open a window. [Four small programs](../tutorials/02-three-programs.md) shows one program for each floor.
+Think of a building. The ground floor holds the floors above it, but it does not depend on them: people can live on the ground floor while the top floor is not built. RobotIK is cut in the same way. Each part, called a **layer**, uses only the layers below it. A project then takes the smallest part it needs: a program that moves one arm does not load the planner, and a test of a skill does not open a window. [Four small programs](../tutorials/02-four-small-programs.md) shows one program for each floor.
 
 ## 🧱 The floors, from the bottom
 
 | Layer | In everyday words | Main classes | Library |
 |-------|-------------------|--------------|---------|
 | `Common` | tools for everyone: units, positions, errors, random numbers, conditions | `Pose`, `Seconds`, `Result`, `Seed`, `Condition`, `Signal` | rt |
-| `Hal` | the plug that a simulator or a motor driver must fit (hardware abstraction layer) | `RobotBackend`, `RobotIo`, `PhysicsWorld`, `Clock`, `Pacer` | rt |
+| `Hal` | the plug that a simulator or a hardware driver must fit (hardware abstraction layer): joint commands out, joint measures in, and what only a simulator can do | `RobotBackend`, `RobotIo`, `PhysicsWorld`, `Clock`, `Pacer` | rt |
 | `Robot` | the robots: joints, sensors, tools, planned moves, and the team of robots that run together | `Robot`, `RobotRuntime`, `RobotTeam`, `JointSet`, `Kinematics` | rt |
 | `Autonomy` | what decides: skills, beliefs, behavior trees, plans, dialog | `Skill`, `SkillScheduler`, `Beliefs`, `PlanExecutor`, `Conversation` | core |
 | `Mission` | a job: a team of robots and its autonomy, step by step, on real robots or simulated | `Mission`, `MissionSpec`, `MissionDialog` | core |
@@ -20,9 +20,9 @@ Think of a building. The ground floor holds the floors above it, but it does not
 
 `Sim`, `Cell` and `Package` are layers, not folders: their files are in `Simulation/` ([Source layout](15-source-layout.md) gives the folders).
 
-![The layers from the top: Package combines Cell and Mission. Sim uses Backends and Robot. Autonomy uses Robot. Both Backends and Robot depend on Hal and Common.](images/layers.svg)
+![The layers from the top: Viewer on Package. Package combines Cell and Mission. Sim uses Backends and Robot. Autonomy uses Robot. Both Backends and Robot depend on Hal and Common.](images/layers.svg)
 
-Read the diagram downwards: a line from an upper box to a lower box means that the upper layer may use the lower one. The blue boxes form `librobotik-simulation`; the green boxes form `librobotik-core` (Mission, Autonomy) and `librobotik-rt` (Robot, Hal, Common).
+Read the diagram downwards: a line from an upper box to a lower box means that the upper layer may use the lower one. The blue boxes form `librobotik-simulation` and, at the top, `librobotik-viewer`; the green boxes form `librobotik-core` (Mission, Autonomy) and `librobotik-rt` (Robot, Hal, Common). What each library shows in its public headers, and what it hides: [The layers at a glance](README.md#-the-layers-at-a-glance).
 
 ## ↔ Three pairs that do not see each other
 
@@ -74,7 +74,7 @@ An event is a `Signal` that the listeners subscribe to: `SkillScheduler::changed
 
 ## 🚧 Limits
 
-The build still prepares MuJoCo and Pinocchio together (one third-party target), even when the program loads only Pinocchio. A computer without MuJoCo cannot yet build `librobotik-rt` ([ROADMAP-TEMPS-REEL.md](../../ROADMAP-TEMPS-REEL.md), `check-embedded`).
+The build still prepares MuJoCo and Pinocchio together (one third-party target), even when the program loads only Pinocchio. A computer without MuJoCo cannot yet build `librobotik-rt`.
 
 `librobotik-core` links the network part of SFML, because BlackThorn uses it to send trees to its viewer. A robot program carries it without using it.
 

@@ -192,7 +192,7 @@ public:
 ROBOTIK_EXPORT_PLUGIN(HelloWorldPlugin)
 ```
 
-When you choose the scenario `hello`, the plugin creates a `HelloLogic`. `ROBOTIK_EXPORT_PLUGIN` writes the C functions that the host calls in the library. The rest of the file adds a menu item, a panel and the key `H` to the simulator. The [plugin reference](../reference/plugin.md) lists these functions.
+When you choose the scenario `hello`, the plugin creates a `HelloLogic`. `ROBOTIK_EXPORT_PLUGIN` writes the C functions that the host calls in the library. The rest of the file adds a menu item, a panel and the key `H` to the simulator. The [plugin reference](../reference/01-plugin.md) lists these functions.
 
 ## 🔧 5. Change the code and see the verdict change
 
@@ -225,5 +225,7 @@ To see the same run in the simulator, start it and choose **Tutorials → Hello 
 ## 🔗 Next
 
 In this tutorial the robot does not move. In the next tutorial, the scenario logic moves a joint and the tool of the arm.
+
+Every key of `plugin.yaml` and the lifecycle of the plugin class: [Plugins](../reference/01-plugin.md). The methods of a scenario logic: [`ScenarioLogic`](../reference/api/scenario-logic.md).
 
 Next: [Move the arm](05-move-the-arm.md).

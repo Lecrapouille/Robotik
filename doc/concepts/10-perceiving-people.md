@@ -93,7 +93,7 @@ The node `Attend` chooses one person among the people seen. Each person gets a s
 
 A `microphone` sensor of the world file hears the sentences of the story said within its range. The robot gets the words of a sentence when the sentence ends, as with a real speech recognizer. The speaker is named as the robot knows it: the person of its beliefs nearest to the voice, within 1 m, or `unknown`. It is a mock of speech recognition and of the direction of the sound, written in the run report. The robot speaks with a `speaker` actuator; its sentences go into the story, so that `(said robot hello)` can start an event.
 
-A sentence of the story may carry its meaning: the slots it tells (`name: Alice Dupont`) and asks. With `hearing: { fidelity: meaning }`, the microphone gives these slots with the words: a second mock, of the understanding. The check-in of Reception reads the slots and asks for the missing ones. With `text`, the robot gets the words only; a language model that finds the slots is future work ([HRI roadmap](../../ROADMAP-HRI.md)).
+A sentence of the story may carry its meaning: the slots it tells (`name: Alice Dupont`) and asks. With `hearing: { fidelity: meaning }`, the microphone gives these slots with the words: a second mock, of the understanding. The check-in of Reception reads the slots and asks for the missing ones. With `text`, the robot gets the words only; a language model that finds the slots is future work.
 
 ## 🚧 Limits
 
@@ -118,5 +118,5 @@ A sentence of the story may carry its meaning: the slots it tells (`name: Alice 
 ## 🔗 See also
 
 - [Skills, the scheduler and behavior trees](07-skills-and-behavior-trees.md#-reactive-behaviors): the conditions on the beliefs, and the reactive behaviors.
-- [Story file](../reference/story-file.md): how the people of the simulation move and talk.
-- [ROADMAP-HRI.md](../../ROADMAP-HRI.md): what is still missing for the reception robot.
+- [Story file](../reference/07-story-file.md): how the people of the simulation move and talk.
+- [Reception scenarios](../../demos/Reception/README.md)

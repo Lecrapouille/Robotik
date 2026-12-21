@@ -1,4 +1,4 @@
-# 🕹️ The teach pendant
+# 🎮 The teach pendant
 
 [⏫ Concepts](README.md)
 
@@ -43,7 +43,7 @@ The pendant does not replay its waypoints: a `TrajectoryPlayer` (`include/RobotI
 
 Each joint moves on its own curve, and all the joints arrive at the same time. The tool does not follow a straight line between two waypoints. If you need a straight line, use a cartesian trajectory with `path: linear` ([Waypoints and trajectories](05-waypoints-and-trajectories.md#-the-target-does-not-determine-the-path)). The next two pages go further: [Waypoints and trajectories](05-waypoints-and-trajectories.md) explains the targets and how a taught motion goes into a scenario, and [Joint and linear moves](06-joint-and-linear-moves.md) explains the two kinds of path and how the speed of each joint is computed.
 
-## 🖥️ In the simulator
+## 🪟 In the simulator
 
 Open the **Robot** workspace, then the **Teach Pendant** panel. The first button you push takes the robot from the mission: the simulation is paused, the Inspector shows **Manual**, and the mission stops writing targets, so the arm obeys you.
 
@@ -82,7 +82,7 @@ robotik::saveTrajectory("taught.trajectory.yaml", pendant.getTrajectory());
 
 The test `TeachPendant.HeaderExampleTeachesAndReplaysTwoPositions` in `tests/Robot/TestTeachPendant.cpp` runs this code (it lets the arm settle after each jog, because `record` saves where the arm really is, not the target).
 
-## ⚠️ Limits
+## 🚧 Limits
 
 - The replay of taught waypoints moves the joints: no straight line of the tool between them.
 - A waypoint that names a joint the robot does not have is refused.

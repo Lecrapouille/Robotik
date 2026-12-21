@@ -40,5 +40,5 @@ scenario:
     - (== planner.replans 0)
     # Both arms moved at the same time for a while.
     - (> dual_arm.overlap 2)
-    # The plan run step by step (planner.parallel: false) takes about 40 s.
+    # The plan run step by step (planner.parallel: false) takes about 35 s.
     - (< time 20)

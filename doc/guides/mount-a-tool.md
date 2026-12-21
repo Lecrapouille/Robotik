@@ -19,17 +19,9 @@ Four names of frames are used in this guide. A frame is a point with three axes,
 | `tool_mount` | The face of the tool that touches the flange | the tool file |
 | `tcp` | The working point of the tool (tool centre point): the tip of the drill, the face of the vacuum cup | the tool file |
 
-The robot and the tool are two separate files, and RobotIK never merges them into one. When you mount the tool, RobotIK puts the frame `tool_mount` of the tool on the frame `flange` of the robot. If you remove the tool, the tool file does not change. [Tools and frames](../concepts/03-tools-and-frames.md) explains this choice.
+The robot and the tool are two separate files, and RobotIK never merges them into one. When you mount the tool, RobotIK puts the frame `tool_mount` of the tool on the frame `flange` of the robot. If you remove the tool, the tool file does not change. Why two files, and the norms behind the names of the frames: [Tools and frames](../concepts/03-tools-and-frames.md#-frames).
 
-The tools are in the asset pack `robotik.tools` (folder `data/packs/robotik.tools/`):
-
-| Model | Tool |
-|-------|------|
-| `robotik.tools.default` | a flat plate, without function |
-| `robotik.tools.vacuum` | a vacuum cup |
-| `robotik.tools.gripper` | a gripper with two fingers |
-| `robotik.tools.drill` | a drill |
-| `robotik.tools.welding` | a welding torch |
+The tools are in the asset pack `robotik.tools` (folder `data/packs/robotik.tools/`): `default` (a flat plate), `vacuum`, `gripper`, `drill` and `welding`. Their lengths and their actuators: [The tools](../reference/03-asset-packs.md#-the-tools).
 
 ## 🧰 1. Declare the pack
 
@@ -85,19 +77,11 @@ The first assertion is true if `my_tool` is mounted on the flange. The second on
 [PASS] (> (distance robot.tool0 robot.tcp) 0)  ((distance robot.tool0 robot.tcp) = 0.088)
 ```
 
-The gripper is 8.8 cm long. With the other tools, the same assertion gives:
-
-| Model | `(distance robot.tool0 robot.tcp)` |
-|-------|------------------------------------|
-| `robotik.tools.default` | 0.016 m |
-| `robotik.tools.vacuum` | 0.016 m |
-| `robotik.tools.gripper` | 0.088 m |
-| `robotik.tools.drill` | 0.168 m |
-| `robotik.tools.welding` | 0.228 m |
+The gripper is 8.8 cm long. The lengths of the other tools are in [The tools](../reference/03-asset-packs.md#-the-tools).
 
 If the value is not the one that you expect, the tool is not the one that you think, or its `tcp` is at the wrong place in its file. Replace the bound `0` by the length that you expect, for example `(< (distance robot.tool0 robot.tcp) 0.1)`: the scenario then fails if the tool changes.
 
-With a tool, `robot.getTool()` in C++ gives `tcp`, and inverse kinematics puts the `tcp` on the target ([Move the arm](../tutorials/05-move-the-arm.md)). Without a tool, it gives `tool0`.
+With a tool, `robot.getTool()` in C++ gives `tcp`, and inverse kinematics puts the `tcp` on the target ([Move the arm](../tutorials/05-move-the-arm.md)). Without a tool, it gives `tool0`. To change the tool from C++ before a run (`mountTool`, `StandaloneRobot::open`), see [Change the tool in C++](../concepts/03-tools-and-frames.md#-in-c).
 
 ## 🔁 4. Keep other tools in storage
 
@@ -108,9 +92,15 @@ A world can declare several tools. Only one is mounted at a time: the one with `
     - { id: fingers, type: tool, model: robotik.tools.gripper }    # in storage
 ```
 
-In the simulator, the **Teach Pendant** panel lists the tools of the world. Choose one, and the simulator loads the scenario again with this tool mounted. Choose **None** to work without a tool, at `tool0`.
+In the simulator, the **Teach Pendant** panel lists the tools of the world. Choose one, and the simulator loads the scenario again with this tool mounted. Choose **None** to work without a tool, at `tool0`. The tool is chosen before the run: a robot cannot change its tool during a run yet ([Limits](../concepts/03-tools-and-frames.md#-limits)).
 
 ## 🚧 Limits
 
 - The masses and inertias of the tools are estimates. They are good enough for the physics of a demo. Measure them on the real tool before you trust the dynamics.
 - To use your own tool, make an asset pack ([Share 3D models in an asset pack](share-3d-models.md)). Its file must have the links `tool_mount` and `tcp`, and a prefix on its other links and joints (`gripper_finger_left_joint`), so that two tools never use the same name.
+
+## 🔗 See also
+
+- [Tools and frames](../concepts/03-tools-and-frames.md): why the robot and the tool stay two files, and how a tool changes from C++.
+- [The world file: tools](../reference/02-world-file.md#-tools): every key of a `tool` entity, and the tools that work by contact (`touches:`).
+- [Asset packs and robot files](../reference/03-asset-packs.md): the pack `robotik.tools`, and how to make a pack for your own tool.

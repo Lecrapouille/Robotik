@@ -1,4 +1,4 @@
-# 🧅 Four programs, one per layer
+# 🧅 Four small programs, one per layer
 
 [⏫ Tutorials](README.md)
 
@@ -212,5 +212,6 @@ Most projects use the Package layer, because the hosts (the simulator and roboti
 
 - Change the world and the scenario without C++: [A cube in a box](03-a-cube-in-a-box.md).
 - Write your own scenario logic: [Your first plugin](04-your-first-plugin.md).
+- Look up a class of the four programs: [API reference](../reference/api/README.md); which library holds it: [The layers at a glance](../architecture/README.md#-the-layers-at-a-glance).
 
 Next: [A cube in a box](03-a-cube-in-a-box.md).

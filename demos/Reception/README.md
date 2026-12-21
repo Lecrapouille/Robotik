@@ -1,6 +1,6 @@
 # 🛎 Reception
 
-People walk, queue and talk in the hall of a reception robot, as the story of the scenario says ([The story of a scenario](../../doc/reference/story-file.md)). In `welcome`, the LimX HU_D04 humanoid of the plugin HumanoidWalk stands behind the desk. It turns its head to the person it attends to, greets who comes, checks the woman's appointment, records her arrival and shows the way to the man. [ROADMAP-HRI.md](../../ROADMAP-HRI.md) lists what it still needs.
+People walk, queue and talk in the hall of a reception robot, as the story of the scenario says ([The story of a scenario](../../doc/reference/07-story-file.md)). In `welcome`, the LimX HU_D04 humanoid of the plugin HumanoidWalk stands behind the desk. It turns its head to the person it attends to, greets who comes, checks the woman's appointment, records her arrival and shows the way to the man. See [how the robot perceives people](../../doc/concepts/10-perceiving-people.md).
 
 ## 🧠 The robot
 

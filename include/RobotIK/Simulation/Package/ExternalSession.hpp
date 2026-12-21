@@ -8,7 +8,7 @@
 // ****************************************************************************
 //! @file ExternalSession.hpp
 //! Plays a scenario with another simulator: one JSON-RPC 2.0 request in, one
-//! JSON-RPC 2.0 answer out (doc/reference/external-simulator.md).
+//! JSON-RPC 2.0 answer out (doc/reference/10-external-simulator.md).
 //!
 //! The other simulator owns the physics and the time; it sends what it
 //! measures (time, robot bases and joints, poses, values, what the robot

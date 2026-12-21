@@ -148,7 +148,7 @@ sequenceDiagram
     end
 ```
 
-The simulator's Teach Pendant panel saves the recorded trajectory with `saveTrajectory`. A relative save path starts from the simulator's current working directory. The scenario refers to a file inside its plugin package; saving elsewhere does not add it to that package. File keys and package paths are defined in [Trajectories](../reference/scenario-file.md#-trajectories).
+The simulator's Teach Pendant panel saves the recorded trajectory with `saveTrajectory`. A relative save path starts from the simulator's current working directory. The scenario refers to a file inside its plugin package; saving elsewhere does not add it to that package. File keys and package paths are defined in [Trajectories](../reference/04-scenario-file.md#-trajectories).
 
 Loading a trajectory makes it available by name. It does not select a robot or schedule its execution. A mission needs code that consumes it and commands the robot through the skill system.
 

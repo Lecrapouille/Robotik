@@ -2,6 +2,10 @@
 
 [⏫ Reference](README.md)
 
+![The files of a plugin: the PDDL domain is framed, among the optional files that a scenario names.](images/files-pddl.svg)
+
+A scenario can give a goal instead of a behavior tree: `controller.planner` names a PDDL domain (`x.domain.pddl`, the actions and their effects) and the goal to reach. The planner finds a plan, runs it as a tree, and plans again when a step fails. This page lists the keys, the metrics, the C++ calls and how to debug a plan. The ideas (observers, bindings, steps that run together) are in [The PDDL planner](../concepts/08-pddl-planner.md).
+
 ## 🎛 `controller.planner`
 
 | Key | Default | Meaning |
@@ -63,3 +67,9 @@ Use them in assertions: `(== planner.replans 0)` says "the first plan was the ri
   ```
 
   `milliseconds` is wall-clock time of the search: it changes from one machine to another. Everything else is the same for the same seed.
+
+## 🔗 See also
+
+- [A planned pick and place](../tutorials/08-a-planned-pick-and-place.md): give a goal, read the domain, see the planner plan again after a fault.
+- [The PDDL planner](../concepts/08-pddl-planner.md): why and how.
+- [Dual arm](../case-studies/dual-arm.md): one plan for two robots, steps in parallel, a temporal domain.

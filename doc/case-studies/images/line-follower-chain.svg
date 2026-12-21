@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 170" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 196" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">LineFollower: from the camera to the wheels</title>
 <desc id="desc">The camera image goes to perception (AprilTag and line detectors), then to localisation, then to the controller, which drives the differential robot.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="170" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="196" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">LineFollower: from the camera to the wheels</text>
 <rect x="32" y="80" width="146" height="64" rx="10" class="box"/>
 <text x="105.0" y="118.0" text-anchor="middle">camera</text>
@@ -38,4 +38,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <rect x="722" y="80" width="146" height="64" rx="10" class="box"/>
 <text x="795.0" y="107.0" text-anchor="middle">differential</text>
 <text x="795.0" y="131.0" class="small" text-anchor="middle">robot</text>
+<text x="880" y="184" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

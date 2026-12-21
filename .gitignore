@@ -49,3 +49,4 @@ __pycache__
 
 # Roadmaps stay local
 ROADMAP*.md
+/.roadmaps/

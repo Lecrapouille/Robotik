@@ -1,6 +1,6 @@
 # Kinematic mobile platform: tests accompaniment, not humanoid walking. The
 # input trouble chooses what the visitor does on the way: nothing, a pause
-# of 7 s, or she disappears (doc/reference/scenario-file.md, "Inputs").
+# of 7 s, or she disappears (doc/reference/04-scenario-file.md, "Inputs").
 scenario:
   id: escort
   description: Check in, accompany a visitor and return using a kinematic platform mock.

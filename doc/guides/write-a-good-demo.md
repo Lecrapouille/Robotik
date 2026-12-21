@@ -29,3 +29,8 @@ When a demo is stable, it runs both ways — `robotik-sim x.scenario.yaml` and `
 - **Planning**: goal → PDDL / GOAP → behavior tree → skills.
 - **Reasoning**: Beliefs → Prolog facts and rules → decision.
 - **Strategy comparison**: the same scenario solved by a BT, a planner and a policy, compared on time, collisions, failures and robustness to faults.
+
+## 🔗 See also
+
+- [Design a scenario](design-a-scenario.md): turn the question of a demo into a scenario, key by key.
+- [Case studies](../case-studies/README.md): the demos of RobotIK, each with its question.

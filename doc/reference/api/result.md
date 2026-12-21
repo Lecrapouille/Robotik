@@ -1,4 +1,4 @@
-# ⚠️ Errors: `Result`, `ROBOTIK_TRY`, `ROBOTIK_TRY_ASSIGN`
+# 🐞 Errors: `Result`, `ROBOTIK_TRY`, `ROBOTIK_TRY_ASSIGN`
 
 [⏫ API reference](README.md)
 

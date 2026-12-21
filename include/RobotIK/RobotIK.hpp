@@ -9,15 +9,36 @@
 //! @file RobotIK.hpp
 //! Includes the public RobotIK types that a C++ program uses most often.
 //!
-//! RobotIK has three layers; each one works without the ones above it
-//! (see doc/reference/glossary.md):
-//! @li Robot: one robot, its joints, sensors, actuators and physics
-//!     (@ref robotik::StandaloneRobot::open, @ref robotik::Robot);
-//! @li Task: robots and objects doing a job, with a controller (behavior
-//!     tree, PDDL planner or scenario logic) and beliefs
-//!     (@ref robotik::RoboticCell, @ref robotik::SkillScheduler);
-//! @li Package: the YAML files that describe a job, the plugins, and the
-//!     verdict of a run (@ref robotik::Simulation, @ref robotik::RunRecord).
+//! RobotIK is built as a stack: each level uses the levels below it and
+//! works without the levels above it, so a program takes only what it needs.
+//! From the bottom (layers and libraries:
+//! doc/architecture/02-the-layers.md; words: doc/reference/glossary.md):
+//! @li Robot (librobotik-rt: layers Common, Hal, Robot): what runs on the
+//!     robot at every control period. The robots of a team, their joints,
+//!     sensors, actuators, kinematics and planned moves, and the hardware
+//!     abstraction (HAL) that connects them to a simulator or to drivers.
+//!     No physics engine, no file reader. Open it with
+//!     @ref robotik::RobotTeam, or with @ref robotik::StandaloneRobot::open
+//!     for one simulated robot.
+//! @li Mission (librobotik-core: layers Autonomy, Mission): what decides.
+//!     Skills on a scheduler with resources, beliefs, a controller
+//!     (behavior tree, PDDL planner, GRAFCET) and the dialog. It reads the
+//!     beliefs, never the truth, so it runs the same on real robots. Open it
+//!     with @ref robotik::Mission on a team, or
+//!     @ref robotik::StandaloneMission in a simulated world.
+//! @li Simulation (librobotik-simulation: layers Backends, Sim, Cell,
+//!     Package): what only a simulation has. MuJoCo, the simulated world
+//!     and its truth (@ref robotik::RoboticCell), faults, the story of the
+//!     people, the YAML files, the plugins and the verdict of a run. Open it
+//!     with @ref robotik::StandaloneCell (a world without a job) or
+//!     @ref robotik::Simulation (a scenario file and its assertions).
+//!
+//! A fourth library, librobotik-viewer, draws a simulation in 3D; this
+//! header does not include it (RobotIK/Viewer/).
+//!
+//! Which one to open: doc/tutorials/02-four-small-programs.md gives one small
+//! program for each entry point (StandaloneRobot, StandaloneCell,
+//! StandaloneMission, Simulation).
 //!
 //! Include it for a small application or a test. Inside the library and the
 //! plugins, include the precise header: it builds faster.

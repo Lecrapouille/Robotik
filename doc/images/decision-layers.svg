@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 524" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 550" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">From a request to the motors</title>
 <desc id="desc">A language model can help interpret a request. A scenario can also give the goal directly. The planner chooses actions. A behavior tree handles failures. Skills command the robot through its control software.</desc>
@@ -24,7 +24,7 @@ rect { stroke-width: 1.8; }
 .fault { fill: #fff0ef; stroke: #c55748; }
 .guide { stroke: #7993ad; stroke-width: 1.5; stroke-dasharray: 4 4; }
 </style>
-<rect width="900" height="524" rx="16" fill="#ffffff"/>
+<rect width="900" height="550" rx="16" fill="#ffffff"/>
 <text x="450" y="43" class="heading" text-anchor="middle">From a request to the motors</text>
 <rect x="24" y="68" width="242" height="56" rx="10" class="panel"/>
 <text x="145.0" y="102.0" text-anchor="middle">Request</text>
@@ -55,4 +55,5 @@ rect { stroke-width: 1.8; }
 <text x="145.0" y="472.0" text-anchor="middle">Motor control</text>
 <text x="298" y="460">Send joint commands and read the sensors.</text>
 <text x="298" y="486" class="detail">Is the suction cup holding anything?</text>
+<text x="880" y="538" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

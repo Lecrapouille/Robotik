@@ -30,7 +30,7 @@ namespace robotik
 
 // ****************************************************************************
 //! How finely the physics simulates an interaction (see
-//! doc/reference/scenario-file.md, "Physics fidelity").
+//! doc/reference/04-scenario-file.md, "Physics fidelity").
 // ****************************************************************************
 enum class PhysicsFidelity : std::uint8_t
 {

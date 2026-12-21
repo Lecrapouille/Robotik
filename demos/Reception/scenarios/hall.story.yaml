@@ -1,6 +1,6 @@
 # What every story of the hall shares: its places, and how a visitor asks
 # something at the desk. A scenario imports it (story.imports) and calls the
-# behavior from its events (doc/reference/story-file.md).
+# behavior from its events (doc/reference/07-story-file.md).
 story:
   places:
     door: [8.0, 0.0]

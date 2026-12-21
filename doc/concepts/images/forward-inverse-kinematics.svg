@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 466" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Forward and inverse kinematics</title>
 <desc id="desc">Forward kinematics maps joint angles to a tool pose. Inverse kinematics maps a target tool pose to possible joint angles. Two arm configurations can reach the same point; some targets are out of reach.</desc>
@@ -12,7 +12,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .guide {fill: none; stroke: #52657a; stroke-width: 2;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 3; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="440" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="466" rx="16" fill="#f5f8fc"/>
 
 <text x="32" y="38" class="heading">Two questions about the same arm</text>
 <rect x="32" y="62" width="250" height="56" rx="10" fill="#dcebf7"/>
@@ -38,4 +38,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="594" y="387" class="small">IK can give no answer.</text>
 <text x="32" y="423" class="small">Planar examples with two joints: only the TCP position is constrained here.</text>
 
+<text x="880" y="454" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

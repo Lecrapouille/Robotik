@@ -80,7 +80,7 @@ void WaveLogic::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/)
     - { condition: (joint_limits_respected robot), phase: always }
 ```
 
-The last assertion has the `phase: always`. RobotIK checks it at each step, and not only at the end. A joint that goes past its limit for one step makes the run fail. The [scenario file reference](../reference/scenario-file.md#-assertions) lists the phases.
+The last assertion has the `phase: always`. RobotIK checks it at each step, and not only at the end. A joint that goes past its limit for one step makes the run fail. The [scenario file reference](../reference/04-scenario-file.md#-assertions) lists the phases.
 
 ### 🧪 Try it
 
@@ -171,5 +171,7 @@ IK has no solution. `status` returns `FAILURE` at the first step, and the run en
 ## 🔗 Next
 
 The scenario logic of this tutorial gives all the commands itself, at each step. This is enough for one motion. For a mission of several steps, you must also choose the order, keep two motions from using the arm at the same time, and react to a failure. The next tutorial does this with a skill and a behavior tree.
+
+The methods used here: [The robot](../reference/api/robot.md) and [Joints](../reference/api/joints.md). Why a tool changes the point that inverse kinematics moves: [Tools and frames](../concepts/03-tools-and-frames.md).
 
 Next: [A skill and a behavior tree](06-skills-and-a-behavior-tree.md).

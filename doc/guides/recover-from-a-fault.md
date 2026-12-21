@@ -2,7 +2,7 @@
 
 [⏫ Guides](README.md)
 
-A real robot loses a camera, a gripper or an arm during a job. This guide breaks a device of the HelloWorld skills scenario on purpose, then makes the behavior tree react to it. Faults are listed in [the scenario file](../reference/scenario-file.md); the resources and the scheduler are explained in [Skills, the scheduler and behavior trees](../concepts/07-skills-and-behavior-trees.md).
+A real robot loses a camera, a gripper or an arm during a job. This guide breaks a device of the HelloWorld skills scenario on purpose, then makes the behavior tree react to it. Faults are listed in [the scenario file](../reference/04-scenario-file.md); the resources and the scheduler are explained in [Skills, the scheduler and behavior trees](../concepts/07-skills-and-behavior-trees.md).
 
 ## 💥 Inject a fault
 
@@ -72,4 +72,4 @@ make robotik_hello_world
 
 Look at what you did **not** write: no `if (arm_broken)` in the skill, no special code in the scenario logic. The **fault** is a fact (the scheduler sees it); the **reaction** is a decision (the tree makes it). Two separate jobs.
 
-The HelloWorld experiment compares both trees on the same faulty scenario: see [The experiment file](../reference/experiment-file.md).
+The HelloWorld experiment compares both trees on the same faulty scenario: see [The experiment file](../reference/08-experiment-file.md).

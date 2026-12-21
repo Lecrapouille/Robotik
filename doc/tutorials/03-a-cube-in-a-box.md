@@ -32,7 +32,7 @@ Open `doc/tutorials/HelloWorld/worlds/arm.world.yaml`. The world has one entity:
       pose: { position: [0.40, -0.20, 0.04] }
 ```
 
-A `prop` is an object without physics: it stays where it is, unless the robot grasps it. A `container` is a box with a floor, four walls and no top. The [world file reference](../reference/world-file.md) lists the other types of entities.
+A `prop` is an object without physics: it stays where it is, unless the robot grasps it. A `container` is a box with a floor, four walls and no top. The [world file reference](../reference/02-world-file.md) lists the other types of entities.
 
 Positions are in metres, and z points up. A position gives the centre of the object. The cube is 4 cm high, so its centre is at z = 0.02 and the cube sits on the floor.
 
@@ -49,7 +49,7 @@ Open `doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml`. Add the last two 
     - (inside red_cube box)
 ```
 
-An [assertion](../reference/glossary.md#-scenarios-and-runs) is a condition that must be true for the run to pass. Conditions use the notation of PDDL: the operator comes first, between brackets. `(< (distance red_cube box) 0.05)` means "the distance between the centres of the cube and of the box is less than 5 cm". `(inside red_cube box)` means "the cube is within the walls of the box". The [scenario file reference](../reference/scenario-file.md#-assertions) lists all the conditions.
+An [assertion](../reference/glossary.md#-scenarios-and-runs) is a condition that must be true for the run to pass. Conditions use the notation of PDDL: the operator comes first, between brackets. `(< (distance red_cube box) 0.05)` means "the distance between the centres of the cube and of the box is less than 5 cm". `(inside red_cube box)` means "the cube is within the walls of the box". The [scenario file reference](../reference/04-scenario-file.md#-assertions) lists all the conditions.
 
 ## ▶ 3. Run the scenario
 
@@ -141,5 +141,7 @@ make robotik_hello_world
 ## 🔗 Next
 
 You changed the scene and the verdict without C++. To make the robot do something, you write C++ in a plugin.
+
+Every key of the two files of this tutorial: [The world file](../reference/02-world-file.md) and [The scenario file](../reference/04-scenario-file.md). To build a scenario of your own from a question, key by key: [Design a scenario](../guides/design-a-scenario.md).
 
 Next: [Your first plugin](04-your-first-plugin.md).

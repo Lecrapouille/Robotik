@@ -43,7 +43,7 @@ Press Space to start. Drive the duck from the panel **Micro Duck** (see [The pan
 
 If the Pollen simulator does not run, the run fails at once (`duck.connected = 0`). Click **Open the Pollen simulator window** in the panel. The plugin runs `duck-sim up` with `DUCK_SIM_VIEWER=1` in its own session, so Pollen's MuJoCo window opens beside RobotIK and stays open when RobotIK closes. The panel shows "starting" while `up` builds and starts the daemons, then "ready". Press Replay (Ctrl+R) to connect. The output of `up` goes to `.cache/microduck-env/robotik-launch.log`. When Pollen already runs, the button restarts it with its window: `up` first stops the running simulator, so the run loses its link; press Replay after.
 
-The scenario selects `physics: { backend: external }`. The plugin connects to Pollen directly, so omit the host's `--external` option. That option accepts RobotIK's [external session protocol](../../doc/reference/external-simulator.md), which differs from Pollen's protocols.
+The scenario selects `physics: { backend: external }`. The plugin connects to Pollen directly, so omit the host's `--external` option. That option accepts RobotIK's [external session protocol](../../doc/reference/10-external-simulator.md), which differs from Pollen's protocols.
 
 For a finite run without the RobotIK window:
 

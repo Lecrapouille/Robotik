@@ -12,7 +12,7 @@
 //! These actors follow the story; robot skills do not control them.
 //!
 //! The Package layer reads it from the @c story: section of a scenario file
-//! (doc/reference/story-file.md); a program may also fill it in C++.
+//! (doc/reference/07-story-file.md); a program may also fill it in C++.
 //!
 //! @par Contract
 //! - Promises: plain data; nothing here reads a file or moves an actor.

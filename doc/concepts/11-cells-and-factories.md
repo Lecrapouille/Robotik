@@ -12,7 +12,7 @@ A factory is not one robot. It is a line of cells: one cell loads the part, the 
 | Cell | the robots, the devices fixed to the cell, one physics, the shared beliefs | a behavior tree or the PDDL planner, the skills of the cell | `CellContext` |
 | Factory | several cells, the buffers between them, one clock | the factory: it moves the parts between the cells | the beliefs of each cell |
 
-A cell is a [scenario](02-worlds-scenarios-experiments.md): a world file, a controller and a verdict. A factory is a file that names several scenarios and the buffers between them ([the factory file](../reference/factory-file.md)).
+A cell is a [scenario](02-worlds-scenarios-experiments.md): a world file, a controller and a verdict. A factory is a file that names several scenarios and the buffers between them ([the factory file](../reference/09-factory-file.md)).
 
 ## 🧭 The cell has a context of its own
 
@@ -38,7 +38,7 @@ A skill that drives no robot derives from `CellSkill`: the belt of `demos/DualAr
 
 ## 📷 Devices of the cell
 
-A camera fixed above the table belongs to the cell, not to an arm. The world file lists it under `cell:` ([world file](../reference/world-file.md#-devices-of-the-cell)). Its resource is `cell.top_camera`, next to `left.wrist_camera` and `right.wrist_camera`: a learned policy of two arms (a VLA) reads the three images.
+A camera fixed above the table belongs to the cell, not to an arm. The world file lists it under `cell:` ([world file](../reference/02-world-file.md#-devices-of-the-cell)). Its resource is `cell.top_camera`, next to `left.wrist_camera` and `right.wrist_camera`: a learned policy of two arms (a VLA) reads the three images.
 
 Inside, the devices of the cell are a robot without joints and without a backend, with the id `cell` (`RoboticCell::getDevices()`). The sensors, the faults, the resources and the noise of a robot then work for the cell with no new code. This robot is not in `RoboticCell::robots()` nor in `CellContext::team`, so no skill drives it as an arm. `CellContext::devices` gives it to the skills. Nothing of the cell moves, so a device of the cell is a camera, a range scanner, a microphone or a speaker, with its pose in the world frame.
 
@@ -92,7 +92,7 @@ belt*2,1.5
 weld,3
 ```
 
-Inside one cell, nobody writes the cycle of each machine: the cell repeats skills, and the chronometer measures them. `robotik-run x.scenario.yaml --flowshop graph.json` builds the event graph of the run (one operation per skill, one circuit per resource, in the order the run used it) and gives its cycle time and critical circuit ([Cycle time](../reference/scenario-file.md#-cycle-time)). The Flowshop panel of the simulator shows the same measure. `robotik-run --check` looks for a blocking of the GRAFCET of a cell before any run.
+Inside one cell, nobody writes the cycle of each machine: the cell repeats skills, and the chronometer measures them. `robotik-run x.scenario.yaml --flowshop graph.json` builds the event graph of the run (one operation per skill, one circuit per resource, in the order the run used it) and gives its cycle time and critical circuit ([Cycle time](../reference/04-scenario-file.md#-cycle-time)). The Flowshop panel of the simulator shows the same measure. `robotik-run --check` looks for a blocking of the GRAFCET of a cell before any run.
 
 ## 🚧 Limits
 
@@ -102,4 +102,4 @@ Inside one cell, nobody writes the cycle of each machine: the cell repeats skill
 - A cell takes its parts by counters, not by objects: the part that leaves a cell is not an entity of the next one. A scenario that needs the part as an object places it itself when it takes it.
 - The coordination is the rule of the buffers, written in C++. A Petri net written by hand to coordinate the cells (the runtime of TimedPetriNetEditor) is future work (ROADMAP.md).
 
-Next: [The factory file](../reference/factory-file.md).
+Next: [The factory file](../reference/09-factory-file.md).

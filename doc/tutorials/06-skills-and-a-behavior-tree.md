@@ -192,6 +192,7 @@ You changed the order without a C++ build, and the scenario saw it. Put back the
 
 - The [skills and behavior trees concept](../concepts/07-skills-and-behavior-trees.md) explains the other nodes (`Selector`, `UntilSuccess`, `Repeater`), the states of a skill and the scheduler.
 - [Inject a fault and recover from it](../guides/recover-from-a-fault.md) breaks the arm during this scenario, and makes the tree try `Wave` again.
+- [The behavior tree file](../reference/05-behavior-tree-file.md) lists every node, its keys, and what an `Action` writes on the blackboard.
 
 You now know the parts of a plugin. In the next tutorial, you write your own plugin from zero.
 

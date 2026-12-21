@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 456" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">The scene of the tutorial, from above and from the side</title>
 <desc id="desc">Seen from above: the robot base is at the origin, x points forward and y to the left. The red cube is at x = 0.40, y = 0.20 and the box at x = 0.40, y = -0.20, 40 cm apart. Seen from the side: the centre of the cube on the floor is at z = 0.02; in the box, on its 5 mm floor, it is at z = 0.025; the centre of the box is at z = 0.04.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="430" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="456" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Where the cube and the box are</text>
 <text x="32" y="76" class="note">From above</text>
 <path d="M110 245H410" class="arrow"/>
@@ -50,4 +50,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M746.0 316.0H684.0" class="dashed"/>
 <text x="570" y="382" class="note">5 mm floor</text>
 <text x="32" y="410" class="note">A position is the centre of the object. All distances are in metres.</text>
+<text x="880" y="444" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

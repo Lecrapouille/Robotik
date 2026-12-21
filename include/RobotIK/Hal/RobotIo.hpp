@@ -7,8 +7,8 @@
 
 // ****************************************************************************
 //! @file RobotIo.hpp
-//! Gives a motor driver the joint commands and the storage for its
-//! measurements.
+//! Gives a backend (a simulator or a motor driver) the joint commands and
+//! the storage for the joint measurements.
 //!
 //! A backend (MuJoCo, a kinematic model, a driver of real motors) sits
 //! between the commands of the robot and the motors. It does not need the

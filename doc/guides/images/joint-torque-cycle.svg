@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 456" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">The torque of a joint over one cycle</title>
 <desc id="desc">An illustration, not a real move: joint2 of the arm6 robot, arm kept horizontal, with a payload of 1 kg. The torque is 50.2 N·m while it accelerates for 0.4 s, 38.6 N·m while it cruises for 0.6 s, 26.9 N·m while it brakes for 0.4 s and 38.6 N·m while it holds for 2.6 s. The root mean square over the cycle is 38.9 N·m. The motor must give the peak torque for a short time and the root mean square torque all the time.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="430" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="456" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Peak torque and RMS torque of a cycle</text>
 <path d="M110 80V360H870" class="line"/>
 <text x="100" y="365.0" class="small" text-anchor="end">0</text>
@@ -45,4 +45,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="670" y="170.46666666666667" class="small">RMS = 38.9 N·m</text>
 <text x="110" y="410" class="small">0 s</text>
 <text x="860" y="410" class="small" text-anchor="end">4 s</text>
+<text x="880" y="444" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

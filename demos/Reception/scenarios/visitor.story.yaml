@@ -2,7 +2,7 @@
 # words come from what the actor knows (story.actors.<id>.knows of the
 # scenario): name, host, time, and the sentences to say them. A scenario
 # imports this file with hall.story.yaml, calls introduce_<level> from an
-# event, and answer from one event per slot (doc/reference/story-file.md).
+# event, and answer from one event per slot (doc/reference/07-story-file.md).
 story:
   behaviors:
     # Comes to the desk and says hello, nothing more: the robot must ask.

@@ -2,15 +2,15 @@
 
 [⏫ Architecture](README.md)
 
-A lamp works with any wall socket, because the plug has a standard shape. RobotIK does the same for robots. The plug is called the **hardware abstraction layer** (HAL). It has a fixed shape. A simulator or a motor driver that fits it is called a **backend**. The robot program does not know which backend is behind the plug, so the same skills run in MuJoCo today and on motors tomorrow.
+A lamp works with any wall socket, because the plug has a standard shape. RobotIK does the same for robots. The plug is called the **hardware abstraction layer** (HAL). It has a fixed shape. A robot exchanges three kinds of data with the world: it sends commands to its motors, it reads its sensors (the encoders of the joints, an IMU, a lidar, a camera), and it talks to other programs over a network. The plug covers the first two today; the third is planned. A simulator or a hardware driver that fits the plug is called a **backend**. The robot program does not know what is behind the plug, so the same skills run in MuJoCo today and on real hardware tomorrow.
 
-This page explains the shape of the plug, why it has this shape, how each backend fits it, and the contract that the first hardware driver must keep.
+This page explains the shape of the plug, why it has this shape, how each backend fits it, how the sensors and a network fit it, and the contract that the first hardware driver must keep.
 
 ## 🧩 The plug: two interfaces
 
 The folder `Hal/` holds only the shape of the plug, never a backend. It has two parts, because a simulator can do more than a real robot.
 
-`RobotBackend` ([RobotBackend.hpp](../../include/RobotIK/Hal/RobotBackend.hpp)) is what is the same in simulation and on hardware. It sends the commands to the motors and reads the joints back.
+`RobotBackend` ([RobotBackend.hpp](../../include/RobotIK/Hal/RobotBackend.hpp)) is what is the same in simulation and on hardware, for the joints. It sends the commands to the motors and reads the measures of the joints back (positions and speeds from the encoders, and the base of a robot that walks or rolls). The other sensors have their own plug ([Sensors and communication](#-sensors-and-communication)).
 
 | Method | When the runtime calls it | What a backend does there |
 |--------|---------------------------|---------------------------|
@@ -71,13 +71,39 @@ The simulation backends live in `Simulation/Backends/`. The `Robot` and `Backend
 
 | | MuJoCo (`Simulation/Backends/Mujoco/MujocoBackend`) | Another simulator (`Simulation/Backends/External/ExternalWorld`) | A hardware driver (not written) |
 |---|---|---|---|
-| Who moves the bodies and owns the time | MuJoCo, inside RobotIK | the other simulator ([Another simulator](../reference/external-simulator.md)) | the real world |
+| Who moves the bodies and owns the time | MuJoCo, inside RobotIK | the other simulator ([Another simulator](../reference/10-external-simulator.md)) | the real world |
 | `RobotBackend` of a robot | `MujocoBackend` itself (one robot), or `MujocoBackend::member(physics, prefix)` | `ExternalWorld::member(world, robot)` only | the driver |
 | `PhysicsWorld` | `MujocoBackend` | `ExternalWorld`: the poses and values received; no ray, no contact, no weld | none |
 | Joint commands | applied by MuJoCo | not sent: the other simulator moves the joints | sent to the motors |
 | Who writes the data | the physics step | a transport: the JSON-RPC socket of the hosts, or a plugin (MicroDuck to Pollen) | the driver |
 
 With several robots in one world, each robot gets its own `RobotBackend` from a static `member(world, robot)`, and all of them share one `PhysicsWorld`. MuJoCo loads each robot as a chain with a name prefix (`left_`, `right_`), so two copies of the same arm do not clash. `ExternalWorld` derives only from `PhysicsWorld`: a world alone is not a robot, so its `RobotBackend` side is the class that `member` returns. The cell builds all this once, in a private factory (`connectPhysics`, `src/RobotIK/Simulation/Cell/CellPhysics.hpp`).
+
+## 📡 Sensors and communication
+
+A robot reads more than its joints, and on a real robot the data often comes over a network. RobotIK keeps the same rule for each kind of data: the code that reads the data does not know where it comes from, and the part that runs in the control cycle only copies.
+
+| Data | Plug | In simulation | On hardware |
+|------|------|---------------|-------------|
+| Joint commands and joint measures | `RobotBackend` + `RobotIo` (`Hal/`) | MuJoCo, or another simulator | a driver on a bus (serial, CAN, EtherCAT): not written yet |
+| IMU, range scanner, force sensor | `SensorSource<Reading>` ([TypedSensor.hpp](../../include/RobotIK/Robot/Sensors/TypedSensor.hpp)) | the sensor computes its reading from the physics, then adds noise and delay | the source copies the last values that its driver received; the sensor adds no noise |
+| Camera images | `FrameSource` ([Camera.hpp](../../include/RobotIK/Robot/Sensors/Camera.hpp)) | the renderer of the 3D view | a real camera: the `UsbCamera` of [A real camera](../tutorials/12-a-real-camera.md) |
+| Messages with other programs (DDS, gRPC, ROS 2) | none yet | — | planned, see below |
+
+A sensor source is called in the cycle: `capture` must not wait, allocate nor throw. When the driver has nothing new, `capture` returns false, and the sensor keeps its last reading, which gets older (`isFresh`). So the driver itself (the thread that reads the bus or the USB port) lives outside the cycle, and the source is the small bridge that copies its last values. The sensor plugs are in `Robot/Sensors/`, not in `Hal/`: a sensor class owns its model, its rate and its delay, and only its source changes.
+
+A network protocol such as DDS (the transport of ROS 2) or gRPC does what the control cycle must never do: it allocates its messages, it waits on sockets, it takes locks, and it can throw. So a transport will be cut in two parts, joined by queues:
+
+```mermaid
+flowchart LR
+    net["Network<br/>DDS, gRPC, ROS 2"] <--> nrt["Non-real-time thread<br/>sockets, decoding, allocations"]
+    nrt -->|"SPSC queue<br/>(commands, goals)"| rt["Real-time cycle<br/>sensor source, backend, mission"]
+    rt -->|"SPSC queue<br/>(measures, states)"| nrt
+```
+
+The non-real-time part runs in its own thread: it talks to the network, decodes the messages and allocates. The real-time part runs in the cycle: it only takes what is ready and puts what it produced. Between them, each direction is a single-producer single-consumer queue (SPSC): a ring of slots reserved before the robot starts, where one thread writes and one thread reads, without a lock and without allocation. A full queue drops or replaces a message; it never blocks the cycle. A source that reads from such a queue is the same `SensorSource` as above.
+
+This is planned, not written: the split in threads waits for the first real robot ([ROADMAP-TEMPS-REEL.md](../../.roadmaps/ROADMAP-TEMPS-REEL.md), decision 5). The two transports of today are not in the cycle: the JSON-RPC socket of [another simulator](../reference/10-external-simulator.md) runs in the thread of the host and never blocks, and the language models over HTTP answer in their own thread ([Talking to the robot](../concepts/09-talking-to-the-robot.md)).
 
 ## 📜 The contract of a backend
 
@@ -92,8 +118,9 @@ A minimal driver for tests is in [Run a mission without the simulator](../guides
 
 ## 🚧 Limits
 
-- No hardware driver is written yet.
-- A backend has no start nor stop of its own: `RobotRuntime::deactivate` puts the actuators in their safe state, but the backend is not told ([ROADMAP-TEMPS-REEL.md](../../ROADMAP-TEMPS-REEL.md), P8).
+- No hardware driver is written yet: neither for the motors nor for the sensors.
+- No network transport runs next to the cycle yet: the real-time and non-real-time threads, and their SPSC queues, are planned.
+- A backend has no start nor stop of its own: `RobotRuntime::deactivate` puts the actuators in their safe state, but the backend is not told.
 - With another simulator, the commands that the skills compute do not go out: the other simulator moves the robot.
 
 ## 🔗 Next

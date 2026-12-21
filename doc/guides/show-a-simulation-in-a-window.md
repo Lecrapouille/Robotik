@@ -32,7 +32,7 @@ ROBOTIK_TRY_LET(simulation,
                 robotik::StandaloneSimulation::openPlugin(scenario, { .view = viewer.makeView() }));
 ```
 
-`makeView()` gives a maker of the view (`ViewMaker`). The simulation calls it on its world when it opens, and it owns the view. Then the simulation puts the floor and the camera where the `host.view` section of `plugin.yaml` asks ([plugin.yaml](../reference/plugin.md)).
+`makeView()` gives a maker of the view (`ViewMaker`). The simulation calls it on its world when it opens, and it owns the view. Then the simulation puts the floor and the camera where the `host.view` section of `plugin.yaml` asks ([plugin.yaml](../reference/01-plugin.md)).
 
 The view is chosen when the simulation opens, and it cannot be added later. The meshes are loaded with the world. A view added later would have to load the world a second time.
 
@@ -75,7 +75,7 @@ The picture is RGB, top row first, as the pictures of the robot cameras. `takePi
 
 ## 👁 Watch without changing the run
 
-With a `RenderedScene`, the robot cameras get real pictures. Without a view, they get none, and the scenario feeds the perception from the truth (`perception.blind`, [scenario file](../reference/scenario-file.md)). So by default, a run with a view is not the same run as a run without one.
+With a `RenderedScene`, the robot cameras get real pictures. Without a view, they get none, and the scenario feeds the perception from the truth (`perception.blind`, [scenario file](../reference/04-scenario-file.md)). So by default, a run with a view is not the same run as a run without one.
 
 To watch a run without changing it, give the option `cameras = false`. The robot cameras then stay as blind as without a view:
 

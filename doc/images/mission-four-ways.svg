@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 404" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Write the mission once, run it four ways</title>
 <desc id="desc">Describe a world and a scenario in YAML and write skills in C++. Run the mission in 3D, as an automated test or in a learning environment. Hardware support is planned.</desc>
@@ -24,7 +24,7 @@ rect { stroke-width: 1.8; }
 .fault { fill: #fff0ef; stroke: #c55748; }
 .guide { stroke: #7993ad; stroke-width: 1.5; stroke-dasharray: 4 4; }
 </style>
-<rect width="900" height="404" rx="16" fill="#ffffff"/>
+<rect width="900" height="430" rx="16" fill="#ffffff"/>
 <text x="450" y="43" class="heading" text-anchor="middle">Write the mission once, run it four ways</text>
 <rect x="24" y="72" width="268" height="82" rx="10" class="file"/>
 <text x="158.0" y="106.0" class="label" text-anchor="middle">World file</text>
@@ -56,4 +56,5 @@ rect { stroke-width: 1.8; }
 <rect x="672" y="300" width="204" height="80" rx="10" class="planned"/>
 <text x="774.0" y="333.0" class="label" text-anchor="middle">Real robot</text>
 <text x="774.0" y="361.0" class="detail" text-anchor="middle">Planned</text>
+<text x="880" y="418" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 210" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 236" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">From the truth to a skill</title>
 <desc id="desc">The truth of the simulation is seen by the camera; perception turns the image into a belief; the skill reads only the belief.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="210" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="236" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">A skill never reads the truth</text>
 <rect x="32" y="90" width="120" height="56" rx="10" class="ok"/>
 <text x="92.0" y="124.0" text-anchor="middle">truth</text>
@@ -40,4 +40,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <rect x="747" y="90" width="120" height="56" rx="10" class="yours"/>
 <text x="807.0" y="124.0" text-anchor="middle">skill</text>
 <text x="32" y="180" class="note">Assertions, metrics and RL rewards read the truth. Skills and observers read the beliefs.</text>
+<text x="880" y="224" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

@@ -1,6 +1,6 @@
 # The family of check-ins, and the three ways an escort goes. The scenarios
 # declare their inputs; the experiment chooses the runs
-# (doc/reference/experiment-file.md, "Generated cases").
+# (doc/reference/08-experiment-file.md, "Generated cases").
 experiment:
   id: reception
   seeds: [1]

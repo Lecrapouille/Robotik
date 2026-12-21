@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 350" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 376" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Robot: your loop moves one joint</title>
 <desc id="desc">A command sets joint2 to 0.3 radians. Your loop advances physics by 0.01 seconds and reads measurements. After 400 steps, the test checks the position.</desc>
@@ -10,7 +10,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .box {fill: #fff; stroke: #397baf; stroke-width: 2;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="350" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="376" rx="16" fill="#f5f8fc"/>
 
 <text x="32" y="40" class="heading">Robot · Your code controls the loop</text>
 <rect x="32" y="75" width="235" height="90" rx="10" class="box"/>
@@ -32,4 +32,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="260" y="275">joint2 → 0.3 rad</text>
 <text x="260" y="305" class="small">Final check: measured position within 0.02 rad of the target</text>
 
+<text x="880" y="364" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

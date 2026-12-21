@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 338" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 364" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Two failures of the wrist camera</title>
 <desc id="desc">The camera is available only from 1 to 3 seconds. Detection starts at 1.01 seconds. By the second failure the arm is reaching for the cube. It releases the cube at 7.17 seconds and finishes at 9.05 seconds.</desc>
@@ -24,7 +24,7 @@ rect { stroke-width: 1.8; }
 .fault { fill: #fff0ef; stroke: #c55748; }
 .guide { stroke: #7993ad; stroke-width: 1.5; stroke-dasharray: 4 4; }
 </style>
-<rect width="900" height="338" rx="16" fill="#ffffff"/>
+<rect width="900" height="364" rx="16" fill="#ffffff"/>
 <text x="450" y="41" class="heading" text-anchor="middle">Two failures of the wrist camera</text>
 <text x="54" y="91" class="label">Camera</text>
 <text x="54" y="210" class="label">Robot</text>
@@ -52,4 +52,5 @@ rect { stroke-width: 1.8; }
 <text x="763.735" y="251" class="detail" text-anchor="middle">Release, return</text>
 <text x="331.54" y="188" class="detail">The arm is already reaching for the cube.</text>
 <text x="450" y="325" class="detail" text-anchor="middle">Simulated time</text>
+<text x="880" y="352" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

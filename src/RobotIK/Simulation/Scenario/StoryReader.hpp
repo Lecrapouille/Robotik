@@ -7,7 +7,7 @@
 
 // ****************************************************************************
 //! @file StoryReader.hpp
-//! Reads the @c story: section of a scenario file (doc/reference/story-file.md)
+//! Reads the @c story: section of a scenario file (doc/reference/07-story-file.md)
 //! into a @ref robotik::StorySpec. Used by Scenario.cpp only.
 //!
 //! @par Contract

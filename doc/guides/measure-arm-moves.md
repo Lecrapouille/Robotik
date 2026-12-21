@@ -23,7 +23,7 @@ The mission publishes the largest values since the start of the run:
 
 ## ✅ Write a limit in the scenario
 
-A metric becomes a verdict in the `assertions:` of the scenario file, like any other value ([Assertions](../reference/scenario-file.md#-assertions)). Plugins publish values; scenarios judge them. No C++ change is necessary.
+A metric becomes a verdict in the `assertions:` of the scenario file, like any other value ([Assertions](../reference/04-scenario-file.md#-assertions)). Plugins publish values; scenarios judge them. No C++ change is necessary.
 
 Experiment on the copy in `build/`, not on the source. Add three lines to `build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place.scenario.yaml`:
 
@@ -91,7 +91,7 @@ limits.tool_speed = robotik::LinearVelocity(0.1);
 robotik::MoveLinearSkill skill("", goal, limits);
 ```
 
-To give the real values of a robot, write them in the `joints:` section of its entity in the world file ([world file](../reference/world-file.md#-entities)). [Size the motors of an arm](size-arm-motors.md) tells how to compute them.
+To give the real values of a robot, write them in the `joints:` section of its entity in the world file ([world file](../reference/02-world-file.md#-entities)). [Size the motors of an arm](size-arm-motors.md) tells how to compute them.
 
 ## 📈 Look at the curves
 
@@ -163,5 +163,5 @@ The values were read with temporary prints in `MotionMeter::update` at each new 
 ## 🔗 See also
 
 - [Joint and linear moves](../concepts/06-joint-and-linear-moves.md): the time law, the track mode, the feedforward and the gravity compensation.
-- [Scenario file](../reference/scenario-file.md#-assertions): the assertions and the list of metrics.
+- [Scenario file](../reference/04-scenario-file.md#-assertions): the assertions and the list of metrics.
 - [Write a good demo](write-a-good-demo.md): assertions that answer one question.

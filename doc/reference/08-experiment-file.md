@@ -2,6 +2,10 @@
 
 [⏫ Reference](README.md)
 
+![The files of a plugin: the experiment is framed, at the top; it names the scenarios it runs.](images/files-experiment.svg)
+
+One run proves little: the cube was at one place, the seed gave one noise. An experiment file (`x.experiment.yaml`) runs one scenario many times: cases that change keys of the scenario or of its world (overrides), several seeds, and cases built from the inputs of the scenario. It is at the top of the files of a plugin, beside `plugin.yaml`, and gives one verdict for all its runs. Why families of runs: [Many runs from one scenario](../concepts/02-worlds-scenarios-experiments.md#-many-runs-from-one-scenario).
+
 HelloWorld ships `experiments/hello.experiment.yaml`:
 
 ```yaml
@@ -53,7 +57,7 @@ hello_experiment: 6/6 runs passed
 | `cases[].overrides` | Changes applied to the files **before** they are read (see below) |
 | `cases[].controller` | Replaces the strategy of the scenario |
 | `cases[].setup` | Faults added to those of the scenario |
-| `cases[].inputs` | Values of [inputs](scenario-file.md#-inputs) of the scenario, `{ name: value }`; the others keep their default |
+| `cases[].inputs` | Values of [inputs](04-scenario-file.md#-inputs) of the scenario, `{ name: value }`; the others keep their default |
 | `cases[].generate` | Makes one case per combination of the values of the inputs ([Generated cases](#-generated-cases)) |
 | `regressions` | A `x.regressions.yaml` file: runs that failed once, played first ([Play the failures again](#-play-the-failures-again)) |
 | `evaluation.assertions` | Added to the assertions of each scenario |
@@ -71,11 +75,11 @@ hello_experiment: 6/6 runs passed
 
 A case is a **variant**, not a change of the previous case: each run reads its files again and rebuilds its world. Several seeds of one case start from the same world, reset.
 
-The JSON report has, for each run: case, scenario, seed, outcome, time, perception mode, metrics, and every assertion with its verdict, value, bound and time. `estimated_limits` lists the joints (`robot.joint`) whose acceleration and jerk were estimated from their speed, because the world file gives no [`joints:` values](world-file.md#-entities) for them; the console prints the same list after the result of the run.
+The JSON report has, for each run: case, scenario, seed, outcome, time, perception mode, metrics, and every assertion with its verdict, value, bound and time. `estimated_limits` lists the joints (`robot.joint`) whose acceleration and jerk were estimated from their speed, because the world file gives no [`joints:` values](02-world-file.md#-entities) for them; the console prints the same list after the result of the run.
 
 ## 🧮 Generated cases
 
-A scenario with [inputs](scenario-file.md#-inputs) has many variants. `generate:` makes the cases from the inputs, instead of one case written per variant:
+A scenario with [inputs](04-scenario-file.md#-inputs) has many variants. `generate:` makes the cases from the inputs, instead of one case written per variant:
 
 ```yaml
 cases:
@@ -93,7 +97,7 @@ cases:
 | `count` | How many runs `random` draws | required for `random` |
 | `seed` | Seed of the draws (not of the runs) | `0` |
 
-The inputs that the case gives in `inputs:` keep their value. The other inputs vary: a `one_of` takes its values, a `range` with a `step` takes every step. The [constraints](scenario-file.md#-inputs) of the scenario remove the combinations they refuse. `all` and `pairwise` look at 20000 combinations at most.
+The inputs that the case gives in `inputs:` keep their value. The other inputs vary: a `one_of` takes its values, a `range` with a `step` takes every step. The [constraints](04-scenario-file.md#-inputs) of the scenario remove the combinations they refuse. `all` and `pairwise` look at 20000 combinations at most.
 
 Each generated case is named by its values, names sorted: `wave_family[limit=6,mode=slow,noise=0.585184]`. The same file gives the same cases. `robotik-run` says what it made, and the text report ends with the coverage, which shows where the failures gather:
 
@@ -154,3 +158,9 @@ Each run of this file is played before the other runs of the experiment, with it
 ![One seed gives a stream to the world, the faults, each sensor and the scenario logic.](images/seed-streams.svg)
 
 Same scenario, same seed: same run, up to rounding. A noise-free channel draws no random number, so turning off the noise of one sensor does not change the others.
+
+## 🔗 See also
+
+- [Getting started](../tutorials/01-getting-started.md#-run-an-experiment): run an experiment.
+- [Recover from a fault](../guides/recover-from-a-fault.md): compare a robot with and without a fault.
+- [Design a scenario](../guides/design-a-scenario.md): the inputs of a scenario and the experiment that plays them.

@@ -10,15 +10,15 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Task | Skill (`.claude/skills/`) | Long doc |
 |------|---------------------------|----------|
 | Create / change a plugin (C++ + manifest) | `robotik-plugin` | doc/tutorials/04-your-first-plugin.md |
-| Write world / scenario / experiment YAML, assertions | `robotik-scenario` | doc/reference/scenario-file.md, world-file.md, ROADMAP-SCENARIOS.md (families of runs) |
-| Make people (actors) move and talk in a scenario | `robotik-scenario` | doc/reference/story-file.md, ROADMAP-HRI.md |
+| Write world / scenario / experiment YAML, assertions | `robotik-scenario` | doc/guides/design-a-scenario.md, doc/reference/04-scenario-file.md, 02-world-file.md, 03-asset-packs.md, 05-behavior-tree-file.md, ROADMAP-SCENARIOS.md (families of runs) |
+| Make people (actors) move and talk in a scenario | `robotik-scenario` | doc/reference/07-story-file.md, ROADMAP-HRI.md |
 | Write a skill, a behavior tree, handle faults | `robotik-skill` | doc/concepts/07-skills-and-behavior-trees.md |
 | Arm motion: trajectories, IK, collisions, path planning | — | ROADMAP-MOTION.md |
 | Plan from a PDDL goal (domain, observers, bindings) | `robotik-skill` | doc/concepts/08-pddl-planner.md |
 | People talk to the robot: language model, dialog tools, `dialog:` | `robotik-scenario` | doc/concepts/09-talking-to-the-robot.md |
 | Change the simulator interface (panels, layouts, scenario editor) | `robotik-simulator` | doc/tutorials/01-getting-started.md |
 | Edit the documentation | `robotik-docs` | doc/README.md |
-| Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-three-programs.md |
+| Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-four-small-programs.md |
 | Find a class or method | — | doc/reference/api/README.md |
 | A word you do not know | — | doc/reference/glossary.md |
 | Change the core | — | doc/architecture/README.md |

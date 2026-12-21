@@ -14,7 +14,7 @@ The words of RobotIK, in simple English. The comments of the headers use them; e
 | **Autonomy** | What decides: skills, scheduler, beliefs, perception, planner. It never sees the truth. | `include/RobotIK/Autonomy/` |
 | **Sim** | Scenes, robot models and YAML data for the simulator. | `include/RobotIK/Simulation/Scene/` and `include/RobotIK/Simulation/Assets/` |
 | **Robot** | One robot: its joints, sensors, actuators and kinematics. | `include/RobotIK/Robot/` |
-| **Backends** | The engines and the drivers that move the joints (MuJoCo). | `include/RobotIK/Simulation/Backends/` |
+| **Backends** | The engines that simulate the joints and the world (MuJoCo, another simulator). | `include/RobotIK/Simulation/Backends/` |
 | **Hal** | What a backend implements and sees: the hardware abstraction layer. | `include/RobotIK/Hal/` |
 | **Common** | Small tools every layer uses: units, errors, signals, random, conditions. | `include/RobotIK/Common/` |
 
@@ -31,7 +31,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Device**: a sensor or an actuator.
 - **Flange**: the plate at the end of an arm, where a tool is screwed.
 - **Frame**: a point and three axes, to say where something is and how it is turned. RobotIK uses Z up, metres and radians.
-- **HAL (hardware abstraction layer)**: the interfaces between the robot code and what moves it (`Hal/`): `RobotBackend`, `RobotIo`, `PhysicsWorld`, `Clock`. A driver of real motors implements them; the skills do not change.
+- **HAL (hardware abstraction layer)**: the interfaces between the robot code and the hardware or the simulator. For the joints, `RobotBackend` and `RobotIo` (`Hal/`): commands out, measures in; for the other sensors, `SensorSource` and `FrameSource`; for a simulator only, `PhysicsWorld`; and the `Clock`. A driver implements them; the skills do not change ([Backends](../architecture/07-backends.md)).
 - **IK (inverse kinematics)**: finding the joint angles that put the tool at a given pose.
 - **Jog**: move the robot by one small step each time a button is pushed: one joint (joint jog) or the tool along a line or about an axis (tool jog, which needs IK). See [The teach pendant](../concepts/04-teach-pendant.md).
 - **Joint**: an axis between two links. *Revolute* turns (radians); *prismatic* slides (metres).
@@ -54,6 +54,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Robot clock**: the time of a robot, given by its backend after each step: the simulated time, or the stamp of the last reading on hardware. In a cell, the decisions read one *clock* for all the robots (see **Clock**).
 - **RobotIo**: what a backend reads and writes of one robot: the joint names, their commands, the measured positions and the base. A view on the arrays of the robot, without the robot class.
 - **Sensor**: a device that measures: camera, IMU (motion), lidar (distance), force-torque.
+- **SPSC queue (single producer, single consumer)**: a ring of slots reserved in advance, where one thread writes and another one reads, without a lock and without allocation. Planned between the real-time cycle and a network transport (DDS, gRPC) ([Sensors and communication](../architecture/07-backends.md#-sensors-and-communication)).
 - **Sensor source**: the driver that gives the values of an IMU, a range scanner or a force-torque sensor on a real robot (`SensorSource`, TypedSensor.hpp). Without one, the sensor computes its values in the simulator. The code that reads the sensor does not know which one.
 - **Frame source**: what gives the images of a camera: the renderer of the simulator, a real webcam, a test that makes pixels (`FrameSource`, Camera.hpp). The code that reads the images does not know which one.
 - **SI units**: metres, seconds, radians, newtons. The types carry them (`Seconds`, `Radians`...), so a length cannot be given for an angle.
@@ -70,7 +71,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 
 - **Allocation (heap allocation)**: asking the system for memory while the program runs (`new`, `malloc`, a `std::vector` that grows). Its duration is not bounded, so the control loop of a robot must not allocate. RobotIK reserves the memory before the robot runs. See [The real-time core](../architecture/14-the-real-time-core.md).
 - **Control period** (`dt`): the time between two steps, often 10 ms in the simulator and 1 to 10 ms on a robot.
-- **Driver**: a backend for real hardware: it sends the commands to the motors and reads their measures over a bus (serial, CAN, EtherCAT). None is written yet.
+- **Driver**: the code that talks to real hardware over a bus (serial, CAN, EtherCAT, USB): a backend that sends the commands to the motors and reads the joints, or the source of a sensor. Only the USB camera of the Webcam tutorial is written.
 - **Handle**: a small number that stands for a joint, a link or a resource, found once by its name (`JointId`, `Revolute`, `LinkRef`, `ResourceId`). Code that runs at every step uses the handle, because a search by name is slow and its time grows with the number of names.
 - **Real time**: a program is real time when its slowest step still finishes before the next control period. It is about the worst case, not the average speed. See [The real-time core](../architecture/14-the-real-time-core.md).
 - **Shared library**: a file of compiled code (`.so` on Linux) that several programs load at run time. RobotIK builds three for its layers: `librobotik-rt`, `librobotik-core` and `librobotik-simulation`; `librobotik-viewer` draws a simulation in 3D, `librobotik-c` gives them a C interface for other languages, and `librobotik-viewer-c` gives the view to that interface.
@@ -101,8 +102,8 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 ## 📦 Assets and packages
 
 - **Asset**: a file a robot project reuses: a robot model, a tool, an object.
-- **Asset pack**: a folder of assets with a `pack.yaml` file that lists them, with a version and a license. A model is named `pack_id.key`, for example `robotik.tools.vacuum`.
-- **Robot file**: a file `x.robot.yaml` that gives one or more robots: a model with its home position, its sensors and its actuators. A world entity names it with `use:` and changes some of its fields ([world file](world-file.md#-reuse-a-robot-the-robot-file)).
+- **Asset pack**: a folder of assets with a `pack.yaml` file that lists them, with a version and a license. A model is named `pack_id.key`, for example `robotik.tools.vacuum` ([Asset packs and robot files](03-asset-packs.md)).
+- **Robot file**: a file `x.robot.yaml` that gives one or more robots: a model with its home position, its sensors and its actuators. A world entity names it with `use:` and changes some of its fields ([The robot file](03-asset-packs.md#-the-robot-file)).
 - **Manifest**: a small file that describes a folder: what it contains, its version, what it needs. `pack.yaml` is the manifest of an asset pack, `plugin.yaml` the manifest of a plugin package.
 - **Package (plugin package)**: a folder with a `plugin.yaml`, a shared library, and its `worlds/`, `scenarios/`, `experiments/`, `data/`. Paths in its files start at this folder.
 - **Plugin**: a shared library (`.so`) that adds a demo to RobotIK: its skills, its scenario logic, its panels. It talks to the host through a C border (ABI) only.
@@ -114,16 +115,16 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 ## 🎯 Mission
 
 - **Agent**: something that maps an observation to an action: a learned policy, a fly brain, a scripted player.
-- **Behavior tree**: a tree of small actions and conditions, ticked again and again, that decides what the robot does next. RobotIK uses BlackThorn.
+- **Behavior tree**: a tree of small actions and conditions, ticked again and again, that decides what the robot does next. RobotIK uses BlackThorn; the file: [The behavior tree file](05-behavior-tree-file.md).
 - **Approach speed**: the speed of a person toward the robot: positive when the person comes nearer, negative when it goes away. See [Perceiving people](../concepts/10-perceiving-people.md#-who-comes-the-speed-toward-the-robot).
 - **Belief**: what the robot thinks is true about an object (its pose, if it is held) or a person (its position, its speed). Beliefs live in the `Beliefs`. They can be wrong or old.
 - **Embedding**: a list of numbers a network gives for a face; two faces of the same person give near lists. See [Perceiving people](../concepts/10-perceiving-people.md#-who-it-is-the-face).
 - **Hysteresis**: a margin that stops a decision from changing back and forth near a threshold (the robot looks at another person only when that person is clearly more important).
-- **Belief error**: the gap between a belief and the truth, measured by the conditions `believed`, `belief_error` and `base_error`. See [Check what the robot believes](scenario-file.md#-check-what-the-robot-believes).
+- **Belief error**: the gap between a belief and the truth, measured by the conditions `believed`, `belief_error` and `base_error`. See [Check what the robot believes](04-scenario-file.md#-check-what-the-robot-believes).
 - **Controller**: what decides in a mission: a behavior tree, a PDDL planner, a GRAFCET, or the scenario logic.
-- **GRAFCET** (IEC 60848): the chart of automation engineers. Steps do actions; a transition between steps fires when its condition, the *receptivity*, is true. A **GEMMA** is a GRAFCET of several graphs (safety, control, production) for the start and stop modes of a machine. See [GRAFCET](scenario-file.md#-grafcet).
-- **Liveness** (vivacité): a cell is live when it can never block. `robotik-run --check` looks for a blocking of the GRAFCET. See [Check that the GRAFCET cannot block](scenario-file.md#-check-that-the-grafcet-cannot-block).
-- **Cycle time, critical circuit**: the cycle time is the time between two parts once the cell runs steadily. The critical circuit is the loop of operations that sets it; only a faster operation on it shortens the cycle. `robotik-run --flowshop` measures both. See [Cycle time](scenario-file.md#-cycle-time).
+- **GRAFCET** (IEC 60848): the chart of automation engineers. Steps do actions; a transition between steps fires when its condition, the *receptivity*, is true. A **GEMMA** is a GRAFCET of several graphs (safety, control, production) for the start and stop modes of a machine. See [GRAFCET](04-scenario-file.md#-grafcet).
+- **Liveness** (vivacité): a cell is live when it can never block. `robotik-run --check` looks for a blocking of the GRAFCET. See [Check that the GRAFCET cannot block](04-scenario-file.md#-check-that-the-grafcet-cannot-block).
+- **Cycle time, critical circuit**: the cycle time is the time between two parts once the cell runs steadily. The critical circuit is the loop of operations that sets it; only a faster operation on it shortens the cycle. `robotik-run --flowshop` measures both. See [Cycle time](04-scenario-file.md#-cycle-time).
 - **Description (`Desc`) and specification (`Spec`)**: two kinds of plain data. A *description* says what exists and is built once (`EntityDesc`, `CellDesc`). A *specification* says what is asked: a goal, a behaviour, a level of simulation (`MissionSpec`, `PlannerSpec`, `SkillSpec`).
 - **Detector**: an algorithm that finds objects in an image (color blobs, AprilTags, a neural network).
 - **ECS (entity, component, system)**: a way to store data. An *entity* is an id, a *component* is plain data put on it, a *system* is a loop over the entities that have some components. Fast, because data of one kind sits side by side. Compages stores the world this way.
@@ -131,7 +132,7 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 - **Fidelity**: how real a part of the simulation is, on three axes (`Robot/Fidelity.hpp`). *Physics* (`PhysicsFidelity`): `abstract` (an object follows the tool), `rigid`, `contact`. *Perception* (`PerceptionFidelity`): `truth`, `noisy_truth`, `sensed` (see *perception fidelity*). *Localization* (`LocalizationFidelity`): `truth`, `plugin`.
 - **Grasp model**: how the simulation makes a gripper hold an object, for a given physics fidelity.
 - **Ground truth**: the real state of the simulated world. Metrics, assertions and RL rewards may read it. Skills, observers and scenario logics read beliefs instead, unless the scenario asks for a truth fidelity.
-- **Localization**: where the base pose a skill reads comes from. `truth`: the true base, copied (a mock). `plugin`: an algorithm of the plugin estimates it. Sensors and truth queries always use the true base. See [Localization](scenario-file.md#-localization).
+- **Localization**: where the base pose a skill reads comes from. `truth`: the true base, copied (a mock). `plugin`: an algorithm of the plugin estimates it. Sensors and truth queries always use the true base. See [Localization](04-scenario-file.md#-localization).
 - **Memory (of the robot)**: the facts the robot wrote about what it did (`greeted_person_2 = 1`), read by the condition `(memory k)`. They are beliefs, not truth.
 - **Mission**: a job for a team of robots: a controller, the scheduler of the skills, the beliefs, the dialog. The `Mission` class runs it on a `RobotTeam`, on real robots or in the simulator; it reads no truth.
 - **Simulated mission** (`SimulatedMission`): a mission that owns its cell, in the simulator. It adds what only a simulation has: the physics and the truth, the story of the people, the faults it injects, the beliefs it may copy from the truth, and the scenario logic.
@@ -141,7 +142,7 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 - **Robot team**: the robots of a cell that move together, with their shared resources, the devices of the cell and one clock. At each step, every robot sends its commands, the shared physics moves once, then every robot reads its measures. The `RobotTeam` class holds it, without physics engine nor 3D world; `RoboticCell` derives from it.
 - **Cell context** (`CellContext`): what decides for the whole cell reads: the beliefs, the time, the robots (read only) and the devices of the cell, with no robot chosen. The planner, its observers, the conditions of a tree and the skills of the cell read it. See [Cells and factories](../concepts/11-cells-and-factories.md).
 - **Cell skill** (`CellSkill`): a skill that drives no robot, but devices of the cell or of a plugin (a belt). It gets the cell context.
-- **Devices of the cell**: the sensors and actuators fixed to the cell, not to a robot (a camera above the table): world file `cell:`, resources `cell.<device>` ([world file](world-file.md#-devices-of-the-cell)).
+- **Devices of the cell**: the sensors and actuators fixed to the cell, not to a robot (a camera above the table): world file `cell:`, resources `cell.<device>` ([world file](02-world-file.md#-devices-of-the-cell)).
 - **Run (of a skill)**: one execution of a skill, from its request to its end. Its ticket is a `RunId`.
 - **RunId (ticket)**: what `request` returns: the skill and the number of the request. A caller reads and cancels its own run with it.
 - **Scenario logic** (`ScenarioLogic`): the C++ part of a scenario: its skills, its metrics, what it does at each step.
@@ -180,25 +181,25 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 
 ## 🎬 Scenarios and runs
 
-- **Actor**: an entity of the world that moves by itself, a person or a vehicle. The story moves it; no skill commands it and no physics acts on it ([actors](world-file.md#-actors)).
+- **Actor**: an entity of the world that moves by itself, a person or a vehicle. The story moves it; no skill commands it and no physics acts on it ([actors](02-world-file.md#-actors)).
 - **Assertion**: a condition checked during or at the end of a run (`(inside red_cube box)`), with a verdict: passed, failed, pending, or not applicable (its `when:` was false).
 - **Case**: one variant of an experiment (a scenario plus overrides).
-- **Condition**: a question about the run, in the notation of PDDL: `(< time 30)`, `(inside red_cube box)`, `(and ... )`. The operator comes first, inside parentheses. RobotIK reads it once when the scenario loads and refuses an unknown name ([conditions](scenario-file.md#-conditions)).
-- **Event (of a story)**: a list of actions that one actor plays when a condition becomes true ([events](story-file.md#-events)). Not a host event of a plugin.
+- **Condition**: a question about the run, in the notation of PDDL: `(< time 30)`, `(inside red_cube box)`, `(and ... )`. The operator comes first, inside parentheses. RobotIK reads it once when the scenario loads and refuses an unknown name ([conditions](04-scenario-file.md#-conditions)).
+- **Event (of a story)**: a list of actions that one actor plays when a condition becomes true ([events](07-story-file.md#-events)). Not a host event of a plugin.
 - **Experiment**: several cases, each run with several seeds, compared.
-- **Buffer**: what holds the parts between two cells of a factory (a belt, a shelf), with a capacity and a transit time ([factory file](factory-file.md)).
+- **Buffer**: what holds the parts between two cells of a factory (a belt, a shelf), with a capacity and a transit time ([factory file](09-factory-file.md)).
 - **Cycle time**: the time between two parts at the end of a line that runs at full speed. Its slowest machine, its bottleneck, sets it. See [Cells and factories](../concepts/11-cells-and-factories.md#-the-cycle-time-a-flowshop-in-max-plus-algebra).
 - **Factory**: several cells, each a scenario with its own physics, joined by buffers and run on one clock (`x.factory.yaml`, run by `robotik-run`).
 - **Flowshop**: a factory where every part visits the same machines in the same order. Its cycle time comes from max-plus algebra; TimedPetriNetEditor opens its table (`.flowshop`).
-- **Input**: what changes from one run of a scenario to the next (`arrival`, `host_here`), declared with its limits in `inputs:`. The run chooses its value; the files read it as `${input.x}`, the conditions as `(input x)` ([Inputs](scenario-file.md#-inputs)).
+- **Input**: what changes from one run of a scenario to the next (`arrival`, `host_here`), declared with its limits in `inputs:`. The run chooses its value; the files read it as `${input.x}`, the conditions as `(input x)` ([Inputs](04-scenario-file.md#-inputs)).
 - **Metric**: a named number a run publishes (`time`, `laps`).
 - **Outcome**: why a run ended: success, failure, timeout, stop condition.
 - **Place**: a named point of the floor in a story (`counter: [1.6, 0.0]`), a target of the moves.
 - **Run report**: what a run leaves: outcome, verdicts, metrics, seed, and how real it was (physics and perception fidelity).
 - **Scenario**: a world plus what happens in it (controller, faults) and how it is judged (timeout, assertions).
 - **Seed**: the number that fixes all random draws. Same seed, same run.
-- **Slot**: one piece of the meaning of a sentence, named by the scenario (`name`, `host`, `time`). A sentence tells a value for a slot or asks for it: `(told woman name)`, `(asked robot time)` ([what a sentence means](story-file.md#-what-a-sentence-means)).
-- **Story**: what the actors of the world do during a scenario: places, variables and events, in the `story:` section of the scenario file ([the story](story-file.md)).
+- **Slot**: one piece of the meaning of a sentence, named by the scenario (`name`, `host`, `time`). A sentence tells a value for a slot or asks for it: `(told woman name)`, `(asked robot time)` ([what a sentence means](07-story-file.md#-what-a-sentence-means)).
+- **Story**: what the actors of the world do during a scenario: places, variables and events, in the `story:` section of the scenario file ([the story](07-story-file.md)).
 - **Utterance**: a sentence an actor or a robot said, with its id, its text, whom it was said to, when, and the slots it tells and asks: `(said woman hello)`.
 - **World**: the file that lists what exists at the start: robots, tools, objects and their poses.
 

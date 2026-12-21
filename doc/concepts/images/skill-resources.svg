@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 326" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Resources of two skills</title>
 <desc id="desc">Grasp needs the arm and the gripper, exclusive, and the camera, shared. LookAround needs the head camera, shared. Two skills can run together when their exclusive resources differ.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="300" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="326" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">What each skill reserves</text>
 <rect x="32" y="70" width="400" height="200" rx="10" class="yours"/>
 <text x="48" y="100">Grasp</text>
@@ -40,4 +40,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="696" y="146" class="small">shared</text>
 <text x="468" y="230" class="note">exclusive: one skill at a time</text>
 <text x="468" y="252" class="note">shared: several skills together</text>
+<text x="880" y="314" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

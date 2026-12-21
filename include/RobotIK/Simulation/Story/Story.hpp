@@ -16,7 +16,7 @@
 //! does by itself, like the @c simulate side of a scenario logic. No skill
 //! commands an actor, and an actor never commands a robot. Conditions read
 //! the state of the story with the queries @c (event_done e),
-//! @c (said who id), @c (story_var name)... (doc/reference/story-file.md).
+//! @c (said who id), @c (story_var name)... (doc/reference/07-story-file.md).
 //!
 //! @par Contract
 //! - Promises: the same seed gives the same story, step for step; it runs

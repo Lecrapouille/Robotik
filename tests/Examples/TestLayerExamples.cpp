@@ -7,7 +7,7 @@
 
 // The smallest program of each layer, kept here so that it always builds and
 // runs. The Robot layer one is OpenRobot.MovesAJointInAFewLines
-// (tests/Robot/TestStandaloneRobot.cpp). doc/tutorials/02-three-programs.md shows them.
+// (tests/Robot/TestStandaloneRobot.cpp). doc/tutorials/02-four-small-programs.md shows them.
 
 #include "main.hpp"
 

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 546" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">The decision layers</title>
 <desc id="desc">Each layer is optional and uses the one below it. A language model turns the words of a person into a goal or a skill. The PDDL planner turns a goal into a plan and runs it as a behavior tree. A behavior tree orders the skills and handles failures. The skills command the robot.</desc>
@@ -24,7 +24,7 @@ rect { stroke-width: 1.8; }
 .fault { fill: #fff0ef; stroke: #c55748; }
 .guide { stroke: #7993ad; stroke-width: 1.5; stroke-dasharray: 4 4; }
 </style>
-<rect width="900" height="520" rx="16" fill="#ffffff"/>
+<rect width="900" height="546" rx="16" fill="#ffffff"/>
 <text x="450" y="43" class="heading" text-anchor="middle">The decision layers</text>
 <rect x="170" y="72" width="540" height="68" rx="10" class="panel"/>
 <text x="440.0" y="99.0" class="label" text-anchor="middle">Language model</text>
@@ -55,4 +55,5 @@ rect { stroke-width: 1.8; }
 <text x="440.0" y="479.0" class="detail" text-anchor="middle">joints, sensors, moves</text>
 <text x="154" y="465" class="detail" text-anchor="end">always</text>
 <text x="726" y="465" class="detail">concepts 04-06</text>
+<text x="880" y="534" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

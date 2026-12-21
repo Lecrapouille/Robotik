@@ -100,7 +100,7 @@ Each request to the model carries a text made from the beliefs, never from the t
 
 A test must give the same verdict at each run, without a network. The default model is a script: `x.dialog_script.yaml` gives, for each sentence heard, the dialog tool and the values to answer, or the words to say. The scenario runs as with a real model, and the conversation and the checks of the values are the same code.
 
-The person of a test is the list `dialog.user`: each sentence waits for the robot, until it asks a question or until it has nothing left to do, and the run ends after the last one. The scenario needs no timing and no `stop_when`: the assertions judge the result. A [story](../reference/story-file.md) stays the tool for several people, a body that walks, or a sentence at a precise time ("stop!" during a motion).
+The person of a test is the list `dialog.user`: each sentence waits for the robot, until it asks a question or until it has nothing left to do, and the run ends after the last one. The scenario needs no timing and no `stop_when`: the assertions judge the result. A [story](../reference/07-story-file.md) stays the tool for several people, a body that walks, or a sentence at a precise time ("stop!" during a motion).
 
 A real model is a file `<name>.llm.yaml`: the provider (`openai` for OpenAI, Ollama and llama.cpp, `anthropic` for Claude), the address, the model name. It is not in the package: the model depends on the computer, not on the job. RobotIK gives `local` (Qwen on this computer), `claude`, `openai` and `mistral` in `data/llms/`, and you put your own in `~/.config/robotik/llms/`. The key of the API is never in a file: the file names the environment variable that holds it (`api_key_env: ANTHROPIC_API_KEY`). The scenario does not need to name a model: the person who runs it chooses one for every dialog, with `--llm local` or the Model list of the Conversation panel, as an experiment changes the physics fidelity of a case. With `record:`, each exchange with a real model is written as a script, which the scripted model then plays again in a test.
 
@@ -141,5 +141,5 @@ The scripted model answers at once: it is a mock of a model without delay, and t
 ## 🔗 See also
 
 - [A robot that talks](../tutorials/11-a-robot-that-talks.md): the tutorial.
-- [Dialog](../reference/scenario-file.md#-dialog): the keys of `dialog:`, of `x.llm.yaml` and of `x.dialog_script.yaml`.
+- [Dialog](../reference/04-scenario-file.md#-dialog): the keys of `dialog:`, of `x.llm.yaml` and of `x.dialog_script.yaml`.
 - [Perceiving people](10-perceiving-people.md#-hear-a-perfect-transcript-first): the microphone and the story.

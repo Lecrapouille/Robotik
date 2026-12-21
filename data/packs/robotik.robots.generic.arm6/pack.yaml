@@ -26,6 +26,6 @@ models:
 
 # Robots ready for a world: a model with its start position and its
 # devices. A world takes one with `use: robotik.robots.generic.arm6.<robot name>`.
-# The robot names are in the files (doc/reference/world-file.md).
+# The robot names are in the files (doc/reference/02-world-file.md).
 robots:
   - arm_6axis.robot.yaml        # arm_6axis, arm_6axis_camera

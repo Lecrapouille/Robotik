@@ -9,11 +9,15 @@ For the full API reference, including method contracts, run `make doc` from the 
 The code uses these conventions:
 
 - The namespace is `robotik`.
-- Headers belong to layers: `RobotIK/Robot/` (one robot), `RobotIK/Simulation/Cell/` (robots and objects in one physics), `RobotIK/Autonomy/` (skills, beliefs, planner), `RobotIK/Mission/` (a job in C++), and `RobotIK/Simulation/Package/` (files and plugins). Below the robot, `RobotIK/Hal/` and `RobotIK/Simulation/Backends/` connect the physics or the hardware. Shared types are in `RobotIK/Common/`. See [Architecture](../../architecture/README.md) and the [glossary](../glossary.md).
+- Headers belong to layers: `RobotIK/Robot/` (one robot), `RobotIK/Simulation/Cell/` (robots and objects in one physics), `RobotIK/Autonomy/` (skills, beliefs, planner), `RobotIK/Mission/` (a job in C++), and `RobotIK/Simulation/Package/` (files and plugins). Below the robot, `RobotIK/Hal/` and `RobotIK/Simulation/Backends/` connect the physics or the hardware. Shared types are in `RobotIK/Common/`; the 3D view is in `RobotIK/Viewer/`. The diagram below shows which library holds which headers. See [Architecture](../../architecture/README.md) and the [glossary](../glossary.md).
 - File readers return a `Result`. Propagate errors with `ROBOTIK_TRY`, `ROBOTIK_TRY_ASSIGN` or `ROBOTIK_TRY_LET`. Programming errors throw exceptions. See [Errors](result.md).
 - Parameter names start with `p_`; member names start with `m_`.
 - Physical quantities use SI units: metres, radians, seconds, newtons. Their types, such as `Seconds` and `Radians`, come from `RobotIK/Common/Math.hpp` and match those in Compages (`compages::si`). The same header gives `distance(a, b)` and `planarDistance(a, b)` (X and Y only) between two points or two poses, as a `Length`.
 - The z-axis points up, as in URDF.
+
+![Four libraries, from the robot to the 3D view: librobotik-rt (Common, Hal, Robot), librobotik-core (Autonomy, Mission), librobotik-simulation (Sim, Cell, Package, Backends) and librobotik-viewer. For each one: its public headers, the third parties seen in them, and the third parties hidden in src/RobotIK.](../../architecture/images/public-and-private.svg)
+
+Only the headers of `include/RobotIK/` are public: the classes of this page. The files of `src/RobotIK/` (the planner engine, the MuJoCo code, the Kairos glue) can change at any time, and a plugin never includes them. A plugin links `librobotik-simulation`; a program for a real robot links `librobotik-core` or `librobotik-rt` ([Which library does a program link?](../../architecture/02-the-layers.md#-which-library-does-a-program-link)).
 
 | I want to… | Use | Page |
 |------------|-----|------|

@@ -449,7 +449,7 @@ struct CellDesc
 //! Tells whether a shaped prop is handled by the physics engine: a prop
 //! with rigid physics, a box that a rigid gripper can take, or a container
 //! that can receive rigid objects. It reads the description only. See
-//! doc/reference/scenario-file.md, "Physics fidelity".
+//! doc/reference/04-scenario-file.md, "Physics fidelity".
 //! @param p_world World of the prop.
 //! @param p_prop An entity of @p p_world.
 //! @return False for anything else than a prop with a shape.

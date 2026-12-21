@@ -68,7 +68,7 @@ A program with one robot and a 3D scene calls `StandaloneRobot::step`, which doe
 
 After the mission step, [`Simulation::settle`](../../src/RobotIK/Simulation/Package/Simulation.cpp) judges the assertions of the current step. It then checks the result of the controller, a stop asked by the scenario logic, the end of a dialog and the timeout. When the run ends, `finish` judges the final assertions.
 
-A controller can succeed while a final assertion fails: the arm may release the cube outside the box. The [scenario file](../reference/scenario-file.md#-assertions) says which results count as a pass.
+A controller can succeed while a final assertion fails: the arm may release the cube outside the box. The [scenario file](../reference/04-scenario-file.md#-assertions) says which results count as a pass.
 
 ## 🔗 Next
 

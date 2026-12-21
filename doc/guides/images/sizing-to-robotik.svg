@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 496" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Give the sizing to RobotIK and check it</title>
 <desc id="desc">Four values go in four places: the speed and effort limits in the URDF, the acceleration and jerk in the world file, the rotor inertia in MujocoOptions armature, the payload as an entity with a mass in the world file. The scenario runs. Then read three results: the tracking error metric, the Joint plots panel with the effort, and the CSV for the RMS torque.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="470" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="496" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">From the sizing to a checked run</text>
 <rect x="30" y="70" width="195" height="90" rx="10" class="file"/>
 <text x="46" y="100">URDF</text>
@@ -52,4 +52,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M450 305 L450 330 L160 330 L160 358" class="arrow"/>
 <path d="M450 305 L450 330 L450 330 L450 358" class="arrow"/>
 <path d="M450 305 L450 330 L740 330 L740 358" class="arrow"/>
+<text x="880" y="484" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

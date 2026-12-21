@@ -9,7 +9,7 @@
 //! @file ExternalServer.hpp
 //! The TCP socket on which another simulator talks to a host of RobotIK:
 //! one client at a time, one JSON message per line
-//! (doc/reference/external-simulator.md).
+//! (doc/reference/10-external-simulator.md).
 //!
 //! @par Contract
 //! - Promises: @ref receive never blocks; it gives whole lines only, in the

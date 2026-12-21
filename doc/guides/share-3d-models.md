@@ -33,7 +33,7 @@ models:
   arm: my_arm.urdf
 ```
 
-The keys are `id`, `version`, `license`, `source`, `description`, `models` and, optionally, `robots` ([step 5](#-5-give-a-ready-robot)). Each entry of `models` gives a key and a file, relative to the folder of the pack. The `license` is an SPDX expression: it tells who can copy the models. Write `NOASSERTION` when nobody checked it yet (the ABB meshes are in this case). Check the license before you give the files to other people.
+The keys are `id`, `version`, `license`, `source`, `description`, `models` and, optionally, `robots` ([step 5](#-5-give-a-ready-robot); every key: [pack.yaml](../reference/03-asset-packs.md#-packyaml)). Each entry of `models` gives a key and a file, relative to the folder of the pack. The `license` is an SPDX expression: it tells who can copy the models. Write `NOASSERTION` when nobody checked it yet (the ABB meshes are in this case). Check the license before you give the files to other people.
 
 ## 🔌 3. Declare the pack in the plugin
 
@@ -80,7 +80,7 @@ robots:
   - arm.robot.yaml
 ```
 
-A world names the robot `use: my.robots.ready_arm` and gives only the `id` and the `pose`. The rules of the merge are in [the world file](../reference/world-file.md#-reuse-a-robot-the-robot-file).
+A world names the robot `use: my.robots.ready_arm` and gives only the `id` and the `pose`. The rules of the merge are in [The robot file](../reference/03-asset-packs.md#-the-robot-file).
 
 ## 🐞 6. Read the errors
 
@@ -100,20 +100,10 @@ In the simulator, the **Assets** panel lists every pack with its version, its li
 
 ## 🔎 How the resolver chooses
 
-The resolver looks for packs in this order:
-
-1. the folder in `$ROBOTIK_DATA`;
-2. `data/packs` next to the folder of the executable;
-3. `share/robotik/packs` of the install prefix;
-4. the pack of each plugin (`resources.directory`).
-
-The first pack with an id wins. If another folder has a pack with the same id and another version, the resolver reports a conflict.
-
-When two pack ids fit a model id, the longest one wins: `robotik.robots.generic.arm6.robot_6axis` is in the pack `robotik.robots.generic.arm6`, not in a pack `robotik.robots.generic`.
-
-The packs `robotik.robots.generic.*` hold robots made up for RobotIK (an arm, a mobile base, a gantry, a SCARA). They copy no real product. The real, commercial robots have the name of their maker: `robotik.robots.abb`, `robotik.robots.t12`.
+The resolver looks first in `$ROBOTIK_DATA`, then next to the executable, then in the install prefix, and last in the packs of the plugins. The first pack with an id wins; a second pack with the same id and another version is a conflict. The full order, and which pack wins when two ids fit a model: [Where the resolver looks](../reference/03-asset-packs.md#-where-the-resolver-looks). The packs that RobotIK has: [The shared packs of RobotIK](../reference/03-asset-packs.md#-the-shared-packs-of-robotik).
 
 ## 🔗 See also
 
 - [Mount a tool on a robot](mount-a-tool.md): the tools of the pack `robotik.tools`.
-- [Plugin reference](../reference/plugin.md): all the keys of `plugin.yaml`.
+- [Asset packs and robot files](../reference/03-asset-packs.md): every key of `pack.yaml` and of a robot file.
+- [Plugin reference](../reference/01-plugin.md): all the keys of `plugin.yaml`.

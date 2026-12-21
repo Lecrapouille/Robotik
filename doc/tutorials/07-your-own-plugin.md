@@ -193,7 +193,7 @@ make robotik_my_robot
 nod: 1/1 runs passed
 ```
 
-The line `estimated acceleration and jerk` is a warning, not a failure. The world file gives no acceleration nor jerk limit for these joints, so RobotIK uses a cautious estimate: the acceleration is the maximum speed divided by 0.4 s, and the jerk is the acceleration divided by 0.4 s. The moves are slow but safe. Give the real limits of your motors in the world file to make them faster (the key `joints` of an entity, [world file](../reference/world-file.md#-entities)).
+The line `estimated acceleration and jerk` is a warning, not a failure. The world file gives no acceleration nor jerk limit for these joints, so RobotIK uses a cautious estimate: the acceleration is the maximum speed divided by 0.4 s, and the jerk is the acceleration divided by 0.4 s. The moves are slow but safe. Give the real limits of your motors in the world file to make them faster (the key `joints` of an entity, [world file](../reference/02-world-file.md#-entities)).
 
 To keep the plugin in each build, add `MyRobot` to the `PLUGINS` list of the root `Makefile`. Then `make` builds it with the other plugins. In the simulator, the plugin is in **Demos → My robot → Nod**.
 
@@ -255,6 +255,8 @@ Now the run passes. The assertion found a mistake in the world file that the C++
 
 ## 🔗 Next
 
-Your scenario logic gives all the commands itself. In the last tutorial, you give a goal, and a planner finds the skills to run.
+Your scenario logic gives all the commands itself. In the next tutorial, you give a goal, and a planner finds the skills to run.
+
+Every key of the files of your plugin: [Plugins](../reference/01-plugin.md), [The world file](../reference/02-world-file.md), [Asset packs and robot files](../reference/03-asset-packs.md) (to give your robot to other plugins), [The scenario file](../reference/04-scenario-file.md).
 
 Next: [A planned pick and place](08-a-planned-pick-and-place.md).

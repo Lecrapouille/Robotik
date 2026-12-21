@@ -2,9 +2,11 @@
 
 [⏫ Reference](README.md)
 
+![The files of a plugin: the story is framed, among the optional files that a scenario names.](images/files-story.svg)
+
 A robot that works among people is tested with people around it. The **story** says what these people do during a run: a visitor walks to the desk, turns to the robot, says why she is here, waits, then goes to the meeting room. A story is data in the scenario file, like the assertions: no C++ moves the people. The idea comes from the storyboard of [ASAM OpenSCENARIO](https://www.asam.net/standards/detail/openscenario/), which tests cars in traffic.
 
-The people are **actors**: entities of type `actor` in the [world file](world-file.md#-actors). The story moves them in simulated time. It runs headless too: without a view, an actor is a point that moves, and every condition and assertion works the same. The demo [Reception](../../demos/Reception/scenarios/welcome.scenario.yaml) uses most of the keywords of this page.
+The people are **actors**: entities of type `actor` in the [world file](02-world-file.md#-actors). The story moves them in simulated time. It runs headless too: without a view, an actor is a point that moves, and every condition and assertion works the same. The demo [Reception](../../demos/Reception/scenarios/welcome.scenario.yaml) uses most of the keywords of this page.
 
 ```yaml
 scenario:
@@ -39,7 +41,7 @@ scenario:
 
 | Key | Value | Default |
 |-----|-------|---------|
-| `places` | Named points of the floor, `name: [x, y]` or `[x, y, z]` (m, world frame), or `name: { of: entity, at: [x, y] }`: a point that follows an entity, in its frame (x forward, y left), turned by its heading only, such as a spot in front of a robot that moves. Without `at`, the place is where the entity stands, such as a desk whose pose [another simulator](external-simulator.md) gives. A target may name them | none |
+| `places` | Named points of the floor, `name: [x, y]` or `[x, y, z]` (m, world frame), or `name: { of: entity, at: [x, y] }`: a point that follows an entity, in its frame (x forward, y left), turned by its heading only, such as a spot in front of a robot that moves. Without `at`, the place is where the entity stands, such as a desk whose pose [another simulator](10-external-simulator.md) gives. A target may name them | none |
 | `variables` | Story variables and their value at the start, `name: number`. Actions `set` and `add` change them; conditions read them with `(story_var name)` | none |
 | `behaviors` | Lists of actions written once, with parameters; an event plays one with `call` ([Behaviors](#-behaviors-written-once)) | none |
 | `actors` | What each actor knows, `id: { knows: { name: value } }`, read as `${knows.name}` in its events ([Actors that know](#-actors-that-know)) | none |
@@ -55,7 +57,7 @@ An event is a list of actions that one actor plays when a condition becomes true
 | `id` | Unique name, without space, `(` or `.`. Conditions name it: `(event_done arrive)` | required |
 | `for_each` | One event per value: `{ slot: [name, host] }` makes two events, `${slot}` replaced in each, the `id` too ([One event per value](#-one-event-per-value)) | none |
 | `actor` | The actor that plays it. Without an actor, the event may only use `wait`, `wait_until`, `set`, `add`, `start`, `stop`, `choose` | none |
-| `start` | The condition that starts it ([conditions](scenario-file.md#-conditions)) | none: it starts at once |
+| `start` | The condition that starts it ([conditions](04-scenario-file.md#-conditions)) | none: it starts at once |
 | `after` | An event or a list of events that must be done (once at least) before it starts | none |
 | `delay` | Seconds between the start and the first action | `0` |
 | `repeat` | How many times it may run: a whole number (1, 2...), or `forever` | `1` |
@@ -163,7 +165,7 @@ The words of a sentence change from one run to the next ("I am Alice", "My name 
 
 A slot is a word of the scenario (`name`, `host`, `time`): the core does not know any. `(told woman time)` and `(asked robot time)` read the meaning, whatever the words. The robot gives the meaning of its own sentences in C++ (`Speaker::Sentence::tells` and `asks`).
 
-The scenario chooses what the microphone of the robot gives ([hearing](scenario-file.md#-hearing)): the words only, or the words and their meaning.
+The scenario chooses what the microphone of the robot gives ([hearing](04-scenario-file.md#-hearing)): the words only, or the words and their meaning.
 
 A **clip role** names a clip of the model: `play: wave` plays the clip that the `clips:` map of the actor gives for `wave`, or the clip named `wave` when the map has no entry. The story itself chooses the roles `idle`, `walk`, `run` and `talk`. A clip that the model does not have is written once in the terminal, and the actor plays nothing.
 
@@ -317,7 +319,7 @@ An event with `for_each` stands for one event per value, written once:
     - call: { behavior: answer, args: { slot: "${slot}" } }
 ```
 
-The events are made when the file is read: the run, the log and the queries see `answer_name`, `answer_host` and `answer_time`. With several names, there is one event per combination of their values. Two events with the same id are a load error: put `${name}` in the id. An [assertion](scenario-file.md#-one-assertion-for-several-values) takes `for_each` too.
+The events are made when the file is read: the run, the log and the queries see `answer_name`, `answer_host` and `answer_time`. With several names, there is one event per combination of their values. Two events with the same id are a load error: put `${name}` in the id. An [assertion](04-scenario-file.md#-one-assertion-for-several-values) takes `for_each` too.
 
 ### 📥 Imports
 
@@ -353,11 +355,11 @@ Conditions of the story, `stop_when` and the assertions may ask these queries. T
 | `(at a target [tolerance])` | 1 when the entity `a` is within `tolerance` (default 0.5 m) of the target, measured on the floor. The target may be a place |
 | `(heading_error a target)` | The angle (rad, in [0, π]) between where the entity `a` faces (its +X axis) and the direction of the target |
 
-`(distance a b)` and the other queries of the world work with actors too ([conditions](scenario-file.md#-conditions)).
+`(distance a b)` and the other queries of the world work with actors too ([conditions](04-scenario-file.md#-conditions)).
 
 ## 🎲 Seeds
 
-The same seed gives the same story, step for step. The seed draws the times of `wait: [min, max]`, the branches of `choose`, and the `randomize` offsets of the actors in the world file. Each event draws from its own stream, made from the seed and its id: when you add, remove or change an event, the draws of the other events stay the same. An experiment with several seeds therefore plays several variants of one story ([The experiment file](experiment-file.md)).
+The same seed gives the same story, step for step. The seed draws the times of `wait: [min, max]`, the branches of `choose`, and the `randomize` offsets of the actors in the world file. Each event draws from its own stream, made from the seed and its id: when you add, remove or change an event, the draws of the other events stay the same. An experiment with several seeds therefore plays several variants of one story ([The experiment file](08-experiment-file.md)).
 
 ## 📋 What the run reports
 
@@ -414,7 +416,7 @@ The `Mission` plays the story of its scenario on its own world. Another program,
 
 The program compiles the conditions of the story with its own vocabulary (the `p_compile` argument of the `Story` constructor); `storyQueries` ([StoryQueries.hpp](../../include/RobotIK/Simulation/Story/StoryQueries.hpp)) gives it the queries of this page. To tell the robot's sentences to the story, it calls `Story::addUtterance`.
 
-A program in another language, or built with another compiler, plays the whole scenario with RobotIK over a TCP port: [Another simulator](external-simulator.md).
+A program in another language, or built with another compiler, plays the whole scenario with RobotIK over a TCP port: [Another simulator](10-external-simulator.md).
 
 ## 🚧 Limits
 
@@ -423,8 +425,11 @@ A program in another language, or built with another compiler, plays the whole s
 - A robot hears a perfect transcript: no noise, no missed word.
 - The `expression` action has no effect on the picture until the renderer reads morph targets.
 
-[ROADMAP-HRI.md](../../ROADMAP-HRI.md) lists what is planned.
+See the [Reception scenarios](../../demos/Reception/README.md) for examples.
 
 ## 🔗 See also
 
-[The world file: actors](world-file.md#-actors) · [The scenario file](scenario-file.md) · [Glossary](glossary.md)
+- [The world file: actors](02-world-file.md#-actors): where the people are declared.
+- [The scenario file](04-scenario-file.md): the scenario that holds the story.
+- [A robot that talks](../tutorials/11-a-robot-that-talks.md): a visitor of the story talks to the robot.
+- [How the robot perceives people](../concepts/10-perceiving-people.md): what the robot sees of the actors.

@@ -41,7 +41,7 @@ The same colour has the same meaning in every diagram:
 | grey (`lib`) | a third-party library |
 | dashed (`future`) | planned, not done yet |
 
-The overview diagrams of the README and of the first architecture pages use the class `Overview` (in `diagrams.py`). It has its own sheet with a white background, so that it reads the same on a light or a dark GitHub page. Its method `panel(x, y, w, h, kind, title, *lines)` draws a box with a centred title. Its colours follow the libraries: blue (`sim`) for `librobotik-simulation`, green (`core`, `rt`) for `librobotik-core` and `librobotik-rt`, and a dashed border (`planned`) for the hardware that is not supported yet. Orange (`yours`) and violet (`file`) keep their meaning, and white (`panel`, `item`) is outside RobotIK. Green is kept for the code that runs on the robot: the files are violet so that the two never look alike. The legend for the readers is in the README and in [Read the diagrams](../README.md#-read-the-diagrams): keep these tables in step.
+The overview diagrams of the README and of the first architecture pages use the class `Overview` (in `diagrams.py`). It has its own sheet with a white background, so that it reads the same on a light or a dark GitHub page. Its method `panel(x, y, w, h, kind, title, *lines)` draws a box with a centred title. Its colours follow the libraries: blue (`sim`) for `librobotik-simulation`, green (`core`, `rt`) for `librobotik-core` and `librobotik-rt`, and a dashed border (`planned`) for the hardware that is not supported yet. Orange (`yours`) and violet (`file`) keep their meaning, and white (`panel`, `item`) is outside RobotIK. Green is kept for the code that runs on the robot: the files are violet so that the two never look alike. The legend for the readers is in one place, [Read the diagrams](../README.md#-read-the-diagrams): keep it in step with these tables. The small colour squares of that table (`doc/images/colours/*.svg`) are written by the same script (`SWATCHES`): change a colour there and in the sheet together. Every diagram ends with a line that points to it (`FOOTER` in `svgkit.py`, added by `render`); a drawing written by hand copies the same `<text>` line at its bottom.
 
 `diagrams.py` is one long script, cut in groups. Each diagram is a block of about twenty lines that ends with `s.save(...)`. To change a diagram:
 
@@ -57,6 +57,8 @@ git diff --stat doc/*/images/
 ```
 
 To add a diagram, copy a block of the same kind, change its size, title, description and file name, and show it in a page with `![what the diagram shows](images/x.svg)`. The text between the brackets is read when the image cannot be seen: it says what the diagram shows, not "diagram".
+
+One diagram has variants: `plugin_files(path, here, page)` draws how the files of a plugin name each other (`doc/images/plugin-files.svg`), and draws it again for each file page of the reference (`doc/reference/images/files-<name>.svg`) with the files of `here` framed by a thick border. To add a file page, add a line to the loop under the function.
 
 A few drawings are written by hand (the docstring of `diagrams.py` lists them): edit those SVG files directly, in the same style. A class diagram, a sequence of calls or a decision flow is a Mermaid block in the page instead of an SVG: GitHub draws it, and it changes with the text. Never draw a diagram with characters (ASCII art) in a page.
 
@@ -125,7 +127,7 @@ make rt-witness
    allocations in 200 steps of a SimulationEnvironment driven by an Agent: 0 (0 in the first step); joint 0 at 0.300 rad
 ```
 
-To see where an allocation comes from, run the witness under gdb with a breakpoint on `rt_witness_allocated`, as the comment of the generated program says. This found the last one: the 3D world of Compages made a new stack each time it computed the positions of the entities (item 12 of P8 in [ROADMAP-TEMPS-REEL.md](../../ROADMAP-TEMPS-REEL.md)).
+To see where an allocation comes from, run the witness under gdb with a breakpoint on `rt_witness_allocated`, as the comment of the generated program says. This found the last one: the 3D world of Compages made a new stack each time it computed the positions of the entities.
 
 The pugixml line is known: the runtime reads the URDF with a private copy of pugixml, at construction, never in the loop. Read the report, not only the exit code: without `--strict` (`python3 tests/scripts/check_rt_witness.py . --strict`), the script exits 0 even when a check fails. The counter sees only the steps that the witness runs: code that the witness does not call is not measured.
 
@@ -143,7 +145,7 @@ Each error gives the file, the line and the link (`no file ...` or `no anchor ..
 
 ### 🌐 check_external.py: the protocol for another simulator
 
-The problem: another simulator (Gazebo, the Pollen MicroDuck simulator) talks to RobotIK over a TCP port with JSON-RPC requests ([Another simulator](../reference/external-simulator.md)). A change in RobotIK can break this protocol without breaking a C++ test.
+The problem: another simulator (Gazebo, the Pollen MicroDuck simulator) talks to RobotIK over a TCP port with JSON-RPC requests ([Another simulator](../reference/10-external-simulator.md)). A change in RobotIK can break this protocol without breaking a C++ test.
 
 How it works: the script plays the other simulator. It starts `robotik-run --external 0`, reads the port that RobotIK prints, connects, and sends the requests of a short story: the robot says hello at 0.5 s, its `CheckIn` skill succeeds at 2 s, the visitor walks to the desk. It checks each answer and the exit code. With an experiment, it lists the runs, plays them one after the other on the same connection, then plays the first one again.
 

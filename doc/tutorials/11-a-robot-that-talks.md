@@ -115,7 +115,7 @@ dialog:
 hearing: { fidelity: text }       # the words only: the model finds the meaning
 ```
 
-Each sentence of `user` waits for the robot: until it asks a question, or until it has nothing left to do. A real model does not always answer the same way, and the sentences still come in the right turns. The run ends after the last sentence, so the scenario has no `timeout` and no `stop_when`: the assertions judge the result. A safety limit of 120 s stops a robot that never finishes. To play several people, or a sentence at a precise time, write a story ([Story file](../reference/story-file.md)).
+Each sentence of `user` waits for the robot: until it asks a question, or until it has nothing left to do. A real model does not always answer the same way, and the sentences still come in the right turns. The run ends after the last sentence, so the scenario has no `timeout` and no `stop_when`: the assertions judge the result. A safety limit of 120 s stops a robot that never finishes. To play several people, or a sentence at a precise time, write a story ([Story file](../reference/07-story-file.md)).
 
 Open `scenarios/chat.dialog_script.yaml`. For each sentence heard, the script gives the reply of the model: a dialog tool to call with its values, or words to say.
 
@@ -207,7 +207,7 @@ export ANTHROPIC_API_KEY=...
 
 Start the simulator from the same terminal: the **Model** list greys a model whose key is not in the environment.
 
-The provider `openai` speaks to OpenAI, to Ollama and to llama.cpp, which use the same format ([The model file](../reference/scenario-file.md#-the-model-file)).
+The provider `openai` speaks to OpenAI, to Ollama and to llama.cpp, which use the same format ([The model file](../reference/04-scenario-file.md#-the-model-file)).
 
 ## 🧪 8. Add a dialog tool
 
@@ -230,3 +230,5 @@ Every dialog tool that the C++ binds is offered to the model: the scenario has n
 ## 🔗 Next
 
 The next tutorial, [A real camera](12-a-real-camera.md), gives the robot real eyes. The [Talking to the robot](../concepts/09-talking-to-the-robot.md) concept explains how the robot fills a form from what a person says, and how the planner takes a goal from a sentence. The `pick_and_place_chat` scenario of PickAndPlace asks for a goal in French, and `check_in_llm` of Reception registers a visitor who does not know the time of the meeting.
+
+Every key of `dialog:`, of a model file (`x.llm.yaml`) and of a script (`x.dialog_script.yaml`): [Dialog](../reference/04-scenario-file.md#-dialog).

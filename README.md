@@ -21,7 +21,7 @@ RobotIK covers the software of a robot in layers that work alone:
 | 💬 Dialog | a language model turns a request into a checked goal; it never drives the motors |
 | 🎬 Scenarios | worlds, faults, assertions, experiments, reports: the mission becomes a test |
 
-Other tools also give one of these layers. What RobotIK adds is the **scenario layer** over the whole stack: a YAML file says what happens to the robot (a camera breaks, a cube moves, a person talks) and what counts as success. The same scenario runs in the RobotIK simulator, headless in CI, as a reinforcement learning environment, or [in another simulator](doc/reference/external-simulator.md) that computes the physics while RobotIK runs the mission and judges it.
+Other robotics libraries and frameworks already cover one of these layers: ROS 2 carries the messages, Pinocchio computes the kinematics, MuJoCo simulates the physics, BehaviorTree.CPP runs the trees. What RobotIK adds is the **scenario layer** over the whole stack: a YAML file says what happens to the robot (a camera breaks, a cube moves, a person talks) and what counts as success. The same scenario runs in the RobotIK simulator, headless in CI, as a reinforcement learning environment, or [in another simulator](doc/reference/10-external-simulator.md) that computes the physics while RobotIK runs the mission and judges it.
 
 > [!IMPORTANT]
 > **Project status** — The API is still in gestation and changes frequently. Missions run in simulation or with test drivers. Drivers for physical motors and a ROS 2 bridge are the next steps.
@@ -30,23 +30,9 @@ Other tools also give one of these layers. What RobotIK adds is the **scenario l
 
 If robotics is new to you, read these pages first:
 
-| 🎓 New to robotics? | 🚀 Ready to start? |
-|:-------------------:|:------------------:|
-| [Robotics in ten minutes](doc/concepts/01-robotics-in-ten-minutes.md) | [The first tutorial](doc/tutorials/01-getting-started.md) |
-
-The diagrams of this page and of the documentation use the same colours:
-
-| Colour | Meaning |
-|--------|---------|
-| orange | the code that you write: skills, scenario logic, a plugin |
-| violet | the files that you write: world, scenario, behavior tree, PDDL domain |
-| green | the RobotIK code that runs on the robot as in the simulator: control and decisions |
-| blue | RobotIK; a box filled with blue exists only in simulation |
-| grey | a library that RobotIK uses (MuJoCo, Pinocchio...) |
-| white | outside RobotIK: a person, a request, a program that uses RobotIK |
-| dashed border | planned, not done yet |
-
-The arrows and the other colours are explained in [Read the diagrams](doc/README.md#-read-the-diagrams).
+| 🎓 New to robotics? | 🚀 Ready to start? | 🎨 Read RobotIK diagrams |
+|:-------------------:|:------------------:|:--------------------:|
+| [Robotics in ten minutes](doc/concepts/01-robotics-in-ten-minutes.md) | [The first tutorial](doc/tutorials/01-getting-started.md) | [The code of the colours](doc/README.md#-read-the-diagrams) |
 
 ---
 
@@ -56,21 +42,21 @@ How do you know a robot still does its job after you change the code? An arm pic
 
 Now [turn the wrist camera off](demos/PickAndPlace/scenarios/pick_and_place_faults.scenario.yaml) for the first second. Does the arm wait for a fresh observation or move without one? Pause in the 3D simulator at the first failed attempt, or run the same test without a window after every commit: both use the same decision and control code.
 
-![The 3D simulator draws the simulated world with librobotik-viewer. Automated tests run it without a window. Python programs reach it through the C API robotik-c. A standalone program uses the same decision and control code with a test driver. Physical motor drivers are planned.](doc/architecture/images/robotik-backends.svg)
+![The 3D simulator draws the simulated world with librobotik-viewer. Automated tests run it without a window. Python programs reach it through the C API robotik-c. A standalone program uses the same decision and control code with a test driver. Drivers for physical motors and sensors are planned.](doc/architecture/images/robotik-backends.svg)
 
 The first row lists the programs that use RobotIK:
 
 - the **3D simulator** (`robotik-sim`): watch, pause and inspect the tree, the skills and the beliefs;
 - the **automated tests** (`robotik-run`): the same scenario without a window; the exit code gives the verdict;
 - **Python**, through the C interface `robotik-c`: for example to train a robot ([PyRobotIK](https://github.com/Lecrapouille/PyRobotik));
-- a **robot program**: your own C++ program, with a test driver today and a motor driver later.
+- a **robot program**: your own C++ program, with a test driver today, and drivers for real motors and sensors later.
 
 The rows below are the libraries. The **simulated world** knows the truth (where the cube really is) and judges the run. The **decisions** and the **robot control** see only what the sensors tell, so the same code can run on a real robot ([The big picture](doc/architecture/01-the-big-picture.md)).
 
 On a real robot, the control loop must finish on time at every period, often one millisecond (**hard real time**). The robot code therefore allocates no memory, takes no lock and throws no exception once the robot runs, and the build checks it (`make rt-witness`, `make check-no-exceptions`, `make check-layers`: [The real-time core](doc/architecture/14-the-real-time-core.md)). A mission already runs without the simulator, with a test driver ([Run a mission without the simulator](doc/guides/run-a-mission-without-the-simulator.md)).
 
 - Done: behavior trees, PDDL planning with replanning, skills with resources and priorities, fault injection, assertions, experiments, reinforcement learning environments, dialog with a language model, GRAFCET controllers with the cycle time of a cell (`--check`, `--flowshop`).
-- In progress: a hardware driver, a real-time thread for the motors apart from the decisions ([ROADMAP-TEMPS-REEL.md](ROADMAP-TEMPS-REEL.md)), Prolog to query the world.
+- In progress: a hardware driver, a real-time thread for the motors apart from the decisions ([real-time core](doc/architecture/14-the-real-time-core.md)), Prolog to query the world.
 
 ## 🧱 Which layer do you need?
 
@@ -78,7 +64,7 @@ A **mission** is the job of the robot. Its actions, the **skills**, are in C++. 
 
 RobotIK is cut in **layers**, as a building is cut in floors: each layer uses only the layers below it and works without the layers above it. The table at the top of this page lists them. The diagram shows them from the bottom, with the classes that open each one:
 
-![The layers of RobotIK from the bottom: the hardware abstraction (HAL) over MuJoCo or a motor driver, the real-time robot (RobotTeam), autonomy (Mission), the optional dialog, and the scenarios (Simulation, StandaloneMission, StandaloneCell, StandaloneRobot), used by the 3D simulator, the tests and Python. A robot program uses Mission and RobotTeam directly.](doc/architecture/images/stack.svg)
+![The layers of RobotIK from the bottom: the hardware abstraction (HAL) over MuJoCo or the drivers of the motors and sensors, the real-time robot (RobotTeam), autonomy (Mission), the optional dialog, and the scenarios (Simulation, StandaloneMission, StandaloneCell, StandaloneRobot), used by the 3D simulator, the tests and Python. A robot program uses Mission and RobotTeam directly.](doc/architecture/images/stack.svg)
 
 Start with the lowest layer that does your job. Each class in the next table opens a layer and builds the layers below it:
 
@@ -89,7 +75,7 @@ Start with the lowest layer that does your job. Each class in the next table ope
 | give a job to robots | `robotik::Mission` on a `robotik::RobotTeam` (real robots), or `robotik::StandaloneMission::open` (simulated) | skills, a behavior tree or a PDDL plan, beliefs; the same decision code in both cases | core |
 | test a job with files | `robotik::Simulation`, with a scenario and its plugin | faults, assertions, experiments, reports: what the simulator and `robotik-run` use | simulation |
 
-[Four small programs](doc/tutorials/02-three-programs.md) writes one program for each row. A program that drives motors links `librobotik-rt` alone ([The layers](doc/architecture/02-the-layers.md)).
+[Four small programs](doc/tutorials/02-four-small-programs.md) writes one program for each row. A program that drives motors links `librobotik-rt` alone ([The layers](doc/architecture/02-the-layers.md)).
 
 ## 🧭 How does the robot decide what to do?
 
@@ -103,9 +89,10 @@ What about a vision-language-action model (VLA), such as π0 or GR00T, which rea
 
 ## 🔗 RobotIK with other simulators
 
-With the [external simulator protocol](doc/reference/external-simulator.md), another simulator computes the motion and RobotIK runs the mission and checks the result:
+With the [external simulator protocol](doc/reference/10-external-simulator.md), another simulator computes the motion and RobotIK runs the mission and checks the result:
 
 - **MicroDuck** — RobotIK [controls Pollen Robotics' MicroDuck simulator](demos/MicroDuck/README.md#-control-the-official-pollen-simulator): steer the duck from a panel, or run a test that checks it walks forward.
+- **Lucky Engine** — work in progress [controlling Lucky Engine](https://luckyrobots.com/): currently can read the joints of a Panda arm in Lucky Engine over gRPC and sends them to RobotIK through PyRobotIK, which runs a scenario and checks that the arm moves.
 - **Mirokaï** — RobotIK drove scenarios for Enchanted Tools' Gazebo simulator of Mirokaï through [PyRobotIK](https://github.com/Lecrapouille/PyRobotik), its Python client.
 - **ROS 2** — a bridge is planned, so that ROS simulators and drivers can be used with RobotIK scenarios.
 
@@ -147,7 +134,7 @@ What RobotIK does not do yet: drive physical motors, run on another OS than Linu
 
 ## 👀 What a RobotIK plugin looks like
 
-A **plugin** is the package of one robot project: a folder with its C++ skills (built into a shared library), its world and scenario files, and a `plugin.yaml` manifest that lists them. RobotIK itself knows no robot task. The simulator and `robotik-run` find the built plugins, load their library and show their scenarios in the menus. Every demo is a plugin, and so is your own project ([Plugins](doc/reference/plugin.md), [Your first plugin](doc/tutorials/04-your-first-plugin.md)).
+A **plugin** is the package of one robot project: a folder with its C++ skills (built into a shared library), its world and scenario files, and a `plugin.yaml` manifest that lists them. RobotIK itself knows no robot task. The simulator and `robotik-run` find the built plugins, load their library and show their scenarios in the menus. Every demo is a plugin, and so is your own project ([Plugins](doc/reference/01-plugin.md), [Your first plugin](doc/tutorials/04-your-first-plugin.md)).
 
 Take the [PickAndPlace demo](demos/PickAndPlace): a camera on the wrist locates a cube and a suction cup picks it up.
 
@@ -182,7 +169,7 @@ scenarios:
     - { id: pick_and_place_faults, file: pick_and_place_faults.scenario.yaml, menu: Behavior tree }
 ```
 
-All the keys, and how a host finds and loads a plugin: [Plugins](doc/reference/plugin.md). To write one: [Your first plugin](doc/tutorials/04-your-first-plugin.md).
+All the keys, and how a host finds and loads a plugin: [Plugins](doc/reference/01-plugin.md). To write one: [Your first plugin](doc/tutorials/04-your-first-plugin.md).
 
 ### 🎬 2. The scenario: what happens, and what is checked
 
@@ -219,7 +206,7 @@ The run passes when every assertion holds. A short assertion is judged at the en
 | `(== (collision_count robot) 0)` | at every step | the robot never touched anything it must not touch |
 | `(< time 30)` | at the end | the run took less than 30 s of simulated time |
 
-The conditions are written as simplified PDDL (Lisp syntax): the operator comes first inside the parentheses, so `(< time 30)` reads "time < 30". RobotIK compiles them when it loads the file: a typo is a load error. All the keys: [The scenario file](doc/reference/scenario-file.md), [Assertions](doc/reference/scenario-file.md#-assertions).
+The conditions are written as simplified PDDL (Lisp syntax): the operator comes first inside the parentheses, so `(< time 30)` reads "time < 30". RobotIK compiles them when it loads the file: a typo is a load error. All the keys: [The scenario file](doc/reference/04-scenario-file.md), [Assertions](doc/reference/04-scenario-file.md#-assertions).
 
 ### 🌍 3. The world: what exists
 
@@ -242,7 +229,7 @@ world:
       randomize: { x: [-0.02, 0.02], y: [-0.02, 0.02] }
 ```
 
-All the keys: [The world file](doc/reference/world-file.md). Why the world, the scenario and the experiment are three files: [Worlds, scenarios and experiments](doc/concepts/02-worlds-scenarios-experiments.md).
+All the keys: [The world file](doc/reference/02-world-file.md). Why the world, the scenario and the experiment are three files: [Worlds, scenarios and experiments](doc/concepts/02-worlds-scenarios-experiments.md).
 
 ### 🌳 4. The controller: in which order
 
@@ -254,7 +241,7 @@ The `controller:` of a scenario says who chooses the next skill. It takes one of
 | `planner` | a goal and `x.domain.pddl` | you give a goal and let the planner choose the steps |
 | `grafcet` | `x.grafcet.json` | an industrial cell with fixed steps and a cycle time to check |
 
-A `story` (people who move and talk, `x.story.yaml`) and a `dialog` (a language model, `x.dialog_script.yaml` offline) are not controllers: they add to any of them. The keys: [The scenario file](doc/reference/scenario-file.md), [The PDDL planner: reference](doc/reference/pddl-planner.md), [GRAFCET](doc/reference/scenario-file.md#-grafcet).
+A `story` (people who move and talk, `x.story.yaml`) and a `dialog` (a language model, `x.dialog_script.yaml` offline) are not controllers: they add to any of them. The keys: [The scenario file](doc/reference/04-scenario-file.md), [The PDDL planner: reference](doc/reference/06-pddl-planner.md), [GRAFCET](doc/reference/04-scenario-file.md#-grafcet).
 
 Here an example of behavior tree. It only uses the names of the skills. It says the order, and what to do when a step fails:
 
@@ -393,7 +380,7 @@ The last line gives the result across all four cases.
 pick_and_place_experiment: 12/12 runs passed
 ```
 
-`--report results.json` writes every run and every metric, to compare strategies or follow a regression. All the keys: [The experiment file](doc/reference/experiment-file.md).
+`--report results.json` writes every run and every metric, to compare strategies or follow a regression. All the keys: [The experiment file](doc/reference/08-experiment-file.md).
 
 The other demos: a painter that draws strokes on a canvas, a mobile robot following a line, a fly brain avoiding obstacles, a humanoid walking with a learned policy ([Case studies: the demos](doc/case-studies/README.md)).
 
@@ -417,7 +404,7 @@ scenario:
       red_cube: rigid         # except this one
 ```
 
-Keep the scenario at `abstract` and add a `rigid` case to the experiment, as above: the task is judged at both levels and the report says which. Details: [Physics fidelity](doc/reference/scenario-file.md#-physics-fidelity).
+Keep the scenario at `abstract` and add a `rigid` case to the experiment, as above: the task is judged at both levels and the report says which. Details: [Physics fidelity](doc/reference/04-scenario-file.md#-physics-fidelity).
 
 Perception works the same way: a test of a plan may give the robot the true pose of the cube instead of running a detector. The scenario chooses per object, and **the report says it**:
 
@@ -440,11 +427,15 @@ Skills still read only their beliefs, and the planner counts an effect as done o
 
 ## 🚀 How to compile and install RobotIK?
 
-Linux only, plain `make` (no CMake). macOS is not supported: the simulator needs a newer OpenGL version than the 4.1 available on macOS.
+RobotIK does not use CMake but plain makefile using my [Makefile helper](https://github.com/Lecrapouille/MyMakefile) added as git submodule. No need to pass -jX to make command it's automatically added.
+
+Here is the fastest way to compile. For more information read [this document](doc/tutorials/01-getting-started.md).
 
 ```bash
 git clone https://github.com/Lecrapouille/RobotIK --recurse-submodules
 cd RobotIK
+
+make forge
 make
 ```
 
@@ -481,11 +472,11 @@ Start with the [tutorials](doc/tutorials/README.md). If robotics is new to you, 
 | Folder | Kind | Pages |
 |--------|------|-------|
 | 🎓 [Tutorials](doc/tutorials/README.md) | learn by doing, in order | getting started, four programs, a cube in a box, your first plugin, move the arm, a skill and a behavior tree, your own plugin, a planned pick and place, see and grasp, find the bottleneck of a cell, a robot that talks, a real camera |
-| 🧭 [Guides](doc/guides/README.md) | the steps of one task | mount a tool, measure and check the moves of an arm, size the motors of an arm, share 3D models, show a simulation in a window, run a mission without the simulator, write a skill, write tree nodes, recover from a fault, install the Pollen MicroDuck simulator, reinforcement learning, write a good demo |
+| 🧭 [Guides](doc/guides/README.md) | the steps of one task | design a scenario, mount a tool, measure and check the moves of an arm, size the motors of an arm, share 3D models, show a simulation in a window, run a mission without the simulator, write a skill, write tree nodes, recover from a fault, install the Pollen MicroDuck simulator, reinforcement learning, write a good demo |
 | 💡 [Concepts](doc/concepts/README.md) | why it works this way | robotics in ten minutes, worlds and scenarios, tools and frames, the teach pendant, waypoints and trajectories, joint and linear moves, skills and behavior trees, the PDDL planner, talking to the robot, perceiving people, cells and factories |
 | 🏗 [Architecture](doc/architecture/README.md) | how RobotIK is built inside | the big picture, layers, one step, time, the robot, what a skill sees, backends, resources, skill runs, truth and belief, who owns which state, hosts and plugins, fast data, the real-time core, source layout |
-| 📖 [Reference](doc/reference/README.md) | one fact at a time | world, scenario, story, experiment and factory files, plugins, the planner, the API, the glossary |
-| 🎬 [Case studies](doc/case-studies/README.md) | one demo from end to end | HelloWorld, pick and place, painter, line follower, RL, fly brain, humanoid walk, dual arm, micro duck |
+| 📖 [Reference](doc/reference/README.md) | one fact at a time | the files of a plugin in order: plugin, world, asset packs, scenario, behavior tree, planner, story, experiment, factory, another simulator; the API, the glossary |
+| 🎬 [Case studies](doc/case-studies/README.md) | one demo from end to end | HelloWorld, pick and place, painter, line follower, RL, fly brain, humanoid walk, dual arm, micro duck, reception |
 
 ---
 
@@ -529,7 +520,7 @@ Smaller libraries do one job each:
 - [Boost](https://www.boost.org) (BSL-1.0) for Pinocchio,
 - [Dear ImGui](https://github.com/ocornut/imgui) and [ImPlot](https://github.com/epezent/implot) (MIT) for the simulator.
 
-The demos add their own (ONNX Runtime, OpenCV), listed in their `plugin.yaml` ([Plugins](doc/reference/plugin.md)).
+The demos add their own (ONNX Runtime, OpenCV), listed in their `plugin.yaml` ([Plugins](doc/reference/01-plugin.md)).
 
 ---
 

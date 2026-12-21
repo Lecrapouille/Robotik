@@ -201,7 +201,7 @@ Known leaks (October 2026), to fix:
 
 | Where | Leak | Generic direction |
 |-------|------|-------------------|
-| `Simulation/Cell/Grasp/AbstractGrasp.cpp`, `Simulation/Cell/RoboticCell.cpp` `trackPropPenetration` | the abstract level puts a released box at the centre of the container below (vacuum only) | done for `rigid` (`RigidGrasp`); a gripper interface for fingers (`contact`, doc/reference/scenario-file.md "Physics fidelity") |
+| `Simulation/Cell/Grasp/AbstractGrasp.cpp`, `Simulation/Cell/RoboticCell.cpp` `trackPropPenetration` | the abstract level puts a released box at the centre of the container below (vacuum only) | done for `rigid` (`RigidGrasp`); a gripper interface for fingers (`contact`, doc/reference/04-scenario-file.md "Physics fidelity") |
 | `Simulation/Cell/RoboticCell.cpp` `(holding g)` | only for `VacuumGripper` | a gripper interface (`holding`, `label`, `RoboticCell::held`) for any grasping actuator |
 | `Simulation/Scene/SceneView.hpp` `openCanvas`, `ink` | the Painter sheet in the backend interface | a generic dynamic texture on an entity |
 | `Mission/Mission.cpp` built-in `Home` | needs an arm joint group; no sense for a humanoid or a fly | `Home` only when the robot declares a `home:` pose |

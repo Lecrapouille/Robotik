@@ -112,7 +112,7 @@ Do this in `ScenarioLogic::setup`. The simulation then makes every skill a behav
 
 ### 👥 Several robots
 
-In a world of several robots ([Several robots](../reference/world-file.md#-several-robots)), each skill drives the robot of its `robot` field: `p_context.robot` is that robot. Name the skills after the robot (`left.Hover(p3)`), so that a behavior tree or a planner binding (`"{0}.Hover({1})"`) picks the right one. From `demos/DualArm/src/ConveyorLogic.cpp`:
+In a world of several robots ([Several robots](../reference/02-world-file.md#-several-robots)), each skill drives the robot of its `robot` field: `p_context.robot` is that robot. Name the skills after the robot (`left.Hover(p3)`), so that a behavior tree or a planner binding (`"{0}.Hover({1})"`) picks the right one. From `demos/DualArm/src/ConveyorLogic.cpp`:
 
 ```cpp
 std::string const& id = p_robot.getId();
@@ -200,12 +200,12 @@ This is what the **Home** menu of HelloWorld does.
 
 ## 🌳 Behavior trees
 
-A behavior tree is the **mission logic**. RobotIK uses [BlackThorn](https://github.com/Lecrapouille/BlackThorn). Trees are YAML files, named in the scenario:
+A behavior tree is the **mission logic**. RobotIK uses [BlackThorn](https://github.com/Lecrapouille/BlackThorn). Trees are YAML files ([The behavior tree file](../reference/05-behavior-tree-file.md)), named in the scenario:
 
 ```yaml
 scenario:
   controller:
-    behavior_tree: skills.bt.yaml
+    behavior_tree: scenarios/skills.bt.yaml
 ```
 
 Each tick, the tree is evaluated from the root. Each node returns `RUNNING`, `SUCCESS` or `FAILURE`.
@@ -231,20 +231,7 @@ When the run ends, the node writes `Wave.state`, `Wave.reason` and `Wave.failure
 
 ### 🌿 The main nodes
 
-| Node | Kind | Behaviour |
-|------|------|-----------|
-| `Sequence` | composite | Runs the children in order. Fails as soon as one fails. Succeeds when all succeed |
-| `Selector` | composite | Tries the children in order. Succeeds as soon as one succeeds. Fails when all fail (a "fallback") |
-| `ReactiveSequence` | composite | A `Sequence` that ticks again the children before the running one at each tick: a condition in front of a long skill is checked all the time |
-| `ReactiveSelector` | composite | A `Selector` that tries again the children before the running one at each tick: the first that holds runs, the others stop |
-| `Parallel` | composite | Ticks all children. Keys `success_threshold`, `failure_threshold` |
-| `Inverter` | decorator | `SUCCESS` ↔ `FAILURE` |
-| `ForceSuccess` / `ForceFailure` | decorator | Always succeeds / fails when the child ends |
-| `UntilSuccess` | decorator | Runs the child again until it succeeds (`attempts`) |
-| `UntilFailure` | decorator | Runs the child again until it fails (`attempts`) |
-| `Repeater` | decorator | Runs the child `times` times |
-| `Action` | leaf | A skill, by name |
-| `Condition` | leaf | A condition on the beliefs, written as text: `"(approaching ${person})"` (see [Reactive behaviors](#-reactive-behaviors)) |
+A tree has three kinds of nodes. A composite has several children and decides in which order they run: a `Sequence` runs them one after the other and stops at the first failure; a `Selector` tries them one after the other and stops at the first success (a "fallback"). A decorator has one child and changes its result or its repetition: `UntilSuccess` tries again, `Timeout` gives up after a time, `Inverter` swaps success and failure. A leaf does the work: an `Action` runs a skill, a `Condition` reads the beliefs. Every node and its keys are in [The behavior tree file](../reference/05-behavior-tree-file.md#-the-nodes).
 
 Composites take `children:`, decorators take `child:` (a list with one node):
 
@@ -291,17 +278,7 @@ A robot among people must change what it does when the world changes. A visitor 
 | The schedule played when one fails | A `Selector`, and `<skill>.failure` on the blackboard |
 | The memory of the character | The beliefs (`Beliefs`) and the facts the robot wrote (`Beliefs::remember`) |
 
-A `Condition` named by a text in parentheses reads the beliefs of the robot, never the truth of the simulation. The text uses the [notation of the conditions](../reference/scenario-file.md#-conditions), with these queries on the beliefs:
-
-| Query | Answer |
-|-------|--------|
-| `(seen p)` | 1 when the robot saw the person `p` less than `perception.max_age` ago |
-| `(person_distance p)` | The distance on the floor from the robot to `p`, in metres |
-| `(approach_speed p)` | The speed of `p` toward the robot, in m/s (negative when `p` goes away) |
-| `(approaching p)` | 1 when `p` is seen, nearer than 5 m, and comes at 0.25 m/s at least |
-| `(heard p id)` | 1 when a microphone of the robot heard the sentence `id` of `p` |
-| `(memory k)` | The fact `k` the robot wrote, 0 when it never wrote it |
-| `time` | The clock of the robot |
+A `Condition` named by a text in parentheses reads the beliefs of the robot, never the truth of the simulation. The text uses the [notation of the conditions](../reference/04-scenario-file.md#-conditions), with queries on the beliefs: `(seen p)`, `(approaching p)`, `(heard p id)`, `(memory k)` and a few others ([A condition on the beliefs](../reference/05-behavior-tree-file.md#-a-condition-on-the-beliefs)).
 
 `${key}` in the text is replaced by the value of the key on the blackboard at each tick; the condition fails while the key is missing. The mission compiles each text when it loads the tree: a typo, or a query on the truth such as `distance`, is a load error.
 

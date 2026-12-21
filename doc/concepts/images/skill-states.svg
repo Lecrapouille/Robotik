@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 586" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">The states of a skill</title>
 <desc id="desc">request() gives a ticket and makes the run Waiting; a second request of the same skill waits in a queue. The run stays Waiting while a resource is busy or a precondition is false. When the resources are free and the preconditions true, it is Running and ticked at each step. SUCCESS gives Succeeded, FAILURE gives Failed. A cancel or a preemption makes it Stopping: it keeps its resources until the skill is safe, then it is Cancelled, or Waiting again when it was preempted and may wait. A lost resource ends it Failed at once.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="560" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="586" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">The states of a requested skill</text>
 <rect x="370" y="64" width="160" height="50" rx="10" class="file"/>
 <text x="450.0" y="95.0" text-anchor="middle">request()</text>
@@ -58,4 +58,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M540 173 L532 173" class="arrow"/>
 <text x="852" y="300" class="note" text-anchor="end">preempted,</text>
 <text x="852" y="318" class="note" text-anchor="end">wait = true</text>
+<text x="880" y="574" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

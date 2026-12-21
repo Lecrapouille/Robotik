@@ -2,7 +2,7 @@
 
 [⏫ Concepts](README.md)
 
-This page explains how a scenario can give a **goal** instead of a behavior tree, how the planner finds the steps, how it reacts when reality does not follow the plan, and what a plugin writes to use it. To run one first, follow the tutorial [A planned pick and place](../tutorials/08-a-planned-pick-and-place.md); the keys and the calls are in [the planner reference](../reference/pddl-planner.md).
+This page explains how a scenario can give a **goal** instead of a behavior tree, how the planner finds the steps, how it reacts when reality does not follow the plan, and what a plugin writes to use it. To run one first, follow the tutorial [A planned pick and place](../tutorials/08-a-planned-pick-and-place.md); the keys and the calls are in [the planner reference](../reference/06-pddl-planner.md).
 
 You should know [skills and behavior trees](07-skills-and-behavior-trees.md) and [worlds and scenarios](02-worlds-scenarios-experiments.md) first.
 

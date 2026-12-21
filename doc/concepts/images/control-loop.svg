@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 356" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">The control loop</title>
 <desc id="desc">The program reads the sensors, decides, sends commands to the actuators, waits a little, and starts again, many times per second.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="330" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="356" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">The loop of a robot program, many times per second</text>
 <rect x="60" y="90" width="340" height="64" rx="10" class="box"/>
 <text x="230.0" y="128.0" text-anchor="middle">Read the sensors</text>
@@ -35,4 +35,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M500 252 L405 252" class="arrow"/>
 <path d="M230 220 L230 159" class="arrow"/>
 <text x="240" y="195" class="note">again</text>
+<text x="880" y="344" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

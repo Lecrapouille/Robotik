@@ -17,7 +17,7 @@
 //! simulation and from C++ on a real robot, where there is no YAML. Keeping
 //! the reader apart (Simulation/Scenario/) lets librobotik-core use the
 //! planner without a file parser. The keys and their default values are in
-//! doc/reference/pddl-planner.md.
+//! doc/reference/06-pddl-planner.md.
 //!
 //! @par Contract
 //! - Promises: plain data and one free function; nothing here reads a file.

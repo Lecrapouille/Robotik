@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 426" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">The parts of the torque of joint2</title>
 <desc id="desc">Arm horizontal with a payload of 1 kg. Gravity needs 38.6 N·m. When the joint accelerates upward, inertia times acceleration adds 11.7 N·m: 50.2 N·m. When it brakes, the same 11.7 N·m is removed: 26.9 N·m.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="400" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="426" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Gravity plus or minus inertia times acceleration</text>
 <path d="M110 100V350H800" class="line"/>
 <text x="100" y="355.0" class="small" text-anchor="end">0</text>
@@ -45,4 +45,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <rect x="630" y="189.3" width="140" height="48.6" class="future"/>
 <text x="700" y="218.64583333333331" class="small" text-anchor="middle">− J·a</text>
 <text x="700" y="295.83333333333337" class="small" text-anchor="middle">gravity</text>
+<text x="880" y="414" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

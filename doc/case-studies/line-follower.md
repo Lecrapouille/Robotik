@@ -2,21 +2,70 @@
 
 [⏫ Case studies](README.md)
 
-A mobile robot with two wheels, a camera, AprilTags on the floor, and a line to follow for one lap. [Video](https://youtu.be/T0Oop_cmlPw?si=UKg83e5xunciYAZ1).
+A small robot with two wheels must drive one lap on a line painted on the floor. It has a camera that looks down, and its wheels count their turns (the odometry). The odometry lies a little more at every metre: the simulation makes it drift on purpose, because a perfect odometry would prove nothing about localisation. AprilTags glued on the floor tell the robot where it really is, and the robot corrects its estimate each time it sees one. [Video](https://youtu.be/T0Oop_cmlPw?si=UKg83e5xunciYAZ1).
 
 ![The two-wheel robot on its track, with the AprilTags on the floor, at 12 s.](images/line-follower.png)
 
-![Camera, perception, localisation, controller, differential robot.](images/line-follower-chain.svg)
-
-The simulated **odometry is wrong on purpose**: it drifts. A perfect odometry would prove nothing about localisation. The tags correct the estimate, and you can draw the truth against the estimate:
+## ▶ Watch it
 
 ```bash
-./build/linux-gcc-debug/bin/robotik-demo-line-follower --seed 4 --laps 1 --save map.png   # green: truth, red: estimate
-./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/LineFollower/scenarios/line_follower.scenario.yaml --seed 4
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/LineFollower/scenarios/line_follower.scenario.yaml --seed 4 --trace
 ```
 
-To watch the robot, open the simulator (**Demos → Line follower**). The **Cameras** panel shows what the robot sees, with the tags and the line it detects; the **Line follower** panel gives the estimate against the truth. `robotik-demo-line-follower` has no window: it runs the scenario and draws the map.
+With the seed 4, the robot loses its line once:
 
-Tree: `Localize`, then `UntilSuccess` (3 attempts) of `ReachLine` + `FollowLine`. Assertions: `(>= laps 1)`, `(< cross_track.max 0.08)`, `(< time 150)`.
+```text
+  0 s  Localize  SUCCEEDED  (0.97 s)
+  0.98 s  ReachLine  SUCCEEDED  (5.66 s)
+  6.65 s  FollowLine  FAILED (failed: line_lost)  the line is not seen for 4 s  (4 s)
+  10.67 s  ReachLine  SUCCEEDED  (3.81 s)
+  14.49 s  FollowLine  SUCCEEDED  (30.43 s)
+[PASS] controller.success  (controller.success = 1)
+[PASS] (< time 150)  (time = 44.94)
+[PASS] (< cross_track.max 0.08)  (cross_track.max = 0.0582823)
+[PASS] (>= laps 1)  (laps = 1.00016)
+```
 
-Needs OpenCV (the `core` and `imgproc` modules only) and AprilTag at build time.
+`FollowLine` fails with its reason (`line_lost`), and the tree does not give up: it finds the line again with `ReachLine`, then follows it to the end of the lap. To watch the robot, open the simulator (**Demos → Line follower**). The **Cameras** panel shows what the robot sees, with the tags and the line it detects; the **Line follower** panel gives the estimate against the truth.
+
+## 🔍 How it works
+
+![Camera, perception, localisation, controller, differential robot.](images/line-follower-chain.svg)
+
+The tree is `Localize`, then `UntilSuccess` (3 attempts) of `ReachLine` and `FollowLine`. A failure of `FollowLine` costs one attempt, not the run. The assertions ask for one lap (`(>= laps 1)`), a robot that never goes more than 8 cm from the line (`(< cross_track.max 0.08)`), and a lap in less than 150 s.
+
+`robotik-demo-line-follower` runs the same scenario without a window and draws the map: the truth in green, the estimate in red. The gap between the two curves is the error of the estimate: the odometry makes it grow, and the tags make it small again.
+
+```bash
+./build/linux-gcc-debug/bin/robotik-demo-line-follower --seed 4 --laps 1 --save map.png
+```
+
+## 🧪 Try this
+
+Run the scenario with other seeds. Each seed gives another drift of the odometry:
+
+```bash
+for s in 1 2 3 4; do ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/LineFollower/scenarios/line_follower.scenario.yaml --seed $s | grep seed=; done
+```
+
+```text
+[PASS] default                  seed=1      controller succeeded at 31.61 s  time=31.61
+[PASS] default                  seed=2      controller succeeded at 33.2 s  time=33.2
+[PASS] default                  seed=3      controller succeeded at 32.45 s  time=32.45
+[PASS] default                  seed=4      controller succeeded at 44.94 s  time=44.94
+```
+
+Three seeds finish in about 32 s. The seed 4 loses the line and needs 13 s more. All four pass: the retry of the tree makes the robot survive a bad drift. Change `attempts: 3` to `attempts: 1` in `scenarios/line_follower.bt.yaml` (on the copy in `build/`) and look at which seed fails.
+
+## 🚧 Limits
+
+The plugin needs OpenCV (the `core` and `imgproc` modules only) and AprilTag at build time. The picture of the camera does not come from the 3D renderer: a camera of the plugin (`FloorCamera`) casts the ray of each pixel onto a flat map of the floor. So the detectors run headless too, without a GPU, but the picture has no light, no shadow and no blur.
+
+## 📁 Files
+
+`demos/LineFollower/`: `worlds/` (the track and its tags), `scenarios/line_follower.scenario.yaml` and `line_follower.bt.yaml`, `src/` (the line and tag detectors, the localisation, the skills, the program `robotik-demo-line-follower`).
+
+## 🔗 See also
+
+- [Truth and belief](../architecture/10-truth-and-belief.md): what the robot knows, against what is true.
+- [Skills, the scheduler and behavior trees](../concepts/07-skills-and-behavior-trees.md): why a failure of a skill is not the end of the run.

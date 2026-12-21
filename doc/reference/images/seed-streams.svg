@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 326" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">One seed feeds every random draw</title>
 <desc id="desc">The seed of the scenario gives one random stream to the world layout, one to the faults, one to each sensor by its name, and one to the scenario logic.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="300" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="326" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">One seed, one stream per user</text>
 <rect x="370" y="64" width="160" height="50" rx="10" class="file"/>
 <text x="450.0" y="95.0" text-anchor="middle">seed 42</text>
@@ -38,4 +38,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="775.0" y="195.0" text-anchor="middle">scenario logic</text>
 <text x="775.0" y="219.0" class="small" text-anchor="middle">an RL policy…</text>
 <text x="32" y="270" class="note">Same seed, same run.</text>
+<text x="880" y="314" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

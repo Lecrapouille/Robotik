@@ -2,6 +2,10 @@
 
 [⏫ Reference](README.md)
 
+![The files of a plugin: the world file is framed; a scenario names it, and it takes its robots from an asset pack.](images/files-world.svg)
+
+A world file (`x.world.yaml`) says what exists before a run starts: the robots, the tools, the objects, the people, the devices of the cell. It says nothing of what happens: that is the [scenario](04-scenario-file.md), which names its world. Several scenarios can share one world. The robots and the 3D models come from [asset packs](03-asset-packs.md), named by an id. Why a world, a scenario and an experiment are three files: [Worlds, scenarios and experiments](../concepts/02-worlds-scenarios-experiments.md).
+
 ## 🧊 Entities
 
 The world is a list of **entities**. Each has an `id`, a `type`, a 3D model or a primitive shape, and a pose.
@@ -47,7 +51,7 @@ world:
 | `tool` | A tool. It keeps its identity once mounted and brings its own actuators and sensors | Hangs on the flange |
 | `body` | A simulated rigid body: a URDF model (`physics: free` or `fixed`) or a box (`free`, with `mass`) | Yes: gravity, contacts, friction |
 | `prop` | A kinematic object: it does not move, unless the robot grasps it. Shape `box` or `container` (open box) | No |
-| `actor` | A person or a vehicle that the [story](story-file.md) of the scenario moves. A glTF `model` with clips, a `box`, both or neither ([Actors](#-actors)) | No |
+| `actor` | A person or a vehicle that the [story](07-story-file.md) of the scenario moves. A glTF `model` with clips, a `box`, both or neither ([Actors](#-actors)) | No |
 
 `home` gives the position held at each reset, joint by joint, in SI units: radians for a joint that turns, metres for a joint that slides. The reader takes the kind of each joint from the URDF of the `model`; a joint that the model does not have is a load error.
 
@@ -69,60 +73,9 @@ Any entity may also have a `kind`: its type for the PDDL planner (`kind: cube`).
 
 ## 🏷 Models are asset ids
 
-`model: robotik.robots.generic.arm6.robot_6axis` is not a path. It is `<pack>.<model>`: the file is found in an **asset pack** (`data/packs/robotik.robots.generic.arm6/pack.yaml`). See [Share 3D models in an asset pack](../guides/share-3d-models.md).
-
-## 🤖 Reuse a robot: the robot file
-
-Several worlds often place the same robot with the same `home`, sensors and actuators. Write them once in a **robot file** (`x.robot.yaml`), then name the robot with `use:` in the entity. The entity adds its `id` and `pose`, and changes what it needs.
-
-A robot file holds one or more robots under `robots:`. A robot gives a `model`, or takes another robot with `use:` and changes it:
-
-```yaml
-# data/packs/robotik.robots.generic.arm6/arm_6axis.robot.yaml
-robots:
-  arm_6axis:
-    model: robotik.robots.generic.arm6.robot_6axis
-    home: { joint1: 0.0, joint2: 0.3, joint3: 1.3, joint4: 0.0, joint5: 1.54, joint6: 0.0 }
-    actuators:
-      arm: { type: joint_group }
-  arm_6axis_camera:
-    use: arm_6axis                     # all of arm_6axis, plus a camera
-    sensors:
-      wrist_camera: { type: camera, parent: link6, position: [0.05, 0.0, 0.0], fov: 70 }
-```
-
-```yaml
-# a world
-    - id: robot
-      use: robotik.robots.generic.arm6.arm_6axis_camera
-      pose: { position: [0.0, -0.35, 0.0] }
-      home: { joint2: 0.5 }                  # the other joints keep the robot file
-      sensors:
-        wrist_camera: { noise: 0.0 }         # the other camera keys keep the robot file
-```
-
-A robot of a robot file has the keys `model` or `use`, then `home`, `joints`, `sensors` and `actuators`. The `type` of the entity is `robot`; you can omit it. The entity cannot give a `model`: it comes from the robot.
-
-A robot is written over the robot it uses, and the entity over the result, with these rules:
-
-| In the entity (or the robot that uses) | Result |
-|---------------|--------|
-| A map (`home`, `joints`, `sensors`, one sensor) | Merged key by key with the map below |
-| A value or a list | Replaces the value below |
-| `~` (null) | Removes the key: `sensors: { wrist_camera: ~ }` removes the camera |
-| A key that the robot below does not have | Added, for example a second sensor |
-
-`use:` names a robot in one of these ways:
-
-- **A robot id** (`robotik.robots.generic.arm6.arm_6axis`): the robot is in a robot file listed in `robots:` of a `pack.yaml` ([Share 3D models in an asset pack](../guides/share-3d-models.md#-5-give-a-ready-robot)). Use it for a robot that several plugins share. The `model` of a robot of a pack must be a model id, not a file name.
-- **A path in the package** (`worlds/arm.robot.yaml` of DualArm), in a world only: the file must hold one robot. Use it for a robot of one plugin. Put the file in `worlds/`, so that `make` copies it with the worlds.
-- **A name without a dot** (`arm_6axis`), in a robot file only: a robot of the same file.
-
-A `use:` that comes back to a robot already read is a load error.
+`model: robotik.robots.generic.arm6.robot_6axis` is not a path. It is `<pack>.<model>`: the file is found in an **asset pack** (`data/packs/robotik.robots.generic.arm6/pack.yaml`). An entity can also take a ready robot with `use:` (`use: robotik.robots.generic.arm6.arm_6axis_camera`) and change its `home`, its sensors or its actuators. The keys of a pack, the robot file and the rules of `use:` are in [Asset packs and robot files](03-asset-packs.md).
 
 A world may place the same robot twice: each device belongs to its robot, so both arms of `demos/DualArm` have a `wrist_camera` and an `arm`. A scenario names them with the robot id first, `left.wrist_camera` ([Several robots](#-several-robots)).
-
-An experiment changes the fields of an entity before the merge (`world.entities.robot.home.joint2`), so its value wins over the robot file.
 
 ## 📎 Attach an entity to another
 
@@ -159,7 +112,7 @@ Only a tool has `touches`, and each name must be another entity of the world; ot
 
 ## 🚶 Actors
 
-An actor is a person, an animal or a vehicle that moves by itself in the world: a visitor in a hall, a forklift in a warehouse. No skill commands it and no physics moves it. The [story](story-file.md) of the scenario says where it goes and what it says. From the Reception demo (`demos/Reception/worlds/hall.world.yaml`):
+An actor is a person, an animal or a vehicle that moves by itself in the world: a visitor in a hall, a forklift in a warehouse. No skill commands it and no physics moves it. The [story](07-story-file.md) of the scenario says where it goes and what it says. From the Reception demo (`demos/Reception/worlds/hall.world.yaml`):
 
 ```yaml
     - id: woman
@@ -193,7 +146,7 @@ The `model` is a glTF or GLB file with skinned clips (Idle, Walk...), as an asse
 
 A frame of an actor is a target and a reference of the conditions: `(distance robot.tool0 woman.head)`. The simulator plays each walk or run clip at the speed of the body, measured on the clip, so that the feet do not slide.
 
-An actor has no physics: a robot passes through it, and a lidar does not see it yet ([limits of the story](story-file.md#-limits)).
+An actor has no physics: a robot passes through it, and a lidar does not see it yet ([limits of the story](07-story-file.md#-limits)).
 
 ## 👥 Several robots
 
@@ -316,3 +269,10 @@ Each sensor and each actuator is also a **resource** with the same name: skills 
 | `speaker` | says a sentence; in a simulation it goes into the story, so that `(said robot id)` can start an event |
 
 **Noise.** A noise channel is a standard deviation (`noise: 0.01`) or a full model `{ sigma, bias, resolution, saturation: [min, max] }`, applied in this order. `latency` delays the delivery of a measure; the measure keeps its capture time. Every reading has a common header: time stamp, frame, sequence number, validity (false while the resource is in fault).
+
+## 🔗 See also
+
+- [A cube in a box](../tutorials/03-a-cube-in-a-box.md): add objects to a world, YAML only.
+- [Your own plugin](../tutorials/07-your-own-plugin.md): change the robot of a world.
+- [Mount a tool on a robot](../guides/mount-a-tool.md) and [Tools and frames](../concepts/03-tools-and-frames.md): the `tool` entities.
+- [Asset packs and robot files](03-asset-packs.md): where the models and the ready robots come from.

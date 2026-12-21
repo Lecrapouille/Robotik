@@ -31,8 +31,15 @@ def esc(s):
     return html.escape(str(s), quote=False)
 
 
+# Every drawn diagram ends with this line, so that a reader who meets a
+# diagram alone knows where its colours are explained.
+FOOTER = "Colours and arrows: doc/README.md, Read the diagrams"
+FOOTER_HEIGHT = 26
+
+
 class Svg:
     style = STYLE
+    footer = FOOTER
     background = "#f5f8fc"
 
     def __init__(self, w, h, title, desc, heading=None):
@@ -81,16 +88,22 @@ class Svg:
             x += wd
 
     def render(self):
-        head = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {self.h}" role="img" aria-labelledby="title desc">\n'
+        h = self.h + (FOOTER_HEIGHT if self.footer else 0)
+        head = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {h}" role="img" aria-labelledby="title desc">\n'
                 '<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->\n'
                 f'<title id="title">{esc(self.title)}</title>\n'
                 f'<desc id="desc">{esc(self.desc)}</desc>\n'
                 '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>\n'
                 + self.style + "\n"
-                f'<rect width="{self.w}" height="{self.h}" rx="16" fill="{self.background}"/>\n')
+                f'<rect width="{self.w}" height="{h}" rx="16" fill="{self.background}"/>\n')
         if self.heading:
             head += f'<text x="32" y="40" class="heading">{esc(self.heading)}</text>\n'
-        return head + "\n".join(self.parts) + "\n</svg>\n"
+        foot = ""
+        if self.footer:
+            foot = (f'\n<text x="{self.w - 20}" y="{h - 12}" text-anchor="end" '
+                    f'style="font-family: \'DejaVu Sans\', sans-serif; font-size: 14px; fill: #52657a;">'
+                    f'{esc(self.footer)}</text>')
+        return head + "\n".join(self.parts) + foot + "\n</svg>\n"
 
     def save(self, path):
         with open(path, "w") as f:

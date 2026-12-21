@@ -10,7 +10,7 @@
 //! Runs a scenario, every case of an experiment, or a factory (several
 //! cells joined by buffers), without a window. With --external, another
 //! simulator plays the scenario, or the runs of the experiment one after the
-//! other, through a TCP port (doc/reference/external-simulator.md).
+//! other, through a TCP port (doc/reference/10-external-simulator.md).
 //!
 //! Exit code: 0 when every run passed its assertions, 2 when one failed, 1
 //! when a file or a plugin could not be loaded.

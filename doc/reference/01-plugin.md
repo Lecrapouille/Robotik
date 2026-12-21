@@ -2,6 +2,10 @@
 
 [⏫ Reference](README.md)
 
+![The files of a plugin: plugin.yaml is framed, at the top; it names the scenarios.](images/files-plugin.svg)
+
+A plugin is the package of one robot project: a folder with a C++ library (`src/`), a manifest (`plugin.yaml`) and the files of its runs. The manifest is the top of the files of a plugin: it names the scenarios, experiments and factories that the hosts show in their menus, and the asset packs that the worlds need. The library gives the scenario logics, skills, panels and menus. This page lists the C++ class of a plugin, its lifecycle, every key of `plugin.yaml`, and where the hosts look for plugins.
+
 ## 🔌 The plugin class
 
 `src/Plugin.cpp` is the entry point. Most plugins only say which scenario logic runs each scenario. This is all the Painter needs:
@@ -157,7 +161,7 @@ experiments:
 
 | Key | Notes |
 |-----|-------|
-| `library.entrypoint` | A file name ending in `.so`, with no folder and no `..`. Without `library`, the package holds scenarios only: they run without a scenario logic, with the story, the behavior tree or the planner of the scenario, or with [another simulator](external-simulator.md) |
+| `library.entrypoint` | A file name ending in `.so`, with no folder and no `..`. Without `library`, the package holds scenarios only: they run without a scenario logic, with the story, the behavior tree or the planner of the scenario, or with [another simulator](10-external-simulator.md) |
 | `resources.packs` | A missing pack, or one with an incompatible version: the scenario is refused with the reason. Version `"1.2"` accepts 1.2.0 and any newer 1.x, not 2.0 |
 | `host.clock: plugin` | The host does not call `Simulation::step`: `update(dt)` advances the simulation. Default for every scenario; an entry can change it with its own `clock:` (the RL scenario of PickAndPlace). It says who steps, not how fast: the host still chooses the pace (`Hal/Pacer.hpp`: real time times the speed in the simulator, as fast as possible or `--real-time` in robotik-run) and gives it as the `dt` of `update` |
 | `entries[].menu` | Groups the scenario in a submenu of the package in the **Demos** (or **Tutorials**) menu (PickAndPlace: Behavior tree, PDDL planner, Reinforcement learning) |
@@ -228,3 +232,10 @@ A scenario given by its path brings its package with it: `robotik-run demos/Pain
 - **Headless first.** `view` is null and there is no camera image in headless: your scenario logic must still work (see `perception.blind`).
 
 Next: [Skills, the scheduler and behavior trees](../concepts/07-skills-and-behavior-trees.md).
+
+## 🔗 See also
+
+- [Your first plugin](../tutorials/04-your-first-plugin.md): read the HelloWorld plugin and change its code.
+- [Your own plugin](../tutorials/07-your-own-plugin.md): write a plugin from zero.
+- [Write a good demo](../guides/write-a-good-demo.md): what makes a plugin worth reading.
+- [Hosts and plugins](../architecture/12-hosts-and-plugins.md): how a host loads the library.

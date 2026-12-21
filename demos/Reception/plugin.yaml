@@ -1,5 +1,5 @@
 # People walk, queue and talk in the hall of a reception robot. Their moves
-# are a story of the scenario (doc/reference/story-file.md): no C++ moves them.
+# are a story of the scenario (doc/reference/07-story-file.md): no C++ moves them.
 plugin:
   id: robotik.reception
   name: Reception

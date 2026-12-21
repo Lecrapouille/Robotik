@@ -2,7 +2,7 @@
 
 [⏫ Concepts](README.md)
 
-You can do a lot with RobotIK **without writing C++**: place objects, add sensors, inject faults, decide what "success" means, compare variants. All of this is YAML. This page explains why a run is described by three files, and what each part of RobotIK knows about the world. The keys of each file are in the reference: [the world file](../reference/world-file.md), [the scenario file](../reference/scenario-file.md) and [the experiment file](../reference/experiment-file.md). The tutorial [A cube in a box](../tutorials/03-a-cube-in-a-box.md) writes your first one.
+You can do a lot with RobotIK **without writing C++**: place objects, add sensors, inject faults, decide what "success" means, compare variants. All of this is YAML. This page explains why a run is described by three files, and what each part of RobotIK knows about the world. The keys of each file are in the reference: [the world file](../reference/02-world-file.md), [the scenario file](../reference/04-scenario-file.md) and [the experiment file](../reference/08-experiment-file.md). The tutorial [A cube in a box](../tutorials/03-a-cube-in-a-box.md) writes your first one.
 
 ## ❓ Three files, three questions
 
@@ -53,18 +53,18 @@ The name of a file says its role: `<name>.<role>.yaml`. You see what a file is w
 | Double extension | Role | Example |
 |------------------|------|---------|
 | `.world.yaml` | world | `worlds/arm.world.yaml` |
-| `.robot.yaml` | a robot ready for a world: model, home, devices ([Reuse a robot](../reference/world-file.md#-reuse-a-robot-the-robot-file)) | `worlds/arm.robot.yaml`, `robotik.pollen.microduck` |
+| `.robot.yaml` | a robot ready for a world: model, home, devices ([Reuse a robot](../reference/03-asset-packs.md#-the-robot-file)) | `worlds/arm.robot.yaml`, `robotik.pollen.microduck` |
 | `.scenario.yaml` | scenario | `scenarios/wave.scenario.yaml` |
 | `.rl.yaml` | scenario driven by a learned policy (reinforcement learning) | `scenarios/pick_and_place.rl.yaml` |
 | `.bt.yaml` | behavior tree | `scenarios/skills.bt.yaml` |
 | `.domain.pddl` | PDDL domain of the planner ([The PDDL planner](08-pddl-planner.md)) | `scenarios/pick_and_place.domain.pddl` |
-| `.trajectory.yaml` | trajectory ([Trajectories](../reference/scenario-file.md#-trajectories)) | `scenarios/trajectories/red_stroke.trajectory.yaml` |
-| `.story.yaml` | places and behaviors a story imports ([Behaviors](../reference/story-file.md#-behaviors-written-once)) | `scenarios/hall.story.yaml` |
+| `.trajectory.yaml` | trajectory ([Trajectories](../reference/04-scenario-file.md#-trajectories)) | `scenarios/trajectories/red_stroke.trajectory.yaml` |
+| `.story.yaml` | places and behaviors a story imports ([Behaviors](../reference/07-story-file.md#-behaviors-written-once)) | `scenarios/hall.story.yaml` |
 | `.experiment.yaml` | experiment | `experiments/hello.experiment.yaml` |
-| `.regressions.yaml` | runs that failed once, played first by an experiment ([Play the failures again](../reference/experiment-file.md#-play-the-failures-again)) | `experiments/hello.regressions.yaml` |
-| `.grafcet.json` | a GRAFCET drawn in TimedPetriNetEditor, the controller of a scenario ([GRAFCET](../reference/scenario-file.md#-grafcet)) | `scenarios/two_parts.grafcet.json` |
-| `.llm.yaml` | a language model: provider, address, model, the name of the variable of its key ([The model file](../reference/scenario-file.md#-the-model-file)) | `data/llms/local.llm.yaml` |
-| `.dialog_script.yaml` | the replies of the scripted language model, for the tests ([The script](../reference/scenario-file.md#-the-script-of-the-scripted-model)) | `scenarios/pick_and_place_chat.dialog_script.yaml` |
+| `.regressions.yaml` | runs that failed once, played first by an experiment ([Play the failures again](../reference/08-experiment-file.md#-play-the-failures-again)) | `experiments/hello.regressions.yaml` |
+| `.grafcet.json` | a GRAFCET drawn in TimedPetriNetEditor, the controller of a scenario ([GRAFCET](../reference/04-scenario-file.md#-grafcet)) | `scenarios/two_parts.grafcet.json` |
+| `.llm.yaml` | a language model: provider, address, model, the name of the variable of its key ([The model file](../reference/04-scenario-file.md#-the-model-file)) | `data/llms/local.llm.yaml` |
+| `.dialog_script.yaml` | the replies of the scripted language model, for the tests ([The script](../reference/04-scenario-file.md#-the-script-of-the-scripted-model)) | `scenarios/pick_and_place_chat.dialog_script.yaml` |
 
 Rules:
 
@@ -94,11 +94,11 @@ RobotIK writes each part once and lets the computer build the combinations, as [
 | Expected result | the assertions (`when:`, `response:`) | what must hold, as a function of the values |
 | Choice of runs | the experiment (`generate:`) | which combinations to play |
 
-The experiment does not need every combination. Most faults come from one value or from two values together. `pairwise` plays a small set of runs where every pair of values of two inputs appears at least once: for the 56 situations above, 28 runs (4 × 7: each pair of the two largest inputs once). The gain grows with the number of inputs: ten inputs of three values give 59049 combinations, and 15 runs can cover every pair. RobotIK looks at 20000 combinations at most for now: past that, fix some inputs or draw `random` runs. A failed run keeps its values and its seed, so it can be played again alone, and a regressions file keeps it in the tests ([Play the failures again](../reference/experiment-file.md#-play-the-failures-again)).
+The experiment does not need every combination. Most faults come from one value or from two values together. `pairwise` plays a small set of runs where every pair of values of two inputs appears at least once: for the 56 situations above, 28 runs (4 × 7: each pair of the two largest inputs once). The gain grows with the number of inputs: ten inputs of three values give 59049 combinations, and 15 runs can cover every pair. RobotIK looks at 20000 combinations at most for now: past that, fix some inputs or draw `random` runs. A failed run keeps its values and its seed, so it can be played again alone, and a regressions file keeps it in the tests ([Play the failures again](../reference/08-experiment-file.md#-play-the-failures-again)).
 
 What it costs: an assertion must say when it applies (`when:`), or it fails in runs that it does not speak of. And a pair of values that only fails with a third value can stay unseen: add `strategy: all` on the inputs that matter, or `random` runs.
 
-The keys: [inputs](../reference/scenario-file.md#-inputs), [assertions that depend on the run](../reference/scenario-file.md#-assertions-that-depend-on-the-run), [generated cases](../reference/experiment-file.md#-generated-cases).
+The keys: [inputs](../reference/04-scenario-file.md#-inputs), [assertions that depend on the run](../reference/04-scenario-file.md#-assertions-that-depend-on-the-run), [generated cases](../reference/08-experiment-file.md#-generated-cases).
 
 ## 🔍 Truth, description and belief
 
@@ -132,4 +132,4 @@ perception:
 
 **Frame of the beliefs.** With one robot, the beliefs are in its base frame. With several robots, they share the beliefs in the **world frame**: each camera turns its detections into the world with the base pose of its robot, and a skill brings a belief into its own base with `robotik::toBase(context, belief)`, in both cases (`robotik::beliefFrame(mission)` says which frame is used).
 
-**Judge the beliefs too.** The assertions read the truth, so they see a mistake of the robot only by its effect, often at the end. To see a wrong belief when it happens (a cup labelled with the wrong cube, a lost localization), compare the belief with the truth: `(believed ...)`, `(belief_error e)`, `(base_error robot)`, with a tolerance for the latency of the belief ([Check what the robot believes](../reference/scenario-file.md#-check-what-the-robot-believes)). The base a skill reads is a belief as well: `localization: truth` makes it the true base, a mock that the report states ([Localization](../reference/scenario-file.md#-localization)).
+**Judge the beliefs too.** The assertions read the truth, so they see a mistake of the robot only by its effect, often at the end. To see a wrong belief when it happens (a cup labelled with the wrong cube, a lost localization), compare the belief with the truth: `(believed ...)`, `(belief_error e)`, `(base_error robot)`, with a tolerance for the latency of the belief ([Check what the robot believes](../reference/04-scenario-file.md#-check-what-the-robot-believes)). The base a skill reads is a belief as well: `localization: truth` makes it the true base, a mock that the report states ([Localization](../reference/04-scenario-file.md#-localization)).

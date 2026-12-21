@@ -30,13 +30,13 @@ A straight line can fail where a joint move cannot:
 
 A motor has a largest speed and a largest acceleration. It also has a largest **jerk**: how fast the acceleration changes. A jump of the acceleration shakes the arm, wears its gears, and makes a held part swing. So a good time law starts slowly, speeds up, keeps its speed, and stops without a jolt, under the three limits of each joint.
 
-Before the phase 1 of [the motion roadmap](../../ROADMAP-MOTION.md), RobotIK used one smooth curve for every move: a polynomial of degree 5 (a [quintic](../reference/glossary.md#-robot)). Its duration came from the speed limit only, and its acceleration was not checked. Now the time law comes from the Ruckig library: a profile in double S, which reaches the largest speed and holds it. It respects the speed, acceleration and jerk of each joint. All the joints of a move finish at the same instant. Ruckig stays hidden behind the API of RobotIK: the public headers name `Motion`, `MotionLimits` and `planJointMove`, never Ruckig.
+Before the switch to Ruckig, RobotIK used one smooth curve for every move: a polynomial of degree 5 (a [quintic](../reference/glossary.md#-robot)). Its duration came from the speed limit only, and its acceleration was not checked. Now the time law comes from the Ruckig library: a profile in double S, which reaches the largest speed and holds it. It respects the speed, acceleration and jerk of each joint. All the joints of a move finish at the same instant. Ruckig stays hidden behind the API of RobotIK: the public headers name `Motion`, `MotionLimits` and `planJointMove`, never Ruckig.
 
 ![Position, speed, acceleration and jerk of a move of 1.5 rad of joint2: the jerk is a series of steps, the acceleration a series of ramps, the speed an S that reaches 1.8 rad/s](images/double-s-profile.svg)
 
 The figure shows a move of 1.5 rad of joint2 of the arm6 robot, with its estimated limits (1.8 rad/s, 4.5 rad/s², 11.25 rad/s³). The jerk is never infinite, so the acceleration has no jump. When the speed and the acceleration reach their limits, a move of a distance $D$ lasts about $D/v + v/a + a/j$, with the speed $v$, the acceleration $a$ and the jerk $j$: here 0.83 + 0.4 + 0.4 = 1.63 s.
 
-A robot model file (URDF) gives the speed of a joint, but not its acceleration nor its jerk. When they are missing, `limitsOf` derives cautious values from the speed. The acceleration is the speed divided by 0.4 s (`DEFAULT_RISE_TIME`), and the jerk is the acceleration divided by 0.4 s. With the jerk, the joint needs 0.8 s to reach its largest speed. The `joints:` section of the [world file](../reference/world-file.md#-entities) gives the real values. These values make the moves safe, not fast.
+A robot model file (URDF) gives the speed of a joint, but not its acceleration nor its jerk. When they are missing, `limitsOf` derives cautious values from the speed. The acceleration is the speed divided by 0.4 s (`DEFAULT_RISE_TIME`), and the jerk is the acceleration divided by 0.4 s. With the jerk, the joint needs 0.8 s to reach its largest speed. The `joints:` section of the [world file](../reference/02-world-file.md#-entities) gives the real values. These values make the moves safe, not fast.
 
 For a straight line, the time law moves a single number `s` from 0 (the start of the line) to 1 (its end). It respects the speed and the acceleration of the tool (`MotionLimits::tool_speed`). Then the planner checks the speed and the acceleration of each joint along the line. The acceleration of a joint has two parts: the time law speeds up the tool, and the joint path bends even at a constant tool speed. Near a singular posture a joint can be too fast: the planner then slows the whole line down, and keeps its shape. The posture is refused (`singular`) under `MotionLimits::min_manipulability`; its unit depends on the robot, so tune it for each robot.
 
@@ -127,7 +127,7 @@ The plan respects its limits on paper; the arm can still shake (a contact, a gai
 
 ## 🚧 Limits
 
-- Without a `joints:` section in the world file, the acceleration and the jerk of the joints are estimates from their speed ([world file](../reference/world-file.md#-entities)).
+- Without a `joints:` section in the world file, the acceleration and the jerk of the joints are estimates from their speed ([world file](../reference/02-world-file.md#-entities)).
 - The jerk of the joints is not checked along a straight line, only their speed and acceleration.
 - The arc of a blend starts where the tool enters the zone, and it does not know the line before: it is not tangent to the second line, it joins the goal by a straight line.
 - When a skill is cancelled, the arm stops at once (`hold`), not with a smooth braking.
@@ -138,4 +138,3 @@ The plan respects its limits on paper; the arm can still shake (a contact, a gai
 - [Waypoints and trajectories](05-waypoints-and-trajectories.md): the targets that these moves reach.
 - [Skills, the scheduler and behavior trees](07-skills-and-behavior-trees.md): who starts a move.
 - [Pick and place](../case-studies/pick-and-place.md): which move each step of the demo uses.
-- [The motion roadmap](../../ROADMAP-MOTION.md): what comes next (collisions, path planning).

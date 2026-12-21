@@ -9,7 +9,7 @@
 //! @file ExternalRuns.hpp
 //! Plays the runs of a scenario or of an experiment with another simulator,
 //! one after the other, on one connection
-//! (doc/reference/external-simulator.md).
+//! (doc/reference/10-external-simulator.md).
 //!
 //! The other simulator may list the runs first (@c runs), then asks for the
 //! next run, or for the run of an index (@c next): RobotIK answers its case,

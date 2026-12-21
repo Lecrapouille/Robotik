@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 580" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 606" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">How a plan runs</title>
 <desc id="desc">At the first step, or after a problem, the observers, the facts, the objects and the goal make a PDDL problem; Kairos finds a plan; the plan becomes a behavior tree with one subtree per action. The tree is ticked. A failed skill, an effect seen false, or a goal still false at the end makes the executor wait replan.delay and plan again. The run succeeds when the goal is not false; it fails when replan.max is reached or the problem is not valid.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="580" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="606" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">How a plan runs</text>
 <rect x="32" y="64" width="836" height="50" rx="10" class="box"/>
 <text x="52" y="95">observers (beliefs) + facts + objects + goal  →  problem.pddl</text>
@@ -58,4 +58,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M868 367H884V20H450V60" class="darrow"/>
 <text x="700" y="16" class="small"></text>
 <text x="868" y="562" class="note" text-anchor="end">dashed: plan again from the first box</text>
+<text x="880" y="594" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

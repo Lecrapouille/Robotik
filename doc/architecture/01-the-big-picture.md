@@ -21,21 +21,22 @@ The hard part is the last row. On a real robot there is no simulated world, no 3
 
 ## 🧱 Three libraries, one direction
 
-RobotIK is built as three shared libraries. Each one uses only the libraries below it.
+RobotIK is built as three shared libraries, and a fourth one on top for the 3D view. Each one uses only the libraries below it. What each library shows in its public headers, and which third parties it hides: [The layers at a glance](README.md#-the-layers-at-a-glance).
 
 | Library | What it does | What it needs | Who links it |
 |---------|--------------|---------------|--------------|
 | `librobotik-rt` | runs the robots: joints, sensors, actuators, kinematics, planned moves, the hardware interface | Pinocchio, Ruckig, the maths of Compages | a program that drives motors |
 | `librobotik-core` | decides: skills, beliefs, behavior trees, the PDDL planner, the dialog, the mission of a team | `librobotik-rt`, BlackThorn, Kairos | a program that drives motors and decides, on real robots |
 | `librobotik-simulation` | simulates and judges: physics, 3D scenes, cells, scenarios, assertions, plugins, learning | `librobotik-core`, MuJoCo, the 3D world of Compages | the simulator, the command line, the plugins, the tests |
+| `librobotik-viewer` | draws: the 3D view of a simulation, in a window or without a screen | `librobotik-simulation`, the renderer of Compages, OpenGL | the simulator, `robotik-example-view` |
 
 The direction matters. The real-time library knows nothing about MuJoCo or the 3D world, so a program on a robot does not carry them. The simulation is a client of the two other libraries, in the same way that a motor driver will be. [The layers](02-the-layers.md) explains the parts inside each library. [The real-time core](14-the-real-time-core.md) explains what "runs on the robot" requires.
 
-![The 3D simulator (with the 3D view of librobotik-viewer), the tests and Python programs (through the C API robotik-c) add a simulated world around the same decision and control code. A standalone program can run this code with a test driver. Physical motor drivers are planned.](images/robotik-backends.svg)
+![The 3D simulator (with the 3D view of librobotik-viewer), the tests and Python programs (through the C API robotik-c) add a simulated world around the same decision and control code. A standalone program can run this code with a test driver. Drivers for physical motors and sensors are planned.](images/robotik-backends.svg)
 
 Inside the libraries, the code is cut in layers that work alone. Read the next diagram from the bottom. Each layer names the class that a program opens to use it, with all the layers below:
 
-![The layers of RobotIK from the bottom: the hardware abstraction (HAL) over MuJoCo or a motor driver, the real-time robot (RobotTeam), autonomy (Mission), the optional dialog, and the scenarios (Simulation, StandaloneMission, StandaloneCell, StandaloneRobot), used by the 3D simulator, the tests and Python. A robot program uses Mission and RobotTeam directly.](images/stack.svg)
+![The layers of RobotIK from the bottom: the hardware abstraction (HAL) over MuJoCo or the drivers of the motors and sensors, the real-time robot (RobotTeam), autonomy (Mission), the optional dialog, and the scenarios (Simulation, StandaloneMission, StandaloneCell, StandaloneRobot), used by the 3D simulator, the tests and Python. A robot program uses Mission and RobotTeam directly.](images/stack.svg)
 
 This diagram is the view of a user of RobotIK. [The layers](02-the-layers.md) gives the view of a contributor: the folders of the code, and which one may include which other.
 

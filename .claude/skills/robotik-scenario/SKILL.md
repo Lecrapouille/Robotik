@@ -114,7 +114,7 @@ cell:
 
 Resource `cell.top_camera` (faults, `requireSensor` on
 `RoboticCell::getDevices().robot()`); entity id `cell` is reserved.
-Doc: doc/reference/world-file.md#-devices-of-the-cell.
+Doc: doc/reference/02-world-file.md#-devices-of-the-cell.
 ## Scenario
 
 ```yaml
@@ -147,7 +147,7 @@ scenario:
 Run ends on: controller success/failure, `stop_when`, `timeout`, failed
 assertion with `stop: true`.
 
-## Actors and story (doc/reference/story-file.md)
+## Actors and story (doc/reference/07-story-file.md)
 
 People/vehicles moved by data, not C++. World entity:
 
@@ -281,7 +281,7 @@ experiment:
     metrics: [ time, (collision_count robot) ]
 ```
 
-## Factory (doc/reference/factory-file.md)
+## Factory (doc/reference/09-factory-file.md)
 
 Several cells (one scenario each, own physics) on one clock, joined by
 buffers; `factories/<f>.factory.yaml` (staged by `make`; not listed in

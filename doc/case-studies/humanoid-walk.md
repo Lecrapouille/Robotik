@@ -2,9 +2,11 @@
 
 [⏫ Case studies](README.md)
 
-A LimX HU_D04_01 humanoid (31 joints) walks in a circle with the walking policy trained by LimX. No training here: the policy (`walk.onnx`) and the robot come from the LimX repositories (Apache-2.0), and ONNX Runtime runs the policy. It shows that a **learned controller** is just another skill.
+A humanoid of 31 joints, the LimX HU_D04_01, stands up and walks in a circle of one metre. Nobody wrote how it walks: LimX trained a neural network (a policy) in their own simulator, and RobotIK runs it as it is, from an ONNX file. The robot and the policy come from the LimX repositories (Apache-2.0), and ONNX Runtime runs the policy. The question of this demo is not "can RobotIK train a walk?" but "can a walk trained elsewhere be one more skill of a mission, next to the others?".
 
 ![The humanoid walks on its circle, at 8 s.](images/humanoid-walk.png)
+
+## ▶ Watch it
 
 ```bash
 make robotik_humanoid_walk  # fetches its repositories and ONNX Runtime, prepares its data once
@@ -21,16 +23,42 @@ make robotik_humanoid_walk  # fetches its repositories and ONNX Runtime, prepare
 [PASS] (< humanoid.radius 1.4)  (humanoid.radius = 0.918705)
 ```
 
+The trunk never went lower than 0.88 m (the robot did not fall), the robot turned 1.3 times, and the radius of its circle is 0.92 m for 1 m asked.
+
 | Scenario | What happens |
 |----------|--------------|
 | `walk` | (simulator) the robot walks until you stop the run; the **Humanoid** panel changes the command (forward, left, turn, Stop) |
 | `walk_circle` | (test) stand 1 s, then walk 25 s on a circle of `vx / yaw_rate` = 1 m, judged by assertions |
 
-How it works:
+## 🔍 How it works
 
-- The tree is two skills, `Stand` then `Walk` (`walk_circle.bt.yaml`).
-- `WalkLogic` plugs a **floating-base** MuJoCo backend, without gravity compensation, with the PD gains of the policy on each joint.
-- The plugin owns the clock (`clock: plugin` in `plugin.yaml`): it steps the physics every 1 ms, and `Walk` runs the policy every 10 steps (100 Hz) on the **IMU and the joint encoders only**. Ground truth only feeds the metrics (`humanoid.height_min`, `humanoid.turns`, `humanoid.radius`, …).
-- When the IMU is lost (fault) or the robot lies down, `Walk` fails and puts the joints in damping mode, as the real robot does: it falls.
+- The tree is two skills, `Stand` then `Walk` (`walk_circle.bt.yaml`). The policy is inside `Walk`: for the tree, a learned walk is a skill like the others.
+- `WalkLogic` plugs a MuJoCo backend with a **floating base** (the trunk is free in space, as for any robot that walks), without gravity compensation, with the joint gains of the policy on each joint.
+- The plugin owns the clock (`clock: plugin` in `plugin.yaml`): it steps the physics every 1 ms, and `Walk` runs the policy every 10 steps (100 Hz) on the **IMU and the joint encoders only**, as on the real robot. The truth only feeds the metrics (`humanoid.height_min`, `humanoid.turns`, `humanoid.radius`).
+- When the IMU is lost or the robot lies down, `Walk` fails and puts the joints in damping mode, as the real robot does: it falls, with its joints damped.
 
-More details in [demos/HumanoidWalk/README.md](../../demos/HumanoidWalk/README.md).
+## 🧪 Try this
+
+Cut the IMU in the middle of the walk. Add a fault to the copy of `walk_circle.scenario.yaml` in `build/`:
+
+```yaml
+  faults:
+    - { at: 10.0, resource: imu, action: disable }
+```
+
+```text
+  0 s  Stand  SUCCEEDED  (0.999 s)
+  1 s  Walk  FAILED (failed: no_imu_reading)  the IMU gives no valid reading  (9.002 s)
+[FAIL] controller.success  (controller.success = 0)
+[PASS] (> humanoid.height_min 0.7)  (humanoid.height_min = 0.882378)
+[FAIL] (> humanoid.turns 1)  (humanoid.turns = 0.467885)
+[FAIL] default                  seed=1      controller failed at 10.01 s  time=10.01
+```
+
+`Walk` stops at once with a reason that a tree can read (`no_imu_reading`): a policy without its sensor must not guess. The run ends with the tree, so the fall itself is not in the report. Open the scenario in the simulator to see the robot go down in damping mode.
+
+## 🔗 See also
+
+- [demos/HumanoidWalk/README.md](../../demos/HumanoidWalk/README.md): the repositories, the observation and the action of the policy.
+- [Micro Duck](micro-duck.md): a smaller robot, a policy too, and a box to push.
+- [The real-time core](../architecture/14-the-real-time-core.md): why a skill reports a lost sensor as a failure, not an exception.

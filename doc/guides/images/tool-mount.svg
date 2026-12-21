@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 380" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 406" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">A tool mounted on the flange</title>
 <desc id="desc">The robot file ends with the link flange, whose frame is also called tool0. The tool file starts with the link tool_mount and ends with the frame tcp. Mounting puts tool_mount on flange. The distance from tool0 to tcp is the length of the tool.</desc>
@@ -12,7 +12,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .line {fill: none; stroke: #52657a; stroke-width: 1.5;}
 .dim {fill: none; stroke: #52657a; stroke-width: 2; marker-start: url(#arrow); marker-end: url(#arrow);}
 </style>
-<rect width="900" height="380" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="406" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Two files, joined at the flange</text>
 
 <rect x="32" y="70" width="430" height="180" rx="12" class="robotfile"/>
@@ -39,4 +39,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 
 <path d="M445 220H630" class="dim"/>
 <text x="470" y="240" class="small">(distance robot.tool0 robot.tcp)</text>
+<text x="880" y="394" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

@@ -2,7 +2,9 @@
 
 [⏫ Reference](README.md)
 
-A scenario whose physics is `backend: external` is played with another simulator ([Gazebo](https://gazebosim.org), the [Pollen MicroDuck simulator](https://github.com/pollen-robotics/microduck), a game engine): that simulator owns the physics and the time, RobotIK runs the scenario on what it sends. The robot, the props and the story are those of the world file and of the scenario; the story moves the actors, the assertions are judged, the beliefs are fed, as with MuJoCo ([Another simulator](scenario-file.md#-another-simulator)).
+![The files of a plugin: the scenario and the world are framed; another simulator plays them.](images/files-external.svg)
+
+A scenario whose physics is `backend: external` is played with another simulator ([Gazebo](https://gazebosim.org), the [Pollen MicroDuck simulator](https://github.com/pollen-robotics/microduck), a game engine): that simulator owns the physics and the time, RobotIK runs the scenario on what it sends. The robot, the props and the story are those of the world file and of the scenario; the story moves the actors, the assertions are judged, the beliefs are fed, as with MuJoCo ([Another simulator](04-scenario-file.md#-another-simulator)).
 
 RobotIK is then the referee and the director of the scenario; the other simulator stays the physics engine. Think of a test bench: RobotIK says what must happen (the story), judges what happened (the assertions), and `robotik-sim` shows it, as RViz does. With MuJoCo, RobotIK is also the physics engine, as Gazebo is.
 
@@ -69,7 +71,7 @@ robotik-run my_package/scenarios/greeter.scenario.yaml --external 7600   # witho
 robotik-sim my_package/scenarios/greeter.scenario.yaml --external 7600   # to watch it
 ```
 
-The host listens on the port (`0`: one the system chooses, printed on the error stream: `listening on port 41234`) and plays the requests of one client at a time. `robotik-run` ends when the client sends `quit` or leaves; it then prints the report and exits with 0 when every assertion passed, 2 otherwise. The scenario is in a package (a folder with a `plugin.yaml`); a package of scenarios only needs no library ([plugin.yaml](plugin.md)).
+The host listens on the port (`0`: one the system chooses, printed on the error stream: `listening on port 41234`) and plays the requests of one client at a time. `robotik-run` ends when the client sends `quit` or leaves; it then prints the report and exits with 0 when every assertion passed, 2 otherwise. The scenario is in a package (a folder with a `plugin.yaml`); a package of scenarios only needs no library ([plugin.yaml](01-plugin.md)).
 
 `robotik-sim` shows the run as the other simulator plays it: the robot where it is, the actors, their sentences, the assertions, the timeline. The requests set the pace; the toolbar shows "External simulator". When the run ends, a window gives the verdict (passed or failed, why the run ended, the assertions passed) and whether the other simulator ended its session; robotik-sim stays open to look at the run until you close it, and a new client starts with a `reset`. With `--exit-with-client`, robotik-sim instead exits when the other simulator ends its session (`quit`, or it leaves), as `robotik-run`: with 0 when every assertion passed, 2 otherwise.
 
@@ -166,3 +168,9 @@ A C++ transport can report a lost connection with `ExternalWorld::setHealth(robo
 - The other simulator chooses the steps: the scenario is as fine as the messages are frequent (20 per second is enough for people who walk).
 - Nothing is simulated in RobotIK: a range sensor sees nothing, a force sensor measures nothing, a gripper welds nothing.
 - A prop moves only at a `reset`: during the run, the other simulator moves the bodies.
+
+## 🔗 See also
+
+- [Install Pollen's MicroDuck simulator](../guides/install-microduck-simulator.md): connect a real external simulator.
+- [Backends](../architecture/07-backends.md): how one robot runs in MuJoCo, in another simulator or on hardware.
+- [PyRobotIK](https://github.com/Lecrapouille/PyRobotik): a simulator in Python.

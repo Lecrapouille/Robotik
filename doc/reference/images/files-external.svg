@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 726" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">How the files of a plugin fit together</title>
+<desc id="desc">plugin.yaml lists the scenarios. An experiment runs scenarios with changes and seeds, a factory joins scenarios of several cells. A scenario names its world, and optional files: behavior tree, PDDL domain, story, dialog script, trajectories, GRAFCET. A world takes its robots from an asset pack: a robot file and a URDF. The thick border marks the files of this page: the scenario and the world played by another simulator.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
+<style>
+text { font-family: 'DejaVu Sans', sans-serif; font-size: 19px; fill: #18334d; }
+.heading { font-size: 25px; font-weight: bold; }
+.label { font-size: 21px; font-weight: bold; }
+.blue { fill: #125da6; }
+.green { fill: #096644; }
+.detail { fill: #38536c; font-size: 17px; }
+rect { stroke-width: 1.8; }
+.panel, .item { fill: #fff; stroke: #6684a3; }
+.sim { fill: #eff7ff; stroke: #237bca; }
+.core { fill: #f0fbf5; stroke: #159164; }
+.rt { fill: #e4f8ed; stroke: #168659; }
+.file { fill: #f4f0fb; stroke: #7d5bb5; }
+.yours { fill: #fff6e6; stroke: #cb811a; }
+.planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
+.rtplanned { fill: #e4f8ed; stroke: #168659; stroke-dasharray: 7 6; }
+.line, .arrow { fill: none; stroke: #52657a; stroke-width: 2; }
+.arrow { marker-end: url(#arrow); }
+.fault { fill: #fff0ef; stroke: #c55748; }
+.guide { stroke: #7993ad; stroke-width: 1.5; stroke-dasharray: 4 4; }
+.here { fill: #e9dff8; stroke: #4b2d86; stroke-width: 4.5; }
+</style>
+<rect width="900" height="726" rx="16" fill="#ffffff"/>
+<text x="450" y="43" class="heading" text-anchor="middle">How the files of a plugin fit together</text>
+<rect x="24" y="70" width="268" height="82" rx="10" class="file"/>
+<text x="158.0" y="104.0" class="label" text-anchor="middle">Experiment</text>
+<text x="158.0" y="132.0" class="detail" text-anchor="middle">x.experiment.yaml</text>
+<rect x="316" y="70" width="268" height="82" rx="10" class="file"/>
+<text x="450.0" y="104.0" class="label" text-anchor="middle">Plugin manifest</text>
+<text x="450.0" y="132.0" class="detail" text-anchor="middle">plugin.yaml</text>
+<rect x="608" y="70" width="268" height="82" rx="10" class="file"/>
+<text x="742.0" y="104.0" class="label" text-anchor="middle">Factory</text>
+<text x="742.0" y="132.0" class="detail" text-anchor="middle">x.factory.yaml</text>
+<path d="M158 152V176H742V152M450 152V176" class="line"/>
+<path d="M450 176 L450 198" class="arrow"/>
+<text x="462" y="192" class="detail">name scenarios</text>
+<rect x="250" y="200" width="400" height="96" rx="10" class="here"/>
+<text x="450.0" y="227.0" class="label" text-anchor="middle">Scenario</text>
+<text x="450.0" y="255.0" class="detail" text-anchor="middle">x.scenario.yaml</text>
+<text x="450.0" y="283.0" class="detail" text-anchor="middle">seed, faults, assertions</text>
+<path d="M450 296V310H158" class="line"/>
+<path d="M158 310 L158 334" class="arrow"/>
+<path d="M596 310 L596 334" class="arrow"/>
+<path d="M450 310H596" class="line"/>
+<rect x="24" y="336" width="268" height="82" rx="10" class="here"/>
+<text x="158.0" y="370.0" class="label" text-anchor="middle">World</text>
+<text x="158.0" y="398.0" class="detail" text-anchor="middle">x.world.yaml</text>
+<path d="M158 418 L158 462" class="arrow"/>
+<text x="170" y="446" class="detail">use: an asset id</text>
+<rect x="24" y="464" width="268" height="82" rx="10" class="panel"/>
+<text x="158.0" y="498.0" class="label" text-anchor="middle">Asset pack</text>
+<text x="158.0" y="526.0" class="detail" text-anchor="middle">data/packs/&lt;id&gt;/pack.yaml</text>
+<path d="M158 546 L158 590" class="arrow"/>
+<rect x="24" y="592" width="268" height="82" rx="10" class="panel"/>
+<text x="158.0" y="626.0" class="label" text-anchor="middle">Robot</text>
+<text x="158.0" y="654.0" class="detail" text-anchor="middle">x.robot.yaml + URDF</text>
+<rect x="316" y="336" width="560" height="338" rx="10" class="planned"/>
+<text x="596" y="366" class="detail" text-anchor="middle">Optional files that the scenario names</text>
+<rect x="332" y="384" width="256" height="80" rx="10" class="file"/>
+<text x="460.0" y="417.0" class="label" text-anchor="middle">Behavior tree</text>
+<text x="460.0" y="445.0" class="detail" text-anchor="middle">x.bt.yaml</text>
+<rect x="604" y="384" width="256" height="80" rx="10" class="file"/>
+<text x="732.0" y="417.0" class="label" text-anchor="middle">PDDL domain</text>
+<text x="732.0" y="445.0" class="detail" text-anchor="middle">x.domain.pddl</text>
+<rect x="332" y="480" width="256" height="80" rx="10" class="file"/>
+<text x="460.0" y="513.0" class="label" text-anchor="middle">Story</text>
+<text x="460.0" y="541.0" class="detail" text-anchor="middle">x.story.yaml</text>
+<rect x="604" y="480" width="256" height="80" rx="10" class="file"/>
+<text x="732.0" y="513.0" class="label" text-anchor="middle">Dialog script</text>
+<text x="732.0" y="541.0" class="detail" text-anchor="middle">x.dialog_script.yaml</text>
+<rect x="332" y="576" width="256" height="80" rx="10" class="file"/>
+<text x="460.0" y="609.0" class="label" text-anchor="middle">Trajectory</text>
+<text x="460.0" y="637.0" class="detail" text-anchor="middle">x.trajectory.yaml</text>
+<rect x="604" y="576" width="256" height="80" rx="10" class="file"/>
+<text x="732.0" y="609.0" class="label" text-anchor="middle">GRAFCET</text>
+<text x="732.0" y="637.0" class="detail" text-anchor="middle">x.grafcet.json</text>
+<text x="880" y="714" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

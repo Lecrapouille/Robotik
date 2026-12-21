@@ -71,7 +71,7 @@ A hard real-time program is often compiled without exceptions (`-fno-exceptions`
 
 The third form is the subtle one. [Raise.hpp](../../include/RobotIK/Common/Raise.hpp) throws when the code that calls it has exceptions, and writes the message and stops the program when it has none. A check that calls `raise` is an `inline` function of a header (`JointSet::requireRevolute`, `RobotRuntime::connect`, `RobotTeam::addRobot`), so it is compiled in the code of the caller, and the caller decides. The source files of rt look up with `find*` and return a status.
 
-`make check-no-exceptions` ([check_no_exceptions.py](../../tests/scripts/check_no_exceptions.py)) compiles every source file of rt, and every public header of rt alone, with `-fno-exceptions`, and refuses a source file that calls `raise`. Three files still wait, each with its line in [ROADMAP-TEMPS-REEL.md](../../ROADMAP-TEMPS-REEL.md): `Kinematics.cpp` (Pinocchio throws in its headers), `RuckigLaw.cpp` (Ruckig too), and `RobotModelFile.cpp` (an URDF that cannot be read throws).
+`make check-no-exceptions` ([check_no_exceptions.py](../../tests/scripts/check_no_exceptions.py)) compiles every source file of rt, and every public header of rt alone, with `-fno-exceptions`, and refuses a source file that calls `raise`. Three files are still excluded: `Kinematics.cpp` (Pinocchio throws in its headers), `RuckigLaw.cpp` (Ruckig too), and `RobotModelFile.cpp` (an URDF that cannot be read throws).
 
 Call back without hidden memory. The joint loops are called through a function pointer and a `void*` (`RobotIo::Control`), not a `std::function`. `Signal` and `std::function` are for events outside the cycle (a skill ends, a plugin is loaded).
 
@@ -92,8 +92,6 @@ Reading and writing are two moments. A step is `secure`, `write`, the physics (i
 The second program links a `Mission` with core and rt, and runs the skill `Raise` on a robot without physics. It proves that a mission does not need the simulation. A third program counts the allocations of a learning environment driven by an agent (`SimulationEnvironment`, `Agent`): an agent writes its command into the memory of the caller, and the 3D world of Compages keeps the memory of its updates, so a step allocates nothing. [Documentation tools](../tools/README.md#-check-the-build) explains each step of the script.
 
 ## 🚧 Limits
-
-These are known, and listed with their phase in [ROADMAP-TEMPS-REEL.md](../../ROADMAP-TEMPS-REEL.md).
 
 - The witness measures allocations, not time. No test measures the duration of a step or the missed deadlines on a real computer.
 - `make rt-witness` prints a report and exits 0 even when a check fails. Only `--strict` makes it fail. Its counter is in the witness program, not yet in a GoogleTest guard.

@@ -60,7 +60,7 @@ A plugin does not choose the transport. The same plugin thus runs with the scrip
 
 ## 🌐 A third way in: another simulator
 
-The hosts can also let another simulator play a scenario, through a TCP socket (`--external`). The other simulator sends what it measures; RobotIK answers what the actors do and how the assertions stand (`ExternalSession`, `ExternalRuns`). The code is shared by the two hosts in `src/host/`. See [Another simulator](../reference/external-simulator.md) and [Backends](07-backends.md).
+The hosts can also let another simulator play a scenario, through a TCP socket (`--external`). The other simulator sends what it measures; RobotIK answers what the actors do and how the assertions stand (`ExternalSession`, `ExternalRuns`). The code is shared by the two hosts in `src/host/`. See [Another simulator](../reference/10-external-simulator.md) and [Backends](07-backends.md).
 
 ## 🚧 Limits
 

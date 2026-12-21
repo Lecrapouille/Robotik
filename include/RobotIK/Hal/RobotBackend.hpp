@@ -7,9 +7,13 @@
 
 // ****************************************************************************
 //! @file RobotBackend.hpp
-//! Connects one robot to its simulated motors or its real motor driver.
+//! Connects the joints of one robot to a simulator or to the driver of its
+//! real motors.
 //!
-//! The robot writes commands (targets, efforts) and reads measurements. The
+//! The robot writes joint commands (targets, efforts) and reads the joint
+//! measurements (encoders, and the base of a robot that walks or rolls). The
+//! other sensors have their own plug (@ref robotik::SensorSource,
+//! @ref robotik::FrameSource); see doc/architecture/07-backends.md. The
 //! backend sits between them and the motors, and sees only a
 //! @ref robotik::RobotIo of the robot: it does not depend on the Robot layer. Swapping it is how the same
 //! skills run in simulation and on a real robot (see doc/reference/glossary.md:

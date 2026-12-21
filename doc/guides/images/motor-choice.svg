@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 380" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 406" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Motor A and motor B against the sizing rules</title>
 <desc id="desc">Continuous margin: motor A 1.15, motor B 2.3; the rule asks 1.5 to 2. Inertia ratio: motor A 15, motor B 7.6; the rule asks below about 10. Motor A fails both rules, motor B passes both.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="380" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="406" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Which motor passes the two rules</text>
 <text x="240" y="70" class="small" text-anchor="middle">continuous margin</text>
 <path d="M80 90V300H400" class="line"/>
@@ -42,4 +42,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="740" y="324" class="small" text-anchor="middle">motor B</text>
 <path d="M500 195.0H820" class="dashed"/>
 <text x="820" y="189.0" class="small" text-anchor="end">≤ 10</text>
+<text x="880" y="394" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

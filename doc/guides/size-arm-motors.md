@@ -192,7 +192,7 @@ Each value goes in one place:
 | Value | Where |
 |-------|-------|
 | largest speed and largest torque of the joint | URDF: `<limit velocity="1.8" effort="120.0"/>` |
-| largest acceleration and jerk | world file: `joints: { joint2: { acceleration: 4.5, jerk: 11.25 } }` ([world file](../reference/world-file.md#-entities)) |
+| largest acceleration and jerk | world file: `joints: { joint2: { acceleration: 4.5, jerk: 11.25 } }` ([world file](../reference/02-world-file.md#-entities)) |
 | rotor inertia at the joint, $N^2 J_{rotor}$ | `MujocoOptions::armature["joint2"]`, in `ScenarioLogic::setup` through `cell().physicsOptions()` |
 | payload | an entity with its `mass` in the world file |
 
@@ -216,6 +216,6 @@ Then run the scenario and read the result:
 
 - [Joint and linear moves](../concepts/06-joint-and-linear-moves.md): the time law, the mass matrix and the gravity compensation.
 - [Measure and check the moves of an arm](measure-arm-moves.md): the metrics and the Joint plots panel.
-- [World file](../reference/world-file.md#-entities): the `joints:` section.
+- [World file](../reference/02-world-file.md#-entities): the `joints:` section.
 - K. M. Lynch and F. C. Park, *Modern Robotics*, chapter 8: the dynamics of a chain of joints.
 - Kollmorgen, notes on motor sizing: the inertia ratio and the gearbox ratio.

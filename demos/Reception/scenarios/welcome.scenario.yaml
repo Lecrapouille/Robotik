@@ -1,7 +1,7 @@
 # Three visitors enter the reception hall. A woman arrives with her child,
 # explains her visit, registers and goes to the meeting room. The child
 # follows. A man waits behind them, asks for directions and leaves. The story
-# controls the visitors; see doc/reference/story-file.md. The robot tree
+# controls the visitors; see doc/reference/07-story-file.md. The robot tree
 # chooses whom to look at, greet and answer. Without a window, simulated
 # detectors provide the people positions. The report records this source.
 scenario:

@@ -20,7 +20,7 @@
 //! sensors, actuators) with @c use:, a robot id of a pack or the path of a
 //! file of the package. A robot may itself use another one. Fields are
 //! written over the robot used: maps merge key by key, a null value removes
-//! a key (doc/reference/world-file.md). Device names are unique on one
+//! a key (doc/reference/02-world-file.md). Device names are unique on one
 //! robot only: the resource of a device is @c <robot>.<device>.
 //!
 //! @code

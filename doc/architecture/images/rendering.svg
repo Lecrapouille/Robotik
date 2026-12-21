@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 190" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 216" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Rendering is separate</title>
 <desc id="desc">RobotIK draws through a SceneView, which Compages implements. Without a window, the SceneView is null and nothing is drawn.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="190" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="216" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">RobotIK draws through a SceneView</text>
 <rect x="32" y="80" width="220" height="60" rx="10" class="box"/>
 <text x="142.0" y="116.0" text-anchor="middle">RobotIK</text>
@@ -32,4 +32,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="758.0" y="129.0" class="small" text-anchor="middle">3D rendering</text>
 <path d="M252 110 L335 110" class="arrow"/>
 <path d="M560 110 L643 110" class="arrow"/>
+<text x="880" y="204" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 366" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">The backend of a robot session</title>
 <desc id="desc">A RobotRuntime uses a RobotBackend. The MuJoCo backend reads and writes the joint positions and velocities of the simulation. A hardware backend, planned, will talk to the servos on their bus.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="340" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="366" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Simulated or real: the same session</text>
 <rect x="330" y="64" width="240" height="50" rx="10" class="box"/>
 <text x="450.0" y="95.0" text-anchor="middle">RobotRuntime</text>
@@ -35,4 +35,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <rect x="550" y="240" width="240" height="70" rx="10" class="future"/>
 <text x="670.0" y="270.0" text-anchor="middle">HardwareBackend</text>
 <text x="670.0" y="294.0" class="small" text-anchor="middle">servo / bus · planned</text>
+<text x="880" y="354" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

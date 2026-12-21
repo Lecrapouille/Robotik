@@ -220,10 +220,12 @@ You did not write any code for these failures. The tree of tutorial 6 needs a no
 
 ## 👀 6. Watch it in the simulator
 
-Start the simulator and choose **Demos → Pick and place → PDDL planner**. Press **Play**, and look at the **Planner** panel of the **Mission** workspace. It shows each plan, the step that runs, and why the planner made a new plan ([debugging the planner](../reference/pddl-planner.md#-debugging)).
+Start the simulator and choose **Demos → Pick and place → PDDL planner**. Press **Play**, and look at the **Planner** panel of the **Mission** workspace. It shows each plan, the step that runs, and why the planner made a new plan ([debugging the planner](../reference/06-pddl-planner.md#-debugging)).
 
 ## 🔗 Next
 
 The planner and the skills of this tutorial read the beliefs of the robot. The next tutorial shows where these beliefs come from: the camera, the detector, and their errors.
+
+Every key of `controller.planner`, the metrics of the planner and how to debug a plan: [The PDDL planner: reference](../reference/06-pddl-planner.md). The same planner with two arms: [Dual arm](../case-studies/dual-arm.md).
 
 Next: [See and grasp](09-see-and-grasp.md).

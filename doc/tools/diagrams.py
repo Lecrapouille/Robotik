@@ -73,7 +73,7 @@ rect { stroke-width: 1.8; }
 
 # README and chapter 2: applications share decisions and control.
 s = Overview(580, "What the simulator and robot programs share",
-             "The 3D simulator draws the simulated world with librobotik-viewer. Automated tests run the same world without a window. Python programs reach it through the C API robotik-c. A standalone program can run with a test driver. All of them use the same decisions and robot control. Physical motor drivers are planned.")
+             "The 3D simulator draws the simulated world with librobotik-viewer. Automated tests run the same world without a window. Python programs reach it through the C API robotik-c. A standalone program can run with a test driver. All of them use the same decisions and robot control. Drivers for physical motors and sensors are planned.")
 for x, name in [(24, "3D simulator"), (242, "Automated tests"), (460, "Python, RL"), (676, "Robot program")]:
     s.box(x, 20, 200, 52, name, kind="item", center=True)
 s.path("M124 72V100M124 180V208M342 72V208M560 72V100M560 180V208M776 72V208"
@@ -88,7 +88,7 @@ s.panel(24, 336, 852, 96, "core", "Decisions",
         "Choose the next action from the goal and the latest observations", "librobotik-core")
 s.panel(24, 460, 636, 96, "rt", "Robot control",
         "Send commands and read the sensors", "librobotik-rt")
-s.panel(676, 460, 200, 96, "rtplanned", "Physical robot", "Motor driver planned")
+s.panel(676, 460, 200, 96, "rtplanned", "Physical robot", "Drivers planned")
 s.save(f"{A}/robotik-backends.svg")
 
 # Chapter 1: the trace of pick_and_place_faults, seed 7, without a window.
@@ -165,40 +165,65 @@ for i, (title, example, question, kind) in enumerate(rows):
 s.save(f"{R}/doc/images/decision-layers.svg")
 
 
-# README: which file of a plugin names which other file.
-s = Overview(700, "How the files of a plugin fit together",
-             "plugin.yaml lists the scenarios. An experiment runs scenarios with changes and seeds, a factory joins scenarios of several cells. A scenario names its world, and optional files: behavior tree, PDDL domain, story, dialog script, trajectories, GRAFCET. A world takes its robots from an asset pack: a robot file and a URDF.")
-s.center(450, 43, s.title, "heading")
-for x, title, line in [(24, "Experiment", "x.experiment.yaml"),
-                       (316, "Plugin manifest", "plugin.yaml"),
-                       (608, "Factory", "x.factory.yaml")]:
-    s.panel(x, 70, 268, 82, "file", title, line)
-s.path("M158 152V176H742V152M450 152V176", "line")
-s.arrow([(450, 176), (450, 198)])
-s.text(462, 192, "name scenarios", "detail")
-s.panel(250, 200, 400, 96, "file", "Scenario", "x.scenario.yaml", "seed, faults, assertions")
-s.path("M450 296V310H158", "line")
-s.arrow([(158, 310), (158, 334)])
-s.arrow([(596, 310), (596, 334)])
-s.path("M450 310H596", "line")
-s.panel(24, 336, 268, 82, "file", "World", "x.world.yaml")
-s.arrow([(158, 418), (158, 462)])
-s.text(170, 446, "use: an asset id", "detail")
-s.panel(24, 464, 268, 82, "panel", "Asset pack", "data/packs/<id>/pack.yaml")
-s.arrow([(158, 546), (158, 590)])
-s.panel(24, 592, 268, 82, "panel", "Robot", "x.robot.yaml + URDF")
-s.box(316, 336, 560, 338, kind="planned")
-s.center(596, 366, "Optional files that the scenario names", "detail")
-for i, (title, line) in enumerate([("Behavior tree", "x.bt.yaml"), ("PDDL domain", "x.domain.pddl"),
-                                   ("Story", "x.story.yaml"), ("Dialog script", "x.dialog_script.yaml"),
-                                   ("Trajectory", "x.trajectory.yaml"), ("GRAFCET", "x.grafcet.json")]):
-    s.panel(332 + 272 * (i % 2), 384 + 96 * (i // 2), 256, 80, "file", title, line)
-s.save(f"{R}/doc/images/plugin-files.svg")
+# README and each reference page: which file of a plugin names which other file.
+# A reference page draws the same diagram with its own files framed.
+def plugin_files(path, here=(), page=None):
+    desc = ("plugin.yaml lists the scenarios. An experiment runs scenarios with changes and seeds, a factory joins scenarios of several cells. A scenario names its world, and optional files: behavior tree, PDDL domain, story, dialog script, trajectories, GRAFCET. A world takes its robots from an asset pack: a robot file and a URDF.")
+    if page:
+        desc += f" The thick border marks the files of this page: {page}."
+    s = Overview(700, "How the files of a plugin fit together", desc)
+    if here:
+        s.style = s.style.replace("</style>", ".here { fill: #e9dff8; stroke: #4b2d86; stroke-width: 4.5; }\n</style>")
+
+    def kind(key, default):
+        return "here" if key in here else default
+
+    s.center(450, 43, s.title, "heading")
+    for x, key, title, line in [(24, "experiment", "Experiment", "x.experiment.yaml"),
+                                (316, "plugin", "Plugin manifest", "plugin.yaml"),
+                                (608, "factory", "Factory", "x.factory.yaml")]:
+        s.panel(x, 70, 268, 82, kind(key, "file"), title, line)
+    s.path("M158 152V176H742V152M450 152V176", "line")
+    s.arrow([(450, 176), (450, 198)])
+    s.text(462, 192, "name scenarios", "detail")
+    s.panel(250, 200, 400, 96, kind("scenario", "file"), "Scenario", "x.scenario.yaml", "seed, faults, assertions")
+    s.path("M450 296V310H158", "line")
+    s.arrow([(158, 310), (158, 334)])
+    s.arrow([(596, 310), (596, 334)])
+    s.path("M450 310H596", "line")
+    s.panel(24, 336, 268, 82, kind("world", "file"), "World", "x.world.yaml")
+    s.arrow([(158, 418), (158, 462)])
+    s.text(170, 446, "use: an asset id", "detail")
+    s.panel(24, 464, 268, 82, kind("pack", "panel"), "Asset pack", "data/packs/<id>/pack.yaml")
+    s.arrow([(158, 546), (158, 590)])
+    s.panel(24, 592, 268, 82, kind("robot", "panel"), "Robot", "x.robot.yaml + URDF")
+    s.box(316, 336, 560, 338, kind="planned")
+    s.center(596, 366, "Optional files that the scenario names", "detail")
+    for i, (key, title, line) in enumerate([("bt", "Behavior tree", "x.bt.yaml"), ("pddl", "PDDL domain", "x.domain.pddl"),
+                                            ("story", "Story", "x.story.yaml"), ("dialog", "Dialog script", "x.dialog_script.yaml"),
+                                            ("trajectory", "Trajectory", "x.trajectory.yaml"), ("grafcet", "GRAFCET", "x.grafcet.json")]):
+        s.panel(332 + 272 * (i % 2), 384 + 96 * (i // 2), 256, 80, kind(key, "file"), title, line)
+    s.save(path)
+
+
+plugin_files(f"{R}/doc/images/plugin-files.svg")
+for name, here, page in [
+        ("plugin", ["plugin"], "plugin.yaml"),
+        ("world", ["world"], "the world file"),
+        ("asset-packs", ["pack", "robot"], "the asset pack and the robot file"),
+        ("scenario", ["scenario", "dialog", "trajectory", "grafcet"], "the scenario, the dialog script, the trajectories and the GRAFCET"),
+        ("behavior-tree", ["bt"], "the behavior tree"),
+        ("pddl", ["pddl"], "the PDDL domain"),
+        ("story", ["story"], "the story"),
+        ("experiment", ["experiment"], "the experiment"),
+        ("factory", ["factory"], "the factory"),
+        ("external", ["scenario", "world"], "the scenario and the world played by another simulator")]:
+    plugin_files(f"{F}/files-{name}.svg", here, page)
 
 
 # README and architecture 01: the layers of RobotIK and the class to open at each one.
 s = Overview(842, "The layers of RobotIK",
-             "Read from the bottom. The hardware abstraction (HAL) hides MuJoCo or a motor driver. The real-time robot layer moves the joints; open it with RobotTeam. Autonomy decides with skills, behavior trees and the PDDL planner; open it with Mission. The optional dialog turns the words of a person into a goal or a skill. The scenario layer adds the simulated world, faults and assertions; open it with StandaloneRobot, StandaloneCell, StandaloneMission or Simulation. The 3D simulator, the tests and Python use the scenario layer; a robot program uses Mission and RobotTeam directly.")
+             "Read from the bottom. The hardware abstraction (HAL) hides MuJoCo or the drivers of the motors and sensors. The real-time robot layer moves the joints; open it with RobotTeam. Autonomy decides with skills, behavior trees and the PDDL planner; open it with Mission. The optional dialog turns the words of a person into a goal or a skill. The scenario layer adds the simulated world, faults and assertions; open it with StandaloneRobot, StandaloneCell, StandaloneMission or Simulation. The 3D simulator, the tests and Python use the scenario layer; a robot program uses Mission and RobotTeam directly.")
 s.center(450, 43, s.title, "heading")
 for x, name in [(24, "3D simulator"), (242, "Automated tests"), (460, "Python, RL"), (676, "Robot program")]:
     s.box(x, 66, 200, 52, name, kind="item", center=True)
@@ -213,10 +238,10 @@ s.panel(24, 378, 852, 100, "core", "Autonomy",
         "Skills, behavior trees, PDDL planner, beliefs", "Mission")
 s.panel(24, 506, 852, 100, "rt", "Real-time robot",
         "Joints, sensors, kinematics, planned moves", "RobotTeam · Robot")
-s.panel(24, 634, 852, 76, "rt", "Hardware abstraction (HAL)", "RobotBackend: commands in, measures out")
+s.panel(24, 634, 852, 76, "rt", "Hardware abstraction (HAL)", "RobotBackend: joints · SensorSource, FrameSource: sensors")
 s.path("M231 710V738M669 710V738", "line")
 s.panel(24, 738, 414, 76, "sim", "MuJoCo", "physics of the simulation")
-s.panel(462, 738, 414, 76, "rtplanned", "Motor driver", "planned")
+s.panel(462, 738, 414, 76, "rtplanned", "Hardware drivers", "motors, sensors: planned")
 s.save(f"{A}/stack.svg")
 
 # Concepts README: the decision layers are optional and sit on each other.
@@ -380,23 +405,61 @@ s.text(852, 318, "wait = true", "note", anchor="end")
 s.save(f"{C}/skill-states.svg")
 
 # The compiler checks each logical layer, including those under Simulation/.
-s = Overview(660, "Which layers can use each other?",
-             "Read downwards. Package combines Cell and Mission. Sim uses both Backends and Robot. Autonomy sees Robot but cannot see the simulation. Backends and Robot share Hal and Common.")
-s.panel(24, 22, 852, 76, "sim", "Package", "SimulatedMission · Scenarios · Assertions · Plugins")
-s.path("M231 98V454M669 98V454M368 314V330H535V346M450 530V562", "line")
+s = Overview(760, "Which layers can use each other?",
+             "Read downwards. Viewer, the only layer that draws with OpenGL, sits on Package. Package combines Cell and Mission. Sim uses both Backends and Robot. Autonomy sees Robot but cannot see the simulation. Backends and Robot share Hal and Common.")
+s.panel(24, 22, 852, 76, "sim", "Viewer", "RenderedScene · Viewer · OffscreenGpu · Mosaic (OpenGL)")
+s.path("M450 98V122", "line")
+s.panel(24, 122, 852, 76, "sim", "Package", "SimulatedMission · Scenarios · Assertions · Plugins")
+s.path("M231 198V554M669 198V554M368 414V430H535V446M450 630V662", "line")
 for y, left, right in [
-    (130, ("Cell", "RoboticCell · Objects · Ground truth"),
+    (230, ("Cell", "RoboticCell · Objects · Ground truth"),
           ("Mission", "Mission · MissionDialog · Controllers")),
-    (238, ("Sim", "RobotScene · Assets · YAML files"),
+    (338, ("Sim", "RobotScene · Assets · YAML files"),
           ("Autonomy", "Beliefs · Skills · Planning · Dialog tools")),
-    (346, ("Backends", "MuJoCo · External simulator"),
+    (446, ("Backends", "MuJoCo · External simulator"),
           ("Robot", "RobotTeam · RobotRuntime · Sensors")),
 ]:
     s.panel(24, y, 414, 76, "sim", *left)
-    s.panel(462, y, 414, 76, "rt" if y == 346 else "core", *right)
-s.panel(24, 454, 852, 76, "rt", "Hal", "RobotBackend · RobotIo · PhysicsWorld · Measurements · Clock")
-s.panel(24, 562, 852, 76, "rt", "Common", "Units · Poses · Result · Signal · Metrics")
+    s.panel(462, y, 414, 76, "rt" if y == 446 else "core", *right)
+s.panel(24, 554, 852, 76, "rt", "Hal", "RobotBackend · RobotIo · PhysicsWorld · Measurements · Clock")
+s.panel(24, 662, 852, 76, "rt", "Common", "Units · Poses · Result · Signal · Metrics")
 s.save(f"{A}/layers.svg")
+
+# Architecture README and API README: what each library shows in its public
+# headers, and what it hides in src/ (private headers and third parties).
+s = Overview(702, "What a program sees, what stays inside",
+             "Four libraries, from the robot to the 3D view: librobotik-rt (Common, Hal, Robot), librobotik-core (Autonomy, Mission), librobotik-simulation (Backends, Sim, Cell, Package) and librobotik-viewer. Each library links the libraries on its left. A program includes the public headers of include/RobotIK. Four third parties are seen in these headers: Compages Core in rt, BlackThorn in one header of core, the Compages World in simulation and the Compages renderer in the viewer. The other third parties stay inside src/RobotIK: Pinocchio and Ruckig in rt, Kairos in core, MuJoCo and the YAML reader in simulation, OpenGL, EGL and GLFW in the viewer.")
+s.w = 1184
+s.style = s.style.replace("</style>", ".lib { fill: #f1f3f5; stroke: #7d8a96; }\n</style>")
+s.center(592, 43, s.title, "heading")
+cols = [(24, "rt", "Robot program", "librobotik-rt", "Common · Hal · Robot",
+         ["Pose, Seconds, Result", "RobotBackend, Clock", "Robot, RobotTeam"],
+         ["Compages Core", "units and poses"],
+         ["Pinocchio: kinematics", "Ruckig: planned moves"]),
+        (312, "core", "Mission on robots", "librobotik-core", "Autonomy · Mission",
+         ["Skill, Beliefs", "PlanExecutor", "Mission"],
+         ["BlackThorn", "SkillNodes.hpp only"],
+         ["Kairos: the planner", "PlanningEngine"]),
+        (600, "sim", "robotik-run, plugins", "librobotik-simulation", "Sim · Cell · Package · Backends",
+         ["RoboticCell", "ScenarioLogic", "PluginAPI.hpp"],
+         ["Compages World", "entities of the scene"],
+         ["MuJoCo: physics", "rapidyaml: YAML files"]),
+        (888, "sim", "robotik-sim", "librobotik-viewer", "Viewer",
+         ["RenderedScene", "Viewer, Mosaic", "OffscreenGpu"],
+         ["Compages renderer", "meshes, light, camera"],
+         ["OpenGL, EGL, GLFW", ""])]
+for x, kind, user, lib, layers, public, seen, inside in cols:
+    s.box(x, 66, 272, 52, user, kind="item", center=True)
+    s.path(f"M{x + 136} 118V142", "line")
+    s.panel(x, 142, 272, 80, kind, lib, layers)
+    s.panel(x, 268, 272, 124, kind, "Public headers", *public)
+    s.panel(x, 430, 272, 84, "lib", *seen)
+    s.panel(x, 582, 272, 96, "panel", "Hidden inside", *[l for l in inside if l])
+s.text(592, 254, "include/RobotIK/: what a program includes", "detail", "middle")
+s.text(592, 418, "Third parties that the public headers show", "detail", "middle")
+s.path("M24 538H1160", "guide")
+s.text(592, 564, "src/RobotIK/: private headers, code and the third parties it hides", "detail", "middle")
+s.save(f"{A}/public-and-private.svg")
 
 # Concept 06: backends of a session
 s = Svg(900, 340, "The backend of a robot session",
@@ -1126,3 +1189,25 @@ s.path("M496 88V172", "dashed")
 s.text(562, 214, "approach speed", "small", "middle")
 s.text(32, 270, "(approaching p): the approach speed is 0.25 m/s or more, and the person is nearer than 5 m.", "note")
 s.save(f"{C}/approach-speed.svg")
+
+
+# doc/README.md, "Read the diagrams": one small swatch per colour of the
+# legend, with the fill and the border that the diagrams use.
+SWATCHES = {
+    "orange": ("#fff6e6", "#cb811a", ""),
+    "violet": ("#f4f0fb", "#7d5bb5", ""),
+    "green": ("#e4f8ed", "#168659", ""),
+    "blue": ("#eff7ff", "#237bca", ""),
+    "grey": ("#f1f3f5", "#7d8a96", ""),
+    "white": ("#ffffff", "#6684a3", ""),
+    "dashed": ("#ffffff", "#6684a3", ' stroke-dasharray="5 4"'),
+    "red": ("#fff0ef", "#c55748", ""),
+    "light-green": ("#e9f5ec", "#3d8b57", ""),
+}
+for name, (fill, stroke, dash) in SWATCHES.items():
+    with open(f"{R}/doc/images/colours/{name}.svg", "w") as f:
+        f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20" role="img">\n'
+                '<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->\n'
+                f'<title>{name}</title>\n'
+                f'<rect x="1.5" y="1.5" width="37" height="17" rx="4" fill="{fill}" stroke="{stroke}" stroke-width="2.5"{dash}/>\n'
+                '</svg>\n')

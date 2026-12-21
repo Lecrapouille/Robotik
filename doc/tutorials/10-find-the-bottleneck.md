@@ -215,7 +215,7 @@ check: 7 situations
 check: the GRAFCET can block
 ```
 
-The check explores every situation that the GRAFCET can reach. It gives the shortest way to the blocking and what each graph waits for. The exit code is 2, so a test pipeline (CI) stops before a run. Run the same command on `two_parts`: `check: no blocking`. In the simulator, the button **Check liveness** of the Flowshop panel does the same. [Check that the GRAFCET cannot block](../reference/scenario-file.md#-check-that-the-grafcet-cannot-block) gives what the check assumes.
+The check explores every situation that the GRAFCET can reach. It gives the shortest way to the blocking and what each graph waits for. The exit code is 2, so a test pipeline (CI) stops before a run. Run the same command on `two_parts`: `check: no blocking`. In the simulator, the button **Check liveness** of the Flowshop panel does the same. [Check that the GRAFCET cannot block](../reference/04-scenario-file.md#-check-that-the-grafcet-cannot-block) gives what the check assumes.
 
 ## 🚧 Limits
 
@@ -228,7 +228,7 @@ The check explores every situation that the GRAFCET can reach. It gives the shor
 
 The last tutorial, [A robot that talks](11-a-robot-that-talks.md), lets a person give orders to a robot with words. After the tutorials, you can:
 
-- write a world, a scenario and its assertions ([world file](../reference/world-file.md), [scenario file](../reference/scenario-file.md));
+- write a world, a scenario and its assertions ([world file](../reference/02-world-file.md), [scenario file](../reference/04-scenario-file.md));
 - write a plugin with a scenario logic, skills and a behavior tree, or a GRAFCET;
 - give a goal to the planner;
 - test how much perception error the skills accept;

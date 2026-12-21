@@ -2,7 +2,7 @@
 
 [⏫ Documentation](../README.md)
 
-Each demo is a plugin in `demos/` (the tutorial plugin HelloWorld is in `doc/tutorials/HelloWorld/`). Each one shows **one idea** of robotics, and each one is also a test: its scenarios have assertions, and they run in Headless.
+Each demo is a plugin in `demos/` (the tutorial plugin HelloWorld is in `doc/tutorials/HelloWorld/`). Each one asks **one question** about a robot (does the cube still reach the box when the camera fails? did the painter knock its easel over?) and answers it with the assertions of its scenarios, so each demo is also a test. Each page starts with the situation, shows a real run, explains how it works, and ends with something to try: a value to change, a fault to add, and the output it gives.
 
 | Plugin | Idea | Scenarios | Experiment | Extra program |
 |--------|------|-----------|------------|---------------|
@@ -10,12 +10,14 @@ Each demo is a plugin in `demos/` (the tutorial plugin HelloWorld is in `doc/tut
 | [PickAndPlace](pick-and-place.md) | Perception + skills + behavior tree or PDDL planner + faults | nominal, faults, pddl, pddl_faults, pabt | `pick_and_place_experiment` | — |
 | [Painter](painter.md) | Free bodies, trajectories in files, "nothing moved", planned layers | painter, painter_pddl | `painter_experiment` | — |
 | [LineFollower](line-follower.md) | Mobile robot, localisation, control loop | line_follower | — | `robotik-demo-line-follower` |
-| [PickAndPlace](pick-and-place-rl.md) | RL environment, parallel pool | pick_and_place_rl | — | `robotik-demo-pick-and-place-rl` |
+| [PickAndPlace RL](pick-and-place-rl.md) | RL environment, parallel pool | pick_and_place_rl | — | `robotik-demo-pick-and-place-rl` |
 | [FlyBrain](fly-brain.md) | A biological brain as an agent | fly_obstacle_avoidance | — | `robotik-demo-fly` |
 | [HumanoidWalk](humanoid-walk.md) | A walking policy learned elsewhere (ONNX), on a floating base | walk, walk_circle | — | — |
 | [DualArm](dual-arm.md) | Two robots, one plan: steps in parallel, required concurrency | conveyor, conveyor_jam, tray | — | — |
 | [MicroDuck](micro-duck.md) | A small walking robot in a room: a learned policy, real contacts | walk_forward, tour, drive | — | — |
+| [Reception](reception.md) | People played by a story; a robot that looks at them, greets them and checks their appointment | welcome, check_in, escort | `reception` | — |
 | [FactoryLine](../concepts/11-cells-and-factories.md) | Two cells joined by a belt: a factory, its cycle time | load, weld (factory `factories/line.factory.yaml`) | — | — |
+| [MachineTending](../tutorials/10-find-the-bottleneck.md) | One arm feeds two machines: the cycle time, the bottleneck, a GRAFCET that cannot block | one_part, two_parts, johnson, wrong_order | — | — |
 
 All demos open from the simulator **Demos** menu, and run with:
 

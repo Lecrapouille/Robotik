@@ -23,7 +23,7 @@ The standalone classes create a private ECS world (the entities managed by Compa
 | `SimulatedMission`, `StandaloneMission` | `RobotIK/Simulation/Package/SimulatedMission.hpp`, `RobotIK/Simulation/Package/StandaloneMission.hpp` |
 | `Simulation`, `StandaloneSimulation` | `RobotIK/Simulation/Package/Simulation.hpp`, `RobotIK/Simulation/Package/StandaloneSimulation.hpp` |
 
-See [Four programs, one per layer](../../tutorials/02-three-programs.md) for complete examples. For every method and its contract, run `make doc`, then open `doc/doxygen/html/index.html`.
+See [Four small programs, one per layer](../../tutorials/02-four-small-programs.md) for complete examples. For every method and its contract, run `make doc`, then open `doc/doxygen/html/index.html`.
 
 ## 🧭 `Mission`: what the robots do
 
@@ -38,7 +38,7 @@ See [Four programs, one per layer](../../tutorials/02-three-programs.md) for com
 | `getDetectionCamera()` | `Camera const*`: the camera whose frame gave the last detections (a robot's or the cell's), or null |
 | `factory()` | `bt::NodeFactory&`: register custom tree nodes (include `RobotIK/Autonomy/Skills/SkillNodes.hpp`) |
 | `getSpec()` | `MissionSpec const&` (controller, trajectories, perception, dialog, …) |
-| `planning()` | `PlanningDomain&`: observers and bindings for the PDDL planner ([The PDDL planner: reference](../pddl-planner.md)) |
+| `planning()` | `PlanningDomain&`: observers and bindings for the PDDL planner ([The PDDL planner: reference](../06-pddl-planner.md)) |
 | `planner()` | `PlanExecutor*`: the planner controller, or null |
 | `dialog()` | `MissionDialog&`: the conversation; bind its tools before `start()` |
 | `start()` | Activates the robots, adds `Home` and `Stop`, builds the controller, starts the dialog, resets. The first `step` calls it |

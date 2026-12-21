@@ -6,6 +6,18 @@ These pages explain how RobotIK is built inside, and why it is built this way. Y
 
 The pages go from the general to the specific. The first three need no knowledge of C++ or of robotics, and follow one example: an arm whose camera fails twice. The last pages name classes and files. Each page answers one question.
 
+## 🗺 The layers at a glance
+
+RobotIK is cut in layers, and each layer uses only the layers below it. Read the first diagram downwards: a line from an upper box to a lower box means that the upper layer may use the lower one. Green layers run on the robot; blue layers exist only in a simulation. Cell and Autonomy are on the same floor and do not see each other, so a skill cannot read the truth of the simulation ([The layers](02-the-layers.md)).
+
+![The layers from the top: Viewer on Package. Package combines Cell and Mission. Cell uses Sim, Sim uses Backends and Robot. Mission uses Autonomy, Autonomy uses Robot. Backends and Robot use Hal, and Hal uses Common.](images/layers.svg)
+
+The layers are built into three shared libraries, and a fourth one on top, `librobotik-viewer`, draws the 3D view. A program links one of them, and the libraries on its left come with it. The second diagram shows, for each library, what a program includes (the public headers of `include/RobotIK/`) and what stays inside (`src/RobotIK/`: the private headers, the code and most third-party libraries). A third party that stays inside can change without a change in your code: Kairos, MuJoCo or Pinocchio are never named in a public header. Four of them are visible: Compages Core (units and poses), BlackThorn in one header (`SkillNodes.hpp`, to write your own tree nodes), the Compages World and the Compages renderer.
+
+![Four libraries, from the robot to the 3D view: librobotik-rt (Common, Hal, Robot), librobotik-core (Autonomy, Mission), librobotik-simulation (Sim, Cell, Package, Backends) and librobotik-viewer. For each one: its public headers, the third parties seen in them, and the third parties hidden in src/RobotIK: Pinocchio and Ruckig in rt, Kairos in core, MuJoCo and rapidyaml in simulation, OpenGL, EGL and GLFW in the viewer.](images/public-and-private.svg)
+
+The build checks both diagrams: `make check-layers` refuses an include upwards, the libraries are linked with `--no-undefined`, and `make rt-witness` refuses OpenGL below the viewer ([The build checks the floors](02-the-layers.md#-the-build-checks-the-floors)). The folders of each layer: [Source layout](15-source-layout.md).
+
 ## 📚 Reading order
 
 | Page | Question |

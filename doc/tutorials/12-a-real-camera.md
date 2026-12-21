@@ -44,7 +44,7 @@ world:
         frequency: 15
 ```
 
-The world file does not say that the camera is real. It says where the camera is, what it sees (field of view, resolution) and how often it is read. If your webcam sees more or less than 45 degrees vertically, change `fov`: the angles computed from the image come from it. A world without a robot needs at least one device of the cell ([A cell without robot](../reference/world-file.md#a-cell-without-robot)).
+The world file does not say that the camera is real. It says where the camera is, what it sees (field of view, resolution) and how often it is read. If your webcam sees more or less than 45 degrees vertically, change `fov`: the angles computed from the image come from it. A world without a robot needs at least one device of the cell ([A cell without robot](../reference/02-world-file.md#a-cell-without-robot)).
 
 The scenario gives the device in its parameters:
 
@@ -148,3 +148,5 @@ In `watch` there is no arm: `WatchLogic` has no `act`, and the belief `face` is 
 ## 🔗 Next
 
 The next step is a real microphone: the words that you say go to the [chatbot](11-a-robot-that-talks.md) instead of a script. The [Perceiving people](../concepts/10-perceiving-people.md) concept explains how the Reception demo tracks several people and tells them apart by their faces.
+
+The keys of the `cell:` section of a world, where the camera of `watch` is: [Devices of the cell](../reference/02-world-file.md#-devices-of-the-cell).

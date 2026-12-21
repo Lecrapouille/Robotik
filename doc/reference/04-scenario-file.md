@@ -2,6 +2,10 @@
 
 [⏫ Reference](README.md)
 
+![The files of a plugin: the scenario is framed, in the middle; it names its world and its optional files, and the dialog script, the trajectories and the GRAFCET are framed too.](images/files-scenario.svg)
+
+A scenario file (`x.scenario.yaml`) says what happens in a [world](02-world-file.md) and how to judge it: the controller that drives the robots, how real the perception and the physics are, the faults, the end of a run and the assertions. It is the centre of the files of a plugin: `plugin.yaml`, an experiment and a factory name scenarios, and a scenario names its world and its optional files. This page lists every key of a scenario, and the keys of the small files that only a scenario reads: the GRAFCET, the language model and its script, the trajectories. How to put the keys together to answer a question: [Design a scenario](../guides/design-a-scenario.md).
+
 A complete example (the repository file does not use every key):
 
 ```yaml
@@ -37,7 +41,7 @@ scenario:
 |-----|------|
 | `world` | The world file, relative to the package root (see below) |
 | `seed` | Master seed. The layout, the sensor noise and the random faults come from it |
-| `controller` | The default strategy: a `behavior_tree`, a goal for the PDDL `planner` ([The PDDL planner: reference](pddl-planner.md)), or a `grafcet` ([GRAFCET](#-grafcet)). One of them at most. Without it, the plugin scenario logic drives the robot |
+| `controller` | The default strategy: a `behavior_tree`, a goal for the PDDL `planner` ([The PDDL planner: reference](06-pddl-planner.md)), or a `grafcet` ([GRAFCET](#-grafcet)). One of them at most. Without it, the plugin scenario logic drives the robot |
 | `trajectories` | Named paths, one file each ([Trajectories](#-trajectories)) |
 | `perception` | Where the beliefs come from: `fidelity`, `blind`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)) |
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
@@ -47,7 +51,7 @@ scenario:
 | `clock` | The hour at the start of the run: `time_of_day`, and `offset` in seconds ([Time of day](#-time-of-day)) |
 | `timeout` | Maximum simulated time, in seconds |
 | `stop_when` | A condition that ends the run as soon as it is true |
-| `story` | What the actors of the world do: places, variables, events ([The story of a scenario](story-file.md)) |
+| `story` | What the actors of the world do: places, variables, events ([The story of a scenario](07-story-file.md)) |
 | `inputs` | What changes from one run to the next, with its limits ([Inputs](#-inputs)) |
 | `constraints` | Conditions that the values of the inputs must meet ([Inputs](#-inputs)) |
 | `assertions` | What is checked ([Assertions](#-assertions)) |
@@ -95,7 +99,7 @@ An action of a step names a skill. The skill is requested when the action starts
 | `done(S)` | the run of skill `S` that this GRAFCET requested succeeded, and the action is still on |
 | `failed(S)` | this run failed or was cancelled, and the action is still on |
 | `running(S)` | skill `S` waits, runs or stops |
-| `holding(red_cube)` | the observer `holding` of the planning domain says true ([observers](pddl-planner.md)) |
+| `holding(red_cube)` | the observer `holding` of the planning domain says true ([observers](06-pddl-planner.md)) |
 | `500ms/X2` | step 2 has been active for 500 ms |
 | any other name | an operator input (a button of the simulator, or `inputs` and `events`) |
 
@@ -174,7 +178,7 @@ The name of an input has letters, digits, `_` and `-`.
 
 Two places read the value of a run:
 
-- `${input.x}` in any text of the scenario file and of its world file. RobotIK replaces it before it reads the files, as an [override](experiment-file.md) does. Put quotes around a value that is only `${input.x}` in YAML. The imported story files (`x.story.yaml`) do not read inputs: give the value to a behavior as an argument (`args: { at: "${input.place}" }`).
+- `${input.x}` in any text of the scenario file and of its world file. RobotIK replaces it before it reads the files, as an [override](08-experiment-file.md) does. Put quotes around a value that is only `${input.x}` in YAML. The imported story files (`x.story.yaml`) do not read inputs: give the value to a behavior as an argument (`args: { at: "${input.place}" }`).
 - `(input x)` in a condition is the number of `x` (`true` is 1, `false` is 0). `(input x value)` is 1 when `x` is `value`, else 0. An unknown input, a value that `one_of` does not list, and `(input x)` on a text are load errors.
 
 `constraints` are conditions on the inputs only. A run whose values break one is refused at load with exit code 1, and the message gives the values.
@@ -264,7 +268,7 @@ A robot bolted to a table has the same base in both levels. The report gives the
 
 ## 👂 Hearing
 
-A `microphone` gives the robot the words of the sentences said near it ([Perceiving people](../concepts/10-perceiving-people.md#-hear-a-perfect-transcript-first)). A sentence of the story can also carry its meaning: the slots it tells and asks ([What a sentence means](story-file.md#-what-a-sentence-means)). A real robot must find the meaning in the words itself, with a parser or a language model.
+A `microphone` gives the robot the words of the sentences said near it ([Perceiving people](../concepts/10-perceiving-people.md#-hear-a-perfect-transcript-first)). A sentence of the story can also carry its meaning: the slots it tells and asks ([What a sentence means](07-story-file.md#-what-a-sentence-means)). A real robot must find the meaning in the words itself, with a parser or a language model.
 
 ```yaml
 hearing: { fidelity: meaning }    # text (default) | meaning
@@ -321,7 +325,7 @@ Each sentence of `user` comes from a person without a body: `user`. The micropho
 
 The run ends when the last sentence is done in the same way (outcome `dialog done`), or when the robot asks a question that nobody will answer. The assertions then give the verdict. Without `timeout`, a scenario with `user` sentences stops after 120 s of simulated time, for safety.
 
-To stop a motion while it runs ("stop!"), or to play several people with precise times, write a [story](story-file.md) instead.
+To stop a motion while it runs ("stop!"), or to play several people with precise times, write a [story](07-story-file.md) instead.
 
 What the robot says has an id that the conditions read with `(said robot id)`:
 
@@ -502,7 +506,7 @@ A query of the past, such as `(said robot welcome)`, stays true once it is true:
   eventually: true
 ```
 
-This gives three assertions, `(said woman name)`, `(said woman host)` and `(said woman time)`. The report shows each one. The `evaluation.assertions` of an [experiment](experiment-file.md) and the assertions of a factory read `for_each` too.
+This gives three assertions, `(said woman name)`, `(said woman host)` and `(said woman time)`. The report shows each one. The `evaluation.assertions` of an [experiment](08-experiment-file.md) and the assertions of a factory read `for_each` too.
 
 ### 🧠 Check what the robot believes
 
@@ -557,7 +561,7 @@ A value is a number, a metric, or a query on the world:
 | `(inside a b)` | `a` rests in the container `b`, or is inside the box `b` |
 | `(on a b)` | `a` is placed on `b`: a contact under `a`, or touching faces for two props |
 | `(touching a b)` | `a` and `b` are in contact |
-| `(collision_count e)` | Peak number of simultaneous contacts of `e` with other entities, floor excluded. For the robot, the mounted tool and a carried object are included. The contacts of a tool with the entities of its `touches` are not counted ([Tools](world-file.md#-tools)) |
+| `(collision_count e)` | Peak number of simultaneous contacts of `e` with other entities, floor excluded. For the robot, the mounted tool and a carried object are included. The contacts of a tool with the entities of its `touches` are not counted ([Tools](02-world-file.md#-tools)) |
 | `(tool_is_attached t robot.flange)` | 1 if the tool `t` is mounted there |
 | `(joint_limits_respected robot)` | 1 if every joint is inside its limits (± 1e-3) |
 | `(holding g)`, `(holding g object)` | The gripper `g` holds something, or this object |
@@ -566,7 +570,7 @@ A value is a number, a metric, or a query on the world:
 | `(belief_error e)` | Distance between where the robot believes `e` is and where it is (m). No answer when `e` was never seen, its belief is older than `perception.max_age`, or a gripper carries it |
 | `(base_error robot)` | Distance between the estimated and the true base ([Localization](#-localization)) (m) |
 
-The story adds its own queries: `(event_done e)`, `(said who id)`, `(at a place)`, `(story_var name)`... ([Queries of the story](story-file.md#-queries-of-the-story)). A plugin can add its own queries with `RoboticCell::addQuery` in `ScenarioLogic::setup`. A `;` starts a comment up to the end of the line. Put a name with spaces between double quotes.
+The story adds its own queries: `(event_done e)`, `(said who id)`, `(at a place)`, `(story_var name)`... ([Queries of the story](07-story-file.md#-queries-of-the-story)). A plugin can add its own queries with `RoboticCell::addQuery` in `ScenarioLogic::setup`. A `;` starts a comment up to the end of the line. Put a name with spaces between double quotes.
 
 RobotIK reads every condition when the scenario loads. A wrong condition stops the load with exit code 1, and the message names the column:
 
@@ -644,3 +648,12 @@ for (robotik::Check const& check : simulation.checks())
 `robotik::ScenarioSource` keeps the files as an editable tree (`ConfigNode`): `source.override("world.entities.easel.friction", ConfigNode("0.3"))`, then `Scenario::read(source, assets)`. This is what an experiment does.
 
 Next: write the C++ part, in [Your first plugin](../tutorials/04-your-first-plugin.md).
+
+## 🔗 See also
+
+- [Getting started](../tutorials/01-getting-started.md): run a scenario, break an assertion on purpose.
+- [A cube in a box](../tutorials/03-a-cube-in-a-box.md): write an assertion, see what a seed changes.
+- [Design a scenario](../guides/design-a-scenario.md): from a question to a verdict, key by key.
+- [Find the bottleneck of a cell](../tutorials/10-find-the-bottleneck.md): a GRAFCET controller.
+- [A robot that talks](../tutorials/11-a-robot-that-talks.md): the `dialog:` section.
+- [Worlds, scenarios and experiments](../concepts/02-worlds-scenarios-experiments.md): truth, description and belief; families of runs.

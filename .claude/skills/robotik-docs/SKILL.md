@@ -39,20 +39,20 @@ drops the emoji from the anchor and keeps the space as a dash
 | doc/guides/ | guide | one task now: goal → steps → code → result |
 | doc/concepts/ | concept | why: the problem, the idea, the choice and what it costs; numbered in reading order (`NN-name.md`) |
 | doc/architecture/ | concept (inside) | how the core is built, from the big picture to the source layout; one question per page, numbered (`NN-name.md`), an everyday comparison first |
-| doc/reference/ | reference | tables of facts, no story: files, plugin, planner, API, glossary. The API pages give the classes, how they fit (Mermaid) and the methods used most; every method is in Doxygen (`make doc`) |
-| doc/case-studies/ | case study | one demo plugin from end to end |
+| doc/reference/ | reference | tables of facts, no story: the files of a plugin, numbered in the order they name each other (`01-plugin.md` … `10-external-simulator.md`; each page starts with `images/files-<name>.svg`, drawn by `plugin_files` in diagrams.py, its own files framed, then the context, and ends with the tutorials and guides that use it), API, glossary. The API pages give the classes, how they fit (Mermaid) and the methods used most; every method is in Doxygen (`make doc`) |
+| doc/case-studies/ | case study | one demo plugin from end to end: the situation (the question the demo asks), a real run, how it works, something to try with its real output, limits, files |
 
 A page does one job. When a new text mixes kinds, split it: the steps go in
 a tutorial or a guide, the why in a concept, the keys in the reference, and
 the pages link to each other. Names are lower case with dashes
-(`write-a-skill.md`); tutorials and concepts carry their place in the
+(`write-a-skill.md`); tutorials, concepts, architecture and the file pages of the reference carry their place in the
 reading order (`04-your-first-plugin.md`): when a page is inserted, renumber
 the pages after it and update the links (`make check-links`).
 
 Put a fact in one place and link to it
-(`[assertions](../reference/scenario-file.md#-assertions)`). Root README.md
+(`[assertions](../reference/04-scenario-file.md#-assertions)`). Root README.md
 has a documentation table: keep it in sync when a page is added or renamed.
-Code comments point to pages by path (`doc/reference/scenario-file.md`):
+Code comments point to pages by path (`doc/reference/04-scenario-file.md`):
 update them when a page moves
 (`grep -rn "doc/" include src plugins .claude AGENTS.md README.md`).
 

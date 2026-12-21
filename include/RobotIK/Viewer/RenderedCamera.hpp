@@ -11,7 +11,7 @@
 //! from the place of the camera, and the camera reads the pixels.
 //!
 //! Without it, a camera of a simulation has no picture (headless run, see
-//! @c perception.blind in doc/reference/scenario-file.md). A
+//! @c perception.blind in doc/reference/04-scenario-file.md). A
 //! @ref robotik::RenderedScene makes one for each camera of the world.
 //!
 //! @par Contract

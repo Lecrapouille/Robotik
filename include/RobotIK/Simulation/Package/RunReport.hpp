@@ -26,7 +26,7 @@
 //!   fidelity) next to its verdicts, and how to replay it (file, case, seed).
 //! - Errors: a stream error is left in the state of the stream.
 //! - Limits: RobotIK writes reports, it does not read them back. The JSON
-//!   keys have no version number; doc/reference/experiment-file.md shows a
+//!   keys have no version number; doc/reference/08-experiment-file.md shows a
 //!   report.
 // ****************************************************************************
 

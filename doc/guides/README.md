@@ -4,6 +4,10 @@
 
 A guide gives the steps of one task in a plugin that already exists. The guides expect that you know the [tutorials](../tutorials/README.md). For the reasons behind a choice, read the linked [concepts](../concepts/README.md).
 
+Scenarios:
+
+- [Design a scenario](design-a-scenario.md): from a question to a verdict. Which key answers which part of the question, then run it, break it on purpose, and turn it into a family of runs.
+
 Robots and tools:
 
 - [Mount a tool on a robot](mount-a-tool.md): the world file of a robot with a tool, and how to check the heights of its frames.

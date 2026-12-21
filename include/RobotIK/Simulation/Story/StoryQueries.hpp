@@ -13,7 +13,7 @@
 //!
 //! The @ref SimulatedMission adds them to its vocabulary; another program that plays a
 //! story on its own @ref StoryWorld adds them to the vocabulary it compiles
-//! the story with (doc/reference/story-file.md, "Queries of the story").
+//! the story with (doc/reference/07-story-file.md, "Queries of the story").
 //!
 //! @par Contract
 //! - Promises: an event, a variable or an actor that the story does not

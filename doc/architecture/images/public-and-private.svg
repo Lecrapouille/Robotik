@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1184 728" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">What a program sees, what stays inside</title>
+<desc id="desc">Four libraries, from the robot to the 3D view: librobotik-rt (Common, Hal, Robot), librobotik-core (Autonomy, Mission), librobotik-simulation (Backends, Sim, Cell, Package) and librobotik-viewer. Each library links the libraries on its left. A program includes the public headers of include/RobotIK. Four third parties are seen in these headers: Compages Core in rt, BlackThorn in one header of core, the Compages World in simulation and the Compages renderer in the viewer. The other third parties stay inside src/RobotIK: Pinocchio and Ruckig in rt, Kairos in core, MuJoCo and the YAML reader in simulation, OpenGL, EGL and GLFW in the viewer.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
+<style>
+text { font-family: 'DejaVu Sans', sans-serif; font-size: 19px; fill: #18334d; }
+.heading { font-size: 25px; font-weight: bold; }
+.label { font-size: 21px; font-weight: bold; }
+.blue { fill: #125da6; }
+.green { fill: #096644; }
+.detail { fill: #38536c; font-size: 17px; }
+rect { stroke-width: 1.8; }
+.panel, .item { fill: #fff; stroke: #6684a3; }
+.sim { fill: #eff7ff; stroke: #237bca; }
+.core { fill: #f0fbf5; stroke: #159164; }
+.rt { fill: #e4f8ed; stroke: #168659; }
+.file { fill: #f4f0fb; stroke: #7d5bb5; }
+.yours { fill: #fff6e6; stroke: #cb811a; }
+.planned { fill: #fff; stroke: #6684a3; stroke-dasharray: 7 6; }
+.rtplanned { fill: #e4f8ed; stroke: #168659; stroke-dasharray: 7 6; }
+.line, .arrow { fill: none; stroke: #52657a; stroke-width: 2; }
+.arrow { marker-end: url(#arrow); }
+.fault { fill: #fff0ef; stroke: #c55748; }
+.guide { stroke: #7993ad; stroke-width: 1.5; stroke-dasharray: 4 4; }
+.lib { fill: #f1f3f5; stroke: #7d8a96; }
+</style>
+<rect width="1184" height="728" rx="16" fill="#ffffff"/>
+<text x="592" y="43" class="heading" text-anchor="middle">What a program sees, what stays inside</text>
+<rect x="24" y="66" width="272" height="52" rx="10" class="item"/>
+<text x="160.0" y="98.0" text-anchor="middle">Robot program</text>
+<path d="M160 118V142" class="line"/>
+<rect x="24" y="142" width="272" height="80" rx="10" class="rt"/>
+<text x="160.0" y="175.0" class="label green" text-anchor="middle">librobotik-rt</text>
+<text x="160.0" y="203.0" class="detail" text-anchor="middle">Common · Hal · Robot</text>
+<rect x="24" y="268" width="272" height="124" rx="10" class="rt"/>
+<text x="160.0" y="295.0" class="label green" text-anchor="middle">Public headers</text>
+<text x="160.0" y="323.0" class="detail" text-anchor="middle">Pose, Seconds, Result</text>
+<text x="160.0" y="351.0" class="detail" text-anchor="middle">RobotBackend, Clock</text>
+<text x="160.0" y="379.0" class="detail" text-anchor="middle">Robot, RobotTeam</text>
+<rect x="24" y="430" width="272" height="84" rx="10" class="lib"/>
+<text x="160.0" y="465.0" class="label" text-anchor="middle">Compages Core</text>
+<text x="160.0" y="493.0" class="detail" text-anchor="middle">units and poses</text>
+<rect x="24" y="582" width="272" height="96" rx="10" class="panel"/>
+<text x="160.0" y="609.0" class="label" text-anchor="middle">Hidden inside</text>
+<text x="160.0" y="637.0" class="detail" text-anchor="middle">Pinocchio: kinematics</text>
+<text x="160.0" y="665.0" class="detail" text-anchor="middle">Ruckig: planned moves</text>
+<rect x="312" y="66" width="272" height="52" rx="10" class="item"/>
+<text x="448.0" y="98.0" text-anchor="middle">Mission on robots</text>
+<path d="M448 118V142" class="line"/>
+<rect x="312" y="142" width="272" height="80" rx="10" class="core"/>
+<text x="448.0" y="175.0" class="label green" text-anchor="middle">librobotik-core</text>
+<text x="448.0" y="203.0" class="detail" text-anchor="middle">Autonomy · Mission</text>
+<rect x="312" y="268" width="272" height="124" rx="10" class="core"/>
+<text x="448.0" y="295.0" class="label green" text-anchor="middle">Public headers</text>
+<text x="448.0" y="323.0" class="detail" text-anchor="middle">Skill, Beliefs</text>
+<text x="448.0" y="351.0" class="detail" text-anchor="middle">PlanExecutor</text>
+<text x="448.0" y="379.0" class="detail" text-anchor="middle">Mission</text>
+<rect x="312" y="430" width="272" height="84" rx="10" class="lib"/>
+<text x="448.0" y="465.0" class="label" text-anchor="middle">BlackThorn</text>
+<text x="448.0" y="493.0" class="detail" text-anchor="middle">SkillNodes.hpp only</text>
+<rect x="312" y="582" width="272" height="96" rx="10" class="panel"/>
+<text x="448.0" y="609.0" class="label" text-anchor="middle">Hidden inside</text>
+<text x="448.0" y="637.0" class="detail" text-anchor="middle">Kairos: the planner</text>
+<text x="448.0" y="665.0" class="detail" text-anchor="middle">PlanningEngine</text>
+<rect x="600" y="66" width="272" height="52" rx="10" class="item"/>
+<text x="736.0" y="98.0" text-anchor="middle">robotik-run, plugins</text>
+<path d="M736 118V142" class="line"/>
+<rect x="600" y="142" width="272" height="80" rx="10" class="sim"/>
+<text x="736.0" y="175.0" class="label blue" text-anchor="middle">librobotik-simulation</text>
+<text x="736.0" y="203.0" class="detail" text-anchor="middle">Sim · Cell · Package · Backends</text>
+<rect x="600" y="268" width="272" height="124" rx="10" class="sim"/>
+<text x="736.0" y="295.0" class="label blue" text-anchor="middle">Public headers</text>
+<text x="736.0" y="323.0" class="detail" text-anchor="middle">RoboticCell</text>
+<text x="736.0" y="351.0" class="detail" text-anchor="middle">ScenarioLogic</text>
+<text x="736.0" y="379.0" class="detail" text-anchor="middle">PluginAPI.hpp</text>
+<rect x="600" y="430" width="272" height="84" rx="10" class="lib"/>
+<text x="736.0" y="465.0" class="label" text-anchor="middle">Compages World</text>
+<text x="736.0" y="493.0" class="detail" text-anchor="middle">entities of the scene</text>
+<rect x="600" y="582" width="272" height="96" rx="10" class="panel"/>
+<text x="736.0" y="609.0" class="label" text-anchor="middle">Hidden inside</text>
+<text x="736.0" y="637.0" class="detail" text-anchor="middle">MuJoCo: physics</text>
+<text x="736.0" y="665.0" class="detail" text-anchor="middle">rapidyaml: YAML files</text>
+<rect x="888" y="66" width="272" height="52" rx="10" class="item"/>
+<text x="1024.0" y="98.0" text-anchor="middle">robotik-sim</text>
+<path d="M1024 118V142" class="line"/>
+<rect x="888" y="142" width="272" height="80" rx="10" class="sim"/>
+<text x="1024.0" y="175.0" class="label blue" text-anchor="middle">librobotik-viewer</text>
+<text x="1024.0" y="203.0" class="detail" text-anchor="middle">Viewer</text>
+<rect x="888" y="268" width="272" height="124" rx="10" class="sim"/>
+<text x="1024.0" y="295.0" class="label blue" text-anchor="middle">Public headers</text>
+<text x="1024.0" y="323.0" class="detail" text-anchor="middle">RenderedScene</text>
+<text x="1024.0" y="351.0" class="detail" text-anchor="middle">Viewer, Mosaic</text>
+<text x="1024.0" y="379.0" class="detail" text-anchor="middle">OffscreenGpu</text>
+<rect x="888" y="430" width="272" height="84" rx="10" class="lib"/>
+<text x="1024.0" y="465.0" class="label" text-anchor="middle">Compages renderer</text>
+<text x="1024.0" y="493.0" class="detail" text-anchor="middle">meshes, light, camera</text>
+<rect x="888" y="582" width="272" height="96" rx="10" class="panel"/>
+<text x="1024.0" y="623.0" class="label" text-anchor="middle">Hidden inside</text>
+<text x="1024.0" y="651.0" class="detail" text-anchor="middle">OpenGL, EGL, GLFW</text>
+<text x="592" y="254" class="detail" text-anchor="middle">include/RobotIK/: what a program includes</text>
+<text x="592" y="418" class="detail" text-anchor="middle">Third parties that the public headers show</text>
+<path d="M24 538H1160" class="guide"/>
+<text x="592" y="564" class="detail" text-anchor="middle">src/RobotIK/: private headers, code and the third parties it hides</text>
+<text x="1164" y="716" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 200" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 226" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Experiment, scenario, world</title>
 <desc id="desc">An experiment uses scenarios with variants. A scenario uses a world, and adds the task and the checks. A world lists the things.</desc>
@@ -20,7 +20,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
-<rect width="900" height="200" rx="16" fill="#f5f8fc"/>
+<rect width="900" height="226" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Three files, each one uses the next</text>
 <rect x="32" y="80" width="240" height="80" rx="10" class="file"/>
 <text x="48" y="110">experiment</text>
@@ -35,4 +35,5 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="282" y="112" class="small">uses</text>
 <path d="M570 120 L623 120" class="arrow"/>
 <text x="580" y="112" class="small">uses</text>
+<text x="880" y="214" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

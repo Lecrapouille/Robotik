@@ -2,7 +2,7 @@
 
 [⏫ Concepts](README.md)
 
-This page explains how a tool (vacuum cup, gripper, drill, brush) is mounted on a robot, the names of the frames involved, and how to change the tool. Read [The tool and the TCP](01-robotics-in-ten-minutes.md#-the-tool-and-the-tcp) first if *flange* and *TCP* are new words.
+An arm alone does no work: the work is done by the tool at its end, a vacuum cup, a gripper, a drill or a brush. The same arm takes different tools for different jobs, and a tool can go on different arms. So RobotIK must know where the arm ends, where the tool starts, and which point of the tool does the work. This page explains why the robot and the tool stay two files, the names of the frames between them, and how a tool changes. Read [The tool and the TCP](01-robotics-in-ten-minutes.md#-the-tool-and-the-tcp) first if *flange* and *TCP* are new words. To mount a tool step by step, follow [Mount a tool on a robot](../guides/mount-a-tool.md).
 
 ## 📄 Two files, never merged
 
@@ -18,6 +18,8 @@ A link name or a joint name both work: a joint names the link it moves.
 
 ## 🧭 Frames
 
+![The robot file ends with the flange, also called tool0. The tool file starts with tool_mount, placed on the flange, and has the working point tcp. The distance from tool0 to tcp is the length of the tool.](../guides/images/tool-mount.svg)
+
 | Name | What it is | Where it lives |
 |------|------------|----------------|
 | `flange` | Mounting face of the robot, fixed by the manufacturer. ISO 9787: origin at the centre of the face, z pointing outwards. | Robot file |
@@ -30,17 +32,7 @@ A link name or a joint name both work: a joint names the link it moves.
 
 ## 🧰 The tools of RobotIK
 
-RobotIK gives five tools in the asset pack `robotik.tools` (folder `data/packs/robotik.tools/`). Each one has the links `tool_mount` and `tcp`. The length is the distance from `tool0` to `tcp`, measured with the assertion `(distance robot.tool0 robot.tcp)`:
-
-| Model | Tool | Length | Actuator to declare |
-|-------|------|--------|---------------------|
-| `robotik.tools.default` | a flat plate, without function | 0.016 m | none |
-| `robotik.tools.vacuum` | a vacuum cup | 0.016 m | `{ type: vacuum }`: suction on and off, `isHolding()` |
-| `robotik.tools.gripper` | a gripper with two fingers | 0.088 m | none: its two fingers are joints of the robot |
-| `robotik.tools.drill` | a drill | 0.168 m | none; it works by contact (`touches:`) |
-| `robotik.tools.welding` | a welding torch | 0.228 m | none |
-
-A plugin that uses them declares the pack in its `plugin.yaml` (`- { id: robotik.tools, version: "1.0" }`). To make your own tool, see the limits at the end of this page.
+RobotIK gives five tools in the asset pack `robotik.tools`: a flat plate, a vacuum cup, a gripper with two fingers, a drill and a welding torch. Each one has the links `tool_mount` and `tcp`, so any of them goes on any arm that has a `flange`. Their lengths and the actuator that each one needs are in [The tools](../reference/03-asset-packs.md#-the-tools). A plugin that uses them declares the pack in its `plugin.yaml` (`- { id: robotik.tools, version: "1.0" }`). To make your own tool, see the limits at the end of this page.
 
 ## 🔁 Change the tool
 
@@ -60,7 +52,7 @@ A tool is an entity of type `tool`. The tool with an `attach:` block is mounted;
     - { id: fingers, type: tool, model: robotik.tools.gripper }   # in storage
 ```
 
-The actuators of a tool belong to it: when the vacuum cup goes to storage, the actuator `gripper` goes too, and an assertion that reads it no longer compiles. The keys are in [Tools](../reference/world-file.md#-tools), and the steps in [Mount a tool on a robot](../guides/mount-a-tool.md). In the simulator, the **Teach Pendant** panel lists the tools of the world: choose one, and the simulator loads the scenario again with this tool mounted.
+The actuators of a tool belong to it: when the vacuum cup goes to storage, the actuator `gripper` goes too, and an assertion that reads it no longer compiles. The keys are in [Tools](../reference/02-world-file.md#-tools), and the steps, with an assertion that checks the length of the tool, in [Mount a tool on a robot](../guides/mount-a-tool.md#-2-add-the-tool-to-the-world). In the simulator, the **Teach Pendant** panel lists the tools of the world: choose one, and the simulator loads the scenario again with this tool mounted.
 
 ### 💻 In C++
 
@@ -87,3 +79,10 @@ An unknown tool or robot is a failed `Result`, not a crash. With several robots,
 
 - The tool is chosen before the run. A tool change during a run (a robot that puts down its gripper and takes a drill) is not supported yet: the joints and the actuators of a robot are fixed when its runtime is activated, and the joints of a gripper are joints of the robot.
 - Your own tool needs the links `tool_mount` and `tcp`, and a prefix on its other links and joints, so that two tools never use the same name ([Share 3D models in an asset pack](../guides/share-3d-models.md)).
+
+## 🔗 See also
+
+- [Mount a tool on a robot](../guides/mount-a-tool.md): the steps, and the assertions that check the tool.
+- [The tools](../reference/03-asset-packs.md#-the-tools): the tools of RobotIK, their lengths and their actuators.
+- [Move the arm](../tutorials/05-move-the-arm.md): inverse kinematics puts the `tcp` on a target.
+- [Joint and linear moves](06-joint-and-linear-moves.md): how the `tcp` goes from one pose to the next.

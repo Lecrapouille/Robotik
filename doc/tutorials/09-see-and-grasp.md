@@ -181,4 +181,5 @@ To go further:
 
 - [Inject a fault and recover from it](../guides/recover-from-a-fault.md): disable the camera during the run.
 - [Write a skill that moves to an object](../guides/write-a-skill.md): a skill of your own on the beliefs.
+- [Perception and beliefs](../reference/api/perception.md): the classes of the detectors and of the beliefs.
 - [Truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief): the levels of `perception` in detail.

@@ -2,6 +2,8 @@
 
 [⏫ Reference](README.md)
 
+![The files of a plugin: the factory is framed, at the top; it names the scenarios of its cells.](images/files-factory.svg)
+
 A factory file (`x.factory.yaml`) runs several cells, each a scenario of its own, joined by buffers. Why and how: [Cells and factories](../concepts/11-cells-and-factories.md). FactoryLine ships `factories/line.factory.yaml`:
 
 ```yaml
@@ -39,7 +41,7 @@ The exit code is the one of a scenario: 0 when every assertion passed, 2 when on
 | `timeout` | Simulated seconds after which the run ends. `0` (default): `robotik-run` stops after 600 s |
 | `cells` | The cells, in any order (required, one or more) |
 | `buffers` | The buffers between the cells |
-| `assertions` | Assertions on the metrics of the factory, written as in a [scenario](scenario-file.md#-assertions) |
+| `assertions` | Assertions on the metrics of the factory, written as in a [scenario](04-scenario-file.md#-assertions) |
 
 A cell:
 
@@ -110,3 +112,8 @@ EXPECT_TRUE(factory.isPassed());
 ```
 
 `cycleTime(desc)` gives the cycle time and `writeFlowshop(desc, stream)` the table that TimedPetriNetEditor opens (`FactoryFile.hpp`).
+
+## 🔗 See also
+
+- [Cells and factories](../concepts/11-cells-and-factories.md): why a factory, and how its cells wait for each other.
+- [Find the bottleneck of a cell](../tutorials/10-find-the-bottleneck.md): the cycle time of one cell.

@@ -55,7 +55,7 @@ namespace robotik
 //! the visitor arrives, whether the host is here). The scenario file
 //! declares it, the run chooses its value (`robotik-run --input`, an
 //! experiment), and the conditions read it with @c (input x) or
-//! @c (input x value) (doc/reference/scenario-file.md, Inputs).
+//! @c (input x value) (doc/reference/04-scenario-file.md, Inputs).
 // ****************************************************************************
 struct InputValue
 {
