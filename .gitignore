@@ -46,3 +46,6 @@ __pycache__
 *.out
 *.app
 
+
+# Roadmaps stay local
+ROADMAP*.md
