@@ -49,6 +49,11 @@ if(CMAKE_TOOLCHAIN_FILE MATCHES "Emscripten")
     set(PHYSICS_CXX_FLAGS "-DBOOST_HAS_PTHREADS")
     set(PHYSICS_SHARED OFF)
     set(PHYSICS_INCLUDE -DCMAKE_PROJECT_INCLUDE=${CMAKE_CURRENT_SOURCE_DIR}/static-only.cmake)
+elseif(MINGW)
+    # MuJoCo builds with -Werror. GCC checks its printf formats with the
+    # rules of the old Microsoft runtime, which has no %zu; the UCRT of MSYS2
+    # prints it well.
+    set(PHYSICS_CXX_FLAGS "-Wno-error=format -Wno-error=format-extra-args")
 endif()
 set(COMMON_ARGS
     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
