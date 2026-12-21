@@ -15,6 +15,10 @@
 # conda-forge in external/forge instead: faster, and then used in place of
 # the sources.
 
+# The file of a shared library built by CMake, linked by its path: the
+# import library on Windows (the .dll goes into bin/).
+PHYSICS_LIB_EXT := $(if $(filter Windows,$(TARGET_OS)),.dll.a,$(SHARED_EXT))
+
 ################################################################################
 ### Compages: the GPU, world and renderer layers. License: GPL-3.0
 TARGETS += CompagesProject
@@ -99,7 +103,7 @@ ifeq ($(TARGET_OS),Emscripten)
         kairos_state kairos_semantic kairos_pddl kairos_core
 else
     kairos.CMAKE_ARGS := -DKAIROS_BUILD_TESTS=OFF -DKAIROS_BUILD_CLI=ON -DKAIROS_SHARED=ON
-    kairos.LIBRARIES := libkairos.so
+    kairos.LIBRARIES := libkairos$(PHYSICS_LIB_EXT)
 endif
 
 # conda-forge on the desktop when 'make forge' made external/forge, else the
@@ -172,7 +176,8 @@ ifeq ($(TARGET_OS),Emscripten)
         mujoco ccd qhullstatic_r tinyobjloader miniz tinyxml2
 else
     # Shared libraries: they bring the ones they need.
-    physics.LIBRARIES := libpinocchio_parsers.so libpinocchio_default.so libmujoco.so
+    physics.LIBRARIES := libpinocchio_parsers$(PHYSICS_LIB_EXT) libpinocchio_default$(PHYSICS_LIB_EXT) \
+        libmujoco$(PHYSICS_LIB_EXT)
 endif
 physics.PUBLIC_DEFINES := PINOCCHIO_ENABLE_TEMPLATE_INSTANTIATION PINOCCHIO_WITH_URDFDOM \
     PINOCCHIO_URDFDOM_HEADERS_MAJOR_VERSION=3 PINOCCHIO_URDFDOM_HEADERS_MINOR_VERSION=0 \
