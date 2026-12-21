@@ -304,7 +304,7 @@ void MissionDialog::bindSkills(SkillScheduler const& p_skills)
                 "whose name holds arguments: bind a tool instead");
         }
         auto found = std::ranges::find_if(
-            offers, [&tool](auto const& p_offer) { return p_offer.first == tool; });
+            offers, [&tool](auto const& p_offer) noexcept { return p_offer.first == tool; });
         if (found == offers.end())
         {
             offers.emplace_back(
@@ -347,7 +347,7 @@ bool MissionDialog::isIdle(Mission const& p_mission) const
     SkillScheduler const& skills = p_mission.skills();
     return std::ranges::none_of(
         m_launched,
-        [&skills](SkillId p_id)
+        [&skills](SkillId p_id) noexcept
         {
             SkillState const state = skills.state(p_id);
             return state == SkillState::Waiting ||

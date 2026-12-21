@@ -83,7 +83,7 @@ WorldPerson const* Beliefs::findPerson(std::string_view p_name) const
 void Beliefs::forgetPerson(std::string_view p_name)
 {
     std::erase_if(m_persons,
-                  [p_name](WorldPerson const& p_person)
+                  [p_name](WorldPerson const& p_person) noexcept
                   { return p_person.name == p_name; });
 }
 

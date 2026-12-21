@@ -77,7 +77,9 @@ jobs:
 
       # The make of macOS is GNU Make 3.81: MyMakefile needs the gmake of brew.
       - name: Compile RobotIK and run the non regression tests
-        run: gmake ci
+        # On a failure, again on one job with every command and its output:
+        # quiet, MyMakefile hides what CMake and the compilers print.
+        run: gmake ci || gmake V=1 -j1 ci
 
   build-windows:
     name: Build and test on Windows (port in progress)
@@ -103,4 +105,4 @@ jobs:
           gtest: 1.17.0
 
       - name: Compile RobotIK and run the non regression tests
-        run: mingw32-make ci
+        run: mingw32-make ci || mingw32-make V=1 -j1 ci

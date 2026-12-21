@@ -210,7 +210,7 @@ void EnvironmentPool::rethrow()
 {
     // The lowest index: the error does not depend on the threads.
     auto const first = std::ranges::find_if(
-        m_errors, [](std::exception_ptr const& p_error) { return p_error != nullptr; });
+        m_errors, [](std::exception_ptr const& p_error) noexcept { return p_error != nullptr; });
     if (first == m_errors.end())
     {
         return;

@@ -115,10 +115,10 @@ void hostRemoveUi(RobotIKHost* p_host, std::uint32_t p_handle)
         return;
     }
     std::erase_if(host->m_menus,
-                  [p_handle](PluginMenuItem const& p_item)
+                  [p_handle](PluginMenuItem const& p_item) noexcept
                   { return p_item.id == p_handle; });
     std::erase_if(host->m_panels,
-                  [p_handle](PluginPanel const& p_item)
+                  [p_handle](PluginPanel const& p_item) noexcept
                   { return p_item.id == p_handle; });
 }
 

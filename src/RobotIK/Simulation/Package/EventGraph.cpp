@@ -71,7 +71,7 @@ EventGraph measureEventGraph(std::span<TimedRun const> p_runs,
     }
     for (auto& [resource, runs] : by_resource)
     {
-        std::ranges::stable_sort(runs, {}, [](TimedRun const* r)
+        std::ranges::stable_sort(runs, {}, [](TimedRun const* r) noexcept
                                  { return r->start.value(); });
 
         // The circuit: the operations that follow each other. A pair seen
@@ -241,7 +241,7 @@ CycleAnalysis analyseEventGraph(EventGraph const& p_graph)
         {
             auto const next = std::ranges::find_if(
                 analysis.critical,
-                [&](std::size_t p_place)
+                [&](std::size_t p_place) noexcept
                 { return p_graph.places[p_place].from == p_graph.places[current].to; });
             if (next == analysis.critical.end() || *next == ordered.front())
             {
@@ -315,7 +315,7 @@ CellTiming measureCell(SimulatedMission const& p_mission)
 {
     CellTiming timing;
     timing.runs = timedRuns(p_mission);
-    std::ranges::stable_sort(timing.runs, {}, [](TimedRun const& r)
+    std::ranges::stable_sort(timing.runs, {}, [](TimedRun const& r) noexcept
                              { return r.start.value(); });
     // The tokens are read in the middle of the run: the steady state.
     timing.graph = measureEventGraph(

@@ -571,7 +571,7 @@ Result<Motion> planLinearMove(Robot const& p_robot,
                        p_frame + "'");
     }
     bool const moving = std::ranges::any_of(
-        p_from.velocity, [](double p_v) { return std::abs(p_v) > AT_REST; });
+        p_from.velocity, [](double p_v) noexcept { return std::abs(p_v) > AT_REST; });
     double const scale = p_limits.speed_scale;
 
     // The geometry: from where the link is to the goal. At rest, a straight

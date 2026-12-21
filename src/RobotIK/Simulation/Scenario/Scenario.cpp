@@ -203,7 +203,7 @@ static Result<GrafcetSpec> readGrafcet(std::filesystem::path const& p_root,
         ROBOTIK_TRY_ASSIGN(event.pulse, item.flag("pulse", false));
         spec.events.push_back(std::move(event));
     }
-    std::ranges::stable_sort(spec.events, {}, [](GrafcetSpec::Event const& e)
+    std::ranges::stable_sort(spec.events, {}, [](GrafcetSpec::Event const& e) noexcept
                              { return e.at.value(); });
     return spec;
 }

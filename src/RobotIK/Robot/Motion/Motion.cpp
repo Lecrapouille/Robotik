@@ -142,7 +142,7 @@ MotionState commandedState(JointSet const& p_joints,
 // ----------------------------------------------------------------------------
 bool isAtRest(MotionState const& p_state)
 {
-    auto const still = [](double p_value) { return std::abs(p_value) < 1e-6; };
+    auto const still = [](double p_value) noexcept { return std::abs(p_value) < 1e-6; };
     return std::ranges::all_of(p_state.velocity, still) &&
            std::ranges::all_of(p_state.acceleration, still);
 }

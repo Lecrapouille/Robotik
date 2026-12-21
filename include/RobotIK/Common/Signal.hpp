@@ -179,7 +179,7 @@ private:
         {
             return;
         }
-        std::erase_if(m_slots, [](Entry const& p_entry) { return !p_entry.slot; });
+        std::erase_if(m_slots, [](Entry const& p_entry) noexcept { return !p_entry.slot; });
     }
 
     //! Connected functions, in connection order.

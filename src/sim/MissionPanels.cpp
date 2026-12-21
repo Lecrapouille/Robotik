@@ -141,7 +141,7 @@ static void expireFaults(App& p_app)
     std::vector<ManualFault>& faults = p_app.ui.manual_faults;
     // A replay rewinds the clock: the faults of the old run are forgotten.
     std::erase_if(faults,
-                  [&](ManualFault const& p_fault)
+                  [&](ManualFault const& p_fault) noexcept
                   { return p_fault.since > now + 1e-9; });
     std::erase_if(faults,
                   [&](ManualFault const& p_fault)
@@ -301,7 +301,7 @@ static void faultForm(App& p_app)
             resources.fail(id);
             std::erase_if(
                 manual,
-                [&](ManualFault const& p_fault)
+                [&](ManualFault const& p_fault) noexcept
                 { return p_fault.resource == resources.getName(id); });
             manual.push_back({ resources.getName(id),
                                now,

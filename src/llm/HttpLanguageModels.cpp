@@ -549,7 +549,7 @@ public:
         std::lock_guard<std::mutex> const lock(m_mutex);
         m_done.erase(p_ticket);
         std::erase_if(m_queue,
-                      [p_ticket](std::pair<Ticket, Request> const& p_job)
+                      [p_ticket](std::pair<Ticket, Request> const& p_job) noexcept
                       { return p_job.first == p_ticket; });
         if (p_ticket != 0U && p_ticket == m_current)
         {

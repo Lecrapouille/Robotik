@@ -456,13 +456,13 @@ static void circuits(FlowshopState const& p_state)
     for (auto const& [resource, list] : places)
     {
         auto const marked = std::ranges::find_if(
-            list, [](robotik::EventGraph::Place const* p) { return p->tokens > 0U; });
+            list, [](robotik::EventGraph::Place const* p) noexcept { return p->tokens > 0U; });
         std::size_t op = (marked != list.end() ? *marked : list.front())->to;
         for (std::size_t k = 0U; k < list.size(); ++k)
         {
             names[resource] += (k == 0U ? "" : " > ") + timing.graph.operations[op].name;
             auto const next = std::ranges::find_if(
-                list, [op](robotik::EventGraph::Place const* p) { return p->from == op; });
+                list, [op](robotik::EventGraph::Place const* p) noexcept { return p->from == op; });
             if (next == list.end())
             {
                 break;
@@ -540,7 +540,7 @@ static void matrix(FlowshopState const& p_state)
     {
         columns[i] = i;
     }
-    std::ranges::stable_sort(columns, {}, [&first](std::size_t i) { return first[i]; });
+    std::ranges::stable_sort(columns, {}, [&first](std::size_t i) noexcept { return first[i]; });
     // Rows: the resources; an operation holds the resources of the places
     // that leave it.
     std::map<std::string, std::set<std::size_t>> held;
