@@ -328,8 +328,8 @@ private:
     //! @return The model of a person entity, or null.
     ActorModel* findActor(compages::world::Entity p_entity);
     //! Draws the entities of the world that no call drew yet: the URDF
-    //! visuals, the shapes, the actors. Does nothing when the number of
-    //! entities did not change since the last call (no allocation).
+    //! visuals, the shapes, the actors. Allocates nothing when nothing is
+    //! new.
     void drawNew() noexcept;
     //! Adds the meshes of a box or an open bin to its entity.
     void drawShape(compages::world::Entity p_entity, ecs::Shape const& p_object);
@@ -394,8 +394,6 @@ private:
     double m_sheet_height = 1.0;
     bool m_sheet_ready = false;
     std::map<compages::world::EntityId, ActorModel> m_actors;
-    //! The number of entities of the world after the last @ref drawNew.
-    std::size_t m_living = 0;
     //! The first actor loads this font for speech bubbles.
     std::filesystem::path m_font;
     //! Kept across attachments so each robot can find its link again.

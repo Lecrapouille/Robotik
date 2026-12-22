@@ -239,6 +239,19 @@ TEST(RenderedScene, AViewMadeAfterTheWorldDrawsIt)
     EXPECT_FALSE(hasMesh(added));
     opened.value().step(robotik::Seconds(0.01));
     EXPECT_TRUE(hasMesh(added));
+
+    // One entity goes and another comes in the same step, the number of
+    // entities the same: the new one is drawn too.
+    compages::world::World& world = cell.getWorld();
+    std::size_t const living = world.living();
+    world.destroy(added.id()); // the beam and its mesh
+    robotik::ecs::Shape post;
+    post.name = "post";
+    compages::world::Entity const replaced = cell.decorate(post);
+    (void)world.entity("filler");
+    ASSERT_EQ(world.living(), living);
+    opened.value().step(robotik::Seconds(0.01));
+    EXPECT_TRUE(hasMesh(replaced));
 }
 
 // -----------------------------------------------------------------------------

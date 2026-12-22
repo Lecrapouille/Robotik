@@ -296,7 +296,6 @@ void RenderedScene::close() noexcept
 void RenderedScene::start(compages::world::Entity p_world_frame, ViewFraming const& p_framing)
 {
     m_world_frame = p_world_frame;
-    m_living = 0; // Look again at every entity.
     drawNew();
     applyChanges();
     findTrails();
@@ -606,10 +605,9 @@ void RenderedScene::overlay(compages::world::Entity p_entity)
 void RenderedScene::drawNew() noexcept
 {
     compages::world::World& world = m_scene->world();
-    if (world.living() == m_living)
-    {
-        return;
-    }
+    // Every entity that has a look is checked, not only the number of
+    // entities: one may go and another come in the same step. A few tests
+    // per entity; nothing is allocated when nothing is new.
     try
     {
         drawLinks();
@@ -664,7 +662,6 @@ void RenderedScene::drawNew() noexcept
     {
         std::cerr << "RobotIK view: " << error.what() << '\n';
     }
-    m_living = world.living();
 }
 
 // -----------------------------------------------------------------------------
