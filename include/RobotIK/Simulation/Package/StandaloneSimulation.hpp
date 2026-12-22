@@ -53,6 +53,7 @@
 #include "RobotIK/Simulation/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
 #include "Compages/World/World.hpp"
 
 #include <filesystem>
@@ -72,7 +73,7 @@ namespace robotik
 //! assigned (an assignment would destroy the old world before the old
 //! simulation).
 // ****************************************************************************
-class StandaloneSimulation final
+class StandaloneSimulation final: private compages::NotCopiable
 {
 public:
 
@@ -143,8 +144,6 @@ public:
 
     StandaloneSimulation(StandaloneSimulation&&) = default;
     StandaloneSimulation& operator=(StandaloneSimulation&&) = delete;
-    StandaloneSimulation(StandaloneSimulation const&) = delete;
-    StandaloneSimulation& operator=(StandaloneSimulation const&) = delete;
     ~StandaloneSimulation();
 
     //! @return The simulation: step, verdict, report, the cell.

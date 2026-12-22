@@ -39,6 +39,7 @@
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 #include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
 #include "Compages/World/World.hpp"
 
 #include <filesystem>
@@ -78,7 +79,7 @@ namespace robotik
 //!       { return std::make_unique<MyDriver>("/dev/ttyUSB0"); } });
 //! @endcode
 // ****************************************************************************
-class StandaloneRobot final
+class StandaloneRobot final: private compages::NotCopiable
 {
 public:
 
@@ -140,8 +141,6 @@ public:
 
     StandaloneRobot(StandaloneRobot&&) = default;
     StandaloneRobot& operator=(StandaloneRobot&&) = delete;
-    StandaloneRobot(StandaloneRobot const&) = delete;
-    StandaloneRobot& operator=(StandaloneRobot const&) = delete;
     ~StandaloneRobot();
 
     // -------------------------------------------------------------------------

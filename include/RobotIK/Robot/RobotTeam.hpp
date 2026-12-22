@@ -34,6 +34,8 @@
 #include "RobotIK/Hal/Clock.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -90,7 +92,7 @@ inline constexpr std::string_view CELL_DEVICES = "cell";
 //! team.step(robotik::Seconds(0.01));   // at each control period
 //! @endcode
 // ****************************************************************************
-class RobotTeam
+class RobotTeam: private compages::NotCopiable
 {
 public:
 
@@ -98,8 +100,6 @@ public:
     //! A team without robot; the devices of the area are there, empty.
     // -------------------------------------------------------------------------
     RobotTeam();
-    RobotTeam(RobotTeam const&) = delete;
-    RobotTeam& operator=(RobotTeam const&) = delete;
     virtual ~RobotTeam();
 
     // -------------------------------------------------------------------------

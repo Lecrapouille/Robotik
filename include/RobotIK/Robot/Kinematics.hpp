@@ -30,6 +30,8 @@
 #include "RobotIK/Common/Raise.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -95,7 +97,7 @@ enum class IkGoal : std::uint8_t
 //!     applyJointTargets(*q);
 //! @endcode
 // ****************************************************************************
-class Kinematics
+class Kinematics: private compages::NotCopiable
 {
 public:
 
@@ -113,9 +115,6 @@ public:
     //! Releases the model and its data.
     // -------------------------------------------------------------------------
     ~Kinematics();
-
-    Kinematics(Kinematics const&) = delete;
-    Kinematics& operator=(Kinematics const&) = delete;
 
     // -------------------------------------------------------------------------
     //! Computes where every link is for the current @b q (forward

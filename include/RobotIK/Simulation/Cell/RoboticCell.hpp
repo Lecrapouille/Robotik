@@ -103,9 +103,6 @@ class RoboticCell final: public RobotTeam
 {
 public:
 
-    RoboticCell(RoboticCell const&) = delete;
-    RoboticCell& operator=(RoboticCell const&) = delete;
-
     // -------------------------------------------------------------------------
     //! Builds the robots, their devices and the entities of the description.
     //! The physics is built later by @ref connect.

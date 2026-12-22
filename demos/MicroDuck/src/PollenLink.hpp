@@ -17,6 +17,8 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <array>
 #include <string>
 #include <string_view>
@@ -33,7 +35,7 @@
 //! robotik::require(link.move({}));
 //! @endcode
 // ****************************************************************************
-class PollenLink final
+class PollenLink final: private compages::NotCopiable
 {
 public:
 
@@ -55,8 +57,6 @@ public:
 
     PollenLink() = default;
     ~PollenLink();
-    PollenLink(PollenLink const&) = delete;
-    PollenLink& operator=(PollenLink const&) = delete;
 
     //! Connects to robotd's Unix socket and duck-body's loopback TCP port.
     //! Checks the body protocol before accepting motion commands.

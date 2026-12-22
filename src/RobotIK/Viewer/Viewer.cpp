@@ -126,7 +126,7 @@ Result<Viewer> Viewer::open(Options p_options)
 {
     Viewer viewer;
     Impl& impl = *viewer.m_impl;
-    impl.mosaic = std::make_unique<Mosaic>(p_options.grid, std::move(p_options.view));
+    impl.mosaic = std::make_unique<Mosaic>(p_options.grid);
     if (glfwInit() == GLFW_FALSE)
     {
         return failure("Cannot start GLFW (no screen?)");

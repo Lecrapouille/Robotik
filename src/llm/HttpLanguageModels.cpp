@@ -17,6 +17,8 @@
 
 #include "RobotIK/Autonomy/Dialog/LanguageModel.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #ifndef CPPHTTPLIB_OPENSSL_SUPPORT
 #    define CPPHTTPLIB_OPENSSL_SUPPORT
 #endif
@@ -461,7 +463,7 @@ public:
 //! skill Reply runs). The destructor stops a request in progress, then
 //! joins the thread.
 // ****************************************************************************
-class HttpLanguageModel final: public LanguageModel
+class HttpLanguageModel final: public LanguageModel, private compages::NotCopiable
 {
 public:
 
@@ -508,9 +510,6 @@ public:
         m_changed.notify_all();
         m_worker.join();
     }
-
-    HttpLanguageModel(HttpLanguageModel const&) = delete;
-    HttpLanguageModel& operator=(HttpLanguageModel const&) = delete;
 
     // -------------------------------------------------------------------------
     Ticket submit(Request p_request) override

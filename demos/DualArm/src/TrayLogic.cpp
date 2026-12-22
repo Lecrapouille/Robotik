@@ -51,16 +51,26 @@ static constexpr double STIFF_KP = 800.0;
 static constexpr double STIFF_KD = 50.0;
 
 // -----------------------------------------------------------------------------
-//! A skill named @p_name on robot @p_robot holding @p_resources.
-static robotik::SkillSpec
-describe(std::string p_name,
-         std::string p_robot,
-         std::vector<robotik::ResourceRequirement> p_resources)
+//! The arm resource when the robot has a joint group.
+static robotik::ResourceId armResource(robotik::ActuatorSet const& p_actuators)
+{
+    auto const* group = p_actuators.findFirst<robotik::JointGroup>();
+    return group ? p_actuators.getResource(*group) : robotik::NO_RESOURCE;
+}
+
+// -----------------------------------------------------------------------------
+//! A skill on the given robot, with at most one resource.
+static robotik::SkillSpec describe(std::string p_name,
+                                   std::string p_robot,
+                                   robotik::ResourceId p_resource)
 {
     robotik::SkillSpec description;
     description.name = std::move(p_name);
     description.robot = std::move(p_robot);
-    description.resources = std::move(p_resources);
+    if (p_resource != robotik::NO_RESOURCE)
+    {
+        description.resources.push_back({ p_resource });
+    }
     description.priority = PRIORITY;
     return description;
 }
@@ -112,14 +122,8 @@ void TrayLogic::addCarrierSkills(robotik::SimulatedMission& p_mission,
                                  robotik::Robot const& p_robot)
 {
     robotik::ActuatorSet const& actuators = p_robot.getActuators();
-    std::vector<robotik::ResourceRequirement> arm;
-    if (auto const* group = actuators.findFirst<robotik::JointGroup>())
-    {
-        arm.push_back({ actuators.getResource(*group) });
-    }
-    std::vector<robotik::ResourceRequirement> const cup = {
-        { actuators.getResource(*cupOf(p_robot)) }
-    };
+    robotik::ResourceId const arm = armResource(actuators);
+    robotik::ResourceId const cup = actuators.getResource(*cupOf(p_robot));
 
     // The cup points up: it slides under the tray between the rails, at the
     // height it waits at, then rises to its bottom face.
@@ -163,12 +167,7 @@ void TrayLogic::addCarrierSkills(robotik::SimulatedMission& p_mission,
 void TrayLogic::addDrillSkills(robotik::SimulatedMission& p_mission,
                                robotik::Robot const& p_robot)
 {
-    std::vector<robotik::ResourceRequirement> arm;
-    if (auto const* group =
-            p_robot.getActuators().findFirst<robotik::JointGroup>())
-    {
-        arm.push_back({ p_robot.getActuators().getResource(*group) });
-    }
+    robotik::ResourceId const arm = armResource(p_robot.getActuators());
     // The path is a trajectory of the scenario, drawn in the frame of the tray.
     auto const& trajectories = p_mission.getSpec().trajectories;
     auto const found = trajectories.find(DRILL_PATH);

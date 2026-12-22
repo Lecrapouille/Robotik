@@ -48,6 +48,8 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Common/Status.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -83,7 +85,7 @@ struct CellContext;
 //! robotik::Status status = grafcet->tick(context);
 //! @endcode
 // ****************************************************************************
-class GrafcetController
+class GrafcetController: private compages::NotCopiable
 {
 public:
 
@@ -104,8 +106,6 @@ public:
          PlanningDomain const& p_domain);
 
     ~GrafcetController();
-    GrafcetController(GrafcetController const&) = delete;
-    GrafcetController& operator=(GrafcetController const&) = delete;
 
     // -------------------------------------------------------------------------
     //! One cycle: reads the beliefs, evolves the graphs, requests or cancels

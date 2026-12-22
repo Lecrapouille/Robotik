@@ -23,6 +23,8 @@ RobotIK covers the software of a robot in layers that work alone:
 
 Other robotics libraries and frameworks already cover one of these layers: ROS 2 carries the messages, Pinocchio computes the kinematics, MuJoCo simulates the physics, BehaviorTree.CPP runs the trees. What RobotIK adds is the **scenario layer** over the whole stack: a YAML file says what happens to the robot (a camera breaks, a cube moves, a person talks) and what counts as success. The same scenario runs in the RobotIK simulator, headless in CI, as a reinforcement learning environment, or [in another simulator](doc/reference/10-external-simulator.md) that computes the physics while RobotIK runs the mission and judges it.
 
+From Python, use [PyRobotIK](https://github.com/Lecrapouille/PyRobotIK). It loads the RobotIK libraries through their C interface, with no C++ to compile, and gives the same scenarios as Python objects. You drive a robot from a script, run a scenario or an experiment and read its verdict, train a policy on many copies of a scenario stepped by C++ threads (Gymnasium environments with NumPy arrays), and watch the run in a 3D window. It also connects RobotIK to a simulator written in Python. The scenario files and the verdicts are the same as in C++.
+
 > [!IMPORTANT]
 > **Project status** — The API is still in gestation and changes frequently. Missions run in simulation or with test drivers. Drivers for physical motors and a ROS 2 bridge are the next steps.
 

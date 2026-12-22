@@ -39,6 +39,8 @@
 #include "RobotIK/Simulation/Scenario/FactoryFile.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <cstddef>
 #include <deque>
 #include <filesystem>
@@ -91,7 +93,7 @@ namespace robotik
 //! bool const ok = factory.isPassed();
 //! @endcode
 // ****************************************************************************
-class Factory final
+class Factory final: private compages::NotCopiable
 {
 public:
 
@@ -130,8 +132,6 @@ public:
 
     Factory(Factory&&) = default;
     Factory& operator=(Factory&&) = delete;
-    Factory(Factory const&) = delete;
-    Factory& operator=(Factory const&) = delete;
     ~Factory() = default;
 
     // -------------------------------------------------------------------------

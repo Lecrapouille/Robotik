@@ -40,9 +40,13 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Viewer/RenderedScene.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace robotik
@@ -67,7 +71,7 @@ namespace robotik
 //! ROBOTIK_TRY_LET(picture, mosaic.takePicture(now, 640, 480));
 //! @endcode
 // ****************************************************************************
-class Mosaic final
+class Mosaic final: private compages::NotCopiable
 {
 public:
     // *************************************************************************
@@ -87,9 +91,8 @@ public:
 
     // -------------------------------------------------------------------------
     //! An empty grid; a grid of 0 column or 0 row has one.
-    //! @param p_view What each view does (font, path of a frame).
     // -------------------------------------------------------------------------
-    explicit Mosaic(Grid p_grid, RenderedScene::Options p_view = {});
+    explicit Mosaic(Grid p_grid);
 
     // -------------------------------------------------------------------------
     //! Shows a simulation in the next free tile, in reading order: makes a
@@ -132,12 +135,19 @@ public:
                                             std::uint32_t p_height);
 
     // -------------------------------------------------------------------------
+    //! Sets the speech bubble font for scenes created by subsequent calls
+    //! to @ref attach and @ref attachEyes. Existing scenes keep their font.
+    // -------------------------------------------------------------------------
+    void setFont(std::filesystem::path p_font);
+
+    // -------------------------------------------------------------------------
     //! Draws the path of a frame of each robot in every tile, now and in
     //! the tiles made later (@ref RenderedScene::setTrail).
     //! @param p_frame A link of the URDF (@c tool0); empty: no path.
     //! @param p_points The most points of a path.
     // -------------------------------------------------------------------------
-    void setTrail(std::string p_frame, std::size_t p_points);
+    void setTrail(std::string p_frame,
+                  std::size_t p_points = RenderedScene::DEFAULT_TRAIL_POINTS);
 
     // -------------------------------------------------------------------------
     //! Draws the axes of @p_pose in every tile, now and in the tiles made
@@ -157,8 +167,8 @@ public:
     // -------------------------------------------------------------------------
     void forget();
 
-    Mosaic(Mosaic const&) = delete;
-    Mosaic& operator=(Mosaic const&) = delete;
+    Mosaic(Mosaic&&) = delete;
+    Mosaic& operator=(Mosaic&&) = delete;
 
     //! @return The number of tiles.
     [[nodiscard]] std::size_t countTiles() const
@@ -182,8 +192,12 @@ private:
     //! @p_width x @p_height pixels.
     void place(std::uint32_t p_width, std::uint32_t p_height);
 
+    //! The layout shared by the window and offscreen pictures.
     Grid m_grid;
-    RenderedScene::Options m_view;
+    //! Speech bubble font for new tiles and camera views.
+    std::filesystem::path m_font;
+    //! New tiles inherit the path settings of the current tiles.
+    RenderedScene::TrailSettings m_trail;
     //! The scene of each tile; null when empty.
     std::vector<std::unique_ptr<RenderedScene>> m_scenes;
     //! The scenes that only draw the camera pictures (@ref attachEyes).

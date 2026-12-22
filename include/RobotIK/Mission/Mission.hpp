@@ -48,6 +48,8 @@
 #include "RobotIK/Mission/MissionSpec.hpp"
 #include "RobotIK/Robot/RobotTeam.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -101,12 +103,9 @@ class MissionDialog;
 //! mission.run(raise, robotik::Seconds(10.0));         // SkillState::Succeeded
 //! @endcode
 // ****************************************************************************
-class Mission
+class Mission: private compages::NotCopiable
 {
 public:
-
-    Mission(Mission const&) = delete;
-    Mission& operator=(Mission const&) = delete;
 
     // -------------------------------------------------------------------------
     //! Builds the beliefs, the scheduler and the dialog on a team. Add the

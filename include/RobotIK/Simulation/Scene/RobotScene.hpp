@@ -32,6 +32,7 @@
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
 #include "Compages/World/Entity.hpp"
 
 #include <cstdint>
@@ -75,7 +76,7 @@ namespace robotik
 //! drawn by the cell, not here; this scene only casts rays through them. A
 //! direct @c RobotRuntime::step leaves the drawing where it was.
 // ****************************************************************************
-class RobotScene final
+class RobotScene final: private compages::NotCopiable
 {
 public:
 
@@ -87,8 +88,6 @@ public:
     // -------------------------------------------------------------------------
     RobotScene(compages::world::World& p_world, RobotRuntime& p_runtime);
 
-    RobotScene(RobotScene const&) = delete;
-    RobotScene& operator=(RobotScene const&) = delete;
     ~RobotScene();
 
     // -------------------------------------------------------------------------

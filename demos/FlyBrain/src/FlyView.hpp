@@ -15,13 +15,15 @@
 
 #include "FlyEnvironment.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <memory>
 
 // ****************************************************************************
 //! Shows the fly model, arena, eye sensor beams and eye camera images in one
 //! window.
 // ****************************************************************************
-class FlyView
+class FlyView: private compages::NotCopiable
 {
 public:
 
@@ -34,9 +36,6 @@ public:
     //! Closes the window if @ref open succeeded.
     // ------------------------------------------------------------------------
     ~FlyView();
-
-    FlyView(FlyView const&) = delete;
-    FlyView& operator=(FlyView const&) = delete;
 
     // ------------------------------------------------------------------------
     //! Create the graphics window, fly model and eye cameras.

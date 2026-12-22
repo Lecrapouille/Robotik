@@ -51,6 +51,7 @@
 #include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
 #include "Compages/World/World.hpp"
 
 #include <memory>
@@ -72,7 +73,7 @@ namespace robotik
 //! opened.mission().step(robotik::Seconds(0.01));
 //! @endcode
 // ****************************************************************************
-class StandaloneMission final
+class StandaloneMission final: private compages::NotCopiable
 {
 public:
 
@@ -101,8 +102,6 @@ public:
 
     StandaloneMission(StandaloneMission&&) = default;
     StandaloneMission& operator=(StandaloneMission&&) = delete;
-    StandaloneMission(StandaloneMission const&) = delete;
-    StandaloneMission& operator=(StandaloneMission const&) = delete;
     ~StandaloneMission();
 
     //! @return The mission: controller, skills, beliefs, and its cell.

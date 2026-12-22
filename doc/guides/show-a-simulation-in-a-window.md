@@ -65,7 +65,7 @@ A server, a test or a report has no screen. `OffscreenGpu` makes an OpenGL conte
 
 ROBOTIK_TRY_LET(gpu, robotik::OffscreenGpu::open());
 ROBOTIK_TRY_LET(simulation, robotik::StandaloneSimulation::open(scenario));
-robotik::RenderedScene view(simulation.getWorld(), {});
+robotik::RenderedScene view(simulation.getWorld());
 view.attach(simulation.getFeed());
 simulation.step(0.1_s);
 ROBOTIK_TRY_LET(picture, view.takePicture(simulation.simulation().time(), 640, 480));
@@ -95,11 +95,13 @@ The pool builds its copies on the thread that calls it, where the OpenGL context
 
 When the grid is full, the next call of `watch` starts again at the first tile. Call `getMosaic().forget()` before the copies close when the window stays open.
 
+For speech bubbles, call `viewer.getMosaic().setFont(fontPath)` with a TrueType file before `watch`. If you create a `RenderedScene` directly, call `setFont` before `attach`.
+
 ## ✏ Draw the path of a tool
 
-A path tells where a tool went, and a mark tells where it must go. Give the view the name of a link of the URDF: `Viewer::open({ .view = { .trail = "tool0" } })`. The view then draws the path of that frame on each robot of the world, as a line of one colour per robot. `getMosaic().setTrail("tool0", 2000)` changes it later, in every tile, and an empty name removes it. `getMosaic().addMark(pose)` draws the three axes of a pose of the world (z up) until `clearMarks()`.
+Call `viewer.getMosaic().setTrail("tool0")` to draw the path of the URDF link `tool0` on each robot. The setting applies to all current and future tiles. For one tile, call `setTrail("tool0")` on the scene that `viewer.watch(feed)` returns. An empty name removes the path. To mark a target, call `viewer.getMosaic().addMark(pose)`. The three axes stay visible until you call `clearMarks()`.
 
-The feed signals each step (`SceneFeed::stepped`), when the entities have the poses of the physics. `RenderedScene` then reads the place of the frame, found once by its name, into a buffer reserved at the start. It adds a point only when the frame moved by 1 mm or more, and drops the oldest quarter when the buffer is full (`trail_points`, 2000 by default). A time earlier than the last one means a reset: the path starts again. The lines go to the debug drawing of Compages just before each picture, so the robot cameras never see them (`Camera::sees_helpers`). A headless run has no view and pays nothing. The test `ViewerCApi.ThePathOfTheToolAndTheMarksAreDrawn` compares pictures with and without the path and a mark. In robotik-sim, the menu View > Tool path draws the path of `tool0`.
+The feed signals each step (`SceneFeed::stepped`), when the entities have the poses of the physics. `RenderedScene` then reads the place of the frame, found once by its name, into a buffer reserved at the start. It adds a point only when the frame moved by 1 mm or more, and drops the oldest quarter when the buffer is full (2000 points by default, or 500 with `setTrail("tool0", 500)`). A time earlier than the last one means a reset: the path starts again. The lines go to the debug drawing of Compages just before each picture, so the robot cameras never see them (`Camera::sees_helpers`). A headless run has no view and pays nothing. The test `ViewerCApi.ThePathOfTheToolAndTheMarksAreDrawn` compares pictures with and without the path and a mark. In robotik-sim, the menu View > Tool path draws the path of `tool0`.
 
 ## 🤖 A robot alone
 

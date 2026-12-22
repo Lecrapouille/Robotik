@@ -10,6 +10,8 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <opencv2/core.hpp>
 
 #include <atomic>
@@ -46,16 +48,13 @@ class VideoCapture;
 //!     webcam.setSource(camera.get());
 //! @endcode
 // ****************************************************************************
-class UsbCamera final: public robotik::FrameSource
+class UsbCamera final: public robotik::FrameSource, private compages::NotCopiable
 {
 public:
 
     UsbCamera();
     //! Stops the thread and closes the device.
     ~UsbCamera() override;
-
-    UsbCamera(UsbCamera const&) = delete;
-    UsbCamera& operator=(UsbCamera const&) = delete;
 
     // -------------------------------------------------------------------------
     //! Opens the camera and starts reading its images.

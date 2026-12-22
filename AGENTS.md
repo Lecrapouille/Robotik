@@ -114,7 +114,7 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             render(), takePicture(); a step uses no GPU but the robot cameras),
             Viewer (GLFW window, orbit camera, no ImGui, a grid of tiles), OffscreenGpu (EGL),
             Mosaic (one RenderedScene per tile: the first copies of a pool side by side),
-            path of a frame (`Options::trail`, filled on `SceneFeed::stepped` after each step) and marks,
+            path of a frame (`RenderedScene::setTrail`, filled on `SceneFeed::stepped` after each step) and marks,
             RenderedCamera (pictures of a robot camera)
 src/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run)  src/run/  robotik-run (CLI host)
 src/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),

@@ -25,6 +25,8 @@
 
 #include "RobotIK/Simulation/Package/Plugin/PluginABI.h"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <cstdint>
 #include <string>
 
@@ -69,13 +71,11 @@ enum class PluginState : std::uint8_t
 //! plugin.unload();
 //! @endcode
 // ****************************************************************************
-class PluginManager
+class PluginManager: private compages::NotCopiable
 {
 public:
 
     PluginManager() = default;
-    PluginManager(PluginManager const&) = delete;
-    PluginManager& operator=(PluginManager const&) = delete;
 
     //! Destroys the instance and closes the library if still open.
     ~PluginManager();

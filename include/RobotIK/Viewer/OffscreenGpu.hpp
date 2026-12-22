@@ -28,6 +28,8 @@
 
 #include "RobotIK/Common/Result.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <memory>
 
 namespace robotik
@@ -46,12 +48,12 @@ namespace robotik
 //! @code
 //! ROBOTIK_TRY_LET(gpu, robotik::OffscreenGpu::open());
 //! ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::open(file));
-//! robotik::RenderedScene view(run.getWorld(), {});
+//! robotik::RenderedScene view(run.getWorld());
 //! view.attach(run.getFeed());
 //! ROBOTIK_TRY_LET(picture, view.takePicture(run.simulation().time(), 640, 480));
 //! @endcode
 // ****************************************************************************
-class OffscreenGpu final
+class OffscreenGpu final: private compages::NotCopiable
 {
 public:
 
@@ -64,8 +66,6 @@ public:
 
     OffscreenGpu(OffscreenGpu&&) noexcept;
     OffscreenGpu& operator=(OffscreenGpu&&) noexcept;
-    OffscreenGpu(OffscreenGpu const&) = delete;
-    OffscreenGpu& operator=(OffscreenGpu const&) = delete;
     ~OffscreenGpu();
 
 private:

@@ -125,8 +125,8 @@ static compages::Vector3f trailColor(std::size_t p_index)
 }
 
 // -----------------------------------------------------------------------------
-RenderedScene::RenderedScene(compages::world::World& p_world, Options p_options)
-    : m_scene(std::make_unique<compages::renderer::Scene>(p_world)), m_options(std::move(p_options))
+RenderedScene::RenderedScene(compages::world::World& p_world)
+    : m_scene(std::make_unique<compages::renderer::Scene>(p_world))
 {
     m_scene->background(BACKGROUND[0], BACKGROUND[1], BACKGROUND[2])
         .ambient(0.35F, 0.35F, 0.38F);
@@ -163,10 +163,12 @@ void RenderedScene::attach(SceneFeed& p_feed)
             m_fed.push_back(fed.camera);
         }
     }
-    m_on_step = ScopedConnection<Seconds>(p_feed.stepped,
-                                          [this](Seconds p_now) { record(p_now); });
-    m_on_render = ScopedConnection<>(p_feed.rendering, [this]() { renderCameras(); });
-    m_on_close = ScopedConnection<>(p_feed.closing, [this]() { close(); });
+    m_on_step = ScopedConnection<Seconds>(
+        p_feed.stepped, [this](Seconds p_now) noexcept { record(p_now); });
+    m_on_render = ScopedConnection<>(p_feed.rendering,
+                                     [this]() noexcept { renderCameras(); });
+    m_on_close =
+        ScopedConnection<>(p_feed.closing, [this]() noexcept { close(); });
     // The world as it is now: the paths start here.
     record(p_feed.getTime());
 }
@@ -358,11 +360,23 @@ Result<Image> RenderedScene::takePicture(Seconds p_now,
 }
 
 // -----------------------------------------------------------------------------
+void RenderedScene::setFont(std::filesystem::path p_font)
+{
+    if (m_feed != nullptr || m_font_loaded)
+    {
+        raise<std::logic_error>("RenderedScene::setFont: select the font before attach");
+    }
+    m_font = std::move(p_font);
+}
+
+// -----------------------------------------------------------------------------
 void RenderedScene::setTrail(std::string p_frame, std::size_t p_points)
 {
-    m_options.trail = std::move(p_frame);
-    m_options.trail_points = std::max<std::size_t>(p_points, 2U);
-    findTrails();
+    m_trail = { std::move(p_frame), std::max<std::size_t>(p_points, 2U) };
+    if (m_feed != nullptr)
+    {
+        findTrails();
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -370,18 +384,18 @@ void RenderedScene::findTrails()
 {
     m_trails.clear();
     m_last_record.reset();
-    if (m_options.trail.empty())
+    if (m_trail.frame.empty())
     {
         return;
     }
     m_scene->world().each<ecs::RobotTag>(
         [this](compages::world::Entity p_root, ecs::RobotTag&)
         {
-            compages::world::Entity const frame = findNamed(p_root, m_options.trail);
+            compages::world::Entity const frame = findNamed(p_root, m_trail.frame);
             if (frame)
             {
                 Trail trail{ frame, {} };
-                trail.points.reserve(m_options.trail_points);
+                trail.points.reserve(m_trail.max_points);
                 m_trails.push_back(std::move(trail));
             }
         });
@@ -751,8 +765,10 @@ void RenderedScene::applyChanges() noexcept
                     static_cast<std::uint8_t>(dot.color[2] * 255.0F));
                 // Mapping covers the unit plane (-0.5..0.5). Scale turns that
                 // into metres.
-                float const u = static_cast<float>(dot.y / m_sheet_width);
-                float const v = static_cast<float>(dot.z / m_sheet_height);
+                float const u = static_cast<float>(static_cast<double>(dot.y) /
+                                                   m_sheet_width);
+                float const v = static_cast<float>(static_cast<double>(dot.z) /
+                                                   m_sheet_height);
                 m_paint.paintLocal({ u, v, 0.0F }, color, 0.035F);
                 // Sent to the GPU by the next upload, not during the step.
                 m_paint_dirty = true;
@@ -796,9 +812,9 @@ void RenderedScene::drawActor(compages::world::Entity p_entity,
     actor.model.parent(p_entity).position(0.0F, 0.0F, 0.0F).rotation(turn * axes).scale(scale);
     actor.bubble = m_scene->world().entity(p_entity.name() + "_says");
     actor.bubble.parent(p_entity);
-    if (!m_font_loaded && !m_options.font.empty())
+    if (!m_font_loaded && !m_font.empty())
     {
-        m_scene->font(m_options.font);
+        m_scene->font(m_font);
         m_font_loaded = true;
     }
 }

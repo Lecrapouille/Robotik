@@ -34,6 +34,8 @@
 
 #pragma once
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -69,7 +71,7 @@ namespace robotik
 //! @tparam Args What the event tells its listeners.
 // ****************************************************************************
 template <typename... Args>
-class Signal
+class Signal: private compages::NotCopiable
 {
 public:
 
@@ -79,8 +81,6 @@ public:
     using Id = std::uint32_t;
 
     Signal() = default;
-    Signal(Signal const&) = delete;
-    Signal& operator=(Signal const&) = delete;
     Signal(Signal&&) = delete;
     Signal& operator=(Signal&&) = delete;
     ~Signal() = default;
@@ -211,7 +211,7 @@ private:
 //! @endcode
 // ****************************************************************************
 template <typename... Args>
-class ScopedConnection
+class ScopedConnection: private compages::NotCopiable
 {
 public:
 
@@ -226,9 +226,6 @@ public:
         : m_signal(&p_signal), m_id(p_signal.connect(std::move(p_slot)))
     {
     }
-
-    ScopedConnection(ScopedConnection const&) = delete;
-    ScopedConnection& operator=(ScopedConnection const&) = delete;
 
     //! Takes the connection of @p_other, which becomes empty.
     ScopedConnection(ScopedConnection&& p_other) noexcept

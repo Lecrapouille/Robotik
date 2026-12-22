@@ -36,6 +36,7 @@
 
 #pragma once
 
+#include "Compages/Core/NotCopiable.hpp"
 #include "Compages/World/Entity.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Signal.hpp"
@@ -116,7 +117,7 @@ struct ViewFraming
 //! the world as it is (a painted canvas keeps its paint, a path of the tool
 //! starts at the attach).
 // ****************************************************************************
-class SceneFeed
+class SceneFeed: private compages::NotCopiable
 {
 public:
 
@@ -132,8 +133,6 @@ public:
     };
 
     explicit SceneFeed(compages::world::World& p_world) : m_world(&p_world) {}
-    SceneFeed(SceneFeed const&) = delete;
-    SceneFeed& operator=(SceneFeed const&) = delete;
 
     //! Emits @ref closing: the views attached let go of the world.
     ~SceneFeed()

@@ -16,11 +16,27 @@
 #include "RobotIK/Simulation/Scenario/World.hpp"
 #include "RobotIK/Viewer/Mosaic.hpp"
 #include "RobotIK/Viewer/OffscreenGpu.hpp"
+#include "RobotIK/Viewer/Viewer.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cstdlib>
 #include <optional>
+#include <type_traits>
+
+// The context owners move out of open(). Scenes and mosaics stay in place.
+static_assert(!std::is_copy_constructible_v<robotik::Viewer>);
+static_assert(!std::is_copy_assignable_v<robotik::Viewer>);
+static_assert(std::is_nothrow_move_constructible_v<robotik::Viewer>);
+static_assert(std::is_nothrow_move_assignable_v<robotik::Viewer>);
+static_assert(!std::is_copy_constructible_v<robotik::OffscreenGpu>);
+static_assert(!std::is_copy_assignable_v<robotik::OffscreenGpu>);
+static_assert(std::is_nothrow_move_constructible_v<robotik::OffscreenGpu>);
+static_assert(std::is_nothrow_move_assignable_v<robotik::OffscreenGpu>);
+static_assert(!std::is_move_constructible_v<robotik::Mosaic>);
+static_assert(!std::is_move_assignable_v<robotik::Mosaic>);
+static_assert(!std::is_move_constructible_v<robotik::RenderedScene>);
+static_assert(!std::is_move_assignable_v<robotik::RenderedScene>);
 
 static char const* const ARM = R"(
 id: arm

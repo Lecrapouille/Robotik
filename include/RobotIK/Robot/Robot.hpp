@@ -45,6 +45,8 @@
 #include "RobotIK/Hal/Measurements.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -97,7 +99,7 @@ using ActuatorSet = DeviceSet<Actuator>;
 //!         robot.getJoints().moveTo(id, (*q)[id]);
 //! @endcode
 // ****************************************************************************
-class Robot final
+class Robot final: private compages::NotCopiable
 {
     // The runtime builds the robot, writes what is measured, adds devices.
     friend class RobotRuntime;
@@ -146,8 +148,6 @@ public:
         std::vector<int> v_indices;
     };
 
-    Robot(Robot const&) = delete;
-    Robot& operator=(Robot const&) = delete;
     ~Robot();
 
     // -------------------------------------------------------------------------

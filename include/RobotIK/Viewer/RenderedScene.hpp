@@ -56,6 +56,7 @@
 #include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Viewer/RenderedCamera.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
 #include "Compages/Core/Vector.hpp"
 #include "Compages/Renderer/Procedural/CanvasTexture.hpp"
 #include "Compages/Renderer/Render/RenderTarget.hpp"
@@ -69,6 +70,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
 #include <string>
 #include <vector>
 
@@ -113,30 +115,26 @@ struct Shape;
 //! // Opens a scenario headless, then watches it and takes a picture without
 //! // a screen (an OpenGL context is current, robotik::OffscreenGpu).
 //! ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::open(file));
-//! robotik::RenderedScene view(run.getWorld(), {});
+//! robotik::RenderedScene view(run.getWorld());
 //! view.attach(run.getFeed());
 //! run.step(robotik::Seconds(0.1));
 //! ROBOTIK_TRY_LET(picture, view.takePicture(run.simulation().time(), 320, 240));
 //! @endcode
 // ****************************************************************************
-class RenderedScene final
+class RenderedScene final: private compages::NotCopiable
 {
 public:
 
+    //! Maximum number of points kept by default for each path.
+    static constexpr std::size_t DEFAULT_TRAIL_POINTS = 2000;
+
     // *************************************************************************
-    //! What the program asks of the view when it opens the simulation.
+    //! The same path settings apply to a single scene or to all tiles.
     // *************************************************************************
-    struct Options
+    struct TrailSettings
     {
-        //! The font of the speech bubbles of the people (a TrueType file).
-        //! Empty: the people say nothing visible.
-        std::filesystem::path font{};
-        //! The frame of each robot whose path the view draws (@ref setTrail):
-        //! a link of the URDF, such as @c tool0. Empty: no path.
-        std::string trail{};
-        //! The most points a path keeps: the oldest go first. A point is kept
-        //! when the frame moved by 1 mm or more since the last one.
-        std::size_t trail_points = 2000;
+        std::string frame; //!< URDF link to follow. Empty disables the path.
+        std::size_t max_points = DEFAULT_TRAIL_POINTS; //!< History per robot.
     };
 
     //! The dark grey behind the scene (red, green, blue in 0..1): the
@@ -148,9 +146,7 @@ public:
     //! Makes the Compages scene of @p_world, with its light, its background
     //! and the camera of the view. @p_world must outlive the scene.
     // -------------------------------------------------------------------------
-    RenderedScene(compages::world::World& p_world, Options p_options);
-    RenderedScene(RenderedScene const&) = delete;
-    RenderedScene& operator=(RenderedScene const&) = delete;
+    explicit RenderedScene(compages::world::World& p_world);
     //! Detaches (@ref detach).
     ~RenderedScene();
 
@@ -223,15 +219,22 @@ public:
     [[nodiscard]] Result<void> upload();
 
     // -------------------------------------------------------------------------
+    //! Selects a TrueType font for speech bubbles before @ref attach.
+    //! An empty path hides the bubbles. The first actor loads the font.
+    //! @throws std::logic_error if attached or the font is already loaded.
+    // -------------------------------------------------------------------------
+    void setFont(std::filesystem::path p_font);
+
+    // -------------------------------------------------------------------------
     //! Draws the path that a frame of each robot follows, as a line of one
     //! colour per robot, to see where a tool went. The robot cameras never
     //! see it. The path starts again at a reset of the simulation, and the
     //! frame is found again on each robot of the world.
     //! @param p_frame A link of the URDF of the robots (@c tool0); empty:
     //!   no path. A robot without it draws none.
-    //! @param p_points The most points of a path (@ref Options::trail_points).
+    //! @param p_points Maximum points per path (at least two).
     // -------------------------------------------------------------------------
-    void setTrail(std::string p_frame, std::size_t p_points);
+    void setTrail(std::string p_frame, std::size_t p_points = DEFAULT_TRAIL_POINTS);
 
     // -------------------------------------------------------------------------
     //! Draws the three axes of @p_pose (X red, Y green, Z blue) until
@@ -370,7 +373,10 @@ private:
     std::map<compages::world::EntityId, ActorModel> m_actors;
     //! The number of entities of the world after the last @ref drawNew.
     std::size_t m_living = 0;
-    Options m_options;
+    //! The first actor loads this font for speech bubbles.
+    std::filesystem::path m_font;
+    //! Kept across attachments so each robot can find its link again.
+    TrailSettings m_trail;
     //! The feed followed, or null (@ref attach).
     SceneFeed* m_feed = nullptr;
     ScopedConnection<Seconds> m_on_step;

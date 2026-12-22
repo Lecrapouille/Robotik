@@ -20,9 +20,8 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-Mosaic::Mosaic(Grid p_grid, RenderedScene::Options p_view)
+Mosaic::Mosaic(Grid p_grid)
     : m_grid{ std::max(1U, p_grid.columns), std::max(1U, p_grid.rows) },
-      m_view(std::move(p_view)),
       m_scenes(std::size_t(m_grid.columns) * m_grid.rows)
 {
 }
@@ -40,7 +39,9 @@ RenderedScene& Mosaic::attach(SceneFeed& p_feed)
         std::ranges::for_each(m_scenes, [](auto& p_scene) { p_scene.reset(); });
         m_next = 0U;
     }
-    auto scene = std::make_unique<RenderedScene>(p_feed.getWorld(), m_view);
+    auto scene = std::make_unique<RenderedScene>(p_feed.getWorld());
+    scene->setFont(m_font);
+    scene->setTrail(m_trail.frame, m_trail.max_points);
     for (Pose const& mark : m_marks)
     {
         scene->addMark(mark);
@@ -55,23 +56,27 @@ RenderedScene& Mosaic::attachEyes(SceneFeed& p_feed)
 {
     // The eyes of the simulations that closed go.
     std::erase_if(m_eyes, [](auto const& p_scene) { return !p_scene->isAttached(); });
-    RenderedScene::Options options = m_view;
-    options.trail.clear();
-    auto& scene = m_eyes.emplace_back(std::make_unique<RenderedScene>(p_feed.getWorld(), options));
+    auto& scene = m_eyes.emplace_back(std::make_unique<RenderedScene>(p_feed.getWorld()));
+    scene->setFont(m_font);
     scene->attach(p_feed);
     return *scene;
 }
 
 // -----------------------------------------------------------------------------
+void Mosaic::setFont(std::filesystem::path p_font)
+{
+    m_font = std::move(p_font);
+}
+
+// -----------------------------------------------------------------------------
 void Mosaic::setTrail(std::string p_frame, std::size_t p_points)
 {
-    m_view.trail = std::move(p_frame);
-    m_view.trail_points = p_points;
+    m_trail = { std::move(p_frame), p_points };
     for (auto const& scene : m_scenes)
     {
         if (scene != nullptr)
         {
-            scene->setTrail(m_view.trail, p_points);
+            scene->setTrail(m_trail.frame, m_trail.max_points);
         }
     }
 }

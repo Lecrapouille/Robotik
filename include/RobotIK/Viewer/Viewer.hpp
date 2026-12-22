@@ -5,7 +5,6 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-
 // ****************************************************************************
 //! @file Viewer.hpp
 //! A window that shows a simulation in 3D, for a program of a few lines:
@@ -35,6 +34,8 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Viewer/Mosaic.hpp"
 #include "RobotIK/Viewer/RenderedScene.hpp"
+
+#include "Compages/Core/NotCopiable.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -67,8 +68,12 @@ namespace robotik
 //! }
 //! @endcode
 // ****************************************************************************
-class Viewer final
+class Viewer final: private compages::NotCopiable
 {
+private:
+
+    Viewer();
+
 public:
 
     // *************************************************************************
@@ -81,12 +86,14 @@ public:
         //! The size of the window, in screen pixels.
         std::uint32_t width = 1280;
         std::uint32_t height = 720;
-        //! What the view does (font of the bubbles, path of a frame).
-        RenderedScene::Options view{};
         //! The tiles: 1 x 1 shows one simulation; 4 x 4 the first 16
         //! copies of a learning pool, side by side.
         Mosaic::Grid grid{};
     };
+
+    Viewer(Viewer&&) noexcept;
+    Viewer& operator=(Viewer&&) noexcept;
+    ~Viewer();
 
     // -------------------------------------------------------------------------
     //! Opens the window, makes its OpenGL context current on this thread and
@@ -121,12 +128,6 @@ public:
     // -------------------------------------------------------------------------
     bool draw(Seconds p_now);
 
-    Viewer(Viewer&&) noexcept;
-    Viewer& operator=(Viewer&&) noexcept;
-    Viewer(Viewer const&) = delete;
-    Viewer& operator=(Viewer const&) = delete;
-    ~Viewer();
-
     //! @return False once the user closed the window.
     [[nodiscard]] bool isOpen() const;
 
@@ -138,8 +139,6 @@ public:
 private:
 
     struct Impl;
-
-    Viewer();
 
     //! The window, its state and the view; null once moved.
     std::unique_ptr<Impl> m_impl;

@@ -122,8 +122,9 @@ void MissionDialog::start(Mission& p_mission)
         m_robot = team.robots().front()->getId();
     }
     Robot& robot = team.requireRobot(m_robot);
-    if (robot.getSensors().findFirst<Microphone>() == nullptr ||
-        robot.getActuators().findFirst<Speaker>() == nullptr)
+    m_microphone = robot.getSensors().findFirst<Microphone>();
+    m_voice = robot.getActuators().findFirst<Speaker>();
+    if (m_microphone == nullptr || m_voice == nullptr)
     {
         throw std::runtime_error("dialog: the robot '" + m_robot +
                                  "' needs a microphone and a speaker");
@@ -448,27 +449,19 @@ void MissionDialog::say(Mission& p_mission,
     {
         return;
     }
-    auto* voice = p_mission.team()
-                      .requireRobot(m_robot)
-                      .getActuators()
-                      .findFirst<Speaker>();
-    voice->say(Speaker::Sentence{ p_mission.team().time(),
-                                  std::move(p_id),
-                                  std::move(p_text),
-                                  m_speaker,
-                                  {},
-                                  std::move(p_asks) });
+    m_voice->say(Speaker::Sentence{ p_mission.team().time(),
+                                    std::move(p_id),
+                                    std::move(p_text),
+                                    m_speaker,
+                                    {},
+                                    std::move(p_asks) });
 }
 
 // -----------------------------------------------------------------------------
 void MissionDialog::step(Mission& p_mission)
 {
     // --- New sentences of the microphone. ------------------------------------
-    auto const* ear = std::as_const(p_mission.team())
-                          .requireRobot(m_robot)
-                          .getSensors()
-                          .findFirst<Microphone>();
-    std::span<Microphone::Heard const> const heard = ear->getHeard();
+    auto const heard = m_microphone->getHeard();
     if (heard.size() < m_heard)
     {
         m_heard = 0U; // The microphone restarted.

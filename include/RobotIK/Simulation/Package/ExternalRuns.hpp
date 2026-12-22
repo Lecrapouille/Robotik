@@ -35,6 +35,8 @@
 #include "RobotIK/Simulation/Package/RunReport.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -90,7 +92,7 @@ struct ExternalRun
 //! // runs.records()[0] is the record of the first run.
 //! @endcode
 // ****************************************************************************
-class ExternalRuns
+class ExternalRuns: private compages::NotCopiable
 {
 public:
 
@@ -108,8 +110,6 @@ public:
                  std::vector<std::string> p_metrics,
                  Recorded p_recorded = {});
     ~ExternalRuns();
-    ExternalRuns(ExternalRuns const&) = delete;
-    ExternalRuns& operator=(ExternalRuns const&) = delete;
 
     // -------------------------------------------------------------------------
     //! Plays one message. @c runs lists the runs without opening any;

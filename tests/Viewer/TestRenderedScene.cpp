@@ -94,8 +94,7 @@ TEST(RenderedScene, DrawsTheSimulationAndTheRobotCamera)
     auto opened = robotik::StandaloneSimulation::open(viewedScenario());
     ASSERT_TRUE(opened) << opened.error();
     robotik::StandaloneSimulation& run = opened.value();
-    auto view = std::make_unique<robotik::RenderedScene>(run.getWorld(),
-                                                         robotik::RenderedScene::Options{});
+    auto view = std::make_unique<robotik::RenderedScene>(run.getWorld());
     view->attach(run.getFeed());
     EXPECT_TRUE(view->isAttached());
     EXPECT_FALSE(view->hasGround());
@@ -139,8 +138,7 @@ TEST(RenderedScene, CameraFrameShowsTheTimeItWasDrawn)
     auto opened = robotik::StandaloneSimulation::open(viewedScenario());
     ASSERT_TRUE(opened) << opened.error();
     robotik::StandaloneSimulation& run = opened.value();
-    auto view = std::make_unique<robotik::RenderedScene>(run.getWorld(),
-                                                         robotik::RenderedScene::Options{});
+    auto view = std::make_unique<robotik::RenderedScene>(run.getWorld());
     view->attach(run.getFeed());
     robotik::Camera const& camera =
         run.simulation().cell().robot().requireSensor<robotik::Camera>("wrist_camera");
@@ -213,7 +211,7 @@ TEST(RenderedScene, AViewMadeAfterTheWorldDrawsIt)
     EXPECT_FALSE(hasMesh(cube));
 
     // A view attached now finds the arm and the cube in the world.
-    robotik::RenderedScene view(cell.getWorld(), {});
+    robotik::RenderedScene view(cell.getWorld());
     robotik::ViewFraming framing;
     framing.floor = false;
     opened.value().getFeed().setFraming(framing);
@@ -254,8 +252,12 @@ TEST(RenderedScene, AttachesAndDetachesDuringTheRun)
 
     // A window opens on it: the view draws the world as it is now.
     {
-        robotik::RenderedScene view(run.getWorld(), {});
+        robotik::RenderedScene view(run.getWorld());
+        view.setFont({});
+        view.setTrail("tool0");
         view.attach(run.getFeed());
+        EXPECT_THROW(view.setFont({}), std::logic_error);
+        view.setTrail("");
         auto picture = view.takePicture(run.simulation().time(), 160U, 120U);
         ASSERT_TRUE(picture) << picture.error();
         EXPECT_GT(countDrawn(picture.value()), 160U * 120U / 10U);
@@ -273,8 +275,7 @@ TEST(RenderedScene, AttachesAndDetachesDuringTheRun)
 
     // Another window attaches later; then the simulation closes first: the
     // view stays, and refuses to draw a world that is gone.
-    auto later = std::make_unique<robotik::RenderedScene>(run.getWorld(),
-                                                          robotik::RenderedScene::Options{});
+    auto later = std::make_unique<robotik::RenderedScene>(run.getWorld());
     later->attach(run.getFeed());
     EXPECT_TRUE(later->takePicture(run.simulation().time(), 160U, 120U));
     owned.reset();
@@ -294,8 +295,7 @@ TEST(RenderedScene, StepsWithoutDrawing)
     scenario.mission.perception.fidelity = robotik::PerceptionFidelity::Truth;
     auto opened = robotik::StandaloneSimulation::open(std::move(scenario));
     ASSERT_TRUE(opened) << opened.error();
-    auto view = std::make_unique<robotik::RenderedScene>(opened.value().getWorld(),
-                                                         robotik::RenderedScene::Options{});
+    auto view = std::make_unique<robotik::RenderedScene>(opened.value().getWorld());
     view->attach(opened.value().getFeed());
     EXPECT_TRUE(view->getCameras().empty());
     robotik::Camera const& camera =
@@ -335,8 +335,7 @@ TEST(RenderedScene, MissionOpensWithItsView)
     // view (the mission is sensed: the view draws its camera too).
     auto opened = robotik::StandaloneMission::open(viewedScenario().cell, {}, nullptr);
     ASSERT_TRUE(opened) << opened.error();
-    auto view = std::make_unique<robotik::RenderedScene>(opened.value().cell().getWorld(),
-                                                         robotik::RenderedScene::Options{});
+    auto view = std::make_unique<robotik::RenderedScene>(opened.value().cell().getWorld());
     view->attach(opened.value().getFeed());
     EXPECT_NE(view->getScene().world().routines().find<compages::world::Rig>(
                   view->getViewCamera()),

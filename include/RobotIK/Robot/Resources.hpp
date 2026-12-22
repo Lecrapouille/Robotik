@@ -27,6 +27,8 @@
 
 #include "RobotIK/Common/Raise.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <array>
 #include <cstdint>
 #include <initializer_list>
@@ -158,7 +160,7 @@ class ResourceManager;
 //! } // the arm is free again
 //! @endcode
 // ****************************************************************************
-class ResourceLease
+class ResourceLease: private compages::NotCopiable
 {
     // The manager creates and clears the reservation.
     friend class ResourceManager;
@@ -174,8 +176,6 @@ public:
     ResourceLease(ResourceLease&& p_other) noexcept;
     //! Releases the current reservation, then takes the one of @p_other.
     ResourceLease& operator=(ResourceLease&& p_other) noexcept;
-    ResourceLease(ResourceLease const&) = delete;
-    ResourceLease& operator=(ResourceLease const&) = delete;
     //! Releases the resources.
     ~ResourceLease();
 
@@ -500,7 +500,7 @@ private:
 //! }
 //! @endcode
 // ****************************************************************************
-class WriterScope
+class WriterScope: private compages::NotCopiable
 {
 public:
 
@@ -521,9 +521,6 @@ public:
     {
         m_resources.m_writer = m_previous;
     }
-
-    WriterScope(WriterScope const&) = delete;
-    WriterScope& operator=(WriterScope const&) = delete;
 
 private:
 

@@ -39,6 +39,7 @@
 #include "RobotIK/Simulation/Cell/RoboticCell.hpp"
 #include "RobotIK/Common/Result.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
 #include "Compages/World/World.hpp"
 
 #include <memory>
@@ -63,7 +64,7 @@ namespace robotik
 //! opened.step(robotik::Seconds(0.01));
 //! @endcode
 // ****************************************************************************
-class StandaloneCell final
+class StandaloneCell final: private compages::NotCopiable
 {
 public:
 
@@ -90,8 +91,6 @@ public:
 
     StandaloneCell(StandaloneCell&&) = default;
     StandaloneCell& operator=(StandaloneCell&&) = delete;
-    StandaloneCell(StandaloneCell const&) = delete;
-    StandaloneCell& operator=(StandaloneCell const&) = delete;
     ~StandaloneCell();
 
     //! @return The cell: robots, objects, physics, truth.

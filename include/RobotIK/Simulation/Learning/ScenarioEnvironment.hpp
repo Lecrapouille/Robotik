@@ -33,6 +33,8 @@
 #include "RobotIK/Simulation/Learning/Environment.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -79,7 +81,7 @@ class Robot;
 //! environment->reset(robotik::Seed(1), observation);
 //! @endcode
 // ****************************************************************************
-class ScenarioEnvironment final: public Environment
+class ScenarioEnvironment final: public Environment, private compages::NotCopiable
 {
 public:
 
@@ -123,8 +125,8 @@ public:
     [[nodiscard]] static Result<std::unique_ptr<ScenarioEnvironment>>
     open(StandaloneSimulation p_opened, Spec p_spec);
 
-    ScenarioEnvironment(ScenarioEnvironment const&) = delete;
-    ScenarioEnvironment& operator=(ScenarioEnvironment const&) = delete;
+    ScenarioEnvironment(ScenarioEnvironment&&) = delete;
+    ScenarioEnvironment& operator=(ScenarioEnvironment&&) = delete;
 
     [[nodiscard]] std::size_t observationSize() const override;
     [[nodiscard]] std::size_t actionSize() const override;

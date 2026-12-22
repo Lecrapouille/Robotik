@@ -9,6 +9,8 @@
 
 #include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <opencv2/core.hpp>
 
 #include <cstdint>
@@ -19,15 +21,13 @@ struct apriltag_detector;
 
 // AprilTag tag36h11 detection with a full pose per tag (AprilRobotics
 // library). Label "tag36h11", id = tag id, pose in the optical frame.
-class AprilTagDetector final: public robotik::CameraDetector
+class AprilTagDetector final: public robotik::CameraDetector, private compages::NotCopiable
 {
 public:
 
     // @p_tag_size: edge of the black square (m).
     explicit AprilTagDetector(robotik::Length p_tag_size);
     ~AprilTagDetector() override;
-    AprilTagDetector(AprilTagDetector const&) = delete;
-    AprilTagDetector& operator=(AprilTagDetector const&) = delete;
 
     void detect(robotik::CameraFrame const& p_frame,
                 robotik::Detections& p_detections) override;

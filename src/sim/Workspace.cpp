@@ -925,9 +925,7 @@ static void mainMenu(App& p_app)
     {
         if (ImGui::MenuItem("Tool path", nullptr, &p_app.ui.tool_path) && p_app.scene_view)
         {
-            robotik::RenderedScene::Options const defaults;
-            p_app.scene_view->setTrail(p_app.ui.tool_path ? TOOL_PATH_FRAME : "",
-                                       defaults.trail_points);
+            p_app.scene_view->setTrail(p_app.ui.tool_path ? TOOL_PATH_FRAME : "");
         }
         ImGui::EndMenu();
     }

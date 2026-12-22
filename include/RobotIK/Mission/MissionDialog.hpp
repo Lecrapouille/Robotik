@@ -50,6 +50,8 @@
 #include "RobotIK/Common/Status.hpp"
 #include "RobotIK/Mission/MissionSpec.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <map>
 #include <memory>
 #include <optional>
@@ -99,7 +101,7 @@ inline constexpr std::string_view REPLY_SKILL = "Reply";
 //!     robotik::Param{ .name = "name", .description = "Full name" });
 //! @endcode
 // ****************************************************************************
-class MissionDialog
+class MissionDialog: private compages::NotCopiable
 {
     // The mission starts it once its logic is set up, then steps it.
     friend class Mission;
@@ -111,8 +113,6 @@ public:
     // -------------------------------------------------------------------------
     explicit MissionDialog(DialogSpec p_spec);
     ~MissionDialog();
-    MissionDialog(MissionDialog const&) = delete;
-    MissionDialog& operator=(MissionDialog const&) = delete;
 
     // -------------------------------------------------------------------------
     //! @return The tools: bind the C++ ones in @c ScenarioLogic::setup.
@@ -262,6 +262,9 @@ private:
     std::vector<std::pair<std::string, std::string>> m_entities;
     //! The robot that listens and speaks.
     std::string m_robot;
+    //! Devices owned by the robot and checked in start().
+    Microphone const* m_microphone = nullptr;
+    Speaker* m_voice = nullptr;
     //! Sentences of the microphone already read.
     std::size_t m_heard = 0U;
     //! Who asked the request in progress.

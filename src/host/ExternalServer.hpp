@@ -21,6 +21,8 @@
 
 #include "RobotIK/Common/Result.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <memory>
 #include <string>
 #include <vector>
@@ -31,14 +33,12 @@ namespace robotik
 // ****************************************************************************
 //! Listens on a port and exchanges lines with one client.
 // ****************************************************************************
-class ExternalServer
+class ExternalServer: private compages::NotCopiable
 {
 public:
 
     ExternalServer();
     ~ExternalServer();
-    ExternalServer(ExternalServer const&) = delete;
-    ExternalServer& operator=(ExternalServer const&) = delete;
 
     // -------------------------------------------------------------------------
     //! Listens on all the addresses of the machine.

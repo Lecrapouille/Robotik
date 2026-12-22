@@ -27,6 +27,8 @@
 
 #include "RobotIK/Simulation/Package/Plugin/PluginABI.h"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -101,13 +103,11 @@ struct PluginPanel
 //! robotik::ScenarioLogic* logic = host.logic(); // bound by the plugin
 //! @endcode
 // ****************************************************************************
-class PluginHost
+class PluginHost: private compages::NotCopiable
 {
 public:
 
     PluginHost();
-    PluginHost(PluginHost const&) = delete;
-    PluginHost& operator=(PluginHost const&) = delete;
     PluginHost(PluginHost&&) = delete;
     PluginHost& operator=(PluginHost&&) = delete;
 

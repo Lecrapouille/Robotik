@@ -318,15 +318,14 @@ void App::load(bool p_keep_tool)
     scene_view.reset();
     camera_pictures = {};
     world = std::make_unique<compages::world::World>();
-    robotik::RenderedScene::Options view_options;
+    scene_view = std::make_unique<robotik::RenderedScene>(*world);
 #ifdef ROBOTIK_FONTS_DIR
-    view_options.font = std::filesystem::path(ROBOTIK_FONTS_DIR) / "Roboto-Medium.ttf";
+    scene_view->setFont(std::filesystem::path(ROBOTIK_FONTS_DIR) / "Roboto-Medium.ttf");
 #endif
     if (ui.tool_path)
     {
-        view_options.trail = TOOL_PATH_FRAME;
+        scene_view->setTrail(TOOL_PATH_FRAME);
     }
-    scene_view = std::make_unique<robotik::RenderedScene>(*world, view_options);
     scene = &scene_view->getScene();
     view_camera = scene_view->getViewCamera();
     try

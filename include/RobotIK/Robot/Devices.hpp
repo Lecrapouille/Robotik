@@ -27,6 +27,8 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <concepts>
 #include <memory>
 #include <stdexcept>
@@ -75,7 +77,7 @@ class RobotRuntime;
 //! @tparam Base @ref Sensor or @ref Actuator.
 // ****************************************************************************
 template <typename Base>
-class DeviceSet final
+class DeviceSet final: private compages::NotCopiable
 {
     // The runtime alone adds a device (see the class comment).
     friend class RobotRuntime;
@@ -91,8 +93,8 @@ public:
     {
     }
 
-    DeviceSet(DeviceSet const&) = delete;
-    DeviceSet& operator=(DeviceSet const&) = delete;
+    DeviceSet(DeviceSet&&) = delete;
+    DeviceSet& operator=(DeviceSet&&) = delete;
 
     // -------------------------------------------------------------------------
     //! Finds a device by its name and its type: the usual way, when the

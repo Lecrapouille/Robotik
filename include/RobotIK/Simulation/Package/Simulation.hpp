@@ -39,6 +39,8 @@
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <cstdint>
 #include <string_view>
 #include <vector>
@@ -75,7 +77,7 @@ namespace robotik
 //! bool const ok = simulation.passed();
 //! @endcode
 // ****************************************************************************
-class Simulation
+class Simulation: private compages::NotCopiable
 {
 public:
 
@@ -94,8 +96,8 @@ public:
         Interrupted,
     };
 
-    Simulation(Simulation const&) = delete;
-    Simulation& operator=(Simulation const&) = delete;
+    Simulation(Simulation&&) = delete;
+    Simulation& operator=(Simulation&&) = delete;
 
     // -------------------------------------------------------------------------
     //! Builds the cell of the scenario, then resets with the scenario seed.

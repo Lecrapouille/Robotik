@@ -39,6 +39,8 @@
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -105,7 +107,7 @@ namespace robotik
 //! robotik::Robot& robot = runtime.robot(); // what a skill gets
 //! @endcode
 // ****************************************************************************
-class RobotRuntime final
+class RobotRuntime final: private compages::NotCopiable
 {
 public:
 
@@ -121,8 +123,6 @@ public:
                           ToolMount const& p_tool = {},
                           std::shared_ptr<ResourceManager> p_resources = {});
 
-    RobotRuntime(RobotRuntime const&) = delete;
-    RobotRuntime& operator=(RobotRuntime const&) = delete;
     ~RobotRuntime();
 
     // ************************************************************************

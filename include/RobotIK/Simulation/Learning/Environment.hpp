@@ -35,6 +35,8 @@
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Simulation/Learning/Space.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <condition_variable>
 #include <cstdint>
 #include <exception>
@@ -225,7 +227,7 @@ struct Episode
 //! }
 //! @endcode
 // ****************************************************************************
-class EnvironmentPool
+class EnvironmentPool: private compages::NotCopiable
 {
 public:
 
@@ -242,9 +244,6 @@ public:
                     std::size_t p_threads = 0);
     //! Stops and joins the worker threads.
     ~EnvironmentPool();
-
-    EnvironmentPool(EnvironmentPool const&) = delete;
-    EnvironmentPool& operator=(EnvironmentPool const&) = delete;
 
     //! @return Number of environments.
     [[nodiscard]] std::size_t size() const

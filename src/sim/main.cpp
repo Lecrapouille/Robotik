@@ -98,8 +98,7 @@ int main(int argc, char** argv)
             {
                 return nullptr;
             }
-            auto view = std::make_shared<robotik::RenderedScene>(p_opened.getWorld(),
-                                                                 robotik::RenderedScene::Options{});
+            auto view = std::make_shared<robotik::RenderedScene>(p_opened.getWorld());
             view->attach(p_opened.getFeed());
             return view;
         };

@@ -37,6 +37,8 @@
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Common/Signal.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -98,14 +100,12 @@ enum class PluginPrepare : std::uint8_t
 //! session.unload();
 //! @endcode
 // ****************************************************************************
-class PluginSession
+class PluginSession: private compages::NotCopiable
 {
 public:
 
     //! An empty session: no package scanned, no plugin loaded.
     PluginSession();
-    PluginSession(PluginSession const&) = delete;
-    PluginSession& operator=(PluginSession const&) = delete;
 
     //! Releases the plugin and closes the library.
     ~PluginSession();
