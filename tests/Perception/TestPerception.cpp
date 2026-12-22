@@ -149,6 +149,7 @@ TEST(Camera, SamplesAtItsFrequencyFromItsSource)
     auto& camera = robot.addSensor<robotik::Camera>("camera", config);
     EXPECT_TRUE(robot.getResources().isAvailable("camera"));
 
+    robot.activate();
     robot.step(robotik::Seconds(0.01));
     EXPECT_EQ(camera.countSamples(), 0U) << "no source, no frame";
 

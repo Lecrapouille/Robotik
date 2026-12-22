@@ -200,6 +200,7 @@ TEST(SensorHal, AnImuFedByADriverKeepsTheContractAndItsValues)
         runtime.addSensor<robotik::Imu>("imu", imuDesc("arm_link"));
     FakeSource<robotik::ImuReading> driver;
     imu.setSource(&driver);
+    runtime.activate();
     expectContract(
         [&]() { runtime.step(robotik::Seconds(STEP)); }, runtime, imu, "imu");
     // The values of the driver, without the noise of the simulation.
@@ -240,6 +241,7 @@ TEST(SensorHal, ARangeScannerFedByADriverKeepsTheContractAndItsBeams)
         "range", rangeDesc("arm_link"));
     FakeSource<robotik::RangeScanReading> driver;
     range.setSource(&driver);
+    runtime.activate();
     expectContract([&]() { runtime.step(robotik::Seconds(STEP)); },
                    runtime,
                    range,
@@ -272,6 +274,7 @@ TEST(SensorHal, AForceSensorNeedsAPhysicsOrADriver)
         runtime.addSensor<robotik::ForceTorqueSensor>("wrist",
                                                       forceDesc("arm_link"));
     // No physics and no driver: nothing to measure.
+    runtime.activate();
     runtime.step(robotik::Seconds(STEP));
     EXPECT_EQ(force.countSamples(), 0U);
 
@@ -282,6 +285,7 @@ TEST(SensorHal, AForceSensorNeedsAPhysicsOrADriver)
                                                     forceDesc("arm_link"));
     FakeSource<robotik::ForceTorqueReading> driver;
     wired_force.setSource(&driver);
+    wired.activate();
     expectContract([&]() { wired.step(robotik::Seconds(STEP)); },
                    wired,
                    wired_force,

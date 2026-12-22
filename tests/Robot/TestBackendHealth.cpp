@@ -48,6 +48,7 @@ TEST(BackendHealth, ALostLinkFailsTheActuatorsUntilItIsBack)
     auto owned = std::make_unique<FakeDriver>();
     FakeDriver& driver = *owned;
     runtime.connect(std::move(owned));
+    runtime.activate();
     robotik::ResourceManager const& resources = runtime.robot().getResources();
 
     // A driver is not a simulated world.
@@ -78,6 +79,7 @@ TEST(BackendHealth, AFaultOfTheScenarioStaysAfterTheLinkIsBack)
     auto owned = std::make_unique<FakeDriver>();
     FakeDriver& driver = *owned;
     runtime.connect(std::move(owned));
+    runtime.activate();
 
     runtime.getResources().fail("arm"); // a fault, before the loss
     driver.link = false;
@@ -96,6 +98,7 @@ TEST(BackendHealth, AFaultDuringTheLossStaysAfterTheLinkIsBack)
     auto owned = std::make_unique<FakeDriver>();
     FakeDriver& driver = *owned;
     runtime.connect(std::move(owned));
+    runtime.activate();
     robotik::ResourceManager& resources = runtime.getResources();
 
     driver.link = false;
@@ -147,7 +150,7 @@ TEST(RuntimeLifecycle, DevicesAreFixedWhileTheRobotIsPrepared)
 }
 
 // ----------------------------------------------------------------------------
-TEST(RuntimeLifecycle, AStepActivatesTheRobotAndSaysWhatHappened)
+TEST(RuntimeLifecycle, AStepNeedsAnActiveRobotAndSaysWhatHappened)
 {
     robotik::RobotRuntime runtime(
         repoFile("tests/data/robots/simple_revolute_robot.urdf"));
@@ -156,9 +159,14 @@ TEST(RuntimeLifecycle, AStepActivatesTheRobotAndSaysWhatHappened)
     FakeDriver& driver = *owned;
     runtime.connect(std::move(owned));
 
+    // Not started: a step moves nothing and does not start the robot.
     using Status = robotik::RobotRuntime::StepStatus;
+    EXPECT_EQ(runtime.step(0.01_s), Status::NOT_ACTIVE);
+    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::CONFIGURED);
+    EXPECT_DOUBLE_EQ(runtime.getTime().value(), 0.0);
+
+    runtime.activate();
     EXPECT_EQ(runtime.step(0.01_s), Status::OK);
-    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::ACTIVE);
 
     // A bad period moves nothing and throws nothing.
     double const nan = std::numeric_limits<double>::quiet_NaN();
@@ -172,8 +180,11 @@ TEST(RuntimeLifecycle, AStepActivatesTheRobotAndSaysWhatHappened)
     driver.link = true;
     EXPECT_EQ(runtime.step(0.01_s), Status::OK);
 
-    // Stopped: the actuators are safe; the next step starts again.
+    // Stopped: the actuators are safe, and a step does not start it again.
     runtime.deactivate();
+    EXPECT_EQ(runtime.step(0.01_s), Status::NOT_ACTIVE);
+    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::PREPARED);
+    EXPECT_DOUBLE_EQ(runtime.getTime().value(), 0.03);
+    runtime.activate();
     EXPECT_EQ(runtime.step(0.01_s), Status::OK);
-    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::ACTIVE);
 }

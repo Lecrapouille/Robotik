@@ -21,6 +21,7 @@ The runtime owns the `Robot` and lends it with `runtime.robot()`. It does not de
 robotik::RobotRuntime runtime(urdf);              // loads the URDF, the joints, their limits
 runtime.addActuator<robotik::JointGroup>("arm");  // only the runtime adds a device
 runtime.connect(std::move(physics));              // the backend
+runtime.activate();                               // devices fixed, memory reserved
 runtime.step(0.01_s);                             // time passes
 robotik::Robot& robot = runtime.robot();          // what a skill gets
 robot.getJoints().moveTo(elbow, 0.5_rad);         // a command

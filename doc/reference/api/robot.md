@@ -230,7 +230,7 @@ sequenceDiagram
 
 With several robots, the cell calls `secure` and `write` for all of them, advances the shared physics once, then calls `read` and `sense` for all of them. Use `StandaloneRobot::step(dt)` to run a single robot with its scene. This step also advances the physics of the backend, if the backend is one.
 
-The runtime has a life in three stages. It is `CONFIGURED` when it is built: devices and the backend may be added. `prepare()` reserves the memory of the cycle and fixes the devices (`PREPARED`). `activate()` allows the steps (`ACTIVE`). `deactivate()` puts the actuators in their safe state, and `cleanup()` allows devices again. A step of a runtime that is not active activates it first, and `RoboticCell::connect` activates every robot of the cell. `prepare()` also lets each sensor find its link once. After `activate`, a step of a robot without sensors allocates no memory, even when it plays a planned move (`MotionPlayer`) and searches joint values with `solveIK` on a frame index: `make rt-witness` checks it.
+The runtime has a life in three stages. It is `CONFIGURED` when it is built: devices and the backend may be added. `prepare()` reserves the memory of the cycle and fixes the devices (`PREPARED`). `activate()` allows the steps (`ACTIVE`). `deactivate()` puts the actuators in their safe state, and `cleanup()` allows devices again. A step never activates: before `activate()`, or after `deactivate()`, it moves nothing and returns `StepStatus::NOT_ACTIVE`, so a stopped robot stays stopped. `RoboticCell::connect` and `Mission::start` activate every robot of the cell, and `StandaloneRobot::step` activates its runtime at the first step. `prepare()` also lets each sensor find its link once. After `activate`, a step of a robot without sensors allocates no memory, even when it plays a planned move (`MotionPlayer`) and searches joint values with `solveIK` on a frame index: `make rt-witness` checks it.
 
 `RobotRuntime::step(dt)` does not throw for a problem of the robot. It returns a `StepStatus`: `OK`, `UNHEALTHY` (the backend lost the robot) or `INVALID_PERIOD` (a `dt` that is not positive and finite; nothing moved).
 
@@ -239,11 +239,11 @@ The runtime has a life in three stages. It is `CONFIGURED` when it is built: dev
 ```cpp
 // In a function that returns a robotik::Result (see Errors: result.md)
 ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis"));  // a missing model goes up as a message
-robotik::RobotRuntime& runtime = arm.runtime();              // what runs it (arm.step(dt) is runtime.step(dt))
+robotik::RobotRuntime& runtime = arm.runtime();              // what runs it
 robotik::Robot& robot = runtime.robot();                      // what a skill gets
 robotik::JointSet& joints = robot.getJoints();
 joints.moveTo(joints.requireRevolute("joint2"), 0.3_rad);
-runtime.step(0.01_s);                                         // only the runtime makes time pass
+arm.step(0.01_s);                                             // activates the runtime, then makes time pass
 ```
 
 `StandaloneRobot::open(model, setup)` returns a [`Result`](result.md) and takes a URDF file or an asset id ([Assets](assets.md)). Its `StandaloneRobot::Setup` has four fields, all with a default: `tool` (a `ToolMount { urdf, flange = "flange", mount = "tool_mount" }`; no URDF for a robot without tool), `home` (a [`JointPosture`](joints.md#-jointposture)), `physics` (`std::optional<MujocoOptions>`; `std::nullopt` for no physics), and `backend` (a function that builds another backend from the URDF and the tool: a driver of real motors, a kinematic model; when given, `physics` is not used):

@@ -684,6 +684,8 @@ RK_API int rk_robot_step(rk_robot* p_robot, double p_dt, int p_count)
                 case robotik::RobotRuntime::StepStatus::INVALID_PERIOD:
                     fail("step: the period " + std::to_string(p_dt) +
                          " s is not positive and finite");
+                case robotik::RobotRuntime::StepStatus::NOT_ACTIVE:
+                    fail("step: the robot is not active");
             }
         }
         return RK_OK;

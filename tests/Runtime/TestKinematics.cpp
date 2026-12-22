@@ -124,6 +124,7 @@ TEST(RobotRuntime, MoveJointReachesTheCommand)
 
     robotik::Status status = robotik::Status::RUNNING;
     robotik::Seconds const step(TEST_SIM_STEP_S);
+    robot.activate();
     for (int i = 0; i < 1500 && status == robotik::Status::RUNNING; ++i)
     {
         context.time = robot.getTime();
@@ -149,6 +150,7 @@ TEST(RobotRuntime, FailedActuatorIsDisabled)
     EXPECT_EQ(robot.robot().getJoints().getMode(motor.getJoint().id),
               robotik::JointMode::Velocity);
     robot.getResources().fail("left_motor");
+    robot.activate();
     robot.step(robotik::Seconds(0.01));
     EXPECT_EQ(robot.robot().getJoints().getMode(motor.getJoint().id),
               robotik::JointMode::Disabled);

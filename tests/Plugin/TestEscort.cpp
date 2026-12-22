@@ -41,6 +41,7 @@ protected:
     {
         platform.runtime().connect(
             std::make_unique<reception::PlanarBackend>(base));
+        platform.runtime().activate();
         robotik::Pose target;
         target.position = { 3.0, 0.0, 0.0 };
         settings.routes["A"] = { target };

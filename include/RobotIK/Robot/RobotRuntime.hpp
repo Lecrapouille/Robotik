@@ -22,7 +22,10 @@
 //!   compiles @c Autonomy/ without this header.
 //! - Expects: the devices and the backend are added while the runtime is
 //!   configured; then @ref robotik::RobotRuntime::activate, then one
-//!   @ref robotik::RobotRuntime::step per control period.
+//!   @ref robotik::RobotRuntime::step per control period. A step never
+//!   activates: before @c activate or after @c deactivate it moves nothing
+//!   and answers @c StepStatus::NOT_ACTIVE (a @c StandaloneRobot activates
+//!   its runtime at its first step).
 //! - Promises: after @ref robotik::RobotRuntime::activate, a step of a robot
 //!   without sensors allocates no memory (checked by @c make @c rt-witness),
 //!   even when the backend loses the link and gets it back.
@@ -152,6 +155,10 @@ public:
         UNHEALTHY,
         //! Refused: the period is not positive and finite; nothing moved.
         INVALID_PERIOD,
+        //! Refused: the runtime is not active (@ref activate); nothing
+        //! moved. A step never starts a robot by itself: the program
+        //! says when the drivers are ready, and a stopped robot stays stopped.
+        NOT_ACTIVE,
     };
 
     // -------------------------------------------------------------------------
@@ -190,7 +197,8 @@ public:
     // -------------------------------------------------------------------------
     //! Starts the robot: prepares it if needed, then allows @ref step. On
     //! hardware, call it when the drivers are ready. A @ref step of a
-    //! runtime that is not active activates it first.
+    //! runtime that is not active moves nothing and answers
+    //! @c StepStatus::NOT_ACTIVE.
     //! @throws std::invalid_argument as @ref prepare.
     // -------------------------------------------------------------------------
     void activate()
@@ -201,7 +209,8 @@ public:
 
     // -------------------------------------------------------------------------
     //! Stops the robot: every actuator goes to its safe state, and
-    //! @ref step activates again. The reserved memory stays.
+    //! @ref step moves nothing until @ref activate. The reserved memory
+    //! stays.
     // -------------------------------------------------------------------------
     void deactivate();
 

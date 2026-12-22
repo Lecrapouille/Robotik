@@ -80,6 +80,7 @@ TEST(Imu, ReadingHasAHeaderALatencyAndGoesInvalidOnFailure)
     config.latency = robotik::Seconds(0.03);
     robotik::Imu& imu = robot.addSensor<robotik::Imu>("imu", config);
 
+    robot.activate();
     robot.step(robotik::Seconds(0.01));
     robot.step(robotik::Seconds(0.01));
     EXPECT_FALSE(imu.getReading().valid)

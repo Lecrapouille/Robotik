@@ -175,7 +175,7 @@ void RobotRuntime::reset()
 RobotRuntime::StepStatus RobotRuntime::step(Seconds p_dt)
 {
     StepStatus const status = move(p_dt);
-    if (status != StepStatus::INVALID_PERIOD)
+    if (status == StepStatus::OK || status == StepStatus::UNHEALTHY)
     {
         sense();
     }
@@ -192,7 +192,7 @@ RobotRuntime::StepStatus RobotRuntime::move(Seconds p_dt)
     }
     if (m_stage != Stage::ACTIVE)
     {
-        activate(); // before the cycle: it may allocate
+        return StepStatus::NOT_ACTIVE;
     }
     secure();
     write(p_dt);

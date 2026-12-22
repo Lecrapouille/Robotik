@@ -127,6 +127,7 @@ TEST(RobotScene, ARangeScannerSeesABoxOfTheScene)
         runtime.addSensor<robotik::RangeScanner>("range", range);
 
     // Without a scene there is nothing to hit.
+    runtime.activate();
     runtime.step(0.01_s);
     ASSERT_TRUE(scanner.getReading().valid);
     EXPECT_FLOAT_EQ(scanner.getReading().ranges.at(0).value(), 5.0F);

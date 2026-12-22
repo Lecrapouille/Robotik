@@ -43,7 +43,7 @@ stateDiagram-v2
 
 In `CONFIGURED`, the program adds the sensors, the actuators and the backend. Everything may allocate, and a mistake throws: this is the time to fail. `prepare()` reserves the memory of the cycle: the list of actuators that a lost link fails, the buffers of the motion meter, the delay line of each sensor. Each sensor also finds its link once and keeps a handle. After `prepare()`, adding a device throws `std::logic_error`, because a new device would need new memory. `activate()` allows the steps. `deactivate()` puts every actuator in its safe state and keeps the memory. `cleanup()` gives the memory back.
 
-The promise is written in the contract of [RobotRuntime.hpp](../../include/RobotIK/Robot/RobotRuntime.hpp): after `activate()`, a step allocates nothing, even when the backend loses the link and gets it back. A `step` of a runtime that is not active activates it first, so a test can skip the calls; this first step then allocates.
+The promise is written in the contract of [RobotRuntime.hpp](../../include/RobotIK/Robot/RobotRuntime.hpp): after `activate()`, a step allocates nothing, even when the backend loses the link and gets it back. A `step` never activates the runtime: before `activate()`, or after `deactivate()`, it moves nothing and returns `StepStatus::NOT_ACTIVE`. A stop asked by the program is not undone by the next step of the loop. `StandaloneRobot::step`, which is for simulations, activates its runtime at the first step.
 
 ## 🧰 The rules that make a step predictable
 

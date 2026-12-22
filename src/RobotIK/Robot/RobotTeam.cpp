@@ -103,6 +103,19 @@ RobotRuntime::StepStatus RobotTeam::step(Seconds p_dt)
     {
         return RobotRuntime::StepStatus::INVALID_PERIOD;
     }
+    // The robots move together or not at all: one of them stopped stops
+    // the step (they may share one physics).
+    for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+    {
+        if (robot->getStage() != RobotRuntime::Stage::ACTIVE)
+        {
+            return RobotRuntime::StepStatus::NOT_ACTIVE;
+        }
+    }
+    if (m_devices->getStage() != RobotRuntime::Stage::ACTIVE)
+    {
+        return RobotRuntime::StepStatus::NOT_ACTIVE;
+    }
     write(p_dt);
     advance(p_dt);
     read(p_dt);

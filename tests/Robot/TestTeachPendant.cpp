@@ -86,6 +86,7 @@ TEST(TeachPendant, ToolJogSolvesInverseKinematics)
     EXPECT_TRUE(pendant.getError().empty());
 
     robotik::Seconds const step(0.002);
+    runtime.activate();
     for (int i = 0; i < 2000; ++i)
     {
         runtime.step(step);

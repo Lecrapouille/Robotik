@@ -156,8 +156,10 @@ public:
     //! @param p_dt Duration of the step.
     //! @return @c OK; @c UNHEALTHY when a backend lost its robot (see
     //!   @c RobotRuntime::getHealth of each robot); @c INVALID_PERIOD when
-    //!   @p p_dt is not positive and finite, and then nothing moved. It
-    //!   does not throw for a problem of a robot nor for a bad period.
+    //!   @p p_dt is not positive and finite, @c NOT_ACTIVE when a robot or
+    //!   the devices are not active (@ref activate), and then nothing
+    //!   moved. It does not throw for a problem of a robot nor for a bad
+    //!   period.
     // -------------------------------------------------------------------------
     virtual RobotRuntime::StepStatus step(Seconds p_dt);
 
