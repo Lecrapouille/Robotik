@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+     Copyright (c) 2020-2026 Quentin Quadrat
+     Orange mug of the cup prop espresso. Base frame: centre of the
+     14 cm prop, z up. -->
+<robot name="espresso">
+  <link name="espresso_base">
+    <visual>
+      <geometry><mesh filename="espresso.glb"/></geometry>
+    </visual>
+  </link>
+</robot>

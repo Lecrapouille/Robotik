@@ -12,7 +12,8 @@ Each demo is a plugin in `demos/` (the tutorial plugin HelloWorld is in `doc/tut
 | [LineFollower](line-follower.md) | Mobile robot, localisation, control loop | line_follower | — | `robotik-demo-line-follower` |
 | [PickAndPlace RL](pick-and-place-rl.md) | RL environment, parallel pool | pick_and_place_rl | — | `robotik-demo-pick-and-place-rl` |
 | [FlyBrain](fly-brain.md) | A biological brain as an agent | fly_obstacle_avoidance | — | `robotik-demo-fly` |
-| [HumanoidWalk](humanoid-walk.md) | A walking policy learned elsewhere (ONNX), on a floating base | walk, walk_circle | — | — |
+| [HumanoidWalk](humanoid-walk.md) | A walking policy learned elsewhere (ONNX), on a floating base | walk_circle | — | — |
+| [HumanoidWalk: coffee](humanoid-coffee.md) | The same walk under a PDDL plan: a humanoid without hands serves two cups at home | serve_coffee | — | — |
 | [DualArm](dual-arm.md) | Two robots, one plan: steps in parallel, required concurrency | conveyor, conveyor_jam, tray | — | — |
 | [MicroDuck](micro-duck.md) | A small walking robot in a room: a learned policy, real contacts | walk_forward, tour, drive | — | — |
 | [Reception](reception.md) | People played by a story; a robot that looks at them, greets them and checks their appointment | welcome, check_in, escort | `reception` | — |

@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+// ****************************************************************************
+//! @file
+//! The LimX serves cups: it walks straight between known stops and carries
+//! one cup on a tray that the simulation moves with the pelvis.
+//! @par Contract
+//! Setup registers the skills, the observers and the bindings of the PDDL
+//! domain (scenarios/cafe.domain.pddl) for one robot. The skills read the
+//! estimated base and the beliefs only; simulate() alone moves the tray and
+//! the cups (it reads the true pelvis). A stop is an entity of the world of
+//! @c kind: place, a cup an entity of @c kind: cup.
+// ****************************************************************************
+
+#pragma once
+
+#include "WalkSkills.hpp"
+
+#include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+// ****************************************************************************
+//! Service of cups by a humanoid without hands, for the PDDL planner.
+//!
+//! Why: the demo tests a mission (plan, skills, verified effects) on top of a
+//! learned walk. The grasp is abstract: a transfer asks the simulation to
+//! move the cup, then waits until the beliefs show it on the tray or on the
+//! table. No hand, no contact force (see the README of the plugin).
+//!
+//! How: one @c WalkTo(stop) per stop (turn, advance, face the surface), one
+//! @c PickUp(cup, stop) and one @c Place(cup, stop) per cup and surface.
+//! Every skill drives the shared WalkDrive, so the robot keeps its balance
+//! during a transfer; balance() drives it with zero speed between actions.
+//!
+//! Limits: straight paths, no obstacle, one drop point per surface.
+//!
+//! @code
+//! m_cafe.setup(p_mission, describe, *m_drive);   // WalkLogic::setup
+//! m_cafe.balance(p_context, p_dt);               // WalkLogic::act
+//! m_cafe.simulate(p_cell);                       // WalkLogic::simulate
+//! @endcode
+// ****************************************************************************
+class Cafe
+{
+public:
+
+    //! A place of the world where the robot stops, and where it puts a cup.
+    struct Stop
+    {
+        std::string name;
+        //! Pelvis position of the robot at the stop (world frame, m).
+        robotik::Vector3 position;
+        //! Yaw to face the surface (rad).
+        double heading;
+        //! Centre of a cup put on the surface (world frame, m).
+        robotik::Vector3 surface;
+        bool visited = false;
+    };
+
+    // -------------------------------------------------------------------------
+    //! Registers the skills (with @p p_spec priority and resources), the
+    //! observers and the bindings. Each cup named in parameters.cup_looks
+    //! gets the URDF of that model id as look, hung on its prop.
+    // -------------------------------------------------------------------------
+    void setup(robotik::SimulatedMission& p_mission,
+               robotik::SkillSpec p_spec,
+               WalkDrive& p_drive);
+    //! Keeps the policy running with zero speed when no skill drove it.
+    void balance(robotik::RobotContext& p_context, robotik::Seconds p_dt);
+    //! Moves the tray with the pelvis, and the cup carried or released.
+    void simulate(robotik::RoboticCell& p_cell);
+    //! Starts a new episode: no visit, empty tray, no fault.
+    void reset();
+    //! navigation.arrival_error (m), navigation.heading_error (rad): largest
+    //! errors at a successful arrival; navigation.visited: stops served
+    //! (not the station); navigation.fault: 1 after a fall or a lost IMU.
+    void measure(robotik::Metrics& p_metrics) const;
+
+    //! Set by Stand when the initial posture has settled.
+    bool ready = false;
+
+private:
+
+    class WalkTo;
+    class Transfer;
+
+    void drive(robotik::RobotContext& p_context, robotik::Seconds p_dt);
+    [[nodiscard]] bool hasFault() const noexcept
+    {
+        return m_state != WalkDrive::State::Running;
+    }
+    [[nodiscard]] robotik::WorldObject const*
+    getCarriedCup(robotik::RobotContext const& p_context) const;
+    [[nodiscard]] Stop const& requireStop(std::string_view p_name) const;
+
+    WalkDrive* m_drive = nullptr;
+    robotik::PlanarVelocity m_command{};
+    WalkDrive::State m_state = WalkDrive::State::Running;
+    //! True when a skill drove the robot during this step.
+    bool m_driven = false;
+
+    //! Built once at setup: the skills keep references to the stops.
+    std::vector<Stop> m_stops;
+    std::vector<std::string> m_cups;
+
+    // Requests of the skills to the simulation.
+    //! Cup on the tray (empty: none).
+    std::string_view m_carry;
+    //! Index of the carried cup in the beliefs.
+    std::size_t m_slot = 0;
+    //! Cup put down this step, and where.
+    std::string_view m_release;
+    Stop const* m_drop = nullptr;
+
+    double m_max_error = 0.0;
+    double m_max_heading = 0.0;
+};

@@ -34,8 +34,10 @@ static void damp(robotik::JointSet& p_joints,
 // ****************************************************************************
 StandSkill::StandSkill(WalkBody p_body,
                        std::vector<double> p_posture,
-                       robotik::Seconds p_duration)
-    : m_body(std::move(p_body)),
+                       robotik::Seconds p_duration,
+                       bool& p_ready)
+    : m_ready(p_ready),
+      m_body(std::move(p_body)),
       m_posture(std::move(p_posture)),
       m_duration(p_duration)
 {
@@ -57,8 +59,8 @@ robotik::Status StandSkill::tick(robotik::RobotContext& p_context,
         joints.moveTo(m_body.joints[i], m_posture[i]);
     }
     m_elapsed = m_elapsed + p_dt;
-    return m_elapsed >= m_duration ? robotik::Status::SUCCESS
-                                   : robotik::Status::RUNNING;
+    m_ready = m_elapsed >= m_duration;
+    return m_ready ? robotik::Status::SUCCESS : robotik::Status::RUNNING;
 }
 
 // -----------------------------------------------------------------------------
@@ -69,15 +71,11 @@ void StandSkill::cancel(robotik::RobotContext& p_context)
 
 // -----------------------------------------------------------------------------
 // ****************************************************************************
-WalkSkill::WalkSkill(WalkBody p_body,
+WalkDrive::WalkDrive(WalkBody p_body,
                      WalkPolicy& p_policy,
-                     robotik::PlanarVelocity const& p_command,
-                     robotik::Seconds p_duration,
                      robotik::Seconds p_period)
     : m_body(std::move(p_body)),
       m_policy(p_policy),
-      m_command(p_command),
-      m_duration(p_duration),
       m_period(p_period),
       m_positions(m_body.joints.size()),
       m_velocities(m_body.joints.size())
@@ -85,23 +83,23 @@ WalkSkill::WalkSkill(WalkBody p_body,
 }
 
 // -----------------------------------------------------------------------------
-void WalkSkill::reset()
+void WalkDrive::reset()
 {
     m_policy.reset();
-    m_elapsed = robotik::Seconds{};
     m_wait = robotik::Seconds{};
 }
 
 // -----------------------------------------------------------------------------
-robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
-                                robotik::Seconds p_dt)
+WalkDrive::State WalkDrive::update(robotik::RobotContext& p_context,
+                                   robotik::Seconds p_dt,
+                                   robotik::PlanarVelocity const& p_command)
 {
     robotik::Robot& robot = p_context.robot;
-    auto const* imu = robot.findSensor<robotik::Imu>(m_body.imu);
+    auto const* imu = m_body.imu;
     if (imu == nullptr || !imu->getReading().valid)
     {
         damp(robot.getJoints(), m_body.joints);
-        return fail("no_imu_reading", "the IMU gives no valid reading");
+        return State::NoImu;
     }
     robotik::ImuReading const& reading = imu->getReading();
     robotik::Vector3 const gravity =
@@ -109,7 +107,7 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
     if (gravity.z > FALLEN_GRAVITY_Z)
     {
         damp(robot.getJoints(), m_body.joints);
-        return fail("fallen", "the body is tilted too much: the robot fell");
+        return State::Fallen;
     }
 
     m_wait = m_wait - p_dt;
@@ -125,10 +123,10 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
         robotik::PlanarVelocity command{};
         robotik::PlanarVelocity const& limit = m_policy.contract().max_command;
         command.forward =
-            std::clamp(m_command.forward, -limit.forward, limit.forward);
+            std::clamp(p_command.forward, -limit.forward, limit.forward);
         command.lateral =
-            std::clamp(m_command.lateral, -limit.lateral, limit.lateral);
-        command.yaw = std::clamp(m_command.yaw, -limit.yaw, limit.yaw);
+            std::clamp(p_command.lateral, -limit.lateral, limit.lateral);
+        command.yaw = std::clamp(p_command.yaw, -limit.yaw, limit.yaw);
         WalkInput const input{ reading.orientation,
                                robotik::plain(reading.angular_velocity),
                                command,
@@ -141,6 +139,37 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
         }
     }
 
+    return State::Running;
+}
+
+// -----------------------------------------------------------------------------
+WalkSkill::WalkSkill(WalkDrive& p_drive,
+                     robotik::PlanarVelocity const& p_command,
+                     robotik::Seconds p_duration)
+    : m_drive(p_drive), m_command(p_command), m_duration(p_duration)
+{
+}
+
+// -----------------------------------------------------------------------------
+void WalkSkill::reset()
+{
+    m_drive.reset();
+    m_elapsed = {};
+}
+
+// -----------------------------------------------------------------------------
+robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
+                                robotik::Seconds p_dt)
+{
+    auto const state = m_drive.update(p_context, p_dt, m_command);
+    if (state == WalkDrive::State::NoImu)
+    {
+        return fail("no_imu_reading", "the IMU gives no valid reading");
+    }
+    if (state == WalkDrive::State::Fallen)
+    {
+        return fail("fallen", "the body is tilted too much: the robot fell");
+    }
     m_elapsed = m_elapsed + p_dt;
     bool const done = m_duration.value() > 0.0 && m_elapsed >= m_duration;
     return done ? robotik::Status::SUCCESS : robotik::Status::RUNNING;

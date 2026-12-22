@@ -25,10 +25,7 @@ make robotik_humanoid_walk  # fetches its repositories and ONNX Runtime, prepare
 
 The trunk never went lower than 0.88 m (the robot did not fall), the robot turned 1.3 times, and the radius of its circle is 0.92 m for 1 m asked.
 
-| Scenario | What happens |
-|----------|--------------|
-| `walk` | (simulator) the robot walks until you stop the run; the **Humanoid** panel changes the command (forward, left, turn, Stop) |
-| `walk_circle` | (test) stand 1 s, then walk 25 s on a circle of `vx / yaw_rate` = 1 m, judged by assertions |
+In the simulator, the **Humanoid** panel changes the command while the robot walks: forward, left, turn and Stop. To walk until you stop the run, set `walk_duration: 0` and remove the `timeout` line in a copy of the scenario, then open the copy in the simulator. The plugin has a second scenario, `serve_coffee`: the same walk serves two cups under a PDDL plan ([Humanoid serves coffee](humanoid-coffee.md)).
 
 ## 🔍 How it works
 
@@ -60,5 +57,6 @@ Cut the IMU in the middle of the walk. Add a fault to the copy of `walk_circle.s
 ## 🔗 See also
 
 - [demos/HumanoidWalk/README.md](../../demos/HumanoidWalk/README.md): the repositories, the observation and the action of the policy.
+- [Humanoid serves coffee](humanoid-coffee.md): the same policy inside the skills of a PDDL plan.
 - [Micro Duck](micro-duck.md): a smaller robot, a policy too, and a box to push.
 - [The real-time core](../architecture/14-the-real-time-core.md): why a skill reports a lost sensor as a failure, not an exception.

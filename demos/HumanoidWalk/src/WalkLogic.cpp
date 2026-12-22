@@ -8,11 +8,11 @@
 #include "WalkLogic.hpp"
 #include "WalkSkills.hpp"
 
-#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include <cmath>
 #include <limits>
@@ -65,7 +65,7 @@ void WalkLogic::setup(robotik::SimulatedMission& p_mission)
 
     // Use the motor gains of the learned controller. Apply its smooth targets
     // directly, without another target speed limit.
-    WalkBody body{ {}, IMU_NAME };
+    WalkBody body{ {}, robot.robot().findSensor<robotik::Imu>(IMU_NAME) };
     robotik::JointSet& joints = robot.robot().getJoints();
     for (std::size_t i = 0; i < contract.joints.size(); ++i)
     {
@@ -99,13 +99,27 @@ void WalkLogic::setup(robotik::SimulatedMission& p_mission)
     robotik::SkillSpec describe;
     describe.priority = SKILL_PRIORITY;
     describe.resources = { robot.getResources().require("body") };
+    m_drive = std::make_unique<WalkDrive>(body, *m_policy, period);
     describe.name = "Stand";
-    p_mission.skills().add<StandSkill>(describe, body, posture, stand);
-    describe.name = "Walk";
-    m_walk = p_mission.skills().add<WalkSkill>(
-        describe, body, *m_policy, m_command, walk, period);
+    p_mission.skills().add<StandSkill>(
+        describe, body, posture, stand, m_cafe.ready);
+    m_planned = p_mission.getSpec().controller.planner.has_value();
+    if (m_planned)
+    {
+        m_cafe.setup(p_mission, describe, *m_drive);
+    }
+    else
+    {
+        describe.name = "Walk";
+        m_walk = p_mission.skills().add<WalkSkill>(
+            describe, *m_drive, m_command, walk);
+    }
 
-    paintGround(p_mission.cell());
+    // The room of the house brings its own floor.
+    if (robotik::require(parameters.flag("tiled_ground", true)))
+    {
+        paintGround(p_mission.cell());
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -138,7 +152,9 @@ void WalkLogic::paintGround(robotik::RoboticCell& p_cell)
 void WalkLogic::reset(robotik::SimulatedMission& p_mission,
                       robotik::Seed /*p_seed*/)
 {
-    m_policy->reset();
+    m_drive->reset();
+    m_cafe.reset();
+    m_next_sample = 0.0;
     robotik::Pose const base = p_mission.cell().requirePose(m_base);
     m_height = base.position.z;
     m_height_min = base.position.z;
@@ -151,6 +167,24 @@ void WalkLogic::reset(robotik::SimulatedMission& p_mission,
 }
 
 // ----------------------------------------------------------------------------
+void WalkLogic::act(robotik::RobotContext& p_context, robotik::Seconds p_dt)
+{
+    if (m_planned)
+    {
+        m_cafe.balance(p_context, p_dt);
+    }
+}
+
+// ----------------------------------------------------------------------------
+void WalkLogic::simulate(robotik::RoboticCell& p_cell, robotik::Seconds /*p_dt*/)
+{
+    if (m_planned)
+    {
+        m_cafe.simulate(p_cell);
+    }
+}
+
+// ----------------------------------------------------------------------------
 void WalkLogic::observe(robotik::SimulatedMission const& p_mission,
                         robotik::Seconds /*p_dt*/)
 {
@@ -158,8 +192,8 @@ void WalkLogic::observe(robotik::SimulatedMission const& p_mission,
     m_height = base.position.z;
     m_height_min = std::min(m_height_min, base.position.z);
 
-    bool const walking =
-        p_mission.skills().state(m_walk) == robotik::SkillState::Running;
+    bool const walking = m_planned || p_mission.skills().state(m_walk) ==
+                                          robotik::SkillState::Running;
     double const yaw = robotik::yaw(base.rotation).value();
     double const x = base.position.x;
     double const y = base.position.y;
@@ -169,7 +203,7 @@ void WalkLogic::observe(robotik::SimulatedMission const& p_mission,
         m_yaw_turned +=
             std::remainder(yaw - m_last_yaw, 2.0 * std::numbers::pi);
         double const now = p_mission.cell().time().value();
-        if (m_path.empty() || now >= m_next_sample)
+        if (!m_planned && (m_path.empty() || now >= m_next_sample))
         {
             m_path.push_back({ x, y });
             m_next_sample = now + PATH_PERIOD_S;
@@ -227,6 +261,11 @@ void WalkLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
     p_metrics.set("humanoid.height_min", m_height_min);
     p_metrics.set("humanoid.distance", m_distance);
     p_metrics.set("humanoid.turns", turns());
+    if (m_planned)
+    {
+        m_cafe.measure(p_metrics);
+        return;
+    }
     p_metrics.set("humanoid.radius", radius());
     p_metrics.set("humanoid.commanded_radius", commandedRadius());
 }

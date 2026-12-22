@@ -34,7 +34,7 @@ robots:
 
 An unknown key is a load error that names the closest key (`unknown key 'licence' (did you mean 'license'?)`). A pack with an error is not loaded, and a world that needs one of its models gives both errors ([Read the errors](../guides/share-3d-models.md#-6-read-the-errors)).
 
-A plugin says which packs it needs in its [plugin.yaml](01-plugin.md#-pluginyaml-reference): `resources.packs` lists the shared packs with a version, and `resources.directory` gives the folder of its own pack (usually `data`).
+A plugin says which packs it needs in its [plugin.yaml](01-plugin.md#-pluginyaml-reference): `resources.packs` lists the shared packs with a version, and `resources.directory` gives the folder of its own pack (usually `data`). If that folder has no `pack.yaml`, each of its subfolders with a `pack.yaml` is one pack: MicroDuck and HumanoidWalk have two packs each. The subfolders of a folder that has a `pack.yaml` are not read.
 
 ## 🔎 Where the resolver looks
 
@@ -136,7 +136,8 @@ A model that only one plugin uses stays in the `data/` folder of the plugin.
 |--------|------|--------|
 | DualArm | `robotik.dual_arm` | `conveyor`, `stand`, `pedestal` (fixed furniture) |
 | FlyBrain | `robotik.fly` | `drosophila`, `drosophila_x100` |
-| HumanoidWalk | `robotik.limx` | `hu_d04_01`, and its robot file |
+| HumanoidWalk | `robotik.limx` | `hu_d04_01`, and its robot file (made by the plugin Makefile) |
+| HumanoidWalk | `robotik.house` | `house` (a room drawn only), `coffee`, `espresso` (mugs): URDF files with one glTF mesh |
 | Painter | `robotik.painter` | `easel` (a free body) |
 | Reception | `robotik.reception` | four people (`.glb` meshes), a person detector, a face detector and a face embedder (`.onnx`) |
 | Webcam | `robotik.webcam` | `face_detector` (`.onnx`) |

@@ -13,7 +13,10 @@ Copy only the files needed for walking:
 
 Remove the free-base joint because RobotIK adds it. Ignore unused USD files.
 
-    python3 prepare_assets.py <humanoid-description> <humanoid-rl-deploy-cpp> <data dir>
+    python3 prepare_assets.py <humanoid-description> <humanoid-rl-deploy-cpp> <pack dir>
+
+<pack dir> is data/limx of the plugin: it gets hu_d04/ and pack.yaml, beside
+the robot file hu_d04_01.robot.yaml kept in git.
 
 Only the Python standard library is needed.
 """

@@ -356,7 +356,7 @@ The `timeout` of the search is the only wall-clock time of a run. When a search 
 - Two steps that overlap in a temporal plan and need the same exclusive resource are not ordered by the executor: the scheduler makes the second one wait for the resource.
 - Two steps running together share the blackboard of the tree: two `parameters` of the same name in parallel bindings would clash.
 - PA-BT reads only the plain preconditions (atoms and `not` atoms, `at start` and `over all`). A `forall`, an `or` or a number is not read: an order written with `forall` (as in the Painter domain) is lost, the goal conditions are made true in the order of the list. PA-BT does not move a subtree when an action undoes a condition reached before it (the "conflicts" of the paper): the tree reaches the condition again.
-- The PickAndPlace, Painter and DualArm demos have PDDL scenarios. LineFollower and HumanoidWalk do not.
+- The PickAndPlace, Painter, DualArm and HumanoidWalk (`serve_coffee`) demos have PDDL scenarios. LineFollower does not.
 
 ## 🔗 Next
 

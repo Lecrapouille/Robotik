@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+     Copyright (c) 2020-2026 Quentin Quadrat
+     Open kitchen and living room of 6.8 m by 6 m: floor, walls, island,
+     two tables with chairs, sofa, rugs. Base frame: origin on the floor at the
+     middle of the room, z up. The robot walks through it: it has no collision. -->
+<robot name="house">
+  <link name="house_base">
+    <visual>
+      <geometry><mesh filename="house.glb"/></geometry>
+    </visual>
+  </link>
+</robot>

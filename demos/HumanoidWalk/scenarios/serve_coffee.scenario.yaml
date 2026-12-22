@@ -1,0 +1,44 @@
+# The LimX serves two coffees at home: Kairos plans the walks and the
+# transfers from the goal; the same walking policy keeps the balance all
+# along. The goal leaves the order of the deliveries free. Read HOUSE.md.
+scenario:
+  id: serve_coffee
+  description: Serve two coffees in an open kitchen and living room.
+  world: worlds/house.world.yaml
+  seed: 1
+  controller:
+    planner:
+      domain: scenarios/cafe.domain.pddl
+      search: eager-lama
+      verify: observed
+      facts:
+        - (surface counter)
+        - (surface table1)
+        - (surface table2)
+      goal:
+        - (on coffee table1)
+        - (on espresso table2)
+        - (at station)
+
+  localization: truth
+  perception: { fidelity: truth }
+  physics: { fidelity: abstract }
+  timeout: 125
+
+  parameters:
+    stand_duration: 1.0    # s
+    tiled_ground: false    # the room has its own floor
+    # Look of each cup: a model of a pack, hung on the prop.
+    cup_looks:
+      coffee: robotik.house.coffee
+      espresso: robotik.house.espresso
+
+  assertions:
+    - controller.success
+    - { condition: (> humanoid.height_min 0.7), phase: always }
+    - (== navigation.fault 0)
+    - (== navigation.visited 3)
+    - (< navigation.arrival_error 0.22)
+    - (< navigation.heading_error 0.24)
+    - (on coffee table1)
+    - (on espresso table2)

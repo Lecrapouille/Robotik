@@ -2,7 +2,7 @@
 # worlds of this plugin.
 #
 # A world takes it with `use: robotik.limx.hu_d04_01` and gives it a place
-# (`pose:`). Its 3D model is made by the Makefile of the plugin (data/hu_d04,
+# (`pose:`). Its 3D model is made by the Makefile of the plugin (data/limx/hu_d04,
 # not kept in git); this file is kept in git and the generated pack.yaml
 # lists it in `robots:`.
 #

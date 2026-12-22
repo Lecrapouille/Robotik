@@ -52,8 +52,8 @@ public:
 
     // -----------------------------------------------------------------------------
     HumanoidWalkPlugin()
-        : ScenarioPlugin({ { "walk", robotik::logic<WalkLogic>() },
-                           { "walk_circle", robotik::logic<WalkLogic>() } })
+        : ScenarioPlugin({ { "walk_circle", robotik::logic<WalkLogic>() },
+                           { "serve_coffee", robotik::logic<WalkLogic>() } })
     {
     }
 
@@ -98,6 +98,14 @@ private:
         WalkLogic* walk = logic<WalkLogic>();
         if (walk == nullptr)
         {
+            return;
+        }
+        if (walk->isPlanned())
+        {
+            p_canvas.text("PDDL controls the walk");
+            p_canvas.text(format("Distance %.2f m   pelvis height %.2f m",
+                                 walk->distance(),
+                                 walk->height()));
             return;
         }
         // Sliders speak cm/s and deg/s; the command is SI.

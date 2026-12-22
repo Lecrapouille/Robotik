@@ -1,44 +1,47 @@
 # 🚶 HumanoidWalk
 
-A LimX HU_D04_01 humanoid (31 joints) walks in a circle with the walking policy trained by LimX. No training is needed: the policy (`policy.onnx`) comes with [humanoid-rl-deploy-cpp](https://github.com/limxdynamics/humanoid-rl-deploy-cpp), the robot with [humanoid-description](https://github.com/limxdynamics/humanoid-description) (both Apache-2.0).
+A LimX HU_D04_01 humanoid (31 joints) walks in a circle, then serves coffee at home with a PDDL plan. The same walking policy trained by LimX controls all the joints in both scenarios. No training is needed: the policy (`policy.onnx`) comes with [humanoid-rl-deploy-cpp](https://github.com/limxdynamics/humanoid-rl-deploy-cpp), the robot with [humanoid-description](https://github.com/limxdynamics/humanoid-description) (both Apache-2.0).
+
+![The LimX carries an espresso past the kitchen island.](../../doc/case-studies/images/humanoid-coffee.png)
 
 ## 🔨 Build
 
 ```bash
-make robotik_humanoid_walk  # fetches its repositories and ONNX Runtime, prepares its data once
-./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/HumanoidWalk/scenarios/walk.scenario.yaml   # Space: play
-./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/HumanoidWalk/scenarios/walk_circle.scenario.yaml --trace
+make robotik_humanoid_walk robotik-run robotik-sim  # fetches the repositories and ONNX Runtime, prepares the data once
+bin=build/linux-gcc-debug/bin
+scenes=build/linux-gcc-debug/lib/robotik/plugins/HumanoidWalk/scenarios
+"$bin/robotik-sim" "$scenes/serve_coffee.scenario.yaml"   # Space: play
+"$bin/robotik-run" "$scenes/walk_circle.scenario.yaml" --trace
 ```
 
-Two scenarios:
+| Scenario | What to look for |
+|----------|--------------|
+| [walk_circle](scenarios/walk_circle.scenario.yaml) | The robot walks for 25 s. Assertions check the radius and the number of turns. In the simulator, the **Humanoid** panel changes the speed and the turn rate. Case study: [Humanoid walk](../../doc/case-studies/humanoid-walk.md). |
+| [serve_coffee](scenarios/serve_coffee.scenario.yaml) | Kairos plans the walks and the transfers. The robot takes one cup to each table and returns to the rug. Case study: [Humanoid serves coffee](../../doc/case-studies/humanoid-coffee.md). |
 
-- `walk` (simulator): the robot walks until you stop the run. The panel
-  **Humanoid** changes the command while it walks (forward, left, turn,
-  Stop) and shows the path radius, the turns and the pelvis height.
-- `walk_circle` (test): 25 s on a circle of 1 m, judged by assertions.
+## 📁 Data
 
-`prepare_assets.py` writes `data/hu_d04/` (gitignored): the serial URDF without its floating joint, the meshes, `walk.onnx` and its contract `walk.yaml` (joint order, PD gains, default posture, scales, armature). Without ONNX Runtime or this folder, `make` skips the plugin.
+The plugin has two asset packs in `data/`:
 
-## ⚙ How it works
+- `data/limx/` is the pack `robotik.limx`. `prepare_assets.py` writes `hu_d04/` and `pack.yaml` there (gitignored): the serial URDF without its floating joint, the meshes, `walk.onnx` and its contract `walk.yaml` (joint order, PD gains, default posture, scales, armature). The robot file `hu_d04_01.robot.yaml` is kept in git. Without ONNX Runtime or this folder, `make` skips the plugin.
+- `data/house/` is the pack `robotik.house`, kept in git: the room of the house and the two mugs. Each one is a URDF file with one glTF mesh (metres, Z up) and no collision. The robot walks through the furniture.
 
-- The robot uses the **serial** URDF: the ankles and the waist are plain
-  joints, as in the training. The MuJoCo file of LimX has the real closed
-  linkages and needs their closed-source projection tool.
-- `WalkLogic` plugs a floating-base MuJoCo backend **without gravity
-  compensation**, with the rotor armature, and gives each joint the PD gains
-  of the policy with no slew (`JointGains::speed_ratio` = infinity).
-- The plugin owns the clock: it steps the simulation every 1 ms, and the
-  `Walk` skill runs the policy every 10 steps (100 Hz) on the IMU and the
-  joint encoders only. Ground truth only feeds the metrics.
-- The physics is MuJoCo: masses and inertias of the URDF, torque limits,
-  contacts. The URDF of LimX only collides by the feet; `prepare_assets.py`
-  adds the collision primitives of their MuJoCo file, so a falling robot
-  lands on its body.
-- When the IMU is lost (fault) or the robot lies down, `Walk` fails and
-  leaves the joints in damping mode, as the LimX robot does: the robot
-  falls. The run ends there, but in the simulator the physics goes on, so
-  you see the fall.
-- The command (`vx`, `vy`, `yaw_rate`) is in the scenario parameters. The
-  circle radius is `vx / yaw_rate`.
+If an older build left `data/pack.yaml` or `data/hu_d04/`, remove them: a folder with a `pack.yaml` is one pack, and its subfolders are not read.
 
-Metrics: `humanoid.height_min`, `humanoid.distance`, `humanoid.turns`, `humanoid.radius`, `humanoid.commanded_radius`.
+## ⚙ How the walk works
+
+- The robot uses the **serial** URDF: the ankles and the waist are plain joints, as in the training. The MuJoCo file of LimX has the real closed linkages and needs their closed-source projection tool.
+- `WalkLogic` plugs a floating-base MuJoCo backend **without gravity compensation**, with the rotor armature, and gives each joint the PD gains of the policy with no slew (`JointGains::speed_ratio` = infinity).
+- The plugin owns the clock: it steps the simulation every 1 ms. `WalkDrive` runs the policy every 10 steps (100 Hz) on the IMU and the joint encoders only. Ground truth only feeds the metrics.
+- All the skills that move the body share one `WalkDrive`: the history of the policy goes on from one skill to the next. Between two planned actions, the policy receives a zero speed and keeps the balance.
+- The physics is MuJoCo: masses and inertias of the URDF, torque limits, contacts. The URDF of LimX only collides by the feet; `prepare_assets.py` adds the collision primitives of their MuJoCo file, so a falling robot lands on its body.
+- When the IMU is lost (fault) or the robot lies down, the skill fails and leaves the joints in damping mode, as the LimX robot does: the robot falls. The run ends there, but in the simulator the physics goes on, so you see the fall.
+- The command of `walk_circle` (`vx`, `vy`, `yaw_rate`) is in the scenario parameters. The circle radius is `vx / yaw_rate`.
+
+## ☕ How the service works
+
+[Cafe.cpp](src/Cafe.cpp) binds the four actions of the [domain](scenarios/cafe.domain.pddl) to skills: `Stand`, `WalkTo(stop)`, `PickUp(cup, stop)` and `Place(cup, stop)`. A stop is an entity of the [world](worlds/house.world.yaml) of `kind: place`, a cup an entity of `kind: cup`. The robot has no hands: a transfer asks the simulation to move the cup onto the tray or the table, then waits until the beliefs show it there. The case study explains the plan, the generated tree, the grasp and the limits.
+
+## ✅ Metrics
+
+All scenarios report `humanoid.height_min`, `humanoid.distance` and `humanoid.turns`. `walk_circle` also reports `humanoid.radius` and `humanoid.commanded_radius`. `serve_coffee` reports `navigation.visited` (stops served, without the station), `navigation.arrival_error` and `navigation.heading_error` (largest errors at arrival, in metres and radians) and `navigation.fault` (a fall or an invalid IMU reading).

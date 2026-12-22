@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "Cafe.hpp"
 #include "WalkPolicy.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
@@ -22,11 +23,14 @@
 //!
 //! Setup connects a robot whose base can move freely. Gravity compensation is
 //! disabled because the learned controller was trained that way. Each joint
-//! receives the controller motor gains. Both skills reserve the "body"
-//! resource:
+//! receives the controller motor gains. The skills reserve the "body"
+//! resource and share one WalkDrive, so the policy history survives the
+//! change from one skill to the next:
 //! @li @c Stand keeps the default posture for parameters.stand_duration.
-//! @li @c Walk follows parameters.vx, vy and yaw_rate for
+//! @li @c Walk (behavior tree) follows parameters.vx, vy and yaw_rate for
 //! parameters.walk_duration.
+//! @li With a planner, the Cafe skills (WalkTo, PickUp, Place) serve cups.
+//! parameters.tiled_ground (default true) paints a floor of grey tiles.
 //!
 //! The learned controller and its settings, walk.onnx and walk.yaml, are stored
 //! beside the URDF robot model. Measurements use the actual base position:
@@ -35,6 +39,7 @@
 //! @li humanoid.turns: total heading change, in turns.
 //! @li humanoid.radius: mean distance from the path centre, in metres.
 //! @li humanoid.commanded_radius: requested radius, vx / yaw_rate, in metres.
+//! @li navigation.*: see Cafe::measure (with a planner, instead of the radii).
 // ****************************************************************************
 class WalkLogic final: public robotik::ScenarioLogic
 {
@@ -43,6 +48,8 @@ public:
     void setup(robotik::SimulatedMission& p_mission) override;
     void reset(robotik::SimulatedMission& p_mission,
                robotik::Seed p_seed) override;
+    void act(robotik::RobotContext& p_context, robotik::Seconds p_dt) override;
+    void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
     void observe(robotik::SimulatedMission const& p_mission,
                  robotik::Seconds p_dt) override;
     void measure(robotik::SimulatedMission const& p_mission,
@@ -54,6 +61,12 @@ public:
     [[nodiscard]] robotik::PlanarVelocity& command()
     {
         return m_command;
+    }
+
+    //! True when a PDDL planner drives the robot (no Walk skill, no panel).
+    [[nodiscard]] bool isPlanned() const
+    {
+        return m_planned;
     }
 
     //! Base link height now (m), ground truth.
@@ -76,6 +89,9 @@ public:
 private:
 
     std::unique_ptr<WalkPolicy> m_policy;
+    std::unique_ptr<WalkDrive> m_drive;
+    Cafe m_cafe;
+    bool m_planned = false;
     //! Ground truth reference of the base link: "<robot id>.base_link".
     std::string m_base;
     void paintGround(robotik::RoboticCell& p_cell);
