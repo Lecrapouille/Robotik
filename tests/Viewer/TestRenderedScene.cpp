@@ -82,6 +82,16 @@ static std::size_t countDrawn(robotik::Image const& p_rgb)
 }
 
 // -----------------------------------------------------------------------------
+//! @return How many entities of @p_world have a mesh to draw.
+static std::size_t countMeshes(compages::world::World& p_world)
+{
+    std::size_t meshes = 0;
+    p_world.each<compages::renderer::MeshRenderer>(
+        [&meshes](compages::world::EntityId, compages::renderer::MeshRenderer&) { ++meshes; });
+    return meshes;
+}
+
+// -----------------------------------------------------------------------------
 TEST(RenderedScene, DrawsTheSimulationAndTheRobotCamera)
 {
     auto gpu = robotik::OffscreenGpu::open();
@@ -249,6 +259,10 @@ TEST(RenderedScene, AttachesAndDetachesDuringTheRun)
     {
         run.step(robotik::Seconds(0.01));
     }
+    compages::world::World& world = run.getWorld();
+    std::size_t const bare = world.living();
+    ASSERT_EQ(countMeshes(world), 0U);
+    std::size_t meshes = 0;
 
     // A window opens on it: the view draws the world as it is now.
     {
@@ -261,12 +275,23 @@ TEST(RenderedScene, AttachesAndDetachesDuringTheRun)
         auto picture = view.takePicture(run.simulation().time(), 160U, 120U);
         ASSERT_TRUE(picture) << picture.error();
         EXPECT_GT(countDrawn(picture.value()), 160U * 120U / 10U);
+        meshes = countMeshes(world);
+        EXPECT_GT(meshes, 0U);
+        // One view per world: its meshes name the assets of its scene.
+        EXPECT_THROW(robotik::RenderedScene{ world }, std::logic_error);
 
         // The window closes: the run goes on without it.
         view.detach();
         EXPECT_FALSE(view.isAttached());
+        // Attached again, the view draws nothing twice.
+        view.attach(run.getFeed());
+        EXPECT_EQ(countMeshes(world), meshes);
+        view.detach();
         run.step(robotik::Seconds(0.01));
     }
+    // The view is gone and took back what it put in the world.
+    EXPECT_EQ(world.living(), bare);
+    EXPECT_EQ(countMeshes(world), 0U);
     // The view is gone: the steps do not reach it.
     for (int i = 0; i < 20; ++i)
     {
@@ -277,7 +302,11 @@ TEST(RenderedScene, AttachesAndDetachesDuringTheRun)
     // view stays, and refuses to draw a world that is gone.
     auto later = std::make_unique<robotik::RenderedScene>(run.getWorld());
     later->attach(run.getFeed());
-    EXPECT_TRUE(later->takePicture(run.simulation().time(), 160U, 120U));
+    // It draws the whole world again, with its own meshes.
+    EXPECT_EQ(countMeshes(world), meshes);
+    auto again = later->takePicture(run.simulation().time(), 160U, 120U);
+    ASSERT_TRUE(again) << again.error();
+    EXPECT_GT(countDrawn(again.value()), 160U * 120U / 10U);
     owned.reset();
     EXPECT_FALSE(later->isAttached());
 }

@@ -105,7 +105,11 @@ struct Shape;
 //! @ref update and @ref render when it wants a picture, and only then is the
 //! GPU used.
 //!
-//! Limits: one view per world. The window, the size of the picture and the
+//! Limits: one view per world at a time, since the meshes a view adds to the
+//! world belong to its GPU resources: a second view on the same world throws.
+//! A view destroyed takes back from the world what it put there (meshes,
+//! floor, light, cameras, its marks on the entities drawn), so the next view
+//! draws the whole world again. The window, the size of the picture and the
 //! mouse belong to the host (@ref robotik::Viewer is one). A view that
 //! detaches from a scenario that reads pictures leaves its cameras without
 //! pictures: the run is no longer the same. When the simulation closes
@@ -144,10 +148,13 @@ public:
 
     // -------------------------------------------------------------------------
     //! Makes the Compages scene of @p_world, with its light, its background
-    //! and the camera of the view. @p_world must outlive the scene.
+    //! and the camera of the view. @p_world must outlive the scene, unless
+    //! the view is attached to the feed of its simulation, which closes it.
+    //! @throws std::logic_error when another view lives on @p_world.
     // -------------------------------------------------------------------------
     explicit RenderedScene(compages::world::World& p_world);
-    //! Detaches (@ref detach).
+    //! Detaches (@ref detach), then removes from the world what the view put
+    //! there, unless the world is gone (the simulation closed first).
     ~RenderedScene();
 
     // -------------------------------------------------------------------------
@@ -161,7 +168,7 @@ public:
     //! @param p_feed The feed of the simulation (@c RoboticCell::getFeed,
     //!   @c StandaloneSimulation::getFeed, @c StandaloneRobot::getFeed).
     //! @throws std::logic_error when the feed is not on the world of the
-    //!   view.
+    //!   view, or when the simulation of the view closed.
     // -------------------------------------------------------------------------
     void attach(SceneFeed& p_feed);
 
@@ -339,6 +346,13 @@ private:
     void renderCameras() noexcept;
     //! The simulation closes: let go of the feed and of the world.
     void close() noexcept;
+    //! Removes from the world what the view put there: the entities it made
+    //! and its marks on the entities it drew.
+    void release() noexcept;
+    //! Keeps @p_entity, made by the view, to remove it at @ref release.
+    compages::world::Entity own(compages::world::Entity p_entity);
+    //! Draws the URDF visuals not drawn yet, and keeps what it made.
+    void drawLinks();
     //! Lays the picture of the ground on the floor.
     void drawGround(ecs::GroundPicture const& p_ground);
     //! Applies the state of the people (clip, bubble, shown) and the new dots
@@ -361,7 +375,16 @@ private:
     void drawHelps();
 
     std::unique_ptr<compages::renderer::Scene> m_scene;
+    //! The world of the scene, while it lives (null after @ref close).
+    compages::world::World* m_world = nullptr;
+    //! The entities the view made in the world (roots of what it added):
+    //! removed with their children at @ref release.
+    std::vector<compages::world::EntityId> m_owned;
+    //! The entities of the simulation the view marked as drawn.
+    std::vector<compages::world::EntityId> m_marked;
     compages::world::Entity m_view_camera;
+    //! The floor grid, made at the first @ref attach only.
+    compages::world::Entity m_floor;
     std::vector<std::unique_ptr<RenderedCamera>> m_cameras;
     bool m_grounded = false;
     std::filesystem::path m_ground_file;

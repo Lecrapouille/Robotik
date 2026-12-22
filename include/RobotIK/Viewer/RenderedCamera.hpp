@@ -91,6 +91,9 @@ public:
     RenderedCamera(RenderedScene& p_owner,
                    Camera const& p_camera,
                    compages::world::Entity p_link);
+    //! Removes the camera entity from the world: a view attached again
+    //! makes a new one.
+    ~RenderedCamera() override;
 
     // -------------------------------------------------------------------------
     //! Gives @p_frame the picture drawn after the last step: the colours

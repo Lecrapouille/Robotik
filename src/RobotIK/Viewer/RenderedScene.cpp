@@ -27,7 +27,9 @@
 #include <cmath>
 #include <fstream>
 #include <iostream>
+#include <mutex>
 #include <numbers>
+#include <set>
 #include <stdexcept>
 #include <vector>
 
@@ -42,7 +44,45 @@ struct Drawn
 {
     bool drawn = true;
 };
+
+//! The worlds that have a view now: their lock.
+struct ViewedWorlds
+{
+    std::mutex mutex;
+    std::set<compages::world::World const*> worlds;
+};
 } // namespace
+
+// -----------------------------------------------------------------------------
+//! The worlds that have a view (one view per world at a time).
+static ViewedWorlds& viewedWorlds()
+{
+    static ViewedWorlds viewed;
+    return viewed;
+}
+
+// -----------------------------------------------------------------------------
+//! Notes that @p_world has a view.
+//! @return False when it already had one.
+static bool claimWorld(compages::world::World const& p_world)
+{
+    ViewedWorlds& viewed = viewedWorlds();
+    std::scoped_lock const lock(viewed.mutex);
+    return viewed.worlds.insert(&p_world).second;
+}
+
+// -----------------------------------------------------------------------------
+//! Notes that @p_world has no view any more.
+static void unclaimWorld(compages::world::World const* p_world) noexcept
+{
+    if (p_world == nullptr)
+    {
+        return;
+    }
+    ViewedWorlds& viewed = viewedWorlds();
+    std::scoped_lock const lock(viewed.mutex);
+    viewed.worlds.erase(p_world);
+}
 
 // -----------------------------------------------------------------------------
 //! The entity casts no shadow (a floor, a ground picture).
@@ -126,14 +166,21 @@ static compages::Vector3f trailColor(std::size_t p_index)
 
 // -----------------------------------------------------------------------------
 RenderedScene::RenderedScene(compages::world::World& p_world)
-    : m_scene(std::make_unique<compages::renderer::Scene>(p_world))
 {
+    // The meshes of a view name the assets of its scene: a second view on
+    // the same world would draw them with its own assets.
+    if (!claimWorld(p_world))
+    {
+        raise<std::logic_error>("RenderedScene: the world already has a view");
+    }
+    m_world = &p_world;
+    m_scene = std::make_unique<compages::renderer::Scene>(p_world);
     m_scene->background(BACKGROUND[0], BACKGROUND[1], BACKGROUND[2])
         .ambient(0.35F, 0.35F, 0.38F);
     // A sun about 40 degrees high, from the side: the shadows stretch on
     // the floor and show where each object stands.
-    m_scene->sun("Sun").rotation(Radians(-0.75F), compages::Vector3f(1.0F, 0.0F, 0.6F));
-    m_view_camera = m_scene->camera("ViewCamera");
+    own(m_scene->sun("Sun")).rotation(Radians(-0.75F), compages::Vector3f(1.0F, 0.0F, 0.6F));
+    m_view_camera = own(m_scene->camera("ViewCamera"));
     m_scene->activeCamera(m_view_camera);
 }
 
@@ -141,12 +188,50 @@ RenderedScene::RenderedScene(compages::world::World& p_world)
 RenderedScene::~RenderedScene()
 {
     detach();
+    if (m_world != nullptr)
+    {
+        release();
+        unclaimWorld(m_world);
+    }
+}
+
+// -----------------------------------------------------------------------------
+compages::world::Entity RenderedScene::own(compages::world::Entity p_entity)
+{
+    m_owned.push_back(p_entity.id());
+    return p_entity;
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::release() noexcept
+{
+    compages::world::World& world = *m_world;
+    for (compages::world::EntityId const id : m_owned)
+    {
+        world.destroy(id); // With its children; nothing if already gone.
+    }
+    for (compages::world::EntityId const id : m_marked)
+    {
+        world.remove<Drawn>(id);
+        world.remove<compages::renderer::UrdfVisualsDrawn>(id);
+    }
+    m_owned.clear();
+    m_marked.clear();
+    m_actors.clear();
+    m_floor = {};
+    m_sheet = {};
+    m_sheet_ready = false;
+    m_grounded = false;
 }
 
 // -----------------------------------------------------------------------------
 void RenderedScene::attach(SceneFeed& p_feed)
 {
-    if (&p_feed.getWorld() != &m_scene->world())
+    if (m_world == nullptr)
+    {
+        raise<std::logic_error>("RenderedScene::attach: the simulation of the view closed");
+    }
+    if (&p_feed.getWorld() != m_world)
     {
         raise<std::logic_error>("RenderedScene::attach: the feed is not on the world of the view");
     }
@@ -202,6 +287,9 @@ void RenderedScene::close() noexcept
     m_closed = true;
     m_actors.clear();
     m_trails.clear();
+    // The world goes with the simulation: nothing to take back from it.
+    unclaimWorld(m_world);
+    m_world = nullptr;
 }
 
 // -----------------------------------------------------------------------------
@@ -212,15 +300,14 @@ void RenderedScene::start(compages::world::Entity p_world_frame, ViewFraming con
     drawNew();
     applyChanges();
     findTrails();
-    if (!m_grounded && p_framing.floor)
+    if (!m_grounded && !m_floor && p_framing.floor)
     {
         // A grid on the floor: distances and heights read at a glance.
         static std::filesystem::path const grid = floorGrid();
-        compages::world::Entity floor =
-            m_scene->plane("Floor", compages::renderer::texture(grid.string()));
+        m_floor = own(m_scene->plane("Floor", compages::renderer::texture(grid.string())));
         // In the world, not on the robot: a floating base would carry it.
-        floor.parent(p_world_frame).position(0.0F, 0.0F, -0.001F).scale(3.0F);
-        noShadow(floor);
+        m_floor.parent(p_world_frame).position(0.0F, 0.0F, -0.001F).scale(3.0F);
+        noShadow(m_floor);
     }
     auto metres = [](Vector3m const& p_point)
     {
@@ -525,10 +612,7 @@ void RenderedScene::drawNew() noexcept
     }
     try
     {
-        if (auto drawn = compages::renderer::drawUrdfVisuals(*m_scene); !drawn)
-        {
-            std::cerr << "RobotIK view: " << drawn.error() << '\n';
-        }
+        drawLinks();
         // Listed first: drawing adds entities, which an EnTT view must not
         // see change while it walks.
         std::vector<compages::world::EntityId> shapes;
@@ -557,6 +641,7 @@ void RenderedScene::drawNew() noexcept
             {
                 compages::world::Entity entity(world, id);
                 entity.set(Drawn{});
+                m_marked.push_back(id);
                 drawGround(entity.get<ecs::GroundPicture>());
             }
         }
@@ -564,12 +649,14 @@ void RenderedScene::drawNew() noexcept
         {
             compages::world::Entity entity(world, id);
             entity.set(Drawn{});
+            m_marked.push_back(id);
             drawShape(entity, entity.get<ecs::Shape>());
         }
         for (compages::world::EntityId const id : actors)
         {
             compages::world::Entity entity(world, id);
             entity.set(Drawn{});
+            m_marked.push_back(id);
             drawActor(entity, entity.get<ecs::ActorLook>());
         }
     }
@@ -578,6 +665,51 @@ void RenderedScene::drawNew() noexcept
         std::cerr << "RobotIK view: " << error.what() << '\n';
     }
     m_living = world.living();
+}
+
+// -----------------------------------------------------------------------------
+void RenderedScene::drawLinks()
+{
+    compages::world::World& world = m_scene->world();
+    // The links Compages will draw, and the children they have before: the
+    // new children are the visuals, made by this view.
+    std::vector<std::pair<compages::world::EntityId, std::set<compages::world::EntityId>>> links;
+    for (auto native : world.view<compages::world::UrdfVisuals>())
+    {
+        compages::world::EntityId const id(native);
+        if (!world.has<compages::renderer::UrdfVisualsDrawn>(id))
+        {
+            std::set<compages::world::EntityId> children;
+            compages::world::Entity(world, id).children(
+                [&children](compages::world::Entity p_child) { children.insert(p_child.id()); });
+            links.emplace_back(id, std::move(children));
+        }
+    }
+    if (links.empty())
+    {
+        return;
+    }
+    if (auto drawn = compages::renderer::drawUrdfVisuals(*m_scene); !drawn)
+    {
+        std::cerr << "RobotIK view: " << drawn.error() << '\n';
+    }
+    for (auto const& [id, before] : links)
+    {
+        compages::world::Entity const link(world, id);
+        if (!link.has<compages::renderer::UrdfVisualsDrawn>())
+        {
+            continue; // Not drawn: a mesh before it failed.
+        }
+        m_marked.push_back(id);
+        link.children(
+            [this, &before](compages::world::Entity p_child)
+            {
+                if (!before.contains(p_child.id()))
+                {
+                    m_owned.push_back(p_child.id());
+                }
+            });
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -600,7 +732,7 @@ void RenderedScene::drawShape(compages::world::Entity p_entity,
                     float p_sy,
                     float p_sz)
     {
-        compages::world::Entity mesh = m_scene->box(p_object.name + p_name, look)
+        compages::world::Entity mesh = own(m_scene->box(p_object.name + p_name, look))
                                            .parent(p_entity)
                                            .position(p_px, p_py, p_pz)
                                            .scale(p_sx, p_sy, p_sz);
@@ -662,8 +794,8 @@ void RenderedScene::drawGround(ecs::GroundPicture const& p_ground)
     file.close();
     // The plane lies in XY and faces +Z. Compages uses Y pointing up; robot
     // ground coordinates use Z pointing up.
-    compages::world::Entity ground = m_scene->plane(
-        "Ground", compages::renderer::texture(m_ground_file.string()));
+    compages::world::Entity ground = own(m_scene->plane(
+        "Ground", compages::renderer::texture(m_ground_file.string())));
     ground
         .rotation(Radians(-0.5F * std::numbers::pi_v<float>),
                   compages::Vector3f(1.0F, 0.0F, 0.0F))
@@ -695,7 +827,7 @@ bool RenderedScene::openSheet(compages::world::Entity p_parent,
     // Unit plane faces +Z and lies in XY. This quaternion sends that +Z onto
     // the parent's +X (the painted normal) and the plane's +Y onto +Z.
     m_sheet =
-        m_scene->plane("CanvasPaint")
+        own(m_scene->plane("CanvasPaint"))
             .parent(p_parent)
             .position(0.012F, 0.0F, 0.0F)
             .rotation(compages::Quatf(0.5F, 0.5F, 0.5F, 0.5F))
@@ -807,7 +939,7 @@ void RenderedScene::drawActor(compages::world::Entity p_entity,
         return;
     }
     ActorModel& actor = m_actors[p_entity.id()];
-    actor.model = loaded.value();
+    actor.model = own(loaded.value());
     // glTF is Y up and faces +Z; an actor is Z up and faces +X. The turn of
     // 120 degrees about (1, 1, 1) sends glTF x, y, z to y, z, x.
     compages::Quatf const axes = compages::Quatf::fromAngleAxis(
@@ -818,7 +950,7 @@ void RenderedScene::drawActor(compages::world::Entity p_entity,
     auto const scale = static_cast<float>(p_look.scale);
     actor.scale = compages::Vector3f(scale, scale, scale);
     actor.model.parent(p_entity).position(0.0F, 0.0F, 0.0F).rotation(turn * axes).scale(scale);
-    actor.bubble = m_scene->world().entity(p_entity.name() + "_says");
+    actor.bubble = own(m_scene->world().entity(p_entity.name() + "_says"));
     actor.bubble.parent(p_entity);
     if (!m_font_loaded && !m_font.empty())
     {

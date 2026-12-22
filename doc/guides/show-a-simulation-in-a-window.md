@@ -55,6 +55,8 @@ while (viewer.isOpen() && !simulation.simulation().finished())
 
 The window owns the view. When the simulation closes first, the view detaches and draws nothing more; destroy the simulation or the window in any order.
 
+A world has one view at a time: the meshes that a view adds to the world use the GPU resources of that view. A second `RenderedScene` on the same world throws `std::logic_error`. Destroy the first view before you make another one: the destructor removes from the world what the view added (meshes, floor, light, cameras), and the new view draws the whole world again. A view that only detaches keeps its meshes, and draws at once when it attaches again.
+
 ## 📷 Take a picture without a screen
 
 A server, a test or a report has no screen. `OffscreenGpu` makes an OpenGL context without a window (EGL, Linux only). `RenderedScene::takePicture` draws the camera of the view into an image:

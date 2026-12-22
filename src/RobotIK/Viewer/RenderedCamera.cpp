@@ -47,6 +47,12 @@ RenderedCamera::RenderedCamera(
 }
 
 // -----------------------------------------------------------------------------
+RenderedCamera::~RenderedCamera()
+{
+    m_entity.destroy();
+}
+
+// -----------------------------------------------------------------------------
 bool RenderedCamera::capture(Camera const& /*p_camera*/,
                              CameraFrame& p_frame) noexcept
 {
