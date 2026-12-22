@@ -17,6 +17,7 @@
 #include "Compages/GPU/Errors.hpp"
 #include "Compages/Renderer/Animation/AnimationSystem.hpp"
 #include "Compages/Renderer/Animation/Animator.hpp"
+#include "Compages/Renderer/Assets/AssetManager.hpp"
 #include "Compages/Renderer/Components/MeshRenderer.hpp"
 #include "Compages/Renderer/Components/Text.hpp"
 #include "Compages/Renderer/Import/UrdfLoader.hpp"
@@ -25,7 +26,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
+#include <span>
 #include <iostream>
 #include <mutex>
 #include <numbers>
@@ -96,36 +97,80 @@ static void noShadow(compages::world::Entity p_entity)
 }
 
 // -----------------------------------------------------------------------------
-//! A grey floor picture with a grid (a line every 10 cm on 3 m), written
-//! into the temporary folder; its path.
-static std::filesystem::path floorGrid()
+//! Side, in pixels, of the floor picture (@ref floorGrid).
+static constexpr std::uint32_t FLOOR_PIXELS = 1500U;
+
+// -----------------------------------------------------------------------------
+//! A grey floor picture with a grid (a line every 10 cm on 3 m): its RGB8
+//! pixels, top row first, made once.
+static std::vector<std::uint8_t> const& floorGrid()
 {
-    // 3 m across: a line every 10 cm, a stronger one every 50 cm.
-    constexpr int SIZE = 1500;
-    constexpr int CELL = SIZE / 30;
-    std::filesystem::path const path =
-        std::filesystem::temp_directory_path() / "robotik_floor.ppm";
-    std::ofstream file(path, std::ios::binary);
-    file << "P6\n" << SIZE << ' ' << SIZE << "\n255\n";
-    std::vector<unsigned char> row(static_cast<std::size_t>(SIZE) * 3U);
-    for (int v = 0; v < SIZE; ++v)
+    static std::vector<std::uint8_t> const pixels = []()
     {
-        for (int u = 0; u < SIZE; ++u)
+        // 3 m across: a line every 10 cm, a stronger one every 50 cm.
+        constexpr int SIZE = static_cast<int>(FLOOR_PIXELS);
+        constexpr int CELL = SIZE / 30;
+        std::vector<std::uint8_t> rgb(static_cast<std::size_t>(SIZE) * SIZE * 3U);
+        for (int v = 0; v < SIZE; ++v)
         {
-            auto line = [](int p_at, int p_every, int p_width)
-            { return p_at % p_every < p_width; };
-            bool const major = line(u, CELL * 5, 4) || line(v, CELL * 5, 4);
-            bool const minor = line(u, CELL, 2) || line(v, CELL, 2);
-            unsigned char const shade = major ? 58 : minor ? 70 : 82;
-            std::size_t const i = static_cast<std::size_t>(u) * 3U;
-            row[i] = shade;
-            row[i + 1U] = static_cast<unsigned char>(shade + 2);
-            row[i + 2U] = static_cast<unsigned char>(shade + 5);
+            for (int u = 0; u < SIZE; ++u)
+            {
+                auto line = [](int p_at, int p_every, int p_width)
+                { return p_at % p_every < p_width; };
+                bool const major = line(u, CELL * 5, 4) || line(v, CELL * 5, 4);
+                bool const minor = line(u, CELL, 2) || line(v, CELL, 2);
+                std::uint8_t const shade = major ? 58 : minor ? 70 : 82;
+                std::size_t const i = (static_cast<std::size_t>(v) * SIZE + u) * 3U;
+                rgb[i] = shade;
+                rgb[i + 1U] = static_cast<std::uint8_t>(shade + 2);
+                rgb[i + 2U] = static_cast<std::uint8_t>(shade + 5);
+            }
         }
-        file.write(reinterpret_cast<char const*>(row.data()),
-                   static_cast<std::streamsize>(row.size()));
+        return rgb;
+    }();
+    return pixels;
+}
+
+// -----------------------------------------------------------------------------
+//! Adds a picture to the assets of @p_scene from memory, as a picture file
+//! would be loaded (sRGB, mipmaps, repeated). It stays on the CPU until the
+//! first picture drawn: no file, and nothing on the GPU during a step.
+//! @param p_rgb RGB8 pixels, top row first.
+//! @return Its id; invalid when it cannot be added (said on the error output).
+static compages::renderer::TextureAssetId addPicture(compages::renderer::Scene& p_scene,
+                                                     std::string p_name,
+                                                     std::uint32_t p_width,
+                                                     std::uint32_t p_height,
+                                                     std::span<std::uint8_t const> p_rgb)
+{
+    compages::renderer::TextureAsset picture;
+    picture.name = p_name;
+    picture.description = compages::gpu::TextureDesc::image(
+                              p_width, p_height, compages::gpu::PixelFormat::SRGB8A8)
+                              .wrap(compages::gpu::Wrap::Repeat);
+    picture.description.levels = 0U; // every mipmap, as a loaded file
+    // RGBA, the bottom row first: the order of a picture file loaded by
+    // Compages (it flips the rows for OpenGL).
+    picture.pixels.resize(static_cast<std::size_t>(p_width) * p_height * 4U);
+    for (std::uint32_t y = 0; y < p_height; ++y)
+    {
+        std::uint8_t const* from = p_rgb.data() + (static_cast<std::size_t>(p_height - 1U - y) * p_width * 3U);
+        std::byte* to = picture.pixels.data() + (static_cast<std::size_t>(y) * p_width * 4U);
+        for (std::uint32_t x = 0; x < p_width; ++x)
+        {
+            to[4U * x] = std::byte{ from[3U * x] };
+            to[4U * x + 1U] = std::byte{ from[3U * x + 1U] };
+            to[4U * x + 2U] = std::byte{ from[3U * x + 2U] };
+            to[4U * x + 3U] = std::byte{ 255U };
+        }
     }
-    return path;
+    auto added = p_scene.assets().addTexture(std::move(p_name), std::move(picture));
+    if (!added)
+    {
+        std::cerr << "RobotIK view: " << added.error() << '\n';
+        return {};
+    }
+    return added.value();
 }
 
 // -----------------------------------------------------------------------------
@@ -304,8 +349,9 @@ void RenderedScene::start(compages::world::Entity p_world_frame, ViewFraming con
     if (!m_grounded && !m_floor && p_framing.floor)
     {
         // A grid on the floor: distances and heights read at a glance.
-        static std::filesystem::path const grid = floorGrid();
-        m_floor = own(m_scene->plane("Floor", compages::renderer::texture(grid.string())));
+        m_floor = own(m_scene->plane("Floor"));
+        m_scene->look(m_floor.id(),
+                      addPicture(*m_scene, "robotik_floor", FLOOR_PIXELS, FLOOR_PIXELS, floorGrid()));
         // In the world, not on the robot: a floating base would carry it.
         m_floor.parent(p_world_frame).position(0.0F, 0.0F, -0.001F).scale(3.0F);
         noShadow(m_floor);
@@ -779,22 +825,16 @@ void RenderedScene::drawGround(ecs::GroundPicture const& p_ground)
     {
         return;
     }
-    m_ground_file =
-        std::filesystem::temp_directory_path() / "robotik_ground.ppm";
-    std::ofstream file(m_ground_file, std::ios::binary);
-    file << "P6\n"
-         << p_image.getWidth() << ' ' << p_image.getHeight() << "\n255\n";
-    file.write(reinterpret_cast<char const*>(p_image.getData()),
-               static_cast<std::streamsize>(p_image.getBytes().size()));
-    if (!file)
-    {
-        return;
-    }
-    file.close();
     // The plane lies in XY and faces +Z. Compages uses Y pointing up; robot
     // ground coordinates use Z pointing up.
-    compages::world::Entity ground = own(m_scene->plane(
-        "Ground", compages::renderer::texture(m_ground_file.string())));
+    compages::world::Entity ground = own(m_scene->plane("Ground"));
+    m_scene->look(ground.id(),
+                  addPicture(*m_scene,
+                             "robotik_ground",
+                             p_image.getWidth(),
+                             p_image.getHeight(),
+                             { p_image.getData(),
+                               p_image.getBytes().size() }));
     ground
         .rotation(Radians(-0.5F * std::numbers::pi_v<float>),
                   compages::Vector3f(1.0F, 0.0F, 0.0F))

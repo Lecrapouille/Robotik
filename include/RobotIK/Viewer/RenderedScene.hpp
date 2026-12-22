@@ -389,7 +389,6 @@ private:
     compages::world::Entity m_floor;
     std::vector<std::unique_ptr<RenderedCamera>> m_cameras;
     bool m_grounded = false;
-    std::filesystem::path m_ground_file;
     compages::renderer::CanvasTexture m_paint;
     compages::world::Entity m_sheet;
     double m_sheet_width = 1.0;
