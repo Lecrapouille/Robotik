@@ -92,6 +92,7 @@ using InputValues = std::map<std::string, InputValue, std::less<>>;
 //!
 //! @code
 //! controller:
+//!   decision_period: 0.05                 # s between two decisions (0: each step)
 //!   planner:
 //!     domain: scenarios/pick_and_place.domain.pddl
 //!     method: search                      # or pabt: reactive tree, no search
@@ -119,6 +120,10 @@ struct ControllerSpec
     std::optional<PlannerSpec> planner;
     //! GRAFCET of an industrial cell, or nothing.
     std::optional<GrafcetSpec> grafcet;
+    //! Time between two decisions: the controller, the planner and the
+    //! skills tick at this period, the robots move at each step
+    //! (@c Mission::step). Zero: a decision at each step.
+    Seconds decision_period{ 0.0 };
 };
 
 // ****************************************************************************

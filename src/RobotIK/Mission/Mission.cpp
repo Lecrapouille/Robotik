@@ -50,6 +50,12 @@ Mission::Mission(RobotTeam& p_team,
         robot->setLocalization(m_spec.localization);
     }
     m_team.setStartOfDay(m_spec.start_of_day);
+    if (!(m_spec.controller.decision_period.value() >= 0.0) ||
+        !std::isfinite(m_spec.controller.decision_period.value()))
+    {
+        throw std::invalid_argument("Mission: the decision period must be "
+                                    "zero or positive, and finite");
+    }
     m_queries = missionQueries();
     m_robots = m_team.robots();
     m_cell_context.team = m_robots;
@@ -251,20 +257,27 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
     start();
     // The decision side gets the time measured since its last tick: the
     // asked dt in a simulation, the true one on hardware. A clock that did
-    // not move skips the tick.
+    // not move skips the tick. With a decision period, it ticks once its
+    // period went by, and the robots move at each step in between: one
+    // thread, one clock, so a run stays the same from one time to the next.
     Seconds const before = m_team.time();
     Seconds const elapsed = m_ticked ? before - m_last_tick : p_dt;
     bool const stalled = !(elapsed.value() > 0.0);
+    // Half a step of margin: a period of five steps stays five steps when
+    // the sum of the steps rounds below it.
+    bool const due =
+        !m_ticked || elapsed.value() >= m_spec.controller.decision_period.value() -
+                                            0.5 * p_dt.value();
     if (stalled)
     {
         ++m_stalled_steps;
     }
-    else
+    else if (due)
     {
         m_ticked = true;
         m_last_tick = before;
     }
-    if (!m_suspended && !stalled)
+    if (!m_suspended && !stalled && due)
     {
         beforeDecide(before, elapsed);
         setTime(before, elapsed);

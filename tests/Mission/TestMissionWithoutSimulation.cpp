@@ -42,7 +42,10 @@ public:
     void reset(robotik::RobotIo&) override {}
 
     // -------------------------------------------------------------------------
-    void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override
+    {
+        ++writes;
+    }
 
     // -------------------------------------------------------------------------
     void read(robotik::RobotIo& p_io) noexcept override
@@ -66,6 +69,26 @@ public:
     }
 
     bool link = true; //!< A test cuts it.
+    int writes = 0;   //!< Commands sent to the robot.
+};
+
+// ****************************************************************************
+//! A skill that never ends and counts its ticks.
+// ****************************************************************************
+class CountTicks final: public robotik::Skill
+{
+public:
+
+    // -------------------------------------------------------------------------
+    robotik::Status tick(robotik::RobotContext&, robotik::Seconds p_dt) override
+    {
+        ++ticks;
+        last_dt = p_dt;
+        return robotik::Status::RUNNING;
+    }
+
+    int ticks = 0;                //!< Ticks since the start.
+    robotik::Seconds last_dt{};   //!< Time given to the last tick.
 };
 
 // -----------------------------------------------------------------------------
@@ -107,6 +130,47 @@ TEST(MissionWithoutSimulation, ASkillRunsOnARobotWithoutPhysics)
     EXPECT_THROW((void)mission.requireQuery("inside", { "a", "b" }),
                  std::invalid_argument)
         << "the truth queries belong to the simulated cell";
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
+{
+    for (double const period : { 0.0, 0.05 })
+    {
+        robotik::RobotTeam team;
+        robotik::RobotRuntime& arm = addArm(team);
+        auto driver = std::make_unique<ServoDriver>();
+        ServoDriver const& servo = *driver;
+        arm.connect(std::move(driver));
+        robotik::MissionSpec spec;
+        spec.id = "bench";
+        spec.controller.decision_period = robotik::Seconds(period);
+        robotik::Mission mission(team, spec);
+        auto skill = std::make_unique<CountTicks>();
+        CountTicks const& counter = *skill;
+        robotik::SkillId const id = mission.skills().add({ .name = "Count" }, std::move(skill));
+        mission.start();
+        mission.skills().request(id);
+        int const writes_before = servo.writes;
+        for (int i = 0; i < 100; ++i)
+        {
+            ASSERT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+        }
+
+        // The commands go to the robot at each step, whatever the period.
+        EXPECT_EQ(servo.writes - writes_before, 100) << "period " << period;
+        // The skill ticks once per period, with the time of its period.
+        int const expected = period > 0.0 ? 20 : 100;
+        EXPECT_EQ(counter.ticks, expected) << "period " << period;
+        EXPECT_NEAR(counter.last_dt.value(), period > 0.0 ? period : 0.01, 1e-9);
+    }
+
+    // A negative period is a mistake in the code.
+    robotik::RobotTeam team;
+    addArm(team).connect(std::make_unique<ServoDriver>());
+    robotik::MissionSpec spec;
+    spec.controller.decision_period = robotik::Seconds(-0.1);
+    EXPECT_THROW(robotik::Mission(team, spec), std::invalid_argument);
 }
 
 // -----------------------------------------------------------------------------

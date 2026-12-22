@@ -117,6 +117,8 @@ public:
     //! @param p_entities What the planner and the dialog may name: objects,
     //!   places, people, with their kind and their words.
     //! @param p_cell_id Name of the work area (@ref CellContext::id).
+    //! @throws std::invalid_argument when the decision period is negative or
+    //!   not finite.
     // -------------------------------------------------------------------------
     Mission(RobotTeam& p_team,
             MissionSpec p_spec,
@@ -138,8 +140,10 @@ public:
     //! Advance the run by one step, in the order described above. @c
     //! RobotContext::dt is the time since the previous decision update. The
     //! first update uses @p p_dt. Decisions are not updated if the clock has
-    //! not advanced; see @ref stalledSteps. Calls @ref start first if it
-    //! was not called.
+    //! not advanced; see @ref stalledSteps. With a decision period
+    //! (@c MissionSpec::controller.decision_period), the decisions are
+    //! updated once the period went by, and the robots move at each step in
+    //! between. Calls @ref start first if it was not called.
     //!
     //! @code
     //! while (mission.status() == robotik::Status::RUNNING ||

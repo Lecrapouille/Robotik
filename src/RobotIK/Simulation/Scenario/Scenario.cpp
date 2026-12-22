@@ -490,8 +490,15 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     scenario.mission.seed = static_cast<std::uint64_t>(seed);
     ConfigNode const& controller = node.at("controller");
     ROBOTIK_TRY(
-        controller.checkKeys({ "behavior_tree", "planner", "grafcet" },
+        controller.checkKeys({ "behavior_tree", "planner", "grafcet", "decision_period" },
                              "controller"));
+    ROBOTIK_TRY_ASSIGN(scenario.mission.controller.decision_period,
+                       controller.quantity("decision_period", Seconds(0.0)));
+    if (!(scenario.mission.controller.decision_period.value() >= 0.0) ||
+        !std::isfinite(scenario.mission.controller.decision_period.value()))
+    {
+        return failure("controller.decision_period must be zero or a positive time (s)");
+    }
     ROBOTIK_TRY_ASSIGN(scenario.mission.controller.behavior_tree,
                        packageFile(p_root, controller.text("behavior_tree")));
     if (controller.has("planner"))
