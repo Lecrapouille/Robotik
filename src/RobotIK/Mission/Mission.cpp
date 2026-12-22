@@ -148,29 +148,45 @@ void Mission::connectPerception()
             {
                 continue;
             }
+            m_taken.reserve(m_taken.size() + 1U);
+            // In the step of the robots: only note the picture, the
+            // detectors run after the move (perceive).
             camera->onFrame(
-                [this, &runtime, camera](CameraFrame const& p_frame)
+                [this, &runtime, camera](CameraFrame const& /*p_frame*/)
                 {
-                    m_detection_camera = camera;
-                    Detections const& detections =
-                        m_perception.process(p_frame);
-                    // The frame is in the base frame of its carrier; the
-                    // beliefs in the base frame of a robot alone, or in
-                    // the world frame with several robots.
-                    if (m_robots.size() == 1U &&
-                        &runtime.robot() == m_robots.front())
+                    bool const noted = std::ranges::any_of(
+                        m_taken, [camera](TakenPicture const& p_taken)
+                        { return p_taken.camera == camera; });
+                    if (!noted)
                     {
-                        m_beliefs.update(detections);
-                        return;
+                        m_taken.push_back({ camera, &runtime });
                     }
-                    Detections lifted = detections;
-                    lifted.camera = beliefFrame(*this).inverse() *
-                                    runtime.robot().getBase().pose *
-                                    lifted.camera;
-                    m_beliefs.update(lifted);
                 });
         }
     }
+}
+
+// -----------------------------------------------------------------------------
+void Mission::perceive()
+{
+    for (TakenPicture const& taken : m_taken)
+    {
+        m_detection_camera = taken.camera;
+        RobotRuntime& runtime = *taken.carrier;
+        Detections const& detections = m_perception.process(taken.camera->getFrame());
+        // The frame is in the base frame of its carrier; the beliefs in the
+        // base frame of a robot alone, or in the world frame with several
+        // robots.
+        if (m_robots.size() == 1U && &runtime.robot() == m_robots.front())
+        {
+            m_beliefs.update(detections);
+            continue;
+        }
+        Detections lifted = detections;
+        lifted.camera = beliefFrame(*this).inverse() * runtime.robot().getBase().pose * lifted.camera;
+        m_beliefs.update(lifted);
+    }
+    m_taken.clear();
 }
 
 // -----------------------------------------------------------------------------
@@ -191,6 +207,7 @@ void Mission::reset(Seed p_seed)
     m_team.getResources().restoreAll();
     m_scheduler->reset();
     m_detection_camera = nullptr;
+    m_taken.clear();
     resetRobots(p_seed);
     m_beliefs.clear();
 
@@ -275,6 +292,7 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
     }
 
     RobotRuntime::StepStatus const moved = m_team.step(p_dt);
+    perceive();
     afterMove();
     if (m_suspended)
     {

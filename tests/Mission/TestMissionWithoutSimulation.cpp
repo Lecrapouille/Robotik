@@ -11,12 +11,14 @@
 
 #include "main.hpp"
 
+#include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 #include <memory>
@@ -124,6 +126,74 @@ TEST(MissionWithoutSimulation, AStepSaysWhenARobotIsLost)
     EXPECT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::UNHEALTHY);
     driver.link = true;
     EXPECT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+}
+
+// ****************************************************************************
+//! A camera driver that gives a grey picture at each capture.
+// ****************************************************************************
+class GreyPictures final: public robotik::FrameSource
+{
+public:
+
+    // -------------------------------------------------------------------------
+    bool capture(robotik::Camera const& p_camera, robotik::CameraFrame& p_frame) noexcept override
+    {
+        auto const& intrinsics = p_camera.getIntrinsics();
+        p_frame.rgb.resize(intrinsics.width, intrinsics.height, robotik::PixelFormat::RGB8);
+        return true;
+    }
+};
+
+// ****************************************************************************
+//! A detector that counts the pictures it gets.
+// ****************************************************************************
+class CountingDetector final: public robotik::CameraDetector
+{
+public:
+
+    // -------------------------------------------------------------------------
+    explicit CountingDetector(int& p_runs) : m_runs(p_runs) {}
+
+    // -------------------------------------------------------------------------
+    void detect(robotik::CameraFrame const&, robotik::Detections&) override
+    {
+        ++m_runs;
+    }
+
+private:
+
+    int& m_runs;
+};
+
+// -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, TheDetectorsRunAfterTheStepOfTheRobots)
+{
+    robotik::RobotTeam team;
+    robotik::RobotRuntime& arm = addArm(team);
+    robotik::CameraDesc desc;
+    desc.frequency = robotik::Frequency(100.0); // a picture at each step
+    auto& camera = arm.addSensor<robotik::Camera>("camera", desc);
+    GreyPictures pictures;
+    camera.setSource(&pictures);
+    arm.connect(std::make_unique<ServoDriver>());
+    robotik::MissionSpec spec;
+    spec.id = "bench";
+    robotik::Mission mission(team, spec);
+    int runs = 0;
+    mission.perception().add<CountingDetector>(runs);
+    mission.start();
+
+    // The step of the robots takes the picture but runs no detector: a
+    // slow detector does not delay the motors.
+    team.step(0.01_s);
+    EXPECT_GT(camera.countSamples(), 0U);
+    EXPECT_EQ(runs, 0);
+
+    // The step of the mission gives the last picture of the camera to the
+    // detectors, once, after the move.
+    mission.step(0.01_s);
+    EXPECT_EQ(runs, 1);
+    EXPECT_EQ(mission.getDetectionCamera(), &camera);
 }
 
 // -----------------------------------------------------------------------------

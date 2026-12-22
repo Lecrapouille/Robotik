@@ -615,6 +615,9 @@ private:
 
     //! Feeds the beliefs from the camera frames of every robot.
     void connectPerception();
+    //! Gives the pictures taken during the move of the step to the
+    //! perception, and its detections to the beliefs.
+    void perceive();
     //! Adds the generic skills (@c Home, @c Stop...) to the scheduler.
     void addSkills();
     //! Builds the behavior tree of the mission, if it has one.
@@ -641,6 +644,17 @@ private:
     CellContext m_cell_context{ m_beliefs };
     //! Camera of the last frame given to the perception, or null.
     Camera const* m_detection_camera = nullptr;
+    //! A camera that took a picture during the move of the step, and the
+    //! robot (or the cell) that carries it.
+    struct TakenPicture
+    {
+        Camera* camera;
+        RobotRuntime* carrier;
+    };
+    //! The pictures taken during the move, given to the perception after it
+    //! (@ref perceive): the detectors never run inside the step of the
+    //! robots. One place per camera, reserved by @ref connectPerception.
+    std::vector<TakenPicture> m_taken;
     //! Detectors run on every camera frame.
     PerceptionPipeline m_perception;
     //! Scheduler of every skill.
