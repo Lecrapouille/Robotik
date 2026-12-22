@@ -10,6 +10,7 @@ Each demo is a plugin in `demos/` (the tutorial plugin HelloWorld is in `doc/tut
 | [PickAndPlace](pick-and-place.md) | Perception + skills + behavior tree or PDDL planner + faults | nominal, faults, pddl, pddl_faults, pabt | `pick_and_place_experiment` | — |
 | [Painter](painter.md) | Free bodies, trajectories in files, "nothing moved", planned layers | painter, painter_pddl | `painter_experiment` | — |
 | [LineFollower](line-follower.md) | Mobile robot, localisation, control loop | line_follower | — | `robotik-demo-line-follower` |
+| [Holonomic grid](holonomic-grid.md) | Mecanum and Kiwi wheels from one table, goal chosen with a click, an arm on the base | grid_mecanum, grid_kiwi, grid_mecanum_arm | — | — |
 | [PickAndPlace RL](pick-and-place-rl.md) | RL environment, parallel pool | pick_and_place_rl | — | `robotik-demo-pick-and-place-rl` |
 | [FlyBrain](fly-brain.md) | A biological brain as an agent | fly_obstacle_avoidance | — | `robotik-demo-fly` |
 | [HumanoidWalk](humanoid-walk.md) | A walking policy learned elsewhere (ONNX), on a floating base | walk_circle | — | — |

@@ -32,6 +32,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Flange**: the plate at the end of an arm, where a tool is screwed.
 - **Frame**: a point and three axes, to say where something is and how it is turned. RobotIK uses Z up, metres and radians.
 - **HAL (hardware abstraction layer)**: the interfaces between the robot code and the hardware or the simulator. For the joints, `RobotBackend` and `RobotIo` (`Hal/`): commands out, measures in; for the other sensors, `SensorSource` and `FrameSource`; for a simulator only, `PhysicsWorld`; and the `Clock`. A driver implements them; the skills do not change ([Backends](../architecture/07-backends.md)).
+- **Holonomic base**: a mobile base that can move in any direction on the floor without a turn first. Its wheels have small free rollers: Mecanum wheels (four wheels, rollers at 45°) or omni wheels (often three wheels at 120°, the *Kiwi* layout). See [Holonomic grid](../case-studies/holonomic-grid.md).
 - **IK (inverse kinematics)**: finding the joint angles that put the tool at a given pose.
 - **Jog**: move the robot by one small step each time a button is pushed: one joint (joint jog) or the tool along a line or about an axis (tool jog, which needs IK). See [The teach pendant](../concepts/04-teach-pendant.md).
 - **Joint**: an axis between two links. *Revolute* turns (radians); *prismatic* slides (metres).
@@ -46,6 +47,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **MoveL (linear move)**: the name, on industrial robots, of a move where the tool follows a straight line. The IK runs at each millimetre of the line, before the move: a line that cannot be done is refused before the arm moves. Use it near an object: approach, grasp, stroke. In RobotIK: `MoveLinearSkill`, a cartesian trajectory with `path: linear`. See [Joint and linear moves](../concepts/06-joint-and-linear-moves.md).
 - **MuJoCo**: the physics engine: gravity, contacts, motor forces.
 - **Noise model**: how a sensor spoils the true value: bias, random noise, rounding, limits.
+- **Odometry**: the pose of a mobile base computed from the turns of its wheels. Its error grows with the distance, so a robot corrects it with landmarks.
 - **Pace** (`Pacer`): how fast a host runs a mission: as fast as the computer can (tests, RL), in real time (the simulator), or at the rhythm of the hardware.
 - **Pinocchio**: the library that computes kinematics.
 - **Pose**: a position plus a rotation.

@@ -1,0 +1,19 @@
+world:
+  id: grid_mecanum_arm
+  entities:
+    - id: base
+      use: robotik.robots.generic.holonomic.mecanum_base
+      pose: { position: [0, 0, 0.1] }
+      sensors:
+        floor_camera:
+          type: camera
+          parent: base_link
+          position: [0, 0, -0.045]
+          rpy: [3.141592653589793, 0, 0]
+          resolution: [48, 48]
+          fov: 110
+          frequency: 40
+    # LineFollower keeps the arm at home on the moving deck.
+    - id: arm
+      use: robotik.robots.generic.arm6.arm_6axis
+      pose: { position: [0, 0, 0.22] }

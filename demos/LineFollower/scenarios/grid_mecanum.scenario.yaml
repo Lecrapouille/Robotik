@@ -1,0 +1,13 @@
+scenario:
+  id: grid_mecanum
+  description: Follow the grid with the Mecanum base and hold the requested heading.
+  world: worlds/grid_mecanum.world.yaml
+  timeout: 30
+  # Start at (0, 0). One cell is 1 m. Turn first, then move along X and Y.
+  # Use integers from -2 to 2. Positive X is 0 degrees, positive Y is 90.
+  parameters: { column: 2, row: 1, heading_deg: 0 }
+  assertions:
+    - controller.success
+    - (< grid.distance 0.01)
+    - (< grid.heading_error 0.01)
+    - (< grid.cross_track_max 0.01)

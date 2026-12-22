@@ -1,0 +1,10 @@
+id: robotik.robots.generic.holonomic
+version: 1.0.0
+license: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+source: https://github.com/Lecrapouille/RobotIK
+description: Mecanum and three-wheel Kiwi bases with visual rollers for kinematic simulation.
+models:
+  mecanum: mecanum.urdf
+  kiwi: kiwi.urdf
+robots:
+  - mobile.robot.yaml

@@ -1,0 +1,221 @@
+<?xml version="1.0"?>
+<!-- Rollers turn with the hub. Only the wheel joints move. Visuals only: no
+     inertia and no collision, so the base needs a kinematic backend (GridDrive
+     in demos/LineFollower), not MuJoCo. Rolling radius 0.1 m (roller tips);
+     wheels 0.30 m from the centre at 0, 120 and 240 degrees: keep in step
+     with KIWI in Grid.cpp. -->
+<robot name="kiwi">
+  <material name="frame"><color rgba="0.10 0.16 0.24 1"/></material>
+  <material name="deck"><color rgba="0.21 0.55 0.68 1"/></material>
+  <material name="roller"><color rgba="0.18 0.20 0.22 1"/></material>
+  <material name="orange"><color rgba="1 0.48 0.05 1"/></material>
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0.03" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.235" length="0.14"/></geometry>
+      <material name="frame"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.11" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.235" length="0.02"/></geometry>
+      <material name="deck"/>
+    </visual>
+    <visual>
+      <origin xyz="0.2 0 0.124" rpy="0 0 0"/>
+      <geometry><box size="0.055 0.13 0.008"/></geometry>
+      <material name="orange"/>
+    </visual>
+  </link>
+  <joint name="front_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="front_wheel"/>
+    <origin xyz="0.30000000 0.00000000 0" rpy="0 0 1.570796327"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="10" velocity="20"/>
+  </joint>
+  <link name="front_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.57079633 0 0"/>
+      <geometry><cylinder radius="0.072" length="0.115"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <visual>
+      <origin xyz="0.000000 0 0.084000" rpy="0.0000000 1.5707963 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.049374 0 0.067957" rpy="0.0000000 2.1991149 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.079889 0 0.025957" rpy="0.0000000 2.8274334 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.079889 0 -0.025957" rpy="0.0000000 3.4557519 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.049374 0 -0.067957" rpy="0.0000000 4.0840704 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.000000 0 -0.084000" rpy="0.0000000 4.7123890 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.049374 0 -0.067957" rpy="0.0000000 5.3407075 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.079889 0 -0.025957" rpy="0.0000000 5.9690260 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.079889 0 0.025957" rpy="0.0000000 6.5973446 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.049374 0 0.067957" rpy="0.0000000 7.2256631 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+  </link>
+  <joint name="rear_left_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="rear_left_wheel"/>
+    <origin xyz="-0.15000000 0.25980762 0" rpy="0 0 3.665191429"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="10" velocity="20"/>
+  </joint>
+  <link name="rear_left_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.57079633 0 0"/>
+      <geometry><cylinder radius="0.072" length="0.115"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <visual>
+      <origin xyz="0.000000 0 0.084000" rpy="0.0000000 1.5707963 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.049374 0 0.067957" rpy="0.0000000 2.1991149 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.079889 0 0.025957" rpy="0.0000000 2.8274334 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.079889 0 -0.025957" rpy="0.0000000 3.4557519 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.049374 0 -0.067957" rpy="0.0000000 4.0840704 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.000000 0 -0.084000" rpy="0.0000000 4.7123890 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.049374 0 -0.067957" rpy="0.0000000 5.3407075 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.079889 0 -0.025957" rpy="0.0000000 5.9690260 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.079889 0 0.025957" rpy="0.0000000 6.5973446 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.049374 0 0.067957" rpy="0.0000000 7.2256631 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+  </link>
+  <joint name="rear_right_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="rear_right_wheel"/>
+    <origin xyz="-0.15000000 -0.25980762 0" rpy="0 0 -0.523598776"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="10" velocity="20"/>
+  </joint>
+  <link name="rear_right_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.57079633 0 0"/>
+      <geometry><cylinder radius="0.072" length="0.115"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <visual>
+      <origin xyz="0.000000 0 0.084000" rpy="0.0000000 1.5707963 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.049374 0 0.067957" rpy="0.0000000 2.1991149 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.079889 0 0.025957" rpy="0.0000000 2.8274334 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.079889 0 -0.025957" rpy="0.0000000 3.4557519 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.049374 0 -0.067957" rpy="0.0000000 4.0840704 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="0.000000 0 -0.084000" rpy="0.0000000 4.7123890 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.049374 0 -0.067957" rpy="0.0000000 5.3407075 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.079889 0 -0.025957" rpy="0.0000000 5.9690260 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.079889 0 0.025957" rpy="0.0000000 6.5973446 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.049374 0 0.067957" rpy="0.0000000 7.2256631 0"/>
+      <geometry><cylinder radius="0.016" length="0.048"/></geometry>
+      <material name="roller"/>
+    </visual>
+  </link>
+</robot>

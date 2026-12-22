@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+// ****************************************************************************
+//! @file
+//! Drive a holonomic base (Mecanum or Kiwi wheels) on a floor grid of black
+//! lines, one metre apart, to a crossing and a heading. The robot turns in
+//! place, then follows its row to the column of the goal, then the column
+//! to the row of the goal. A camera under the chassis keeps it on the line.
+//!
+//! @par Contract
+//! The world has a robot @c base with the motors of a Mecanum base
+//! (@c front_left ...) or of a Kiwi base (@c front, @c rear_left,
+//! @c rear_right) and a camera @c floor_camera. An optional robot @c arm
+//! rides on the deck at home: it only follows the base (see the limits in
+//! doc/case-studies/holonomic-grid.md). The scenario parameters @c column,
+//! @c row (integers from -2 to 2) and @c heading_deg give the goal; a wrong
+//! value is a load error. @ref GridLogic::aim changes the goal during a run;
+//! the robot takes it at the next crossing.
+// ****************************************************************************
+
+#pragma once
+
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+
+#include "Compages/World/Entity.hpp"
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+
+namespace robotik
+{
+class Camera;
+class Motor;
+class RobotRuntime;
+} // namespace robotik
+
+class GridCamera;
+
+// ****************************************************************************
+//! Goal of the base: a crossing of the grid and a heading.
+// ****************************************************************************
+struct GridGoal
+{
+    //! Half the number of lines: indices go from -EXTENT to EXTENT.
+    static constexpr int EXTENT = 2;
+
+    int column = 0;             //!< Index along X; one cell is 1 m.
+    int row = 0;                //!< Index along Y.
+    robotik::Radians heading{}; //!< 0 faces +X, pi/2 faces +Y.
+};
+
+// ****************************************************************************
+//! One wheel: its motor and how a body velocity becomes its rim speed.
+// ****************************************************************************
+struct GridWheel
+{
+    char const* motor; //!< Actuator name in the robot file.
+    double forward;    //!< Rim speed per m/s along the body X axis.
+    double lateral;    //!< Rim speed per m/s along the body Y axis.
+    double turn;       //!< Rim speed per rad/s about Z, in metres.
+};
+
+// ****************************************************************************
+//! Scenario logic of the grid scenarios (grid_mecanum, grid_kiwi,
+//! grid_mecanum_arm).
+//!
+//! Why: show that one controller drives two wheel layouts, given as a table
+//! of @ref GridWheel.
+//! How: the logic plugs a kinematic backend (wheels without slip) and a
+//! floor camera that reads the painted grid, so no physics engine is used.
+//! Limits: the wheel geometry is written in Grid.cpp and in the URDF of the
+//! pack robotik.robots.generic.holonomic; change both together.
+//!
+//! @code
+//! { "grid_mecanum", makeGrid }   // in the plugin table (Plugin.cpp)
+//! @endcode
+// ****************************************************************************
+class GridLogic final: public robotik::ScenarioLogic
+{
+public:
+
+    //! What the base does now.
+    enum class Phase
+    {
+        Turn,        //!< Turns in place to the goal heading.
+        AlongRow,    //!< Follows its row to the column of the goal.
+        AlongColumn, //!< Follows the column of the goal to its row.
+        Done         //!< Stopped on the goal.
+    };
+
+    GridLogic();
+    ~GridLogic() override;
+
+    // -------------------------------------------------------------------------
+    //! Asks for another goal. The base takes it when it stands on a crossing
+    //! (at once when it is stopped or turning), so it never leaves the lines.
+    //! A reset keeps the last goal asked.
+    //! @param p_goal Indices from -EXTENT to EXTENT; others are clamped.
+    // -------------------------------------------------------------------------
+    void aim(GridGoal p_goal);
+
+    void setup(robotik::SimulatedMission& p_mission) override;
+    void reset(robotik::SimulatedMission& p_mission,
+               robotik::Seed p_seed) override;
+    void act(robotik::RobotContext& p_context, robotik::Seconds p_dt) override;
+    void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
+    void observe(robotik::SimulatedMission const& p_mission,
+                 robotik::Seconds p_dt) override;
+    void measure(robotik::SimulatedMission const& p_mission,
+                 robotik::Metrics& p_metrics) const override;
+    [[nodiscard]] robotik::Status
+    status(robotik::RobotContext const& p_context) const override;
+
+    //! @return The goal the base drives to now.
+    [[nodiscard]] GridGoal const& getGoal() const
+    {
+        return m_goal;
+    }
+
+    //! @return The goal asked by @ref aim and not taken yet.
+    [[nodiscard]] std::optional<GridGoal> const& getNextGoal() const
+    {
+        return m_next;
+    }
+
+    //! @return What the base does now.
+    [[nodiscard]] Phase getPhase() const
+    {
+        return m_phase;
+    }
+
+private:
+
+    //! Takes @ref m_next when the base stands on a crossing.
+    void takeNextGoal(robotik::Pose const& p_pose);
+
+    Phase m_phase = Phase::Turn;
+    GridGoal m_goal{};
+    std::optional<GridGoal> m_next;
+    //! Y of the row the base follows in @ref Phase::AlongRow (m).
+    double m_lane = 0;
+    std::span<GridWheel const> m_layout;
+    std::array<robotik::Motor*, 4> m_motors{};
+    std::unique_ptr<GridCamera> m_source;
+    robotik::Camera* m_camera = nullptr;
+    std::optional<double> m_offset;
+    std::uint64_t m_frame = 0;
+    unsigned m_fixes = 0;
+    bool m_along_x = false;
+    robotik::RobotRuntime* m_base = nullptr;
+    robotik::RobotRuntime* m_arm = nullptr;
+    //! Marks of the goal on the floor: four sides of a square, heading tab.
+    std::array<compages::world::Entity, 5> m_marks{};
+    //! Goal last drawn by @ref simulate.
+    std::optional<GridGoal> m_drawn;
+    double m_cross = 0;
+    double m_mount = 0;
+    double m_mount_yaw = 0;
+};
+
+//! Create a controller and its simulation for one grid run.
+std::unique_ptr<robotik::ScenarioLogic> makeGrid();

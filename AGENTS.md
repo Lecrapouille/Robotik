@@ -140,7 +140,8 @@ external/cmake/  CMake superbuild of MuJoCo + Pinocchio (+Eigen, Boost, urdfdom)
 Plugins: HelloWorld (tutorial + test fixture), Chatbot (tutorial: a
 language model answers and calls dialog tools; HTTP models in
 src/llm/, linked by the hosts), PickAndPlace (reference: BT,
-faults, RL scenario), Painter, LineFollower, FlyBrain, HumanoidWalk (ONNX policy),
+faults, RL scenario), Painter, LineFollower (+ grid_* scenarios: Mecanum/Kiwi
+holonomic bases, Grid goal panel, an arm copied onto the base), FlyBrain, HumanoidWalk (ONNX policy),
 DualArm (two robots, parallel and temporal PDDL plans), MicroDuck (a small
 walking robot pushing a box in a room, ONNX policy), Reception (people
 played by a story in the hall of a reception robot; the robot looks at,

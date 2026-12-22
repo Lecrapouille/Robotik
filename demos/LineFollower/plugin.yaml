@@ -4,13 +4,15 @@ plugin:
   version: 1.0.0
   api_version: 1
   category: Mobile
-  description: A mobile robot follows a line and localizes itself with AprilTag markers (OpenCV).
+  description: Follow an AprilTag track with a differential drive or a grid with Mecanum or Kiwi wheels.
 
 library:
   entrypoint: librobotik_line_follower.so
 
 resources:
   packs:
+    - { id: robotik.robots.generic.holonomic, version: "1.0" }
+    - { id: robotik.robots.generic.arm6, version: "1.0" }
     - { id: robotik.robots.generic.diffdrive, version: "1.0" }
 
 # List the plugin libraries and their licenses. For a thirdparties entry with
@@ -32,3 +34,6 @@ scenarios:
   directory: scenarios
   entries:
     - { id: line_follower, name: Line follower, file: line_follower.scenario.yaml }
+    - { id: grid_mecanum, name: Grid - Mecanum, file: grid_mecanum.scenario.yaml }
+    - { id: grid_kiwi, name: Grid - Kiwi, file: grid_kiwi.scenario.yaml }
+    - { id: grid_mecanum_arm, name: Grid - Mecanum Arm, file: grid_mecanum_arm.scenario.yaml }

@@ -1,0 +1,13 @@
+scenario:
+  id: grid_kiwi
+  description: Follow the grid with the Kiwi base and hold the requested heading.
+  world: worlds/grid_kiwi.world.yaml
+  timeout: 30
+  # Start at (0, 0). One cell is 1 m. Turn first, then move along X and Y.
+  # Use integers from -2 to 2. Positive X is 0 degrees, positive Y is 90.
+  parameters: { column: -1, row: 2, heading_deg: 90 }
+  assertions:
+    - controller.success
+    - (< grid.distance 0.01)
+    - (< grid.heading_error 0.01)
+    - (< grid.cross_track_max 0.01)

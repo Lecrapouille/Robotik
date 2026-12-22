@@ -67,5 +67,6 @@ The plugin needs OpenCV (the `core` and `imgproc` modules only) and AprilTag at 
 
 ## 🔗 See also
 
+- [Holonomic grid](holonomic-grid.md): the same floor camera under Mecanum and Kiwi bases, in the same plugin.
 - [Truth and belief](../architecture/10-truth-and-belief.md): what the robot knows, against what is true.
 - [Skills, the scheduler and behavior trees](../concepts/07-skills-and-behavior-trees.md): why a failure of a skill is not the end of the run.
