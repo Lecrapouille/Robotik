@@ -68,6 +68,16 @@ public:
     void start(Motion p_motion);
 
     // ------------------------------------------------------------------------
+    //! Starts a move as @ref start does, and gives back the move it replaces.
+    //! Both are moved, not copied: in the cycle, a player of a sequence
+    //! planned before (@ref TrajectoryPlayer) switches its moves without
+    //! allocation, when they drive the same number of joints.
+    //! @param p_motion The planned move.
+    //! @return The move played before (empty when none).
+    // ------------------------------------------------------------------------
+    [[nodiscard]] Motion replace(Motion p_motion);
+
+    // ------------------------------------------------------------------------
     //! Advances the move by one step and commands the joints, without
     //! allocation: call it in the control cycle.
     //! @param p_joints Joints of the robot the move was planned for.

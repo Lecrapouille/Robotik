@@ -171,95 +171,118 @@ bool TrajectoryPlayer::prepare(Robot const& p_robot, Trajectory p_trajectory)
 }
 
 // ----------------------------------------------------------------------------
-bool TrajectoryPlayer::begin(Robot const& p_robot)
+//! Writes into @p p_joints (all the joints, by id) the last row of
+//! @p p_motion: where the move leaves the joints it drives.
+// ----------------------------------------------------------------------------
+static void takeEnd(Motion const& p_motion, std::vector<double>& p_joints)
 {
-    auto const index = static_cast<std::size_t>(m_cursor);
-    m_start = command(p_robot);
-    m_goal = m_start;
-    m_time = Seconds(0.0);
+    std::size_t const last = (countSamples(p_motion) - 1U) * p_motion.joints;
+    for (std::size_t column = 0; column < p_motion.ids.size(); ++column)
+    {
+        p_joints[p_motion.ids[column]] = p_motion.positions[last + column];
+    }
+}
+
+// ----------------------------------------------------------------------------
+Result<Motion> TrajectoryPlayer::plan(Robot const& p_robot,
+                                      std::size_t p_index,
+                                      std::vector<double>& p_from) const
+{
+    JointSet const& joints = p_robot.getJoints();
+    MotionState from;
+    from.position = p_from;
+    from.velocity.assign(p_from.size(), 0.0);
+    from.acceleration.assign(p_from.size(), 0.0);
+    std::vector<double> goal = p_from;
     std::optional<Seconds> asked;
     if (auto const* joint = std::get_if<JointTrajectory>(&m_trajectory))
     {
-        // A joint not named keeps the value it has now.
-        for (auto const& [id, value] : m_targets[index])
+        // A joint not named keeps the value it has before the move.
+        for (auto const& [id, value] : m_targets[p_index])
         {
-            m_goal[id] = value;
+            goal[id] = value;
         }
-        asked = joint->waypoints[index].duration;
+        asked = joint->waypoints[p_index].duration;
     }
     else
     {
         auto const& path = std::get<CartesianTrajectory>(m_trajectory);
-        CartesianWaypoint const& waypoint = path.waypoints[index];
+        CartesianWaypoint const& waypoint = path.waypoints[p_index];
         asked = waypoint.duration;
         if (path.path == CartesianTrajectory::Path::Linear)
         {
-            // A straight line: planned whole now, it cannot fail on the way.
-            JointSet const& joints = p_robot.getJoints();
-            MotionState from;
-            from.position = m_start;
-            from.velocity.assign(m_start.size(), 0.0);
-            from.acceleration.assign(m_start.size(), 0.0);
-            auto motion = planLinearMove(
-                p_robot,
-                from,
-                m_link,
-                waypoint.pose,
-                limitsOf(joints),
-                std::max(asked.value_or(MIN_DURATION), MIN_DURATION));
+            auto motion = planLinearMove(p_robot,
+                                         from,
+                                         m_link,
+                                         waypoint.pose,
+                                         limitsOf(joints),
+                                         std::max(asked.value_or(MIN_DURATION), MIN_DURATION));
             if (!motion)
             {
-                fail(m_link + " cannot follow the straight line to waypoint " +
-                     std::to_string(index) + ": " + motion.error());
-                return false;
+                return failure(m_link + " cannot follow the straight line to waypoint " +
+                               std::to_string(p_index) + ": " + motion.error());
             }
-            m_duration = motion.value().duration;
-            m_player.start(motion.take());
-            return true;
+            takeEnd(motion.value(), p_from);
+            return motion;
         }
-        std::vector<double> seed = m_start;
-        for (auto const& [id, value] : m_seeds[index])
+        std::vector<double> seed = p_from;
+        for (auto const& [id, value] : m_seeds[p_index])
         {
             seed[id] = value;
         }
-        if (!solve(p_robot, waypoint.pose, seed, m_goal))
+        if (!solve(p_robot, waypoint.pose, seed, goal))
         {
-            fail(m_link + " cannot reach waypoint " + std::to_string(index) +
-                 " (IK did not converge)");
-            return false;
+            return failure(m_link + " cannot reach waypoint " + std::to_string(p_index) +
+                           " (IK did not converge)");
         }
     }
-    // A joint move: planned once, under the limits of each joint.
-    JointSet const& joints = p_robot.getJoints();
+    // A joint move, under the limits of each joint.
     for (JointId id = 0; id < joints.countJoints(); ++id)
     {
-        m_goal[id] =
-            joints.isPrismatic(id)
-                ? detail::clampJoint(
-                      joints, joints.requirePrismatic(id), Length(m_goal[id]))
-                      .value()
-                : detail::clampJoint(
-                      joints, joints.requireRevolute(id), Radians(m_goal[id]))
-                      .value();
+        goal[id] = joints.isPrismatic(id)
+                       ? detail::clampJoint(joints, joints.requirePrismatic(id), Length(goal[id]))
+                             .value()
+                       : detail::clampJoint(joints, joints.requireRevolute(id), Radians(goal[id]))
+                             .value();
     }
-    MotionState from;
-    from.position = m_start;
-    from.velocity.assign(m_start.size(), 0.0);
-    from.acceleration.assign(m_start.size(), 0.0);
-    auto motion =
-        planJointMove(joints,
-                      from,
-                      m_goal,
-                      limitsOf(joints),
-                      std::max(asked.value_or(MIN_DURATION), MIN_DURATION));
+    auto motion = planJointMove(joints,
+                                from,
+                                goal,
+                                limitsOf(joints),
+                                std::max(asked.value_or(MIN_DURATION), MIN_DURATION));
     if (!motion)
     {
-        fail("cannot move to waypoint " + std::to_string(index) + ": " +
-             motion.error());
-        return false;
+        return failure("cannot move to waypoint " + std::to_string(p_index) + ": " +
+                       motion.error());
     }
-    m_duration = motion.value().duration;
-    m_player.start(motion.take());
+    takeEnd(motion.value(), p_from);
+    return motion;
+}
+
+// ----------------------------------------------------------------------------
+bool TrajectoryPlayer::planMoves(Robot const& p_robot, std::vector<std::size_t> p_order)
+{
+    // Each move starts where the one before ends; the first where the robot
+    // is commanded now.
+    std::vector<double> at = command(p_robot);
+    std::vector<Motion> moves;
+    moves.reserve(p_order.size());
+    for (std::size_t const index : p_order)
+    {
+        auto motion = plan(p_robot, index, at);
+        if (!motion)
+        {
+            fail(motion.error());
+            return false;
+        }
+        moves.push_back(motion.take());
+    }
+    m_moves = std::move(moves);
+    m_order = std::move(p_order);
+    m_move = 0U;
+    m_time = Seconds(0.0);
+    m_cursor = static_cast<int>(m_order[0]);
+    (void)m_player.replace(std::move(m_moves[0]));
     return true;
 }
 
@@ -272,10 +295,22 @@ bool TrajectoryPlayer::play(Robot& p_robot,
     {
         return false;
     }
+    // Every move is planned now: the replay finds no error on its way and
+    // plans nothing in the cycle. A loop adds the move from the last
+    // waypoint back to the first.
+    std::size_t const count = countWaypoints(m_trajectory);
+    std::vector<std::size_t> order(count);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        order[i] = i;
+    }
+    if (p_loop)
+    {
+        order.push_back(0U);
+    }
     m_loop = p_loop;
     m_sequence = true;
-    m_cursor = 0;
-    m_playing = begin(p_robot);
+    m_playing = planMoves(p_robot, std::move(order));
     return m_playing;
 }
 
@@ -293,9 +328,9 @@ bool TrajectoryPlayer::goTo(Robot& p_robot,
     {
         return false;
     }
+    m_loop = false;
     m_sequence = false;
-    m_cursor = static_cast<int>(p_index);
-    m_playing = begin(p_robot);
+    m_playing = planMoves(p_robot, { p_index });
     return m_playing;
 }
 
@@ -316,27 +351,31 @@ void TrajectoryPlayer::update(Robot& p_robot, Seconds p_dt)
     }
     m_time += p_dt;
     m_player.update(p_robot.getJoints(), p_dt);
-    if (m_time + Seconds(1e-12) < m_duration)
+    if (m_time + Seconds(1e-12) < m_player.getMotion().duration)
     {
         return;
     }
-    if (!m_sequence)
+    std::size_t next = m_move + 1U;
+    if (!m_sequence || (next == m_moves.size() && !m_loop))
     {
         m_playing = false;
+        m_cursor = -1;
         return;
     }
-    ++m_cursor;
-    if (m_cursor >= static_cast<int>(countWaypoints(m_trajectory)))
+    if (next == m_moves.size())
     {
-        if (!m_loop)
-        {
-            m_playing = false;
-            m_cursor = -1;
-            return;
-        }
-        m_cursor = 0;
+        // After the move back to the first waypoint, on to the second.
+        next = 1U;
     }
-    m_playing = begin(p_robot);
+    m_time = Seconds(0.0);
+    if (next == m_move)
+    {
+        return; // One waypoint in a loop: the robot stays on it.
+    }
+    // Switched, not copied: no allocation in the cycle.
+    m_moves[m_move] = m_player.replace(std::move(m_moves[next]));
+    m_move = next;
+    m_cursor = static_cast<int>(m_order[m_move]);
 }
 
 } // namespace robotik

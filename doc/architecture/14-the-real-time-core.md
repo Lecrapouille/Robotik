@@ -79,12 +79,12 @@ Reading and writing are two moments. A step is `secure`, `write`, the physics (i
 
 ## 🧪 How it is checked
 
-`make rt-witness` ([check_rt_witness.py](../../tests/scripts/check_rt_witness.py)) builds a small program, the **witness**, that is what a motor program needs and nothing more: a team of one arm, an IMU with 20 ms of latency, a range scanner of 8 beams, a fake driver that loses the link for 10 steps in each 100, with a reason longer than the small buffer of a `std::string`, a planned move and an inverse kinematics search at each of 1000 steps. The script compiles it with the include folders of rt only, links it with `librobotik-rt` alone, then runs it. The witness replaces `malloc` and counts the calls made after `activate()`:
+`make rt-witness` ([check_rt_witness.py](../../tests/scripts/check_rt_witness.py)) builds a small program, the **witness**, that is what a motor program needs and nothing more: a team of one arm, an IMU with 20 ms of latency, a range scanner of 8 beams, a fake driver that loses the link for 10 steps in each 100, with a reason longer than the small buffer of a `std::string`, a planned move and an inverse kinematics search at each of 1000 steps. A second arm replays three waypoints in a loop with a `TrajectoryPlayer` for 5000 steps. The script compiles it with the include folders of rt only, links it with `librobotik-rt` alone, then runs it. The witness replaces `malloc` and counts the calls made after `activate()`:
 
 ```text
 == Link with librobotik-rt alone: ok
 == Run: exit 0
-   allocations in 1000 steps: 0 without sensors (a move played, 1000 inverse kinematics solved), 0 with an IMU and a range scanner
+   allocations in 1000 steps: 0 without sensors (a move played, 1000 inverse kinematics solved), 0 with an IMU and a range scanner; 0 in 5000 steps replaying a trajectory in a loop (9 moves switched)
 == Mission linked with librobotik-core and librobotik-rt alone: ok
    mission on a robot without physics: Raise succeeded at 1.37 s
 ```
@@ -96,7 +96,6 @@ The second program links a `Mission` with core and rt, and runs the skill `Raise
 - The witness measures allocations, not time. No test measures the duration of a step or the missed deadlines on a real computer.
 - `make rt-witness` prints a report and exits 0 even when a check fails. Only `--strict` makes it fail. Its counter is in the witness program, not yet in a GoogleTest guard.
 - The behavior tree, the skills and the planner run in the same thread and the same step as the motors. A slow plan delays the step. A real robot will need a real-time thread for the motors and another thread for the decisions. The detectors of the cameras already run outside the step of the robots: a camera callback only notes the picture, and `Mission::step` gives it to the perception after the move.
-- `TrajectoryPlayer` plans each segment when it reaches it, inside the step, and allocates. `MotionPlayer` with a move planned before the cycle does not.
 - A camera allocates its image at the first capture and when the size changes. A camera is not a sensor of the fast loop.
 - A simulated range scanner calls a `std::function` (`setObstacleQuery`) to see the objects of the 3D scene. It does not allocate, but it is a hook of the simulation inside a sensor of rt.
 - librobotik-rt is not compiled with `-fno-exceptions` yet: three files wait (see above). A write refused by the resource manager, inside the cycle, calls `raise`: without exceptions, it stops the program instead of returning a status.

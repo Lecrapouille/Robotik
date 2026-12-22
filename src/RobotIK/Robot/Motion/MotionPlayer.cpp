@@ -27,6 +27,14 @@ void MotionPlayer::start(Motion p_motion)
 }
 
 // ----------------------------------------------------------------------------
+Motion MotionPlayer::replace(Motion p_motion)
+{
+    Motion before = std::move(m_motion);
+    start(std::move(p_motion));
+    return before;
+}
+
+// ----------------------------------------------------------------------------
 bool MotionPlayer::update(JointSet& p_joints, Seconds p_dt)
 {
     if (!m_playing)

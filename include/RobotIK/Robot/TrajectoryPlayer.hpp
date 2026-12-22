@@ -17,17 +17,18 @@
 //!   it starts, not at each step.
 //! - Expects: a @ref robotik::RobotRuntime steps after each @ref update,
 //!   and nothing else writes targets at the same time.
-//! - Errors: a trajectory that does not fit the robot is refused by
-//!   @ref play and @ref goTo (@c false). A pose out of reach during the
-//!   replay stops it. @ref getError tells why.
-//! - Limits: the player plans each segment when it reaches it, so it
-//!   allocates in the cycle once per segment; @ref robotik::MotionPlayer does
-//!   not (ROADMAP-TEMPS-REEL.md, P8).
+//! - Errors: a trajectory that does not fit the robot, or a waypoint out of
+//!   reach, is refused by @ref play and @ref goTo (@c false) before the
+//!   robot moves. @ref getError tells why.
+//! - Real time: @ref play and @ref goTo plan every move (they allocate);
+//!   @ref update only plays them and switches from one to the next, without
+//!   allocation.
 // ****************************************************************************
 
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Robot/Motion/MotionPlayer.hpp"
 #include "RobotIK/Robot/Trajectory.hpp"
 
@@ -90,12 +91,14 @@ public:
 
     // -------------------------------------------------------------------------
     //! Goes through every waypoint, in order, starting from where the robot
-    //! is commanded now.
+    //! is commanded now. Plans every move now, each from the end of the one
+    //! before.
     //! @param p_robot Robot to move.
     //! @param p_trajectory Waypoints; copied, so it can change after.
     //! @param p_loop After the last waypoint, go back to the first.
     //! @return False, with @ref getError, when the trajectory is empty or
-    //!   does not fit the robot (unknown joint, link or frame).
+    //!   does not fit the robot (unknown joint, link or frame), or a move
+    //!   cannot be planned (a pose out of reach); the robot does not move.
     // -------------------------------------------------------------------------
     bool play(Robot& p_robot, Trajectory p_trajectory, bool p_loop);
 
@@ -157,9 +160,18 @@ private:
     bool prepare(Robot const& p_robot, Trajectory p_trajectory);
 
     // -------------------------------------------------------------------------
-    //! Starts the move to waypoint @ref m_cursor; false stops the replay.
+    //! Plans the move to waypoint @p p_index from the joints @p p_from (every
+    //! joint, by id). On success @p p_from becomes the end of the move.
     // -------------------------------------------------------------------------
-    bool begin(Robot const& p_robot);
+    [[nodiscard]] Result<Motion> plan(Robot const& p_robot,
+                                      std::size_t p_index,
+                                      std::vector<double>& p_from) const;
+
+    // -------------------------------------------------------------------------
+    //! Plans the moves to the waypoints of @p p_order, then starts the first;
+    //! false, with the error, when one cannot be planned.
+    // -------------------------------------------------------------------------
+    bool planMoves(Robot const& p_robot, std::vector<std::size_t> p_order);
 
     // -------------------------------------------------------------------------
     //! Joint targets now (where the commanded joints are going).
@@ -189,16 +201,18 @@ private:
     std::vector<std::vector<std::pair<JointId, double>>> m_seeds;
     //! Link moved by a cartesian trajectory.
     std::string m_link;
-    //! Joints at the start of the move.
-    std::vector<double> m_start;
-    //! Joints at the end of the move.
-    std::vector<double> m_goal;
+    //! The moves of the replay, planned by @ref play or @ref goTo, in the
+    //! order they play. The one playing is in @ref m_player (its place here
+    //! is empty until the next switch).
+    std::vector<Motion> m_moves;
+    //! The waypoint each move goes to.
+    std::vector<std::size_t> m_order;
+    //! The move playing, in @ref m_moves.
+    std::size_t m_move = 0;
     //! Plays the move to the current waypoint.
     MotionPlayer m_player;
     //! Time since the start of the move (s).
     Seconds m_time{ 0.0 };
-    //! Duration of the move (s).
-    Seconds m_duration{ 0.0 };
     //! A replay runs.
     bool m_playing = false;
     //! The replay goes through all the waypoints (@ref play), not one

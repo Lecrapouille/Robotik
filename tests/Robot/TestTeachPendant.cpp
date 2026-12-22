@@ -409,3 +409,50 @@ TEST(TrajectoryPlayer, AMoveWithoutDurationUsesTheSpeedLimits)
     EXPECT_NEAR(robot.getJoints().getTarget(1), 0.3, 1e-9);
     EXPECT_GE(time, robotik::TrajectoryPlayer::MIN_DURATION.value());
 }
+
+// -----------------------------------------------------------------------------
+TEST(TrajectoryPlayer, AWaypointOutOfReachIsRefusedBeforeTheRobotMoves)
+{
+    robotik::StandaloneRobot arm = readyArm(false);
+    robotik::Robot& robot = arm.robot();
+    std::string const& tool = robot.getTool();
+    robotik::Pose near = robot.requireFramePose(tool);
+    near.position.x += 0.02;
+    robotik::Pose far = near;
+    far.position.x += 50.0; // far beyond the arm
+
+    robotik::CartesianTrajectory path;
+    path.frame = robot.getId();
+    path.waypoints.push_back({ "near", near, std::nullopt, 0.5_s });
+    path.waypoints.push_back({ "far", far, std::nullopt, 0.5_s });
+    robotik::JointPosture const before = commanded(robot);
+
+    robotik::TrajectoryPlayer player;
+    EXPECT_FALSE(player.play(robot, path, false));
+    EXPECT_FALSE(player.isPlaying());
+    EXPECT_NE(player.getError().find("waypoint 1"), std::string::npos) << player.getError();
+    EXPECT_EQ(commanded(robot).angles, before.angles) << "the robot did not move";
+}
+
+// -----------------------------------------------------------------------------
+TEST(TrajectoryPlayer, ALoopGoesBackToTheFirstWaypointAndOn)
+{
+    robotik::StandaloneRobot arm = readyArm(false);
+    robotik::Robot& robot = arm.robot();
+    robotik::JointTrajectory move;
+    move.waypoints.push_back({ "a", { .angles = { { "joint1", 0.2_rad } } }, 0.1_s });
+    move.waypoints.push_back({ "b", { .angles = { { "joint1", 0.4_rad } } }, 0.1_s });
+    robotik::TrajectoryPlayer player;
+    ASSERT_TRUE(player.play(robot, move, true)) << player.getError();
+    std::vector<int> visited{ player.getTargetIndex() };
+    for (int i = 0; i < 400 && visited.size() < 5U; ++i)
+    {
+        player.update(robot, 0.01_s);
+        if (player.getTargetIndex() != visited.back())
+        {
+            visited.push_back(player.getTargetIndex());
+        }
+    }
+    EXPECT_EQ(visited, (std::vector<int>{ 0, 1, 0, 1, 0 }));
+    EXPECT_TRUE(player.isPlaying());
+}

@@ -80,6 +80,7 @@ WITNESS = r'''
 #include "RobotIK/Robot/RobotTeam.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
+#include "RobotIK/Robot/TrajectoryPlayer.hpp"
 
 #include <cstddef>
 #include <cstdio>
@@ -189,6 +190,30 @@ static std::size_t run(robotik::RobotTeam& p_team, FakeDriver& p_driver,
     return g_allocations;
 }
 
+//! Runs 5000 steps of an active team whose robot replays a trajectory in a
+//! loop: play planned every move, the steps switch from one to the next.
+//! @return The allocations made by the steps.
+static std::size_t replay(robotik::RobotTeam& p_team, robotik::Robot& p_robot,
+                          robotik::TrajectoryPlayer& p_player, int& p_switches)
+{
+    p_team.activate();
+    int index = p_player.getTargetIndex();
+    g_allocations = 0;
+    g_counting = true;
+    for (int i = 0; i < 5000; ++i)
+    {
+        p_player.update(p_robot, 0.001_s);
+        if (p_player.getTargetIndex() != index)
+        {
+            index = p_player.getTargetIndex();
+            ++p_switches;
+        }
+        p_team.step(0.001_s);
+    }
+    g_counting = false;
+    return g_allocations;
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 2)
@@ -238,11 +263,34 @@ int main(int argc, char** argv)
     runtime.connect(std::move(owned));
     std::size_t const sensor_allocations = run(team, driver);
 
+    // A robot that replays three waypoints in a loop (TrajectoryPlayer).
+    robotik::RobotTeam replay_team;
+    robotik::RobotRuntime& replayed = replay_team.addRobot("replayed", argv[1]);
+    replayed.addActuator<robotik::JointGroup>("arm");
+    replayed.connect(std::make_unique<FakeDriver>());
+    std::string const joint = replayed.robot().getJoints().getName(0);
+    robotik::JointTrajectory waypoints;
+    for (double const angle : { 0.02, -0.02, 0.0 })
+    {
+        waypoints.waypoints.push_back({ "p", { .angles = { { joint, robotik::Radians(angle) } } },
+                                        robotik::Seconds(0.1) });
+    }
+    robotik::TrajectoryPlayer player;
+    if (!player.play(replayed.robot(), waypoints, true))
+    {
+        std::fprintf(stderr, "cannot play the trajectory: %s\n", player.getError().c_str());
+        return 1;
+    }
+    int switches = 0;
+    std::size_t const replay_allocations = replay(replay_team, replayed.robot(), player, switches);
+
     std::printf("allocations in 1000 steps: %zu without sensors (a move "
                 "played, %zu inverse kinematics solved), %zu with an IMU and "
-                "a range scanner\n",
-                bare_allocations, controller.solved, sensor_allocations);
-    if (controller.solved == 0)
+                "a range scanner; %zu in 5000 steps replaying a trajectory in "
+                "a loop (%d moves switched)\n",
+                bare_allocations, controller.solved, sensor_allocations,
+                replay_allocations, switches);
+    if (controller.solved == 0 || switches == 0)
     {
         return 4;
     }
@@ -250,7 +298,7 @@ int main(int argc, char** argv)
     {
         return 2;
     }
-    return bare_allocations == 0 && sensor_allocations == 0 ? 0 : 3;
+    return bare_allocations == 0 && sensor_allocations == 0 && replay_allocations == 0 ? 0 : 3;
 }
 '''
 
