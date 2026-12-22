@@ -273,7 +273,8 @@ void RenderedScene::detach()
     m_cameras.clear();
     m_on_step = {};
     m_on_render = {};
-    m_on_close = {};
+    // Still told when the simulation closes: what the view put in the world
+    // is then gone with it, and the destructor must not touch the world.
     m_feed = nullptr;
     m_last_record.reset();
 }
@@ -284,6 +285,7 @@ void RenderedScene::close() noexcept
     // Inside the emit of the feed: the connections are only cleared, which
     // the signal allows.
     detach();
+    m_on_close = {};
     m_closed = true;
     m_actors.clear();
     m_trails.clear();

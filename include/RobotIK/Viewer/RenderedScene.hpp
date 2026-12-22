@@ -175,7 +175,9 @@ public:
     // -------------------------------------------------------------------------
     //! Stops watching: the steps are no longer followed and the robot cameras
     //! this view fed lose their pictures. What it drew stays in the world, so
-    //! a view attached again draws at once. Does nothing when not attached.
+    //! a view attached again draws at once; the view still learns when the
+    //! simulation closes, and then leaves its world alone. Does nothing when
+    //! not attached.
     // -------------------------------------------------------------------------
     void detach();
 

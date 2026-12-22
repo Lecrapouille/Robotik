@@ -325,6 +325,41 @@ TEST(RenderedScene, AttachesAndDetachesDuringTheRun)
 }
 
 // -----------------------------------------------------------------------------
+TEST(RenderedScene, ADetachedViewOutlivesItsSimulation)
+{
+    auto gpu = robotik::OffscreenGpu::open();
+    if (!gpu)
+    {
+        GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
+    }
+    auto truth = []()
+    {
+        robotik::Scenario scenario = viewedScenario();
+        scenario.mission.perception.fidelity = robotik::PerceptionFidelity::Truth;
+        return robotik::require(robotik::StandaloneSimulation::open(std::move(scenario)));
+    };
+    auto owned = std::make_unique<robotik::StandaloneSimulation>(truth());
+    auto view = std::make_unique<robotik::RenderedScene>(owned->getWorld());
+    view->attach(owned->getFeed());
+    owned->step(robotik::Seconds(0.01));
+
+    // The window detaches, then the simulation closes: the view learns it,
+    // refuses to attach again, and its destructor leaves the world that is
+    // gone alone (ASan sees a use of the freed world).
+    view->detach();
+    owned.reset();
+    robotik::StandaloneSimulation other = truth();
+    EXPECT_THROW(view->attach(other.getFeed()), std::logic_error);
+    view.reset();
+
+    // The closed world no longer counts as viewed: a new world, perhaps at
+    // the same address, takes a view.
+    robotik::RenderedScene fresh(other.getWorld());
+    fresh.attach(other.getFeed());
+    EXPECT_TRUE(fresh.isAttached());
+}
+
+// -----------------------------------------------------------------------------
 TEST(RenderedScene, StepsWithoutDrawing)
 {
     auto gpu = robotik::OffscreenGpu::open();
