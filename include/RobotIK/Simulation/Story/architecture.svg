@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 986 728" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Simulation/Story: people played by a script</title>
+<desc id="desc">UML class diagram. A StorySpec holds StoryEvent items, each with a condition and a list of StoryAction items, and StoryPlace items. A Story plays a StorySpec in simulation time on a StoryWorld, an interface for which the SimulatedMission gives its own world, or a bridge to another simulator. storyQueries gives the conditions such as said, at and story_var. Entry point: Story(spec, desc, compile, custom) in Story.hpp.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+
+.entry-title {font-size: 15px; font-weight: bold; fill: #11665e;}
+.entry .box {stroke: #15776e; fill: #eefaf7;}
+.entry .name {fill: #11665e;}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="986" height="728" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Simulation/Story: people played by a script</text>
+<rect x="32" y="60" width="922" height="36" rx="5" fill="#e0f2ef"/>
+<text x="46" y="83" class="entry-title">Entry point</text>
+<text x="166" y="83" class="member">Story(spec, desc, compile, custom)</text>
+<text x="940" y="83" class="small" text-anchor="end">Story.hpp</text>
+<rect x="147.70000000000005" y="118" width="148.39999999999998" height="104" rx="4" class="box"/>
+<text x="221.90000000000003" y="138" class="small" text-anchor="middle">«struct»</text>
+<text x="221.90000000000003" y="158" class="name" text-anchor="middle">StorySpec</text>
+<path d="M147.70000000000005 170H296.1" class="box sep"/>
+<text x="161.70000000000005" y="196" class="member">events, places</text>
+<text x="161.70000000000005" y="216" class="member">variables</text>
+<g class="entry">
+<rect x="352.1" y="118" width="200.0" height="88" rx="4" class="box"/>
+<text x="452.1" y="142" class="name" text-anchor="middle">Story</text>
+<path d="M352.1 154H552.1" class="box sep"/>
+<text x="366.1" y="180" class="member">+ reset(world, seed)</text>
+<text x="366.1" y="200" class="member">+ step(world, dt)</text>
+</g>
+<rect x="646.9000000000001" y="118" width="191.4" height="144" rx="4" class="box"/>
+<text x="742.6000000000001" y="138" class="small" text-anchor="middle">«interface»</text>
+<text x="742.6000000000001" y="158" class="abstract" text-anchor="middle">StoryWorld</text>
+<path d="M646.9000000000001 170H838.3000000000001" class="box sep"/>
+<text x="660.9000000000001" y="196" class="member">+ getTime()</text>
+<text x="660.9000000000001" y="216" class="member">+ placeActor(...)</text>
+<text x="660.9000000000001" y="236" class="member">+ animateActor(...)</text>
+<text x="660.9000000000001" y="256" class="member">+ showSpeech(...)</text>
+<rect x="31.69999999999999" y="346" width="182.79999999999998" height="104" rx="4" class="box"/>
+<text x="123.09999999999998" y="366" class="small" text-anchor="middle">«struct»</text>
+<text x="123.09999999999998" y="386" class="name" text-anchor="middle">StoryEvent</text>
+<path d="M31.69999999999999 398H214.49999999999997" class="box sep"/>
+<text x="45.69999999999999" y="424" class="member">actor, start</text>
+<text x="45.69999999999999" y="444" class="member">stop_when, actions</text>
+<rect x="270.5" y="346" width="208.6" height="84" rx="4" class="box"/>
+<text x="374.8" y="366" class="small" text-anchor="middle">«free functions»</text>
+<text x="374.8" y="386" class="name" text-anchor="middle">StoryQueries</text>
+<path d="M270.5 398H479.1" class="box sep"/>
+<text x="284.5" y="424" class="member">+ storyQueries(story)</text>
+<rect x="535.1" y="346" width="202.4" height="68" rx="4" class="box"/>
+<text x="636.3000000000001" y="370" class="name" text-anchor="middle">SimulatedMission</text>
+<path d="M535.1 382H737.5" class="box sep"/>
+<text x="549.1" y="408" class="member">Package/</text>
+<rect x="793.5" y="346" width="160.8" height="52" rx="4" class="file"/>
+<text x="873.9" y="366" class="small" text-anchor="middle">«file»</text>
+<text x="873.9" y="386" class="name" text-anchor="middle">x.story.yaml</text>
+<rect x="371.5" y="534" width="243.0" height="104" rx="4" class="box"/>
+<text x="493.0" y="554" class="small" text-anchor="middle">«struct»</text>
+<text x="493.0" y="574" class="name" text-anchor="middle">StoryAction</text>
+<path d="M371.5 586H614.5" class="box sep"/>
+<text x="385.5" y="612" class="member">type: walk_to, say, wait,</text>
+<text x="385.5" y="632" class="member">play, show, choose...</text>
+<path d="M352.1 136.0L296.1 136.0" class="uml" marker-start="url(#diam)"/>
+<path d="M552.1 136.0L646.9 136.0" class="uml" marker-end="url(#open)"/>
+<path d="M181.1 222.0L181.1 346.0" class="uml" marker-start="url(#diam)"/>
+<path d="M198.5 450.0L198.5 476.0L387.5 476.0L387.5 534.0" class="uml" marker-start="url(#diam)"/>
+<path d="M415.6 346.0L415.6 206.0" class="umld" marker-end="url(#open)"/>
+<path d="M692.2 346.0L692.2 262.0" class="umld" marker-end="url(#open)"/>
+<path d="M280.1 222.0L280.1 288.0L809.5 288.0L809.5 346.0" class="umld" marker-end="url(#open)"/>
+<text x="562.1" y="129.0" class="lbl">plays on</text>
+<text x="189.1" y="284.0" class="lbl">*</text>
+<text x="394.5" y="510.0" class="lbl">*</text>
+<text x="700.2" y="304.0" class="lbl">gives its world</text>
+<path d="M32 682H76" class="uml" marker-start="url(#diam)"/>
+<text x="86" y="687" class="small">owns, same lifetime (composition)</text>
+<path d="M384.0 682H428.0" class="uml" marker-end="url(#open)"/>
+<text x="438.0" y="687" class="small">knows, calls (association)</text>
+<path d="M680.0 682H724.0" class="umld" marker-end="url(#open)"/>
+<text x="734.0" y="687" class="small">uses (dependency)</text>
+<rect x="758.8" y="24" width="18" height="18" rx="3" class="file"/>
+<text x="784.8" y="39" class="small">your YAML</text>
+<rect x="868.5999999999999" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="894.5999999999999" y="39" class="small">RobotIK</text>
+<text x="966" y="716" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 917 680" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Simulation/Backends: the physics engines</title>
+<desc id="desc">UML class diagram. MujocoBackend implements both RobotBackend and PhysicsWorld: one MuJoCo world shared by every robot and object. ExternalWorld implements PhysicsWorld only: another simulator owns the physics and the time, and a host writes what it sends. Entry point: MujocoBackend in Mujoco/MujocoBackend.hpp. Entry point: ExternalWorld in External/ExternalWorld.hpp.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+
+.entry-title {font-size: 15px; font-weight: bold; fill: #11665e;}
+.entry .box {stroke: #15776e; fill: #eefaf7;}
+.entry .name {fill: #11665e;}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="917" height="680" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Simulation/Backends: the physics engines</text>
+<rect x="32" y="60" width="853" height="36" rx="5" fill="#e0f2ef"/>
+<text x="46" y="83" class="entry-title">Entry point</text>
+<text x="166" y="83" class="member">MujocoBackend</text>
+<text x="871" y="83" class="small" text-anchor="end">Mujoco/MujocoBackend.hpp</text>
+<rect x="32" y="100" width="853" height="36" rx="5" fill="#e0f2ef"/>
+<text x="46" y="123" class="entry-title">Entry point</text>
+<text x="166" y="123" class="member">ExternalWorld</text>
+<text x="871" y="123" class="small" text-anchor="end">External/ExternalWorld.hpp</text>
+<rect x="230.5" y="158" width="200.0" height="84" rx="4" class="box"/>
+<text x="330.5" y="178" class="small" text-anchor="middle">«interface»</text>
+<text x="330.5" y="198" class="abstract" text-anchor="middle">RobotBackend</text>
+<path d="M230.5 210H430.5" class="box sep"/>
+<text x="244.5" y="236" class="member">Hal/RobotBackend.hpp</text>
+<rect x="486.5" y="158" width="200.0" height="84" rx="4" class="box"/>
+<text x="586.5" y="178" class="small" text-anchor="middle">«interface»</text>
+<text x="586.5" y="198" class="abstract" text-anchor="middle">PhysicsWorld</text>
+<path d="M486.5 210H686.5" class="box sep"/>
+<text x="500.5" y="236" class="member">Hal/PhysicsWorld.hpp</text>
+<g class="entry">
+<rect x="259.29999999999995" y="326" width="171.20000000000002" height="128" rx="4" class="box"/>
+<text x="344.9" y="350" class="name" text-anchor="middle">MujocoBackend</text>
+<path d="M259.29999999999995 362H430.5" class="box sep"/>
+<text x="273.29999999999995" y="388" class="member">+ loadRobot(...)</text>
+<text x="273.29999999999995" y="408" class="member">+ addBox(...)</text>
+<text x="273.29999999999995" y="428" class="member">+ advance(dt)</text>
+<text x="273.29999999999995" y="448" class="member">+ raycast(...)</text>
+</g>
+<g class="entry">
+<rect x="486.5" y="326" width="171.20000000000002" height="108" rx="4" class="box"/>
+<text x="572.1" y="350" class="name" text-anchor="middle">ExternalWorld</text>
+<path d="M486.5 362H657.7" class="box sep"/>
+<text x="500.5" y="388" class="member">+ setTime(t)</text>
+<text x="500.5" y="408" class="member">+ setJoint(...)</text>
+<text x="500.5" y="428" class="member">+ setPose(...)</text>
+</g>
+<rect x="259.7" y="538" width="108.0" height="52" rx="4" class="lib"/>
+<text x="313.7" y="558" class="small" text-anchor="middle">«library»</text>
+<text x="313.7" y="578" class="name" text-anchor="middle">MuJoCo</text>
+<rect x="423.7" y="538" width="233.6" height="52" rx="4" class="lib"/>
+<text x="540.5" y="558" class="small" text-anchor="middle">«other simulator»</text>
+<text x="540.5" y="578" class="name" text-anchor="middle">Gazebo, game engine</text>
+<path d="M344.9 326.0L344.9 242.0" class="umld" marker-end="url(#tri)"/>
+<path d="M414.5 326.0L414.5 268.0L514.0 268.0L514.0 242.0" class="umld" marker-end="url(#tri)"/>
+<path d="M572.1 326.0L572.1 242.0" class="umld" marker-end="url(#tri)"/>
+<path d="M313.7 454.0L313.7 538.0" class="umld" marker-end="url(#open)"/>
+<path d="M571.9 538.0L571.9 434.0" class="umld" marker-end="url(#open)"/>
+<text x="579.9" y="486.0" class="lbl">socket (src/host)</text>
+<path d="M32 634H76" class="umld" marker-end="url(#tri)"/>
+<text x="86" y="639" class="small">implements (realization)</text>
+<path d="M312.0 634H356.0" class="umld" marker-end="url(#open)"/>
+<text x="366.0" y="639" class="small">uses (dependency)</text>
+<rect x="607.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="633.8" y="39" class="small">RobotIK</text>
+<rect x="701.1999999999999" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="727.1999999999999" y="39" class="small">third-party library</text>
+<text x="897" y="668" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

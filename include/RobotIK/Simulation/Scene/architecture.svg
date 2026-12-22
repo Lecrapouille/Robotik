@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1303 696" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Simulation/Scene: the robot in the 3D world, and what a view follows</title>
+<desc id="desc">UML class diagram. A RobotScene reads a RobotRuntime after each step and moves the entities of its links in the Compages world. A SceneFeed holds the world, the framing, the time, the signals stepped, rendering and closing, and the cameras that wait for pictures; a RenderedScene of the Viewer layer attaches to it. StandaloneRobot opens one robot with its runtime, its scene and its feed. Entry point: StandaloneRobot::open(model) in StandaloneRobot.hpp.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+
+.entry-title {font-size: 15px; font-weight: bold; fill: #11665e;}
+.entry .box {stroke: #15776e; fill: #eefaf7;}
+.entry .name {fill: #11665e;}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1303" height="696" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Simulation/Scene: the robot in the 3D world, and what a view follows</text>
+<rect x="32" y="60" width="1239" height="36" rx="5" fill="#e0f2ef"/>
+<text x="46" y="83" class="entry-title">Entry point</text>
+<text x="166" y="83" class="member">StandaloneRobot::open(model)</text>
+<text x="1257" y="83" class="small" text-anchor="end">StandaloneRobot.hpp</text>
+<g class="entry">
+<rect x="551.5" y="118" width="200.0" height="128" rx="4" class="box"/>
+<text x="651.5" y="142" class="name" text-anchor="middle">StandaloneRobot</text>
+<path d="M551.5 154H751.5" class="box sep"/>
+<text x="565.5" y="180" class="member">+ open(name): Result</text>
+<text x="565.5" y="200" class="member">+ step(dt)</text>
+<text x="565.5" y="220" class="member">+ robot()</text>
+<text x="565.5" y="240" class="member">+ getFeed()</text>
+</g>
+<rect x="218.7" y="330" width="217.2" height="68" rx="4" class="box"/>
+<text x="327.29999999999995" y="354" class="name" text-anchor="middle">RobotRuntime</text>
+<path d="M218.7 366H435.9" class="box sep"/>
+<text x="232.7" y="392" class="member">Robot/RobotRuntime.hpp</text>
+<rect x="507.9" y="330" width="191.4" height="108" rx="4" class="box"/>
+<text x="603.6" y="354" class="name" text-anchor="middle">RobotScene</text>
+<path d="M507.9 366H699.3" class="box sep"/>
+<text x="521.9" y="392" class="member">+ step()</text>
+<text x="521.9" y="412" class="member">+ getLink(link)</text>
+<text x="521.9" y="432" class="member">+ publishReadings()</text>
+<rect x="755.3" y="330" width="329.0" height="108" rx="4" class="box"/>
+<text x="919.8" y="354" class="name" text-anchor="middle">SceneFeed</text>
+<path d="M755.3 366H1084.3" class="box sep"/>
+<text x="769.3" y="392" class="member">+ getWorld()</text>
+<text x="769.3" y="412" class="member">+ getCameras()</text>
+<text x="769.3" y="432" class="member">stepped, rendering, closing: Signal</text>
+<rect x="416.4" y="522" width="243.0" height="84" rx="4" class="lib"/>
+<text x="537.9" y="542" class="small" text-anchor="middle">«library»</text>
+<text x="537.9" y="562" class="name" text-anchor="middle">Compages World</text>
+<path d="M416.4 574H659.4" class="lib sep"/>
+<text x="430.4" y="600" class="member">ECS entities, Components/</text>
+<rect x="715.4" y="522" width="171.20000000000002" height="68" rx="4" class="box"/>
+<text x="801.0" y="546" class="name" text-anchor="middle">RenderedScene</text>
+<path d="M715.4 558H886.6" class="box sep"/>
+<text x="729.4" y="584" class="member">Viewer/</text>
+<path d="M567.5 246.0L567.5 272.0L419.9 272.0L419.9 330.0" class="uml" marker-start="url(#diam)"/>
+<path d="M625.4 246.0L625.4 330.0" class="uml" marker-start="url(#diam)"/>
+<path d="M732.0 246.0L732.0 285.0L839.3 285.0L839.3 330.0" class="uml" marker-start="url(#diam)"/>
+<path d="M507.9 348.0L435.9 348.0" class="umld" marker-end="url(#open)"/>
+<path d="M583.6 438.0L583.6 522.0" class="umld" marker-end="url(#open)"/>
+<path d="M805.2 438.0L805.2 464.0L643.4 464.0L643.4 522.0" class="uml" marker-end="url(#open)"/>
+<path d="M821.0 522.0L821.0 438.0" class="uml" marker-end="url(#open)"/>
+<text x="445.9" y="341.0" class="lbl">reads</text>
+<text x="591.6" y="480.0" class="lbl">writes</text>
+<text x="829.0" y="480.0" class="lbl">attach</text>
+<path d="M32 650H76" class="uml" marker-start="url(#diam)"/>
+<text x="86" y="655" class="small">owns, same lifetime (composition)</text>
+<path d="M384.0 650H428.0" class="umld" marker-end="url(#open)"/>
+<text x="438.0" y="655" class="small">uses (dependency)</text>
+<path d="M608.0 650H652.0" class="uml" marker-end="url(#open)"/>
+<text x="662.0" y="655" class="small">knows, calls (association)</text>
+<rect x="993.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="1019.8" y="39" class="small">RobotIK</text>
+<rect x="1087.2" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="1113.2" y="39" class="small">third-party library</text>
+<text x="1283" y="684" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

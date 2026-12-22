@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1097 1008" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Simulation/Package: a scenario played from start to verdict</title>
+<desc id="desc">UML class diagram. A Simulation owns a Scenario, a SimulatedMission and an AssertionEngine; it steps the mission and judges the conditions. SimulatedMission derives from Mission and owns a RoboticCell, a FaultInjector and an optional Story, and calls the ScenarioLogic of the plugin through setup, act, simulate and observe. StandaloneSimulation opens a Simulation with its world and its PluginSession. Play gives the loops of robotik-run, which fill a RunReport. Factory runs several Simulations on one clock. Entry point: openScenario(file) in Play.hpp.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+
+.entry-title {font-size: 15px; font-weight: bold; fill: #11665e;}
+.entry .box {stroke: #15776e; fill: #eefaf7;}
+.entry .name {fill: #11665e;}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1097" height="1008" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Simulation/Package: a scenario played from start to verdict</text>
+<rect x="32" y="60" width="1033" height="36" rx="5" fill="#e0f2ef"/>
+<text x="46" y="83" class="entry-title">Entry point</text>
+<text x="166" y="83" class="member">openScenario(file)</text>
+<text x="1051" y="83" class="small" text-anchor="end">Play.hpp</text>
+<g class="entry">
+<rect x="55.39999999999998" y="118" width="208.6" height="144" rx="4" class="box"/>
+<text x="159.7" y="138" class="small" text-anchor="middle">«free functions»</text>
+<text x="159.7" y="158" class="name" text-anchor="middle">Play</text>
+<path d="M55.39999999999998 170H264.0" class="box sep"/>
+<text x="69.39999999999998" y="196" class="member">+ openScenario(file)</text>
+<text x="69.39999999999998" y="216" class="member">+ playRun(...)</text>
+<text x="69.39999999999998" y="236" class="member">+ playExperiment(...)</text>
+<text x="69.39999999999998" y="256" class="member">+ playFactory(...)</text>
+</g>
+<rect x="320.0" y="118" width="244.0" height="108" rx="4" class="box"/>
+<text x="442.0" y="142" class="name" text-anchor="middle">StandaloneSimulation</text>
+<path d="M320.0 154H564.0" class="box sep"/>
+<text x="334.0" y="180" class="member">+ open(path): Result</text>
+<text x="334.0" y="200" class="member">+ step()</text>
+<text x="334.0" y="220" class="member">+ simulation()</text>
+<rect x="620.0" y="118" width="200.0" height="88" rx="4" class="box"/>
+<text x="720.0" y="142" class="name" text-anchor="middle">Factory</text>
+<path d="M620.0 154H820.0" class="box sep"/>
+<text x="634.0" y="180" class="member">+ open(desc): Result</text>
+<text x="634.0" y="200" class="member">+ step()</text>
+<rect x="876.0" y="118" width="165.6" height="104" rx="4" class="box"/>
+<text x="958.8" y="138" class="small" text-anchor="middle">«struct»</text>
+<text x="958.8" y="158" class="name" text-anchor="middle">RunReport</text>
+<path d="M876.0 170H1041.6" class="box sep"/>
+<text x="890.0" y="196" class="member">experiment, runs</text>
+<text x="890.0" y="216" class="member">writeJson(...)</text>
+<rect x="153.3" y="346" width="171.20000000000002" height="68" rx="4" class="box"/>
+<text x="238.90000000000003" y="370" class="name" text-anchor="middle">PluginSession</text>
+<path d="M153.3 382H324.5" class="box sep"/>
+<text x="167.3" y="408" class="member">Plugin/</text>
+<rect x="380.5" y="346" width="140.0" height="128" rx="4" class="box"/>
+<text x="450.5" y="370" class="name" text-anchor="middle">Simulation</text>
+<path d="M380.5 382H520.5" class="box sep"/>
+<text x="394.5" y="408" class="member">+ step()</text>
+<text x="394.5" y="428" class="member">+ finished()</text>
+<text x="394.5" y="448" class="member">+ passed()</text>
+<text x="394.5" y="468" class="member">ended: Signal</text>
+<rect x="576.5" y="346" width="192.0" height="68" rx="4" class="box"/>
+<text x="672.5" y="370" class="name" text-anchor="middle">AssertionEngine</text>
+<path d="M576.5 382H768.5" class="box sep"/>
+<text x="590.5" y="408" class="member">Scenario/</text>
+<rect x="824.5" y="346" width="119.2" height="68" rx="4" class="box"/>
+<text x="884.1" y="370" class="name" text-anchor="middle">Scenario</text>
+<path d="M824.5 382H943.7" class="box sep"/>
+<text x="838.5" y="408" class="member">Scenario/</text>
+<rect x="216.60000000000002" y="558" width="234.39999999999998" height="164" rx="4" class="box"/>
+<text x="333.8" y="578" class="small" text-anchor="middle">«abstract»</text>
+<text x="333.8" y="598" class="abstract" text-anchor="middle">ScenarioLogic</text>
+<path d="M216.60000000000002 610H451.0" class="box sep"/>
+<text x="230.60000000000002" y="636" class="member">+ setup(mission)</text>
+<text x="230.60000000000002" y="656" class="member">+ act(RobotContext&amp;)</text>
+<text x="230.60000000000002" y="676" class="member">+ simulate(RoboticCell&amp;)</text>
+<text x="230.60000000000002" y="696" class="member">+ observe(mission) const</text>
+<text x="230.60000000000002" y="716" class="member">+ measure(metrics)</text>
+<rect x="507.0" y="558" width="208.6" height="108" rx="4" class="box"/>
+<text x="611.3" y="582" class="name" text-anchor="middle">SimulatedMission</text>
+<path d="M507.0 594H715.6" class="box sep"/>
+<text x="521.0" y="620" class="member">+ cell(): RoboticCell</text>
+<text x="521.0" y="640" class="member">+ getParameters()</text>
+<text x="521.0" y="660" class="member">+ checkPictures()</text>
+<rect x="771.6" y="558" width="108.8" height="68" rx="4" class="box"/>
+<text x="826.0" y="582" class="name" text-anchor="middle">Mission</text>
+<path d="M771.6 594H880.4" class="box sep"/>
+<text x="785.6" y="620" class="member">Mission/</text>
+<rect x="44.89999999999998" y="806" width="129.60000000000002" height="36" rx="4" class="yours"/>
+<text x="109.69999999999999" y="830" class="name" text-anchor="middle">YourLogic</text>
+<rect x="230.5" y="806" width="150.4" height="68" rx="4" class="box"/>
+<text x="305.7" y="830" class="name" text-anchor="middle">RoboticCell</text>
+<path d="M230.5 842H380.9" class="box sep"/>
+<text x="244.5" y="868" class="member">Cell/</text>
+<rect x="436.9" y="806" width="171.20000000000002" height="68" rx="4" class="box"/>
+<text x="522.5" y="830" class="name" text-anchor="middle">FaultInjector</text>
+<path d="M436.9 842H608.1" class="box sep"/>
+<text x="450.9" y="868" class="member">Faults/</text>
+<rect x="664.1" y="806" width="88.0" height="68" rx="4" class="box"/>
+<text x="708.1" y="830" class="name" text-anchor="middle">Story</text>
+<path d="M664.1 842H752.1" class="box sep"/>
+<text x="678.1" y="868" class="member">Story/</text>
+<rect x="808.1" y="806" width="244.0" height="84" rx="4" class="box"/>
+<text x="930.1" y="826" class="small" text-anchor="middle">«struct»</text>
+<text x="930.1" y="846" class="name" text-anchor="middle">SimulatedMissionSpec</text>
+<path d="M808.1 858H1052.1" class="box sep"/>
+<text x="822.1" y="884" class="member">faults, story, parameters</text>
+<path d="M264.0 136.0L320.0 136.0" class="umld" marker-end="url(#open)"/>
+<path d="M248.0 262.0L248.0 284.0L892.0 284.0L892.0 222.0" class="umld" marker-end="url(#open)"/>
+<path d="M450.5 226.0L450.5 346.0" class="uml" marker-start="url(#diam)"/>
+<path d="M381.1 226.0L381.1 301.0L299.8 301.0L299.8 346.0" class="uml" marker-start="url(#diam)"/>
+<path d="M639.1 206.0L639.1 314.0L504.5 314.0L504.5 346.0" class="uml" marker-start="url(#diam)"/>
+<path d="M498.7 474.0L498.7 500.0L563.1 500.0L563.1 558.0" class="uml" marker-start="url(#diam)"/>
+<path d="M520.5 364.0L576.5 364.0" class="uml" marker-start="url(#diam)"/>
+<path d="M504.5 474.0L504.5 509.0L840.5 509.0L840.5 414.0" class="uml" marker-start="url(#diam)"/>
+<path d="M715.6 576.0L771.6 576.0" class="uml" marker-end="url(#tri)"/>
+<path d="M507.0 576.0L451.0 576.0" class="uml" marker-end="url(#open)"/>
+<path d="M523.0 666.0L523.0 748.0L364.9 748.0L364.9 806.0" class="uml" marker-start="url(#diam)"/>
+<path d="M557.5 666.0L557.5 806.0" class="uml" marker-start="url(#diam)"/>
+<path d="M689.9 666.0L689.9 806.0" class="uml" marker-start="url(#diam)"/>
+<path d="M699.6 666.0L699.6 761.0L834.5 761.0L834.5 806.0" class="uml" marker-start="url(#diam)"/>
+<path d="M158.5 806.0L158.5 774.0L266.6 774.0L266.6 722.0" class="uml" marker-end="url(#tri)"/>
+<text x="256.0" y="279.0" class="lbl">fills</text>
+<text x="306.8" y="328.5" class="lbl">0..1</text>
+<text x="511.5" y="335.0" class="lbl">*</text>
+<text x="697.9" y="736.0" class="lbl">0..1</text>
+<path d="M32 934H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="939" class="small">uses (dependency)</text>
+<path d="M256.0 934H300.0" class="uml" marker-start="url(#diam)"/>
+<text x="310.0" y="939" class="small">owns, same lifetime (composition)</text>
+<path d="M608.0 934H652.0" class="uml" marker-end="url(#tri)"/>
+<text x="662.0" y="939" class="small">derives from (generalization)</text>
+<path d="M32 962H76" class="uml" marker-end="url(#open)"/>
+<text x="86" y="967" class="small">knows, calls (association)</text>
+<rect x="869.8" y="24" width="18" height="18" rx="3" class="yours"/>
+<text x="895.8" y="39" class="small">your code</text>
+<rect x="979.5999999999999" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="1005.5999999999999" y="39" class="small">RobotIK</text>
+<text x="1077" y="996" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

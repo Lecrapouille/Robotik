@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1046 828" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Simulation/Scenario: the files of a run</title>
+<desc id="desc">UML class diagram. loadWorld reads an x.world.yaml into a CellDesc. loadScenario reads an x.scenario.yaml into a Scenario, which names its world, its mission, its faults and its AssertionSpec items; the AssertionEngine judges them at each step. loadExperiment reads an x.experiment.yaml into an Experiment of cases and seeds. loadFactory reads an x.factory.yaml into a FactoryDesc. PackagePath keeps every path inside the package; FileRole finds the role of a file from its name. Entry point: loadScenario(path, assets) in Scenario.hpp.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+
+.entry-title {font-size: 15px; font-weight: bold; fill: #11665e;}
+.entry .box {stroke: #15776e; fill: #eefaf7;}
+.entry .name {fill: #11665e;}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1046" height="828" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Simulation/Scenario: the files of a run</text>
+<rect x="32" y="60" width="982" height="36" rx="5" fill="#e0f2ef"/>
+<text x="46" y="83" class="entry-title">Entry point</text>
+<text x="166" y="83" class="member">loadScenario(path, assets)</text>
+<text x="1000" y="83" class="small" text-anchor="end">Scenario.hpp</text>
+<rect x="65.39999999999998" y="118" width="160.8" height="52" rx="4" class="file"/>
+<text x="145.79999999999998" y="138" class="small" text-anchor="middle">«file»</text>
+<text x="145.79999999999998" y="158" class="name" text-anchor="middle">x.world.yaml</text>
+<rect x="282.2" y="118" width="192.0" height="52" rx="4" class="file"/>
+<text x="378.2" y="138" class="small" text-anchor="middle">«file»</text>
+<text x="378.2" y="158" class="name" text-anchor="middle">x.scenario.yaml</text>
+<rect x="530.2" y="118" width="212.8" height="52" rx="4" class="file"/>
+<text x="636.6" y="138" class="small" text-anchor="middle">«file»</text>
+<text x="636.6" y="158" class="name" text-anchor="middle">x.experiment.yaml</text>
+<rect x="799.0" y="118" width="181.6" height="52" rx="4" class="file"/>
+<text x="889.8" y="138" class="small" text-anchor="middle">«file»</text>
+<text x="889.8" y="158" class="name" text-anchor="middle">x.factory.yaml</text>
+<rect x="32.0" y="254" width="243.0" height="84" rx="4" class="box"/>
+<text x="153.5" y="274" class="small" text-anchor="middle">«free functions»</text>
+<text x="153.5" y="294" class="name" text-anchor="middle">World</text>
+<path d="M32.0 306H275.0" class="box sep"/>
+<text x="46.0" y="332" class="member">+ loadWorld(path): Result</text>
+<g class="entry">
+<rect x="331.0" y="254" width="182.79999999999998" height="124" rx="4" class="box"/>
+<text x="422.4" y="274" class="small" text-anchor="middle">«struct»</text>
+<text x="422.4" y="294" class="name" text-anchor="middle">Scenario</text>
+<path d="M331.0 306H513.8" class="box sep"/>
+<text x="345.0" y="332" class="member">cell, mission</text>
+<text x="345.0" y="352" class="member">timeout, stop_when</text>
+<text x="345.0" y="372" class="member">assertions</text>
+</g>
+<rect x="616.2" y="254" width="191.4" height="104" rx="4" class="box"/>
+<text x="711.9000000000001" y="274" class="small" text-anchor="middle">«struct»</text>
+<text x="711.9000000000001" y="294" class="name" text-anchor="middle">Experiment</text>
+<path d="M616.2 306H807.6" class="box sep"/>
+<text x="630.2" y="332" class="member">world, cases, seeds</text>
+<text x="630.2" y="352" class="member">planRuns(...)</text>
+<rect x="863.6" y="254" width="150.4" height="84" rx="4" class="box"/>
+<text x="938.8000000000001" y="274" class="small" text-anchor="middle">«struct»</text>
+<text x="938.8000000000001" y="294" class="name" text-anchor="middle">FactoryDesc</text>
+<path d="M863.6 306H1014.0" class="box sep"/>
+<text x="877.6" y="332" class="member">cells, buffers</text>
+<rect x="214.0" y="462" width="119.2" height="84" rx="4" class="box"/>
+<text x="273.6" y="482" class="small" text-anchor="middle">«struct»</text>
+<text x="273.6" y="502" class="name" text-anchor="middle">CellDesc</text>
+<path d="M214.0 514H333.2" class="box sep"/>
+<text x="228.0" y="540" class="member">Cell/</text>
+<rect x="389.2" y="462" width="192.0" height="108" rx="4" class="box"/>
+<text x="485.2" y="486" class="name" text-anchor="middle">AssertionEngine</text>
+<path d="M389.2 498H581.2" class="box sep"/>
+<text x="403.2" y="524" class="member">+ update(metrics)</text>
+<text x="403.2" y="544" class="member">+ conclude()</text>
+<text x="403.2" y="564" class="member">+ passed()</text>
+<rect x="660.8" y="462" width="171.20000000000002" height="84" rx="4" class="box"/>
+<text x="746.4" y="482" class="small" text-anchor="middle">«struct»</text>
+<text x="746.4" y="502" class="name" text-anchor="middle">AssertionSpec</text>
+<path d="M660.8 514H832.0" class="box sep"/>
+<text x="674.8" y="540" class="member">condition, phase</text>
+<rect x="95.89999999999998" y="654" width="311.8" height="84" rx="4" class="box"/>
+<text x="251.79999999999998" y="674" class="small" text-anchor="middle">«free functions»</text>
+<text x="251.79999999999998" y="694" class="name" text-anchor="middle">PackagePath</text>
+<path d="M95.89999999999998 706H407.7" class="box sep"/>
+<text x="109.89999999999998" y="732" class="member">+ packageFile(root, name): Result</text>
+<rect x="463.7" y="654" width="165.6" height="84" rx="4" class="box"/>
+<text x="546.5" y="674" class="small" text-anchor="middle">«free functions»</text>
+<text x="546.5" y="694" class="name" text-anchor="middle">FileRole</text>
+<path d="M463.7 706H629.3" class="box sep"/>
+<text x="477.7" y="732" class="member">+ fileRole(path)</text>
+<rect x="685.3" y="654" width="264.8" height="84" rx="4" class="box"/>
+<text x="817.6999999999999" y="674" class="small" text-anchor="middle">«free functions»</text>
+<text x="817.6999999999999" y="694" class="name" text-anchor="middle">Trajectory, DialogFile</text>
+<path d="M685.3 706H950.0999999999999" class="box sep"/>
+<text x="699.3" y="732" class="member">load, save</text>
+<path d="M145.8 254.0L145.8 170.0" class="umld" marker-end="url(#open)"/>
+<path d="M402.6 254.0L402.6 170.0" class="umld" marker-end="url(#open)"/>
+<path d="M679.6 254.0L679.6 170.0" class="umld" marker-end="url(#open)"/>
+<path d="M922.1 254.0L922.1 170.0" class="umld" marker-end="url(#open)"/>
+<path d="M244.5 338.0L244.5 462.0" class="umld" marker-end="url(#open)"/>
+<path d="M497.8 378.0L497.8 404.0L676.8 404.0L676.8 462.0" class="uml" marker-start="url(#diam)"/>
+<path d="M581.2 480.0L660.8 480.0" class="umld" marker-end="url(#open)"/>
+<path d="M616.2 272.0L513.8 272.0" class="umld" marker-end="url(#open)"/>
+<text x="153.8" y="212.0" class="lbl">reads</text>
+<text x="410.6" y="212.0" class="lbl">loadScenario</text>
+<text x="687.6" y="212.0" class="lbl">loadExperiment</text>
+<text x="930.1" y="212.0" class="lbl">loadFactory</text>
+<text x="252.5" y="400.0" class="lbl">fills</text>
+<text x="683.8" y="438.0" class="lbl">*</text>
+<text x="591.2" y="473.0" class="lbl">judges</text>
+<text x="523.8" y="265.0" class="lbl">overrides</text>
+<path d="M32 782H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="787" class="small">uses (dependency)</text>
+<path d="M256.0 782H300.0" class="uml" marker-start="url(#diam)"/>
+<text x="310.0" y="787" class="small">owns, same lifetime (composition)</text>
+<rect x="818.8" y="24" width="18" height="18" rx="3" class="file"/>
+<text x="844.8" y="39" class="small">your YAML</text>
+<rect x="928.5999999999999" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="954.5999999999999" y="39" class="small">RobotIK</text>
+<text x="1026" y="816" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1193 900" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Simulation/Package/Plugin: load a plugin across a C border</title>
+<desc id="desc">UML class diagram. The PluginCatalog reads the plugin.yaml of each folder into a PluginPackage, without loading code. A PluginSession loads the library of a package, checks its PluginBuildId, gets the C table of PluginABI.h and asks it for the ScenarioLogic of a scenario. On the plugin side, ScenarioPlugin derives from Plugin and ROBOTIK_EXPORT_PLUGIN turns its methods into the C functions. PluginHost gives the plugin menus, panels and messages. BuiltinPlugins replaces dlopen in the web page. Entry point: PluginSession::scan() in PluginSession.hpp.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+
+.entry-title {font-size: 15px; font-weight: bold; fill: #11665e;}
+.entry .box {stroke: #15776e; fill: #eefaf7;}
+.entry .name {fill: #11665e;}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1193" height="900" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Simulation/Package/Plugin: load a plugin across a C border</text>
+<rect x="32" y="60" width="1129" height="36" rx="5" fill="#e0f2ef"/>
+<text x="46" y="83" class="entry-title">Entry point</text>
+<text x="166" y="83" class="member">PluginSession::scan()</text>
+<text x="1147" y="83" class="small" text-anchor="end">PluginSession.hpp</text>
+<rect x="265.3" y="118" width="200.0" height="88" rx="4" class="box"/>
+<text x="365.3" y="142" class="name" text-anchor="middle">PluginCatalog</text>
+<path d="M265.3 154H465.3" class="box sep"/>
+<text x="279.3" y="180" class="member">+ scan(roots)</text>
+<text x="279.3" y="200" class="member">+ findScenario(path)</text>
+<rect x="521.3" y="118" width="200.0" height="104" rx="4" class="box"/>
+<text x="621.3" y="138" class="small" text-anchor="middle">«struct»</text>
+<text x="621.3" y="158" class="name" text-anchor="middle">PluginPackage</text>
+<path d="M521.3 170H721.3" class="box sep"/>
+<text x="535.3" y="196" class="member">id, version, plugins</text>
+<text x="535.3" y="216" class="member">system, thirdparties</text>
+<rect x="777.3" y="118" width="150.4" height="52" rx="4" class="file"/>
+<text x="852.5" y="138" class="small" text-anchor="middle">«file»</text>
+<text x="852.5" y="158" class="name" text-anchor="middle">plugin.yaml</text>
+<g class="entry">
+<rect x="150.20000000000005" y="306" width="320.4" height="128" rx="4" class="box"/>
+<text x="310.40000000000003" y="330" class="name" text-anchor="middle">PluginSession</text>
+<path d="M150.20000000000005 342H470.6" class="box sep"/>
+<text x="164.20000000000005" y="368" class="member">+ scan()</text>
+<text x="164.20000000000005" y="388" class="member">+ prepare(scenario): PluginPrepare</text>
+<text x="164.20000000000005" y="408" class="member">+ start(), stop()</text>
+<text x="164.20000000000005" y="428" class="member">+ release(), unload()</text>
+</g>
+<rect x="526.6" y="306" width="191.4" height="88" rx="4" class="box"/>
+<text x="622.3000000000001" y="330" class="name" text-anchor="middle">PluginHost</text>
+<path d="M526.6 342H718.0" class="box sep"/>
+<text x="540.6" y="368" class="member">+ menus(), panels()</text>
+<text x="540.6" y="388" class="member">+ logic()</text>
+<rect x="774.0" y="306" width="268.79999999999995" height="84" rx="4" class="box"/>
+<text x="908.4" y="326" class="small" text-anchor="middle">«free functions»</text>
+<text x="908.4" y="346" class="name" text-anchor="middle">BuiltinPlugins</text>
+<path d="M774.0 358H1042.8" class="box sep"/>
+<text x="788.0" y="384" class="member">+ registerBuiltinPlugin(...)</text>
+<rect x="342.70000000000005" y="518" width="268.79999999999995" height="104" rx="4" class="box"/>
+<text x="477.1" y="538" class="small" text-anchor="middle">«C interface»</text>
+<text x="477.1" y="558" class="name" text-anchor="middle">PluginABI.h</text>
+<path d="M342.70000000000005 570H611.5" class="box sep"/>
+<text x="356.70000000000005" y="596" class="member">create, setup, bind_logic...</text>
+<text x="356.70000000000005" y="616" class="member">build id</text>
+<rect x="667.5" y="518" width="182.79999999999998" height="84" rx="4" class="box"/>
+<text x="758.9" y="538" class="small" text-anchor="middle">«macros»</text>
+<text x="758.9" y="558" class="name" text-anchor="middle">PluginBuildId</text>
+<path d="M667.5 570H850.3" class="box sep"/>
+<text x="681.5" y="596" class="member">ROBOTIK_BUILD_ID_*</text>
+<rect x="239.5" y="706" width="234.39999999999998" height="104" rx="4" class="box"/>
+<text x="356.7" y="726" class="small" text-anchor="middle">«PluginAPI.hpp»</text>
+<text x="356.7" y="746" class="name" text-anchor="middle">ScenarioPlugin</text>
+<path d="M239.5 758H473.9" class="box sep"/>
+<text x="253.5" y="784" class="member">+ describe(): PluginInfo</text>
+<text x="253.5" y="804" class="member">+ setup(host, scenario)</text>
+<rect x="529.9" y="706" width="116.0" height="52" rx="4" class="box"/>
+<text x="587.9" y="726" class="small" text-anchor="middle">«abstract»</text>
+<text x="587.9" y="746" class="abstract" text-anchor="middle">Plugin</text>
+<rect x="701.9" y="706" width="251.6" height="68" rx="4" class="yours"/>
+<text x="827.6999999999999" y="730" class="name" text-anchor="middle">YourPlugin</text>
+<path d="M701.9 742H953.5" class="yours sep"/>
+<text x="715.9" y="768" class="member">ROBOTIK_EXPORT_PLUGIN(...)</text>
+<path d="M465.3 136.0L521.3 136.0" class="uml" marker-start="url(#diam)"/>
+<path d="M721.3 136.0L777.3 136.0" class="umld" marker-end="url(#open)"/>
+<path d="M403.7 306.0L403.7 248.0L537.3 248.0L537.3 222.0" class="umld" marker-end="url(#open)"/>
+<path d="M470.6 324.0L526.6 324.0" class="uml" marker-start="url(#diam)"/>
+<path d="M406.7 434.0L406.7 518.0" class="umld" marker-end="url(#open)"/>
+<path d="M611.5 536.0L667.5 536.0" class="umld" marker-end="url(#open)"/>
+<path d="M473.9 724.0L529.9 724.0" class="uml" marker-end="url(#tri)"/>
+<path d="M717.9 774.0L717.9 832.0L457.9 832.0L457.9 810.0" class="uml" marker-end="url(#tri)"/>
+<path d="M408.3 706.0L408.3 622.0" class="umld" marker-end="url(#tri)"/>
+<text x="475.3" y="129.0" class="lbl">*</text>
+<text x="414.7" y="476.0" class="lbl">dlopen</text>
+<path d="M32 854H76" class="uml" marker-start="url(#diam)"/>
+<text x="86" y="859" class="small">owns, same lifetime (composition)</text>
+<path d="M384.0 854H428.0" class="umld" marker-end="url(#open)"/>
+<text x="438.0" y="859" class="small">uses (dependency)</text>
+<path d="M608.0 854H652.0" class="uml" marker-end="url(#tri)"/>
+<text x="662.0" y="859" class="small">derives from (generalization)</text>
+<path d="M928.0 854H972.0" class="umld" marker-end="url(#tri)"/>
+<text x="982.0" y="859" class="small">implements (realization)</text>
+<rect x="856.0" y="24" width="18" height="18" rx="3" class="yours"/>
+<text x="882.0" y="39" class="small">your code</text>
+<rect x="965.8" y="24" width="18" height="18" rx="3" class="file"/>
+<text x="991.8" y="39" class="small">your YAML</text>
+<rect x="1075.6" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="1101.6" y="39" class="small">RobotIK</text>
+<text x="1173" y="888" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

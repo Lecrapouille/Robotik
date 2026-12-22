@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1192 468" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Autonomy/Grafcet: a chart of steps drives the skills</title>
+<desc id="desc">UML class diagram. A GrafcetSpec names the x.grafcet.json file, the end of the run and the operator buttons. The GrafcetController loads it, owns the engine of TimedPetriNetEditor, fires the transitions whose conditions are true at each tick and requests the skills of the active steps from the SkillScheduler.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1192" height="468" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Autonomy/Grafcet: a chart of steps drives the skills</text>
+<rect x="245.5" y="78" width="165.6" height="124" rx="4" class="box"/>
+<text x="328.3" y="98" class="small" text-anchor="middle">«struct»</text>
+<text x="328.3" y="118" class="name" text-anchor="middle">GrafcetSpec</text>
+<path d="M245.5 130H411.1" class="box sep"/>
+<text x="259.5" y="156" class="member">file</text>
+<text x="259.5" y="176" class="member">success, failure</text>
+<text x="259.5" y="196" class="member">inputs, events</text>
+<rect x="483.1" y="78" width="225.79999999999998" height="148" rx="4" class="box"/>
+<text x="596.0" y="102" class="name" text-anchor="middle">GrafcetController</text>
+<path d="M483.1 114H708.9" class="box sep"/>
+<text x="497.1" y="140" class="member">+ load(spec)</text>
+<text x="497.1" y="160" class="member">+ tick(context): Status</text>
+<text x="497.1" y="180" class="member">+ setInput(name, value)</text>
+<text x="497.1" y="200" class="member">+ getActiveSteps()</text>
+<text x="497.1" y="220" class="member">+ countFirings()</text>
+<rect x="764.9" y="78" width="181.6" height="52" rx="4" class="file"/>
+<text x="855.6999999999999" y="98" class="small" text-anchor="middle">«file»</text>
+<text x="855.6999999999999" y="118" class="name" text-anchor="middle">x.grafcet.json</text>
+<rect x="232.39999999999998" y="310" width="233.6" height="52" rx="4" class="lib"/>
+<text x="349.2" y="330" class="small" text-anchor="middle">«library»</text>
+<text x="349.2" y="350" class="name" text-anchor="middle">TimedPetriNetEditor</text>
+<rect x="522.0" y="310" width="181.6" height="68" rx="4" class="box"/>
+<text x="612.8" y="334" class="name" text-anchor="middle">SkillScheduler</text>
+<path d="M522.0 346H703.6" class="box sep"/>
+<text x="536.0" y="372" class="member">Skills/</text>
+<rect x="759.6" y="310" width="200.0" height="68" rx="4" class="box"/>
+<text x="859.6" y="334" class="name" text-anchor="middle">CellContext</text>
+<path d="M759.6 346H959.6" class="box sep"/>
+<text x="773.6" y="372" class="member">Autonomy/Context.hpp</text>
+<path d="M483.1 96.0L411.1 96.0" class="umld" marker-end="url(#open)"/>
+<path d="M395.1 202.0L395.1 248.0L780.9 248.0L780.9 130.0" class="umld" marker-end="url(#open)"/>
+<path d="M522.0 226.0L522.0 265.0L423.2 265.0L423.2 310.0" class="umld" marker-end="url(#open)"/>
+<path d="M612.8 226.0L612.8 310.0" class="uml" marker-end="url(#open)"/>
+<path d="M675.1 226.0L675.1 278.0L780.5 278.0L780.5 310.0" class="umld" marker-end="url(#open)"/>
+<text x="421.1" y="89.0" class="lbl">reads</text>
+<text x="430.2" y="292.5" class="lbl">engine</text>
+<text x="620.8" y="268.0" class="lbl">requests</text>
+<text x="787.5" y="299.0" class="lbl">conditions</text>
+<path d="M32 422H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="427" class="small">uses (dependency)</text>
+<path d="M256.0 422H300.0" class="uml" marker-end="url(#open)"/>
+<text x="310.0" y="427" class="small">knows, calls (association)</text>
+<rect x="773.0" y="24" width="18" height="18" rx="3" class="file"/>
+<text x="799.0" y="39" class="small">your YAML</text>
+<rect x="882.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="908.8" y="39" class="small">RobotIK</text>
+<rect x="976.1999999999999" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="1002.1999999999999" y="39" class="small">third-party library</text>
+<text x="1172" y="456" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

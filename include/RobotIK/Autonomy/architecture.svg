@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 944 736" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Autonomy: what decides, without the truth</title>
+<desc id="desc">UML package diagram. Skills, Planning, Grafcet, Perception, Dialog and Agents are the sub-packages of Autonomy. Context.hpp and Beliefs.hpp sit at the top of the folder. Planning, Grafcet and Dialog use Skills. Skills, Perception and Planning use the Context and the Beliefs. Everything uses the Robot layer, never the Simulation layer.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="944" height="736" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Autonomy: what decides, without the truth</text>
+<path d="M76.19999999999999 104V82Q76.19999999999999 78 80.19999999999999 78H176.2Q180.2 78 180.2 82V104" class="box"/>
+<rect x="76.19999999999999" y="104" width="232.0" height="58" rx="4" class="box"/>
+<text x="90.19999999999999" y="97" class="name">Dialog</text>
+<text x="92.19999999999999" y="130" class="small">Conversation, DialogTools</text>
+<text x="92.19999999999999" y="150" class="small">LanguageModel</text>
+<path d="M387.8 104V82Q387.8 78 391.8 78H511.79999999999995Q515.8 78 515.8 82V104" class="box"/>
+<rect x="387.8" y="104" width="256.0" height="58" rx="4" class="box"/>
+<text x="401.8" y="97" class="name">Planning</text>
+<text x="403.8" y="130" class="small">PlanExecutor, PlanningDomain</text>
+<text x="403.8" y="150" class="small">Pddl, PlannerSpec</text>
+<path d="M699.8 104V82Q699.8 78 703.8 78H811.8Q815.8 78 815.8 82V104" class="box"/>
+<rect x="699.8" y="104" width="168.0" height="58" rx="4" class="box"/>
+<text x="713.8" y="97" class="name">Grafcet</text>
+<text x="715.8" y="130" class="small">GrafcetController</text>
+<text x="715.8" y="150" class="small">GrafcetSpec</text>
+<path d="M32.0 272V250Q32.0 246 36.0 246H180.0Q184.0 246 184.0 250V272" class="box"/>
+<rect x="32.0" y="272" width="264.0" height="58" rx="4" class="box"/>
+<text x="46.0" y="265" class="name">Perception</text>
+<text x="48.0" y="298" class="small">CameraDetector, PersonTracker</text>
+<text x="48.0" y="318" class="small">Detection, Localization</text>
+<path d="M352.0 272V250Q352.0 246 356.0 246H452.0Q456.0 246 456.0 250V272" class="box"/>
+<rect x="352.0" y="272" width="288.0" height="58" rx="4" class="box"/>
+<text x="366.0" y="265" class="name">Skills</text>
+<text x="368.0" y="298" class="small">Skill, CellSkill, SkillScheduler</text>
+<text x="368.0" y="318" class="small">SkillNodes, MotionSkills</text>
+<path d="M696.0 272V250Q696.0 246 700.0 246H796.0Q800.0 246 800.0 250V272" class="box"/>
+<rect x="696.0" y="272" width="216.0" height="58" rx="4" class="box"/>
+<text x="710.0" y="265" class="name">Agents</text>
+<text x="712.0" y="298" class="small">Agent, AgentObservation</text>
+<text x="712.0" y="318" class="small">AgentAction</text>
+<rect x="158.60000000000002" y="414" width="311.8" height="84" rx="4" class="box"/>
+<text x="314.5" y="434" class="small" text-anchor="middle">«header»</text>
+<text x="314.5" y="454" class="name" text-anchor="middle">Beliefs.hpp</text>
+<path d="M158.60000000000002 466H470.40000000000003" class="box sep"/>
+<text x="172.60000000000002" y="492" class="member">Beliefs, WorldObject, WorldPerson</text>
+<rect x="542.4000000000001" y="414" width="243.0" height="84" rx="4" class="box"/>
+<text x="663.9000000000001" y="434" class="small" text-anchor="middle">«header»</text>
+<text x="663.9000000000001" y="454" class="name" text-anchor="middle">Context.hpp</text>
+<path d="M542.4000000000001 466H785.4000000000001" class="box sep"/>
+<text x="556.4000000000001" y="492" class="member">CellContext, RobotContext</text>
+<path d="M262.0 608V586Q262.0 582 266.0 582H350.0Q354.0 582 354.0 586V608" class="box"/>
+<rect x="262.0" y="608" width="420" height="38" rx="4" class="box"/>
+<text x="276.0" y="601" class="name">Robot</text>
+<text x="278.0" y="634" class="small">Robot, JointSet, Sensors</text>
+<path d="M288.2 162V188H400.0V246" class="umld" marker-end="url(#open)"/>
+<path d="M308.2 123H387.8" class="umld" marker-end="url(#open)"/>
+<path d="M513.9 162V272" class="umld" marker-end="url(#open)"/>
+<path d="M719.8 162V200H592.0V272" class="umld" marker-end="url(#open)"/>
+<path d="M591.2 330V414" class="umld" marker-end="url(#open)"/>
+<path d="M227.3 330V414" class="umld" marker-end="url(#open)"/>
+<path d="M542.4000000000001 442H470.40000000000003" class="umld" marker-end="url(#open)"/>
+<path d="M612.2 498V608" class="umld" marker-end="url(#open)"/>
+<text x="392.0" y="226.0" class="lbl" text-anchor="end">a tool starts a skill</text>
+<text x="348.0" y="114.0" class="lbl" text-anchor="middle">a goal</text>
+<text x="521.9" y="186.0" class="lbl">a step requests a skill</text>
+<text x="600.0" y="226.0" class="lbl" text-anchor="start">steps request skills</text>
+<text x="599.2" y="354.0" class="lbl">a skill reads its context</text>
+<text x="235.3" y="354.0" class="lbl">detections update beliefs</text>
+<text x="506.4" y="433.0" class="lbl" text-anchor="middle">holds</text>
+<text x="620.2" y="522.0" class="lbl">restricted view: Robot const</text>
+<path d="M32 690H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="695" class="small">uses (dependency)</text>
+<rect x="826.6" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="852.6" y="39" class="small">RobotIK</text>
+<text x="924" y="724" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

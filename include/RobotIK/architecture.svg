@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 742" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">RobotIK public headers</title>
+<desc id="desc">Each folder is a layer. Dashed arrows show which layers use others. Each arrow says why: Viewer draws the world of Simulation; Simulation derives Mission, adds skills, builds the robots and reads their truth, and implements RobotBackend with MuJoCo; Mission runs skills and steps a RobotTeam; Autonomy has a restricted view of the robot, without truth. Every layer uses Common.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="900" height="742" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">RobotIK public headers</text>
+<path d="M80.0 102V80Q80.0 76 84.0 76H224.0Q228.0 76 228.0 80V102" class="box"/>
+<rect x="80.0" y="102" width="740.0" height="38" rx="4" class="box"/>
+<text x="94.0" y="95" class="name">Viewer</text>
+<text x="96.0" y="128" class="small">RenderedScene, Viewer, Mosaic, OffscreenGpu</text>
+<text x="808.0" y="95" class="note" text-anchor="end">librobotik-viewer (OpenGL)</text>
+<path d="M80.0 230V208Q80.0 204 84.0 204H224.0Q228.0 204 228.0 208V230" class="box"/>
+<rect x="80.0" y="230" width="740.0" height="38" rx="4" class="box"/>
+<text x="94.0" y="223" class="name">Simulation</text>
+<text x="96.0" y="256" class="small">Backends, Scene, Assets, Cell, Story, Faults, Learning, Scenario, Package</text>
+<text x="808.0" y="223" class="note" text-anchor="end">librobotik-simulation</text>
+<path d="M80.0 358V336Q80.0 332 84.0 332H224.0Q228.0 332 228.0 336V358" class="box"/>
+<rect x="80.0" y="358" width="310.0" height="38" rx="4" class="box"/>
+<text x="94.0" y="351" class="name">Mission</text>
+<text x="96.0" y="384" class="small">Mission, MissionSpec</text>
+<text x="378.0" y="351" class="note" text-anchor="end">librobotik-core</text>
+<path d="M510.0 358V336Q510.0 332 514.0 332H654.0Q658.0 332 658.0 336V358" class="box"/>
+<rect x="510.0" y="358" width="310.0" height="38" rx="4" class="box"/>
+<text x="524.0" y="351" class="name">Autonomy</text>
+<text x="526.0" y="384" class="small">Skills, Beliefs, Planning</text>
+<text x="808.0" y="351" class="note" text-anchor="end">librobotik-core</text>
+<path d="M80.0 486V464Q80.0 460 84.0 460H224.0Q228.0 460 228.0 464V486" class="box"/>
+<rect x="80.0" y="486" width="310.0" height="38" rx="4" class="box"/>
+<text x="94.0" y="479" class="name">Robot</text>
+<text x="96.0" y="512" class="small">RobotTeam, RobotRuntime, Robot</text>
+<text x="378.0" y="479" class="note" text-anchor="end">librobotik-rt</text>
+<path d="M510.0 486V464Q510.0 460 514.0 460H654.0Q658.0 460 658.0 464V486" class="box"/>
+<rect x="510.0" y="486" width="310.0" height="38" rx="4" class="box"/>
+<text x="524.0" y="479" class="name">Hal</text>
+<text x="526.0" y="512" class="small">RobotBackend, RobotIo, Clock</text>
+<text x="808.0" y="479" class="note" text-anchor="end">librobotik-rt</text>
+<path d="M80.0 614V592Q80.0 588 84.0 588H224.0Q228.0 588 228.0 592V614" class="box"/>
+<rect x="80.0" y="614" width="740.0" height="38" rx="4" class="box"/>
+<text x="94.0" y="607" class="name">Common</text>
+<text x="96.0" y="640" class="small">Math, Result, Signal, Condition</text>
+<text x="808.0" y="607" class="note" text-anchor="end">librobotik-rt</text>
+<path d="M450.0 140V230" class="umld" marker-end="url(#open)"/>
+<path d="M235.0 268V358" class="umld" marker-end="url(#open)"/>
+<path d="M665.0 268V358" class="umld" marker-end="url(#open)"/>
+<text x="28.0" y="377.0" class="lbl" text-anchor="middle" transform="rotate(-90 28.0 377.0)">builds robots, reads the truth</text>
+<path d="M80.0 249H36.0V505H80.0" class="umld" marker-end="url(#open)"/>
+<text x="882.0" y="377.0" class="lbl" text-anchor="middle" transform="rotate(-90 882.0 377.0)">MuJoCo implements RobotBackend</text>
+<path d="M820.0 249H864.0V505H820.0" class="umld" marker-end="url(#open)"/>
+<path d="M390.0 377H510.0" class="umld" marker-end="url(#open)"/>
+<path d="M235.0 396V486" class="umld" marker-end="url(#open)"/>
+<path d="M558.0 396V421H262.0V486" class="umld" marker-end="url(#open)"/>
+<path d="M390.0 505H510.0" class="umld" marker-end="url(#open)"/>
+<path d="M235.0 524V614" class="umld" marker-end="url(#open)"/>
+<path d="M665.0 524V614" class="umld" marker-end="url(#open)"/>
+<text x="458.0" y="190.0" class="lbl">draws its world (SceneFeed)</text>
+<text x="243.0" y="318.0" class="lbl">SimulatedMission derives Mission</text>
+<text x="673.0" y="318.0" class="lbl">scenario logic adds skills</text>
+<text x="450.0" y="369.0" class="lbl" text-anchor="middle">runs skills</text>
+<text x="243.0" y="446.0" class="lbl">steps a RobotTeam</text>
+<text x="566.0" y="415.0" class="lbl">restricted view: Robot, no truth</text>
+<text x="450.0" y="497.0" class="lbl" text-anchor="middle">RobotBackend</text>
+<text x="243.0" y="574.0" class="lbl">units, Result, Signal</text>
+<text x="673.0" y="574.0" class="lbl">units</text>
+<path d="M32 696H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="701" class="small">uses (dependency)</text>
+<rect x="782.6" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="808.6" y="39" class="small">RobotIK</text>
+<text x="880" y="730" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

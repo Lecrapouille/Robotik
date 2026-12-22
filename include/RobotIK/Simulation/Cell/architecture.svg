@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1345 736" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Simulation/Cell: the robots, the objects and the truth of one work area</title>
+<desc id="desc">UML class diagram. RoboticCell derives from RobotTeam. It is built from a CellDesc, lives in a Compages world, owns one RobotScene per robot and a SceneFeed, and uses a PhysicsWorld such as MujocoBackend or ExternalWorld. It answers truth queries such as requirePose. StandaloneCell owns a world and a RoboticCell for a program without a mission. Grasp computes the inside of a box. Entry point: StandaloneCell::open(desc) in StandaloneCell.hpp.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+
+.entry-title {font-size: 15px; font-weight: bold; fill: #11665e;}
+.entry .box {stroke: #15776e; fill: #eefaf7;}
+.entry .name {fill: #11665e;}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1345" height="736" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Simulation/Cell: the robots, the objects and the truth of one work area</text>
+<rect x="32" y="60" width="1281" height="36" rx="5" fill="#e0f2ef"/>
+<text x="46" y="83" class="entry-title">Entry point</text>
+<text x="166" y="83" class="member">StandaloneCell::open(desc)</text>
+<text x="1299" y="83" class="small" text-anchor="end">StandaloneCell.hpp</text>
+<g class="entry">
+<rect x="453.1" y="118" width="200.0" height="108" rx="4" class="box"/>
+<text x="553.1" y="142" class="name" text-anchor="middle">StandaloneCell</text>
+<path d="M453.1 154H653.1" class="box sep"/>
+<text x="467.1" y="180" class="member">+ open(desc): Result</text>
+<text x="467.1" y="200" class="member">+ step(dt)</text>
+<text x="467.1" y="220" class="member">+ cell()</text>
+</g>
+<rect x="709.1" y="118" width="182.79999999999998" height="104" rx="4" class="box"/>
+<text x="800.5" y="138" class="small" text-anchor="middle">«struct»</text>
+<text x="800.5" y="158" class="name" text-anchor="middle">CellDesc</text>
+<path d="M709.1 170H891.9" class="box sep"/>
+<text x="723.1" y="196" class="member">entities, sensors</text>
+<text x="723.1" y="216" class="member">actuators, physics</text>
+<rect x="299.0" y="310" width="191.4" height="68" rx="4" class="box"/>
+<text x="394.7" y="334" class="name" text-anchor="middle">RobotTeam</text>
+<path d="M299.0 346H490.4" class="box sep"/>
+<text x="313.0" y="372" class="member">Robot/RobotTeam.hpp</text>
+<rect x="546.4" y="310" width="251.6" height="168" rx="4" class="box"/>
+<text x="672.1999999999999" y="334" class="name" text-anchor="middle">RoboticCell</text>
+<path d="M546.4 346H798.0" class="box sep"/>
+<text x="560.4" y="372" class="member">+ connect()</text>
+<text x="560.4" y="392" class="member">+ step(dt)</text>
+<text x="560.4" y="412" class="member">+ requirePose(name)</text>
+<text x="560.4" y="432" class="member">+ requireQuery(name, args)</text>
+<text x="560.4" y="452" class="member">+ addQuery(...)</text>
+<text x="560.4" y="472" class="member">+ getFeed()</text>
+<rect x="854.0" y="310" width="192.0" height="84" rx="4" class="box"/>
+<text x="950.0" y="330" class="small" text-anchor="middle">«free functions»</text>
+<text x="950.0" y="350" class="name" text-anchor="middle">ContainerBounds</text>
+<path d="M854.0 362H1046.0" class="box sep"/>
+<text x="868.0" y="388" class="member">Grasp/</text>
+<rect x="282.5" y="562" width="140.0" height="68" rx="4" class="box"/>
+<text x="352.5" y="586" class="name" text-anchor="middle">RobotScene</text>
+<path d="M282.5 598H422.5" class="box sep"/>
+<text x="296.5" y="624" class="member">Scene/</text>
+<rect x="478.5" y="562" width="129.60000000000002" height="68" rx="4" class="box"/>
+<text x="543.3" y="586" class="name" text-anchor="middle">SceneFeed</text>
+<path d="M478.5 598H608.1" class="box sep"/>
+<text x="492.5" y="624" class="member">Scene/</text>
+<rect x="664.1" y="562" width="160.8" height="84" rx="4" class="box"/>
+<text x="744.5" y="582" class="small" text-anchor="middle">«interface»</text>
+<text x="744.5" y="602" class="abstract" text-anchor="middle">PhysicsWorld</text>
+<path d="M664.1 614H824.9000000000001" class="box sep"/>
+<text x="678.1" y="640" class="member">Hal/</text>
+<rect x="880.9000000000001" y="562" width="181.6" height="52" rx="4" class="lib"/>
+<text x="971.7" y="582" class="small" text-anchor="middle">«library»</text>
+<text x="971.7" y="602" class="name" text-anchor="middle">Compages World</text>
+<path d="M599.8 226.0L599.8 310.0" class="uml" marker-start="url(#diam)"/>
+<path d="M753.5 310.0L753.5 222.0" class="uml" marker-start="url(#diam)"/>
+<path d="M546.4 328.0L490.4 328.0" class="uml" marker-end="url(#tri)"/>
+<path d="M576.3 478.0L576.3 504.0L406.5 504.0L406.5 562.0" class="uml" marker-start="url(#diam)"/>
+<path d="M577.2 478.0L577.2 562.0" class="uml" marker-start="url(#diam)"/>
+<path d="M731.0 478.0L731.0 562.0" class="uml" marker-end="url(#open)"/>
+<path d="M762.0 478.0L762.0 517.0L896.9 517.0L896.9 562.0" class="uml" marker-end="url(#open)"/>
+<path d="M798.0 328.0L854.0 328.0" class="umld" marker-end="url(#open)"/>
+<text x="413.5" y="538.0" class="lbl">1..*</text>
+<path d="M32 690H76" class="uml" marker-start="url(#diam)"/>
+<text x="86" y="695" class="small">owns, same lifetime (composition)</text>
+<path d="M384.0 690H428.0" class="uml" marker-end="url(#tri)"/>
+<text x="438.0" y="695" class="small">derives from (generalization)</text>
+<path d="M704.0 690H748.0" class="uml" marker-end="url(#open)"/>
+<text x="758.0" y="695" class="small">knows, calls (association)</text>
+<path d="M1000.0 690H1044.0" class="umld" marker-end="url(#open)"/>
+<text x="1054.0" y="695" class="small">uses (dependency)</text>
+<rect x="1035.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="1061.8" y="39" class="small">RobotIK</text>
+<rect x="1129.2" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="1155.2" y="39" class="small">third-party library</text>
+<text x="1325" y="724" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

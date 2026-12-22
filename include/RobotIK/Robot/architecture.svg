@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1054 980" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Robot: the robots, on hardware or in a simulator</title>
+<desc id="desc">UML class diagram. RobotTeam owns its RobotRuntime objects, a ResourceManager and a Clock. A RobotRuntime owns the Robot that skills see, the RobotBackend and a MotionMeter, and knows the PhysicsWorld. A Robot owns a JointSet, a Kinematics, a SensorSet and an ActuatorSet, and shares the ResourceManager. TeachPendant, TrajectoryPlayer and MotionPlayer write joint targets to a Robot.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1054" height="980" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Robot: the robots, on hardware or in a simulator</text>
+<rect x="213.0" y="78" width="200.0" height="148" rx="4" class="box"/>
+<text x="313.0" y="102" class="name" text-anchor="middle">RobotTeam</text>
+<path d="M213.0 114H413.0" class="box sep"/>
+<text x="227.0" y="140" class="member">+ step(dt)</text>
+<text x="227.0" y="160" class="member">+ requireRobot(id)</text>
+<text x="227.0" y="180" class="member">+ requireRuntime(id)</text>
+<text x="227.0" y="200" class="member">+ getDevices()</text>
+<text x="227.0" y="220" class="member">+ now()</text>
+<rect x="469.0" y="78" width="192.0" height="108" rx="4" class="box"/>
+<text x="565.0" y="102" class="name" text-anchor="middle">ResourceManager</text>
+<path d="M469.0 114H661.0" class="box sep"/>
+<text x="483.0" y="140" class="member">+ acquire(...)</text>
+<text x="483.0" y="160" class="member">+ isAvailable(id)</text>
+<text x="483.0" y="180" class="member">+ fail(id)</text>
+<rect x="717.0" y="78" width="124.0" height="52" rx="4" class="box"/>
+<text x="779.0" y="98" class="small" text-anchor="middle">«interface»</text>
+<text x="779.0" y="118" class="abstract" text-anchor="middle">Clock</text>
+<rect x="205.89999999999998" y="310" width="208.6" height="148" rx="4" class="box"/>
+<text x="310.2" y="334" class="name" text-anchor="middle">RobotRuntime</text>
+<path d="M205.89999999999998 346H414.5" class="box sep"/>
+<text x="219.89999999999998" y="372" class="member">+ activate()</text>
+<text x="219.89999999999998" y="392" class="member">+ addSensor&lt;T&gt;(...)</text>
+<text x="219.89999999999998" y="412" class="member">+ addActuator&lt;T&gt;(...)</text>
+<text x="219.89999999999998" y="432" class="member">+ measureJoint(...)</text>
+<text x="219.89999999999998" y="452" class="member">+ getTrueBase()</text>
+<rect x="470.5" y="310" width="160.8" height="52" rx="4" class="box"/>
+<text x="550.9" y="330" class="small" text-anchor="middle">«interface»</text>
+<text x="550.9" y="350" class="abstract" text-anchor="middle">RobotBackend</text>
+<rect x="687.3" y="310" width="160.8" height="52" rx="4" class="box"/>
+<text x="767.6999999999999" y="330" class="small" text-anchor="middle">«interface»</text>
+<text x="767.6999999999999" y="350" class="abstract" text-anchor="middle">PhysicsWorld</text>
+<rect x="163.60000000000002" y="542" width="160.8" height="88" rx="4" class="box"/>
+<text x="244.00000000000003" y="566" class="name" text-anchor="middle">TeachPendant</text>
+<path d="M163.60000000000002 578H324.40000000000003" class="box sep"/>
+<text x="177.60000000000002" y="604" class="member">+ jogJoint(...)</text>
+<text x="177.60000000000002" y="624" class="member">+ record(name)</text>
+<rect x="380.40000000000003" y="542" width="251.6" height="148" rx="4" class="box"/>
+<text x="506.20000000000005" y="566" class="name" text-anchor="middle">Robot</text>
+<path d="M380.40000000000003 578H632.0" class="box sep"/>
+<text x="394.40000000000003" y="604" class="member">+ getJoints()</text>
+<text x="394.40000000000003" y="624" class="member">+ getBase()</text>
+<text x="394.40000000000003" y="644" class="member">+ requireSensor&lt;T&gt;(name)</text>
+<text x="394.40000000000003" y="664" class="member">+ requireActuator&lt;T&gt;(name)</text>
+<text x="394.40000000000003" y="684" class="member">+ requireFramePose(frame)</text>
+<rect x="688.0" y="542" width="202.4" height="88" rx="4" class="box"/>
+<text x="789.2" y="566" class="name" text-anchor="middle">TrajectoryPlayer</text>
+<path d="M688.0 578H890.4" class="box sep"/>
+<text x="702.0" y="604" class="member">+ play(trajectory)</text>
+<text x="702.0" y="624" class="member">+ update()</text>
+<rect x="31.69999999999999" y="774" width="165.6" height="88" rx="4" class="box"/>
+<text x="114.49999999999999" y="798" class="name" text-anchor="middle">JointSet</text>
+<path d="M31.69999999999999 810H197.29999999999998" class="box sep"/>
+<text x="45.69999999999999" y="836" class="member">+ getPosition(j)</text>
+<text x="45.69999999999999" y="856" class="member">+ getTarget(j)</text>
+<rect x="253.29999999999998" y="774" width="191.4" height="88" rx="4" class="box"/>
+<text x="349.0" y="798" class="name" text-anchor="middle">Kinematics</text>
+<path d="M253.29999999999998 810H444.7" class="box sep"/>
+<text x="267.29999999999995" y="836" class="member">+ getFramePose(...)</text>
+<text x="267.29999999999995" y="856" class="member">+ solveIK(...)</text>
+<rect x="500.7" y="774" width="129.60000000000002" height="84" rx="4" class="box"/>
+<text x="565.5" y="794" class="small" text-anchor="middle">«DeviceSet»</text>
+<text x="565.5" y="814" class="name" text-anchor="middle">SensorSet</text>
+<path d="M500.7 826H630.3" class="box sep"/>
+<text x="514.7" y="852" class="member">Sensors/</text>
+<rect x="686.3" y="774" width="150.4" height="84" rx="4" class="box"/>
+<text x="761.5" y="794" class="small" text-anchor="middle">«DeviceSet»</text>
+<text x="761.5" y="814" class="name" text-anchor="middle">ActuatorSet</text>
+<path d="M686.3 826H836.6999999999999" class="box sep"/>
+<text x="700.3" y="852" class="member">Actuators.hpp</text>
+<rect x="892.6999999999999" y="774" width="129.60000000000002" height="52" rx="4" class="lib"/>
+<text x="957.5" y="794" class="small" text-anchor="middle">«library»</text>
+<text x="957.5" y="814" class="name" text-anchor="middle">Pinocchio</text>
+<path d="M313.0 226.0L313.0 310.0" class="uml" marker-start="url(#diam)"/>
+<path d="M413.0 96.0L469.0 96.0" class="uml" marker-start="url(#odiam)"/>
+<path d="M397.0 226.0L397.0 248.0L733.0 248.0L733.0 130.0" class="uml" marker-end="url(#open)"/>
+<path d="M369.0 458.0L369.0 484.0L447.4 484.0L447.4 542.0" class="uml" marker-start="url(#diam)"/>
+<path d="M414.5 328.0L470.5 328.0" class="uml" marker-start="url(#diam)"/>
+<path d="M398.5 458.0L398.5 493.0L703.3 493.0L703.3 362.0" class="uml" marker-end="url(#open)"/>
+<path d="M396.4 690.0L396.4 716.0L181.3 716.0L181.3 774.0" class="uml" marker-start="url(#diam)"/>
+<path d="M412.6 690.0L412.6 774.0" class="uml" marker-start="url(#diam)"/>
+<path d="M565.5 690.0L565.5 774.0" class="uml" marker-start="url(#diam)"/>
+<path d="M582.8 690.0L582.8 729.0L702.3 729.0L702.3 774.0" class="uml" marker-start="url(#diam)"/>
+<path d="M428.7 862.0L428.7 884.0L908.7 884.0L908.7 826.0" class="umld" marker-end="url(#open)"/>
+<path d="M324.4 560.0L380.4 560.0" class="umld" marker-end="url(#open)"/>
+<path d="M688.0 560.0L632.0 560.0" class="umld" marker-end="url(#open)"/>
+<text x="321.0" y="268.0" class="lbl">1..*</text>
+<text x="454.4" y="518.0" class="lbl">1</text>
+<text x="406.5" y="488.0" class="lbl">0..1</text>
+<path d="M32 906H76" class="uml" marker-start="url(#diam)"/>
+<text x="86" y="911" class="small">owns, same lifetime (composition)</text>
+<path d="M384.0 906H428.0" class="uml" marker-start="url(#odiam)"/>
+<text x="438.0" y="911" class="small">holds, shared (aggregation)</text>
+<path d="M688.0 906H732.0" class="uml" marker-end="url(#open)"/>
+<text x="742.0" y="911" class="small">knows, calls (association)</text>
+<path d="M32 934H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="939" class="small">uses (dependency)</text>
+<rect x="744.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="770.8" y="39" class="small">RobotIK</text>
+<rect x="838.1999999999999" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="864.1999999999999" y="39" class="small">third-party library</text>
+<text x="1034" y="968" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

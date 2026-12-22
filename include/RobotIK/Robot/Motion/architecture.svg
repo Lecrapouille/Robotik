@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1082 692" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Robot/Motion: plan a move once, play it at each step</title>
+<desc id="desc">UML class diagram. planJointMove and planLinearMove read the MotionLimits and fill a Motion, a table of MotionState samples, before the robot moves. A MotionPlayer holds a Motion and gives the joint targets at each step. A MotionMeter measures the acceleration, the jerk and the error to the reference. Only the private Ruckig code includes the Ruckig library.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1082" height="692" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Robot/Motion: plan a move once, play it at each step</text>
+<rect x="115.5" y="78" width="346.2" height="104" rx="4" class="box"/>
+<text x="288.6" y="98" class="small" text-anchor="middle">«free functions»</text>
+<text x="288.6" y="118" class="name" text-anchor="middle">MotionPlanning</text>
+<path d="M115.5 130H461.7" class="box sep"/>
+<text x="129.5" y="156" class="member">+ planJointMove(...): Result&lt;Motion&gt;</text>
+<text x="129.5" y="176" class="member">+ planLinearMove(...): Result&lt;Motion&gt;</text>
+<rect x="533.7" y="78" width="268.79999999999995" height="104" rx="4" class="box"/>
+<text x="668.1" y="98" class="small" text-anchor="middle">«struct»</text>
+<text x="668.1" y="118" class="name" text-anchor="middle">MotionLimits</text>
+<path d="M533.7 130H802.5" class="box sep"/>
+<text x="547.7" y="156" class="member">velocity, acceleration, jerk</text>
+<text x="547.7" y="176" class="member">speed_scale</text>
+<rect x="858.5" y="78" width="108.0" height="52" rx="4" class="lib"/>
+<text x="912.5" y="98" class="small" text-anchor="middle">«library»</text>
+<text x="912.5" y="118" class="name" text-anchor="middle">Ruckig</text>
+<rect x="263.70000000000005" y="266" width="208.6" height="124" rx="4" class="box"/>
+<text x="368.00000000000006" y="286" class="small" text-anchor="middle">«struct»</text>
+<text x="368.00000000000006" y="306" class="name" text-anchor="middle">Motion</text>
+<path d="M263.70000000000005 318H472.30000000000007" class="box sep"/>
+<text x="277.70000000000005" y="344" class="member">step, duration</text>
+<text x="277.70000000000005" y="364" class="member">positions, velocities</text>
+<text x="277.70000000000005" y="384" class="member">accelerations</text>
+<rect x="635.5" y="266" width="182.79999999999998" height="104" rx="4" class="box"/>
+<text x="726.9" y="286" class="small" text-anchor="middle">«struct»</text>
+<text x="726.9" y="306" class="name" text-anchor="middle">MotionState</text>
+<path d="M635.5 318H818.3" class="box sep"/>
+<text x="649.5" y="344" class="member">position, velocity</text>
+<text x="649.5" y="364" class="member">acceleration</text>
+<rect x="200.89999999999998" y="474" width="160.8" height="128" rx="4" class="box"/>
+<text x="281.29999999999995" y="498" class="name" text-anchor="middle">MotionPlayer</text>
+<path d="M200.89999999999998 510H361.7" class="box sep"/>
+<text x="214.89999999999998" y="536" class="member">+ start(motion)</text>
+<text x="214.89999999999998" y="556" class="member">+ update(dt)</text>
+<text x="214.89999999999998" y="576" class="member">+ stop()</text>
+<text x="214.89999999999998" y="596" class="member">+ isPlaying()</text>
+<rect x="417.7" y="474" width="225.79999999999998" height="108" rx="4" class="box"/>
+<text x="530.6" y="498" class="name" text-anchor="middle">MotionMeter</text>
+<path d="M417.7 510H643.5" class="box sep"/>
+<text x="431.7" y="536" class="member">+ update(joints, dt)</text>
+<text x="431.7" y="556" class="member">+ getMaxJerk()</text>
+<text x="431.7" y="576" class="member">+ getMaxTrackingError()</text>
+<rect x="715.5" y="474" width="165.6" height="68" rx="4" class="box"/>
+<text x="798.3" y="498" class="name" text-anchor="middle">JointSet</text>
+<path d="M715.5 510H881.1" class="box sep"/>
+<text x="729.5" y="536" class="member">Robot/Joints.hpp</text>
+<path d="M461.7 96.0L533.7 96.0" class="umld" marker-end="url(#open)"/>
+<path d="M362.7 182.0L362.7 266.0" class="umld" marker-end="url(#open)"/>
+<path d="M445.7 182.0L445.7 204.0L874.5 204.0L874.5 130.0" class="umld" marker-end="url(#open)"/>
+<path d="M472.3 284.0L635.5 284.0" class="umld" marker-end="url(#open)"/>
+<path d="M312.7 474.0L312.7 390.0" class="uml" marker-start="url(#diam)"/>
+<path d="M345.7 602.0L345.7 624.0L731.5 624.0L731.5 542.0" class="umld" marker-end="url(#open)"/>
+<path d="M643.5 492.0L715.5 492.0" class="umld" marker-end="url(#open)"/>
+<text x="471.7" y="89.0" class="lbl">reads</text>
+<text x="370.7" y="224.0" class="lbl">fills</text>
+<text x="453.7" y="199.0" class="lbl">src/ only</text>
+<text x="482.3" y="277.0" class="lbl">sample(motion, t)</text>
+<text x="353.7" y="619.0" class="lbl">writes targets</text>
+<text x="653.5" y="485.0" class="lbl">reads</text>
+<path d="M32 646H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="651" class="small">uses (dependency)</text>
+<path d="M256.0 646H300.0" class="uml" marker-start="url(#diam)"/>
+<text x="310.0" y="651" class="small">owns, same lifetime (composition)</text>
+<rect x="772.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="798.8" y="39" class="small">RobotIK</text>
+<rect x="866.1999999999999" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="892.1999999999999" y="39" class="small">third-party library</text>
+<text x="1062" y="680" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

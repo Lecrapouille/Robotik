@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1248 676" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Simulation/Backends/External: another simulator owns the physics</title>
+<desc id="desc">UML class diagram. ExternalWorld implements PhysicsWorld. A host writes into it what the other simulator sends: time, bases and joints of each robot, poses and values. Each robot reads it through a member backend. Nothing is simulated: no ray and no contact. Entry point: ExternalWorld::member(world, robot) in ExternalWorld.hpp.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+
+.entry-title {font-size: 15px; font-weight: bold; fill: #11665e;}
+.entry .box {stroke: #15776e; fill: #eefaf7;}
+.entry .name {fill: #11665e;}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1248" height="676" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Simulation/Backends/External: another simulator owns the physics</text>
+<rect x="32" y="60" width="1184" height="36" rx="5" fill="#e0f2ef"/>
+<text x="46" y="83" class="entry-title">Entry point</text>
+<text x="166" y="83" class="member">ExternalWorld::member(world, robot)</text>
+<text x="1202" y="83" class="small" text-anchor="end">ExternalWorld.hpp</text>
+<rect x="396.0" y="118" width="200.0" height="84" rx="4" class="box"/>
+<text x="496.0" y="138" class="small" text-anchor="middle">«interface»</text>
+<text x="496.0" y="158" class="abstract" text-anchor="middle">PhysicsWorld</text>
+<path d="M396.0 170H596.0" class="box sep"/>
+<text x="410.0" y="196" class="member">Hal/PhysicsWorld.hpp</text>
+<rect x="652.0" y="118" width="200.0" height="84" rx="4" class="box"/>
+<text x="752.0" y="138" class="small" text-anchor="middle">«interface»</text>
+<text x="752.0" y="158" class="abstract" text-anchor="middle">RobotBackend</text>
+<path d="M652.0 170H852.0" class="box sep"/>
+<text x="666.0" y="196" class="member">Hal/RobotBackend.hpp</text>
+<g class="entry">
+<rect x="493.9" y="286" width="260.2" height="148" rx="4" class="box"/>
+<text x="624.0" y="310" class="name" text-anchor="middle">ExternalWorld</text>
+<path d="M493.9 322H754.0999999999999" class="box sep"/>
+<text x="507.9" y="348" class="member">+ setTime(t)</text>
+<text x="507.9" y="368" class="member">+ setBase(robot, base)</text>
+<text x="507.9" y="388" class="member">+ setJoint(robot, joint, q)</text>
+<text x="507.9" y="408" class="member">+ setPose(name, pose)</text>
+<text x="507.9" y="428" class="member">+ member(robot): backend</text>
+</g>
+<rect x="363.8" y="518" width="192.0" height="68" rx="4" class="box"/>
+<text x="459.8" y="542" class="name" text-anchor="middle">ExternalSession</text>
+<path d="M363.8 554H555.8" class="box sep"/>
+<text x="377.8" y="580" class="member">Simulation/Package/</text>
+<rect x="650.6" y="518" width="233.6" height="52" rx="4" class="lib"/>
+<text x="767.4" y="538" class="small" text-anchor="middle">«other simulator»</text>
+<text x="767.4" y="558" class="name" text-anchor="middle">Gazebo, game engine</text>
+<path d="M545.0 286.0L545.0 202.0" class="umld" marker-end="url(#tri)"/>
+<path d="M703.0 286.0L703.0 202.0" class="umld" marker-end="url(#open)"/>
+<path d="M524.8 518.0L524.8 434.0" class="umld" marker-end="url(#open)"/>
+<path d="M650.6 536.0L555.8 536.0" class="uml" marker-end="url(#open)"/>
+<text x="711.0" y="244.0" class="lbl">member</text>
+<text x="532.8" y="476.0" class="lbl">writes</text>
+<text x="565.8" y="529.0" class="lbl">JSON-RPC</text>
+<path d="M32 630H76" class="umld" marker-end="url(#tri)"/>
+<text x="86" y="635" class="small">implements (realization)</text>
+<path d="M312.0 630H356.0" class="umld" marker-end="url(#open)"/>
+<text x="366.0" y="635" class="small">uses (dependency)</text>
+<path d="M536.0 630H580.0" class="uml" marker-end="url(#open)"/>
+<text x="590.0" y="635" class="small">knows, calls (association)</text>
+<rect x="938.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="964.8" y="39" class="small">RobotIK</text>
+<rect x="1032.2" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="1058.2" y="39" class="small">third-party library</text>
+<text x="1228" y="664" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

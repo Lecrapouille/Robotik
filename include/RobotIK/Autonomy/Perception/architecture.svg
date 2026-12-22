@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1182 628" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Autonomy/Perception: from pictures to beliefs</title>
+<desc id="desc">UML class diagram. A PerceptionPipeline owns CameraDetector stages and runs them in order on the same Detections. DepthEstimator and PersonTracker are CameraDetector stages; your detector (YOLO, AprilTag) is one too. Detections hold Detection items and the camera pose. localize reads detections of known Landmarks and gives a Localization. The mission writes the detections into the Beliefs.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1182" height="628" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Autonomy/Perception: from pictures to beliefs</text>
+<rect x="31.800000000000068" y="78" width="268.79999999999995" height="88" rx="4" class="box"/>
+<text x="166.20000000000005" y="102" class="name" text-anchor="middle">PerceptionPipeline</text>
+<path d="M31.800000000000068 114H300.6" class="box sep"/>
+<text x="45.80000000000007" y="140" class="member">+ add(detector)</text>
+<text x="45.80000000000007" y="160" class="member">+ process(frame): Detections</text>
+<rect x="356.6" y="78" width="260.2" height="84" rx="4" class="box"/>
+<text x="486.70000000000005" y="98" class="small" text-anchor="middle">«interface»</text>
+<text x="486.70000000000005" y="118" class="abstract" text-anchor="middle">CameraDetector</text>
+<path d="M356.6 130H616.8" class="box sep"/>
+<text x="370.6" y="156" class="member">+ detect(frame, detections)</text>
+<rect x="688.8" y="78" width="174.2" height="104" rx="4" class="box"/>
+<text x="775.9" y="98" class="small" text-anchor="middle">«struct»</text>
+<text x="775.9" y="118" class="name" text-anchor="middle">Detections</text>
+<path d="M688.8 130H863.0" class="box sep"/>
+<text x="702.8" y="156" class="member">items, camera</text>
+<text x="702.8" y="176" class="member">intrinsics, stamp</text>
+<rect x="950.1999999999999" y="78" width="200.0" height="68" rx="4" class="box"/>
+<text x="1050.1999999999998" y="102" class="name" text-anchor="middle">Beliefs</text>
+<path d="M950.1999999999999 114H1150.1999999999998" class="box sep"/>
+<text x="964.1999999999999" y="140" class="member">Autonomy/Beliefs.hpp</text>
+<rect x="154.5" y="266" width="181.6" height="36" rx="4" class="box"/>
+<text x="245.3" y="290" class="name" text-anchor="middle">DepthEstimator</text>
+<rect x="392.1" y="266" width="171.20000000000002" height="68" rx="4" class="box"/>
+<text x="477.70000000000005" y="290" class="name" text-anchor="middle">PersonTracker</text>
+<path d="M392.1 302H563.3000000000001" class="box sep"/>
+<text x="406.1" y="328" class="member">+ getTracks()</text>
+<rect x="619.3000000000001" y="266" width="160.8" height="36" rx="4" class="yours"/>
+<text x="699.7" y="290" class="name" text-anchor="middle">YourDetector</text>
+<rect x="836.1000000000001" y="266" width="191.4" height="104" rx="4" class="box"/>
+<text x="931.8000000000002" y="286" class="small" text-anchor="middle">«struct»</text>
+<text x="931.8000000000002" y="306" class="name" text-anchor="middle">Detection</text>
+<path d="M836.1000000000001 318H1027.5000000000002" class="box sep"/>
+<text x="850.1000000000001" y="344" class="member">label, box, id</text>
+<text x="850.1000000000001" y="364" class="member">pose (camera frame)</text>
+<rect x="328.6" y="454" width="311.8" height="84" rx="4" class="box"/>
+<text x="484.5" y="474" class="small" text-anchor="middle">«free functions»</text>
+<text x="484.5" y="494" class="name" text-anchor="middle">Localization</text>
+<path d="M328.6 506H640.4000000000001" class="box sep"/>
+<text x="342.6" y="532" class="member">+ localize(detections, landmarks)</text>
+<rect x="696.4000000000001" y="454" width="157.0" height="84" rx="4" class="box"/>
+<text x="774.9000000000001" y="474" class="small" text-anchor="middle">«struct»</text>
+<text x="774.9000000000001" y="494" class="name" text-anchor="middle">Landmark</text>
+<path d="M696.4000000000001 506H853.4000000000001" class="box sep"/>
+<text x="710.4000000000001" y="532" class="member">id, pose in map</text>
+<path d="M300.6 96.0L356.6 96.0" class="uml" marker-start="url(#diam)"/>
+<path d="M616.8 96.0L688.8 96.0" class="umld" marker-end="url(#open)"/>
+<path d="M822.7 182.0L822.7 208.0L885.0 208.0L885.0 266.0" class="uml" marker-start="url(#diam)"/>
+<path d="M317.7 266.0L317.7 221.0L414.3 221.0L414.3 162.0" class="uml" marker-end="url(#tri)"/>
+<path d="M477.7 266.0L477.7 162.0" class="uml" marker-end="url(#tri)"/>
+<path d="M635.8 266.0L635.8 234.0L550.6 234.0L550.6 162.0" class="uml" marker-end="url(#tri)"/>
+<path d="M640.4 472.0L696.4 472.0" class="umld" marker-end="url(#open)"/>
+<path d="M950.2 96.0L863.0 96.0" class="umld" marker-end="url(#open)"/>
+<text x="310.6" y="89.0" class="lbl">*</text>
+<text x="626.8" y="89.0" class="lbl">fills</text>
+<text x="892.0" y="242.0" class="lbl">*</text>
+<text x="873.0" y="89.0" class="lbl">observe</text>
+<path d="M32 582H76" class="uml" marker-start="url(#diam)"/>
+<text x="86" y="587" class="small">owns, same lifetime (composition)</text>
+<path d="M384.0 582H428.0" class="umld" marker-end="url(#open)"/>
+<text x="438.0" y="587" class="small">uses (dependency)</text>
+<path d="M608.0 582H652.0" class="uml" marker-end="url(#tri)"/>
+<text x="662.0" y="587" class="small">derives from (generalization)</text>
+<rect x="954.8" y="24" width="18" height="18" rx="3" class="yours"/>
+<text x="980.8" y="39" class="small">your code</text>
+<rect x="1064.6" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="1090.6" y="39" class="small">RobotIK</text>
+<text x="1162" y="616" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

@@ -1,0 +1,27 @@
+# 📁 Mission
+
+[⏫ RobotIK public headers](../README.md)
+
+The team is what moves (`RobotTeam`: robots, devices, clock); the mission is what the robots do. A `Mission` chooses the skills, shares the devices, updates the beliefs and talks with the people. It works on a `RobotTeam&` and sees Robot and Autonomy, never the simulation. So the same mission runs on real robots. In the simulator, `SimulatedMission` (Simulation/Package) derives from it and adds the cell, the story, the faults and the scenario logic through its hooks.
+
+![UML class diagram of Mission: Mission works on a RobotTeam, owns its MissionSpec, the Beliefs, the SkillScheduler, an optional behavior tree, PlanExecutor, GrafcetController and MissionDialog; MissionDialog owns a Conversation; SimulatedMission derives from Mission.](architecture.svg)
+
+The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/header_diagrams.py); the colours are explained in [Read the diagrams](../../../doc/README.md#-read-the-diagrams).
+
+## 📄 Files
+
+| File | What it is for |
+|------|----------------|
+| [Mission.hpp](Mission.hpp) | the step loop, `start()`, the controllers, the scheduler, the beliefs, the cameras and the hooks |
+| [MissionSpec.hpp](MissionSpec.hpp) | plain data: controller (tree, planner or GRAFCET), perception, trajectories, dialog |
+| [MissionDialog.hpp](MissionDialog.hpp) | microphone to conversation to speaker; a complete request starts a skill or a goal |
+
+## 🔁 One step
+
+`Mission::step(dt)` steps the team, updates the perception and the beliefs, runs the controller (a behavior tree, the plan executor or a GRAFCET), then the skill scheduler. A simulation overrides the hooks (`beforeDecide`, `afterStep`...) to add what only it has. The clock is the one of the team: no decision reads `std::chrono`.
+
+## 🔗 See also
+
+- [One step](../../../doc/architecture/03-one-step.md)
+- [Four small programs](../../../doc/tutorials/02-four-small-programs.md)
+- [Who owns state](../../../doc/architecture/11-who-owns-state.md)

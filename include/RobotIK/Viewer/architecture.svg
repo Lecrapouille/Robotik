@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 920" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Viewer: draw a simulation with OpenGL</title>
+<desc id="desc">UML class diagram. A RenderedScene owns a Compages renderer scene and one RenderedCamera per robot camera that has no source; it attaches to a SceneFeed and follows its signals. RenderedCamera implements FrameSource. A Mosaic owns one RenderedScene per tile. A Viewer is a GLFW window that shows a Mosaic. OffscreenGpu gives an OpenGL context without a window.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="900" height="920" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Viewer: draw a simulation with OpenGL</text>
+<rect x="226.3" y="78" width="225.79999999999998" height="128" rx="4" class="box"/>
+<text x="339.2" y="102" class="name" text-anchor="middle">Viewer</text>
+<path d="M226.3 114H452.1" class="box sep"/>
+<text x="240.3" y="140" class="member">+ open(options): Result</text>
+<text x="240.3" y="160" class="member">+ watch(feed)</text>
+<text x="240.3" y="180" class="member">+ draw()</text>
+<text x="240.3" y="200" class="member">+ isOpen()</text>
+<rect x="508.09999999999997" y="78" width="165.6" height="68" rx="4" class="box"/>
+<text x="590.9" y="102" class="name" text-anchor="middle">OffscreenGpu</text>
+<path d="M508.09999999999997 114H673.6999999999999" class="box sep"/>
+<text x="522.0999999999999" y="140" class="member">+ open(): Result</text>
+<rect x="371.5" y="290" width="157.0" height="108" rx="4" class="box"/>
+<text x="450.0" y="314" class="name" text-anchor="middle">Mosaic</text>
+<path d="M371.5 326H528.5" class="box sep"/>
+<text x="385.5" y="352" class="member">+ attach(...)</text>
+<text x="385.5" y="372" class="member">+ render()</text>
+<text x="385.5" y="392" class="member">+ takePicture()</text>
+<rect x="237.5" y="482" width="171.20000000000002" height="148" rx="4" class="box"/>
+<text x="323.1" y="506" class="name" text-anchor="middle">RenderedScene</text>
+<path d="M237.5 518H408.70000000000005" class="box sep"/>
+<text x="251.5" y="544" class="member">+ attach(feed)</text>
+<text x="251.5" y="564" class="member">+ detach()</text>
+<text x="251.5" y="584" class="member">+ update()</text>
+<text x="251.5" y="604" class="member">+ render()</text>
+<text x="251.5" y="624" class="member">+ takePicture()</text>
+<rect x="488.3" y="482" width="174.2" height="68" rx="4" class="box"/>
+<text x="575.4" y="506" class="name" text-anchor="middle">SceneFeed</text>
+<path d="M488.3 518H662.5" class="box sep"/>
+<text x="502.3" y="544" class="member">Simulation/Scene/</text>
+<rect x="79.60000000000002" y="714" width="181.6" height="88" rx="4" class="box"/>
+<text x="170.40000000000003" y="738" class="name" text-anchor="middle">RenderedCamera</text>
+<path d="M79.60000000000002 750H261.20000000000005" class="box sep"/>
+<text x="93.60000000000002" y="776" class="member">+ capture(frame)</text>
+<text x="93.60000000000002" y="796" class="member">+ render()</text>
+<rect x="317.20000000000005" y="714" width="234.39999999999998" height="84" rx="4" class="box"/>
+<text x="434.40000000000003" y="734" class="small" text-anchor="middle">«interface»</text>
+<text x="434.40000000000003" y="754" class="abstract" text-anchor="middle">FrameSource</text>
+<path d="M317.20000000000005 766H551.6" class="box sep"/>
+<text x="331.20000000000005" y="792" class="member">Robot/Sensors/Camera.hpp</text>
+<rect x="607.6" y="714" width="212.8" height="84" rx="4" class="lib"/>
+<text x="714.0" y="734" class="small" text-anchor="middle">«library»</text>
+<text x="714.0" y="754" class="name" text-anchor="middle">Compages renderer</text>
+<path d="M607.6 766H820.4000000000001" class="lib sep"/>
+<text x="621.6" y="792" class="member">OpenGL</text>
+<path d="M411.8 206.0L411.8 290.0" class="uml" marker-start="url(#diam)"/>
+<path d="M411.9 398.0L411.9 424.0L361.2 424.0L361.2 482.0" class="uml" marker-start="url(#diam)"/>
+<path d="M408.7 500.0L488.3 500.0" class="uml" marker-end="url(#open)"/>
+<path d="M277.3 630.0L277.3 656.0L216.2 656.0L216.2 714.0" class="uml" marker-start="url(#diam)"/>
+<path d="M261.2 732.0L317.2 732.0" class="umld" marker-end="url(#tri)"/>
+<path d="M392.7 630.0L392.7 669.0L623.6 669.0L623.6 714.0" class="umld" marker-end="url(#open)"/>
+<text x="368.2" y="458.0" class="lbl">1..*</text>
+<text x="418.7" y="493.0" class="lbl">attach</text>
+<text x="223.2" y="690.0" class="lbl">*</text>
+<path d="M32 846H76" class="uml" marker-start="url(#diam)"/>
+<text x="86" y="851" class="small">owns, same lifetime (composition)</text>
+<path d="M384.0 846H428.0" class="uml" marker-end="url(#open)"/>
+<text x="438.0" y="851" class="small">knows, calls (association)</text>
+<path d="M32 874H76" class="umld" marker-end="url(#tri)"/>
+<text x="86" y="879" class="small">implements (realization)</text>
+<path d="M312.0 874H356.0" class="umld" marker-end="url(#open)"/>
+<text x="366.0" y="879" class="small">uses (dependency)</text>
+<rect x="590.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="616.8" y="39" class="small">RobotIK</text>
+<rect x="684.1999999999999" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="710.1999999999999" y="39" class="small">third-party library</text>
+<text x="880" y="908" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

@@ -60,6 +60,10 @@ To add a diagram, copy a block of the same kind, change its size, title, descrip
 
 One diagram has variants: `plugin_files(path, here, page)` draws how the files of a plugin name each other (`doc/images/plugin-files.svg`), and draws it again for each file page of the reference (`doc/reference/images/files-<name>.svg`) with the files of `here` framed by a thick border. To add a file page, add a line to the loop under the function.
 
+Each folder of the public headers (`include/RobotIK/**/`) has a `README.md` that shows a UML figure of the folder, `architecture.svg`. [header_diagrams.py](header_diagrams.py) draws all of them with the same `svgkit.py` sheet: a folder of folders gets a package diagram (which folder uses which), a folder of headers gets a class diagram (what derives from what, what owns what). Its class `Uml` places the boxes in rows (`row(...)`), computes their sizes from their texts, and draws the UML arrows (`link(a, b, kind, label)`, with `kind` one of `inherit`, `realize`, `compose`, `aggregate`, `assoc`, `use`) around the boxes. Each figure lists at its bottom the arrows it uses. When a header changes, change its block and run `python3 doc/tools/header_diagrams.py`; then look at the PNG of the figure, as for the other diagrams.
+
+In the Simulation diagrams, the green box shows where to start. Call `d.entry("Play", "openScenario(file)", "Play.hpp")` after the rows to mark a box. Give the header path relative to the folder of the diagram. The generator checks that the box and the header exist.
+
 A few drawings are written by hand (the docstring of `diagrams.py` lists them): edit those SVG files directly, in the same style. A class diagram, a sequence of calls or a decision flow is a Mermaid block in the page instead of an SVG: GitHub draws it, and it changes with the text. Never draw a diagram with characters (ASCII art) in a page.
 
 ## ✅ Check the build

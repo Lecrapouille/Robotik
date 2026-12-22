@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1298 896" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Robot/Sensors: what the robot measures</title>
+<desc id="desc">UML class diagram. Sensor is the base class: a name, a frequency and a count of samples. TypedSensor of a reading adds the latency and a SensorSource, the plug of a real driver. Imu, RangeScanner and ForceTorqueSensor derive from TypedSensor. Camera and Microphone derive from Sensor; a Camera gets its pictures from a FrameSource and gives a CameraFrame that holds an Image. NoiseModel and LatencyBuffer spoil and delay the values.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1298" height="896" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Robot/Sensors: what the robot measures</text>
+<rect x="566.2" y="78" width="165.6" height="144" rx="4" class="box"/>
+<text x="649.0" y="98" class="small" text-anchor="middle">«abstract»</text>
+<text x="649.0" y="118" class="abstract" text-anchor="middle">Sensor</text>
+<path d="M566.2 130H731.8000000000001" class="box sep"/>
+<text x="580.2" y="156" class="member">+ sample(time)</text>
+<text x="580.2" y="176" class="member">+ deliver(time)</text>
+<text x="580.2" y="196" class="member">+ getFrequency()</text>
+<text x="580.2" y="216" class="member">+ countSamples()</text>
+<rect x="305.3" y="306" width="244.0" height="124" rx="4" class="box"/>
+<text x="427.3" y="326" class="small" text-anchor="middle">«template»</text>
+<text x="427.3" y="346" class="name" text-anchor="middle">TypedSensor&lt;Reading&gt;</text>
+<path d="M305.3 358H549.3" class="box sep"/>
+<text x="319.3" y="384" class="member">+ getReading()</text>
+<text x="319.3" y="404" class="member">+ setSource(source)</text>
+<text x="319.3" y="424" class="member">+ setLatency(n)</text>
+<rect x="605.3" y="306" width="191.4" height="108" rx="4" class="box"/>
+<text x="701.0" y="330" class="name" text-anchor="middle">Camera</text>
+<path d="M605.3 342H796.6999999999999" class="box sep"/>
+<text x="619.3" y="368" class="member">+ getFrame()</text>
+<text x="619.3" y="388" class="member">+ setSource(source)</text>
+<text x="619.3" y="408" class="member">+ project(point)</text>
+<rect x="852.6999999999999" y="306" width="140.0" height="88" rx="4" class="box"/>
+<text x="922.6999999999999" y="330" class="name" text-anchor="middle">Microphone</text>
+<path d="M852.6999999999999 342H992.6999999999999" class="box sep"/>
+<text x="866.6999999999999" y="368" class="member">+ getHeard()</text>
+<text x="866.6999999999999" y="388" class="member">+ hear(...)</text>
+<rect x="31.600000000000023" y="514" width="182.79999999999998" height="84" rx="4" class="box"/>
+<text x="123.00000000000001" y="534" class="small" text-anchor="middle">«interface»</text>
+<text x="123.00000000000001" y="554" class="abstract" text-anchor="middle">SensorSource</text>
+<path d="M31.600000000000023 566H214.4" class="box sep"/>
+<text x="45.60000000000002" y="592" class="member">+ acquire(reading)</text>
+<rect x="270.4" y="514" width="67.2" height="36" rx="4" class="box"/>
+<text x="304.0" y="538" class="name" text-anchor="middle">Imu</text>
+<rect x="393.59999999999997" y="514" width="160.8" height="36" rx="4" class="box"/>
+<text x="474.0" y="538" class="name" text-anchor="middle">RangeScanner</text>
+<rect x="610.4" y="514" width="212.8" height="36" rx="4" class="box"/>
+<text x="716.8" y="538" class="name" text-anchor="middle">ForceTorqueSensor</text>
+<rect x="879.2" y="514" width="165.6" height="84" rx="4" class="box"/>
+<text x="962.0" y="534" class="small" text-anchor="middle">«interface»</text>
+<text x="962.0" y="554" class="abstract" text-anchor="middle">FrameSource</text>
+<path d="M879.2 566H1044.8" class="box sep"/>
+<text x="893.2" y="592" class="member">+ capture(frame)</text>
+<rect x="1100.8" y="514" width="165.6" height="104" rx="4" class="box"/>
+<text x="1183.6" y="534" class="small" text-anchor="middle">«struct»</text>
+<text x="1183.6" y="554" class="name" text-anchor="middle">CameraFrame</text>
+<path d="M1100.8 566H1266.3999999999999" class="box sep"/>
+<text x="1114.8" y="592" class="member">rgb, depth</text>
+<text x="1114.8" y="612" class="member">intrinsics, pose</text>
+<rect x="313.3" y="702" width="202.4" height="104" rx="4" class="box"/>
+<text x="414.5" y="722" class="small" text-anchor="middle">«template»</text>
+<text x="414.5" y="742" class="name" text-anchor="middle">LatencyBuffer&lt;T&gt;</text>
+<path d="M313.3 754H515.7" class="box sep"/>
+<text x="327.3" y="780" class="member">+ push(value)</text>
+<text x="327.3" y="800" class="member">+ getCurrent()</text>
+<rect x="571.7" y="702" width="225.79999999999998" height="84" rx="4" class="box"/>
+<text x="684.6" y="722" class="small" text-anchor="middle">«struct»</text>
+<text x="684.6" y="742" class="name" text-anchor="middle">NoiseModel</text>
+<path d="M571.7 754H797.5" class="box sep"/>
+<text x="585.7" y="780" class="member">bias, sigma, resolution</text>
+<rect x="853.5" y="702" width="131.2" height="88" rx="4" class="box"/>
+<text x="919.1" y="726" class="name" text-anchor="middle">Image</text>
+<path d="M853.5 738H984.7" class="box sep"/>
+<text x="867.5" y="764" class="member">+ getWidth()</text>
+<text x="867.5" y="784" class="member">+ getData()</text>
+<path d="M493.8 306.0L493.8 248.0L582.5 248.0L582.5 222.0" class="uml" marker-end="url(#tri)"/>
+<path d="M668.5 306.0L668.5 222.0" class="uml" marker-end="url(#tri)"/>
+<path d="M868.7 306.0L868.7 261.0L715.8 261.0L715.8 222.0" class="uml" marker-end="url(#tri)"/>
+<path d="M321.6 514.0L321.6 456.0L390.3 456.0L390.3 430.0" class="uml" marker-end="url(#tri)"/>
+<path d="M471.4 514.0L471.4 430.0" class="uml" marker-end="url(#tri)"/>
+<path d="M629.9 514.0L629.9 469.0L514.1 469.0L514.1 430.0" class="uml" marker-end="url(#tri)"/>
+<path d="M336.0 430.0L336.0 482.0L198.4 482.0L198.4 514.0" class="uml" marker-start="url(#odiam)"/>
+<path d="M779.3 414.0L779.3 495.0L895.2 495.0L895.2 514.0" class="uml" marker-start="url(#odiam)"/>
+<path d="M780.7 414.0L780.7 456.0L1116.8 456.0L1116.8 514.0" class="uml" marker-start="url(#diam)"/>
+<path d="M1116.8 618.0L1116.8 644.0L968.7 644.0L968.7 702.0" class="uml" marker-start="url(#diam)"/>
+<path d="M414.5 430.0L414.5 702.0" class="uml" marker-start="url(#diam)"/>
+<path d="M321.6 550.0L321.6 657.0L587.7 657.0L587.7 702.0" class="umld" marker-end="url(#open)"/>
+<text x="205.4" y="503.0" class="lbl">0..1</text>
+<text x="902.2" y="509.5" class="lbl">0..1</text>
+<path d="M32 850H76" class="uml" marker-end="url(#tri)"/>
+<text x="86" y="855" class="small">derives from (generalization)</text>
+<path d="M352.0 850H396.0" class="uml" marker-start="url(#odiam)"/>
+<text x="406.0" y="855" class="small">holds, shared (aggregation)</text>
+<path d="M656.0 850H700.0" class="uml" marker-start="url(#diam)"/>
+<text x="710.0" y="855" class="small">owns, same lifetime (composition)</text>
+<path d="M1008.0 850H1052.0" class="umld" marker-end="url(#open)"/>
+<text x="1062.0" y="855" class="small">uses (dependency)</text>
+<rect x="1180.6" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="1206.6" y="39" class="small">RobotIK</text>
+<text x="1278" y="884" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

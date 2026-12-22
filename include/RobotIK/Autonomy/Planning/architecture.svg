@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1485 652" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Autonomy/Planning: from a PDDL goal to skills</title>
+<desc id="desc">UML class diagram. A PlanExecutor reads a PlannerSpec, a PlanningDomain and the DomainSchema parsed from the PDDL file. It asks the private planning engine, built on Kairos, for a plan of GroundAction steps, turns each step into a behavior tree subtree that requests a skill of the SkillScheduler, and fills PlanningResult, StepOrder and BackchainTree. The PlanningDomain binds the predicates to observers that read the Beliefs and the actions to skills.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1485" height="652" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Autonomy/Planning: from a PDDL goal to skills</text>
+<rect x="326.3" y="78" width="208.6" height="104" rx="4" class="box"/>
+<text x="430.6" y="98" class="small" text-anchor="middle">«struct»</text>
+<text x="430.6" y="118" class="name" text-anchor="middle">PlannerSpec</text>
+<path d="M326.3 130H534.9" class="box sep"/>
+<text x="340.3" y="156" class="member">domain, goal, facts</text>
+<text x="340.3" y="176" class="member">parallel, max_replans</text>
+<rect x="590.9000000000001" y="78" width="225.79999999999998" height="68" rx="4" class="box"/>
+<text x="703.8000000000001" y="102" class="name" text-anchor="middle">PlanExecutor</text>
+<path d="M590.9000000000001 114H816.7" class="box sep"/>
+<text x="604.9000000000001" y="140" class="member">+ tick(context): Status</text>
+<rect x="872.7" y="78" width="286.0" height="108" rx="4" class="box"/>
+<text x="1015.7" y="102" class="name" text-anchor="middle">PlanningDomain</text>
+<path d="M872.7 114H1158.7" class="box sep"/>
+<text x="886.7" y="140" class="member">+ observe(predicate, observer)</text>
+<text x="886.7" y="160" class="member">+ bind(action, skill)</text>
+<text x="886.7" y="180" class="member">+ offer(predicate)</text>
+<rect x="31.899999999999977" y="270" width="174.2" height="104" rx="4" class="box"/>
+<text x="118.99999999999997" y="290" class="small" text-anchor="middle">«struct»</text>
+<text x="118.99999999999997" y="310" class="name" text-anchor="middle">DomainSchema</text>
+<path d="M31.899999999999977 322H206.09999999999997" class="box sep"/>
+<text x="45.89999999999998" y="348" class="member">types, predicates</text>
+<text x="45.89999999999998" y="368" class="member">actions</text>
+<rect x="262.09999999999997" y="270" width="181.6" height="84" rx="4" class="box"/>
+<text x="352.9" y="290" class="small" text-anchor="middle">«private»</text>
+<text x="352.9" y="310" class="name" text-anchor="middle">PlanningEngine</text>
+<path d="M262.09999999999997 322H443.69999999999993" class="box sep"/>
+<text x="276.09999999999997" y="348" class="member">src/ (private)</text>
+<rect x="499.69999999999993" y="270" width="160.8" height="84" rx="4" class="box"/>
+<text x="580.0999999999999" y="290" class="small" text-anchor="middle">«struct»</text>
+<text x="580.0999999999999" y="310" class="name" text-anchor="middle">GroundAction</text>
+<path d="M499.69999999999993 322H660.5" class="box sep"/>
+<text x="513.6999999999999" y="348" class="member">name, arguments</text>
+<rect x="716.5" y="270" width="243.0" height="104" rx="4" class="box"/>
+<text x="838.0" y="290" class="small" text-anchor="middle">«struct»</text>
+<text x="838.0" y="310" class="name" text-anchor="middle">PlanTypes</text>
+<path d="M716.5 322H959.5" class="box sep"/>
+<text x="730.5" y="348" class="member">PlanningResult, StepOrder</text>
+<text x="730.5" y="368" class="member">BackchainTree</text>
+<rect x="1015.5" y="270" width="181.6" height="68" rx="4" class="box"/>
+<text x="1106.3" y="294" class="name" text-anchor="middle">SkillScheduler</text>
+<path d="M1015.5 306H1197.1" class="box sep"/>
+<text x="1029.5" y="332" class="member">Skills/</text>
+<rect x="1253.1" y="270" width="200.0" height="68" rx="4" class="box"/>
+<text x="1353.1" y="294" class="name" text-anchor="middle">Beliefs</text>
+<path d="M1253.1 306H1453.1" class="box sep"/>
+<text x="1267.1" y="332" class="member">Autonomy/Beliefs.hpp</text>
+<rect x="560.5" y="458" width="200.0" height="104" rx="4" class="box"/>
+<text x="660.5" y="478" class="small" text-anchor="middle">«free functions»</text>
+<text x="660.5" y="498" class="name" text-anchor="middle">Pddl</text>
+<path d="M560.5 510H760.5" class="box sep"/>
+<text x="574.5" y="536" class="member">+ parseDomain(text)</text>
+<text x="574.5" y="556" class="member">+ parseLiteral(text)</text>
+<rect x="816.5" y="458" width="108.0" height="52" rx="4" class="lib"/>
+<text x="870.5" y="478" class="small" text-anchor="middle">«library»</text>
+<text x="870.5" y="498" class="name" text-anchor="middle">Kairos</text>
+<path d="M590.9 96.0L534.9 96.0" class="uml" marker-start="url(#diam)"/>
+<path d="M816.7 96.0L872.7 96.0" class="uml" marker-end="url(#open)"/>
+<path d="M606.9 146.0L606.9 212.0L190.1 212.0L190.1 270.0" class="uml" marker-start="url(#diam)"/>
+<path d="M606.9 146.0L606.9 225.0L427.7 225.0L427.7 270.0" class="uml" marker-start="url(#diam)"/>
+<path d="M800.7 146.0L800.7 238.0L1031.5 238.0L1031.5 270.0" class="uml" marker-end="url(#open)"/>
+<path d="M1116.9 186.0L1116.9 251.0L1269.1 251.0L1269.1 270.0" class="umld" marker-end="url(#open)"/>
+<path d="M576.5 458.0L576.5 400.0L190.1 400.0L190.1 374.0" class="umld" marker-end="url(#open)"/>
+<path d="M427.7 354.0L427.7 413.0L832.5 413.0L832.5 458.0" class="umld" marker-end="url(#open)"/>
+<path d="M625.7 146.0L625.7 270.0" class="uml" marker-start="url(#diam)"/>
+<path d="M766.6 146.0L766.6 270.0" class="umld" marker-end="url(#open)"/>
+<text x="1038.5" y="259.0" class="lbl">requests</text>
+<text x="1276.1" y="265.5" class="lbl">observers read</text>
+<text x="197.1" y="392.0" class="lbl">fills</text>
+<text x="633.7" y="208.0" class="lbl">*</text>
+<text x="774.6" y="208.0" class="lbl">fills</text>
+<path d="M32 606H76" class="uml" marker-start="url(#diam)"/>
+<text x="86" y="611" class="small">owns, same lifetime (composition)</text>
+<path d="M384.0 606H428.0" class="uml" marker-end="url(#open)"/>
+<text x="438.0" y="611" class="small">knows, calls (association)</text>
+<path d="M680.0 606H724.0" class="umld" marker-end="url(#open)"/>
+<text x="734.0" y="611" class="small">uses (dependency)</text>
+<rect x="1175.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="1201.8" y="39" class="small">RobotIK</text>
+<rect x="1269.2" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="1295.2" y="39" class="small">third-party library</text>
+<text x="1465" y="640" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

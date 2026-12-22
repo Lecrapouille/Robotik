@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1179 752" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Simulation/Scene/Components: the look and the truth as data</title>
+<desc id="desc">UML class diagram. Components are plain structs attached to the entities of the Compages world. Robots.hpp gives labels: RobotTag, RobotIdentity, TeachMarker. Objects.hpp gives the truth and the look: Shape, PhysicsBody, Decoration, ActorLook, ActorState, Speech, GroundPicture and Canvas. The cell writes them; a view and the metrics read them; a skill never does. Entry point: ecs::RobotTag in Robots.hpp. Entry point: ecs::Shape in Objects.hpp.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+
+.entry-title {font-size: 15px; font-weight: bold; fill: #11665e;}
+.entry .box {stroke: #15776e; fill: #eefaf7;}
+.entry .name {fill: #11665e;}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1179" height="752" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Simulation/Scene/Components: the look and the truth as data</text>
+<rect x="32" y="60" width="1115" height="36" rx="5" fill="#e0f2ef"/>
+<text x="46" y="83" class="entry-title">Entry point</text>
+<text x="166" y="83" class="member">ecs::RobotTag</text>
+<text x="1133" y="83" class="small" text-anchor="end">Robots.hpp</text>
+<rect x="32" y="100" width="1115" height="36" rx="5" fill="#e0f2ef"/>
+<text x="46" y="123" class="entry-title">Entry point</text>
+<text x="166" y="123" class="member">ecs::Shape</text>
+<text x="1133" y="123" class="small" text-anchor="end">Objects.hpp</text>
+<rect x="459.4" y="158" width="260.2" height="84" rx="4" class="lib"/>
+<text x="589.5" y="178" class="small" text-anchor="middle">«library»</text>
+<text x="589.5" y="198" class="name" text-anchor="middle">Entity</text>
+<path d="M459.4 210H719.5999999999999" class="lib sep"/>
+<text x="473.4" y="236" class="member">an id in the Compages world</text>
+<g class="entry">
+<path d="M209.5 352V330Q209.5 326 213.5 326H337.5Q341.5 326 341.5 330V352" class="box"/>
+<rect x="209.5" y="352" width="304.0" height="78" rx="4" class="box"/>
+<text x="223.5" y="345" class="name">Robots.hpp</text>
+<text x="225.5" y="378" class="small">RobotTag { alive }</text>
+<text x="225.5" y="398" class="small">RobotIdentity { name, model_path }</text>
+<text x="225.5" y="418" class="small">TeachMarker { index }</text>
+</g>
+<g class="entry">
+<path d="M633.5 352V330Q633.5 326 637.5 326H771.9Q775.9 326 775.9 330V352" class="box"/>
+<rect x="633.5" y="352" width="336.0" height="158" rx="4" class="box"/>
+<text x="647.5" y="345" class="name">Objects.hpp</text>
+<text x="649.5" y="378" class="small">Shape { name, type, size, color }</text>
+<text x="649.5" y="398" class="small">PhysicsBody { body }, Decoration</text>
+<text x="649.5" y="418" class="small">ActorLook { model, yaw, scale }</text>
+<text x="649.5" y="438" class="small">ActorState { clip, shown... }</text>
+<text x="649.5" y="458" class="small">Speech { text, height }</text>
+<text x="649.5" y="478" class="small">GroundPicture { image, width, height }</text>
+<text x="649.5" y="498" class="small">Canvas { width, height, dots }</text>
+</g>
+<rect x="259.5" y="594" width="275.20000000000005" height="68" rx="4" class="box"/>
+<text x="397.1" y="618" class="name" text-anchor="middle">RoboticCell, RobotScene</text>
+<path d="M259.5 630H534.7" class="box sep"/>
+<text x="273.5" y="656" class="member">write</text>
+<rect x="654.7" y="594" width="264.8" height="68" rx="4" class="box"/>
+<text x="787.1" y="618" class="name" text-anchor="middle">RenderedScene, metrics</text>
+<path d="M654.7 630H919.5" class="box sep"/>
+<text x="668.7" y="656" class="member">read</text>
+<path d="M486.4 242.0L486.4 326.0" class="uml" marker-start="url(#odiam)"/>
+<path d="M676.5 242.0L676.5 326.0" class="uml" marker-start="url(#odiam)"/>
+<path d="M386.5 594.0L386.5 430.0" class="umld" marker-end="url(#open)"/>
+<path d="M518.4 594.0L518.4 536.0L680.2 536.0L680.2 510.0" class="umld" marker-end="url(#open)"/>
+<path d="M787.1 594.0L787.1 510.0" class="umld" marker-end="url(#open)"/>
+<text x="494.4" y="284.0" class="lbl">0..* components</text>
+<text x="684.5" y="284.0" class="lbl">0..* components</text>
+<path d="M32 706H76" class="uml" marker-start="url(#odiam)"/>
+<text x="86" y="711" class="small">holds, shared (aggregation)</text>
+<path d="M336.0 706H380.0" class="umld" marker-end="url(#open)"/>
+<text x="390.0" y="711" class="small">uses (dependency)</text>
+<rect x="869.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="895.8" y="39" class="small">RobotIK</text>
+<rect x="963.1999999999999" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="989.1999999999999" y="39" class="small">third-party library</text>
+<text x="1159" y="740" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1270 704" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Autonomy/Dialog: a person asks, a model fills a form</title>
+<desc id="desc">UML class diagram. A Conversation talks with one person: it hears sentences, asks a LanguageModel to choose a tool of the DialogTools and fill its arguments, and gives one step at a time: ask, say, call or give up. A LanguageModel is an interface; ScriptedLanguageModel replays answers for tests, and the HTTP models live in robotik-llm-http. DialogTools holds ToolSpec descriptions bound to C++ functions. bindGoals makes tools from the offered PDDL predicates. describe writes in words what the robot knows.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1270" height="704" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Autonomy/Dialog: a person asks, a model fills a form</text>
+<rect x="309.1" y="78" width="165.6" height="128" rx="4" class="box"/>
+<text x="391.90000000000003" y="102" class="name" text-anchor="middle">Conversation</text>
+<path d="M309.1 114H474.70000000000005" class="box sep"/>
+<text x="323.1" y="140" class="member">+ hear(sentence)</text>
+<text x="323.1" y="160" class="member">+ update(): Step</text>
+<text x="323.1" y="180" class="member">+ isThinking()</text>
+<text x="323.1" y="200" class="member">+ reset()</text>
+<rect x="530.7" y="78" width="174.2" height="124" rx="4" class="box"/>
+<text x="617.8000000000001" y="98" class="small" text-anchor="middle">«interface»</text>
+<text x="617.8000000000001" y="118" class="abstract" text-anchor="middle">LanguageModel</text>
+<path d="M530.7 130H704.9000000000001" class="box sep"/>
+<text x="544.7" y="156" class="member">+ submit(request)</text>
+<text x="544.7" y="176" class="member">+ poll(): Reply</text>
+<text x="544.7" y="196" class="member">+ cancel()</text>
+<rect x="760.9000000000001" y="78" width="200.0" height="84" rx="4" class="box"/>
+<text x="860.9000000000001" y="98" class="small" text-anchor="middle">«struct»</text>
+<text x="860.9000000000001" y="118" class="name" text-anchor="middle">LlmSpec</text>
+<path d="M760.9000000000001 130H960.9000000000001" class="box sep"/>
+<text x="774.9000000000001" y="156" class="member">provider, url, model</text>
+<rect x="31.600000000000023" y="290" width="296.0" height="84" rx="4" class="box"/>
+<text x="179.60000000000002" y="310" class="small" text-anchor="middle">«variant»</text>
+<text x="179.60000000000002" y="330" class="name" text-anchor="middle">Ask | Say | Call | GiveUp</text>
+<path d="M31.600000000000023 342H327.6" class="box sep"/>
+<text x="45.60000000000002" y="368" class="member">one step of the dialog</text>
+<rect x="383.6" y="290" width="286.0" height="108" rx="4" class="box"/>
+<text x="526.6" y="314" class="name" text-anchor="middle">DialogTools</text>
+<path d="M383.6 326H669.6" class="box sep"/>
+<text x="397.6" y="352" class="member">+ bind(name, function, params)</text>
+<text x="397.6" y="372" class="member">+ getSpecs()</text>
+<text x="397.6" y="392" class="member">+ call(launch)</text>
+<rect x="725.6" y="290" width="254.4" height="36" rx="4" class="box"/>
+<text x="852.8000000000001" y="314" class="name" text-anchor="middle">ScriptedLanguageModel</text>
+<rect x="1036.0" y="290" width="202.4" height="84" rx="4" class="box"/>
+<text x="1137.2" y="310" class="small" text-anchor="middle">«library»</text>
+<text x="1137.2" y="330" class="name" text-anchor="middle">robotik-llm-http</text>
+<path d="M1036.0 342H1238.4" class="box sep"/>
+<text x="1050.0" y="368" class="member">openai, anthropic...</text>
+<rect x="248.90000000000003" y="482" width="182.79999999999998" height="104" rx="4" class="box"/>
+<text x="340.3" y="502" class="small" text-anchor="middle">«struct»</text>
+<text x="340.3" y="522" class="name" text-anchor="middle">ToolSpec</text>
+<path d="M248.90000000000003 534H431.70000000000005" class="box sep"/>
+<text x="262.90000000000003" y="560" class="member">name, description</text>
+<text x="262.90000000000003" y="580" class="member">params: ParamSpec*</text>
+<rect x="487.70000000000005" y="482" width="251.6" height="84" rx="4" class="box"/>
+<text x="613.5" y="502" class="small" text-anchor="middle">«free functions»</text>
+<text x="613.5" y="522" class="name" text-anchor="middle">DomainTools</text>
+<path d="M487.70000000000005 534H739.3000000000001" class="box sep"/>
+<text x="501.70000000000005" y="560" class="member">+ bindGoals(tools, domain)</text>
+<rect x="795.3000000000001" y="482" width="225.79999999999998" height="84" rx="4" class="box"/>
+<text x="908.2" y="502" class="small" text-anchor="middle">«free functions»</text>
+<text x="908.2" y="522" class="name" text-anchor="middle">Describe</text>
+<path d="M795.3000000000001 534H1021.1" class="box sep"/>
+<text x="809.3000000000001" y="560" class="member">+ describe(input): text</text>
+<path d="M474.7 96.0L530.7 96.0" class="uml" marker-end="url(#open)"/>
+<path d="M429.2 206.0L429.2 290.0" class="uml" marker-end="url(#open)"/>
+<path d="M328.2 206.0L328.2 232.0L243.3 232.0L243.3 290.0" class="umld" marker-end="url(#open)"/>
+<path d="M704.9 96.0L760.9 96.0" class="umld" marker-end="url(#open)"/>
+<path d="M782.3 290.0L782.3 245.0L688.3 245.0L688.3 202.0" class="uml" marker-end="url(#tri)"/>
+<path d="M1052.0 290.0L1052.0 258.0L688.9 258.0L688.9 202.0" class="umld" marker-end="url(#tri)"/>
+<path d="M407.7 398.0L407.7 482.0" class="uml" marker-start="url(#diam)"/>
+<path d="M578.7 482.0L578.7 398.0" class="umld" marker-end="url(#open)"/>
+<text x="250.3" y="266.0" class="lbl">gives</text>
+<text x="415.7" y="440.0" class="lbl">*</text>
+<text x="586.7" y="440.0" class="lbl">adds</text>
+<path d="M32 630H76" class="uml" marker-end="url(#open)"/>
+<text x="86" y="635" class="small">knows, calls (association)</text>
+<path d="M328.0 630H372.0" class="umld" marker-end="url(#open)"/>
+<text x="382.0" y="635" class="small">uses (dependency)</text>
+<path d="M552.0 630H596.0" class="uml" marker-end="url(#tri)"/>
+<text x="606.0" y="635" class="small">derives from (generalization)</text>
+<path d="M872.0 630H916.0" class="umld" marker-end="url(#tri)"/>
+<text x="926.0" y="635" class="small">implements (realization)</text>
+<path d="M32 658H76" class="uml" marker-start="url(#diam)"/>
+<text x="86" y="663" class="small">owns, same lifetime (composition)</text>
+<rect x="1152.6" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="1178.6" y="39" class="small">RobotIK</text>
+<text x="1250" y="692" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>
