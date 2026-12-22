@@ -178,6 +178,8 @@ static void applyStyle()
 // -----------------------------------------------------------------------------
 bool Window::open()
 {
+    // GLFW, and the OpenGL version asked: 4.5 core on a desktop, WebGL 2 in
+    // a browser page.
     if (glfwInit() == GLFW_FALSE)
     {
         return false;
@@ -198,6 +200,8 @@ bool Window::open()
     glfwWindowHint(GLFW_DEPTH_BITS, 24);
     char const* glsl_version = "#version 450";
 #endif
+    // The window and its OpenGL context, current on this thread. The
+    // pictures wait for the screen (vertical sync).
     handle = glfwCreateWindow(1600, 900, "RobotIK Simulator", nullptr, nullptr);
     if (handle == nullptr)
     {
@@ -209,8 +213,9 @@ bool Window::open()
     glfwSetScrollCallback(handle, &Window::onScroll);
     glfwSwapInterval(1);
 
-    // On the web, Compages is built with its GLES3 backend (WebGL 2), which
-    // needs no loader: the function pointer is not read.
+    // The GPU layer of Compages on this context. On the web, Compages is
+    // built with its GLES3 backend (WebGL 2), which needs no loader: the
+    // function pointer is not read.
     auto ready = compages::gpu::init(
         reinterpret_cast<compages::gpu::LoadProc>(glfwGetProcAddress));
     if (!ready)
@@ -228,6 +233,8 @@ bool Window::open()
         device_ready = true;
     }
 
+    // Dear ImGui and ImPlot: docking, the layout saved in the user
+    // configuration, the dark style and the fonts.
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImPlot::CreateContext();
@@ -239,7 +246,8 @@ bool Window::open()
     ImGui_ImplGlfw_InitForOpenGL(handle, true);
     ImGui_ImplOpenGL3_Init(glsl_version);
 #if defined(__EMSCRIPTEN__) && !defined(EXAEQUOS)
-    // Dear ImGui fixes the mouse wheel; the window follows the page.
+    // In a browser page: Dear ImGui fixes the mouse wheel, and the window
+    // takes the size of the page, now and when the page changes.
     ImGui_ImplGlfw_InstallEmscriptenCallbacks(handle, "#canvas");
     emscripten_set_resize_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW,
                                    handle,
@@ -281,6 +289,7 @@ void Window::onScroll(GLFWwindow* p_window, double /*p_x*/, double p_y)
 // -----------------------------------------------------------------------------
 Window::~Window()
 {
+    // In the reverse order of open(): only what was started.
     if (imgui_ready)
     {
         ImGui_ImplOpenGL3_Shutdown();

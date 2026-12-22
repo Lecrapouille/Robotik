@@ -571,7 +571,6 @@ struct App
     compages::renderer::Scene* scene = nullptr;
     //! The pictures of the robot cameras shown by the panels.
     CameraPictures camera_pictures;
-    std::unique_ptr<robotik::ScenarioLogic> logic;
     std::unique_ptr<robotik::Simulation> simulation;
     //! Plays the messages of the other simulator on @ref simulation; null
     //! without --external. Declared after it: it goes first.
@@ -621,13 +620,34 @@ struct App
     //! Stops the plugin before the simulation it listens to is freed.
     ~App();
 
+    //! Loads @c scenario_path again from its files: a new world, view and
+    //! simulation. On failure, @c error says why and there is no simulation.
+    //! @param p_keep_tool Keep the tool chosen in the Teach Pendant panel.
     void load(bool p_keep_tool = false);
+    //! Replays the run with another seed, and plays it.
     void reset(std::uint64_t p_seed);
+    //! Advances the run by the wall time of a frame, at the pace chosen.
     void advance(robotik::Seconds p_elapsed);
 
 private:
 
     void step(robotik::Seconds p_elapsed);
+    //! One step of SIMULATOR_DT_S: the teach pendant, the simulation, the
+    //! plugin and the plots.
+    void stepFixed();
+    //! Stops the plugin, frees the simulation, then the plugin library.
+    void closeSimulation();
+    //! Forgets the run: plots, faults by hand, timeline, lag, report.
+    void forgetRun();
+    //! Forgets the scenario: its texts, the run, the selection, the teach
+    //! pendant and, unless kept, the tool chosen by hand.
+    void forgetScenario(bool p_keep_tool);
+#ifdef ROBOTIK_HAS_HOST
+    //! Answers a request "runs" or "next" of the other simulator.
+    //! @return The answer (empty for a notification), or nothing when the
+    //!   session must handle the line.
+    std::optional<std::string> answerRunRequest(std::string const& p_line);
+#endif
     //! With --external: opens the port and the session of the loaded
     //! scenario, or says why it cannot.
     void connectExternal();

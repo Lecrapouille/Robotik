@@ -11,14 +11,23 @@ struct GLFWwindow;
 
 // ****************************************************************************
 //! GLFW window, OpenGL 4.5 via Compages GPU, and Dear ImGui (docking).
+//!
+//! Why not robotik::Viewer: the Viewer window draws one 3D scene over the
+//! whole window and has no panels. The simulator draws its 3D views into
+//! pictures shown inside ImGui panels, and needs ImGui, the browser build
+//! and vertical sync. Both use the same RenderedScene to draw the robots.
 // ****************************************************************************
 struct Window
 {
     GLFWwindow* handle = nullptr;
+    //! What open() started, so the destructor stops only that.
     bool glfw_ready = false;
+    //! The GPU layer started: without it (a browser without WebGL 2) the
+    //! panels open without 3D views.
     bool device_ready = false;
     bool imgui_ready = false;
 
+    //! @return False when there is no window or no OpenGL 4.5.
     bool open();
     ~Window();
 
