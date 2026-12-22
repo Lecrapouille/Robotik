@@ -154,39 +154,42 @@ std::string ResourceManager::describeUnknown(std::string_view p_name) const
 }
 
 // -----------------------------------------------------------------------------
-void ResourceManager::fail(ResourceId p_id)
+void ResourceManager::fail(ResourceId p_id, FaultCause p_cause)
 {
     if (p_id < m_failed.size())
     {
-        m_failed[p_id] = 1U;
+        m_failed[p_id] = static_cast<std::uint8_t>(m_failed[p_id] | static_cast<std::uint8_t>(p_cause));
     }
 }
 
 // -----------------------------------------------------------------------------
-void ResourceManager::restore(ResourceId p_id)
+void ResourceManager::restore(ResourceId p_id, FaultCause p_cause)
 {
     if (p_id < m_failed.size())
     {
-        m_failed[p_id] = 0U;
+        m_failed[p_id] = static_cast<std::uint8_t>(m_failed[p_id] & ~static_cast<std::uint8_t>(p_cause));
     }
 }
 
 // -----------------------------------------------------------------------------
-void ResourceManager::fail(std::string_view p_name)
+void ResourceManager::fail(std::string_view p_name, FaultCause p_cause)
 {
-    fail(find(p_name));
+    fail(find(p_name), p_cause);
 }
 
 // -----------------------------------------------------------------------------
-void ResourceManager::restore(std::string_view p_name)
+void ResourceManager::restore(std::string_view p_name, FaultCause p_cause)
 {
-    restore(find(p_name));
+    restore(find(p_name), p_cause);
 }
 
 // -----------------------------------------------------------------------------
-void ResourceManager::restoreAll()
+void ResourceManager::restoreAll(FaultCause p_cause)
 {
-    std::ranges::fill(m_failed, std::uint8_t(0U));
+    for (ResourceId id = 0; id < m_failed.size(); ++id)
+    {
+        restore(id, p_cause);
+    }
 }
 
 // -----------------------------------------------------------------------------

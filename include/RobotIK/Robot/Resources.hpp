@@ -58,6 +58,15 @@ inline constexpr OwnerId ANONYMOUS = 0xFFFFFFFEU;
 //! any resource.
 inline constexpr OwnerId SAFETY = 0xFFFFFFFDU;
 
+//! Why a resource is unavailable. Several causes may hold at once, and each
+//! ends on its own: the resource works again only when none is left, so the
+//! end of one fault never hides another one.
+enum class FaultCause : std::uint8_t
+{
+    INJECTED = 1U << 0U, //!< A fault of the scenario, the operator or a test.
+    LINK = 1U << 1U,     //!< The backend lost the link to the robot.
+};
+
 // ****************************************************************************
 //! Access mode of a reservation.
 // ****************************************************************************
@@ -330,29 +339,34 @@ public:
     //! Marks a resource failed: the skills that need it stop or cannot
     //! start, and its device goes to its safe state.
     //! @param p_id Resource.
+    //! @param p_cause Why: a fault of another cause stays when this one ends.
     // -------------------------------------------------------------------------
-    void fail(ResourceId p_id);
+    void fail(ResourceId p_id, FaultCause p_cause = FaultCause::INJECTED);
 
     // -------------------------------------------------------------------------
-    //! Marks a resource working again (the end of a fault).
+    //! Ends the fault of @p_cause on a resource. It works again when no
+    //! fault of another cause holds (@ref isAvailable).
     //! @param p_id Resource.
+    //! @param p_cause The cause that ends.
     // -------------------------------------------------------------------------
-    void restore(ResourceId p_id);
+    void restore(ResourceId p_id, FaultCause p_cause = FaultCause::INJECTED);
 
     // -------------------------------------------------------------------------
-    //! @copydoc fail(ResourceId)
+    //! @copydoc fail(ResourceId, FaultCause)
     // -------------------------------------------------------------------------
-    void fail(std::string_view p_name);
+    void fail(std::string_view p_name, FaultCause p_cause = FaultCause::INJECTED);
 
     // -------------------------------------------------------------------------
-    //! @copydoc restore(ResourceId)
+    //! @copydoc restore(ResourceId, FaultCause)
     // -------------------------------------------------------------------------
-    void restore(std::string_view p_name);
+    void restore(std::string_view p_name, FaultCause p_cause = FaultCause::INJECTED);
 
     // -------------------------------------------------------------------------
-    //! Marks every resource working again (a reset).
+    //! Ends the faults of @p_cause on every resource (a reset of the
+    //! scenario). A lost link stays failed: the backend says when it is
+    //! back.
     // -------------------------------------------------------------------------
-    void restoreAll();
+    void restoreAll(FaultCause p_cause = FaultCause::INJECTED);
 
     // -------------------------------------------------------------------------
     //! Declares a resource.
@@ -397,6 +411,15 @@ public:
     [[nodiscard]] bool isAvailable(std::string_view p_name) const
     {
         return isAvailable(find(p_name));
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return True when resource @p_id has a fault of @p_cause.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool hasFault(ResourceId p_id, FaultCause p_cause) const
+    {
+        return p_id < m_failed.size() &&
+               (m_failed[p_id] & static_cast<std::uint8_t>(p_cause)) != 0U;
     }
 
     // -------------------------------------------------------------------------
@@ -473,7 +496,8 @@ private:
 
     //! Resource names.
     std::vector<std::string> m_names;
-    //! 1 when the resource failed.
+    //! The causes of the faults of each resource (@ref FaultCause bits);
+    //! 0 when it works.
     std::vector<std::uint8_t> m_failed;
     //! Exclusive holder of each resource.
     std::vector<OwnerId> m_owners;

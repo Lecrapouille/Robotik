@@ -690,9 +690,9 @@ private:
     PhysicsWorld* m_physics = nullptr;
     //! Health of the backend after the last step.
     RobotBackend::Health m_health;
-    //! Actuator resources failed because the backend is not healthy, to
-    //! restore when it is again.
-    std::vector<ResourceId> m_health_failed;
+    //! The backend lost its link: the actuators have a fault of
+    //! @ref FaultCause::LINK until it is back.
+    bool m_link_lost = false;
     //! Acceleration, jerk and tracking error measured after each step.
     MotionMeter m_motion_meter;
     //! True base, written by the backend (the simulator side reads it).

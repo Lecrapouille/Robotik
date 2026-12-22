@@ -88,6 +88,36 @@ TEST(BackendHealth, AFaultOfTheScenarioStaysAfterTheLinkIsBack)
 }
 
 // ----------------------------------------------------------------------------
+TEST(BackendHealth, AFaultDuringTheLossStaysAfterTheLinkIsBack)
+{
+    robotik::RobotRuntime runtime(
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+    runtime.addActuator<robotik::JointGroup>("arm");
+    auto owned = std::make_unique<FakeDriver>();
+    FakeDriver& driver = *owned;
+    runtime.connect(std::move(owned));
+    robotik::ResourceManager& resources = runtime.getResources();
+
+    driver.link = false;
+    runtime.step(0.01_s);
+    resources.fail("arm"); // a fault of the scenario, during the loss
+    EXPECT_TRUE(resources.hasFault(resources.find("arm"), robotik::FaultCause::LINK));
+    driver.link = true;
+    runtime.step(0.01_s);
+    EXPECT_FALSE(resources.isAvailable("arm"));
+    EXPECT_FALSE(resources.hasFault(resources.find("arm"), robotik::FaultCause::LINK));
+
+    // A reset of the scenario ends its faults, not a lost link.
+    driver.link = false;
+    runtime.step(0.01_s);
+    resources.restoreAll();
+    EXPECT_FALSE(resources.isAvailable("arm"));
+    driver.link = true;
+    runtime.step(0.01_s);
+    EXPECT_TRUE(resources.isAvailable("arm"));
+}
+
+// ----------------------------------------------------------------------------
 TEST(RuntimeLifecycle, DevicesAreFixedWhileTheRobotIsPrepared)
 {
     robotik::RobotRuntime runtime(

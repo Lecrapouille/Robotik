@@ -8,9 +8,10 @@ Headers: `RobotIK/Robot/Resources.hpp`, `RobotIK/Simulation/Faults/Faults.hpp`.
 |-------------------|------|
 | `require(name, Access)` | A `ResourceRequirement` for a `SkillSpec`. `Access::Exclusive` (default) or `Access::Shared` |
 | `acquire(requirements)`, `findConflict(requirements)` | Reserve all or nothing; why not |
-| `fail(name)`, `restore(name)`, `restoreAll()` | Inject / clear a fault by hand |
+| `fail(name, cause)`, `restore(name, cause)`, `restoreAll(cause)` | Inject / clear a fault. `FaultCause::INJECTED` (default: scenario, operator, test) or `FaultCause::LINK` (the runtime, when the backend loses the link). Each cause ends on its own; `restoreAll` (a reset) leaves a lost link failed |
 | `find(name)`, `getName(id)`, `countResources()` | Lookup |
-| `isAvailable(name or id)` | False while in fault |
+| `isAvailable(name or id)` | False while a fault of any cause holds |
+| `hasFault(id, cause)` | True while a fault of this cause holds |
 | `getOwner(id)`, `countUsers(id)` | Who holds a resource |
 
 `FaultInjector` applies the `faults:` of the scenario (`at`, `rate`) at each step. You rarely need it directly.

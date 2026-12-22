@@ -32,8 +32,6 @@ Result<void> RobotRuntime::reserve()
     {
         return {};
     }
-    // A lost link fails every actuator at most once: no growth in the cycle.
-    m_health_failed.reserve(m_robot.m_actuators.countDevices());
     m_motion_meter.reserve(m_robot.m_joints.countJoints());
     // The sensors find their links now: a sample searches no name.
     for (std::size_t i = 0; i < m_robot.m_sensors.countDevices(); ++i)
@@ -62,7 +60,15 @@ void RobotRuntime::deactivate()
 // -----------------------------------------------------------------------------
 void RobotRuntime::release()
 {
-    std::vector<ResourceId>().swap(m_health_failed);
+    if (m_link_lost)
+    {
+        ActuatorSet const& actuators = m_robot.m_actuators;
+        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
+        {
+            m_robot.m_resources->restore(actuators.getResource(i), FaultCause::LINK);
+        }
+        m_link_lost = false;
+    }
     m_stage = Stage::CONFIGURED;
 }
 
@@ -244,29 +250,25 @@ void RobotRuntime::checkHealth()
     m_health = m_backend ? m_backend->getHealth() : RobotBackend::Health{};
     ResourceManager& resources = *m_robot.m_resources;
     ActuatorSet const& actuators = m_robot.m_actuators;
-    if (!m_health.ok && m_health_failed.empty())
+    if (m_health.ok == !m_link_lost)
     {
-        // Lost: the actuators are failed resources, so the next secure
-        // puts them in their safe state and the skills see a fault.
-        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
-        {
-            ResourceId const id = actuators.getResource(i);
-            if (resources.isAvailable(id))
-            {
-                resources.fail(id);
-                m_health_failed.push_back(id);
-            }
-        }
+        return;
     }
-    else if (m_health.ok && !m_health_failed.empty())
+    // Lost: the actuators are failed resources, so the next secure puts
+    // them in their safe state and the skills see a fault. Back: the fault
+    // of the link ends; a fault of another cause on the same actuator stays.
+    m_link_lost = !m_health.ok;
+    for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
-        // Back: only what the loss failed comes back (a fault of a scenario
-        // on the same actuator stays).
-        for (ResourceId const id : m_health_failed)
+        ResourceId const id = actuators.getResource(i);
+        if (m_link_lost)
         {
-            resources.restore(id);
+            resources.fail(id, FaultCause::LINK);
         }
-        m_health_failed.clear();
+        else
+        {
+            resources.restore(id, FaultCause::LINK);
+        }
     }
 }
 
