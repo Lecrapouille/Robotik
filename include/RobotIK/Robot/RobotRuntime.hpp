@@ -195,22 +195,24 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Starts the robot: prepares it if needed, then allows @ref step. On
-    //! hardware, call it when the drivers are ready. A @ref step of a
-    //! runtime that is not active moves nothing and answers
-    //! @c StepStatus::NOT_ACTIVE.
+    //! Starts the robot: prepares it if needed, starts the backend
+    //! (@c RobotBackend::activate: the drives of a real robot), then allows
+    //! @ref step. A backend that refuses leaves the runtime prepared:
+    //! @ref getHealth says why, and a program on hardware checks
+    //! @ref getStage. A @ref step of a runtime that is not active moves
+    //! nothing and answers @c StepStatus::NOT_ACTIVE.
     //! @throws std::invalid_argument as @ref prepare.
     // -------------------------------------------------------------------------
     void activate()
     {
         prepare();
-        m_stage = Stage::ACTIVE;
+        startBackend();
     }
 
     // -------------------------------------------------------------------------
-    //! Stops the robot: every actuator goes to its safe state, and
-    //! @ref step moves nothing until @ref activate. The reserved memory
-    //! stays.
+    //! Stops the robot: every actuator writes its safe state, the backend
+    //! gets it and stops (@c RobotBackend::deactivate), and @ref step moves
+    //! nothing until @ref activate. The reserved memory stays.
     // -------------------------------------------------------------------------
     void deactivate();
 
@@ -669,6 +671,12 @@ private:
     //! fit the robot. Does nothing when already prepared or active.
     // -------------------------------------------------------------------------
     Result<void> reserve();
+
+    // -------------------------------------------------------------------------
+    //! @ref activate of a prepared runtime: starts the backend, and goes
+    //! active unless it refuses. Does nothing when not prepared.
+    // -------------------------------------------------------------------------
+    void startBackend();
 
     // -------------------------------------------------------------------------
     //! @ref connect of a runtime still configured.

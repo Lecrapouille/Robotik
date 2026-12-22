@@ -96,8 +96,6 @@ The second program links a `Mission` with core and rt, and runs the skill `Raise
 - The witness measures allocations, not time. No test measures the duration of a step or the missed deadlines on a real computer.
 - `make rt-witness` prints a report and exits 0 even when a check fails. Only `--strict` makes it fail. Its counter is in the witness program, not yet in a GoogleTest guard.
 - The behavior tree, the skills and the planner run in the same thread and the same step as the motors. A slow plan delays the step. A real robot will need a real-time thread for the motors and another thread for the decisions.
-- `Mission` does not keep the `StepStatus` of `RobotTeam::step`: a mission sees a lost link only through the failed resources.
-- `RobotBackend` has no start and stop of its own: `deactivate()` makes the actuators safe, but the driver is not told.
 - `TrajectoryPlayer` plans each segment when it reaches it, inside the step, and allocates. `MotionPlayer` with a move planned before the cycle does not.
 - A camera allocates its image at the first capture and when the size changes. A camera is not a sensor of the fast loop.
 - A simulated range scanner calls a `std::function` (`setObstacleQuery`) to see the objects of the 3D scene. It does not allocate, but it is a hook of the simulation inside a sensor of rt.

@@ -16,10 +16,12 @@ The folder `Hal/` holds only the shape of the plug, never a backend. It has two 
 |--------|---------------------------|---------------------------|
 | `attach(io)` | once, in `RobotRuntime::connect`, while the runtime is configured | find the joints by name, keep their handles, open the bus, reserve the buffers |
 | `reset(io)` | at the start of each run, and when the program places the robot (`hold`) | put the motors at rest on the current positions |
+| `activate(io)` | in `RobotRuntime::activate`, before the first step; not in the cycle | power the drives, release the brakes; return `false` when the robot cannot start (the runtime stays not active, `getHealth()` says why). Default: nothing |
 | `write(io, dt)` | at every control period, first | send the targets or the efforts of the period |
 | `read(io)` | at every control period, after the time passed | write the measured positions, speeds and base |
 | `time()` | after `read` | the time of the measure, or nothing when the backend has no clock |
 | `getHealth()` | after `read` | `ok`, or why not ("EtherCAT link lost") |
+| `deactivate(io)` | in `RobotRuntime::deactivate`, after the actuators wrote their safe state | send that safe state, then stop the drives (brakes, disable). Default: nothing |
 
 `PhysicsWorld` ([PhysicsWorld.hpp](../../include/RobotIK/Hal/PhysicsWorld.hpp)) is what only a simulator can do: advance its world by one period (`advance(dt)`), cast a ray, read a contact, give the pose of a free body, give the force on a link, weld or place a body. The simulated sensors, the truth of the cell and the grasp models read it with `runtime.getPhysics()`. On hardware it is null, and the code that reads it does nothing. A class can be both: `MujocoBackend` is a `RobotBackend` and a `PhysicsWorld`. The runtime finds the second side with a `dynamic_cast`, once, in `connect`.
 
@@ -111,7 +113,7 @@ This contract is written for the first hardware driver. The header of `RobotBack
 
 - **Time.** At each period the runtime calls `write(dt)`, which sends the commands, then `read`, which writes the measures. In simulation, the physics advances by `dt` between the two. On hardware, time moves alone: `write` and `read` are two exchanges on the bus, and `time()` gives the time of the reading. A late step sends the last commands once; it does not run twice to catch up ([Time](04-time.md)).
 - **Real time.** `write`, `read`, `time` and `getHealth` run at every period. They must not allocate memory, search a joint by its name, wait on a lock or throw. Do these things in `attach` ([The real-time core](14-the-real-time-core.md)).
-- **Errors.** A lost link, a drive fault or an emergency stop is reported by `getHealth()`, never thrown inside `write` or `read`. While the backend is not healthy, the runtime marks every actuator resource failed: the actuators go to their safe state, and the skills and the tree see a fault (`resource lost`). When the backend is healthy again, the runtime restores only what it failed. A fault of the scenario on the same actuator stays.
+- **Errors.** A lost link, a drive fault or an emergency stop is reported by `getHealth()`, never thrown inside `write` or `read`. While the backend is not healthy, the runtime marks every actuator resource failed: the actuators go to their safe state, and the skills and the tree see a fault (`resource lost`). When the backend is healthy again, the runtime ends the faults of the link only (`FaultCause::LINK`). A fault of the scenario on the same actuator stays, whether it came before or during the loss.
 - **Safety.** The emergency stop and the hardware limits are in the driver and in the robot controller, never in the skills. A skill can ask for a stop, but it must never be the thing that protects people.
 
 A minimal driver for tests is in [Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md#-1-write-a-driver).
@@ -120,7 +122,6 @@ A minimal driver for tests is in [Run a mission without the simulator](../guides
 
 - No hardware driver is written yet: neither for the motors nor for the sensors.
 - No network transport runs next to the cycle yet: the real-time and non-real-time threads, and their SPSC queues, are planned.
-- A backend has no start nor stop of its own: `RobotRuntime::deactivate` puts the actuators in their safe state, but the backend is not told.
 - With another simulator, the commands that the skills compute do not go out: the other simulator moves the robot.
 
 ## 🔗 Next

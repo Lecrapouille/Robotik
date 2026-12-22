@@ -22,8 +22,9 @@
 //!
 //! @par Contract
 //! - Calls: RobotRuntime calls @c attach once, @c reset at the start of each
-//! run, then at each control period @c write (the commands go out) and
-//! @c read (the measures come in). Between the two, a simulator advances its
+//! run, @c activate when the program starts the robot, then at each control
+//! period @c write (the commands go out) and @c read (the measures come
+//! in), and @c deactivate when the program stops it. Between the two, a simulator advances its
 //! physics once for every robot it holds (@ref robotik::PhysicsWorld::advance).
 //! - Hardware time: @c write sends the latest commands, @c read takes the
 //! last motor positions. @c time() gives the measurement time. A late call
@@ -42,10 +43,10 @@
 //! - Safety: the driver and robot controller enforce hardware limits and the
 //! emergency stop. A skill can request a stop, but must never be the system
 //! that protects people.
-//! - Limits: a backend has no start nor stop of its own yet.
-//! @c RobotRuntime::deactivate puts the actuators in their safe state, but
-//! the backend is not told; a driver that must release its motors does it
-//! in its destructor.
+//! - Start and stop: @c activate powers the drives (it may wait for the
+//! hardware; a refusal leaves the runtime not active), @c deactivate gets
+//! the safe state the actuators wrote and stops the drives. A simulator
+//! keeps the defaults, which do nothing.
 // ****************************************************************************
 
 #pragma once
@@ -150,6 +151,28 @@ public:
     //! @param p_robot Robot to drive.
     // -------------------------------------------------------------------------
     virtual void reset(RobotIo& p_robot) = 0;
+
+    // -------------------------------------------------------------------------
+    //! Starts the drives (power, enable, release the brakes). Called by
+    //! @c RobotRuntime::activate before the first step, not in the cycle: it
+    //! may wait for the hardware. The default does nothing (a simulator).
+    //! @param p_robot Robot to drive.
+    //! @return False when the robot cannot start: @ref getHealth says why,
+    //!   and the runtime stays not active (its steps move nothing).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] virtual bool activate(RobotIo& /*p_robot*/) noexcept
+    {
+        return true;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Stops the drives (brakes, disable). Called by
+    //! @c RobotRuntime::deactivate after the actuators wrote their safe state
+    //! into @p p_robot (modes, targets): a driver sends it, then stops. The
+    //! default does nothing (a simulator).
+    //! @param p_robot Robot to drive.
+    // -------------------------------------------------------------------------
+    virtual void deactivate(RobotIo& /*p_robot*/) noexcept {}
 
     // -------------------------------------------------------------------------
     //! Sends the joint commands for one control period: the targets, or the

@@ -121,6 +121,84 @@ TEST(BackendHealth, AFaultDuringTheLossStaysAfterTheLinkIsBack)
 }
 
 // ----------------------------------------------------------------------------
+//! A driver whose drives may refuse to start, and that keeps what it got
+//! when it stopped.
+class DriveDriver final: public robotik::RobotBackend
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    void attach(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
+    void reset(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override
+    {
+        ++writes;
+    }
+    // -----------------------------------------------------------------------------
+    void read(robotik::RobotIo&) noexcept override {}
+
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] bool activate(robotik::RobotIo&) noexcept override
+    {
+        powered = ready;
+        return ready;
+    }
+
+    // -----------------------------------------------------------------------------
+    void deactivate(robotik::RobotIo& p_robot) noexcept override
+    {
+        powered = false;
+        stopped_mode = p_robot.getMode(0);
+    }
+
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] Health getHealth() const noexcept override
+    {
+        return ready ? Health{} : Health{ false, "drive not ready" };
+    }
+
+    bool ready = false; //!< The test makes the drives ready.
+    bool powered = false;
+    int writes = 0;
+    robotik::JointMode stopped_mode = robotik::JointMode::Position;
+};
+
+// ----------------------------------------------------------------------------
+TEST(RuntimeLifecycle, TheBackendStartsAndStopsWithTheRobot)
+{
+    robotik::RobotRuntime runtime(
+        repoFile("tests/data/robots/simple_diff_drive_robot.urdf"));
+    auto& motor = runtime.addActuator<robotik::Motor>(
+        "left_motor", runtime.robot().getJoints().getName(0));
+    auto owned = std::make_unique<DriveDriver>();
+    DriveDriver& driver = *owned;
+    runtime.connect(std::move(owned));
+    using Status = robotik::RobotRuntime::StepStatus;
+
+    // The drives refuse: the robot stays prepared, the health says why.
+    runtime.activate();
+    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::PREPARED);
+    EXPECT_STREQ(runtime.getHealth().why, "drive not ready");
+    EXPECT_EQ(runtime.step(0.01_s), Status::NOT_ACTIVE);
+    EXPECT_EQ(driver.writes, 0);
+
+    driver.ready = true;
+    runtime.activate();
+    EXPECT_EQ(runtime.getStage(), robotik::RobotRuntime::Stage::ACTIVE);
+    EXPECT_TRUE(driver.powered);
+    EXPECT_EQ(runtime.step(0.01_s), Status::OK);
+    EXPECT_EQ(driver.writes, 1);
+
+    // Stopped: the driver gets the safe state of the actuators, then stops.
+    motor.spin(robotik::AngularVelocity(2.0));
+    runtime.deactivate();
+    EXPECT_FALSE(driver.powered);
+    EXPECT_EQ(driver.stopped_mode, robotik::JointMode::Disabled);
+}
+
+// ----------------------------------------------------------------------------
 TEST(RuntimeLifecycle, DevicesAreFixedWhileTheRobotIsPrepared)
 {
     robotik::RobotRuntime runtime(

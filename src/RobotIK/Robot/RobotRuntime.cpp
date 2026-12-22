@@ -54,7 +54,28 @@ void RobotRuntime::deactivate()
     {
         m_robot.m_actuators[i].disable(m_robot);
     }
+    // The backend gets the safe state, then stops its drives.
+    if (m_backend)
+    {
+        m_backend->deactivate(*m_io);
+    }
     m_stage = Stage::PREPARED;
+}
+
+// -----------------------------------------------------------------------------
+void RobotRuntime::startBackend()
+{
+    if (m_stage != Stage::PREPARED)
+    {
+        return;
+    }
+    if (m_backend && !m_backend->activate(*m_io))
+    {
+        // Not started: the steps move nothing, the health says why.
+        m_health = m_backend->getHealth();
+        return;
+    }
+    m_stage = Stage::ACTIVE;
 }
 
 // -----------------------------------------------------------------------------
