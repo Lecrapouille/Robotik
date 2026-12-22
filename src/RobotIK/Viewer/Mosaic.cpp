@@ -20,6 +20,18 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
+void Mosaic::retire(std::unique_ptr<RenderedScene>& p_scene)
+{
+    // A scene that gives the pictures of a simulation still running leaves
+    // the screen only: its cameras keep their pictures until it closes.
+    if (p_scene != nullptr && p_scene->isAttached() && !p_scene->getCameras().empty())
+    {
+        m_eyes.push_back(std::move(p_scene));
+    }
+    p_scene.reset();
+}
+
+// -----------------------------------------------------------------------------
 Mosaic::Mosaic(Grid p_grid)
     : m_grid{ std::max(1U, p_grid.columns), std::max(1U, p_grid.rows) },
       m_scenes(std::size_t(m_grid.columns) * m_grid.rows)
@@ -36,7 +48,8 @@ RenderedScene& Mosaic::attach(SceneFeed& p_feed)
         m_scenes, [](auto const& p_scene) { return p_scene && p_scene->isAttached(); });
     if (m_next >= m_scenes.size() || !alive)
     {
-        std::ranges::for_each(m_scenes, [](auto& p_scene) { p_scene.reset(); });
+        std::erase_if(m_eyes, [](auto const& p_scene) { return !p_scene->isAttached(); });
+        std::ranges::for_each(m_scenes, [this](auto& p_scene) { retire(p_scene); });
         m_next = 0U;
     }
     auto scene = std::make_unique<RenderedScene>(p_feed.getWorld());
@@ -110,8 +123,8 @@ void Mosaic::clearMarks()
 // -----------------------------------------------------------------------------
 void Mosaic::forget()
 {
-    std::ranges::for_each(m_scenes, [](auto& p_scene) { p_scene.reset(); });
-    m_eyes.clear();
+    std::erase_if(m_eyes, [](auto const& p_scene) { return !p_scene->isAttached(); });
+    std::ranges::for_each(m_scenes, [this](auto& p_scene) { retire(p_scene); });
     m_next = 0U;
 }
 

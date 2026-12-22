@@ -99,7 +99,10 @@ public:
     //! scene on its world and attaches it to its feed. When the grid is
     //! full, or when every simulation shown has closed, the next call starts
     //! again at the first tile and forgets the others (a grid of one tile
-    //! shows the last simulation attached).
+    //! shows the last simulation attached). A forgotten scene that gives
+    //! the camera pictures of a simulation still running stays, out of the
+    //! grid, as eyes (@ref attachEyes): a tile that goes never makes a run
+    //! blind.
     //! @param p_feed The feed of the simulation (@c RoboticCell::getFeed).
     //! @return The scene of the tile, owned by the mosaic.
     // -------------------------------------------------------------------------
@@ -162,8 +165,10 @@ public:
     void clearMarks();
 
     // -------------------------------------------------------------------------
-    //! Detaches and destroys every scene, tiles and eyes: the tiles are free
-    //! again. Call it in the thread of the OpenGL context.
+    //! Empties every tile: the tiles are free again. The scenes go, but the
+    //! ones that give the camera pictures of a simulation still running,
+    //! which stay as eyes until that simulation closes: the run does not
+    //! change. Call it in the thread of the OpenGL context.
     // -------------------------------------------------------------------------
     void forget();
 
@@ -188,6 +193,9 @@ public:
     }
 
 private:
+    //! Takes a scene out of its tile: destroyed, or kept as eyes when it
+    //! gives the camera pictures of a simulation still running.
+    void retire(std::unique_ptr<RenderedScene>& p_scene);
     //! Puts the camera of each scene in its tile of a picture of
     //! @p_width x @p_height pixels.
     void place(std::uint32_t p_width, std::uint32_t p_height);

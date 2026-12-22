@@ -117,6 +117,33 @@ TEST(CameraSource, ASensedCameraNeedsAViewBeforeTheFirstStep)
 }
 
 // -----------------------------------------------------------------------------
+TEST(CameraSource, AViewThatGoesDuringTheRunStopsIt)
+{
+    DarkView dark;
+    auto opened = robotik::require(
+        robotik::StandaloneSimulation::open(watched(robotik::PerceptionFidelity::Sensed)));
+    dark.attach(opened.getFeed());
+    ASSERT_NO_THROW(opened.step(robotik::Seconds(0.01)));
+
+    // The view goes: the next step does not run blind, it says why.
+    dark.detach(opened.getFeed());
+    try
+    {
+        opened.step(robotik::Seconds(0.01));
+        ADD_FAILURE() << "a step without the pictures of its camera ran";
+    }
+    catch (std::exception const& error)
+    {
+        EXPECT_NE(std::string(error.what()).find("'robot.wrist_camera'"), std::string::npos)
+            << error.what();
+    }
+
+    // A view that comes back gives the pictures again.
+    dark.attach(opened.getFeed());
+    EXPECT_NO_THROW(opened.step(robotik::Seconds(0.01)));
+}
+
+// -----------------------------------------------------------------------------
 TEST(CameraSource, ATruthScenarioDrawsNoCameraEvenWithAView)
 {
     for (bool const view : { false, true })

@@ -10,6 +10,8 @@
 
 #include "main.hpp"
 
+#include "RobotIK/Robot/Sensors/Camera.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 #include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
@@ -43,6 +45,14 @@ id: arm
 entities:
   - id: robot
     use: robotik.robots.generic.arm6.arm_6axis
+)";
+
+//! An arm with a camera on its wrist.
+static char const* const ARM_CAMERA = R"(
+id: arm
+entities:
+  - id: robot
+    use: robotik.robots.generic.arm6.arm_6axis_camera
 )";
 
 // -----------------------------------------------------------------------------
@@ -121,6 +131,50 @@ TEST(Mosaic, EachSimulationTakesTheNextTile)
     picture = robotik::require(mosaic.takePicture(now, 320, 120));
     EXPECT_GT(emptyShare(picture, 162, 320), 0.99);
     mosaic.forget();
+}
+
+// -----------------------------------------------------------------------------
+TEST(Mosaic, ATileThatGoesLeavesTheCamerasTheirPictures)
+{
+    auto gpu = robotik::OffscreenGpu::open();
+    if (!gpu)
+    {
+        GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
+    }
+    robotik::Mosaic mosaic({ .columns = 1, .rows = 1 });
+    robotik::Scenario sensed = armScenario();
+    sensed.cell = robotik::readWorld(robotik::ConfigNode::parse(ARM_CAMERA).take(), ".",
+                                     testAssets()).take();
+    sensed.mission.perception.fidelity = robotik::PerceptionFidelity::Sensed;
+    auto run = robotik::require(robotik::StandaloneSimulation::open(sensed));
+    mosaic.attach(run.getFeed());
+    auto const& camera =
+        run.simulation().cell().robot().requireSensor<robotik::Camera>("wrist_camera");
+
+    // Steps until the camera has taken @p_more more pictures.
+    auto picturesAfter = [&](std::uint64_t p_more)
+    {
+        std::uint64_t const from = camera.getFrame().sequence;
+        for (int i = 0; i < 200 && camera.getFrame().sequence < from + p_more; ++i)
+        {
+            run.step(robotik::Seconds(0.01));
+        }
+        return camera.getFrame().sequence >= from + p_more && camera.getFrame().valid;
+    };
+    ASSERT_TRUE(picturesAfter(1U));
+
+    // The grid is full: the next simulation takes the only tile. The run
+    // shown before still has its pictures, from a scene out of the grid.
+    auto other = robotik::require(robotik::StandaloneSimulation::open(armScenario()));
+    mosaic.attach(other.getFeed());
+    EXPECT_NE(camera.getSource(), nullptr);
+    EXPECT_TRUE(picturesAfter(2U));
+
+    // Emptying the tiles does not make it blind either.
+    mosaic.forget();
+    EXPECT_EQ(mosaic.getScene(0), nullptr);
+    EXPECT_NE(camera.getSource(), nullptr);
+    EXPECT_TRUE(picturesAfter(2U));
 }
 
 // -----------------------------------------------------------------------------

@@ -110,9 +110,11 @@ RK_API rk_view_maker rkv_maker(rkv_view* p_view, int p_cameras);
 //!   nothing.
 RK_API rk_view_maker rkv_eyes(rkv_view* p_view);
 
-//! Frees every tile and every scene of the view now. Not needed when the
-//! objects close: their scenes detach by themselves, and the next object
-//! opened with the maker starts at the first tile.
+//! Frees every tile of the view now, and the scenes that no running object
+//! needs: a scene that draws the cameras of an object still open stays, out
+//! of the grid, until that object closes, so its run does not change. Not
+//! needed when the objects close: their scenes detach by themselves, and the
+//! next object opened with the maker starts at the first tile.
 RK_API void rkv_detach(rkv_view* p_view);
 
 //! Draws the view in the window and shows it at once, without waiting for

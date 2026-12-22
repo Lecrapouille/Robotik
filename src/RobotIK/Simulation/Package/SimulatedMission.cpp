@@ -363,19 +363,17 @@ Result<void> SimulatedMission::checkPictures() const
     return failure("camera " + names +
                    " needs rendered pictures (perception: sensed) and no view "
                    "draws them: run it with robotik-sim (--headless draws "
-                   "offscreen), attach a view before the first step, or write "
-                   "perception.fidelity: truth");
+                   "offscreen), keep a view attached from the first step to "
+                   "the end, or write perception.fidelity: truth");
 }
 
 // -----------------------------------------------------------------------------
 void SimulatedMission::beforeDecide(Seconds p_now, Seconds p_elapsed)
 {
-    if (!m_pictures_checked)
-    {
-        // Once: a scenario that reads pictures does not run blind.
-        m_pictures_checked = true;
-        robotik::require(checkPictures());
-    }
+    // At each step: a scenario that reads pictures never runs blind, even
+    // when its view goes during the run. No allocation while every camera
+    // has its source.
+    robotik::require(checkPictures());
     m_faults.update(m_cell.getResources(), p_now, p_elapsed);
 }
 

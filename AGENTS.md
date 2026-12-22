@@ -343,8 +343,10 @@ sources. At run time the hosts find the built packages with
   (`Camera::setSource`: USB, procedural) is never drawn.
   `RoboticCell::feedCameras` runs after the logic setup, before `connect`.
   A host attaches its view after the open, then `SimulatedMission::checkPictures()`;
-  the first step throws the same error if a fed camera still has no source
-  (robotik-run: exit 1). `perception.blind` is removed (load error).
+  each step throws the same error if a fed camera has no source (robotik-run:
+  exit 1; a view that goes during the run stops it, never a blind run;
+  `Mosaic` keeps a tile that leaves the grid as eyes while its run needs it).
+  `perception.blind` is removed (load error).
   robotik-sim --headless draws offscreen (EGL).
   doc/concepts/12-simulated-and-real-sensors.md.
 - Errors from files and user input are a `Result` (`ROBOTIK_TRY`,

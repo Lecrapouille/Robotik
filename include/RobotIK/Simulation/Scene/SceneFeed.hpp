@@ -31,7 +31,8 @@
 //!   pictures (@ref robotik::SceneFeed::setDeferred) and asks them on the
 //!   thread of the context (@ref robotik::SceneFeed::renderCameras).
 //! - Errors: none; a camera that waits for pictures and has no view gives no
-//!   picture (@c SimulatedMission::checkPictures says so before the run).
+//!   picture (@c SimulatedMission::checkPictures says so before the run,
+//!   and each step of the mission stops on it).
 // ****************************************************************************
 
 #pragma once

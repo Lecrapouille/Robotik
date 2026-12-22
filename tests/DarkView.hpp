@@ -45,6 +45,20 @@ public:
         }
     }
 
+    // -------------------------------------------------------------------------
+    //! Takes back the sources of the cameras of @p_feed, as a view that goes.
+    // -------------------------------------------------------------------------
+    void detach(robotik::SceneFeed& p_feed)
+    {
+        for (robotik::SceneFeed::FedCamera const& fed : p_feed.getCameras())
+        {
+            if (fed.camera->getSource() == &m_dark)
+            {
+                fed.camera->setSource(nullptr);
+            }
+        }
+    }
+
 private:
 
     //! A source that never has a picture.

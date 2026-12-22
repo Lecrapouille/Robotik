@@ -145,9 +145,11 @@ public:
     // -------------------------------------------------------------------------
     //! Says whether each camera that waits for simulated pictures has a
     //! source: a scenario that reads pictures (@c perception: sensed) needs
-    //! a 3D view attached to the feed of the cell before its first step.
-    //! The first step calls it and throws its error; a host calls it after
-    //! it attached its view, to report a load error.
+    //! a 3D view attached to the feed of the cell before its first step,
+    //! and until the end of the run. Each step calls it and throws its
+    //! error: a view that goes during the run stops it, it does not leave
+    //! it blind. A host calls it after it attached its view, to report a
+    //! load error.
     //! @return The error that names the cameras without pictures.
     // -------------------------------------------------------------------------
     [[nodiscard]] Result<void> checkPictures() const;
@@ -319,8 +321,6 @@ private:
 
     //! Scenario logic, not owned, or null.
     ScenarioLogic* m_logic = nullptr;
-    //! @ref checkPictures was called by the first step.
-    bool m_pictures_checked = false;
     //! Faults of the scenario.
     FaultInjector m_faults;
     //! Where the beliefs about each prop come from, by id.
