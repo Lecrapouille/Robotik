@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <map>
 #include <sstream>
+#include <utility>
 
 namespace robotik
 {
@@ -437,7 +438,7 @@ void AssertionEngine::judge(std::size_t p_index,
     {
         return;
     }
-    Evaluation const measured = p_probe(m_first[p_index]);
+    Evaluation measured = p_probe(m_first[p_index]);
     if (!measured.known && spec.skip_unknown &&
         (!p_final ||
          (spec.phase == AssertionPhase::Always && m_answered[p_index])))
@@ -453,8 +454,8 @@ void AssertionEngine::judge(std::size_t p_index,
     m_answered[p_index] = m_answered[p_index] || measured.known;
     check.holds = measured.holds;
     check.value = measured.value;
-    check.expected = measured.expected;
-    check.detail = measured.detail;
+    check.expected = std::move(measured.expected);
+    check.detail = std::move(measured.detail);
     check.time = p_now;
     if (!measured.known)
     {

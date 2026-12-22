@@ -90,6 +90,9 @@ struct PluginScenario
     std::string name;
     //! Absolute path of the file.
     std::filesystem::path file;
+    //! The file with its links resolved, found once at load: a search by
+    //! path compares it and does not ask the disk for each scenario.
+    std::filesystem::path canonical;
     //! Submenu of the Demos menu, or empty (directly under the package).
     std::string menu;
     //! The plugin update steps the simulation for this scenario (its

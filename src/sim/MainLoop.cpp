@@ -20,6 +20,7 @@
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
+#include <imgui_internal.h>
 
 #include <algorithm>
 #include <iostream>
@@ -27,6 +28,92 @@
 #if defined(__EMSCRIPTEN__) && !defined(EXAEQUOS)
 #    include <emscripten.h>
 #endif
+
+//! Seconds of full frame rate after the last input: the hover effects of
+//! the panels and the inertia of the orbit camera end within it.
+static constexpr double AWAKE_AFTER_INPUT_S = 1.0;
+
+#if !defined(__EMSCRIPTEN__) || defined(EXAEQUOS)
+//! Longest wait for an input while nothing moves: what changes by itself
+//! (a language model that loads, a file written by another program) still
+//! shows within this time.
+static constexpr double IDLE_REFRESH_S = 0.25;
+
+// -----------------------------------------------------------------------------
+//! True when a frame shows nothing new until the operator does something:
+//! paused (a plugin that owns the clock is paused too), no manual mode, no
+//! other simulator that sets the pace, no picture to take. The window then
+//! waits for an input instead of drawing 60 frames per second.
+static bool isStill(App const& p_app)
+{
+    return !p_app.playing && !p_app.step_once && !p_app.teach.manual &&
+           !p_app.external_session && p_app.screenshot.empty() &&
+           p_app.screenshot_ui.empty();
+}
+
+// -----------------------------------------------------------------------------
+//! True when ImGui received an input of the operator since its last frame:
+//! a key, a click, a wheel, a focus change, or a move of the mouse over the
+//! window. The backend reads the pointer at each frame while the window has
+//! the focus, even over another window: such a move does not count, unless
+//! a button is down (a drag).
+static bool hasInput(GLFWwindow* p_window)
+{
+    bool const pointed =
+        glfwGetWindowAttrib(p_window, GLFW_HOVERED) == GLFW_TRUE ||
+        ImGui::IsAnyMouseDown();
+    return std::ranges::any_of(
+        ImGui::GetCurrentContext()->InputEventsQueue,
+        [pointed](ImGuiInputEvent const& p_event)
+        { return pointed || p_event.Type != ImGuiInputEventType_MousePos; });
+}
+#endif
+
+// -----------------------------------------------------------------------------
+//! Reads the inputs: at once while something moves, else waits for an input,
+//! a new size of the window or a close, at most IDLE_REFRESH_S. The display
+//! server sends events of its own after each frame (Wayland releases the
+//! buffer): they end a wait of GLFW, so the wait goes on after them. A
+//! browser page cannot wait: it always polls.
+//! @return True when an input came, or something moves.
+static bool pollInputs(GLFWwindow* p_window, App const& p_app, bool p_awake)
+{
+#if defined(__EMSCRIPTEN__) && !defined(EXAEQUOS)
+    glfwPollEvents();
+    (void)p_window;
+    (void)p_app;
+    (void)p_awake;
+    return true;
+#else
+    if (!isStill(p_app))
+    {
+        glfwPollEvents();
+        return true;
+    }
+    if (p_awake)
+    {
+        glfwPollEvents();
+        return hasInput(p_window);
+    }
+    int width = 0;
+    int height = 0;
+    glfwGetFramebufferSize(p_window, &width, &height);
+    double const until = glfwGetTime() + IDLE_REFRESH_S;
+    for (double now = glfwGetTime(); now < until; now = glfwGetTime())
+    {
+        glfwWaitEventsTimeout(until - now);
+        int new_width = 0;
+        int new_height = 0;
+        glfwGetFramebufferSize(p_window, &new_width, &new_height);
+        if (hasInput(p_window) || new_width != width || new_height != height ||
+            glfwWindowShouldClose(p_window) == GLFW_TRUE)
+        {
+            return true;
+        }
+    }
+    return false;
+#endif
+}
 
 // -----------------------------------------------------------------------------
 //! True once the run reached the time of a picture asked on the command
@@ -150,14 +237,19 @@ static void saveWindowPictureIfDue(App& p_app,
 void runMainLoop(Window& p_window, App& p_app)
 {
     double last = glfwGetTime();
+    double awake_until = last + AWAKE_AFTER_INPUT_S;
     float total = 0.0F;
 
     while (glfwWindowShouldClose(p_window.handle) == GLFW_FALSE)
     {
         // Events: the mouse, the keys, a close asked by a panel or by the
-        // other simulator. H goes to the plugin (its help).
+        // other simulator. H goes to the plugin (its help). While nothing
+        // moves, the loop sleeps until an input comes.
         p_window.beginInputFrame();
-        glfwPollEvents();
+        if (pollInputs(p_window.handle, p_app, glfwGetTime() < awake_until))
+        {
+            awake_until = glfwGetTime() + AWAKE_AFTER_INPUT_S;
+        }
         if (p_app.close_requested)
         {
             glfwSetWindowShouldClose(p_window.handle, GLFW_TRUE);

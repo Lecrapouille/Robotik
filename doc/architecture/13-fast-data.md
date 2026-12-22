@@ -65,7 +65,7 @@ To find where the time goes, run the same command under a profiler (`perf record
 
 ## 🎯 What the profile measured
 
-This profile predates the separation of the scene from the runtime. It measured `compages::world::World::update` (31 %, the scene graph of Compages, outside the sensors), the IMU computation (16 %), and the copy of each reading into its component (15 %). Today `RoboticCell` updates the shared world once per step, before the sensors sample, and a direct `RobotRuntime::step` no longer updates any scene. Measure the path your program uses before comparing timings.
+This profile predates the separation of the scene from the runtime. It measured `compages::world::World::update` (31 %, the scene graph of Compages, outside the sensors), the IMU computation (16 %), and the copy of each reading into its component (15 %). Today `RoboticCell` copies the robots into the shared world at each step but leaves the transforms to their readers: a view, a camera picture, a tool path or a range scanner calls `World::update` before it reads, so a run without them never computes the transforms. A direct `RobotRuntime::step` no longer updates any scene. Measure the path your program uses before comparing timings.
 
 ## 🚧 Limits
 

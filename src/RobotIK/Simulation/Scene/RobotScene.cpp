@@ -338,6 +338,9 @@ std::optional<Length> RobotScene::raycast(Vector3 const& p_origin,
 {
     double nearest = p_max.value();
     compages::Quatf const urdf_from_world = m_world_from_urdf.conjugate();
+    // The cell leaves the transforms to their readers: the first ray of a
+    // step computes them, the next ones find nothing to do.
+    m_world.update();
     m_world.each<ecs::Shape>(
         [&](compages::world::Entity p_entity, ecs::Shape const& p_object)
         {

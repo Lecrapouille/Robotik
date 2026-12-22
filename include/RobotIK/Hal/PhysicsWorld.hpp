@@ -127,7 +127,8 @@ public:
     [[nodiscard]] virtual std::vector<Contact> contactList() const = 0;
 
     // -------------------------------------------------------------------------
-    //! @return The number of contacts after the last step.
+    //! @return The number of contacts after the last step, those with the
+    //!   floor plane left out: zero means that nothing touches but the floor.
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual int contacts() const noexcept = 0;
 

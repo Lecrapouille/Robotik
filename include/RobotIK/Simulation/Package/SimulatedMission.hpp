@@ -245,7 +245,7 @@ public:
 
     //! @return The metrics of the @ref Mission, the plugin metrics and those
     //!   of an external simulator, measured now.
-    [[nodiscard]] Metrics metrics() const override;
+    void measure(Metrics& p_metrics) const override;
 
     //! @return The words of @ref Mission::vocabulary, the queries of the
     //!   cell, of the story and of an external simulator.

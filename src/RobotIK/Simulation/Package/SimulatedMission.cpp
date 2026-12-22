@@ -880,9 +880,10 @@ Trajectory SimulatedMission::requireTrajectory(std::string_view p_name,
 }
 
 // -----------------------------------------------------------------------------
-Metrics SimulatedMission::metrics() const
+void SimulatedMission::measure(Metrics& p_metrics) const
 {
-    Metrics metrics = Mission::metrics();
+    Metrics& metrics = p_metrics;
+    Mission::measure(metrics);
     if (m_logic != nullptr)
     {
         m_logic->measure(*this, metrics);
@@ -895,7 +896,6 @@ Metrics SimulatedMission::metrics() const
             metrics.set(name, external->getValue(name));
         }
     }
-    return metrics;
 }
 
 // -----------------------------------------------------------------------------

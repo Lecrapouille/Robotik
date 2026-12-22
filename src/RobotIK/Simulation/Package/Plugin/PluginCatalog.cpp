@@ -268,7 +268,7 @@ static bool readEntries(ConfigNode const& p_section,
             p_out.push_back(std::move(entry));
         }
     }
-    for (PluginScenario const& entry : p_out)
+    for (PluginScenario& entry : p_out)
     {
         std::error_code error;
         if (!std::filesystem::is_regular_file(entry.file, error) ||
@@ -278,6 +278,7 @@ static bool readEntries(ConfigNode const& p_section,
                     " is outside the plugin package or missing";
             return false;
         }
+        entry.canonical = canonicalOf(entry.file);
     }
     return true;
 }
@@ -401,7 +402,7 @@ PluginCatalog::findScenario(std::filesystem::path const& p_scenario) const
     {
         for (PluginScenario const& scenario : package.scenarios)
         {
-            if (canonicalOf(scenario.file) == wanted)
+            if (scenario.canonical == wanted)
             {
                 return &package;
             }
@@ -447,7 +448,7 @@ PluginCatalog::scenarioOf(PluginPackage const& p_package,
     std::filesystem::path const wanted = canonicalOf(p_scenario);
     for (PluginScenario const& scenario : p_package.scenarios)
     {
-        if (canonicalOf(scenario.file) == wanted)
+        if (scenario.canonical == wanted)
         {
             return &scenario;
         }

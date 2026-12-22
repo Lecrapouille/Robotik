@@ -12,7 +12,6 @@
 #include <array>
 #include <charconv>
 #include <cmath>
-#include <sstream>
 #include <stdexcept>
 #include <utility>
 
@@ -68,9 +67,15 @@ static bool comparison(Op p_op)
 //! Prints a number the way a condition shows it.
 static std::string format(double p_value)
 {
-    std::ostringstream stream;
-    stream << p_value;
-    return stream.str();
+    // As std::ostream prints it (6 significant digits, %g), without a
+    // stream nor its locale: the assertions print at every step.
+    std::array<char, 32> text{};
+    auto const [end, error] = std::to_chars(text.data(),
+                                            text.data() + text.size(),
+                                            p_value,
+                                            std::chars_format::general,
+                                            6);
+    return error == std::errc{} ? std::string(text.data(), end) : "?";
 }
 
 // -----------------------------------------------------------------------------

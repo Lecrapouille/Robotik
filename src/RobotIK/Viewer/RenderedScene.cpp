@@ -418,6 +418,12 @@ void RenderedScene::record(Seconds p_now) noexcept
     {
         renderCameras(); // Draws the entities added since, first.
     }
+    // The cell leaves the transforms of the world to their readers: the
+    // paths read them after each step (no work when nothing moved).
+    if (!m_trails.empty())
+    {
+        m_scene->world().update();
+    }
     // 1 mm: a robot at rest adds no point, so the path keeps its history.
     constexpr float MOVED = 0.001F;
     for (Trail& trail : m_trails)
@@ -448,10 +454,12 @@ void RenderedScene::renderCameras() noexcept
     drawNew();
     applyChanges();
     // No step recorded yet: no world to give a time to.
-    if (!m_last_record)
+    if (!m_last_record || m_cameras.empty())
     {
         return;
     }
+    // The transforms of this step: the cell leaves them to their readers.
+    m_scene->world().update();
     for (auto& camera : m_cameras)
     {
         camera->render(*m_last_record);

@@ -16,7 +16,9 @@ void ReachLogic::reset(robotik::SimulatedMission& p_mission,
     robotik::Robot& robot = p_mission.cell().robot();
 
     // The tool frame is "tcp" when a tool is mounted, "tool0" otherwise.
-    robotik::Pose const start = robot.requireFramePose(robot.getTool());
+    // Find it once here: act() runs at every step and must not search names.
+    m_tool = robot.requireLink(robot.getTool());
+    robotik::Pose const start = robot.getFramePose(m_tool);
     m_target = start;
     m_target.position.x += 0.03;
 
@@ -34,7 +36,7 @@ void ReachLogic::act(robotik::RobotContext& p_context,
     {
         robot.getJoints().moveTo(*m_solution);
     }
-    m_error = robotik::distance(robot.requireFramePose(robot.getTool()), m_target);
+    m_error = robotik::distance(robot.getFramePose(m_tool), m_target);
 }
 
 // -----------------------------------------------------------------------------

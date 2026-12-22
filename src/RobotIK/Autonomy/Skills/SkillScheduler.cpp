@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace robotik
 {
@@ -130,7 +131,7 @@ SkillId SkillScheduler::add(SkillSpec p_description,
     m_generations.push_back(0U);
     m_requested.push_back(0U);
     m_queued.emplace_back();
-    m_ended.emplace_back();
+    m_ended.emplace_back().reserve(KEPT_ENDS);
     return static_cast<SkillId>(m_skills.size() - 1U);
 }
 
@@ -221,6 +222,17 @@ RunEnd const* SkillScheduler::ended(RunId p_run) const
 }
 
 // -----------------------------------------------------------------------------
+void SkillScheduler::keepEnd(SkillId p_id, RunEnd p_end)
+{
+    std::vector<RunEnd>& ends = m_ended[p_id];
+    if (ends.size() >= KEPT_ENDS)
+    {
+        ends.erase(ends.begin());
+    }
+    ends.push_back(std::move(p_end));
+}
+
+// -----------------------------------------------------------------------------
 SkillState SkillScheduler::state(RunId p_run) const
 {
     if (p_run.skill >= m_skills.size() || p_run.generation == 0U)
@@ -290,9 +302,10 @@ void SkillScheduler::cancel(RunId p_run)
         it != queued.end())
     {
         queued.erase(it);
-        m_ended[p_run.skill].push_back({ p_run.generation,
-                                         SkillState::Cancelled,
-                                         SkillReason::Cancelled });
+        keepEnd(p_run.skill,
+                { p_run.generation,
+                  SkillState::Cancelled,
+                  SkillReason::Cancelled });
         return;
     }
     SkillState const state = m_states[p_run.skill];
@@ -308,8 +321,8 @@ void SkillScheduler::cancelAll(SkillId p_id)
 {
     for (std::uint32_t const generation : m_queued[p_id])
     {
-        m_ended[p_id].push_back(
-            { generation, SkillState::Cancelled, SkillReason::Cancelled });
+        keepEnd(p_id,
+                { generation, SkillState::Cancelled, SkillReason::Cancelled });
     }
     m_queued[p_id].clear();
     if (m_states[p_id] == SkillState::Waiting ||
@@ -416,12 +429,12 @@ void SkillScheduler::finish(SkillId p_id,
     m_states[p_id] = p_state;
     m_reasons[p_id] = p_reason;
     m_cancels[p_id] = 0U;
-    m_ended[p_id].push_back({ m_generations[p_id],
-                              p_state,
-                              p_reason,
-                              p_reason == SkillReason::Failed
-                                  ? m_skills[p_id]->failure()
-                                  : SkillFailure{} });
+    keepEnd(p_id,
+            { m_generations[p_id],
+              p_state,
+              p_reason,
+              p_reason == SkillReason::Failed ? m_skills[p_id]->failure()
+                                              : SkillFailure{} });
     record(p_id, p_now);
     changed(p_id, p_state);
     dequeue(p_id);

@@ -498,6 +498,9 @@ int writePoses(rk_scene& p_scene, double* p_out, int p_capacity)
     {
         listBodies(p_scene);
     }
+    // The cell leaves the transforms to their readers: compute them first
+    // (nothing to do when nothing moved).
+    p_scene.world->update();
     compages::world::World const& world = *p_scene.world;
     compages::Quatf const back = compagesFromRobotik().conjugate();
     double const nan = std::numeric_limits<double>::quiet_NaN();

@@ -676,9 +676,10 @@ TreeClock Mission::treeClock() const
 }
 
 // -----------------------------------------------------------------------------
-Metrics Mission::metrics() const
+void Mission::measure(Metrics& p_metrics) const
 {
-    Metrics metrics;
+    Metrics& metrics = p_metrics;
+    metrics.clear();
     metrics.set("time", m_team.time().value());
     metrics.set("time_of_day", m_team.getTimeOfDay().value());
     metrics.set("controller.success", m_status == Status::SUCCESS ? 1.0 : 0.0);
@@ -709,7 +710,6 @@ Metrics Mission::metrics() const
         metrics.set("grafcet.firings",
                     static_cast<double>(m_grafcet->countFirings()));
     }
-    return metrics;
 }
 
 // -----------------------------------------------------------------------------

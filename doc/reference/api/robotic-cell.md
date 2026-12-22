@@ -117,6 +117,7 @@ The cell supplies one clock for the mission, its contexts, its trees and its pla
 |--------|---------|
 | `requireQuery("skill_succeeded", { "Pick" })` | `std::optional<double>`: a query of the mission by name and arguments, without parsing a condition string. A simulated mission also answers the queries of its story and of its cell (the truth) |
 | `metrics()` | `time`, `controller.success`, the motion and planner counters; a simulated mission adds the plugin metrics |
+| `measure(table)` | Fills a `Metrics` table with the same values; a caller that measures at each step keeps the table, so its strings are not allocated again |
 | `vocabulary()` | The metrics and the queries a condition may use: compile a condition once with `robotik::compileCondition("(inside a b)", mission.vocabulary())`, then evaluate it with `robotik::evaluate(condition, mission.metrics())` |
 | `requireTrajectory("name")`, `requireTrajectory("name", robot)` | On a simulated mission: a trajectory of the scenario; the poses of a cartesian one are moved into the base frame of the robot ([Waypoints and trajectories](../../concepts/05-waypoints-and-trajectories.md)) |
 

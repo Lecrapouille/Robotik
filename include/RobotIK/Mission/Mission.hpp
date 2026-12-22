@@ -420,7 +420,19 @@ public:
 
     //! @return @c time, @c controller.success, the motion and planner
     //!   counters (and, in a simulation, the plugin metrics), measured now.
-    [[nodiscard]] virtual Metrics metrics() const;
+    [[nodiscard]] Metrics metrics() const
+    {
+        Metrics table;
+        measure(table);
+        return table;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Fills a table with the metrics of @ref metrics. A caller that measures
+    //! at each step keeps the table: its strings are reused (Metrics.hpp).
+    //! @param p_metrics Table to fill; its values are cleared first.
+    // -------------------------------------------------------------------------
+    virtual void measure(Metrics& p_metrics) const;
 
     // -------------------------------------------------------------------------
     //! The words a condition may use now: to read a condition once, then

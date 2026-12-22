@@ -11,8 +11,9 @@ For [text](path#anchor), check that the target file exists. If it is a
 Markdown heading link, check the heading name too. Follow GitHub naming:
 lower case, spaces become '-', and most punctuation and emoji are removed.
 
-Skip web and email links, code blocks, inline code, external/ dependencies
-and build/ output files.
+Skip web and email links, code blocks, inline code, external/ dependencies,
+build/ output files and .cache/ downloads (the Python environments of the
+demos).
 
 Usage: check_links.py [repository root]. Exit with code 1 for a broken link.
 """
@@ -25,7 +26,7 @@ FENCE = re.compile(r"^\s*(```|~~~)")
 HEADING = re.compile(r"^(#{1,6}) (.*?)\s*$")
 LINK = re.compile(r"\]\(([^)\s]+?)\)")
 INLINE_CODE = re.compile(r"`[^`]*`")
-SKIPPED = {"external", "build", ".git", "node_modules"}
+SKIPPED = {"external", "build", ".git", ".cache", "node_modules"}
 
 
 def anchor(p_heading):

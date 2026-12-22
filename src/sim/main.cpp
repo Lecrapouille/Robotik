@@ -19,10 +19,13 @@
 #    include "HttpLanguageModels.hpp"
 #endif
 
+#include <charconv>
 #include <filesystem>
 #include <iostream>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <vector>
 
 // -----------------------------------------------------------------------------
@@ -158,7 +161,14 @@ readCommandLine(int argc, char** argv, App& p_app, PanelRequest& p_request)
         }
         else if (argument == "--at" && valued)
         {
-            p_app.screenshot_at = std::stod(argv[++i]);
+            std::string_view const text = argv[++i];
+            auto const [end, error] = std::from_chars(
+                text.data(), text.data() + text.size(), p_app.screenshot_at);
+            if (error != std::errc{} || end != text.data() + text.size())
+            {
+                std::cerr << "--at: '" << text << "' is no time in seconds\n";
+                return false;
+            }
         }
         else if ((argument == "--maximize" || argument == "--view") && valued)
         {
@@ -184,10 +194,14 @@ readCommandLine(int argc, char** argv, App& p_app, PanelRequest& p_request)
         }
         else if (argument == "--external" && valued)
         {
-            unsigned long const port = std::stoul(argv[++i]);
-            if (port > 65535UL)
+            std::string_view const text = argv[++i];
+            unsigned long port = 0UL;
+            auto const [end, error] =
+                std::from_chars(text.data(), text.data() + text.size(), port);
+            if (error != std::errc{} || end != text.data() + text.size() ||
+                port > 65535UL)
             {
-                std::cerr << "--external: no TCP port " << port << '\n';
+                std::cerr << "--external: no TCP port " << text << '\n';
                 return false;
             }
             p_app.external_port = static_cast<unsigned short>(port);

@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <string>
@@ -43,6 +44,12 @@ namespace robotik
 //! assertions of the scenario decide what is good. The table is filled again
 //! at each measure, so a value not set this time is "not published", which
 //! a condition reports as unknown rather than 0.
+//!
+//! Why this storage: a step clears the table and sets the same names in the
+//! same order. @ref clear keeps the strings, and @ref set first looks at the
+//! slot the name had last time: one compare, no allocation, when the order
+//! does not change. A new name or a new order falls back to a linear search,
+//! which is faster than a hash for the few tens of short names of a run.
 //!
 //! @code
 //! robotik::Metrics metrics;
@@ -71,11 +78,11 @@ public:
 
     // ------------------------------------------------------------------------
     //! Removes every value.
+    //! The strings stay allocated for the next fill.
     // ------------------------------------------------------------------------
     void clear()
     {
-        m_names.clear();
-        m_values.clear();
+        m_count = 0U;
     }
 
     // ------------------------------------------------------------------------
@@ -83,7 +90,7 @@ public:
     // ------------------------------------------------------------------------
     [[nodiscard]] std::span<std::string const> names() const
     {
-        return m_names;
+        return { m_names.data(), m_count };
     }
 
     // ------------------------------------------------------------------------
@@ -91,15 +98,18 @@ public:
     // ------------------------------------------------------------------------
     [[nodiscard]] std::span<double const> values() const
     {
-        return m_values;
+        return { m_values.data(), m_count };
     }
 
 private:
 
-    //! Metric names, in insertion order.
+    //! Metric names: the first @ref m_count are set, the others are kept from
+    //! an earlier fill. No name appears twice in the whole vector.
     std::vector<std::string> m_names;
     //! Values, aligned with @ref m_names.
     std::vector<double> m_values;
+    //! Number of values set since the last @ref clear.
+    std::size_t m_count = 0U;
 };
 
 } // namespace robotik

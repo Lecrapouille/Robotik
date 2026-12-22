@@ -10,10 +10,10 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Task | Skill (`.claude/skills/`) | Long doc |
 |------|---------------------------|----------|
 | Create / change a plugin (C++ + manifest) | `robotik-plugin` | doc/tutorials/04-your-first-plugin.md |
-| Write world / scenario / experiment YAML, assertions | `robotik-scenario` | doc/guides/design-a-scenario.md, doc/reference/04-scenario-file.md, 02-world-file.md, 03-asset-packs.md, 05-behavior-tree-file.md, ROADMAP-SCENARIOS.md (families of runs) |
-| Make people (actors) move and talk in a scenario | `robotik-scenario` | doc/reference/07-story-file.md, ROADMAP-HRI.md |
+| Write world / scenario / experiment YAML, assertions | `robotik-scenario` | doc/guides/design-a-scenario.md, doc/reference/04-scenario-file.md, 02-world-file.md, 03-asset-packs.md, 05-behavior-tree-file.md, .roadmaps/ROADMAP-SCENARIOS.md (families of runs) |
+| Make people (actors) move and talk in a scenario | `robotik-scenario` | doc/reference/07-story-file.md, .roadmaps/ROADMAP-HRI.md |
 | Write a skill, a behavior tree, handle faults | `robotik-skill` | doc/concepts/07-skills-and-behavior-trees.md |
-| Arm motion: trajectories, IK, collisions, path planning | — | ROADMAP-MOTION.md |
+| Arm motion: trajectories, IK, collisions, path planning | — | .roadmaps/ROADMAP-MOTION.md |
 | Plan from a PDDL goal (domain, observers, bindings) | `robotik-skill` | doc/concepts/08-pddl-planner.md |
 | People talk to the robot: language model, dialog tools, `dialog:` | `robotik-scenario` | doc/concepts/09-talking-to-the-robot.md |
 | Change the simulator interface (panels, layouts, scenario editor) | `robotik-simulator` | doc/tutorials/01-getting-started.md |
@@ -22,7 +22,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Find a class or method | — | doc/reference/api/README.md |
 | A word you do not know | — | doc/reference/glossary.md |
 | Change the core | — | doc/architecture/README.md |
-| Code in the control cycle, a motor driver, real time, allocations | `robotik-plugin` (Real-time design) | doc/architecture/14-the-real-time-core.md, ROADMAP-TEMPS-REEL.md |
+| Code in the control cycle, a motor driver, real time, allocations | `robotik-plugin` (Real-time design) | doc/architecture/14-the-real-time-core.md, .roadmaps/ROADMAP-TEMPS-REEL.md |
 | A Python check script or a diagram | `robotik-docs` | doc/tools/README.md |
 
 ## Layout
@@ -145,7 +145,7 @@ DualArm (two robots, parallel and temporal PDDL plans), MicroDuck (a small
 walking robot pushing a box in a room, ONNX policy), Reception (people
 played by a story in the hall of a reception robot; the robot looks at,
 greets and answers them: reactive tree, people tracker, YOLOX/YuNet/SFace
-on ONNX, speaker and microphone; see ROADMAP-HRI.md), FactoryLine (two
+on ONNX, speaker and microphone; see .roadmaps/ROADMAP-HRI.md), FactoryLine (two
 stations joined by a belt: a factory file, doc/concepts/11-cells-and-factories.md),
 Webcam (tutorial: a real USB camera, `UsbCamera` frame source on OpenCV, YuNet
 finds a face; `watch`: a world without robot, the camera in `cell:`; `look`: the
@@ -370,7 +370,7 @@ sources. At run time the hosts find the built packages with
   queries, `Sensor::sample`/`deliver`/`invalidate`, `simulate`, `capture`,
   `Actuator::disable`, `Clock::now`): overrides write `noexcept`.
   `Health::why` is a `char const*` owned by the backend (a literal). Still
-  throwing, listed in ROADMAP-TEMPS-REEL.md P9: URDF loading
+  throwing, listed in .roadmaps/ROADMAP-TEMPS-REEL.md P9: URDF loading
   (`RobotModelFile.cpp`), Pinocchio (`Kinematics.cpp`), Ruckig.
 - Plain structs are data: what acts on them is a free function
   (`satisfies(version, need)`, not `version.satisfies(need)`). Classes keep

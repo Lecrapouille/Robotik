@@ -104,9 +104,10 @@ public:
     // -------------------------------------------------------------------------
     //! Copies the measured joints and the true base into the entities, and
     //! gives the range scanners of the robot the objects of the scene
-    //! (@c RangeScanner::setObstacleQuery). Call @c World::update once after
-    //! all robots have moved, before sampling the sensors; call it also after
-    //! moving the robot outside a step.
+    //! (@c RangeScanner::setObstacleQuery). Call it after all robots have
+    //! moved, and after moving the robot outside a step. The world
+    //! transforms are computed by their readers (a view, a picture, a range
+    //! scanner) with @c World::update, which does nothing when nothing moved.
     // -------------------------------------------------------------------------
     void followRobot();
 

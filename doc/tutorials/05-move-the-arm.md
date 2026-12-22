@@ -117,7 +117,9 @@ void ReachLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed /*p_s
     robotik::Robot& robot = p_mission.cell().robot();
 
     // The tool frame is "tcp" when a tool is mounted, "tool0" otherwise.
-    robotik::Pose const start = robot.requireFramePose(robot.getTool());
+    // Find it once here: act() runs at every step and must not search names.
+    m_tool = robot.requireLink(robot.getTool());
+    robotik::Pose const start = robot.getFramePose(m_tool);
     m_target = start;
     m_target.position.x += 0.03;
 
@@ -140,9 +142,11 @@ void ReachLogic::act(robotik::RobotContext& p_context,
     {
         robot.getJoints().moveTo(*m_solution);
     }
-    m_error = robotik::distance(robot.requireFramePose(robot.getTool()), m_target);
+    m_error = robotik::distance(robot.getFramePose(m_tool), m_target);
 }
 ```
+
+`requireLink` searches the frame by its name once, in `reset`, and gives a handle (`robotik::LinkRef`, kept in `m_tool`). `getFramePose(m_tool)` uses this handle at each step: no search by name in the control cycle.
 
 `moveTo` with a list gives one position to each joint, in the order of their `JointId` (the index of the joint, from 0 to `countJoints() - 1`). The inverse kinematics uses the same order. To command one joint, use a typed handle (`requireRevolute`, as in lesson 2).
 

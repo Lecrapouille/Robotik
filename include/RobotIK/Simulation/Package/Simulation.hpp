@@ -34,10 +34,11 @@
 
 #pragma once
 
+#include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Common/Signal.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Scenario/Assertions.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 
@@ -242,6 +243,8 @@ private:
     std::vector<Condition> m_conditions;
     //! The @c stop_when condition, compiled once; empty when none.
     Condition m_stop_when;
+    //! Metrics of the last step, kept to reuse their strings.
+    Metrics m_metrics;
     //! Why the run ended.
     Outcome m_outcome = Outcome::Running;
     //! Last color announced of each assertion: 0 red, 1 green, 2 unknown.

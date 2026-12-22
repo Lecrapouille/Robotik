@@ -87,6 +87,25 @@ static compages::Quatf toFloat(Quaternion const& p_q)
              static_cast<float>(p_q.z) };
 }
 
+// -----------------------------------------------------------------------------
+//! Places an entity, unless it is already there: a place written marks the
+//! entity and its whole subtree for the next transform pass, even when it
+//! does not change (a fixed room with hundreds of meshes, at each step).
+static void moveIfChanged(compages::world::Entity p_entity,
+                          compages::Vector3f const& p_position,
+                          compages::Quatf const& p_rotation)
+{
+    compages::Vector3f const at = p_entity.position();
+    compages::Quatf const turn = p_entity.rotation();
+    if (at.x == p_position.x && at.y == p_position.y && at.z == p_position.z &&
+        turn.w == p_rotation.w && turn.x == p_rotation.x &&
+        turn.y == p_rotation.y && turn.z == p_rotation.z)
+    {
+        return;
+    }
+    p_entity.position(p_position).rotation(p_rotation);
+}
+
 //! Robot parts and their root: the part that is not a child of a joint.
 struct UrdfLinks
 {
@@ -634,7 +653,10 @@ void RoboticCell::syncScenes()
         scene->followRobot();
     }
     m_devices_scene->followRobot();
-    m_world.update();
+    // No World::update here: the transforms of every link cost more than a
+    // step of the decisions, and only a view, a picture, a path or a range
+    // scanner reads them. Each reader updates the world first (nothing to do
+    // when nothing moved since), so a run without them never computes them.
     m_feed.step(time());
 }
 
@@ -652,18 +674,18 @@ void RoboticCell::syncBodies()
         std::optional<Pose> const at =
             physics != nullptr ? physics->bodyPose(record.body) : std::nullopt;
         Pose const pose = at ? *at : record.nominal;
-        compages::world::Entity entity = record.entity;
         if (record.spec->shape)
         {
             // Child of the Z-up frame: local pose is the world pose.
-            entity.position(toFloat(pose.position))
-                .rotation(toFloat(pose.rotation));
+            moveIfChanged(
+                record.entity, toFloat(pose.position), toFloat(pose.rotation));
         }
         else
         {
             // Root of a loaded model, at the Compages root.
-            entity.position(up * toFloat(pose.position))
-                .rotation(up * toFloat(pose.rotation));
+            moveIfChanged(record.entity,
+                          up * toFloat(pose.position),
+                          up * toFloat(pose.rotation));
         }
     }
 }
@@ -675,7 +697,14 @@ void RoboticCell::track()
     {
         return;
     }
-    m_max_contacts = std::max(m_max_contacts, physics->contacts());
+    int const touching = physics->contacts();
+    m_max_contacts = std::max(m_max_contacts, touching);
+    // Every contact is on the floor (a robot that walks, a part at rest):
+    // contactsOf counts none, so the list of names is not made at each step.
+    if (touching == 0)
+    {
+        return;
+    }
     std::vector<Contact> const contacts = physics->contactList();
     for (Record& record : m_records)
     {

@@ -8,6 +8,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Robot/LinkRef.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <optional>
@@ -40,6 +41,7 @@ public:
 
 private:
 
+    robotik::LinkRef m_tool; //!< Tool frame, found once at reset.
     robotik::Pose m_target{};
     std::optional<std::vector<double>> m_solution;
     robotik::Length m_error{ 1.0 };

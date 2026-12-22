@@ -210,6 +210,11 @@ class SkillScheduler
 {
 public:
 
+    //! Ends of runs kept per skill for @ref state, @ref reason and
+    //! @ref failure of a ticket: a tree or a plan asks within a few ticks of
+    //! the end; an older ticket answers @c Idle.
+    static constexpr std::size_t KEPT_ENDS = 16U;
+
     //! @param p_resources Resources the skills reserve. It must outlive the
     //!   scheduler.
     explicit SkillScheduler(ResourceManager& p_resources);
@@ -354,7 +359,8 @@ public:
     //! @param p_run Ticket given by @ref request.
     //! @return Where this run is: @c Waiting while queued, its end state
     //!   once ended, @c Idle for a ticket this scheduler does not know
-    //!   (given before the last @ref reset).
+    //!   (given before the last @ref reset, or older than the last
+    //!   @ref KEPT_ENDS ends of its skill).
     // -------------------------------------------------------------------------
     [[nodiscard]] SkillState state(RunId p_run) const;
 
@@ -483,6 +489,9 @@ private:
     void dequeue(SkillId p_id);
     //! @return The end of run @p_run, or null when it did not end.
     [[nodiscard]] RunEnd const* ended(RunId p_run) const;
+    //! Keeps the end of a run of @p_id, and forgets the oldest one beyond
+    //! @ref KEPT_ENDS: a mission of hours does not grow its memory.
+    void keepEnd(SkillId p_id, RunEnd p_end);
 
 private:
 
@@ -524,7 +533,8 @@ private:
     std::vector<std::uint32_t> m_requested;
     //! Queued runs of each skill, oldest first.
     std::vector<std::vector<std::uint32_t>> m_queued;
-    //! Ended runs of each skill since the last reset.
+    //! Ended runs of each skill since the last reset, the last
+    //! @ref KEPT_ENDS ones, oldest first.
     std::vector<std::vector<RunEnd>> m_ended;
 
     //! Contexts of the @ref update in progress.

@@ -94,8 +94,10 @@ void Simulation::settle()
     {
         return;
     }
-    // One measure per step, shared by every condition.
-    Metrics const metrics = m_mission.metrics();
+    // One measure per step, shared by every condition. The table is kept
+    // from step to step: its strings are not allocated again.
+    m_mission.measure(m_metrics);
+    Metrics const& metrics = m_metrics;
     m_assertions.update(time(),
                         [this, &metrics](std::size_t p_condition)
                         { return robotik::evaluate(m_conditions[p_condition], metrics); });
