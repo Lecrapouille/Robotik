@@ -119,7 +119,8 @@ ifeq ($(ROBOTIK_FORGE),)
 ################################################################################
 ### Eigen: linear algebra, header only. License: MPL-2.0
 TARGETS += eigen
-eigen.GIT := https://gitlab.com/libeigen/eigen.git
+# Keep source builds on GitHub for environments that block GitLab.
+eigen.GIT := https://github.com/eigen-mirror/eigen.git
 eigen.VERSION := 3.4.0
 eigen.PUBLIC_INCLUDES := .
 
