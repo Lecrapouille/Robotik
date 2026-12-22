@@ -60,8 +60,10 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] Health getHealth() const noexcept override
     {
-        return Health{};
+        return link ? Health{} : Health{ false, "link lost" };
     }
+
+    bool link = true; //!< A test cuts it.
 };
 
 // -----------------------------------------------------------------------------
@@ -103,6 +105,25 @@ TEST(MissionWithoutSimulation, ASkillRunsOnARobotWithoutPhysics)
     EXPECT_THROW((void)mission.requireQuery("inside", { "a", "b" }),
                  std::invalid_argument)
         << "the truth queries belong to the simulated cell";
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, AStepSaysWhenARobotIsLost)
+{
+    robotik::RobotTeam team;
+    robotik::RobotRuntime& arm = addArm(team);
+    auto owned = std::make_unique<ServoDriver>();
+    ServoDriver& driver = *owned;
+    arm.connect(std::move(owned));
+    robotik::MissionSpec spec;
+    spec.id = "bench";
+    robotik::Mission mission(team, spec);
+
+    EXPECT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+    driver.link = false;
+    EXPECT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::UNHEALTHY);
+    driver.link = true;
+    EXPECT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
 }
 
 // -----------------------------------------------------------------------------

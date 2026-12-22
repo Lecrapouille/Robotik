@@ -148,9 +148,13 @@ public:
     //! @endcode
     //!
     //! @param p_dt Duration asked for the step (the control period).
+    //! @return What the robots did: @c UNHEALTHY when a backend lost its
+    //!   robot (its actuators are in their safe state and its skills see a
+    //!   fault, see @ref RobotTeam::getHealthStatus); a supervisor decides
+    //!   what follows (stop, wait for the link, call an operator).
     //! @throws std::invalid_argument when @p p_dt is not positive.
     // -------------------------------------------------------------------------
-    void step(Seconds p_dt);
+    RobotRuntime::StepStatus step(Seconds p_dt);
 
     // -------------------------------------------------------------------------
     //! Starts a new episode: the robots, the beliefs, the skills and the

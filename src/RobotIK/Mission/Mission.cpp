@@ -224,7 +224,7 @@ void Mission::reset(Seed p_seed)
 }
 
 // -----------------------------------------------------------------------------
-void Mission::step(Seconds p_dt)
+RobotRuntime::StepStatus Mission::step(Seconds p_dt)
 {
     if (!(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
     {
@@ -274,11 +274,11 @@ void Mission::step(Seconds p_dt)
         m_scheduler->update(m_cell_context, m_contexts);
     }
 
-    m_team.step(p_dt);
+    RobotRuntime::StepStatus const moved = m_team.step(p_dt);
     afterMove();
     if (m_suspended)
     {
-        return;
+        return moved;
     }
     // The microphones hear (a driver, or the story of a simulation), then
     // the dialog answers.
@@ -288,6 +288,7 @@ void Mission::step(Seconds p_dt)
         m_dialog->step(*this);
     }
     afterStep(p_dt, m_team.time() - before);
+    return moved;
 }
 
 // -----------------------------------------------------------------------------
