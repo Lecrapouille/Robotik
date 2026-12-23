@@ -22,13 +22,13 @@ flowchart LR
 
 ## 🎭 First a mock
 
-Without a renderer there is no image: a test in CI, or `robotik-run`, cannot run a detector. The scenario can ask for the truth in place of the detectors, as for the objects ([perception fidelity](../reference/glossary.md)). The scenarios of the Reception demo do it, so they run the same in every host:
+The simulator draws the images for the [Reception camera scenario](../../demos/Reception/scenarios/camera.scenario.yaml) because it asks for `fidelity: sensed`. It can draw them in a window or offscreen with `robotik-sim --headless`. [The Reception demo](../../demos/Reception/README.md#-see-what-the-robot-detects) shows how to see the detections.
+
+`robotik-run` has no renderer. To run in both hosts, `welcome` uses the following setting by default.
 
 ```yaml
 perception: { fidelity: truth }   # true positions of the people: no camera picture
 ```
-
-To see the detectors at work, write `fidelity: sensed` and run the scenario in `robotik-sim`, with or without its window (`--headless`). `robotik-run` has no OpenGL and refuses it ([Simulated and real sensors](12-simulated-and-real-sensors.md)).
 
 With `truth`, the mission writes the true position of each visible actor into the beliefs, under the id of the actor (`woman`). With `noisy_truth`, it adds noise and drops some observations. A hidden actor is not seen. The run report says which mock was used. The skills and the tree do not change: they read the beliefs, whatever filled them.
 

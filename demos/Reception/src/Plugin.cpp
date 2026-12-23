@@ -13,6 +13,7 @@
 
 #include "RobotIK/Robot/Robot.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <optional>
@@ -95,8 +96,7 @@ public:
             skills.add<reception::EscortSkill>(
                 guide, m_visit, m_escort_settings, true);
         }
-        // The eyes on the camera images (the simulator renders them; headless
-        // there is none and the scenario asks for the truth instead).
+        // The simulator renders frames only when the scenario requests them.
         robotik::AssetResolver const& assets = p_mission.cell().getDesc().assets;
         auto model = [&assets](char const* p_key)
         { return robotik::require(assets.resolveModel(std::string("robotik.reception.") + p_key)); };
@@ -179,6 +179,11 @@ public:
     void measure(robotik::SimulatedMission const& p_mission,
                  robotik::Metrics& p_metrics) const override
     {
+        auto const& detections = p_mission.perception().detections().items;
+        auto const people = std::ranges::count_if(
+            detections, [](robotik::Detection const& p_detection)
+            { return p_detection.label == robotik::PERSON_LABEL; });
+        p_metrics.set("reception.person_detections", static_cast<double>(people));
         p_metrics.set("reception.registered",
                       static_cast<double>(m_visitors.countArrivals()));
         auto const& velocity =
@@ -269,6 +274,7 @@ public:
     // -----------------------------------------------------------------------------
     ReceptionPlugin()
         : ScenarioPlugin({ { "welcome", robotik::logic<ReceptionLogic>() },
+                           { "camera", robotik::logic<ReceptionLogic>() },
                            { "check_in", robotik::logic<ReceptionLogic>() },
                            { "check_in_llm", robotik::logic<ReceptionLogic>() },
                            { "escort", robotik::logic<ReceptionLogic>() } })

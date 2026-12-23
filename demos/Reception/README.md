@@ -2,11 +2,17 @@
 
 People walk, queue and talk in the hall of a reception robot, as the story of the scenario says ([The story of a scenario](../../doc/reference/07-story-file.md)). In `welcome`, the LimX HU_D04 humanoid of the plugin HumanoidWalk stands behind the desk. It turns its head to the person it attends to, greets who comes, checks the woman's appointment, records her arrival and shows the way to the man. See [how the robot perceives people](../../doc/concepts/10-perceiving-people.md).
 
+## 🏢 The hall
+
+All scenarios share the [hall](worlds/hall.world.yaml). The carpet leads from the entrance to the desk. The waiting area sits beside the path to meeting room A. The open side lets you see the visitors from above.
+
+The camera sees the furniture and walls. They are static props without physical contacts. If you move them, check the [places in the story](scenarios/hall.story.yaml) and the [escort route](scenarios/escort.scenario.yaml).
+
 ## 🧠 The robot
 
 The tree [scenarios/reception.bt.yaml](scenarios/reception.bt.yaml) runs two things at once: the eyes (the skill `LookAt`) and the voice, a list of reactive behaviors (greet, register, show the way) in the manner of the schedules of Half-Life ([Reactive behaviors](../../doc/concepts/07-skills-and-behavior-trees.md#-reactive-behaviors)). The greeting and directions are in the scenario parameters: one skill `Say(id)` each. The skill `CheckIn` checks the agenda and speaks its result.
 
-The robot sees the people with the camera of its head: YOLOX finds them, the tracker follows them, YuNet and SFace tell who they are ([Perceiving people](../../doc/concepts/10-perceiving-people.md)). `make robotik_reception` downloads the three networks into `data/models/` and checks their SHA256. Its scenarios ask for the true positions of the people instead of the detectors (`perception: { fidelity: truth }`), so they run the same in `robotik-run` and in the simulator. To see the networks at work, write `fidelity: sensed` and run the scenario in `robotik-sim` ([Simulated and real sensors](../../doc/concepts/12-simulated-and-real-sensors.md)). The metric `reception.gaze_error` is the angle between where the head looks and the person attended to.
+The robot sees the people with the camera of its head: YOLOX finds them, the tracker follows them, YuNet and SFace tell who they are ([Perceiving people](../../doc/concepts/10-perceiving-people.md)). `make robotik_reception` downloads the three networks into `data/models/` and checks their SHA256. By default, `welcome` reads the positions of the actors directly (`truth`). The head can follow a visitor even when the camera produces no image. The metric `reception.gaze_error` is the angle between where the head looks and the person attended to.
 
 ## ▶ Run
 
@@ -14,6 +20,22 @@ The robot sees the people with the camera of its head: YOLOX finds them, the tra
 make robotik_reception
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml --trace
 ./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml   # Space: play
+```
+
+## 📷 See what the robot detects
+
+In Reception, select **Detect visitors with the head camera (YOLOX)**. Press Space and open the Cameras panel. Green boxes mark the people in the image. The Perception panel lists the detections. You can also start with the camera panel open.
+
+```bash
+./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/camera.scenario.yaml --maximize camera
+```
+
+The [camera scenario](scenarios/camera.scenario.yaml) uses `sensed`. It checks that YOLOX detects at least one person and that the robot greets a visitor. The metric `reception.person_detections` counts the people detected in the latest frame. It can be zero between two calls to YOLOX.
+
+To run the full visit with the camera, let the simulator draw the images offscreen. [`robotik-run` cannot draw them](../../doc/concepts/12-simulated-and-real-sensors.md).
+
+```bash
+./build/linux-gcc-debug/bin/robotik-sim --headless build/linux-gcc-debug/lib/robotik/plugins/Reception/scenarios/welcome.scenario.yaml --input vision=sensed --trace
 ```
 
 ## 📁 The agenda and arrivals

@@ -99,7 +99,7 @@ perception: { fidelity: truth }      # pick_and_place.rl.yaml
 perception: { fidelity: sensed }     # pick_and_place_vision.rl.yaml
 ```
 
-The PickAndPlace demo has both forms of the same task: `pick_and_place.scenario.yaml` (`truth`, for CI) and `pick_and_place_vision.scenario.yaml` (`sensed`, the camera finds the cube). The Reception demo writes `truth` in its scenarios: to see its detectors find the people, change the line to `sensed` and run it in `robotik-sim`.
+The PickAndPlace demo has both forms of the same task: `pick_and_place.scenario.yaml` (`truth`, for CI) and `pick_and_place_vision.scenario.yaml` (`sensed`, the camera finds the cube). In Reception, [run the camera scenario](../../demos/Reception/README.md#-see-what-the-robot-detects) to see YOLOX detect visitors. The full visit (`welcome`) uses `truth` by default.
 
 ## 🔌 A real camera in a simulated world
 

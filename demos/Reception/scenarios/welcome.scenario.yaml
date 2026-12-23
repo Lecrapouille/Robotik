@@ -2,8 +2,9 @@
 # explains her visit, registers and goes to the meeting room. The child
 # follows. A man waits behind them, asks for directions and leaves. The story
 # controls the visitors; see doc/reference/07-story-file.md. The robot tree
-# chooses whom to look at, greet and answer. Without a window, simulated
-# detectors provide the people positions. The report records this source.
+# chooses whom to look at, greet and answer. By default the robot reads
+# the positions of the actors. Use --input vision=sensed in robotik-sim --headless
+# to run the detectors on the images of the head camera.
 scenario:
   id: welcome
   description: Three visitors come in, queue at the desk, talk and leave.
@@ -11,7 +12,9 @@ scenario:
   controller:
     behavior_tree: scenarios/reception.bt.yaml
   seed: 1
-  perception: { fidelity: truth }
+  inputs:
+    vision: { one_of: [truth, sensed] }
+  perception: { fidelity: "${input.vision}" }
   clock: { time_of_day: "09:55" }       # the meeting is at ten
   hearing: { fidelity: meaning }        # the robot gets what the words tell
   timeout: 90

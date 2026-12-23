@@ -31,11 +31,14 @@ scenarios:
   entries:
     - { id: escort, name: Accompany a visitor, file: escort.scenario.yaml }
     - { id: welcome, name: Welcome three visitors, file: welcome.scenario.yaml }
+    - { id: camera, name: Detect visitors with the head camera (YOLOX), file: camera.scenario.yaml }
     - { id: check_in, name: Check in a visitor, file: check_in.scenario.yaml }
     - { id: check_in_llm, name: Check in a visitor (language model), file: check_in_llm.scenario.yaml }
 
-# The view (Y-up: x, z up, -y) looks at the hall from behind the door.
+# Look across the open side of the lobby towards the reception desk.
 host:
   view:
-    eye: [7.5, 3.2, 3.5]
-    target: [2.0, 0.9, -0.5]
+    eye: [7.6, 4.25, 4.4]
+    target: [1.9, 0.95, -1.05]
+    floor: false
+    background: [0.63, 0.74, 0.79]

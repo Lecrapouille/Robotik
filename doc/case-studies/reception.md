@@ -16,7 +16,7 @@ The trace mixes the story (what the people do) and the skills (what the robot do
 ```text
   story  3.51 s robot says 'Hello, welcome!' to woman
   story  4.53 s robot says 'Hello, welcome!' to child
-  story  6.12 s robot says 'Hello, welcome!' to man
+  story  6.18 s robot says 'Hello, welcome!' to man
   story  6.29 s woman says 'Hello, I am Alice Dupont. I have a meeting with Ms Martin at 10:00.' to robot
   story  11.90 s robot says 'Thank you, Alice Dupont. Your arrival for Ms Martin at 10:00 is registered. Please go to meeting room A.' to woman
   story  21.44 s man says 'Where are the toilets, please?' to robot
@@ -27,11 +27,11 @@ The trace mixes the story (what the people do) and the skills (what the robot do
 [PASS] (< reception.gaze_error 0.15)  (reception.gaze_error = 0.0871629)
 [PASS] (= reception.registered 1)  (reception.registered = 1)
 [PASS] queue order  (3/3 reached)
-[PASS] default                  seed=1      stop condition at 31.16 s (perception truth, microphones: perfect transcript and meaning)  time=31.16
+[PASS] default                  seed=1      vision=truth stop condition at 31.16 s (perception truth, microphones: perfect transcript and meaning)  time=31.16
 welcome: 1/1 runs passed
 ```
 
-In the simulator, the people walk and the head of the robot follows them. The last line gives the two mocks of this run: the positions of the people come from the truth (no image headless), and the microphones give the meaning of each sentence.
+In the simulator, the people walk and the head of the robot follows them. The last line gives the two mocks of this run: the robot reads the positions of the actors directly, and the microphones give the meaning of each sentence. To see the boxes around the visitors, [run the camera scenario](../../demos/Reception/README.md#-see-what-the-robot-detects).
 
 ## 🔍 How it works
 

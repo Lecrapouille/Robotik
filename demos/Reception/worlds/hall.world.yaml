@@ -85,3 +85,213 @@ world:
         walk_speed: 1.4
         model_yaw: 3.14159
         clips: { idle: Idle, walk: Walk, run: Run, talk: Idle }
+
+    # Lobby floor. The long inlay leads from the entrance to the counter.
+    - { id: limestone, type: prop, shape: { type: box, size: [12.4, 11, 0.12] },
+        color: [0.69, 0.68, 0.62], pose: { position: [4.4, 1.6, -0.06] } }
+    - { id: runner, type: prop, shape: { type: box, size: [8.2, 2.52, 0.006] },
+        color: [0.24, 0.43, 0.44], pose: { position: [5.5, 0, 0.003] } }
+    - { id: border_0, type: prop, shape: { type: box, size: [8.2, 0.032, 0.003] },
+        color: [0.85, 0.61, 0.35], pose: { position: [5.5, -1.18, 0.0075] } }
+    - { id: border_1, type: prop, shape: { type: box, size: [8.2, 0.032, 0.003] },
+        color: [0.85, 0.61, 0.35], pose: { position: [5.5, 1.18, 0.0075] } }
+
+    # Reception counter and the wall behind the robot.
+    - { id: countertop, type: prop, shape: { type: box, size: [0.76, 1.88, 0.065] },
+        color: [0.88, 0.84, 0.74], pose: { position: [0.8, 0, 0.9325] } }
+    - { id: desk_front, type: prop, shape: { type: box, size: [0.035, 1.59, 0.66] },
+        color: [0.055, 0.27, 0.29], pose: { position: [1.118, 0, 0.48] } }
+    - { id: brass_trim, type: prop, shape: { type: box, size: [0.04, 1.59, 0.027] },
+        color: [0.99, 0.63, 0.18], pose: { position: [1.12, 0, 0.82] } }
+    - { id: desk_screen, type: prop, shape: { type: box, size: [0.045, 0.34, 0.21] },
+        color: [0.09, 0.16, 0.19], pose: { position: [0.79, -0.56, 1.13], rpy: [0, -0.18, 0] } }
+    - { id: screen_stand, type: prop, shape: { type: box, size: [0.045, 0.06, 0.12] },
+        color: [0.09, 0.16, 0.19], pose: { position: [0.79, -0.56, 1.025] } }
+    - { id: back_wall, type: prop, shape: { type: box, size: [0.14, 11, 3.55] },
+        color: [0.88, 0.84, 0.74], pose: { position: [-1.73, 1.6, 1.775] } }
+    - { id: feature_wall, type: prop, shape: { type: box, size: [0.12, 4.2, 3.55] },
+        color: [0.055, 0.27, 0.29], pose: { position: [-1.6, 0, 1.775] } }
+    - { id: oak_0, type: prop, shape: { type: box, size: [0.12, 0.083, 3.55] },
+        color: [0.85, 0.61, 0.35], pose: { position: [-1.476, -1.99, 1.775] } }
+    - { id: oak_1, type: prop, shape: { type: box, size: [0.12, 0.083, 3.55] },
+        color: [0.68, 0.42, 0.21], pose: { position: [-1.476, -1.863, 1.775] } }
+    - { id: oak_2, type: prop, shape: { type: box, size: [0.12, 0.083, 3.55] },
+        color: [0.85, 0.61, 0.35], pose: { position: [-1.476, -1.736, 1.775] } }
+    - { id: oak_3, type: prop, shape: { type: box, size: [0.12, 0.083, 3.55] },
+        color: [0.68, 0.42, 0.21], pose: { position: [-1.476, -1.609, 1.775] } }
+    - { id: oak_4, type: prop, shape: { type: box, size: [0.12, 0.083, 3.55] },
+        color: [0.85, 0.61, 0.35], pose: { position: [-1.476, -1.482, 1.775] } }
+    - { id: oak_5, type: prop, shape: { type: box, size: [0.12, 0.083, 3.55] },
+        color: [0.68, 0.42, 0.21], pose: { position: [-1.476, -1.355, 1.775] } }
+    - { id: oak_6, type: prop, shape: { type: box, size: [0.12, 0.083, 3.55] },
+        color: [0.85, 0.61, 0.35], pose: { position: [-1.476, -1.228, 1.775] } }
+    - { id: oak_7, type: prop, shape: { type: box, size: [0.12, 0.083, 3.55] },
+        color: [0.68, 0.42, 0.21], pose: { position: [-1.476, -1.101, 1.775] } }
+    - { id: oak_8, type: prop, shape: { type: box, size: [0.12, 0.083, 3.55] },
+        color: [0.85, 0.61, 0.35], pose: { position: [-1.476, -0.974, 1.775] } }
+    - { id: oak_9, type: prop, shape: { type: box, size: [0.12, 0.083, 3.55] },
+        color: [0.68, 0.42, 0.21], pose: { position: [-1.476, -0.847, 1.775] } }
+    - { id: info_panel, type: prop, shape: { type: box, size: [0.08, 0.88, 0.98] },
+        color: [0.09, 0.42, 0.45], pose: { position: [-1.49, 0.18, 2.57] } }
+    - { id: info_dot, type: prop, shape: { type: box, size: [0.05, 0.14, 0.14] },
+        color: [0.98, 0.97, 0.9], pose: { position: [-1.424, 0.18, 2.84] } }
+    - { id: info_stem, type: prop, shape: { type: box, size: [0.05, 0.13, 0.42] },
+        color: [0.98, 0.97, 0.9], pose: { position: [-1.424, 0.18, 2.46] } }
+    - { id: info_foot, type: prop, shape: { type: box, size: [0.05, 0.32, 0.07] },
+        color: [0.98, 0.97, 0.9], pose: { position: [-1.424, 0.18, 2.25] } }
+
+    # Waiting area, clear of the escort route along x = 2.
+    - { id: sofa_base, type: prop, shape: { type: box, size: [0.87, 2.95, 0.25] },
+        color: [0.68, 0.42, 0.21], pose: { position: [-1.14, 4.34, 0.175] } }
+    - { id: sofa_back, type: prop, shape: { type: box, size: [0.19, 2.95, 0.69] },
+        color: [0.055, 0.27, 0.29], pose: { position: [-1.475, 4.34, 0.645] } }
+    - { id: cushion_0, type: prop, shape: { type: box, size: [0.71, 0.96, 0.18] },
+        color: [0.09, 0.42, 0.45], pose: { position: [-1.02, 3.37, 0.39] } }
+    - { id: cushion_1, type: prop, shape: { type: box, size: [0.71, 0.96, 0.18] },
+        color: [0.09, 0.42, 0.45], pose: { position: [-1.02, 4.34, 0.39] } }
+    - { id: cushion_2, type: prop, shape: { type: box, size: [0.71, 0.96, 0.18] },
+        color: [0.09, 0.42, 0.45], pose: { position: [-1.02, 5.31, 0.39] } }
+    - { id: armrest_0, type: prop, shape: { type: box, size: [0.93, 0.16, 0.53] },
+        color: [0.055, 0.27, 0.29], pose: { position: [-1.13, 2.83, 0.375] } }
+    - { id: armrest_1, type: prop, shape: { type: box, size: [0.93, 0.16, 0.53] },
+        color: [0.055, 0.27, 0.29], pose: { position: [-1.13, 5.85, 0.375] } }
+    - { id: table_top, type: prop, shape: { type: box, size: [0.57, 1.36, 0.06] },
+        color: [0.85, 0.61, 0.35], pose: { position: [0.17, 4.34, 0.46] } }
+    - { id: table_base, type: prop, shape: { type: box, size: [0.34, 1.05, 0.43] },
+        color: [0.09, 0.16, 0.19], pose: { position: [0.17, 4.34, 0.215] } }
+    - { id: magazine, type: prop, shape: { type: box, size: [0.26, 0.19, 0.025] },
+        color: [0.99, 0.63, 0.18], pose: { position: [0.17, 4.08, 0.503], rpy: [0, 0, 0.22] } }
+    - { id: frame_0, type: prop, shape: { type: box, size: [0.06, 0.76, 1.16] },
+        color: [0.98, 0.97, 0.9], pose: { position: [-1.62, 3.44, 2.07] } }
+    - { id: print_0, type: prop, shape: { type: box, size: [0.03, 0.61, 0.99] },
+        color: [0.99, 0.63, 0.18], pose: { position: [-1.57, 3.44, 2.07] } }
+    - { id: frame_1, type: prop, shape: { type: box, size: [0.06, 0.76, 1.16] },
+        color: [0.98, 0.97, 0.9], pose: { position: [-1.62, 4.36, 2.07] } }
+    - { id: print_1, type: prop, shape: { type: box, size: [0.03, 0.61, 0.99] },
+        color: [0.055, 0.27, 0.29], pose: { position: [-1.57, 4.36, 2.07] } }
+    - { id: frame_2, type: prop, shape: { type: box, size: [0.06, 0.76, 1.16] },
+        color: [0.98, 0.97, 0.9], pose: { position: [-1.62, 5.28, 2.07] } }
+    - { id: print_2, type: prop, shape: { type: box, size: [0.03, 0.61, 0.99] },
+        color: [0.25, 0.48, 0.35], pose: { position: [-1.57, 5.28, 2.07] } }
+
+    # Meeting room A. The story ends at [2, 6], in front of this door.
+    - { id: north_wall, type: prop, shape: { type: box, size: [12.26, 0.14, 3.55] },
+        color: [0.88, 0.84, 0.74], pose: { position: [4.47, 7.03, 1.775] } }
+    - { id: door_frame, type: prop, shape: { type: box, size: [1.72, 0.1, 2.69] },
+        color: [0.09, 0.16, 0.19], pose: { position: [2, 6.9, 1.345] } }
+    - { id: meeting_door, type: prop, shape: { type: box, size: [1.55, 0.07, 2.58] },
+        color: [0.68, 0.42, 0.21], pose: { position: [2, 6.81, 1.29] } }
+    - { id: door_handle, type: prop, shape: { type: box, size: [0.05, 0.09, 0.48] },
+        color: [0.09, 0.16, 0.19], pose: { position: [2.57, 6.73, 1.12] } }
+    - { id: room_sign, type: prop, shape: { type: box, size: [0.71, 0.04, 0.71] },
+        color: [0.055, 0.27, 0.29], pose: { position: [2, 6.747, 1.87] } }
+    - { id: letter_a_0, type: prop, shape: { type: box, size: [0.057, 0.024, 0.44] },
+        color: [0.98, 0.97, 0.9], pose: { position: [1.91, 6.71, 1.87], rpy: [0, 0.36, 0] } }
+    - { id: letter_a_1, type: prop, shape: { type: box, size: [0.057, 0.024, 0.44] },
+        color: [0.98, 0.97, 0.9], pose: { position: [2.09, 6.71, 1.87], rpy: [0, -0.36, 0] } }
+    - { id: letter_bar, type: prop, shape: { type: box, size: [0.24, 0.024, 0.05] },
+        color: [0.98, 0.97, 0.9], pose: { position: [2, 6.71, 1.81] } }
+
+    # Entrance beyond the visitors. The dark bars frame the sliding doors.
+    - { id: entrance_wall, type: prop, shape: { type: box, size: [0.12, 10.86, 3.55] },
+        color: [0.88, 0.84, 0.74], pose: { position: [10.54, 1.53, 1.775] } }
+    - { id: glazing, type: prop, shape: { type: box, size: [0.06, 9.12, 3.18] },
+        color: [0.52, 0.76, 0.81], pose: { position: [10.44, 0.9, 1.59] } }
+    - { id: mullion_0, type: prop, shape: { type: box, size: [0.12, 0.083, 3.21] },
+        color: [0.09, 0.16, 0.19], pose: { position: [10.34, -3.65, 1.605] } }
+    - { id: mullion_1, type: prop, shape: { type: box, size: [0.12, 0.083, 3.21] },
+        color: [0.09, 0.16, 0.19], pose: { position: [10.34, -1.65, 1.605] } }
+    - { id: mullion_2, type: prop, shape: { type: box, size: [0.12, 0.083, 3.21] },
+        color: [0.09, 0.16, 0.19], pose: { position: [10.34, 0, 1.605] } }
+    - { id: mullion_3, type: prop, shape: { type: box, size: [0.12, 0.083, 3.21] },
+        color: [0.09, 0.16, 0.19], pose: { position: [10.34, 1.65, 1.605] } }
+    - { id: mullion_4, type: prop, shape: { type: box, size: [0.12, 0.083, 3.21] },
+        color: [0.09, 0.16, 0.19], pose: { position: [10.34, 3.56, 1.605] } }
+    - { id: mullion_5, type: prop, shape: { type: box, size: [0.12, 0.083, 3.21] },
+        color: [0.09, 0.16, 0.19], pose: { position: [10.34, 5.46, 1.605] } }
+    - { id: transom, type: prop, shape: { type: box, size: [0.12, 9.18, 0.09] },
+        color: [0.09, 0.16, 0.19], pose: { position: [10.34, 0.9, 2.6] } }
+    - { id: frosted_band, type: prop, shape: { type: box, size: [0.025, 9.12, 0.14] },
+        color: [0.98, 0.97, 0.9], pose: { position: [10.39, 0.9, 1.18] } }
+    - { id: pull_0, type: prop, shape: { type: box, size: [0.11, 0.047, 0.79] },
+        color: [0.055, 0.27, 0.29], pose: { position: [10.22, -0.2, 1.15] } }
+    - { id: pull_1, type: prop, shape: { type: box, size: [0.11, 0.047, 0.79] },
+        color: [0.055, 0.27, 0.29], pose: { position: [10.22, 0.2, 1.15] } }
+    - { id: entry_mat, type: prop, shape: { type: box, size: [1.25, 2.98, 0.01] },
+        color: [0.055, 0.27, 0.29], pose: { position: [9.77, 0, 0.005] } }
+
+    # Planters along the edge of the hall.
+    - { id: desk_pot, type: prop, shape: { type: box, size: [0.48, 0.48, 0.57] },
+        color: [0.98, 0.97, 0.9], pose: { position: [0.62, -1.58, 0.285] } }
+    - { id: desk_soil, type: prop, shape: { type: box, size: [0.41, 0.41, 0.023] },
+        color: [0.09, 0.16, 0.19], pose: { position: [0.62, -1.58, 0.58] } }
+    - { id: desk_leaf_0, type: prop, shape: { type: box, size: [0.16, 0.18, 0.96] },
+        color: [0.25, 0.48, 0.35], pose: { position: [0.62, -1.58, 1.0016], rpy: [0, 0, 0.0] } }
+    - { id: desk_leaf_1, type: prop, shape: { type: box, size: [0.16, 0.18, 0.66] },
+        color: [0.41, 0.61, 0.29], pose: { position: [0.8, -1.48, 0.8636], rpy: [-0.2, 0.36, 0.7] } }
+    - { id: desk_leaf_2, type: prop, shape: { type: box, size: [0.16, 0.18, 0.76] },
+        color: [0.12, 0.36, 0.25], pose: { position: [0.47, -1.46, 0.9096], rpy: [-0.24, -0.3, 1.4] } }
+    - { id: desk_leaf_3, type: prop, shape: { type: box, size: [0.16, 0.18, 0.58] },
+        color: [0.32, 0.54, 0.24], pose: { position: [0.66, -1.76, 0.8268], rpy: [0.36, 0.08, 2.1] } }
+    - { id: lounge_pot, type: prop, shape: { type: box, size: [0.48, 0.48, 0.57] },
+        color: [0.98, 0.97, 0.9], pose: { position: [-0.94, 2.25, 0.285] } }
+    - { id: lounge_soil, type: prop, shape: { type: box, size: [0.41, 0.41, 0.023] },
+        color: [0.09, 0.16, 0.19], pose: { position: [-0.94, 2.25, 0.58] } }
+    - { id: lounge_leaf_0, type: prop, shape: { type: box, size: [0.16, 0.18, 0.96] },
+        color: [0.25, 0.48, 0.35], pose: { position: [-0.94, 2.25, 1.0016], rpy: [0, 0, 0.0] } }
+    - { id: lounge_leaf_1, type: prop, shape: { type: box, size: [0.16, 0.18, 0.66] },
+        color: [0.41, 0.61, 0.29], pose: { position: [-0.76, 2.35, 0.8636], rpy: [-0.2, 0.36, 0.7] } }
+    - { id: lounge_leaf_2, type: prop, shape: { type: box, size: [0.16, 0.18, 0.76] },
+        color: [0.12, 0.36, 0.25], pose: { position: [-1.09, 2.37, 0.9096], rpy: [-0.24, -0.3, 1.4] } }
+    - { id: lounge_leaf_3, type: prop, shape: { type: box, size: [0.16, 0.18, 0.58] },
+        color: [0.32, 0.54, 0.24], pose: { position: [-0.9, 2.07, 0.8268], rpy: [0.36, 0.08, 2.1] } }
+    - { id: entry_pot, type: prop, shape: { type: box, size: [0.48, 0.48, 0.57] },
+        color: [0.98, 0.97, 0.9], pose: { position: [9.67, 2.36, 0.285] } }
+    - { id: entry_soil, type: prop, shape: { type: box, size: [0.41, 0.41, 0.023] },
+        color: [0.09, 0.16, 0.19], pose: { position: [9.67, 2.36, 0.58] } }
+    - { id: entry_leaf_0, type: prop, shape: { type: box, size: [0.16, 0.18, 0.96] },
+        color: [0.25, 0.48, 0.35], pose: { position: [9.67, 2.36, 1.0016], rpy: [0, 0, 0.0] } }
+    - { id: entry_leaf_1, type: prop, shape: { type: box, size: [0.16, 0.18, 0.66] },
+        color: [0.41, 0.61, 0.29], pose: { position: [9.85, 2.46, 0.8636], rpy: [-0.2, 0.36, 0.7] } }
+    - { id: entry_leaf_2, type: prop, shape: { type: box, size: [0.16, 0.18, 0.76] },
+        color: [0.12, 0.36, 0.25], pose: { position: [9.52, 2.48, 0.9096], rpy: [-0.24, -0.3, 1.4] } }
+    - { id: entry_leaf_3, type: prop, shape: { type: box, size: [0.16, 0.18, 0.58] },
+        color: [0.32, 0.54, 0.24], pose: { position: [9.71, 2.18, 0.8268], rpy: [0.36, 0.08, 2.1] } }
+    - { id: corner_pot, type: prop, shape: { type: box, size: [0.48, 0.48, 0.57] },
+        color: [0.98, 0.97, 0.9], pose: { position: [3.65, 6.34, 0.285] } }
+    - { id: corner_soil, type: prop, shape: { type: box, size: [0.41, 0.41, 0.023] },
+        color: [0.09, 0.16, 0.19], pose: { position: [3.65, 6.34, 0.58] } }
+    - { id: corner_leaf_0, type: prop, shape: { type: box, size: [0.16, 0.18, 0.96] },
+        color: [0.25, 0.48, 0.35], pose: { position: [3.65, 6.34, 1.0016], rpy: [0, 0, 0.0] } }
+    - { id: corner_leaf_1, type: prop, shape: { type: box, size: [0.16, 0.18, 0.66] },
+        color: [0.41, 0.61, 0.29], pose: { position: [3.83, 6.44, 0.8636], rpy: [-0.2, 0.36, 0.7] } }
+    - { id: corner_leaf_2, type: prop, shape: { type: box, size: [0.16, 0.18, 0.76] },
+        color: [0.12, 0.36, 0.25], pose: { position: [3.5, 6.46, 0.9096], rpy: [-0.24, -0.3, 1.4] } }
+    - { id: corner_leaf_3, type: prop, shape: { type: box, size: [0.16, 0.18, 0.58] },
+        color: [0.32, 0.54, 0.24], pose: { position: [3.69, 6.16, 0.8268], rpy: [0.36, 0.08, 2.1] } }
+
+    # The short wall at the entrance leaves the rest of the hall open to the viewer.
+    - { id: south_return, type: prop, shape: { type: box, size: [2.3, 0.12, 3.55] },
+        color: [0.88, 0.84, 0.74], pose: { position: [9.33, -3.84, 1.775] } }
+    - { id: south_window, type: prop, shape: { type: box, size: [2.1, 0.05, 3.18] },
+        color: [0.52, 0.76, 0.81], pose: { position: [9.38, -3.74, 1.59] } }
+    - { id: south_transom, type: prop, shape: { type: box, size: [2.15, 0.08, 0.09] },
+        color: [0.09, 0.16, 0.19], pose: { position: [9.38, -3.67, 2.6] } }
+    - { id: south_post, type: prop, shape: { type: box, size: [0.08, 0.08, 3.2] },
+        color: [0.09, 0.16, 0.19], pose: { position: [8.33, -3.67, 1.6] } }
+
+    # Skirting boards and the direction to the meeting room.
+    - { id: west_trim, type: prop, shape: { type: box, size: [0.05, 4.87, 0.14] },
+        color: [0.68, 0.42, 0.21], pose: { position: [-1.63, 4.53, 0.07] } }
+    - { id: north_trim, type: prop, shape: { type: box, size: [7.61, 0.05, 0.14] },
+        color: [0.68, 0.42, 0.21], pose: { position: [6.67, 6.93, 0.07] } }
+    - { id: west_base, type: prop, shape: { type: box, size: [0.05, 1.8, 0.14] },
+        color: [0.68, 0.42, 0.21], pose: { position: [-1.63, -3, 0.07] } }
+    - { id: wayfinding, type: prop, shape: { type: box, size: [1.67, 0.07, 0.63] },
+        color: [0.055, 0.27, 0.29], pose: { position: [5.09, 6.91, 1.9] } }
+    - { id: arrow_shaft, type: prop, shape: { type: box, size: [1.05, 0.03, 0.075] },
+        color: [0.98, 0.97, 0.9], pose: { position: [5.13, 6.85, 1.9] } }
+    - { id: arrow_bottom, type: prop, shape: { type: box, size: [0.31, 0.03, 0.075] },
+        color: [0.98, 0.97, 0.9], pose: { position: [4.68, 6.84, 1.808], rpy: [0, 0.71, 0] } }
+    - { id: arrow_top, type: prop, shape: { type: box, size: [0.31, 0.03, 0.075] },
+        color: [0.98, 0.97, 0.9], pose: { position: [4.68, 6.84, 1.992], rpy: [0, -0.71, 0] } }

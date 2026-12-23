@@ -1,0 +1,27 @@
+# The robot must see a visitor approach before it can greet anyone.
+scenario:
+  id: camera
+  description: Detect visitors with YOLOX on the head camera and greet an approaching visitor.
+  world: worlds/hall.world.yaml
+  controller:
+    behavior_tree: scenarios/reception.bt.yaml
+  perception: { fidelity: sensed }
+  timeout: 12
+  stop_when: (event_done arrive)
+  story:
+    imports: [ scenarios/hall.story.yaml ]
+    events:
+      - id: arrive
+        actor: woman
+        start: (> time 1)
+        actions:
+          - call: come_to_counter
+          - wait: 1
+  parameters:
+    reception: { appointments: [] }
+    sentences:
+      hello: "Hello, welcome!"
+      toilets: "The toilets are behind you, on the left."
+  assertions:
+    - { condition: (> reception.person_detections 0), eventually: true }
+    - { condition: (said robot hello), eventually: true }
