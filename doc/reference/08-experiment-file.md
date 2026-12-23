@@ -110,7 +110,7 @@ coverage: value (runs, failed)
 not applicable in 6/11 runs: (> time 1)
 ```
 
-The pairwise choice is greedy: it takes, one after the other, the valid combination that covers the most pairs not covered yet. It does not always find the smallest set, but it gives the same set each time. A fault that needs three values together can stay unseen: use `all` on these inputs.
+The [greedy pairwise algorithm](../concepts/02-worlds-scenarios-experiments.md#-how-greedy-pairwise-selection-works) covers every individual value and every pair present in the valid combinations of the free inputs. For sampled inputs, this guarantee applies only to the generated values.
 
 A failed generated run is kept in the regressions under the id of its family (`wave_family`) with all its values, so it is played again even when the generation changes.
 

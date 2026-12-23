@@ -83,7 +83,7 @@ Rules:
 
 ## 🎲 Many runs from one scenario
 
-A robot among people meets many situations. The visitor gives a name or not, comes early or late, and the host is here or not. Three such choices give 4 × 7 × 2 = 56 situations. Ten choices give thousands. One file per situation does not scale, and nobody keeps thousands of files right.
+At a reception desk, a visitor can give a name or say nothing. The visitor can arrive early or late. The host can be present or absent. These three inputs give eight combinations. Each extra input with two values doubles the number of cases.
 
 RobotIK writes each part once and lets the computer build the combinations, as [Esterel](https://en.wikipedia.org/wiki/Esterel) builds the product of small parallel programs:
 
@@ -94,11 +94,44 @@ RobotIK writes each part once and lets the computer build the combinations, as [
 | Expected result | the assertions (`when:`, `response:`) | what must hold, as a function of the values |
 | Choice of runs | the experiment (`generate:`) | which combinations to play |
 
-The experiment does not need every combination. Most faults come from one value or from two values together. `pairwise` plays a small set of runs where every pair of values of two inputs appears at least once: for the 56 situations above, 28 runs (4 × 7: each pair of the two largest inputs once). The gain grows with the number of inputs: ten inputs of three values give 59049 combinations, and 15 runs can cover every pair. RobotIK looks at 20000 combinations at most for now: past that, fix some inputs or draw `random` runs. A failed run keeps its values and its seed, so it can be played again alone, and a regressions file keeps it in the tests ([Play the failures again](../reference/08-experiment-file.md#-play-the-failures-again)).
+Use [`when:`](../reference/04-scenario-file.md#-assertions-that-depend-on-the-run) to say which runs an assertion applies to. If a run fails, you can [play it again](../reference/08-experiment-file.md#-play-the-failures-again) with the same inputs and seed.
 
-What it costs: an assertion must say when it applies (`when:`), or it fails in runs that it does not speak of. And a pair of values that only fails with a third value can stay unseen: add `strategy: all` on the inputs that matter, or `random` runs.
+### 🧮 How greedy pairwise selection works
 
-The keys: [inputs](../reference/04-scenario-file.md#-inputs), [assertions that depend on the run](../reference/04-scenario-file.md#-assertions-that-depend-on-the-run), [generated cases](../reference/08-experiment-file.md#-generated-cases).
+Suppose you want to test every arrival time with the host both present and absent. You also want to test each visitor response with every arrival time and with each state of the host. One case can cover all three pairs at once. For example, a silent visitor who arrives early while the host is present covers these pairs.
+
+- `says=nothing` and `arrival=early`
+- `says=nothing` and `here=true`
+- `arrival=early` and `here=true`
+
+With [`strategy: pairwise`](../reference/08-experiment-file.md#-generated-cases), RobotIK selects cases before it runs the simulation. The algorithm is **greedy** because it takes the largest gain at each step and never revises an earlier choice.
+
+1. List the combinations of the inputs that the experiment leaves free. Follow the scenario order and change the last input first. Remove combinations that violate the [constraints](../reference/04-scenario-file.md#-inputs).
+2. Give each remaining case one point for each input value it adds to the selection. Give it one more point for each new pair of values from different inputs.
+3. If no case remains or the best score is zero, stop. Otherwise, select the first case with the best score.
+4. Mark its values and pairs as covered. Score the remaining cases again from step 2.
+
+For the reception desk, take the inputs in the order shown below. Each column lists its first possible value in case 1 and its second in case 2. All eight combinations are valid.
+
+| Case selected | `says` | `arrival` | `here` | New individual values | New pairs | Score |
+|---|---|---|---|---:|---:|---:|
+| 1 | nothing | early | true | 3 | 3 | 6 |
+| 2 | name | late | false | 3 | 3 | 6 |
+| 3 | nothing | early | false | 0 | 2 | 2 |
+| 4 | nothing | late | true | 0 | 2 | 2 |
+| 5 | name | early | true | 0 | 2 | 2 |
+
+At first, all eight cases score six points. Case 1 wins the tie. Only case 2 still scores six because it changes all three values. All six remaining cases then score two points. Case 3 comes first. Case 1 already covers silence with early arrival. Case 3 adds silence with an absent host and early arrival with an absent host.
+
+Each pair of columns has four possible pairs of values. After case 5, all twelve pairs appear in the table. With only one free input, the points for individual values ensure that RobotIK selects each valid value once.
+
+### 🚧 Limits of pairwise selection
+
+The greedy algorithm can select more cases than necessary. Ignore the first case in the table and read any two input columns. Rows 2 to 5 still contain all four combinations in those columns.
+
+A fault can also require three values together. The table misses a visitor who gives a name, arrives late and finds the host present. If that situation matters, add it as a case or use `strategy: all` for those inputs.
+
+RobotIK saves simulation time, but it still lists every combination before it selects cases. The limit is 20,000 combinations before the constraints apply. For larger sets, fix some inputs or use `strategy: random`.
 
 ## 🔍 Truth, description and belief
 
