@@ -374,14 +374,18 @@ public:
     //! @param p_robot1 Chain that carries.
     //! @param p_joint1 Link or joint of @p_robot1 (e.g. @c flange).
     //! @param p_robot2 Chain that is carried.
-    //! @param p_joint2 Link or joint of @p_robot2 (e.g. @c tool_mount).
+    //! @param p_joint2 Link or joint of @p_robot2 (e.g. @c tool_mount);
+    //!   empty for its root link.
+    //! @param p_offset Pose of the link of @p_robot2 in the link of
+    //!   @p_robot1 (an arm 0.12 m above the deck of a base).
     //! @throws std::runtime_error if a chain or a link is unknown, or if
     //!   @p_robot2 is already attached.
     // -------------------------------------------------------------------------
     void attach(std::string const& p_robot1,
                 std::string const& p_joint1,
                 std::string const& p_robot2,
-                std::string const& p_joint2);
+                std::string const& p_joint2,
+                Pose const& p_offset = Pose{ Vector3::ZERO, Quaternion{} });
 
     // -------------------------------------------------------------------------
     //! Undoes @ref attach. @p_robot2 is a chain of its own again, standing

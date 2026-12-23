@@ -151,8 +151,41 @@ void RobotTeam::read(Seconds p_dt)
     {
         robot->read(p_dt);
     }
+    placeMounted();
     m_devices->read(p_dt);
     syncClock();
+}
+
+// -----------------------------------------------------------------------------
+void RobotTeam::placeMounted()
+{
+    for (Mount const& mount : m_mounts)
+    {
+        RobotRuntime const& parent = *mount.parent;
+        BaseState truth;
+        truth.pose = parent.getTrueWorldPose(mount.link) * mount.offset;
+        BaseState estimate;
+        estimate.pose = parent.robot().getWorldPose(mount.link) * mount.offset;
+        // The child moves as a point of the carrier: v + w x r. The joints
+        // of the carrier between its base and the link are not counted.
+        auto carried = [](BaseState const& p_carrier, Pose const& p_at)
+        {
+            Twist twist = p_carrier.twist;
+            double const w[3] = { twist.angular.x.value(),
+                                  twist.angular.y.value(),
+                                  twist.angular.z.value() };
+            double const r[3] = { p_at.position.x - p_carrier.pose.position.x,
+                                  p_at.position.y - p_carrier.pose.position.y,
+                                  p_at.position.z - p_carrier.pose.position.z };
+            twist.linear.x += LinearVelocity(w[1] * r[2] - w[2] * r[1]);
+            twist.linear.y += LinearVelocity(w[2] * r[0] - w[0] * r[2]);
+            twist.linear.z += LinearVelocity(w[0] * r[1] - w[1] * r[0]);
+            return twist;
+        };
+        truth.twist = carried(parent.getTrueBase(), truth.pose);
+        estimate.twist = carried(parent.robot().getBase(), estimate.pose);
+        mount.child->placeOnCarrier(truth, estimate);
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -172,6 +205,7 @@ void RobotTeam::reset()
     {
         robot->reset();
     }
+    placeMounted();
     m_devices->reset();
     // One time for the new run: zero, then the time of the physics.
     m_clock->reset();

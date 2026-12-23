@@ -453,6 +453,21 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Puts the base of a robot carried by another (@c RobotTeam::mount)
+    //! where its carrier holds it, and updates the poses of its links. The
+    //! team calls it after the measures of each step; allocates nothing.
+    //! @param p_true Where the carrier really holds the base.
+    //! @param p_estimate Where the carrier thinks it holds it; used with
+    //!   @ref LocalizationFidelity::Plugin.
+    // -------------------------------------------------------------------------
+    void placeOnCarrier(BaseState const& p_true, BaseState const& p_estimate)
+    {
+        measureBase(p_true);
+        estimateBase(p_estimate);
+        m_robot.updateKinematics();
+    }
+
+    // -------------------------------------------------------------------------
     //! Where a link really is in the world, from the true base. For the
     //! sensors (a camera sees from where it really is) and the checks of a
     //! scenario; a skill reads @ref Robot::getWorldPose, from the estimated

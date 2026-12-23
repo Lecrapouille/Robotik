@@ -13,7 +13,8 @@ world:
           resolution: [48, 48]
           fov: 110
           frequency: 40
-    # LineFollower keeps the arm at home on the moving deck.
+    # The arm is fixed on the deck, 0.12 m above the base link: the base
+    # carries it (doc/reference/02-world-file.md, "A robot on a robot").
     - id: arm
       use: robotik.robots.generic.arm6.arm_6axis
-      pose: { position: [0, 0, 0.22] }
+      attach: { parent: base.base_link, transform: { position: [0, 0, 0.12] } }

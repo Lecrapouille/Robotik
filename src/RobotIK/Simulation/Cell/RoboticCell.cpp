@@ -15,6 +15,7 @@
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
 #include "RobotIK/Simulation/Backends/Kinematic/KinematicBase.hpp"
+#include "RobotIK/Simulation/Backends/Kinematic/KinematicJoints.hpp"
 #include "RobotIK/Simulation/Cell/CellPhysics.hpp"
 #include "RobotIK/Simulation/Cell/Grasp/ContainerBounds.hpp"
 #include "RobotIK/Simulation/Cell/Grasp/GraspModel.hpp"
@@ -252,6 +253,7 @@ RoboticCell::RoboticCell(compages::world::World& p_world, CellDesc p_desc)
     m_devices_scene = std::make_unique<RobotScene>(p_world, getDevices());
     // Robot devices, props and bodies of the world file.
     build();
+    mountRobots();
     plugMobileBases();
     syncScenes();
 }
@@ -314,6 +316,30 @@ void RoboticCell::connect()
 }
 
 // -----------------------------------------------------------------------------
+void RoboticCell::mountRobots()
+{
+    for (EntityDesc const* spec : robotsOf(m_desc))
+    {
+        if (!spec->attach)
+        {
+            continue;
+        }
+        Attachment const& attach = *spec->attach;
+        RobotRuntime const& carrier = requireRuntime(attach.parent);
+        if (!carrier.robot().findLink(attach.parent_frame))
+        {
+            throw std::runtime_error("robot '" + spec->id + "': '" +
+                                     attach.parent + "' has no link '" +
+                                     attach.parent_frame + "'");
+        }
+        mount(requireRuntime(spec->id),
+              carrier,
+              attach.parent_frame,
+              attach.transform);
+    }
+}
+
+// -----------------------------------------------------------------------------
 void RoboticCell::plugMobileBases()
 {
     LocomotionFidelity const locomotion = locomotionOf(m_desc.physics);
@@ -333,6 +359,18 @@ void RoboticCell::plugMobileBases()
             runtime.connect(std::make_unique<KinematicBase>(
                 wheels->layout, std::move(wheels->joints), delay));
             m_moved_bases.push_back(&runtime);
+        }
+    }
+    // A robot carried by such a base moves outside the physics too: its
+    // joints reach their commands, the team puts it on its carrier.
+    for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
+    {
+        RobotRuntime const* const carrier = findCarrier(*robot);
+        if (carrier != nullptr &&
+            std::ranges::find(m_moved_bases, carrier) != m_moved_bases.end())
+        {
+            robot->connect(std::make_unique<KinematicJoints>());
+            m_moved_bases.push_back(robot.get());
         }
     }
 }
@@ -379,7 +417,9 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
                                EntityDesc const& p_spec,
                                EntityDesc const* p_tool)
 {
-    p_robot.setStartPose(p_spec.pose);
+    // A carried robot starts on the link of its carrier, which is built
+    // before it (CellDesc validation).
+    p_robot.setStartPose(p_spec.attach ? resolveNominal(p_spec) : p_spec.pose);
     // Robot frames of the attachments are taken at home.
     p_robot.hold(p_spec.home);
     // The world reader checked the names and the kinds against the model.

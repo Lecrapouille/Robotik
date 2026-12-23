@@ -436,6 +436,9 @@ private:
     //! Contacts of the entity with other entities, floor excluded.
     [[nodiscard]] int contactsOf(Record const& p_record,
                                  std::vector<Contact> const& p_contacts) const;
+    //! Fixes each robot with an attach on the link of its carrier
+    //! (RobotTeam::mount).
+    void mountRobots();
     //! Plugs a KinematicBase on every robot with a mobile base actuator,
     //! except at dynamic locomotion and with another simulator.
     void plugMobileBases();
@@ -448,7 +451,8 @@ private:
     CellDesc m_desc;
     //! Options of the physics built by connectBackend (see physicsOptions).
     MujocoOptions m_physics_options;
-    //! Robots whose mobile base the cell moves with a KinematicBase.
+    //! Robots the cell moves outside the physics: mobile bases with a
+    //! KinematicBase, the robots they carry with KinematicJoints.
     std::vector<RobotRuntime const*> m_moved_bases;
     //! The world of another simulator; null with another backend.
     std::shared_ptr<ExternalWorld> m_external;

@@ -135,6 +135,7 @@ A `RoboticCell` is a `RobotTeam` (`RobotIK/Robot/RobotTeam.hpp`) with a simulate
 | `robot.requireSensor<T>(name)`, `robot.requireActuator<T>(name)` | A device of a robot named in C++ (throws when missing); `findSensor` / `findActuator` for a name read in a file (null) |
 | `connect()` | Builds the default shared physics once if no backend was connected, then activates the robots (no device may be added after it); call once before stepping a directly constructed cell |
 | `step(dt)`, `reset(seed)` | Advances the physical world, or starts a new episode; use the owning mission or simulation when present |
+| `mount(child, carrier, link, offset)`, `findCarrier(child)` | Fixes a robot on a link of another before `activate` (world `attach:` of a robot does it): after each step its base follows that link ([A robot on a robot](../02-world-file.md#-a-robot-on-a-robot)); or the carrier of a robot, null when it stands alone |
 | `getResources()` | The `ResourceManager` shared by all robots of the cell |
 | `physicsOptions()` | Physics options applied after `ScenarioLogic::setup`. Set them there: floating base, gravity compensation, time step, `armature`, `damping`, and `exact_inertia`. The world still supplies its bodies and floor |
 | `worldFrame()` | The entity for the world frame, with the z-axis pointing up. Attach objects fixed in the world here; a floating robot’s root moves |

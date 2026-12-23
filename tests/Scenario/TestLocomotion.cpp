@@ -363,3 +363,108 @@ world:
                                    "reversed: [front_left_joint]")),
                 HasSubstr("'front_left_joint' turns the other way"));
 }
+
+namespace
+{
+//! A Mecanum base that carries an arm on its deck.
+char const* const CARRIER = R"(
+world:
+  id: floor
+  entities:
+    - id: base
+      use: robotik.robots.generic.holonomic.mecanum_base
+      pose: { position: [0, 0, 0.1] }
+    - id: arm
+      use: robotik.robots.generic.arm6.arm_6axis
+      attach: { parent: base.base_link, transform: { position: [0, 0, 0.12] } }
+)";
+
+// -----------------------------------------------------------------------------
+//! Where the deck of @p p_base holds the arm.
+robotik::Vector3 deckOf(robotik::RobotRuntime const& p_base)
+{
+    robotik::Pose const& pose = p_base.getTrueBase().pose;
+    return pose.position + pose.rotation * robotik::Vector3(0.0, 0.0, 0.12);
+}
+} // namespace
+
+// -----------------------------------------------------------------------------
+//! A robot on a robot is read from attach, and refused when its carrier is
+//! not a robot declared before it.
+TEST(Locomotion, ReadsARobotOnARobot)
+{
+    EXPECT_EQ(errorOf(CARRIER, ""), "");
+    char const* const late = R"(
+world:
+  id: floor
+  entities:
+    - id: arm
+      use: robotik.robots.generic.arm6.arm_6axis
+      attach: { parent: base.base_link }
+    - id: base
+      use: robotik.robots.generic.holonomic.mecanum_base
+      pose: { position: [0, 0, 0.1] }
+)";
+    EXPECT_THAT(errorOf(late, ""), HasSubstr("must come before"));
+}
+
+// -----------------------------------------------------------------------------
+//! Kinematic: the base carries the arm exactly, and the joints of the arm
+//! follow their commands without physics.
+TEST(Locomotion, KinematicBaseCarriesAnArm)
+{
+    compages::world::World world;
+    robotik::Simulation simulation(world, robotik::require(load(CARRIER, "")));
+    robotik::RobotRuntime& base = simulation.cell().requireRuntime("base");
+    robotik::RobotRuntime& arm = simulation.cell().requireRuntime("arm");
+    EXPECT_EQ(simulation.cell().findCarrier(arm), &base);
+    auto& drive = base.robot().requireActuator<robotik::MobileBase>("drive");
+    robotik::JointSet& joints = arm.robot().getJoints();
+    robotik::JointId const shoulder = joints.find("joint1");
+    for (int step = 0; step < 100; ++step)
+    {
+        (void)drive.drive({ 0.3_mps, 0.0_mps, 0.4_rad_per_s });
+        joints.spin(shoulder, 0.5);
+        simulation.step(0.01_s);
+    }
+    EXPECT_GT(base.getTrueBase().pose.position.x, 0.2);
+    EXPECT_LT(robotik::norm(arm.getTrueBase().pose.position - deckOf(base)),
+              1e-9);
+    EXPECT_NEAR(joints.getPosition(shoulder), 0.5, 1e-6);
+}
+
+// -----------------------------------------------------------------------------
+//! Dynamic: MuJoCo hangs the arm from the deck in one model. The arm body
+//! that MuJoCo moves is where the team puts the arm base, and its joints
+//! turn by their motors.
+TEST(Locomotion, DynamicBaseCarriesAnArmInOneModel)
+{
+    compages::world::World world;
+    robotik::Simulation simulation(
+        world, robotik::require(load(CARRIER, "{ locomotion: dynamic }")));
+    robotik::RobotRuntime& base = simulation.cell().requireRuntime("base");
+    robotik::RobotRuntime& arm = simulation.cell().requireRuntime("arm");
+    auto& drive = base.robot().requireActuator<robotik::MobileBase>("drive");
+    robotik::JointSet& joints = arm.robot().getJoints();
+    robotik::JointId const shoulder = joints.find("joint1");
+    for (int step = 0; step < 100; ++step)
+    {
+        (void)drive.drive({ 0.0_mps, 0.3_mps, 0.0_rad_per_s });
+        joints.spin(shoulder, 0.5);
+        simulation.step(0.01_s);
+    }
+    EXPECT_GT(base.getTrueBase().pose.position.y, 0.15);
+    std::optional<robotik::Pose> const body =
+        base.getPhysics()->bodyPose("arm/base_link");
+    ASSERT_TRUE(body);
+    // MuJoCo computes the body poses before it integrates a sub-step: they
+    // lag the free joint of the base by one sub-step (0.3 m/s x 1 ms).
+    EXPECT_LT(robotik::norm(body->position - arm.getTrueBase().pose.position),
+              1e-3);
+    EXPECT_LT(robotik::norm(arm.getTrueBase().pose.position - deckOf(base)),
+              1e-9);
+    // The motor drives the inertia of the whole arm with a proportional
+    // speed loop: it turns, slower than its command.
+    EXPECT_GT(joints.getPosition(shoulder), 0.1);
+    EXPECT_LT(joints.getPosition(shoulder), 0.5);
+}

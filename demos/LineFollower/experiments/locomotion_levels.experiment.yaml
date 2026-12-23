@@ -4,7 +4,9 @@
 # rollers: forces, slip, contacts). Same seeds, so at ideal and kinematic the
 # same wrong wheel sizes; at dynamic the wheels are the size of the robot
 # file and the errors come from slip. The truth cases keep the localization
-# out of the comparison: the controller reads the true base.
+# out of the comparison: the controller reads the true base. The arm cases
+# carry an arm on the deck: KinematicJoints at ideal and kinematic, one
+# MuJoCo model at dynamic.
 experiment:
   id: locomotion_levels
   description: Line follower and holonomic grids at the ideal, kinematic and dynamic levels of locomotion, with the same seeds.
@@ -47,6 +49,17 @@ experiment:
         scenario.physics.locomotion: dynamic
         scenario.localization: truth
 
+    - id: mecanum_arm_kinematic
+      scenario: scenarios/grid_mecanum_arm.scenario.yaml
+    - id: mecanum_arm_ideal
+      scenario: scenarios/grid_mecanum_arm.scenario.yaml
+      overrides:
+        scenario.physics.locomotion: ideal
+    - id: mecanum_arm_dynamic
+      scenario: scenarios/grid_mecanum_arm.scenario.yaml
+      overrides:
+        scenario.physics.locomotion: dynamic
+
     - id: kiwi_kinematic
       scenario: scenarios/grid_kiwi.scenario.yaml
     - id: kiwi_ideal
@@ -77,3 +90,4 @@ experiment:
       - time
       - grid.distance
       - grid.estimate_error_max
+      - grid.mount_error_max

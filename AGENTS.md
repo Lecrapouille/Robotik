@@ -78,7 +78,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             JointTypes, Measurements, ToolMount, Clock, Pacer
   Robot/    the robots: Robot, RobotRuntime, RobotTeam (robots, resources,
             devices `getDevices()`, clock, order of a step: the cell of real
-            robots), JointSet (SoA), LinkRef,
+            robots; `mount`: a robot on a link of another, world `attach:`),
+            JointSet (SoA), LinkRef,
             Devices, Resources, Actuators, TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
             Mobility/ (MobileBase: the wheels of a mobile base as one actuator,
             `type: mobile_base`, drive(velocity) over Common/Mobility/WheelLayout;
@@ -98,7 +99,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             loop, start(), controllers, scheduler, beliefs, cameras; hooks a
             simulation overrides), MissionDialog (microphone, model, speaker)
   Simulation/
-    Backends/ engines (Mujoco, External, Kinematic: a mobile base without
+    Backends/ engines (Mujoco, External, Kinematic: KinematicJoints for a robot
+              carried by such a base, KinematicBase: a mobile base without
               physics, wheels with a delay; the cell plugs it from
               scenario physics.locomotion: ideal | kinematic; dynamic: Mujoco adds
               passive rollers from the wheel table, ChainOptions::rollers), only Common and Hal

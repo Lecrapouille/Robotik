@@ -77,16 +77,21 @@ The assertions ask for a base less than 1 cm from the goal, with a heading error
 
 ## 🦾 An arm on a mobile base
 
-RobotIK has no way to fix a robot on a link of another robot. The `attach:` block of a world file mounts a tool on a robot, not a robot on a robot. Each robot keeps its own base pose, its own kinematics (Pinocchio) and its own backend. So the `grid_mecanum_arm` world declares two robots, `base` and `arm`, and the logic gives the arm a backend, `MountedArm`, that copies the pose of the base, 0.12 m higher, after each step. `RobotTeam` writes the commands of all the robots before it reads any of them, so the arm gets the new pose of the base in the same step, whatever the order of the robots. The assertions `grid.mount_error_max` and `grid.mount_yaw_max` check that the arm stays on the deck.
+The `grid_mecanum_arm` world fixes an arm on the deck of the Mecanum base, 0.12 m above its base link ([A robot on a robot](../reference/02-world-file.md#-a-robot-on-a-robot)):
 
-This copy is enough to draw the arm on the moving base and to give its skills a correct world pose of its flange. It is not a real mobile manipulator:
+```yaml
+    - id: arm
+      use: robotik.robots.generic.arm6.arm_6axis
+      attach: { parent: base.base_link, transform: { position: [0, 0, 0.12] } }
+```
 
-- The joints of the arm do not move: `MountedArm` reads no command and measures no joint. An arm that works needs a backend that also servoes its joints (a MuJoCo arm with its base moved by hand, or a kinematic joint loop).
-- The arm and the base do not push on each other: no reaction force, no tilt of the base when the arm reaches far.
+The cell does the rest: the logic of the grid knows nothing of the arm but its metrics. After each step the team puts the base of the arm on the link of the base (`RobotTeam::mount`), so its skills get the right world pose of its flange. At `ideal` and `kinematic`, the joints of the arm reach their commands without mass (`KinematicJoints`). At `dynamic`, MuJoCo hangs the arm from the deck in one model: its motors move its joints, and its mass weighs on the base, which takes 10.85 s to reach the goal against 7.9 s without the arm. The assertions `grid.mount_error_max` and `grid.mount_yaw_max` check that the arm stays on the deck, also when the base tilts.
+
+It is not a full mobile manipulator yet:
+
 - No planner or inverse kinematics sees the base and the arm as one chain: a whole-body motion (the base moves so that the arm reaches) is not possible.
-- MuJoCo knows two separate robots. With MuJoCo, a `weld` between the two bodies is needed, else the arm falls off.
-
-The fix belongs in the core: an `attach:` of a robot on a link of another robot, read by the cell (order of the steps), the kinematics (one chain, or a parent frame) and MuJoCo (one model). It is future work.
+- The speed of the arm base counts the turn of the carrier, not the motion of its joints between the base and the link: exact on a base link, not on a moving link.
+- Robots nest one level: no arm on an arm on a base.
 
 ## 🧪 Try this
 
@@ -148,14 +153,14 @@ The experiment `mobility_baseline` runs the line follower with five seeds and th
 mobility_baseline: 30/30 runs passed
 ```
 
-The experiment `locomotion_levels` plays the line follower and two grids at the levels `ideal`, `kinematic` and `dynamic`, with the same seeds. At `ideal` and `kinematic` the seeds give the same wrong wheel sizes. Its `truth` cases keep the localization out of the comparison. All 75 runs pass. The grids are about 0.3 s slower at `ideal` (7.7 to 7.9 s against 7.3 to 7.5 s for `grid_mecanum`). The controller is proportional: at `ideal` the distance to the goal falls as $e^{-3t}$. At `kinematic`, the delay of the wheels adds a second pole: the loop has the poles $-3.7$ and $-16.3$ s⁻¹, and the slower one is faster than $-3$. So a delay that is small against the time of the controller makes the end of the approach shorter.
+The experiment `locomotion_levels` plays the line follower, the two grids and the grid with the arm at the levels `ideal`, `kinematic` and `dynamic`, with the same seeds. At `ideal` and `kinematic` the seeds give the same wrong wheel sizes. Its `truth` cases keep the localization out of the comparison. All 90 runs pass. The grids are about 0.3 s slower at `ideal` (7.7 to 7.9 s against 7.3 to 7.5 s for `grid_mecanum`). The controller is proportional: at `ideal` the distance to the goal falls as $e^{-3t}$. At `kinematic`, the delay of the wheels adds a second pole: the loop has the poles $-3.7$ and $-16.3$ s⁻¹, and the slower one is faster than $-3$. So a delay that is small against the time of the controller makes the end of the approach shorter.
 
 ```bash
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/LineFollower/experiments/locomotion_levels.experiment.yaml
 ```
 
 ```text
-locomotion_levels: 75/75 runs passed
+locomotion_levels: 90/90 runs passed
 ```
 
 The wheel geometry is written twice, in the URDF of the pack `robotik.robots.generic.holonomic` and in the sizes of `mobile.robot.yaml`: change both together. At `dynamic`, a wheel joint more than 1 cm from its place in the robot file, or one that turns the other way, stops the start with its name. The scenarios are in the LineFollower plugin, which needs OpenCV at build time, even if the grid uses none of it.

@@ -260,7 +260,33 @@ validateAttachment(CellDesc const& p_world,
     }
     if (p_spec.type == EntityDesc::Type::Robot)
     {
-        return fail(p_entity, "a robot cannot be attached; give it a pose");
+        // A robot carried by another (an arm on a mobile base): one level,
+        // and the carrier comes first, so it hosts the physics and its pose
+        // is known before the carried robot is placed.
+        if (parent->type != EntityDesc::Type::Robot)
+        {
+            return fail(p_entity,
+                        "a robot attaches to another robot: { parent: "
+                        "<robot>.<link>, transform: ... }");
+        }
+        if (!p_spec.attach->frame.empty())
+        {
+            return fail(p_entity,
+                        "a carried robot lands with its base: no frame");
+        }
+        if (parent->attach)
+        {
+            return fail(p_entity,
+                        "robot '" + parent->id +
+                            "' is carried itself: robots nest one level");
+        }
+        if (parent > &p_spec)
+        {
+            return fail(p_entity,
+                        "the carrier '" + parent->id +
+                            "' must come before the robots it carries");
+        }
+        return success();
     }
     if (!p_spec.attach->frame.empty())
     {

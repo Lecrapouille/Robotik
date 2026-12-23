@@ -110,6 +110,28 @@ A tool that works **by contact** (a drill on its workpiece, a probe) lists what 
 
 Only a tool has `touches`, and each name must be another entity of the world; otherwise the world is refused.
 
+## 🦾 A robot on a robot
+
+A robot may stand on a link of another robot, as an arm on the deck of a mobile base (a mobile manipulator). Give it `attach:` in place of a pose: `parent` names the carrier and its link, `transform` places the base of the carried robot in that link. From the LineFollower grid:
+
+```yaml
+    - id: base
+      use: robotik.robots.generic.holonomic.mecanum_base
+      pose: { position: [0, 0, 0.1] }
+    - id: arm
+      use: robotik.robots.generic.arm6.arm_6axis
+      attach: { parent: base.base_link, transform: { position: [0, 0, 0.12] } }
+```
+
+After each step, the base of the arm follows the link of the base: the true base from the true link, the estimated base from the estimated one. So the skills, the sensors and the view of the arm see it where the base carries it. Each robot keeps its own joints, its own devices and its own resources (`arm.arm`, `base.drive`). How the arm moves depends on the [locomotion](04-scenario-file.md#-locomotion) of the scenario:
+
+| Level | The joints of the arm | The arm and the base |
+|-------|-----------------------|----------------------|
+| `ideal`, `kinematic` | reach their commands at once (`KinematicJoints`), without mass | the arm rides the base; no force between them |
+| `dynamic` | move by their motors in MuJoCo | one MuJoCo model: the arm hangs from the deck, its mass weighs on the base |
+
+The carrier must be a robot declared before the carried robot, and it may not be carried itself: robots nest one level. A carried robot has no `frame` and no `pose`. A link that the carrier does not have stops the start with its name. In C++ the same mount is `RobotTeam::mount(arm, base, "base_link", offset)`: it works for real robots too.
+
 ## 🚶 Actors
 
 An actor is a person, an animal or a vehicle that moves by itself in the world: a visitor in a hall, a forklift in a warehouse. No skill commands it and no physics moves it. The [story](07-story-file.md) of the scenario says where it goes and what it says. From the Reception demo (`demos/Reception/worlds/hall.world.yaml`):

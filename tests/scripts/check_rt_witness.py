@@ -27,7 +27,8 @@ The script:
    move and searches an inverse kinematics at each step must make none
    (phases P2 and P5), nor a robot with an IMU and a range scanner (phase
    P6), nor a Mecanum base driven by its MobileBase at each step with its
-   odometry (ROADMAP-MOBILITY.md, P2); exit 3 otherwise.
+   odometry and an arm on its deck (RobotTeam::mount, ROADMAP-MOBILITY.md,
+   P2 and P7); exit 3 otherwise.
 6. compiles a mission program with the compiler options of robotik-core,
    links it with librobotik-core and librobotik-rt only (no
    robotik-simulation: no MuJoCo, no Compages World, no story) and runs a
@@ -85,6 +86,7 @@ WITNESS = r'''
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <memory>
@@ -331,13 +333,24 @@ int main(int argc, char** argv)
                                   "rear_left_joint", "rear_right_joint" },
         limits);
     wheeled.connect(std::make_unique<FakeDriver>());
+    // An arm on its deck: the team puts it on the base after each step.
+    robotik::RobotRuntime& carried = base_team.addRobot("carried", argv[1]);
+    carried.connect(std::make_unique<FakeDriver>());
+    base_team.mount(carried, wheeled, "",
+                    robotik::Pose{ robotik::Vector3(0.0, 0.0, 0.12), robotik::Quaternion{} });
     std::size_t const base_allocations = roll(base_team, wheeled, base);
+    if (std::abs(carried.getTrueBase().pose.position.z -
+                 wheeled.getTrueBase().pose.position.z - 0.12) > 1e-9)
+    {
+        std::fprintf(stderr, "the carried arm left the deck\n");
+        return 5;
+    }
 
     std::printf("allocations in 1000 steps: %zu without sensors (a move "
                 "played, %zu inverse kinematics solved), %zu with an IMU and "
                 "a range scanner; %zu in 5000 steps replaying a trajectory in "
                 "a loop (%d moves switched); %zu in 1000 steps of a mobile "
-                "base driven at each period\n",
+                "base driven at each period, an arm on its deck\n",
                 bare_allocations, controller.solved, sensor_allocations,
                 replay_allocations, switches, base_allocations);
     if (controller.solved == 0 || switches == 0)

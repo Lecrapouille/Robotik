@@ -48,39 +48,6 @@ constexpr unsigned SETTLE = 10;
 //! Speed under which the base is stopped, m/s.
 constexpr double STOPPED = 0.01;
 
-// ****************************************************************************
-//! The base writes its true pose in its write, and the team writes all the
-//! robots before it reads any: the arm stays at home and receives the deck
-//! pose of the same step, in either robot order.
-class MountedArm final: public RobotBackend
-{
-public:
-
-    // -----------------------------------------------------------------------------
-    explicit MountedArm(RobotRuntime const& p_base) : m_base(p_base) {}
-
-    // -----------------------------------------------------------------------------
-    void attach(RobotIo&) override {}
-
-    // -----------------------------------------------------------------------------
-    void reset(RobotIo&) override {}
-
-    // -----------------------------------------------------------------------------
-    void write(RobotIo&, Seconds) noexcept override {}
-
-    // -----------------------------------------------------------------------------
-    void read(RobotIo& p_io) noexcept override
-    {
-        BaseState arm = m_base.getTrueBase();
-        arm.pose.position.z += DECK;
-        p_io.measureBase(arm);
-    }
-
-private:
-
-    RobotRuntime const& m_base;
-};
-
 // -----------------------------------------------------------------------------
 //! Paint the metre lines. The goal is drawn by marks (GridLogic::simulate),
 //! so a new goal needs no new picture.
@@ -382,16 +349,8 @@ void GridLogic::setup(SimulatedMission& p_mission)
     // wheels the logic only changes their true size at each run; MuJoCo
     // (dynamic) has its own errors, slip and contacts.
     m_backend = dynamic_cast<KinematicBase*>(m_base->getBackend());
+    // The world fixes the arm on the deck (attach): the cell moves it.
     m_arm = cell.findRuntime("arm");
-    if (m_arm)
-    {
-        if (m_backend == nullptr)
-        {
-            throw std::runtime_error("Grid carries the arm with "
-                                     "physics.locomotion ideal or kinematic");
-        }
-        m_arm->connect(std::make_unique<MountedArm>(*m_base));
-    }
     auto image = makeGridImage();
     cell.paintGround(image, Length(WIDTH), Length(WIDTH));
     m_camera = m_base->getSensors().find<Camera>("floor_camera");
@@ -604,8 +563,11 @@ void GridLogic::observe(SimulatedMission const&, Seconds)
                      std::abs(std::remainder(yaw(arm.rotation).value() -
                                                  yaw(pose.rotation).value(),
                                              2 * PI)));
-        m_mount =
-            std::max(m_mount, norm(arm.position - p - Vector3(0, 0, DECK)));
+        // The deck turns with the base: a base that tilts (dynamic) tilts
+        // the arm too.
+        Vector3 const deck =
+            pose.position + pose.rotation * Vector3(0, 0, DECK);
+        m_mount = std::max(m_mount, norm(arm.position - deck));
     }
 }
 

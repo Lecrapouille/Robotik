@@ -12,6 +12,7 @@
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 #include <algorithm>
+#include <map>
 #include <stdexcept>
 
 namespace robotik
@@ -252,6 +253,7 @@ CellPhysics connectPhysics(CellDesc const& p_desc,
                                  ToolMount{},
                                  ChainOptions{});
     }
+    std::map<std::string, std::string, std::less<>> chains;
     for (EntityDesc const* robot_spec : robots)
     {
         ChainOptions chain;
@@ -262,8 +264,19 @@ CellPhysics connectPhysics(CellDesc const& p_desc,
             chain.rollers = mobileBaseOf(p_team, *robot_spec);
             chain.floating = chain.rollers.has_value();
         }
-        (void)physics->loadRobot(
+        chains[robot_spec->id] = physics->loadRobot(
             robot_spec->model, toolMountOf(p_desc, robot_spec->id), chain);
+        // A robot carried by another hangs from its link in one model: the
+        // arm pushes on the base, and the base carries it.
+        if (Attachment const* attach =
+                robot_spec->attach ? &*robot_spec->attach : nullptr)
+        {
+            physics->attach(chains.at(attach->parent),
+                            attach->parent_frame,
+                            chains.at(robot_spec->id),
+                            "",
+                            attach->transform);
+        }
     }
     for (PhysicsEntity const& entity : p_entities)
     {

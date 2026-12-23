@@ -88,6 +88,8 @@ struct MujocoBackend::Impl
         std::string parent_mount;
         std::string child;
         std::string child_mount;
+        //! Pose of the child mount in the parent mount.
+        Pose offset{ Vector3::ZERO, Quaternion{} };
     };
 
     // -----------------------------------------------------------------------------
@@ -201,14 +203,25 @@ static std::vector<mjsBody*> rootBodies(mjSpec* p_spec)
 }
 
 // -----------------------------------------------------------------------------
-//! Hang @p_child on an identity frame of @p_parent. mjs_attach copies a body
-//! onto a frame (the other way round is rejected).
+//! Hang @p_child on a frame of @p_parent at @p_offset. mjs_attach copies a
+//! body onto a frame (the other way round is rejected).
 static void hang(mjSpec* p_host,
                  mjsBody* p_parent,
                  mjsBody* p_child,
-                 std::string const& p_prefix)
+                 std::string const& p_prefix,
+                 Pose const& p_offset = Pose{ Vector3::ZERO, Quaternion{} })
 {
     mjsFrame* const frame = mjs_addFrame(p_parent, nullptr);
+    if (frame != nullptr)
+    {
+        frame->pos[0] = p_offset.position.x;
+        frame->pos[1] = p_offset.position.y;
+        frame->pos[2] = p_offset.position.z;
+        frame->quat[0] = p_offset.rotation.w;
+        frame->quat[1] = p_offset.rotation.x;
+        frame->quat[2] = p_offset.rotation.y;
+        frame->quat[3] = p_offset.rotation.z;
+    }
     if (frame == nullptr ||
         mjs_attach(frame->element, p_child->element, p_prefix.c_str(), "") ==
             nullptr)
@@ -697,7 +710,8 @@ std::optional<Pose> MujocoBackend::bodyPose(std::string const& p_body) const noe
 void MujocoBackend::attach(std::string const& p_robot1,
                            std::string const& p_joint1,
                            std::string const& p_robot2,
-                           std::string const& p_joint2)
+                           std::string const& p_joint2,
+                           Pose const& p_offset)
 {
     if (p_robot1 == p_robot2)
     {
@@ -720,20 +734,25 @@ void MujocoBackend::attach(std::string const& p_robot1,
                                      "' is already attached");
         }
     }
+    // An empty mount is the root link of its chain (a robot on a robot).
+    std::string const parent_mount = p_joint1.empty() ? parent->root : p_joint1;
+    std::string const child_mount = p_joint2.empty() ? child->root : p_joint2;
     SpecPtr const parent_spec = parseSpec(parent->parsed);
     SpecPtr const child_spec = parseSpec(child->parsed);
-    if (findMount(parent_spec.get(), p_joint1) == nullptr)
+    if (findMount(parent_spec.get(), parent_mount) == nullptr)
     {
         throw std::runtime_error("MuJoCo: '" + p_robot1 +
-                                 "' has no link or joint '" + p_joint1 + "'");
+                                 "' has no link or joint '" + parent_mount +
+                                 "'");
     }
-    if (findMount(child_spec.get(), p_joint2) == nullptr)
+    if (findMount(child_spec.get(), child_mount) == nullptr)
     {
         throw std::runtime_error("MuJoCo: '" + p_robot2 +
-                                 "' has no link or joint '" + p_joint2 + "'");
+                                 "' has no link or joint '" + child_mount +
+                                 "'");
     }
     m_impl->grafts.push_back(
-        Impl::Graft{ p_robot1, p_joint1, p_robot2, p_joint2 });
+        Impl::Graft{ p_robot1, parent_mount, p_robot2, child_mount, p_offset });
     invalidate();
 }
 
@@ -1146,7 +1165,7 @@ void MujocoBackend::compile()
                                          "' has no link or joint '" +
                                          graft.child_mount + "'");
             }
-            hang(host, parent, child, prefixOf(graft.child));
+            hang(host, parent, child, prefixOf(graft.child), graft.offset);
             grafted.insert(graft.child);
             progress = true;
         }
@@ -1379,22 +1398,37 @@ void MujocoBackend::bind(Member& p_member)
             mj_name2id(model, mjOBJ_ACTUATOR, name.c_str());
     }
 
-    // The robot chain: the host for no prefix, else the first chain standing
-    // in the world with this prefix (its tool hangs from it).
+    // The robot chain: the host for no prefix, else the first chain with
+    // this prefix that does not hang from a chain of the same prefix (its
+    // tool does). It stands in the world, or hangs from another robot (an
+    // arm on a mobile base).
     Impl::Chain const* chain = nullptr;
+    bool carried = false;
     for (Impl::Chain const& candidate : m_impl->chains)
     {
-        bool const grafted =
-            std::ranges::any_of(m_impl->grafts,
-                                [&](Impl::Graft const& p_graft) noexcept
-                                { return p_graft.child == candidate.name; });
+        Impl::Graft const* const graft = [&]() -> Impl::Graft const*
+        {
+            for (Impl::Graft const& item : m_impl->grafts)
+            {
+                if (item.child == candidate.name)
+                {
+                    return &item;
+                }
+            }
+            return nullptr;
+        }();
+        Impl::Chain const* const carrier =
+            graft == nullptr ? nullptr : m_impl->find(graft->parent);
+        bool const tool = carrier != nullptr && carrier->name != m_impl->host &&
+                          carrier->options.prefix == candidate.options.prefix;
         bool const host = candidate.name == m_impl->host;
         if (p_member.prefix.empty()
                 ? host
-                : (!host && !grafted &&
+                : (!host && !tool &&
                    candidate.options.prefix == p_member.prefix))
         {
             chain = &candidate;
+            carried = graft != nullptr;
             break;
         }
     }
@@ -1405,8 +1439,11 @@ void MujocoBackend::bind(Member& p_member)
     }
     std::string const prefix =
         chain->name == m_impl->host ? std::string() : chain->options.prefix;
+    // A carried chain hangs from its carrier: reset must not move its root,
+    // and its base is the carrier link (RobotTeam::mount).
     p_member.root =
-        mj_name2id(model, mjOBJ_BODY, (prefix + chain->root).c_str());
+        carried ? -1
+                : mj_name2id(model, mjOBJ_BODY, (prefix + chain->root).c_str());
     std::string const free = chain->name == m_impl->host
                                  ? std::string("robotik_base")
                                  : chain->name + "_free";

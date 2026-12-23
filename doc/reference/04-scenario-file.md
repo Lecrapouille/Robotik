@@ -300,7 +300,7 @@ Rules:
 
 - `physics.locomotion` in a world without mobile base is a load error.
 - At `ideal` and `kinematic`, the base moves outside the physics engine: it cannot push nor hit a body. A world with a mobile base and a `type: body` entity or a rigid prop is then a load error; use `dynamic`.
-- At `ideal` and `kinematic`, another robot in a world with a mobile base needs a backend from the scenario logic (LineFollower `MountedArm`): else the start fails and names the robot. At `dynamic` all the robots share MuJoCo; the LineFollower arm on the grid base needs a kinematic level.
+- At `ideal` and `kinematic`, a robot carried by the base ([A robot on a robot](02-world-file.md#-a-robot-on-a-robot)) gets `KinematicJoints` from the cell. Any other robot in a world with a mobile base needs a backend from the scenario logic: else the start fails and names the robot. At `dynamic` all the robots share MuJoCo.
 - With `physics: { backend: external }`, the other simulator moves the bases, and `locomotion` is a load error.
 - Keep the scenario at the default level and compare the levels in an **experiment**, with the same seeds (LineFollower `experiments/locomotion_levels.experiment.yaml`):
 

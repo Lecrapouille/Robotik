@@ -131,6 +131,71 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Fixes robot @p p_child on a link of robot @p p_parent: an arm on a
+    //! mobile base. After each step (and @ref reset) the base of the child
+    //! follows the link, the true base from the true link and the estimated
+    //! base from the estimated one, so its skills and its sensors see the
+    //! arm where the base carries it. The child keeps its own joints and
+    //! its own backend; a backend that moves its base itself (a free joint)
+    //! is overwritten.
+    //! @param p_child The robot that is carried.
+    //! @param p_parent The robot that carries it; not carried itself.
+    //! @param p_link Link of @p p_parent (empty: its base).
+    //! @param p_offset Pose of the base of @p p_child in that link.
+    //! @throws std::logic_error once the team is active.
+    //! @throws std::invalid_argument if a robot is not in the team, carries
+    //!   itself, is carried twice, or mounts deeper than one level; or if
+    //!   the link is unknown.
+    // -------------------------------------------------------------------------
+    void mount(RobotRuntime& p_child,
+               RobotRuntime const& p_parent,
+               std::string const& p_link,
+               Pose const& p_offset)
+    {
+        if (m_active)
+        {
+            raise<std::logic_error>("RobotTeam::mount: the team is active");
+        }
+        if (!isMember(p_child) || !isMember(p_parent) || &p_child == &p_parent)
+        {
+            raise<std::invalid_argument>(
+                "RobotTeam::mount: two robots of the team are needed");
+        }
+        for (Mount const& mount : m_mounts)
+        {
+            if (mount.child == &p_child || mount.child == &p_parent ||
+                mount.parent == &p_child)
+            {
+                raise<std::invalid_argument>(
+                    "RobotTeam::mount: robot '" + p_child.robot().getId() +
+                    "' on '" + p_parent.robot().getId() +
+                    "': a robot is carried once, one level deep");
+            }
+        }
+        m_mounts.push_back(Mount{ &p_child,
+                                  &p_parent,
+                                  p_parent.robot().requireLink(p_link),
+                                  p_offset });
+        placeMounted();
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The robot that carries @p p_child (see @ref mount), or null.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] RobotRuntime const*
+    findCarrier(RobotRuntime const& p_child) const
+    {
+        for (Mount const& mount : m_mounts)
+        {
+            if (mount.child == &p_child)
+            {
+                return mount.parent;
+            }
+        }
+        return nullptr;
+    }
+
+    // -------------------------------------------------------------------------
     //! Starts every robot and the devices (@c RobotRuntime::activate): no
     //! robot and no device may be added after it.
     //! @throws std::invalid_argument when a sensor does not fit its robot.
@@ -412,6 +477,32 @@ protected:
 
 private:
 
+    //! A robot fixed on a link of another (see @ref mount).
+    struct Mount
+    {
+        RobotRuntime* child = nullptr;
+        RobotRuntime const* parent = nullptr;
+        LinkRef link;
+        Pose offset;
+    };
+
+    //! @return True when @p p_robot is one of the robots of the team.
+    [[nodiscard]] bool isMember(RobotRuntime const& p_robot) const
+    {
+        for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+        {
+            if (robot.get() == &p_robot)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    //! Puts each carried robot on its link, from the last measures of its
+    //! carrier. Allocates nothing.
+    void placeMounted();
+
     //! The runtime of the only robot; raises std::logic_error when the team
     //! has several robots.
     [[nodiscard]] RobotRuntime const& onlyRuntime() const
@@ -455,6 +546,8 @@ private:
     //! The clock of the team: @ref m_simulated_clock or the one of
     //! @ref useClock.
     Clock* m_clock = &m_simulated_clock;
+    //! Robots carried by others, in the order of @ref mount.
+    std::vector<Mount> m_mounts;
     //! True after @ref activate: no robot may be added.
     bool m_active = false;
 };
