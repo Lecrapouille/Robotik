@@ -32,9 +32,9 @@ robotik-sources = $(patsubst $(HERE)%,%,$(foreach d,$(1),$(call rwildcard,$(HERE
 ROBOTIK_LIBS := robotik-rt robotik-core robotik-simulation robotik-viewer
 ROBOTIK_CXXFLAGS := -Wno-switch-enum -Wno-old-style-cast -Wno-sign-conversion \
     -Wno-duplicated-branches -Wno-useless-cast -Wno-ctor-dtor-privacy -Wno-float-equal
-# GCC 11 crashes (internal compiler error) on the Eigen headers of Pinocchio
-# with -Wmismatched-tags.
-ROBOTIK_CXXFLAGS += $(if $(call gcc-ge,12),,-Wno-mismatched-tags)
+# GCC 11 to 14 crash (internal compiler error) on the sparse headers of Eigen
+# 3.4, included by Pinocchio, with -Wmismatched-tags (seen with GCC 13.3 and 14).
+ROBOTIK_CXXFLAGS += $(if $(call gcc-ge,15),,-Wno-mismatched-tags)
 ifeq ($(TARGET_OS),Emscripten)
     ROBOTIK_CXXFLAGS += -Wno-unknown-warning-option -Wno-unused-command-line-argument
 endif
