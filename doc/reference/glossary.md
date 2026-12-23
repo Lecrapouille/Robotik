@@ -16,7 +16,7 @@ The words of RobotIK, in simple English. The comments of the headers use them; e
 | **Robot** | One robot: its joints, sensors, actuators and kinematics. | `include/RobotIK/Robot/` |
 | **Backends** | The engines that simulate the joints and the world (MuJoCo, another simulator). | `include/RobotIK/Simulation/Backends/` |
 | **Hal** | What a backend implements and sees: the hardware abstraction layer. | `include/RobotIK/Hal/` |
-| **Common** | Small tools every layer uses: units, errors, signals, random, conditions. | `include/RobotIK/Common/` |
+| **Common** | Small tools every layer uses: units, errors, signals, random, conditions, the equations of wheels and of filters (Kalman). | `include/RobotIK/Common/` |
 
 A layer only uses the layers under it; `make check-layers` checks it. Cell and Autonomy are side by side: they do not see each other, so a skill cannot read the truth. The layers are built into three shared libraries: Common, Hal and Robot form `librobotik-rt`; Autonomy and Mission form `librobotik-core`; Backends, Sim, Cell and Package form `librobotik-simulation`. Viewer, above them, forms `librobotik-viewer`: the 3D view ([The layers](../architecture/02-the-layers.md)).
 
@@ -40,6 +40,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Jog**: move the robot by one small step each time a button is pushed: one joint (joint jog) or the tool along a line or about an axis (tool jog, which needs IK). See [The teach pendant](../concepts/04-teach-pendant.md).
 - **Joint**: an axis between two links. *Revolute* turns (radians); *prismatic* slides (metres).
 - **Jerk**: how fast the acceleration changes. A large jerk shakes the robot and wears its gears.
+- **Kalman filter**: a filter that smooths noisy measures and estimates what is not measured (a speed from positions). It keeps an estimate and its doubt (a covariance); between two measures it moves the estimate and grows the doubt, and a measure moves the estimate towards it by the ratio of the two doubts. The score of a detector is not a doubt on the position: do not use one for the other. `Common/Estimation/ConstantVelocity.hpp` gives one axis with a constant speed; the people tracker uses two.
 - **Kinematics**: the geometry of the robot: where each link is for given joint angles. RobotIK uses Pinocchio for it.
 - **Latency**: the delay between the moment a sensor measures and the moment the reading is available.
 - **Lease**: the right to use a set of resources, given all at once or not at all. It gives them back when it is released. See [Resources and arbitration](../architecture/08-resources.md).

@@ -73,6 +73,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Status, TreeTypes (tree types without BlackThorn)
             Mobility/ (WheelLayout: wheel table of a mobile base, speeds <->
             base velocity, least squares odometry; integrate: exact arc)
+            Estimation/ (ConstantVelocityAxis: one axis of a Kalman filter,
+            predict/correct; PersonTracker keeps one per floor axis)
   Hal/      what a backend implements and sees: RobotBackend, RobotIo (joint
             commands in, measures out), PhysicsWorld (simulation only),
             JointTypes, Measurements, ToolMount, Clock, Pacer

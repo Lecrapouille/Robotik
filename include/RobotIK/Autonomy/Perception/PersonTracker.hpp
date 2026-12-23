@@ -33,8 +33,8 @@
 #pragma once
 
 #include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
+#include "RobotIK/Common/Estimation/ConstantVelocity.hpp"
 
-#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -148,12 +148,11 @@ private:
     //! drop it. Same index as in @ref m_tracks.
     struct Filter
     {
-        //! Position (m) and velocity (m/s) along x and y, in SI.
-        Vector3 position = Vector3::ZERO;
-        Vector3 velocity = Vector3::ZERO;
-        //! Covariances of (position, velocity) along x and along y.
-        std::array<double, 3> cov_x{ 1.0, 0.0, 1.0 };
-        std::array<double, 3> cov_y{ 1.0, 0.0, 1.0 };
+        //! Position (m) and velocity (m/s) along x and along y.
+        ConstantVelocityAxis x;
+        ConstantVelocityAxis y;
+        //! Last measured height (m): not filtered.
+        double z = 0.0;
         //! Time of the last match.
         Seconds seen{ 0.0 };
         //! Number of matches.
