@@ -213,6 +213,23 @@ public:
                                     std::span<double const> p_q) const;
 
     // -------------------------------------------------------------------------
+    //! Where a link is for the joint values @p p_q, and how it moves with
+    //! each joint (its Jacobian), for a controller of the cycle: allocates
+    //! nothing (the memory of the IK search, one call at a time per
+    //! instance).
+    //! @param p_frame Frame index from @ref getFrameId.
+    //! @param p_q Joint values: exactly @ref countQ numbers (not checked).
+    //! @param[out] p_jacobian 6 x @ref countV numbers, row after row: the
+    //!   speed of the link (linear X, Y, Z, then angular X, Y, Z, in the
+    //!   robot base axes, at the link origin) per unit speed of each joint.
+    //!   Left unchanged when it has not 6 x @ref countV numbers.
+    //! @return The pose of the link in the robot base frame.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Pose getFrameJacobian(std::size_t p_frame,
+                                        std::span<double const> p_q,
+                                        std::span<double> p_jacobian) const;
+
+    // -------------------------------------------------------------------------
     //! Same as @ref requireFramePose, with no search by name: for code that
     //! reads the same link at every step.
     //! @param p_frame Frame index from @ref getFrameId.

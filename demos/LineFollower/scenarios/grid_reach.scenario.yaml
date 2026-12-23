@@ -1,0 +1,18 @@
+scenario:
+  id: grid_reach
+  description: Put the tool of the arm on a target beyond its reach; the Mecanum base and the arm move together (whole-body control).
+  world: worlds/grid_mecanum_arm.world.yaml
+  # The base pose is a copy of the true one: this scenario tests the
+  # whole-body controller, not the localization (see grid_mecanum).
+  localization: truth
+  # Nothing to see: the floor camera of the world is not drawn.
+  perception: { fidelity: truth }
+  timeout: 20
+  # Target: the start pose of the tool, moved along the world axes (m) and
+  # turned about the world Z (degrees). The arm alone is under 1 m long.
+  parameters: { reach_x: 1.5, reach_y: 0.5, reach_z: 0.0, reach_yaw_deg: 30 }
+  assertions:
+    - controller.success
+    - (< reach.distance 0.002)
+    - (< reach.angle 0.005)
+    - (> reach.base_travel 0.8)

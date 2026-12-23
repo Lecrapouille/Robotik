@@ -87,11 +87,38 @@ The `grid_mecanum_arm` world fixes an arm on the deck of the Mecanum base, 0.12 
 
 The cell does the rest: the logic of the grid knows nothing of the arm but its metrics. After each step the team puts the base of the arm on the link of the base (`RobotTeam::mount`), so its skills get the right world pose of its flange. At `ideal` and `kinematic`, the joints of the arm reach their commands without mass (`KinematicJoints`). At `dynamic`, MuJoCo hangs the arm from the deck in one model: its motors move its joints, and its mass weighs on the base, which takes 10.85 s to reach the goal against 7.9 s without the arm. The assertions `grid.mount_error_max` and `grid.mount_yaw_max` check that the arm stays on the deck, also when the base tilts.
 
-It is not a full mobile manipulator yet:
+Two limits stay:
 
-- No planner or inverse kinematics sees the base and the arm as one chain: a whole-body motion (the base moves so that the arm reaches) is not possible.
 - The speed of the arm base counts the turn of the carrier, not the motion of its joints between the base and the link: exact on a base link, not on a moving link.
 - Robots nest one level: no arm on an arm on a base.
+- The whole-body controller of [Reach beyond the arm](#-reach-beyond-the-arm) knows no obstacle and no joint limit: the pull toward the start posture keeps the arm far from its limits in this scenario only.
+
+## 🎯 Reach beyond the arm
+
+The arm is less than 1 m long. In `grid_reach`, its tool must go 1.5 m forward and 0.5 m to the left of where it starts, and turn by 30 degrees. If the base drives first and the arm stretches after, two controllers share one job and each one ignores the errors of the other. Here one controller moves both together: whole-body control.
+
+```bash
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/LineFollower/scenarios/grid_reach.scenario.yaml
+```
+
+```text
+[PASS] controller.success  (controller.success = 1)
+[PASS] (< reach.distance 0.002)  (reach.distance = 0.000608456)
+[PASS] (< reach.angle 0.005)  (reach.angle = 0.000225273)
+[PASS] (> reach.base_travel 0.8)  (reach.base_travel = 1.55685)
+[PASS] default                  seed=0      controller succeeded at 5.91 s  time=5.91
+grid_reach: 1/1 runs passed
+```
+
+The controller `MobileManipulator` (`Robot/Mobility/MobileManipulator.hpp`) takes the base as three more joints of the arm: forward, sideways and turn (a base with two wheels has no sideways joint). At each period it computes how fast the tool moves for each of these speeds and for each arm joint: the Jacobian $J$, 6 rows (three of linear speed, three of turn speed) and one column per unknown. The base columns are simple formulas. The forward column is the heading of the base; the turn column moves the tool on a circle around the base centre. The arm columns come from Pinocchio (`Kinematics::getFrameJacobian`), turned into the world axes. The wanted speed of the tool $v$ is the error times a gain, 2 s⁻¹. The controller takes the smallest move that gives it:
+
+```math
+\dot z = W J^T \left(J W J^T + \lambda^2 I\right)^{-1} v
+```
+
+$\dot z$ holds the base and joint speeds, $W$ is diagonal: 1 for the joints and `base_weight` for the base (larger: the base does more of the move). $\lambda$ is zero far from a singular pose and grows when the arm is almost straight, so that the speeds stay finite (damped least squares). A second term pulls the arm toward its start posture, only in the directions that do not move the tool. The matrix to invert is always 6 × 6, whatever the number of joints: `track` solves it with a Cholesky factorisation in its own memory and allocates nothing (`make rt-witness`). When a speed passes its limit, all the speeds are scaled down together, so the tool keeps its direction.
+
+The logic `ReachLogic` (`src/Reach.cpp`) reads the estimated base and the arm joints, calls `track`, sends the base velocity to `MobileBase::drive` and adds the joint speeds to a position target of each joint. A speed command would not work at `dynamic`: the joints of the URDF have dry friction (0.4 N·m on joint 2) and the speed loop of the drives is proportional only, so a small speed such as 0.02 rad/s does not move the joint. The position loop is stiff enough to move it. The three levels pass: 6.11 s at `ideal`, 5.91 s at `kinematic` and 6.04 s at `dynamic`.
 
 ## 🧪 Try this
 
@@ -139,7 +166,7 @@ Restore the copy afterwards with `cp demos/LineFollower/scenarios/grid_mecanum.s
 
 By default the wheels have no physics. `KinematicBase` moves the base with the equations of the table, without slip, and no physics engine runs. A pass of the assertions then says that the table and the controller agree. It does not say that the wheels could push a real chassis: a wheel lifted from the floor, a slippery floor or a wall in the path changes nothing.
 
-With `physics.locomotion: dynamic`, MuJoCo rolls the base on free rollers that it builds from the wheel table ([Locomotion](../reference/04-scenario-file.md#-locomotion)). Masses, slip and contacts then act. Both grids pass: `grid_mecanum` in 7.9 s and `grid_kiwi` in 9.7 s. The 45 degree rollers of the Mecanum wheels lose about 4 % when the base goes sideways, so the estimate of the robot is up to 3.2 cm off before a line brings it back (0.5 cm at `kinematic`). The scenario accepts 4 cm. The omni wheels of the Kiwi base lose less: 1.3 cm. The tests of `tests/Scenario/TestLocomotion.cpp` drive the Mecanum base on ice, on a stand with its wheels in the air, into a wall and with a load of 20 kg. The arm of `grid_mecanum_arm` still needs a kinematic level: the arm is not fixed to the base in MuJoCo.
+With `physics.locomotion: dynamic`, MuJoCo rolls the base on free rollers that it builds from the wheel table ([Locomotion](../reference/04-scenario-file.md#-locomotion)). Masses, slip and contacts then act. Both grids pass: `grid_mecanum` in 7.9 s and `grid_kiwi` in 9.7 s. The 45 degree rollers of the Mecanum wheels lose about 4 % when the base goes sideways, so the estimate of the robot is up to 3.2 cm off before a line brings it back (0.5 cm at `kinematic`). The scenario accepts 4 cm. The omni wheels of the Kiwi base lose less: 1.3 cm. The tests of `tests/Scenario/TestLocomotion.cpp` drive the Mecanum base on ice, on a stand with its wheels in the air, into a wall and with a load of 20 kg.
 
 At the kinematic levels, the only error of the wheels is their size, fixed for a run. At `dynamic`, the wheels have the size of the URDF, so all the seeds give the same run on a grid. The encoders have no noise, and the delay of the wheels is the same for every run. The localization assumes that its error stays below half a metre (each dark pixel goes to the nearest line) and it does not know where it starts: the logic gives it the start pose. The controller follows the lines with two fixed laws; a trajectory follower shared with the line follower is future work.
 
@@ -153,21 +180,21 @@ The experiment `mobility_baseline` runs the line follower with five seeds and th
 mobility_baseline: 30/30 runs passed
 ```
 
-The experiment `locomotion_levels` plays the line follower, the two grids and the grid with the arm at the levels `ideal`, `kinematic` and `dynamic`, with the same seeds. At `ideal` and `kinematic` the seeds give the same wrong wheel sizes. Its `truth` cases keep the localization out of the comparison. All 90 runs pass. The grids are about 0.3 s slower at `ideal` (7.7 to 7.9 s against 7.3 to 7.5 s for `grid_mecanum`). The controller is proportional: at `ideal` the distance to the goal falls as $e^{-3t}$. At `kinematic`, the delay of the wheels adds a second pole: the loop has the poles $-3.7$ and $-16.3$ s⁻¹, and the slower one is faster than $-3$. So a delay that is small against the time of the controller makes the end of the approach shorter.
+The experiment `locomotion_levels` plays the line follower, the two grids, the grid with the arm and the whole-body reach at the levels `ideal`, `kinematic` and `dynamic`, with the same seeds. At `ideal` and `kinematic` the seeds give the same wrong wheel sizes. Its `truth` cases keep the localization out of the comparison. All 105 runs pass. The grids are about 0.3 s slower at `ideal` (7.7 to 7.9 s against 7.3 to 7.5 s for `grid_mecanum`). The controller is proportional: at `ideal` the distance to the goal falls as $e^{-3t}$. At `kinematic`, the delay of the wheels adds a second pole: the loop has the poles $-3.7$ and $-16.3$ s⁻¹, and the slower one is faster than $-3$. So a delay that is small against the time of the controller makes the end of the approach shorter.
 
 ```bash
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/LineFollower/experiments/locomotion_levels.experiment.yaml
 ```
 
 ```text
-locomotion_levels: 90/90 runs passed
+locomotion_levels: 105/105 runs passed
 ```
 
 The wheel geometry is written twice, in the URDF of the pack `robotik.robots.generic.holonomic` and in the sizes of `mobile.robot.yaml`: change both together. At `dynamic`, a wheel joint more than 1 cm from its place in the robot file, or one that turns the other way, stops the start with its name. The scenarios are in the LineFollower plugin, which needs OpenCV at build time, even if the grid uses none of it.
 
 ## 📁 Files
 
-`data/packs/robotik.robots.generic.holonomic/`: `mecanum.urdf`, `kiwi.urdf` (the bodies with their masses and the collision shape of the chassis, the wheels and their rollers, drawn only) and `mobile.robot.yaml` (`mecanum_base`, `kiwi_base` and their actuator `drive`). `demos/LineFollower/`: `worlds/grid_*.world.yaml`, `scenarios/grid_*.scenario.yaml`, `src/Grid.hpp`, `src/Grid.cpp` (the logic, the localization on the lines, the floor camera), the panel **Grid goal** in `src/Plugin.cpp`, and `experiments/mobility_baseline.experiment.yaml`.
+`data/packs/robotik.robots.generic.holonomic/`: `mecanum.urdf`, `kiwi.urdf` (the bodies with their masses and the collision shape of the chassis, the wheels and their rollers, drawn only) and `mobile.robot.yaml` (`mecanum_base`, `kiwi_base` and their actuator `drive`). `demos/LineFollower/`: `worlds/grid_*.world.yaml`, `scenarios/grid_*.scenario.yaml`, `src/Grid.hpp`, `src/Grid.cpp` (the logic, the localization on the lines, the floor camera), `src/Reach.hpp`, `src/Reach.cpp` (the whole-body reach), the panel **Grid goal** in `src/Plugin.cpp`, and `experiments/mobility_baseline.experiment.yaml`.
 
 ## 🔗 See also
 

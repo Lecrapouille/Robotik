@@ -291,6 +291,45 @@ Pose Kinematics::getFramePose(std::size_t p_frame,
 }
 
 // -----------------------------------------------------------------------------
+Pose Kinematics::getFrameJacobian(std::size_t p_frame,
+                                  std::span<double const> p_q,
+                                  std::span<double> p_jacobian) const
+{
+    pinocchio::Model const& model = m_impl->model;
+    IkWorkspace& work = *m_impl->ik;
+    work.q = Eigen::Map<Eigen::VectorXd const>(
+        p_q.data(), static_cast<Eigen::Index>(p_q.size()));
+    auto const frame = static_cast<pinocchio::FrameIndex>(p_frame);
+    pinocchio::forwardKinematics(model, work.data, work.q);
+    pinocchio::updateFramePlacements(model, work.data);
+    if (p_jacobian.size() == 6U * static_cast<std::size_t>(model.nv))
+    {
+        // Only the columns of the joints above the frame are written.
+        work.jacobian.setZero();
+        pinocchio::computeFrameJacobian(model,
+                                        work.data,
+                                        work.q,
+                                        frame,
+                                        pinocchio::LOCAL_WORLD_ALIGNED,
+                                        work.jacobian);
+        for (Eigen::Index row = 0; row < 6; ++row)
+        {
+            for (Eigen::Index column = 0; column < model.nv; ++column)
+            {
+                p_jacobian[static_cast<std::size_t>(row * model.nv + column)] =
+                    work.jacobian(row, column);
+            }
+        }
+    }
+    pinocchio::SE3 const& placement = work.data.oMf[frame];
+    Eigen::Quaterniond const rotation(placement.rotation());
+    return Pose{ { placement.translation().x(),
+                   placement.translation().y(),
+                   placement.translation().z() },
+                 { rotation.w(), rotation.x(), rotation.y(), rotation.z() } };
+}
+
+// -----------------------------------------------------------------------------
 Pose Kinematics::getFramePose(std::size_t p_frame) const
 {
     pinocchio::SE3 const& placement = m_impl->data->oMf[p_frame];

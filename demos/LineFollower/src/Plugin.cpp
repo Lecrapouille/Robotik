@@ -7,6 +7,7 @@
 
 #include "Grid.hpp"
 #include "LineFollowerLogic.hpp"
+#include "Reach.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
@@ -33,7 +34,8 @@ public:
               { { "line_follower", robotik::logic<LineFollowerLogic>(1.0) },
                 { "grid_mecanum", makeGrid },
                 { "grid_kiwi", makeGrid },
-                { "grid_mecanum_arm", makeGrid } })
+                { "grid_mecanum_arm", makeGrid },
+                { "grid_reach", robotik::logic<ReachLogic>() } })
     {
     }
 
@@ -41,6 +43,10 @@ public:
     void setup(robotik::Host& p_host, std::string_view p_scenario) override
     {
         ScenarioPlugin::setup(p_host, p_scenario);
+        if (p_scenario == "grid_reach")
+        {
+            return;
+        }
         if (p_scenario != "line_follower")
         {
             p_host.addPanel("grid",

@@ -120,6 +120,8 @@ flowchart TD
 
 A localization (odometry, landmarks) reads the `Robot` and writes its result with `RobotRuntime::estimateBase`: it lives on the runtime side, in the scenario logic or the plugin. `WheelOdometry` (`Robot/Mobility/WheelOdometry.hpp`) adds the moves that the wheels measure (`MobileBase::getVelocity`) and gives the `BaseState` to write; a landmark corrects it. The skills read the estimate only with `localization: plugin`; with `truth`, `estimateBase` is ignored. The [line follower](../../case-studies/line-follower.md) corrects it with tags, the [holonomic grid](../../case-studies/holonomic-grid.md) with the lines of the floor.
 
+An arm on a mobile base reaches farther when both move together. `MobileManipulator` (`Robot/Mobility/MobileManipulator.hpp`) takes the estimated base pose and the arm joints at each period and gives the base velocity (for `MobileBase::drive`) and the joint speeds that bring the tool to a target ([whole-body control](../glossary.md)). It allocates nothing in `track`. The [holonomic grid](../../case-studies/holonomic-grid.md#-reach-beyond-the-arm) uses it in `grid_reach`.
+
 Two things a skill does not find on its `Robot`: the time, given at each tick in `RobotContext::time` and `dt` (the clock is `RobotRuntime::getTime`), and the truth (a skill reads the beliefs and `Robot::getBase`; the true base is `RobotRuntime::getTrueBase`).
 
 ## 🏗 How a robot is created
@@ -272,6 +274,7 @@ auto real = robotik::StandaloneRobot::open(
 | `requireFramePose("frame")`, `requireWorldPose("frame")` | Forward kinematics, in the base frame or the world frame |
 | `inverseKinematics("frame", pose, goal)` | Joint values that put a frame at a pose, or nothing |
 | `getKinematics().solveIK(frameId, pose, seed, solution, goal)` | Same search in the control cycle: the frame found once (`getFrameId`), the joint values written in your memory, no allocation |
+| `getKinematics().getFrameJacobian(frameId, q, jacobian)` | Pose of a frame and how it moves with each joint (6 rows: linear then angular speed, base axes), in your memory, no allocation: for a speed controller |
 | `getFramePose(link)` | Pose of a link found once (`requireLink`), in the base frame, without a search by name |
 | `requireLink("frame")` then `getWorldPose(link)` | A link found once, then its pose with no search by name (hot loops) |
 | `getBase()` | The estimated base |

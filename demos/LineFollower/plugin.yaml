@@ -37,6 +37,7 @@ scenarios:
     - { id: grid_mecanum, name: Grid - Mecanum, file: grid_mecanum.scenario.yaml }
     - { id: grid_kiwi, name: Grid - Kiwi, file: grid_kiwi.scenario.yaml }
     - { id: grid_mecanum_arm, name: Grid - Mecanum Arm, file: grid_mecanum_arm.scenario.yaml }
+    - { id: grid_reach, name: Grid - Whole-body Reach, file: grid_reach.scenario.yaml }
 
 experiments:
   directory: experiments

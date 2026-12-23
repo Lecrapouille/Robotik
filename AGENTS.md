@@ -83,7 +83,10 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Devices, Resources, Actuators, TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
             Mobility/ (MobileBase: the wheels of a mobile base as one actuator,
             `type: mobile_base`, drive(velocity) over Common/Mobility/WheelLayout;
-            WheelOdometry: wheels -> estimated BaseState for estimateBase),
+            WheelOdometry: wheels -> estimated BaseState for estimateBase;
+            MobileManipulator: whole-body control, track(target, base, q) ->
+            base velocity + joint speeds, weighted least squares, no allocation;
+            Kinematics::getFrameJacobian for the arm columns),
             Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer;
             only src/RobotIK/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio)
@@ -152,7 +155,8 @@ Plugins: HelloWorld (tutorial + test fixture), Chatbot (tutorial: a
 language model answers and calls dialog tools; HTTP models in
 src/llm/, linked by the hosts), PickAndPlace (reference: BT,
 faults, RL scenario), Painter, LineFollower (+ grid_* scenarios: Mecanum/Kiwi
-holonomic bases, Grid goal panel, an arm copied onto the base), FlyBrain, HumanoidWalk (ONNX policy),
+holonomic bases, Grid goal panel, an arm on the base (attach), grid_reach:
+whole-body reach), FlyBrain, HumanoidWalk (ONNX policy),
 DualArm (two robots, parallel and temporal PDDL plans), MicroDuck (a small
 walking robot pushing a box in a room, ONNX policy), Reception (people
 played by a story in the hall of a reception robot; the robot looks at,
