@@ -585,7 +585,16 @@ void PlanExecutor::plan(CellContext const& p_context, std::string p_cause)
     }
     if (m_plan.empty())
     {
-        m_state = PlanState::Succeeded;
+        // Nothing to do: the goal holds in the problem. It must also hold
+        // in the beliefs (the same check as at the end of a plan).
+        if (std::string missing = goalReached(p_context); missing.empty())
+        {
+            m_state = PlanState::Succeeded;
+        }
+        else
+        {
+            retry(p_context, std::move(missing));
+        }
         return;
     }
     compile();
@@ -1060,6 +1069,13 @@ std::string PlanExecutor::goalReached(CellContext const& p_context) const
     for (Literal const& goal : m_spec.goal)
     {
         Truth const value = evaluate(goal.atom, p_context);
+        // verify: observed is strict: a goal the beliefs cannot tell is
+        // not confirmed, so not reached.
+        if (value == Truth::Unknown && m_spec.observed)
+        {
+            return "plan done but goal " + toString(goal) +
+                   " not confirmed by the beliefs";
+        }
         if (value != Truth::Unknown && (value == Truth::True) != goal.positive)
         {
             return "plan done but goal " + toString(goal) + " not reached";

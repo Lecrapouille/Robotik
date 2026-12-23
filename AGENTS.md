@@ -73,6 +73,12 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Status, TreeTypes (tree types without BlackThorn)
             Mobility/ (WheelLayout: wheel table of a mobile base, speeds <->
             base velocity, least squares odometry; integrate: exact arc)
+            Estimation/ (ConstantVelocityAxis: one axis of a Kalman filter,
+            predict/correct/mahalanobis; PersonTracker keeps one per floor
+            axis; Existence: filtered confidence with a hysteresis, weigh;
+            Beliefs::Tracking uses both: perception.tracking (true or
+            { range, smallest_size }), WorldObject::kind (class) matches a
+            class detection, (confirmed o) (visible o) (located o), track.*)
   Hal/      what a backend implements and sees: RobotBackend, RobotIo (joint
             commands in, measures out), PhysicsWorld (simulation only),
             JointTypes, Measurements, ToolMount, Clock, Pacer
@@ -143,6 +149,9 @@ src/capi/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, o
              own error `rkv_last_error`) over librobotik-viewer: window or EGL context, the maker, draw, picture, path of a tool (`rkv_trail`) and marks
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
+demos/common/  headers shared by demos: PolicyRuntime (ONNX policy), OnnxVision + YoloxDetector,
+             LimxWalk (LimX walking policy, WalkDrive, Stand/Walk skills)
+             (YOLOX, any COCO kind: people in Reception, cups in HumanoidWalk)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
 examples/    small programs over the libraries, built, not run by the tests (robotik-example-view: a window)
 tests/       GoogleTest; tests/Plugin uses doc/tutorials/HelloWorld as fixture
@@ -156,7 +165,8 @@ language model answers and calls dialog tools; HTTP models in
 src/llm/, linked by the hosts), PickAndPlace (reference: BT,
 faults, RL scenario), Painter, LineFollower (+ grid_* scenarios: Mecanum/Kiwi
 holonomic bases, Grid goal panel, an arm on the base (attach), grid_reach:
-whole-body reach), FlyBrain, HumanoidWalk (ONNX policy),
+whole-body reach), FlyBrain, HumanoidWalk (ONNX policy; serve_coffee: PDDL;
+serve_coffee_vision: the head camera finds the cups),
 DualArm (two robots, parallel and temporal PDDL plans), MicroDuck (a small
 walking robot pushing a box in a room, ONNX policy), Reception (people
 played by a story in the hall of a reception robot; the robot looks at,
@@ -278,7 +288,9 @@ sources. At run time the hosts find the built packages with
   unique), C++ reserves `devices.getResource(device)`;
   `SkillSpec::robot` says which robot a skill drives; with several
   robots the beliefs are in the world frame (`beliefFrame(mission)`), a
-  robot alone keeps its base frame; a skill calls `toBase(context, p)`. No
+  robot alone keeps its base frame unless the scenario writes
+  `perception.frame: world` (a robot that walks and sees); a skill calls
+  `toBase(context, p)`, `isInBaseFrame(context)` tells the frame. No
   robot is implicit: `requireRobot(id)` / `findRobot(id)` (`requireRuntime`,
   `findRuntime`); `robot()`, `runtime()`, `requireContext()`, `onlyRobot(desc)`
   throw with several robots. A device: `robot.requireSensor<T>(name)`,

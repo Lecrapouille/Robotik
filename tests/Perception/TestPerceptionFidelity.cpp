@@ -12,6 +12,7 @@
 
 #include "PickPlaceLogic.hpp"
 
+#include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Simulation/Package/RunReport.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
@@ -128,4 +129,123 @@ TEST(PerceptionFidelity, ObservedEffectsNeedAFreshObservation)
         runFor(simulation, 60.0);
         EXPECT_NE(simulation.outcome(), robotik::Simulation::Outcome::ControllerSucceeded);
     }
+}
+
+// ----------------------------------------------------------------------------
+//! One arm away from the origin and turned, and a box in front of it.
+static char const* const OFFSET_ARM = R"(
+id: offset_arm
+entities:
+  - id: arm
+    type: robot
+    model: robotik.robots.generic.arm6.robot_6axis
+    pose: { position: [2.0, 1.0, 0.0], rpy: [0, 0, 1.5707963] }
+  - id: box
+    type: prop
+    shape: { type: box, size: [0.05, 0.05, 0.05] }
+    pose: { position: [2.0, 1.5, 0.025] }
+)";
+
+// ----------------------------------------------------------------------------
+TEST(PerceptionFidelity, AWorldFrameKeepsTheBeliefsWhereTheThingsAre)
+{
+    // A robot that walks writes its beliefs in the world frame: they stay
+    // where the objects are while its base moves.
+    for (robotik::BeliefFrame const frame :
+         { robotik::BeliefFrame::Robot, robotik::BeliefFrame::World })
+    {
+        bool const world = frame == robotik::BeliefFrame::World;
+        robotik::Scenario scenario;
+        scenario.mission.id = "offset_arm";
+        scenario.mission.perception.fidelity =
+            robotik::PerceptionFidelity::Truth;
+        scenario.mission.perception.frame = frame;
+        scenario.cell =
+            robotik::readWorld(robotik::ConfigNode::parse(OFFSET_ARM).take(),
+                               ".",
+                               testAssets())
+                .take();
+        auto opened =
+            robotik::require(robotik::StandaloneSimulation::open(scenario));
+        robotik::Simulation& simulation = opened.simulation();
+        simulation.step(robotik::Seconds(0.01));
+        robotik::RobotContext const& context =
+            simulation.mission().requireContext();
+        robotik::Pose const base = context.robot.getBase().pose;
+        ASSERT_GT(robotik::norm(base.position), 1.0); // the frames differ
+        EXPECT_EQ(robotik::isInBaseFrame(context), !world);
+        robotik::Vector3 const truth =
+            simulation.cell().requirePose("box").position;
+        robotik::Vector3 const belief =
+            simulation.mission().getBeliefs().find("box")->position;
+        robotik::Vector3 const expected =
+            world ? truth : base.inverse() * truth;
+        EXPECT_NEAR(robotik::distance(belief, expected).value(), 0.0, 1e-9)
+            << world;
+        // A skill finds the same point in its base frame either way, and a
+        // host draws it at the same place.
+        EXPECT_NEAR(robotik::distance(robotik::toBase(context, belief),
+                                      base.inverse() * truth)
+                        .value(),
+                    0.0,
+                    1e-9)
+            << world;
+        EXPECT_NEAR(
+            robotik::distance(
+                robotik::beliefFrame(simulation.mission()) * belief, truth)
+                .value(),
+            0.0,
+            1e-9)
+            << world;
+    }
+}
+
+// ----------------------------------------------------------------------------
+TEST(PerceptionFidelity, AnUnknownBeliefFrameIsALoadError)
+{
+    robotik::ScenarioSource source =
+        robotik::loadScenarioSource(
+            repoFile(
+                "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml"))
+            .take();
+    ASSERT_TRUE(robotik::overrideValue(
+        source, "scenario.perception.frame", robotik::ConfigNode("map")));
+    auto const read = robotik::readScenario(source, testAssets());
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().find("perception.frame"), std::string::npos)
+        << read.error();
+}
+
+// -----------------------------------------------------------------------------
+TEST(PerceptionFidelity, TheScenarioTurnsTheTrackingOfObjectsOn)
+{
+    robotik::ScenarioSource source =
+        robotik::loadScenarioSource(
+            repoFile(
+                "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml"))
+            .take();
+    auto read = robotik::readScenario(source, testAssets());
+    ASSERT_TRUE(read) << read.error();
+    EXPECT_FALSE(read.value().mission.perception.tracking);
+
+    ASSERT_TRUE(robotik::overrideValue(
+        source, "scenario.perception.tracking", robotik::ConfigNode("true")));
+    read = robotik::readScenario(source, testAssets());
+    ASSERT_TRUE(read) << read.error();
+    EXPECT_TRUE(read.value().mission.perception.tracking);
+
+    EXPECT_EQ(read.value().mission.perception.tracking->smallest_size, 16.0);
+
+    ASSERT_TRUE(robotik::overrideValue(
+        source,
+        "scenario.perception.tracking",
+        robotik::ConfigNode::parse("{ smallest_size: 40 }").take()));
+    read = robotik::readScenario(source, testAssets());
+    ASSERT_TRUE(read) << read.error();
+    ASSERT_TRUE(read.value().mission.perception.tracking);
+    EXPECT_EQ(read.value().mission.perception.tracking->smallest_size, 40.0);
+
+    ASSERT_TRUE(robotik::overrideValue(
+        source, "scenario.perception.tracking", robotik::ConfigNode("maybe")));
+    EXPECT_FALSE(robotik::readScenario(source, testAssets()));
 }

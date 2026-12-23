@@ -30,7 +30,7 @@ The truth is out of reach of the decisions. `RoboticCell` is in the simulation l
 
 The commands go through a holder. An actuator calls `ResourceManager::checkWrite` before each command: if another owner holds the resource, it throws `std::logic_error`. Only the skill that the scheduler admitted can move the arm. The safety writer (`SAFETY`, used by `RobotRuntime::secure`) passes in all cases, so a failed actuator always reaches its safe state ([Resources](08-resources.md)).
 
-Each belief says where it comes from. A `WorldObject` of the beliefs carries a `BeliefSource`: `Prior` (told by the scenario logic), `Sensed` (seen by the perception), `NoisyTruth` or `Truth` (a mock written by the simulation). A robot does not use it to decide, but a run report and a test can tell a real detection from a mock ([Truth and belief](10-truth-and-belief.md)).
+Each belief says where it comes from. A `WorldObject` of the beliefs carries a `BeliefSource`: `Prior` (told by the scenario logic), `Sensed` (seen by the perception), `NoisyTruth` or `Truth` (a mock written by the simulation), `Carried` (moved by the skill of the robot that carries it: the robot knows where it put the object on itself, no sensor saw it there). A robot does not use it to decide, but a run report and a test can tell a real detection from a mock ([Truth and belief](10-truth-and-belief.md)).
 
 ## 🔁 One value through one step
 

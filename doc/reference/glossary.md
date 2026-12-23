@@ -16,7 +16,7 @@ The words of RobotIK, in simple English. The comments of the headers use them; e
 | **Robot** | One robot: its joints, sensors, actuators and kinematics. | `include/RobotIK/Robot/` |
 | **Backends** | The engines that simulate the joints and the world (MuJoCo, another simulator). | `include/RobotIK/Simulation/Backends/` |
 | **Hal** | What a backend implements and sees: the hardware abstraction layer. | `include/RobotIK/Hal/` |
-| **Common** | Small tools every layer uses: units, errors, signals, random, conditions. | `include/RobotIK/Common/` |
+| **Common** | Small tools every layer uses: units, errors, signals, random, conditions, the equations of wheels and of filters (Kalman). | `include/RobotIK/Common/` |
 
 A layer only uses the layers under it; `make check-layers` checks it. Cell and Autonomy are side by side: they do not see each other, so a skill cannot read the truth. The layers are built into three shared libraries: Common, Hal and Robot form `librobotik-rt`; Autonomy and Mission form `librobotik-core`; Backends, Sim, Cell and Package form `librobotik-simulation`. Viewer, above them, forms `librobotik-viewer`: the 3D view ([The layers](../architecture/02-the-layers.md)).
 
@@ -41,6 +41,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Jog**: move the robot by one small step each time a button is pushed: one joint (joint jog) or the tool along a line or about an axis (tool jog, which needs IK). See [The teach pendant](../concepts/04-teach-pendant.md).
 - **Joint**: an axis between two links. *Revolute* turns (radians); *prismatic* slides (metres).
 - **Jerk**: how fast the acceleration changes. A large jerk shakes the robot and wears its gears.
+- **Kalman filter**: a filter that smooths noisy measures and estimates what is not measured (a speed from positions). It keeps an estimate and its doubt (a covariance); between two measures it moves the estimate and grows the doubt, and a measure moves the estimate towards it by the ratio of the two doubts. The score of a detector is not a doubt on the position: do not use one for the other. `Common/Estimation/ConstantVelocity.hpp` gives one axis with a constant speed; the people tracker uses two.
 - **Kinematics**: the geometry of the robot: where each link is for given joint angles. RobotIK uses Pinocchio for it.
 - **Latency**: the delay between the moment a sensor measures and the moment the reading is available.
 - **Lease**: the right to use a set of resources, given all at once or not at all. It gives them back when it is released. See [Resources and arbitration](../architecture/08-resources.md).
@@ -126,6 +127,7 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 - **Approach speed**: the speed of a person toward the robot: positive when the person comes nearer, negative when it goes away. See [Perceiving people](../concepts/10-perceiving-people.md#-who-comes-the-speed-toward-the-robot).
 - **Belief**: what the robot thinks is true about an object (its pose, if it is held) or a person (its position, its speed). Beliefs live in the `Beliefs`. They can be wrong or old.
 - **Embedding**: a list of numbers a network gives for a face; two faces of the same person give near lists. See [Perceiving people](../concepts/10-perceiving-people.md#-who-it-is-the-face).
+- **Existence confidence**: how sure the robot is that an object it tracks is there, from 0 to 1. Each picture gives an evidence: 1 for a detection, 0 when the object should show and does not, none when it cannot show (out of view, hidden by another detection, too far). The confidence moves slowly towards the evidence, so one bad picture does not change it much (0.9 becomes 0.74); a long time without evidence does not make the next one weigh more. A hysteresis then says if the object is confirmed: it enters at 0.75 after three detections and leaves at 0.35. It is not the score of the detector, and not the doubt on the position. `Common/Estimation/Existence.hpp`; the beliefs use it with `perception.tracking: true`, a condition reads it with `(confirmed o)`.
 - **Hysteresis**: a margin that stops a decision from changing back and forth near a threshold (the robot looks at another person only when that person is clearly more important).
 - **Belief error**: the gap between a belief and the truth, measured by the conditions `believed`, `belief_error` and `base_error`. See [Check what the robot believes](04-scenario-file.md#-check-what-the-robot-believes).
 - **Controller**: what decides in a mission: a behavior tree, a PDDL planner, a GRAFCET, or the scenario logic.

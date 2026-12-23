@@ -19,45 +19,6 @@ namespace robotik
 static constexpr double NEW_SPEED_VARIANCE = 4.0;
 
 // -----------------------------------------------------------------------------
-//! Moves one axis of a constant velocity Kalman filter by @p p_dt.
-//! @param p_position, p_velocity The state along the axis.
-//! @param p_cov (position variance, covariance, velocity variance).
-//! @param p_q Variance of the acceleration noise per second.
-static void predictAxis(double& p_position,
-                        double p_velocity,
-                        std::array<double, 3>& p_cov,
-                        double p_dt,
-                        double p_q)
-{
-    p_position += p_velocity * p_dt;
-    auto& [pp, pv, vv] = p_cov;
-    pp += 2.0 * p_dt * pv + p_dt * p_dt * vv + p_q * p_dt * p_dt * p_dt / 3.0;
-    pv += p_dt * vv + p_q * p_dt * p_dt / 2.0;
-    vv += p_q * p_dt;
-}
-
-// -----------------------------------------------------------------------------
-//! Corrects one axis of a constant velocity Kalman filter with a measured
-//! position @p p_measure of variance @p p_r.
-static void correctAxis(double& p_position,
-                        double& p_velocity,
-                        std::array<double, 3>& p_cov,
-                        double p_measure,
-                        double p_r)
-{
-    auto& [pp, pv, vv] = p_cov;
-    double const s = pp + p_r;
-    double const kp = pp / s;
-    double const kv = pv / s;
-    double const innovation = p_measure - p_position;
-    p_position += kp * innovation;
-    p_velocity += kv * innovation;
-    vv -= kv * pv;
-    pv *= (1.0 - kp);
-    pp *= (1.0 - kp);
-}
-
-// -----------------------------------------------------------------------------
 void PersonTracker::detect(CameraFrame const& /*p_frame*/,
                            Detections& p_detections)
 {
@@ -135,8 +96,9 @@ void PersonTracker::predict(Seconds p_stamp)
             continue;
         }
         Filter& filter = m_filters[t];
-        predictAxis(filter.position.x, filter.velocity.x, filter.cov_x, dt, q);
-        predictAxis(filter.position.y, filter.velocity.y, filter.cov_y, dt, q);
+        Seconds const step(dt);
+        robotik::predict(filter.x, step, q);
+        robotik::predict(filter.y, step, q);
         m_tracks[t].stamp = p_stamp;
         publish(t);
     }
@@ -145,9 +107,11 @@ void PersonTracker::predict(Seconds p_stamp)
 // -----------------------------------------------------------------------------
 void PersonTracker::publish(std::size_t p_index)
 {
-    m_tracks[p_index].position = m_filters[p_index].position;
-    m_tracks[p_index].velocity =
-        withUnit<LinearVelocity>(m_filters[p_index].velocity);
+    Filter const& filter = m_filters[p_index];
+    m_tracks[p_index].position =
+        Vector3(filter.x.position, filter.y.position, filter.z);
+    m_tracks[p_index].velocity = withUnit<LinearVelocity>(
+        Vector3(filter.x.velocity, filter.y.velocity, 0.0));
 }
 
 // -----------------------------------------------------------------------------
@@ -158,11 +122,9 @@ void PersonTracker::correct(std::size_t p_index,
     double const r =
         m_settings.measure_noise.value() * m_settings.measure_noise.value();
     Filter& filter = m_filters[p_index];
-    correctAxis(
-        filter.position.x, filter.velocity.x, filter.cov_x, p_point.x, r);
-    correctAxis(
-        filter.position.y, filter.velocity.y, filter.cov_y, p_point.y, r);
-    filter.position.z = p_point.z;
+    robotik::correct(filter.x, p_point.x, r);
+    robotik::correct(filter.y, p_point.y, r);
+    filter.z = p_point.z;
     filter.seen = p_stamp;
     ++filter.hits;
     Track& track = m_tracks[p_index];
@@ -269,9 +231,11 @@ void PersonTracker::track(Detections& p_detections)
         double const r =
             m_settings.measure_noise.value() * m_settings.measure_noise.value();
         Filter& filter = m_filters.emplace_back();
-        filter.position = sure[s].point;
-        filter.cov_x = { r, 0.0, NEW_SPEED_VARIANCE };
-        filter.cov_y = { r, 0.0, NEW_SPEED_VARIANCE };
+        filter.x =
+            makeConstantVelocityAxis(sure[s].point.x, r, NEW_SPEED_VARIANCE);
+        filter.y =
+            makeConstantVelocityAxis(sure[s].point.y, r, NEW_SPEED_VARIANCE);
+        filter.z = sure[s].point.z;
         filter.seen = p_detections.stamp;
         filter.hits = 1U;
         Track& track = m_tracks.emplace_back();

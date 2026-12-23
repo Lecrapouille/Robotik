@@ -1,0 +1,62 @@
+# The robot is told that the espresso is on table1; a person took it away
+# at the start. Inspect fails there, the robot doubts the place it was told
+# and searches the counter and table2: no cup. With no surface left, there
+# is no plan and the run fails. A cup that is not seen is never served, and
+# the robot is never sure of it. Read doc/case-studies/humanoid-coffee.md.
+scenario:
+  id: find_missing
+  description: Search a cup that a person took away; the plan must fail.
+  world: worlds/house.world.yaml
+  seed: 1
+  controller:
+    planner:
+      domain: scenarios/cafe_vision.domain.pddl
+      search: eager-lama
+      verify: observed
+      replan: { max: 6 }               # enough to search every surface
+      facts:
+        - (surface counter)
+        - (surface table1)
+        - (surface table2)
+        - (expected espresso table1)     # wrong: a person took it away
+      goal:
+        - (on espresso table1)
+
+  localization: truth
+  perception:
+    fidelity: truth
+    frame: world
+    # A doubt per cup and a confidence that it is there. YOLOX nano misses
+    # a cup smaller than 40 px: such a miss is no evidence.
+    tracking: { smallest_size: 40 }
+    overrides: { coffee: sensed, espresso: sensed }
+  physics: { fidelity: abstract }
+  timeout: 90
+
+  story:
+    events:
+      - id: someone_takes_the_cup
+        start: (> time 0.1)
+        actions:
+          - move_cup: { cup: espresso, to: away }
+
+  parameters:
+    stand_duration: 1.0
+    tiled_ground: false
+    cup_looks:
+      coffee: robotik.house.coffee
+      espresso: robotik.house.espresso
+    cup_colours:
+      coffee: [1.0, 0.80, 0.34]
+      espresso: [0.93, 0.38, 0.21]
+
+  assertions:
+    - (== controller.success 0)
+    - (> planner.replans 0)            # it tried again before giving up
+    # It looked where it was told, then on every other surface.
+    - (memory looked_espresso_table1)
+    - (memory looked_espresso_counter)
+    - (memory looked_espresso_table2)
+    - (== (confirmed espresso) 0)      # never sure of a cup never seen
+    - (== (located espresso) 0)        # nor of where it is
+    - { condition: (> humanoid.height_min 0.7), phase: always }

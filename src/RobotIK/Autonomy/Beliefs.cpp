@@ -15,6 +15,18 @@
 namespace robotik
 {
 
+//! Part of the picture, on each side, where a miss gives no evidence: an
+//! object at the edge may be cut and not detected.
+static constexpr double VIEW_MARGIN = 0.1;
+
+// -----------------------------------------------------------------------------
+//! @return @p p_value squared.
+// -----------------------------------------------------------------------------
+static double square(double p_value)
+{
+    return p_value * p_value;
+}
+
 // -----------------------------------------------------------------------------
 LinearVelocity approachSpeed(WorldPerson const& p_person,
                              Vector3 const& p_point)
@@ -88,14 +100,21 @@ void Beliefs::forgetPerson(std::string_view p_name)
 }
 
 // -----------------------------------------------------------------------------
-WorldObject&
-Beliefs::add(std::string p_name, Vector3 p_position, Vector3 p_size)
+WorldObject& Beliefs::add(std::string p_name,
+                          Vector3 p_position,
+                          Vector3 p_size,
+                          std::string_view p_kind)
 {
     WorldObject* object = find(p_name);
     if (object == nullptr)
     {
         object = &m_objects.emplace_back();
         object->name = std::move(p_name);
+        m_filters.emplace_back();
+    }
+    if (!p_kind.empty())
+    {
+        object->kind = std::string(p_kind);
     }
     object->position = p_position;
     object->size = p_size;
@@ -103,7 +122,260 @@ Beliefs::add(std::string p_name, Vector3 p_position, Vector3 p_size)
     object->seen = Seconds(-1.0);
     object->observations = 0;
     object->source = BeliefSource::Prior;
+    object->existence = {};
+    object->position_variance = 0.0;
+    object->state = TrackState::Tentative;
+    if (m_tracking)
+    {
+        restart(std::size_t(object - m_objects.data()));
+    }
     return *object;
+}
+
+// -----------------------------------------------------------------------------
+void Beliefs::setTracking(Tracking const& p_tracking)
+{
+    m_tracking = p_tracking;
+    for (std::size_t i = 0; i < m_objects.size(); ++i)
+    {
+        restart(i);
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Beliefs::restart(std::size_t p_index)
+{
+    WorldObject& object = m_objects[p_index];
+    Filter& filter = m_filters[p_index];
+    double const variance = square(m_tracking->prior_noise.value());
+    filter.x = makeConstantVelocityAxis(object.position.x, variance, 0.0);
+    filter.y = makeConstantVelocityAxis(object.position.y, variance, 0.0);
+    filter.z = makeConstantVelocityAxis(object.position.z, variance, 0.0);
+    filter.stamp = Seconds(-1.0);
+    filter.confirmed_once = false;
+    object.existence = {};
+    object.position_variance = variance;
+    object.state = TrackState::Tentative;
+}
+
+// -----------------------------------------------------------------------------
+void Beliefs::drift(std::size_t p_index, Seconds p_stamp)
+{
+    Filter& filter = m_filters[p_index];
+    double const dt = (p_stamp - filter.stamp).value();
+    if (filter.stamp.value() < 0.0 || !(dt > 0.0))
+    {
+        filter.stamp = std::max(filter.stamp, p_stamp);
+        return;
+    }
+    double const growth = square(m_tracking->drift) * dt;
+    double const most = square(m_tracking->prior_noise.value());
+    for (ConstantVelocityAxis* axis : { &filter.x, &filter.y, &filter.z })
+    {
+        axis->position_variance =
+            std::max(axis->position_variance,
+                     std::min(axis->position_variance + growth, most));
+    }
+    filter.stamp = p_stamp;
+}
+
+// -----------------------------------------------------------------------------
+double Beliefs::gated(std::size_t p_index,
+                      Vector3 const& p_point,
+                      double p_variance,
+                      Seconds p_stamp)
+{
+    WorldObject const& object = m_objects[p_index];
+    Filter const& filter = m_filters[p_index];
+    drift(p_index, p_stamp);
+    // An object of known size rests on a support: its height is kept.
+    bool const rests = object.size.z > 0.0;
+    double distance = mahalanobis(filter.x, p_point.x, p_variance) +
+                      mahalanobis(filter.y, p_point.y, p_variance);
+    if (!rests)
+    {
+        distance += mahalanobis(filter.z, p_point.z, p_variance);
+    }
+    return distance / (rests ? CHI2_95_2D : CHI2_95_3D);
+}
+
+// -----------------------------------------------------------------------------
+bool Beliefs::observeTracked(std::size_t p_index,
+                             Vector3 const& p_point,
+                             double p_variance,
+                             float p_confidence,
+                             Seconds p_stamp,
+                             bool p_height)
+{
+    WorldObject& object = m_objects[p_index];
+    Filter& filter = m_filters[p_index];
+    bool const rests = object.size.z > 0.0;
+    if (gated(p_index, p_point, p_variance, p_stamp) <= 1.0)
+    {
+        (void)correct(filter.x, p_point.x, p_variance);
+        (void)correct(filter.y, p_point.y, p_variance);
+        if (!rests)
+        {
+            (void)correct(filter.z, p_point.z, p_variance);
+        }
+    }
+    else if ((object.state == TrackState::Lost || object.observations == 0U) &&
+             std::isfinite(p_point.x) && std::isfinite(p_point.y) &&
+             std::isfinite(p_point.z))
+    {
+        // Reacquisition: a lost object is where it is seen again, at the
+        // measured height when the point measures it (another table). A
+        // prior never seen is a hint, not a sighting: the first detection
+        // of its name wins.
+        if (rests && p_height)
+        {
+            object.position.z = p_point.z;
+        }
+        filter.x = makeConstantVelocityAxis(p_point.x, p_variance, 0.0);
+        filter.y = makeConstantVelocityAxis(p_point.y, p_variance, 0.0);
+        filter.z = makeConstantVelocityAxis(
+            rests ? object.position.z : p_point.z, p_variance, 0.0);
+        if (object.observations > 0U)
+        {
+            ++m_counts.reacquisitions;
+        }
+    }
+    else
+    {
+        ++m_counts.refused;
+        return false;
+    }
+    object.position = { filter.x.position,
+                        filter.y.position,
+                        rests ? object.position.z : filter.z.position };
+    object.confidence = p_confidence;
+    object.seen = p_stamp;
+    object.source = BeliefSource::Sensed;
+    ++object.observations;
+    (void)weigh(object.existence, 1.0, p_stamp, m_tracking->existence);
+    publish(p_index, true);
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+void Beliefs::miss(std::size_t p_index, Seconds p_stamp)
+{
+    drift(p_index, p_stamp);
+    (void)weigh(
+        m_objects[p_index].existence, 0.0, p_stamp, m_tracking->existence);
+    publish(p_index, false);
+}
+
+// -----------------------------------------------------------------------------
+void Beliefs::publish(std::size_t p_index, bool p_seen)
+{
+    WorldObject& object = m_objects[p_index];
+    Filter& filter = m_filters[p_index];
+    TrackState const before = object.state;
+    object.position_variance =
+        std::max(filter.x.position_variance, filter.y.position_variance);
+    if (object.existence.confirmed)
+    {
+        filter.confirmed_once = true;
+        object.state = p_seen ? TrackState::Confirmed : TrackState::Occluded;
+    }
+    else
+    {
+        object.state =
+            filter.confirmed_once ? TrackState::Lost : TrackState::Tentative;
+    }
+    if (object.state == TrackState::Lost && before != TrackState::Lost)
+    {
+        ++m_counts.losses;
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! True when tracking may give a camera detection to @p p_object: the
+//! truth, its mock and a carried object are written by others.
+// -----------------------------------------------------------------------------
+static bool byCamera(WorldObject const& p_object)
+{
+    return p_object.source != BeliefSource::Truth &&
+           p_object.source != BeliefSource::NoisyTruth &&
+           p_object.source != BeliefSource::Carried;
+}
+
+// -----------------------------------------------------------------------------
+void Beliefs::associate(Detections const& p_detections)
+{
+    //! A detection of a class with its point in the frame of the beliefs.
+    struct Seen
+    {
+        Detection const* detection;
+        Vector3 point;
+    };
+    std::vector<Seen> seen;
+    Pose const& camera = p_detections.camera;
+    for (Detection const& detection : p_detections.items)
+    {
+        if (detection.label == PERSON_LABEL ||
+            find(detection.label) != nullptr ||
+            (!detection.pose && !detection.position) ||
+            std::ranges::none_of(m_objects,
+                                 [&](WorldObject const& p_object)
+                                 { return p_object.kind == detection.label; }))
+        {
+            continue;
+        }
+        seen.push_back({ &detection,
+                         camera * (detection.pose ? detection.pose->position
+                                                  : *detection.position) });
+    }
+    // Sure detections first, as the people tracker does.
+    std::ranges::stable_sort(
+        seen,
+        [](Seen const& p_a, Seen const& p_b)
+        { return p_a.detection->confidence > p_b.detection->confidence; });
+    for (Seen const& one : seen)
+    {
+        double const sigma =
+            m_tracking->measure_noise.value() *
+            std::max(1.0, (one.point - camera.position).norm());
+        double const variance = square(sigma);
+        // The objects already confirmed first, then the doubtful ones: a
+        // known cup is a better match than a prior.
+        std::optional<std::size_t> best;
+        for (bool const confirmed : { true, false })
+        {
+            double fit = 1.0;
+            for (std::size_t i = 0; i < m_objects.size(); ++i)
+            {
+                WorldObject const& object = m_objects[i];
+                if (object.kind != one.detection->label ||
+                    m_evidence[i] != Evidence::None || !byCamera(object) ||
+                    object.state == TrackState::Lost ||
+                    object.existence.confirmed != confirmed)
+                {
+                    continue;
+                }
+                double const score =
+                    gated(i, one.point, variance, p_detections.stamp);
+                if (score <= fit)
+                {
+                    fit = score;
+                    best = i;
+                }
+            }
+            if (best)
+            {
+                break;
+            }
+        }
+        if (best && observeTracked(*best,
+                                   one.point,
+                                   variance,
+                                   one.detection->confidence,
+                                   p_detections.stamp))
+        {
+            m_evidence[*best] = Evidence::Detected;
+        }
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -136,6 +408,14 @@ bool Beliefs::observe(std::string_view p_name,
     {
         return false;
     }
+    if (m_tracking)
+    {
+        return observeTracked(std::size_t(object - m_objects.data()),
+                              p_point,
+                              square(m_tracking->measure_noise.value()),
+                              p_confidence,
+                              p_stamp);
+    }
     Vector3 next = p_point;
     if (object->size.z > 0.0)
     {
@@ -166,7 +446,72 @@ void Beliefs::place(std::string_view p_name,
         object->seen = p_stamp;
         object->source = p_source;
         ++object->observations;
+        if (!m_tracking)
+        {
+            return;
+        }
+        // The robot knows where the object is: confirmed, little doubt.
+        std::size_t const index = std::size_t(object - m_objects.data());
+        Filter& filter = m_filters[index];
+        double const variance = square(m_tracking->measure_noise.value());
+        filter.x = makeConstantVelocityAxis(p_position.x, variance, 0.0);
+        filter.y = makeConstantVelocityAxis(p_position.y, variance, 0.0);
+        filter.z = makeConstantVelocityAxis(p_position.z, variance, 0.0);
+        filter.stamp = p_stamp;
+        Existence& existence = object->existence;
+        existence.confidence = 1.0;
+        existence.hits = std::max(existence.hits, m_tracking->existence.hits);
+        existence.confirmed = true;
+        existence.stamp = std::max(existence.stamp, p_stamp);
+        publish(index, true);
     }
+}
+
+// -----------------------------------------------------------------------------
+//! True when @p p_object should show in the picture of @p p_detections: in
+//! front of the camera, nearer than the range, large enough, inside the
+//! picture without its edges (VIEW_MARGIN), and not behind the box of
+//! another detection.
+// -----------------------------------------------------------------------------
+static bool inView(Detections const& p_detections,
+                   WorldObject const& p_object,
+                   Beliefs::Tracking const& p_tracking)
+{
+    CameraIntrinsics const& lens = p_detections.intrinsics;
+    Vector3 const local = p_detections.camera.inverse() * p_object.position;
+    if (lens.width == 0U || lens.height == 0U ||
+        local.norm() > p_tracking.range.value())
+    {
+        return false;
+    }
+    double const side = std::max(p_object.size.x, p_object.size.y);
+    if (side > 0.0 && local.z > 0.0 &&
+        side * std::max(lens.fx, lens.fy) / local.z < p_tracking.smallest_size)
+    {
+        return false;
+    }
+    auto const pixel = lens.project(local);
+    if (!pixel)
+    {
+        return false;
+    }
+    double const width = double(lens.width);
+    double const height = double(lens.height);
+    double const u = (*pixel)[0];
+    double const v = (*pixel)[1];
+    if (u < VIEW_MARGIN * width || u > (1.0 - VIEW_MARGIN) * width ||
+        v < VIEW_MARGIN * height || v > (1.0 - VIEW_MARGIN) * height)
+    {
+        return false;
+    }
+    return std::ranges::none_of(
+        p_detections.items,
+        [&](Detection const& p_other)
+        {
+            return p_other.label != p_object.name &&
+                   u >= double(p_other.box[0]) && u <= double(p_other.box[2]) &&
+                   v >= double(p_other.box[1]) && v <= double(p_other.box[3]);
+        });
 }
 
 // -----------------------------------------------------------------------------
@@ -222,6 +567,10 @@ static bool seenWhole(Detections const& p_detections,
 void Beliefs::update(Detections const& p_detections)
 {
     Pose const& camera = p_detections.camera;
+    if (m_tracking)
+    {
+        m_evidence.assign(m_objects.size(), Evidence::None);
+    }
     for (Detection const& detection : p_detections.items)
     {
         // A person with a track id: a belief of its own, by track.
@@ -241,6 +590,7 @@ void Beliefs::update(Detections const& p_detections)
         {
             continue;
         }
+        std::size_t const index = std::size_t(object - m_objects.data());
 
         Vector3 point = Vector3::ZERO;
         if (detection.pose)
@@ -265,11 +615,56 @@ void Beliefs::update(Detections const& p_detections)
             point = camera.position + ray * (height / ray.z);
             if (!seenWhole(p_detections, detection, *object, point))
             {
+                if (m_tracking && m_evidence[index] == Evidence::None)
+                {
+                    m_evidence[index] = Evidence::Partial;
+                }
                 continue;
             }
         }
-        (void)observe(
-            detection.label, point, detection.confidence, p_detections.stamp);
+        if (!m_tracking)
+        {
+            (void)observe(detection.label,
+                          point,
+                          detection.confidence,
+                          p_detections.stamp);
+            continue;
+        }
+        // The doubt of a measure grows with its distance to the camera.
+        double const sigma = m_tracking->measure_noise.value() *
+                             std::max(1.0, (point - camera.position).norm());
+        if (observeTracked(index,
+                           point,
+                           square(sigma),
+                           detection.confidence,
+                           p_detections.stamp,
+                           detection.pose || detection.position))
+        {
+            m_evidence[index] = Evidence::Detected;
+        }
+    }
+    if (!m_tracking)
+    {
+        return;
+    }
+    associate(p_detections);
+    // The objects that should be in the picture and were not detected.
+    for (std::size_t i = 0; i < m_objects.size(); ++i)
+    {
+        WorldObject const& object = m_objects[i];
+        if (m_evidence[i] != Evidence::None || !byCamera(object))
+        {
+            continue;
+        }
+        if (inView(p_detections, object, *m_tracking))
+        {
+            miss(i, p_detections.stamp);
+            continue;
+        }
+        // No evidence: only the doubt grows.
+        drift(i, p_detections.stamp);
+        m_objects[i].position_variance = std::max(
+            m_filters[i].x.position_variance, m_filters[i].y.position_variance);
     }
 }
 

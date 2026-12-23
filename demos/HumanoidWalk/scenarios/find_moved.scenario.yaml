@@ -1,0 +1,61 @@
+# The robot is told that the espresso is on the counter, and it is, until a
+# person moves it to table2 at 3 s. At the counter the camera does not see
+# it: the step fails, the robot remembers where it looked and doubts the
+# place it was told. The next plan searches the other surfaces; once the
+# camera sees the cup, the plan takes it from there to table1. Read
+# doc/case-studies/humanoid-coffee.md.
+scenario:
+  id: find_moved
+  description: A person moves the cup; the robot searches it and serves it.
+  world: worlds/house.world.yaml
+  seed: 1
+  controller:
+    planner:
+      domain: scenarios/cafe_vision.domain.pddl
+      search: eager-lama
+      verify: observed
+      replan: { max: 6 }               # one per surface, and some spare
+      facts:
+        - (surface counter)
+        - (surface table1)
+        - (surface table2)
+        - (expected espresso counter)  # true at first, wrong from 3 s
+      goal:
+        - (on espresso table1)
+
+  localization: truth
+  perception:
+    fidelity: truth
+    frame: world
+    tracking: { smallest_size: 40 }
+    overrides: { coffee: sensed, espresso: sensed }
+  physics: { fidelity: abstract }
+  timeout: 120
+
+  # A person moves the espresso while the robot walks to the counter.
+  story:
+    events:
+      - id: someone_moves_the_cup
+        start: (> time 3)
+        actions:
+          - move_cup: { cup: espresso, to: table2 }
+
+  parameters:
+    stand_duration: 1.0
+    tiled_ground: false
+    cup_looks:
+      coffee: robotik.house.coffee
+      espresso: robotik.house.espresso
+    cup_colours:
+      coffee: [1.0, 0.80, 0.34]
+      espresso: [0.93, 0.38, 0.21]
+
+  assertions:
+    - controller.success
+    - { condition: (> humanoid.height_min 0.7), phase: always }
+    - (on espresso table1)
+    - (> planner.replans 0)            # a new plan once the cup was gone
+    - (memory doubt_espresso)          # the place told was wrong
+    - (confirmed espresso)
+    - (located espresso)
+    - { condition: (< (belief_error espresso) 0.1), unknown: skip }

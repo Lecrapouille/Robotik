@@ -61,6 +61,7 @@ Mission::Mission(RobotTeam& p_team,
     m_cell_context.team = m_robots;
     m_cell_context.devices = &m_team.getDevices().robot();
     m_cell_context.id = m_cell_id;
+    m_cell_context.belief_frame = m_spec.perception.frame;
     for (std::unique_ptr<RobotRuntime> const& robot : m_team.runtimes())
     {
         m_contexts.push_back(RobotContext{ m_cell_context, robot->robot() });
@@ -94,6 +95,10 @@ void Mission::start()
     if (m_gate)
     {
         m_beliefs.setGate(Length(WORLD_MODEL_GATE_M));
+    }
+    if (m_spec.perception.tracking)
+    {
+        m_beliefs.setTracking(*m_spec.perception.tracking);
     }
     addSkills();
     registerSkills(*m_factory, *m_scheduler);
@@ -181,9 +186,10 @@ void Mission::perceive()
         RobotRuntime& runtime = *taken.carrier;
         Detections const& detections = m_perception.process(taken.camera->getFrame());
         // The frame is in the base frame of its carrier; the beliefs in the
-        // base frame of a robot alone, or in the world frame with several
-        // robots.
-        if (m_robots.size() == 1U && &runtime.robot() == m_robots.front())
+        // base frame of a robot alone, or in the world frame (several
+        // robots, or perception.frame: world).
+        if (isInBaseFrame(m_cell_context) && m_robots.size() == 1U &&
+            &runtime.robot() == m_robots.front())
         {
             m_beliefs.update(detections);
             continue;
@@ -432,6 +438,19 @@ std::vector<ConditionQuery> Mission::missionQueries() const
           },
           true });
     queries.push_back(inputQuery(m_spec.inputs));
+    // What the robot knows of the objects: an assertion may ask it as a
+    // tree does.
+    BeliefThresholds thresholds;
+    thresholds.max_age = m_spec.perception.max_age;
+    for (ConditionQuery& query :
+         beliefVocabulary(m_cell_context, thresholds).queries)
+    {
+        if (query.name == "confirmed" || query.name == "visible" ||
+            query.name == "located" || query.name == "memory")
+        {
+            queries.push_back(std::move(query));
+        }
+    }
     return queries;
 }
 
@@ -742,6 +761,14 @@ void Mission::measure(Metrics& p_metrics) const
         metrics.set("grafcet.firings",
                     static_cast<double>(m_grafcet->countFirings()));
     }
+    if (m_beliefs.getTracking())
+    {
+        Beliefs::Counts const& counts = m_beliefs.getCounts();
+        metrics.set("track.reacquisitions",
+                    static_cast<double>(counts.reacquisitions));
+        metrics.set("track.losses", static_cast<double>(counts.losses));
+        metrics.set("track.refused", static_cast<double>(counts.refused));
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -759,8 +786,10 @@ ConditionVocabulary Mission::vocabulary() const
 Pose beliefFrame(Mission const& p_mission)
 {
     RobotTeam const& team = p_mission.team();
-    return team.runtimes().size() == 1U ? team.robot().getBase().pose
-                                        : Pose{ Vector3::ZERO, Quaternion{} };
+    return team.runtimes().size() == 1U &&
+                   isInBaseFrame(p_mission.getCellContext())
+               ? team.robot().getBase().pose
+               : Pose{ Vector3::ZERO, Quaternion{} };
 }
 
 } // namespace robotik

@@ -108,6 +108,9 @@ A `Condition` whose name is a text in parentheses is compiled by RobotIK. It use
 | `(approaching p)` | 1 when `p` is seen, nearer than 5 m, and comes at 0.25 m/s at least |
 | `(heard p id)` | 1 when a microphone of the robot heard the sentence `id` of `p` |
 | `(memory k)` | The fact `k` that the robot wrote, 0 when it never wrote it |
+| `(confirmed o)` | 1 when the robot is sure the object `o` is there (`perception.tracking: true`); no answer without tracking |
+| `(visible o)` | 1 when the robot saw the object `o` less than 0.5 s ago |
+| `(located o)` | 1 when the robot knows where `o` is well enough to go to it: confirmed with a doubt below 15 cm (tracking), or seen less than `perception.max_age` ago |
 | `time` | The clock of the robot |
 
 `${key}` is replaced by the value of the key on the blackboard at each tick; the condition fails while the key is missing. The mission compiles each text when it loads the tree: a typo, or a query on the truth such as `distance`, is a load error.

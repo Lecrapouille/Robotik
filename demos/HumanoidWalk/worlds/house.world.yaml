@@ -9,8 +9,18 @@ world:
   floor: { friction: 1.0 }
   entities:
     - id: humanoid
-      use: robotik.limx.hu_d04_01
+      use: robotik.limx.hu_d04_01_head_camera
       pose: { position: [-1, -1, 0.905] }
+      sensors:
+        # The RealSense of the head (robot file), tilted 0.55 rad further
+        # down: the policy holds the head straight, and from a stop the
+        # camera must see the top of the surface. Smaller and slower than
+        # the real camera, enough for the cups. A scenario with sensed cups
+        # draws its pictures; the others never do.
+        head_camera:
+          rpy: [-2.1208, 0.0, -1.5708]
+          resolution: [640, 360]
+          frequency: 10
     # Kitchen, living room, tables and chairs: move a table here and in
     # the mesh together.
     - id: room

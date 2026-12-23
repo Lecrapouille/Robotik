@@ -87,8 +87,10 @@ struct PlannerSpec
     //! Checks the effects of each action on the beliefs once it is done.
     bool verify = true;
     //! With @ref verify — an effect counts only when the beliefs confirm it
-    //! with an observation made after the step started (@c verify: observed).
-    //! Otherwise an effect the beliefs cannot tell (unknown) is accepted.
+    //! with an observation made after the step started (@c verify: observed),
+    //! and the goal only when the beliefs confirm each of its literals: an
+    //! unknown one is not reached. Otherwise an effect or a goal the beliefs
+    //! cannot tell (unknown) is accepted.
     bool observed = false;
     //! Runs together the steps that do not depend on each other (see
     //! PlanGraph.hpp); false runs the plan step by step.

@@ -1,0 +1,65 @@
+# serve_coffee, but the robot finds the cups with its head camera: YOLOX
+# sees a cup, its colour tells which one, the depth gives where. The
+# places stay known (truth); the cups are sensed. Read doc/case-studies/humanoid-coffee.md.
+scenario:
+  id: serve_coffee_vision
+  description: Serve two coffees; the head camera finds the cups.
+  world: worlds/house.world.yaml
+  seed: 1
+  controller:
+    planner:
+      domain: scenarios/cafe_vision.domain.pddl
+      search: eager-lama
+      verify: observed
+      facts:
+        - (surface counter)
+        - (surface table1)
+        - (surface table2)
+        - (expected coffee counter)     # where they should be, not seen
+        - (expected espresso counter)
+      goal:
+        - (on coffee table1)
+        - (on espresso table2)
+        - (at station)
+
+  localization: truth
+  perception:
+    fidelity: truth
+    frame: world          # the robot walks: its beliefs stay in the room
+    # A doubt per cup and a confidence that it is there. YOLOX nano misses
+    # a cup smaller than 40 px: such a miss is no evidence.
+    tracking: { smallest_size: 40 }
+    overrides: { coffee: sensed, espresso: sensed }
+  physics: { fidelity: abstract }
+  timeout: 150
+
+  parameters:
+    stand_duration: 1.0    # s
+    tiled_ground: false
+    cup_looks:
+      coffee: robotik.house.coffee
+      espresso: robotik.house.espresso
+    # The glaze of each mug, red, green, blue in [0, 1]: its hue names a
+    # cup that YOLOX finds (data/house/*.glb, baseColorFactor in sRGB).
+    cup_colours:
+      coffee: [1.0, 0.80, 0.34]
+      espresso: [0.93, 0.38, 0.21]
+
+  assertions:
+    - controller.success
+    - { condition: (> humanoid.height_min 0.7), phase: always }
+    - (== navigation.fault 0)
+    - (== navigation.visited 3)
+    - (on coffee table1)
+    - (on espresso table2)
+    # The camera saw the cups, and the robot believes them where they are
+    # (the depth gives the front of a mug: a few centimetres).
+    - (> vision.cup_sightings 20)
+    - { condition: (< (belief_error coffee) 0.1), unknown: skip }
+    - { condition: (< (belief_error espresso) 0.1), unknown: skip }
+    # Tracked: each cup ends sure, seen again where it was put down.
+    - (confirmed coffee)
+    - (confirmed espresso)
+    - (located coffee)                 # sure of where, to walk to it
+    - (located espresso)
+    - (== track.losses 0)              # no cup lost on the way

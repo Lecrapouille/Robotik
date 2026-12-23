@@ -24,7 +24,8 @@ dependencies:
   thirdparties:
     - { repo: limxdynamics/humanoid-description, license: Apache-2.0, description: "LimX HU_D04 humanoid: URDF and meshes" }
     - { repo: limxdynamics/humanoid-rl-deploy-cpp, license: Apache-2.0, description: "LimX controllers: the trained walking policy" }
-    - { name: onnxruntime, url: "https://onnxruntime.ai", license: MIT, description: Inference of the walking policy }
+    - { name: onnxruntime, url: "https://onnxruntime.ai", license: MIT, description: Inference of the walking policy and of the cup detector }
+    - { name: YOLOX, url: "https://github.com/Megvii-BaseDetection/YOLOX", license: Apache-2.0, description: "YOLOX-Nano: finds the cups in the images of the head camera" }
 
 # The plugin steps the simulation at the physics rate of the policy. The
 # view (Y-up) looks at the circle walked around the origin, and at the
@@ -40,3 +41,7 @@ scenarios:
   entries:
     - { id: walk_circle, name: Walk in a circle (panel), file: walk_circle.scenario.yaml, menu: Pretrained policy }
     - { id: serve_coffee, name: Serve coffee at home, file: serve_coffee.scenario.yaml, menu: Pretrained policy }
+    - { id: serve_coffee_vision, name: Serve coffee seen by the head camera, file: serve_coffee_vision.scenario.yaml, menu: Pretrained policy }
+    - { id: find_object, name: Find the cups with the head camera, file: find_object.scenario.yaml, menu: Pretrained policy }
+    - { id: find_missing, name: Look for a cup that is not there, file: find_missing.scenario.yaml, menu: Pretrained policy }
+    - { id: find_moved, name: Search a cup that a person moved, file: find_moved.scenario.yaml, menu: Pretrained policy }

@@ -3,3 +3,5 @@
 # last so a fresh clone has no pack naming models it does not have.
 hu_d04/
 pack.yaml
+# YOLOX-Nano, downloaded by HumanoidWalk.mk.
+models/

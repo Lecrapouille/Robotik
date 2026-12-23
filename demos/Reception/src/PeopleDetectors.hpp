@@ -7,17 +7,17 @@
 
 // ****************************************************************************
 //! @file PeopleDetectors.hpp
-//! Find people and identify their faces in camera images. YOLOX finds people.
-//! YuNet finds faces, and SFace describes each face with 128 numbers. These
-//! steps run alongside the mission depth estimator and person tracker:
+//! Identify the faces of the people found in camera images. YOLOX
+//! (demos/common/YoloxDetector.hpp) finds the people. YuNet finds faces,
+//! and SFace describes each face with 128 numbers. These steps run alongside
+//! the mission depth estimator and person tracker:
 //!
-//!     YoloxPersons -> DepthEstimator -> PersonTracker -> FaceIdentity
+//!     YoloxDetector -> DepthEstimator -> PersonTracker -> FaceIdentity
 //!
 //! The algorithms are explained in doc/concepts/10-perceiving-people.md.
 //!
 //! @par Contract
-//! - Promises: @ref YoloxPersons adds detections labelled
-//!   robotik::PERSON_LABEL with a box; @ref FaceIdentity gives a tracked
+//! - Promises: @ref FaceIdentity gives a tracked
 //!   person the id of the first track where its face was seen, so a person
 //!   who comes back keeps the name of its belief.
 //! - Expects: the ONNX files of the pack (Reception.mk downloads them); an
@@ -36,56 +36,19 @@
 #include <memory>
 #include <vector>
 
+namespace vision
+{
+struct OnnxModel;
+struct Region;
+struct ResizeTables;
+} // namespace vision
+
 namespace reception
 {
 
-struct OnnxModel;
-struct Region;
-
-// ****************************************************************************
-//! The tables of a resize, kept from frame to frame (no allocation).
-// ****************************************************************************
-struct ResizeTables;
-
-// ****************************************************************************
-//! Finds the people in the colour image with YOLOX (Apache-2.0).
-//!
-//! Resize the image to a 416-pixel square and add grey borders where needed.
-//! The network proposes boxes and scores on three grids, with strides 8, 16 and
-//! 32. Convert the boxes back to the original image coordinates. Keep @c person
-//! boxes above @ref Settings::threshold. Remove boxes that overlap a
-//! higher-scoring box too much. This removal is called non-maximum suppression.
-// ****************************************************************************
-class YoloxPersons final: public robotik::CameraDetector
-{
-public:
-
-    struct Settings
-    {
-        float threshold = 0.3F; //!< Smallest score kept.
-        float overlap = 0.45F;  //!< Intersection over union of a duplicate.
-        //! Time between two runs (s): the camera gives 30 images a second,
-        //! the tracker predicts between two runs. 0.1 s: about 0.1 s of
-        //! computing per simulated second.
-        robotik::Seconds period{ 0.1 };
-    };
-
-    //! @param p_model The file yolox_nano.onnx (or yolox_s.onnx).
-    YoloxPersons(std::filesystem::path const& p_model, Settings p_settings);
-    ~YoloxPersons() override;
-
-    void detect(robotik::CameraFrame const& p_frame,
-                robotik::Detections& p_detections) override;
-
-private:
-
-    std::unique_ptr<OnnxModel> m_model;
-    Settings m_settings;
-    std::vector<float> m_input;
-    std::unique_ptr<ResizeTables> m_tables;
-    //! Time of the last run.
-    robotik::Seconds m_last{ -1e9 };
-};
+using vision::OnnxModel;
+using vision::Region;
+using vision::ResizeTables;
 
 // ****************************************************************************
 //! Tells who a tracked person is from the face (YuNet MIT + SFace

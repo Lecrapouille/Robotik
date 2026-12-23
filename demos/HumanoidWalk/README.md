@@ -18,12 +18,16 @@ scenes=build/linux-gcc-debug/lib/robotik/plugins/HumanoidWalk/scenarios
 |----------|--------------|
 | [walk_circle](scenarios/walk_circle.scenario.yaml) | The robot walks for 25 s. Assertions check the radius and the number of turns. In the simulator, the **Humanoid** panel changes the speed and the turn rate. Case study: [Humanoid walk](../../doc/case-studies/humanoid-walk.md). |
 | [serve_coffee](scenarios/serve_coffee.scenario.yaml) | Kairos plans the walks and the transfers. The robot takes one cup to each table and returns to the rug. Case study: [Humanoid serves coffee](../../doc/case-studies/humanoid-coffee.md). |
+| [serve_coffee_vision](scenarios/serve_coffee_vision.scenario.yaml) | The same service, but the head camera finds the cups: YOLOX sees a cup, the colour of its glaze names it, the depth places it. Needs pictures: `robotik-sim` (or `--headless`), not `robotik-run`. |
+| [find_object](scenarios/find_object.scenario.yaml) | The first step alone: walk to the counter and find the two cups with the camera. |
+| [find_moved](scenarios/find_moved.scenario.yaml) | A person moves a cup while the robot walks to it. The robot does not see it where it was told, searches the other tables, finds it and serves it. |
+| [find_missing](scenarios/find_missing.scenario.yaml) | A person takes a cup away. The robot looks on every table, then gives up: the run must fail. |
 
 ## 📁 Data
 
 The plugin has two asset packs in `data/`:
 
-- `data/limx/` is the pack `robotik.limx`. `prepare_assets.py` writes `hu_d04/` and `pack.yaml` there (gitignored): the serial URDF without its floating joint, the meshes, `walk.onnx` and its contract `walk.yaml` (joint order, PD gains, default posture, scales, armature). The robot file `hu_d04_01.robot.yaml` is kept in git. Without ONNX Runtime or this folder, `make` skips the plugin.
+- `data/limx/` is the pack `robotik.limx`. `prepare_assets.py` writes `hu_d04/` and `pack.yaml` there (gitignored): the serial URDF without its floating joint, the meshes, `walk.onnx` and its contract `walk.yaml` (joint order, PD gains, default posture, scales, armature). The robot file `hu_d04_01.robot.yaml` is kept in git: `hu_d04_01`, and `hu_d04_01_head_camera` with the RealSense of the head (Reception uses it too). `data/limx/models/yolox_nano.onnx`, the eyes of that camera, is downloaded and checked by its SHA256. The walking policy, `WalkDrive` and the Stand and Walk skills are in [demos/common/LimxWalk.hpp](../common/LimxWalk.hpp), for any plugin that uses the pack. Without ONNX Runtime or this folder, `make` skips the plugin.
 - `data/house/` is the pack `robotik.house`, kept in git: the room of the house and the two mugs. Each one is a URDF file with one glTF mesh (metres, Z up) and no collision. The robot walks through the furniture.
 
 If an older build left `data/pack.yaml` or `data/hu_d04/`, remove them: a folder with a `pack.yaml` is one pack, and its subfolders are not read.
@@ -44,4 +48,4 @@ If an older build left `data/pack.yaml` or `data/hu_d04/`, remove them: a folder
 
 ## ✅ Metrics
 
-All scenarios report `humanoid.height_min`, `humanoid.distance` and `humanoid.turns`. `walk_circle` also reports `humanoid.radius` and `humanoid.commanded_radius`. `serve_coffee` reports `navigation.visited` (stops served, without the station), `navigation.arrival_error` and `navigation.heading_error` (largest errors at arrival, in metres and radians) and `navigation.fault` (a fall or an invalid IMU reading).
+All scenarios report `humanoid.height_min`, `humanoid.distance` and `humanoid.turns`. `walk_circle` also reports `humanoid.radius` and `humanoid.commanded_radius`. The camera scenarios also report `vision.cup_sightings` (cups the camera named, one per cup and picture) and, as they track the cups, `track.losses`, `track.reacquisitions` and `track.refused`. `serve_coffee` reports `navigation.visited` (stops served, without the station), `navigation.arrival_error` and `navigation.heading_error` (largest errors at arrival, in metres and radians) and `navigation.fault` (a fall or an invalid IMU reading).

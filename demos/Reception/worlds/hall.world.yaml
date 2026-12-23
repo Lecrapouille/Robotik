@@ -6,11 +6,12 @@ world:
   id: hall
   floor: { friction: 0.8 }
   entities:
-    # A LimX HU_D04_01 humanoid (1.6 m) stands behind the desk. Its pelvis is
-    # fixed at its pose (no walking policy here): it holds its home posture.
+    # A LimX HU_D04_01 humanoid (1.6 m) stands behind the desk, with the
+    # RealSense camera of its head (the robot file of the pack robotik.limx).
+    # Its pelvis is fixed at its pose (no walking policy here): it holds its
+    # home posture.
     - id: robot
-      type: robot
-      model: robotik.limx.hu_d04_01
+      use: robotik.limx.hu_d04_01_head_camera
       pose: { position: [0.0, 0.0, 0.905] }
       home:
         left_hip_pitch_joint: -0.15
@@ -28,20 +29,7 @@ world:
         right_shoulder_yaw_joint: 0.2
         right_elbow_joint: -0.2
       sensors:
-        # Model the Intel RealSense D435 camera at head_camera_joint in the
-        # LimX robot description, where the camera entry is commented out. The
-        # colour view covers 69 by 42 degrees, at 1280 by 720 pixels and 30
-        # Hz. Depth is aligned with colour. The rpy rotation converts the
-        # robot axes, x forward and z up, to camera axes: z forward, x right
-        # and y down.
-        head_camera:
-          type: rgbd
-          parent: head_pitch_link
-          position: [0.07453, 0.0175, 0.065]
-          rpy: [-1.5708, 0.0, -1.5708]
-          fov: 42                   # vertical
-          resolution: [1280, 720]
-          frequency: 30
+        # head_camera: from the robot file, as it is.
         # The ears: a perfect transcript of what is said within 4 m (a mock
         # of speech recognition, written in the run report).
         ear: { type: microphone, range: 4.0 }

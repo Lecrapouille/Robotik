@@ -8,7 +8,7 @@
 #pragma once
 
 #include "Cafe.hpp"
-#include "WalkPolicy.hpp"
+#include "../../common/LimxWalk.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"

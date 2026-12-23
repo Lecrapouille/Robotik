@@ -17,17 +17,18 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-//! Where the robot of the cell is in the frame of the beliefs: a robot
-//! alone keeps them in its base frame, so it is at their origin.
+//! Where the robot of the cell is in the frame of the beliefs: at their
+//! origin when they are in its base frame, at its estimated base when they
+//! are in the world frame.
 //! @throws std::logic_error when the cell has several robots: a distance
 //!   "to the robot" would not say which one.
 static Vector3 robotPoint(CellContext const& p_context)
 {
-    if (p_context.team.size() > 1U)
+    if (isInBaseFrame(p_context))
     {
-        (void)onlyRobot(p_context); // Throws: names the robots to choose.
+        return Vector3::ZERO;
     }
-    return Vector3::ZERO;
+    return onlyRobot(p_context).getBase().pose.position; // Throws: several.
 }
 
 // -----------------------------------------------------------------------------
@@ -61,6 +62,62 @@ ConditionVocabulary beliefVocabulary(CellContext const& p_context,
            p_thresholds](Arguments const& p_args) -> std::optional<double>
           {
               return fresh(*context, p_args[0], p_thresholds.max_age) != nullptr
+                         ? 1.0
+                         : 0.0;
+          } });
+    vocabulary.queries.push_back(
+        { "confirmed",
+          1U,
+          1U,
+          [context](Arguments const& p_args) -> std::optional<double>
+          {
+              // No answer when objects are not tracked: no existence.
+              WorldObject const* object = context->beliefs.find(p_args[0]);
+              if (object == nullptr || !context->beliefs.getTracking())
+              {
+                  return std::nullopt;
+              }
+              return object->existence.confirmed ? 1.0 : 0.0;
+          } });
+    vocabulary.queries.push_back(
+        { "visible",
+          1U,
+          1U,
+          [context,
+           p_thresholds](Arguments const& p_args) -> std::optional<double>
+          {
+              WorldObject const* object = context->beliefs.find(p_args[0]);
+              if (object == nullptr)
+              {
+                  return std::nullopt;
+              }
+              return observed(*object) && context->time - object->seen <=
+                                              p_thresholds.visible_age
+                         ? 1.0
+                         : 0.0;
+          } });
+    vocabulary.queries.push_back(
+        { "located",
+          1U,
+          1U,
+          [context,
+           p_thresholds](Arguments const& p_args) -> std::optional<double>
+          {
+              WorldObject const* object = context->beliefs.find(p_args[0]);
+              if (object == nullptr)
+              {
+                  return std::nullopt;
+              }
+              if (context->beliefs.getTracking())
+              {
+                  double const doubt = p_thresholds.located_doubt.value();
+                  return object->existence.confirmed &&
+                                 object->position_variance <= doubt * doubt
+                             ? 1.0
+                             : 0.0;
+              }
+              return observed(*object) && context->time - object->seen <=
+                                              p_thresholds.max_age
                          ? 1.0
                          : 0.0;
           } });
@@ -128,8 +185,7 @@ ConditionVocabulary beliefVocabulary(CellContext const& p_context,
                   {
                       auto const* ear =
                           dynamic_cast<Microphone const*>(&sensors[i]);
-                      if (ear != nullptr &&
-                          ear->hasHeard(p_args[0], p_args[1]))
+                      if (ear != nullptr && ear->hasHeard(p_args[0], p_args[1]))
                       {
                           return true;
                       }

@@ -44,7 +44,7 @@ scenario:
 | `seed` | Master seed. The layout, the sensor noise and the random faults come from it |
 | `controller` | The default strategy: a `behavior_tree`, a goal for the PDDL `planner` ([The PDDL planner: reference](06-pddl-planner.md)), or a `grafcet` ([GRAFCET](#-grafcet)). One of them at most. Without it, the plugin scenario logic drives the robot. `decision_period` (s, default 0: each step) is the time between two decisions: the controller, the skills and the faults tick at this period, the robots move and sense at each step. The time a skill gets is the period. One thread and one clock, so a run with a period gives the same result each time |
 | `trajectories` | Named paths, one file each ([Trajectories](#-trajectories)) |
-| `perception` | Where the beliefs come from: `fidelity`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)). A `sensed` level has the cameras drawn by the GPU: a host without OpenGL (`robotik-run`) refuses it ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). `blind` is removed: a load error says what to write |
+| `perception` | Where the beliefs come from: `fidelity`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)), where they are written: `frame` ([Belief frame](#-belief-frame)), and if the objects are tracked: `tracking` ([Track the objects](#-track-the-objects)). A `sensed` level has the cameras drawn by the GPU: a host without OpenGL (`robotik-run`) refuses it ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). `blind` is removed: a load error says what to write |
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
 | `physics` | What simulates the world, `backend`: `mujoco` (default) or `external` ([Another simulator](#-another-simulator)); physics fidelity: `abstract` (default) or `rigid`, per entity (see below) |
 | `physics.locomotion` | How the simulation moves the mobile bases: `ideal`, `kinematic` (default) or `dynamic` ([Locomotion](#-locomotion)) |
@@ -267,6 +267,60 @@ localization: truth    # truth (default) | plugin
 | `plugin` | what the plugin writes with `estimateBase`; the start pose until then | test a localization or a calibration algorithm |
 
 A robot bolted to a table has the same base in both levels. The report gives the level (`localization` in `--report`; the console says it when it is not `truth`).
+
+## 📍 Belief frame
+
+`perception.frame` says in which frame the robot writes the positions of its beliefs.
+
+| Value | Frame | Use |
+|-------|-------|-----|
+| `robot` (default) | the base frame of a robot alone; the world frame with several robots | an arm on a fixed base: its kinematics work in its base frame |
+| `world` | the world frame, as the robot believes it from its estimated base (`localization`) | a robot that walks or rolls and sees with a camera |
+
+A robot that moves cannot keep what it saw in its base frame: a cup seen 1 m ahead stays "1 m ahead" while the robot walks to it. With `world`, the cup stays where the camera saw it. A skill gets a point in its base frame with `toBase(context, p)`, and `isInBaseFrame(context)` tells the frame. With `truth` or `noisy_truth` the mock rewrites the beliefs at each step, so the frame changes nothing for them. Another value is a load error.
+
+```yaml
+scenario:
+  localization: truth
+  perception:
+    fidelity: truth
+    frame: world            # the robot walks: its beliefs stay in the room
+    overrides: { coffee: sensed, espresso: sensed }
+```
+
+## 🎯 Track the objects
+
+`perception.tracking: true` gives each object of the beliefs a doubt on its position and a confidence that it is there. It is off by default: the beliefs then accept a detection nearer than 10 cm, as before. A map turns it on with settings:
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `range` | 3 m | beyond this distance from the camera, a miss is no evidence |
+| `smallest_size` | 16 | an object that would look smaller than this in the picture (pixels, its largest side) gives no evidence by a miss: calibrate it for the detector (YOLOX nano: 40 for a cup) |
+
+| What | Without tracking | With `tracking: true` |
+|------|------------------|-----------------------|
+| Gate | a fixed jump of 10 cm | the doubt of the belief and of the measure (Mahalanobis distance, 95 %) |
+| Doubt | none | small after many detections, larger while the object is not seen, at most the doubt of a prior (30 cm) |
+| Not detected | nothing changes | a picture that should show the object lowers its confidence slowly; out of view, hidden behind another detection or too far (3 m): nothing changes |
+| Lost object | kept where it was | kept where it was; the next detection of its name anywhere finds it again, at the measured height |
+| Detection of a class | ignored | a detection labelled `cup` (the `kind:` of the world entities) with a 3D point updates the cup that fits it best; it never finds a lost cup |
+| Conditions | `(visible o)`, `(located o)` | `(confirmed o)`, `(visible o)`, `(located o)`: see [conditions on the beliefs](05-behavior-tree-file.md#-a-condition-on-the-beliefs) |
+| Metrics | — | `track.losses`, `track.reacquisitions`, `track.refused` (detections of a name out of the gate) |
+
+An object goes through four states: tentative (not confirmed yet), confirmed, occluded (confirmed, not seen when last in view) and lost (confirmed once, then missed for about 0.5 s). The end of a track never removes the object from the beliefs. The Inspector of `robotik-sim` shows the state of each object. Track in the world frame (`frame: world`) when the robot moves.
+
+```yaml
+scenario:
+  perception:
+    fidelity: truth
+    frame: world
+    tracking: { smallest_size: 40 }   # YOLOX nano misses smaller cups
+    overrides: { coffee: sensed, espresso: sensed }
+  assertions:
+    - (confirmed coffee)
+    - (located coffee)
+    - (== track.losses 0)
+```
 
 ## 🛞 Locomotion
 

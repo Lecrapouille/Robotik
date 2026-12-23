@@ -5,7 +5,8 @@ source: https://github.com/Lecrapouille/RobotIK
 description: >
   The home where the LimX serves coffee: an open kitchen and a living room
   (house), and the two mugs that follow the cup props on the tray (coffee,
-  espresso). glTF meshes, Z up, metres; drawn only: no collision.
+  espresso). glTF meshes, Z up, metres; drawn only: no collision. The eyes
+  of the robot are in the pack robotik.limx.
 models:
   house: house.urdf
   coffee: coffee.urdf

@@ -419,7 +419,8 @@ static Result<void> readPerception(Scenario& p_scenario,
             "drawn by robotik-sim (--headless draws them offscreen)");
     }
     ROBOTIK_TRY(p_node.checkKeys(
-        { "fidelity", "overrides", "noise", "max_age" }, "perception"));
+        { "fidelity", "overrides", "noise", "max_age", "frame", "tracking" },
+        "perception"));
     PerceptionSpec& perception = p_scenario.mission.perception;
     if (p_node.has("fidelity"))
     {
@@ -448,6 +449,37 @@ static Result<void> readPerception(Scenario& p_scenario,
     ROBOTIK_TRY_ASSIGN(max_age,
                        p_node.number("max_age", perception.max_age.value()));
     perception.max_age = Seconds(max_age);
+    if (std::string const frame = p_node.text("frame"); frame == "world")
+    {
+        perception.frame = BeliefFrame::World;
+    }
+    else if (!frame.empty() && frame != "robot")
+    {
+        return failure("perception.frame must be robot or world, not '" +
+                       frame + "'");
+    }
+    ConfigNode const& tracking = p_node.at("tracking");
+    if (tracking.isMap())
+    {
+        ROBOTIK_TRY(tracking.checkKeys({ "range", "smallest_size" },
+                                       "perception.tracking"));
+        Beliefs::Tracking settings;
+        ROBOTIK_TRY_ASSIGN(settings.range,
+                           tracking.quantity("range", settings.range));
+        ROBOTIK_TRY_ASSIGN(
+            settings.smallest_size,
+            tracking.number("smallest_size", settings.smallest_size));
+        perception.tracking = settings;
+    }
+    else
+    {
+        bool on = false;
+        ROBOTIK_TRY_ASSIGN(on, p_node.flag("tracking", false));
+        if (on)
+        {
+            perception.tracking = Beliefs::Tracking{};
+        }
+    }
     return success();
 }
 

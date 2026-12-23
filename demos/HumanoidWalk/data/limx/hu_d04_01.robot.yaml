@@ -44,3 +44,24 @@ robots:
       # All the motors together, under the name "body": the Stand and Walk
       # skills reserve it.
       body: { type: joint_group }
+
+  # The same robot with the camera of its head: an Intel RealSense D435 at
+  # head_camera_joint of the LimX description (the camera entry is
+  # commented out there). The colour view covers 69 by 42 degrees, at 1280
+  # by 720 pixels and 30 Hz; depth is aligned with colour. The rpy rotation
+  # turns the robot axes (x forward, z up) into the camera axes (z forward,
+  # x right, y down). A world takes it with
+  # `use: robotik.limx.hu_d04_01_head_camera` and changes what it needs
+  # (sensors: { head_camera: { resolution: [640, 360] } }). A scenario whose
+  # perception is truth never draws its pictures.
+  hu_d04_01_head_camera:
+    use: hu_d04_01
+    sensors:
+      head_camera:
+        type: rgbd
+        parent: head_pitch_link
+        position: [0.07453, 0.0175, 0.065]
+        rpy: [-1.5708, 0.0, -1.5708]
+        fov: 42                   # vertical
+        resolution: [1280, 720]
+        frequency: 30

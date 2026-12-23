@@ -244,7 +244,7 @@ p_mission.addStoryAction(
 | `check` | Reads the value under the keyword at load, and returns a message when it is wrong. Optional |
 | `play` | Called at each step of the action. It gets the world of the story (`StoryWorld`: the time, the poses, the actors), the value under the keyword, the actor (empty for an event of the world), the time since the action began and `first`. It answers `Busy`, `Done` or `Failed` (the event fails) |
 
-An action that needs more of the mission (its cell, its physics) keeps a reference to it in `setup`.
+An action that needs more of the mission (its cell, its physics) keeps a reference to it in `setup`. The HumanoidWalk café adds `move_cup: { cup: espresso, to: table2 }` (or `to: away`): `play` queues the move, and the logic moves the cup in `simulate`, so the story changes the truth and never the beliefs ([humanoid coffee](../case-studies/humanoid-coffee.md)).
 
 A keyword is checked when the mission is built, after `setup`: a keyword that no logic added is a load error, as a condition with a typo. The action reads no `timeout` key: compare `elapsed` in `play`.
 

@@ -64,7 +64,7 @@ This run took 62.2 s of simulated time. The order and durations are examples fro
 | [cafe.domain.pddl](../../demos/HumanoidWalk/scenarios/cafe.domain.pddl) | Define the actions available to Kairos and their symbolic effects. |
 | [WalkLogic.cpp](../../demos/HumanoidWalk/src/WalkLogic.cpp) | Configure MuJoCo, register skills, load the room and collect measurements. |
 | [Cafe.cpp](../../demos/HumanoidWalk/src/Cafe.cpp) | Register observers and bindings, control the walk, request transfers and move the props. |
-| [WalkSkills.cpp](../../demos/HumanoidWalk/src/WalkSkills.cpp) and [WalkPolicy.cpp](../../demos/HumanoidWalk/src/WalkPolicy.cpp) | Hold the starting pose, process the sensors and run the trained network. |
+| [LimxWalk.hpp](../../demos/common/LimxWalk.hpp) | Hold the starting pose, process the sensors and run the trained network. Shared by the demos: any plugin with the pack `robotik.limx` can make the LimX walk. |
 
 The look comes from the asset pack `robotik.house` in [data/house](../../demos/HumanoidWalk/data/house/pack.yaml): [the furnished room](../../demos/HumanoidWalk/data/house/house.urdf) and one mug for [coffee](../../demos/HumanoidWalk/data/house/coffee.urdf) and for [espresso](../../demos/HumanoidWalk/data/house/espresso.urdf). Each URDF has one glTF mesh and no collision. The world places the room as a fixed `body`, so the robot walks through the furniture. The scenario parameter `cup_looks` names the mug of each cup, and `Cafe::setup` hangs that model on the cup prop: the mug moves with the prop. These looks are data of the world: a view draws them, and a headless run never reads the meshes.
 
@@ -169,7 +169,7 @@ Sequence  Plan
 3. The scheduler grants the exclusive `body` resource. The skill returns `RUNNING` during the transfer and waits for confirmation.
 4. After the skill succeeds, `Check` compares the positive and negative effects with the observations. A failed check can trigger a new plan.
 
-`verify: observed` requires a known result for each checked effect. For each argument with an object belief, its observation time must be at least the step start time. Predicates without object arguments, such as `ready`, have no object timestamp to check. Skipping a step requires all its effects to be known and satisfied.
+`verify: observed` requires a known result for each checked effect. For each argument with an object belief, its observation time must be at least the step start time. Predicates without object arguments, such as `ready`, have no object timestamp to check. Skipping a step requires all its effects to be known and satisfied. The goal is strict too: when the plan ends, a goal that the beliefs cannot tell is "not confirmed", and the planner tries again.
 
 After the tree succeeds, the executor checks the goal again. A known contradiction requests a new plan. An unknown final goal alone does not trigger a retry. The two independent geometry assertions still evaluate the actual cup positions.
 
@@ -197,7 +197,7 @@ A position written in step 6 becomes visible to the perception mock on a later c
 
 `Stand` holds the default joint angles for one second. Its completion test measures elapsed time. It does not measure foot support or predict future stability.
 
-The [LimX policy](../../demos/HumanoidWalk/src/WalkPolicy.cpp) reads the inertial measurement unit (IMU), joint encoders, velocity command and previous network outputs. Each observation contains 102 values.
+The [LimX policy](../../demos/common/LimxWalk.hpp) reads the inertial measurement unit (IMU), joint encoders, velocity command and previous network outputs. Each observation contains 102 values.
 
 | Input | Values |
 |---|---:|
@@ -356,12 +356,57 @@ Edit the sources under `demos/HumanoidWalk`. Run `make robotik_humanoid_walk` af
 - **Add a table.** Give the prop `kind: place` and add a `surface` fact. Update the goal, the visit count and the geometry assertion. The plugin registers the skills at setup. Keep `station` for the rug.
 - **Change the cups.** Keep the 0.14 m height unless you also change the holder and release offsets. For another mug, add its URDF and glTF file to the pack `robotik.house`, then name the model in `cup_looks` of the scenario. A cup without a look shows its box.
 
+## 👁 Find the cups with the camera
+
+In `serve_coffee`, the robot reads the true cup positions: `perception: { fidelity: truth }`. [serve_coffee_vision](../../demos/HumanoidWalk/scenarios/serve_coffee_vision.scenario.yaml) keeps the places at `truth` and makes the two cups `sensed`: the head camera must find them.
+
+```yaml
+perception:
+  fidelity: truth
+  frame: world          # the robot walks: its beliefs stay in the room
+  tracking: { smallest_size: 40 }   # a doubt per cup, a confidence that it is there
+  overrides: { coffee: sensed, espresso: sensed }
+```
+
+The camera is the RealSense of the head, as Reception has it: the world takes `use: robotik.limx.hu_d04_01_head_camera` from the robot file of the pack, and changes only the tilt (0.55 rad further down), the size (640 × 360 pixels) and the rate (10 Hz). Three stages turn a picture into beliefs (`Cafe::addEyes`):
+
+1. `vision::YoloxDetector` ([demos/common/YoloxDetector.hpp](../../demos/common/YoloxDetector.hpp)) finds the boxes of kind `cup`, with the network `robotik.limx.object_detector`. Reception uses the same class and network for `person`.
+2. `CupColours` names a cup by the hue of its glaze (`parameters.cup_colours`). The content of a mug cannot be seen; its colour can.
+3. `DepthEstimator` gives the 3D point. It is a point of the front of the mug, a few centimetres from its centre.
+
+The beliefs then track each cup ([Track the objects](../reference/04-scenario-file.md#-track-the-objects)): a detection must fit the doubt of the belief, and a cup the camera should see but does not loses its confidence slowly. `(confirmed coffee)` says that the robot is sure of the cup, not that it saw it once, and `(located coffee)` that it knows where well enough to walk to it. YOLOX nano misses a cup smaller than about 40 px: at 2 m the mug is 30 px wide, and a miss there is no evidence (`smallest_size: 40`). The cups are of kind `cup` in the world: when `CupColours` cannot name a mug, the detection `cup` still updates the mug that fits it best. With a glaze colour that matches no mug, `find_object` still finds the espresso by its class.
+
+What changes in the mission:
+
+| Part | `serve_coffee` | `serve_coffee_vision` |
+|---|---|---|
+| Domain | [cafe.domain.pddl](../../demos/HumanoidWalk/scenarios/cafe.domain.pddl) | [cafe_vision.domain.pddl](../../demos/HumanoidWalk/scenarios/cafe_vision.domain.pddl): `(expected ?c ?p)` facts, and an `inspect` action whose effect `(on ?c ?p)` holds only when the camera sees the cup there |
+| First plan | the layout is accepted before the first step | a sensed cup is unknown until it is seen: the plan starts with `inspect` |
+| `holding`, `empty` | the geometry of the beliefs | what the robot took (the tray has no sensor), as a vacuum cup knows its label |
+| Cup on the tray | the mock writes its position | the belief follows the tray (`BeliefSource::Carried`) |
+| Cup put down | the mock writes its position | an expected place (a prior) until the camera sees it there, in 3 s at most |
+
+The planner skips a step whose effects are already observed: the camera sees both cups while the robot walks to the counter, so the two `inspect` steps take no time. The assertions check that the camera did the work: `vision.cup_sightings`, `(belief_error cup)` with `unknown: skip` (no answer before the first sight), `(confirmed cup)` and `(located cup)` at the end, and `(== track.losses 0)`: no cup lost on the way.
+
+### Search a cup that is not where it was told
+
+The place in `(expected ?c ?p)` is a hint. When `Inspect` does not see the cup there, it fails with `cup_not_seen` and writes two memories in the beliefs: `looked_<cup>_<place>` (the robot looked there) and `doubt_<cup>` (the hint was wrong). The domain reads them as `(looked ?c ?p)` and `(doubt ?c)`. `inspect` needs `(not (looked ?c ?p))`, and a second action, `search`, needs `(doubt ?c)`: it looks on a surface not looked at yet. Each failure gives a new plan, until the camera sees the cup or no surface is left. When the camera sees the cup on another surface during an inspection, the step fails at once with `cup_elsewhere`: the robot does not wait 4 s for a cup it already sees. The beliefs take the first detection of a cup never seen before, wherever it is: a prior is not a sighting.
+
+| Scenario | What happens | What the assertions check |
+|---|---|---|
+| [find_moved](../../demos/HumanoidWalk/scenarios/find_moved.scenario.yaml) | A person moves the espresso from the counter to table2 at 3 s (story action `move_cup`). The robot looks at the counter, then table1, then finds it on table2 and serves it. | success, `(> planner.replans 0)`, `(memory doubt_espresso)`, `(confirmed espresso)`, `(located espresso)` |
+| [find_missing](../../demos/HumanoidWalk/scenarios/find_missing.scenario.yaml) | A person takes the espresso away (`to: away`). The robot looks on the three surfaces, then no plan is left. | failure, the three `looked_*` memories, `(confirmed espresso)` and `(located espresso)` stay 0 |
+
+The planner does not replan when a belief changes during a step: the skill that watches the surface ends its step (`cup_elsewhere`), and the planner replans on that failure. This keeps one place for the decision, the skill that looks. The story action `move_cup: { cup, to }` belongs to the café logic (`SimulatedMission::addStoryAction`): it moves the truth only, and the robot learns it with its camera.
+
+The pictures need a GPU: run these scenarios with `robotik-sim` (`--headless` draws offscreen). `robotik-run` refuses them with an explicit message.
+
 ## 🚧 What would have to change on a real robot?
 
 | Current assumption | Required change |
 |---|---|
 | Fixed, known service positions and clear paths | Add localization, obstacle observations and a path follower behind `WalkTo`. Provide a recovery action for stops between destinations. |
-| Exact positions from the simulator | Supply measured object poses with timestamps and uncertainty. Handle occlusion and reacquisition during transport. |
+| Exact positions from the simulator | `serve_coffee_vision` finds the cups with the camera and tracks them with a doubt and a confidence; `find_moved` searches a cup that a person moved. Still to do: a search that also looks under and behind things, not only on the known surfaces. |
 | A rigid visual tray with no payload | Model its mount, mass and inertia. Simulate cup contact, friction and tipping. Validate the gait under load. |
 | Direct writes to cup poses | Replace `Transfer` with reach, grasp, lift and release skills. Verify the grasp from sensors and measure the final cup pose. |
 | One network commands all joints | Define who controls the arms during manipulation. Validate balance through the handover and the return to walking. |

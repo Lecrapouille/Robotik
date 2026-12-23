@@ -19,9 +19,10 @@
 
 #pragma once
 
-#include "WalkSkills.hpp"
+#include "../../common/LimxWalk.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Planning/Pddl.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
@@ -79,11 +80,14 @@ public:
     void balance(robotik::RobotContext& p_context, robotik::Seconds p_dt);
     //! Moves the tray with the pelvis, and the cup carried or released.
     void simulate(robotik::RoboticCell& p_cell);
+    //! Counts the cups that the camera named in each new picture.
+    void observe(robotik::SimulatedMission const& p_mission);
     //! Starts a new episode: no visit, empty tray, no fault.
     void reset();
     //! navigation.arrival_error (m), navigation.heading_error (rad): largest
     //! errors at a successful arrival; navigation.visited: stops served
-    //! (not the station); navigation.fault: 1 after a fall or a lost IMU.
+    //! (not the station); navigation.fault: 1 after a fall or a lost IMU;
+    //! vision.cup_sightings: cups the camera named, one per cup and picture.
     void measure(robotik::Metrics& p_metrics) const;
 
     //! Set by Stand when the initial posture has settled.
@@ -93,6 +97,7 @@ private:
 
     class WalkTo;
     class Transfer;
+    class Inspect;
 
     void drive(robotik::RobotContext& p_context, robotik::Seconds p_dt);
     [[nodiscard]] bool hasFault() const noexcept
@@ -101,6 +106,25 @@ private:
     }
     [[nodiscard]] robotik::WorldObject const*
     getCarriedCup(robotik::RobotContext const& p_context) const;
+    //! The belief about a cup that the planner and the skills may use: an
+    //! observed one, or the layout before the first step for a cup that
+    //! the camera does not have to find.
+    [[nodiscard]] robotik::WorldObject const*
+    findCup(robotik::CellContext const& p_context,
+            std::string_view p_name) const;
+    //! Is the cup on the tray? The geometry of its belief for a cup of the
+    //! truth; what the robot did for a cup seen by the camera (the tray has
+    //! no sensor: it knows what it took, as a vacuum cup knows its label).
+    [[nodiscard]] robotik::Truth holds(robotik::CellContext const& p_context,
+                                       std::string_view p_cup) const;
+    //! True when the head camera, not the simulator, finds the cup.
+    [[nodiscard]] bool isSensed(std::string_view p_cup) const;
+    //! Adds the eyes for the cups seen by the camera: YOLOX finds a cup, its
+    //! colour names it, the depth places it.
+    void addEyes(robotik::SimulatedMission& p_mission);
+    //! Adds the story action move_cup: a person moves a cup to a surface,
+    //! or takes it away.
+    void addMoves(robotik::SimulatedMission& p_mission);
     [[nodiscard]] Stop const& requireStop(std::string_view p_name) const;
 
     WalkDrive* m_drive = nullptr;
@@ -112,6 +136,8 @@ private:
     //! Built once at setup: the skills keep references to the stops.
     std::vector<Stop> m_stops;
     std::vector<std::string> m_cups;
+    //! The cups found by the head camera (perception: sensed).
+    std::vector<std::string> m_sensed;
 
     // Requests of the skills to the simulation.
     //! Cup on the tray (empty: none).
@@ -121,7 +147,17 @@ private:
     //! Cup put down this step, and where.
     std::string_view m_release;
     Stop const* m_drop = nullptr;
+    //! Cups a person moved this step (story), and where (world frame).
+    struct Move
+    {
+        std::string_view cup;
+        robotik::Vector3 to;
+    };
+    std::vector<Move> m_moves;
 
     double m_max_error = 0.0;
     double m_max_heading = 0.0;
+    //! Cups named by the camera, and the time of the last picture counted.
+    double m_sightings = 0.0;
+    robotik::Seconds m_counted{ -1.0 };
 };
