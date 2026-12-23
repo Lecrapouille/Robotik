@@ -18,7 +18,8 @@
 # with Emscripten.
 
 cmake_minimum_required(VERSION 3.16)
-project(RobotIKPhysics NONE)
+# C: to know the C compiler that MuJoCo will use (its linker choice below).
+project(RobotIKPhysics LANGUAGES C)
 
 include(ExternalProject)
 
@@ -73,6 +74,19 @@ set(COMMON_ARGS
     -DBUILD_TESTING=OFF
     "-DCMAKE_CXX_FLAGS=${PHYSICS_CXX_FLAGS}")
 
+# MuJoCo links with lld when its C compiler accepts -fuse-ld=lld, and always
+# with link-time optimization. lld cannot read the LTO objects of GCC: the
+# library comes out empty (8 KiB, no mj_* symbol) and RobotIK does not link.
+# With GCC, MuJoCo then takes gold or the default linker, which read them.
+# MuJoCo gets the same C compiler, so the test and the build agree.
+set(MUJOCO_LINKER "")
+if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    set(MUJOCO_LINKER -DSUPPORTS_LLD=OFF -DSUPPORTS_LLD_LINK=OFF)
+endif()
+if(NOT CMAKE_TOOLCHAIN_FILE)
+    list(APPEND MUJOCO_LINKER -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER})
+endif()
+
 ### MuJoCo: only the library and the static libraries it fetches. Its wasm
 ### bindings (TypeScript) are not built; install-mujoco.cmake copies it, as
 ### it has no install rules with Emscripten.
@@ -82,6 +96,7 @@ ExternalProject_Add(mujoco
         -DMUJOCO_BUILD_EXAMPLES=OFF -DMUJOCO_BUILD_SIMULATE=OFF
         -DMUJOCO_BUILD_TESTS=OFF -DMUJOCO_BUILD_TESTS_WASM=OFF
         -DMUJOCO_TEST_PYTHON_UTIL=OFF -DMUJOCO_WASM_THREADS=OFF
+        ${MUJOCO_LINKER}
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target mujoco
     INSTALL_COMMAND ${CMAKE_COMMAND} -DSOURCE=<SOURCE_DIR> -DBINARY=<BINARY_DIR>
         -DPREFIX=${PREFIX} -P ${CMAKE_CURRENT_SOURCE_DIR}/install-mujoco.cmake)
