@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include "RobotIK/Robot/Mobility/WheelOdometry.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include "Compages/World/Entity.hpp"
@@ -37,6 +38,7 @@
 namespace robotik
 {
 class Camera;
+class KinematicBase;
 class MobileBase;
 class RobotRuntime;
 } // namespace robotik
@@ -140,10 +142,16 @@ private:
     robotik::MobileBase* m_drive = nullptr;
     std::unique_ptr<GridCamera> m_source;
     robotik::Camera* m_camera = nullptr;
-    std::optional<double> m_offset;
+    //! Wheels without slip; their true sizes change at each reset.
+    robotik::KinematicBase* m_backend = nullptr;
+    //! Where the base thinks it is: the wheels, then the lines.
+    robotik::WheelOdometry m_odometry;
     std::uint64_t m_frame = 0;
     unsigned m_fixes = 0;
-    bool m_along_x = false;
+    //! Periods spent on the goal, slow.
+    unsigned m_settled = 0;
+    //! Largest distance between the estimated and the true base, m.
+    double m_estimate_error = 0;
     robotik::RobotRuntime* m_base = nullptr;
     robotik::RobotRuntime* m_arm = nullptr;
     //! Marks of the goal on the floor: four sides of a square, heading tab.

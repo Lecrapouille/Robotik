@@ -162,6 +162,11 @@ TEST(StandaloneRobot, SkillsReadTheEstimatedBaseSensorsTheTrueOne)
     EXPECT_EQ(robot.getLocalization(), robotik::LocalizationFidelity::Truth);
     robot.measureBase(moved);
     EXPECT_DOUBLE_EQ(robot.robot().getBase().pose.position.x, 1.0);
+    // An estimate changes nothing: the skills keep the truth.
+    robotik::BaseState ignored = moved;
+    ignored.pose.position.x = 5.0;
+    robot.estimateBase(ignored);
+    EXPECT_DOUBLE_EQ(robot.robot().getBase().pose.position.x, 1.0);
 
     // A localization of the plugin: the truth moves, the estimate waits.
     robot.setLocalization(robotik::LocalizationFidelity::Plugin);

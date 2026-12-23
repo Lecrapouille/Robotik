@@ -34,7 +34,7 @@ With the seed 4, the robot loses its line once:
 
 The tree is `Localize`, then `UntilSuccess` (3 attempts) of `ReachLine` and `FollowLine`. A failure of `FollowLine` costs one attempt, not the run. The assertions ask for one lap (`(>= laps 1)`), a robot that never goes more than 8 cm from the line (`(< cross_track.max 0.08)`), and a lap in less than 150 s.
 
-The drift comes from the simulated wheels. The wheels are a [mobile base](../reference/02-world-file.md#-sensors-and-actuators) actuator (`type: mobile_base` in `robotik.robots.generic.diffdrive.diff_drive_base`), and a kinematic backend (`KinematicBase`) moves the robot from their speeds. At each run the seed makes the real wheels differ from the robot file: the radius by up to 3 %, the distance between the wheels by up to 5 %. The skills command the wheels and integrate the odometry with the robot file, so the estimate moves away from the truth.
+The drift comes from the simulated wheels. The wheels are a [mobile base](../reference/02-world-file.md#-sensors-and-actuators) actuator (`type: mobile_base` in `robotik.robots.generic.diffdrive.diff_drive_base`), and a kinematic backend (`KinematicBase`) moves the robot from their speeds. At each run the seed makes the real wheels differ from the robot file: the radius by up to 3 %, the distance between the wheels by up to 5 %. The skills command the wheels and integrate the odometry with the robot file, so the estimate moves away from the truth. The odometry is `robotik::WheelOdometry`, and a tag replaces its pose with a fix. The logic writes the estimate with `RobotRuntime::estimateBase`, and the scenario asks for `localization: plugin` ([Localization](../reference/04-scenario-file.md#-localization)): `Robot::getBase` gives this estimate, not the truth.
 
 `robotik-demo-line-follower` runs the same scenario without a window and draws the map: the truth in green, the estimate in red. The gap between the two curves is the error of the estimate: the odometry makes it grow, and the tags make it small again.
 
@@ -51,10 +51,10 @@ for s in 1 2 3 4; do ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-deb
 ```
 
 ```text
-[PASS] default                  seed=1      controller succeeded at 31.7 s  time=31.7
-[PASS] default                  seed=2      controller succeeded at 33.37 s  time=33.37
-[PASS] default                  seed=3      controller succeeded at 32.65 s  time=32.65
-[PASS] default                  seed=4      controller succeeded at 45.04 s  time=45.04
+[PASS] default                  seed=1      controller succeeded at 31.7 s (localization plugin)  time=31.7
+[PASS] default                  seed=2      controller succeeded at 33.37 s (localization plugin)  time=33.37
+[PASS] default                  seed=3      controller succeeded at 32.65 s (localization plugin)  time=32.65
+[PASS] default                  seed=4      controller succeeded at 45.04 s (localization plugin)  time=45.04
 ```
 
 Three seeds finish in about 32 s. The seed 4 loses the line and needs 13 s more. All four pass: the retry of the tree makes the robot survive a bad drift. Change `attempts: 3` to `attempts: 1` in `scenarios/line_follower.bt.yaml` (on the copy in `build/`) and look at which seed fails.

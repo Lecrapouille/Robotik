@@ -199,9 +199,9 @@ int main(int argc, char** argv)
         }
         bool const passed = simulation.passed();
         Pose2 const truth = logic.truth().value_or(Pose2{});
-        double const final_error =
-            std::hypot(logic.navigation().estimate.x.value() - truth.x.value(),
-                       logic.navigation().estimate.y.value() - truth.y.value());
+        double const final_error = std::hypot(
+            logic.navigation().estimate().x.value() - truth.x.value(),
+            logic.navigation().estimate().y.value() - truth.y.value());
         std::cout << "tag fixes      " << logic.navigation().fixes << " ("
                   << logic.navigation().rejected << " rejected)  error mean "
                   << 1000.0 * logic.fixErrorMean() << " mm  max "

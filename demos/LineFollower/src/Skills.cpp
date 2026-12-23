@@ -34,8 +34,8 @@ bool Navigation::fix(robotik::Localization const& p_fix,
                      robotik::Seconds p_stamp)
 {
     if (fixes > 0U &&
-        std::hypot(p_fix.pose.position.x - estimate.x.value(),
-                   p_fix.pose.position.y - estimate.y.value()) >
+        std::hypot(p_fix.pose.position.x - wheels.getPose().position.x,
+                   p_fix.pose.position.y - wheels.getPose().position.y) >
             NAVIGATION_GATE_M &&
         ++streak < NAVIGATION_RELOCALIZE)
     {
@@ -43,9 +43,9 @@ bool Navigation::fix(robotik::Localization const& p_fix,
         return false;
     }
     streak = 0;
-    estimate = { robotik::Length(p_fix.pose.position.x),
-                 robotik::Length(p_fix.pose.position.y),
-                 robotik::yaw(p_fix.pose.rotation) };
+    wheels.correct(toPose({ robotik::Length(p_fix.pose.position.x),
+                            robotik::Length(p_fix.pose.position.y),
+                            robotik::yaw(p_fix.pose.rotation) }));
     ++fixes;
     last_fix = p_stamp;
     return true;
@@ -55,7 +55,17 @@ bool Navigation::fix(robotik::Localization const& p_fix,
 void Navigation::odometry(robotik::PlanarVelocity const& p_velocity,
                           robotik::Seconds p_dt)
 {
-    estimate = integrate(estimate, p_velocity, p_dt);
+    wheels.update(p_velocity, p_dt);
+}
+
+// -----------------------------------------------------------------------------
+void Navigation::restart(Pose2 const& p_pose)
+{
+    wheels.reset(toPose(p_pose));
+    fixes = 0;
+    rejected = 0;
+    streak = 0;
+    last_fix = robotik::Seconds(-1.0);
 }
 
 // -----------------------------------------------------------------------------
@@ -138,7 +148,7 @@ void ReachLineSkill::reset()
 robotik::Status ReachLineSkill::tick(robotik::RobotContext& /*p_context*/,
                                      robotik::Seconds p_dt)
 {
-    Pose2 const& pose = m_navigation.estimate;
+    Pose2 const pose = m_navigation.estimate();
     if (!m_started)
     {
         m_started = true;
@@ -184,7 +194,7 @@ void ReachLineSkill::cancel(robotik::RobotContext& /*p_context*/)
 // -----------------------------------------------------------------------------
 void FollowLineSkill::reset()
 {
-    Pose2 const& pose = m_navigation.estimate;
+    Pose2 const pose = m_navigation.estimate();
     m_last_s = m_navigation.track
                    .closest(robotik::Length(pose.x.value()),
                             robotik::Length(pose.y.value()))
@@ -200,7 +210,7 @@ robotik::Status FollowLineSkill::tick(robotik::RobotContext& p_context,
                                       robotik::Seconds p_dt)
 {
     Track const& track = m_navigation.track;
-    Pose2 const& pose = m_navigation.estimate;
+    Pose2 const pose = m_navigation.estimate();
     double const s = track
                          .closest(robotik::Length(pose.x.value()),
                                   robotik::Length(pose.y.value()))

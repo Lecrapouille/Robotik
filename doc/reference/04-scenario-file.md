@@ -262,7 +262,7 @@ localization: truth    # truth (default) | plugin
 
 | Level | The estimated base is | Use it to |
 |-------|-----------------------|-----------|
-| `truth` | the true base, copied at each step: a mock, as `perception: truth` | test the task without a localization algorithm |
+| `truth` | the true base, copied at each step: a mock, as `perception: truth`; `estimateBase` is ignored | test the task without a localization algorithm |
 | `plugin` | what the plugin writes with `estimateBase`; the start pose until then | test a localization or a calibration algorithm |
 
 A robot bolted to a table has the same base in both levels. The report gives the level (`localization` in `--report`; the console says it when it is not `truth`).

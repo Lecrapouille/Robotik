@@ -43,11 +43,3 @@ inline robotik::Pose toPose(Pose2 const& p_pose)
              robotik::Quaternion::fromAngleAxis(p_pose.yaw,
                                                 { 0.0, 0.0, 1.0 }) };
 }
-
-// Pose after @p p_dt at a constant velocity of the base (exact arc).
-inline Pose2 integrate(Pose2 const& p_pose,
-                       robotik::PlanarVelocity const& p_velocity,
-                       robotik::Seconds p_dt)
-{
-    return toPose2(robotik::integrate(toPose(p_pose), p_velocity, p_dt));
-}

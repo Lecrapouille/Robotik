@@ -81,7 +81,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             robots), JointSet (SoA), LinkRef,
             Devices, Resources, Actuators, TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
             Mobility/ (MobileBase: the wheels of a mobile base as one actuator,
-            `type: mobile_base`, drive(velocity) over Common/Mobility/WheelLayout),
+            `type: mobile_base`, drive(velocity) over Common/Mobility/WheelLayout;
+            WheelOdometry: wheels -> estimated BaseState for estimateBase),
             Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer;
             only src/RobotIK/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio)

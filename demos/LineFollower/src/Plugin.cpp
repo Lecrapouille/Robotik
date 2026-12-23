@@ -160,8 +160,8 @@ private:
             Pose2 const& truth = *found;
             std::ostringstream pose;
             pose << "Truth " << truth.x.value() << " " << truth.y.value()
-                 << "   estimate " << line->navigation().estimate.x.value()
-                 << " " << line->navigation().estimate.y.value();
+                 << "   estimate " << line->navigation().estimate().x.value()
+                 << " " << line->navigation().estimate().y.value();
             p_canvas.text(pose.str());
         }
     }

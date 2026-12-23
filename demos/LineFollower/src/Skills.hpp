@@ -14,6 +14,7 @@
 #include "RobotIK/Autonomy/Perception/Localization.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
+#include "RobotIK/Robot/Mobility/WheelOdometry.hpp"
 
 #include <cstdint>
 
@@ -28,7 +29,8 @@ struct Navigation
     explicit Navigation(Track const& p_track) : track(p_track) {}
 
     Track const& track;
-    Pose2 estimate;
+    //! Where the robot thinks it is: the wheels, then the tags.
+    robotik::WheelOdometry wheels;
     std::uint32_t fixes = 0;
     std::uint32_t rejected = 0;
     std::uint32_t streak = 0;
@@ -39,6 +41,13 @@ struct Navigation
     // @param p_velocity What the wheel encoders say (MobileBase::getVelocity).
     void odometry(robotik::PlanarVelocity const& p_velocity,
                   robotik::Seconds p_dt);
+    // Starts again from @p p_pose, before any fix.
+    void restart(Pose2 const& p_pose);
+    // @return The estimated pose on the floor.
+    [[nodiscard]] Pose2 estimate() const
+    {
+        return toPose2(wheels.getPose());
+    }
 };
 
 // The two wheels, commanded as a unicycle: a speed of the axle and a yaw rate.

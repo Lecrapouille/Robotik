@@ -6,6 +6,8 @@ scenario:
 
   controller:
     behavior_tree: scenarios/line_follower.bt.yaml
+  # The skills read the base that the odometry and the tags estimate.
+  localization: plugin
 
   timeout: 200
 

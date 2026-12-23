@@ -118,7 +118,7 @@ flowchart TD
     A -->|several robots, objects, a plan| C[RoboticCell: one RobotRuntime per robot]
 ```
 
-A localization (odometry, landmarks) reads the `Robot` and writes its result with `RobotRuntime::estimateBase`: it lives on the runtime side, in the scenario logic or the plugin (no demo does it yet; see `ROADMAP.md`).
+A localization (odometry, landmarks) reads the `Robot` and writes its result with `RobotRuntime::estimateBase`: it lives on the runtime side, in the scenario logic or the plugin. `WheelOdometry` (`Robot/Mobility/WheelOdometry.hpp`) adds the moves that the wheels measure (`MobileBase::getVelocity`) and gives the `BaseState` to write; a landmark corrects it. The skills read the estimate only with `localization: plugin`; with `truth`, `estimateBase` is ignored. The [line follower](../../case-studies/line-follower.md) corrects it with tags, the [holonomic grid](../../case-studies/holonomic-grid.md) with the lines of the floor.
 
 Two things a skill does not find on its `Robot`: the time, given at each tick in `RobotContext::time` and `dt` (the clock is `RobotRuntime::getTime`), and the truth (a skill reads the beliefs and `Robot::getBase`; the true base is `RobotRuntime::getTrueBase`).
 

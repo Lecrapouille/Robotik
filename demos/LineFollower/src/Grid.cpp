@@ -7,6 +7,7 @@
 
 #include "Grid.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
@@ -36,6 +37,16 @@ constexpr double WIDTH = 2 * GridGoal::EXTENT + 1;
 constexpr double REACHED = 0.002;
 //! Side of the square drawn around the goal, m.
 constexpr double MARK = 0.8;
+//! Half the width of a painted line, m.
+constexpr double LINE = 0.025;
+//! Largest error of the wheel radius drawn for each run (2 %).
+constexpr double RADIUS_ERROR = 0.02;
+//! Share of a line fix taken at each picture.
+constexpr double FIX_GAIN = 0.5;
+//! Periods the base must stay on its goal, slow, to arrive.
+constexpr unsigned SETTLE = 10;
+//! Speed under which the base is stopped, m/s.
+constexpr double STOPPED = 0.01;
 
 // ****************************************************************************
 //! The base writes its true pose in its write, and the team writes all the
@@ -111,42 +122,141 @@ static Vector3 floorOffset(CameraFrame const& p_frame,
 }
 
 // -----------------------------------------------------------------------------
-//! Measure the centre of the dark stripe across the direction of motion.
-//! At a crossing the whole scan is black. Use localization until it clears.
-static std::optional<double> lineOffset(CameraFrame const& p_frame,
-                                        Quaternion const& p_heading,
-                                        bool p_along_x)
+//! Dark pixels of one painted line: the error of each pixel across the line
+//! (where the estimate puts it, minus the line) and its place along it.
+struct LineFit
+{
+    double sum = 0;     //!< Sum of the errors across, m.
+    double along = 0;   //!< Sum of the places along, m.
+    double along2 = 0;  //!< Sum of the squared places along, m^2.
+    double product = 0; //!< Sum of error times place, m^2.
+    unsigned count = 0; //!< Dark pixels.
+
+    // -----------------------------------------------------------------------------
+    //! Adds a pixel.
+    void add(double p_error, double p_along)
+    {
+        sum += p_error;
+        along += p_along;
+        along2 += p_along * p_along;
+        product += p_error * p_along;
+        ++count;
+    }
+
+    // -----------------------------------------------------------------------------
+    //! @return The mean error across the line, m.
+    [[nodiscard]] double getOffset() const
+    {
+        return sum / count;
+    }
+
+    // -----------------------------------------------------------------------------
+    //! @return The slope of the line in the picture against the map, or
+    //!   nothing when the dark pixels are too short to give a direction.
+    [[nodiscard]] std::optional<double> getSlope() const
+    {
+        double const n = count;
+        double const spread = along2 / n - (along / n) * (along / n);
+        if (spread < 0.03 * 0.03)
+        {
+            return {};
+        }
+        return (product / n - (sum / n) * (along / n)) / spread;
+    }
+};
+
+// -----------------------------------------------------------------------------
+//! Correct an estimated pose of the base with the lines that its floor camera
+//! sees. The lines of the map are at whole metres: the dark pixels, put on
+//! the floor from the estimated pose, must fall on them. Their mean error
+//! across a line gives the position across it, and their slope the heading.
+//! A line cut by the edge of the picture, or the square where two lines
+//! cross, gives nothing.
+//! @return The corrected pose, or nothing when no line is fully seen.
+static std::optional<Pose> lineFix(CameraFrame const& p_frame,
+                                   Pose const& p_estimate)
 {
     if (!p_frame.valid)
     {
         return {};
     }
-    auto const rotation = p_heading * p_frame.pose.rotation;
-    double sum = 0;
-    unsigned dark = 0, total = 0;
-    for (unsigned v = 0; v < p_frame.intrinsics.height; ++v)
-    {
-        auto const* row = p_frame.rgb.getRow<Rgb8>(v);
-        for (unsigned u = 0; u < p_frame.intrinsics.width; ++u)
-        {
-            auto p = floorOffset(p_frame, rotation, u, v);
-            if (std::abs(p_along_x ? p.x : p.y) > 0.005)
-            {
-                continue;
-            }
-            ++total;
-            if (row[u].red < 100)
-            {
-                ++dark;
-                sum += p_along_x ? p.y : p.x;
-            }
-        }
-    }
-    if (!dark || dark * 2 > total)
+    auto const rotation = p_estimate.rotation * p_frame.pose.rotation;
+    auto const& camera = p_estimate.position;
+    // A line whose middle is near the edge of the picture is cut.
+    constexpr double VISIBLE = 0.04;
+    bool const see_x =
+        std::abs(camera.x - std::round(camera.x)) < VISIBLE; // a column
+    bool const see_y = std::abs(camera.y - std::round(camera.y)) < VISIBLE;
+    if (!see_x && !see_y)
     {
         return {};
     }
-    return sum / dark;
+    LineFit column; // the line x = whole metre
+    LineFit row;    // the line y = whole metre
+    for (unsigned v = 0; v < p_frame.intrinsics.height; ++v)
+    {
+        auto const* pixels = p_frame.rgb.getRow<Rgb8>(v);
+        for (unsigned u = 0; u < p_frame.intrinsics.width; ++u)
+        {
+            if (pixels[u].red >= 100)
+            {
+                continue;
+            }
+            auto const p = camera + floorOffset(p_frame, rotation, u, v);
+            double const ex = p.x - std::round(p.x);
+            double const ey = p.y - std::round(p.y);
+            if (std::abs(ex) < LINE + 0.01 && std::abs(ey) < LINE + 0.01)
+            {
+                continue; // where two lines cross
+            }
+            if (std::abs(ex) < std::abs(ey))
+            {
+                column.add(ex, p.y - camera.y);
+            }
+            else
+            {
+                row.add(ey, p.x - camera.x);
+            }
+        }
+    }
+    constexpr unsigned ENOUGH = 20;
+    bool const use_x = see_x && column.count >= ENOUGH;
+    bool const use_y = see_y && row.count >= ENOUGH;
+    if (!use_x && !use_y)
+    {
+        return {};
+    }
+    Pose fixed = p_estimate;
+    double heading = yaw(p_estimate.rotation).value();
+    double turn = 0;
+    unsigned turns = 0;
+    if (use_x)
+    {
+        fixed.position.x -= FIX_GAIN * column.getOffset();
+        // A heading too large by e turns a column by -tan(e) in the map.
+        if (auto const slope = column.getSlope())
+        {
+            turn += std::atan(*slope);
+            ++turns;
+        }
+    }
+    if (use_y)
+    {
+        fixed.position.y -= FIX_GAIN * row.getOffset();
+        // A heading too large by e turns a row by tan(e) in the map.
+        if (auto const slope = row.getSlope())
+        {
+            turn -= std::atan(*slope);
+            ++turns;
+        }
+    }
+    if (turns > 0)
+    {
+        heading += FIX_GAIN * turn / turns;
+        fixed.rotation =
+            Quaternion::fromAngleAxis(Radians(heading), { 0.0, 0.0, 1.0 });
+    }
+    return fixed;
 }
 
 // -----------------------------------------------------------------------------
@@ -274,8 +384,10 @@ void GridLogic::setup(SimulatedMission& p_mission)
         joints.push_back(robot.getJoints().getName(id));
     }
     // Wheels without slip, 50 ms behind their commands, no physics engine.
-    m_base->connect(std::make_unique<KinematicBase>(
-        m_drive->getLayout(), std::move(joints), Seconds(0.05)));
+    auto backend = std::make_unique<KinematicBase>(
+        m_drive->getLayout(), std::move(joints), Seconds(0.05));
+    m_backend = backend.get();
+    m_base->connect(std::move(backend));
     m_arm = cell.findRuntime("arm");
     if (m_arm)
     {
@@ -300,8 +412,26 @@ void GridLogic::setup(SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void GridLogic::reset(SimulatedMission&, Seed)
+void GridLogic::reset(SimulatedMission&, Seed p_seed)
 {
+    // The real wheels are not the size of the robot file: each radius
+    // within 2 %. The robot commands and estimates with the robot file, so
+    // its odometry drifts and only the lines of the floor bring it back.
+    Random calibration(p_seed.derive("odometry"));
+    WheelLayout const& nominal = m_drive->getLayout();
+    std::vector<WheelLayout::Wheel> wheels;
+    for (std::size_t i = 0; i < nominal.countWheels(); ++i)
+    {
+        WheelLayout::Wheel wheel = nominal.getWheel(i);
+        wheel.radius /= 1.0 + calibration.uniform(-RADIUS_ERROR, RADIUS_ERROR);
+        wheels.push_back(wheel);
+    }
+    m_backend->setLayout(require(WheelLayout::create(wheels)));
+    // The robot knows where it starts (the cell has just placed it).
+    m_odometry.reset(m_base->getTrueBase().pose);
+    m_base->estimateBase(m_odometry.getState());
+    m_settled = 0;
+    m_estimate_error = 0;
     if (m_next)
     {
         m_goal = *m_next;
@@ -313,7 +443,6 @@ void GridLogic::reset(SimulatedMission&, Seed)
     m_mount = 0;
     m_mount_yaw = 0;
     m_frame = 0;
-    m_offset.reset();
     m_fixes = 0;
 }
 
@@ -331,12 +460,27 @@ void GridLogic::takeNextGoal(Pose const& p_pose)
 }
 
 // -----------------------------------------------------------------------------
-void GridLogic::act(RobotContext& p_context, Seconds)
+void GridLogic::act(RobotContext& p_context, Seconds p_dt)
 {
     if (&p_context.robot != &m_base->robot())
     {
         return;
     }
+    // Localization: the wheels, then the lines that the camera sees.
+    m_odometry.update(m_drive->getVelocity(), p_dt);
+    auto const& frame = m_camera->getFrame();
+    if (frame.sequence != m_frame)
+    {
+        m_frame = frame.sequence;
+        if (auto const fixed = lineFix(frame, m_odometry.getPose()))
+        {
+            m_odometry.correct(*fixed);
+            ++m_fixes;
+        }
+    }
+    // What the controller reads below (scenario localization: plugin).
+    m_base->estimateBase(m_odometry.getState());
+
     auto const& pose = p_context.robot.getBase().pose;
     double const angle = yaw(pose.rotation).value();
     double const error = std::remainder(m_goal.heading.value() - angle, 2 * PI);
@@ -353,9 +497,18 @@ void GridLogic::act(RobotContext& p_context, Seconds)
         m_phase = Phase::AlongColumn;
         takeNextGoal(pose); // on the crossing (goal column, lane)
     }
-    if (m_phase == Phase::AlongColumn && std::hypot(dx, dy) < REACHED)
+    if (m_phase == Phase::AlongColumn)
     {
-        m_phase = Phase::Done;
+        // Arrived: on the goal and slow, for several periods.
+        PlanarVelocity const& v = m_odometry.getVelocity();
+        bool const still =
+            std::hypot(dx, dy) < REACHED &&
+            std::hypot(v.forward.value(), v.lateral.value()) < STOPPED;
+        m_settled = still ? m_settled + 1 : 0;
+        if (m_settled >= SETTLE)
+        {
+            m_phase = Phase::Done;
+        }
     }
     if (m_phase == Phase::Done || m_phase == Phase::Turn)
     {
@@ -366,32 +519,24 @@ void GridLogic::act(RobotContext& p_context, Seconds)
     double const gy = m_goal.row - pose.position.y;
     double const heading =
         std::remainder(m_goal.heading.value() - angle, 2 * PI);
-    bool const moving =
-        m_phase == Phase::AlongRow || m_phase == Phase::AlongColumn;
-    bool const along_x = m_phase == Phase::AlongRow;
-    auto const& frame = m_camera->getFrame();
-    if (moving && (frame.sequence != m_frame || along_x != m_along_x))
+    // World velocity from the estimated pose. Turning: stay on the crossing
+    // (wheels of unequal sizes push the base aside as it turns). Along a
+    // line: to the goal along it, back to it across.
+    double tx = gx;
+    double ty = gy;
+    if (m_phase == Phase::Turn)
     {
-        m_frame = frame.sequence;
-        m_along_x = along_x;
-        m_offset = lineOffset(frame, pose.rotation, along_x);
-        if (m_offset)
-        {
-            ++m_fixes;
-        }
+        tx = std::round(pose.position.x) - pose.position.x;
+        ty = std::round(pose.position.y) - pose.position.y;
     }
-    // World velocity: along the line to the goal, across it back to the
-    // line (the camera, or the estimated pose at a crossing).
-    double const vx =
-        std::clamp(3 * (along_x ? gx : m_offset.value_or(gx)), -0.55, 0.55);
-    double const vy = std::clamp(
-        3 * (along_x ? m_offset.value_or(m_lane - pose.position.y) : gy),
-        -0.55,
-        0.55);
-    double const forward =
-        moving ? vx * std::cos(angle) + vy * std::sin(angle) : 0;
-    double const lateral =
-        moving ? vy * std::cos(angle) - vx * std::sin(angle) : 0;
+    else if (m_phase == Phase::AlongRow)
+    {
+        ty = m_lane - pose.position.y;
+    }
+    double const vx = std::clamp(3 * tx, -0.55, 0.55);
+    double const vy = std::clamp(3 * ty, -0.55, 0.55);
+    double const forward = vx * std::cos(angle) + vy * std::sin(angle);
+    double const lateral = vy * std::cos(angle) - vx * std::sin(angle);
     double const turn = std::clamp(3 * heading, -1.2, 1.2);
     if (m_phase == Phase::Done)
     {
@@ -434,13 +579,20 @@ void GridLogic::observe(SimulatedMission const&, Seconds)
 {
     auto const& pose = m_base->getTrueBase().pose;
     auto const& p = pose.position;
-    // Distance to the nearest line of the path: the lane, or the goal column.
-    double const off_row = std::abs(p.y - m_lane);
-    double const off_column = std::abs(p.x - m_goal.column);
-    if (m_phase == Phase::AlongRow || m_phase == Phase::AlongColumn)
+    // Distance to the line the base follows now: its row, then the column
+    // of the goal.
+    if (m_phase == Phase::AlongRow)
     {
-        m_cross = std::max(m_cross, std::min(off_row, off_column));
+        m_cross = std::max(m_cross, std::abs(p.y - m_lane));
     }
+    else if (m_phase == Phase::AlongColumn)
+    {
+        m_cross = std::max(m_cross, std::abs(p.x - m_goal.column));
+    }
+    // The localization of the logic, under both levels of localization.
+    auto const& estimate = m_odometry.getPose().position;
+    m_estimate_error = std::max(m_estimate_error,
+                                std::hypot(estimate.x - p.x, estimate.y - p.y));
     if (m_arm)
     {
         auto const& arm = m_arm->getTrueBase().pose;
@@ -467,6 +619,7 @@ void GridLogic::measure(SimulatedMission const&, Metrics& p_metrics) const
             m_goal.heading.value() - yaw(pose.rotation).value(), 2 * PI)));
     p_metrics.set("grid.cross_track_max", m_cross);
     p_metrics.set("grid.line_fixes", m_fixes);
+    p_metrics.set("grid.estimate_error_max", m_estimate_error);
     if (m_arm)
     {
         p_metrics.set("grid.mount_error_max", m_mount);

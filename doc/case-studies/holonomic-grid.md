@@ -2,7 +2,7 @@
 
 [⏫ Case studies](README.md)
 
-A warehouse robot must go to a crossing of a floor grid and stop there with a given heading. A robot with two wheels must turn before it changes its direction. A **holonomic** base can move in any direction without a turn first: it has Mecanum wheels (four wheels with small rollers at 45°) or omni wheels (three wheels with rollers at 90°, the "Kiwi" layout). The demo asks: can one controller drive both layouts with only a table of wheels, and stay on the lines within 1 cm? A third scenario puts a six-axis arm on the Mecanum base, to show what RobotIK can and cannot do with a robot on another robot today.
+A warehouse robot must go to a crossing of a floor grid and stop there with a given heading. A robot with two wheels must turn before it changes its direction. A **holonomic** base can move in any direction without a turn first: it has Mecanum wheels (four wheels with small rollers at 45°) or omni wheels (three wheels with rollers at 90°, the "Kiwi" layout). The demo asks: can one controller drive both layouts with only a table of wheels, find where it is with its wheels and the lines of the floor, and stay on the lines within 1 cm? A third scenario puts a six-axis arm on the Mecanum base, to show what RobotIK can and cannot do with a robot on another robot today.
 
 ![The Mecanum base with its arm on the floor grid at 5 s. The orange square marks the goal; the floor camera inset shows the line under the robot.](images/holonomic-grid.png)
 
@@ -14,12 +14,13 @@ A warehouse robot must go to a crossing of a floor grid and stop there with a gi
 
 ```text
 [PASS] controller.success  (controller.success = 1)
-[PASS] (< grid.distance 0.01)  (grid.distance = 0.00193386)
-[PASS] (< grid.heading_error 0.01)  (grid.heading_error = 3.9968e-15)
-[PASS] (< grid.cross_track_max 0.01)  (grid.cross_track_max = 0.00180856)
+[PASS] (< grid.distance 0.01)  (grid.distance = 0.00196326)
+[PASS] (< grid.heading_error 0.01)  (grid.heading_error = 0.000191555)
+[PASS] (< grid.cross_track_max 0.01)  (grid.cross_track_max = 0.00252057)
+[PASS] (< grid.estimate_error_max 0.03)  (grid.estimate_error_max = 0.0231257)
 [PASS] (< grid.mount_error_max 0.00001)  (grid.mount_error_max = 0)
 [PASS] (< grid.mount_yaw_max 0.00001)  (grid.mount_yaw_max = 0)
-[PASS] default                  seed=0      controller succeeded at 9.22 s  time=9.22
+[PASS] default                  seed=0      controller succeeded at 8.96 s (localization plugin)  time=8.96
 ```
 
 The other two scenarios are `grid_mecanum` (four Mecanum wheels, no arm) and `grid_kiwi` (three omni wheels). In the simulator, open **Demos → Line follower** and choose a grid scenario. The orange square on the floor marks the goal, and its small tab points in the goal heading.
@@ -63,9 +64,16 @@ m_drive->drive({ LinearVelocity(forward),
 
 The same table, read the other way, gives the velocity of the base from the measured wheel speeds (the odometry). Four wheels give four equations for three unknowns, so `toBaseVelocity` solves them in the least squares sense, with a matrix computed once at load. When a wheel slips or is blocked, the result is the motion that agrees best with all the wheels. The line follower uses the same class for its two wheels. A normal wheel also cannot slide sideways: this extra equation is why a differential drive cannot move sideways.
 
-The logic plugs the kinematic backend of the core, `KinematicBase` ([Backends](../architecture/07-backends.md#-the-backends-today)): each wheel follows its command with a delay of 50 ms, and the base moves as the odometry says, without slip. No physics engine runs. A camera under the chassis (`floor_camera`, 48 × 48 pixels) reads the painted grid in the same way as the camera of the line follower: each pixel ray meets a flat map of the floor. The controller measures where the black line is across the direction of motion, and steers back to it. At a crossing the whole scan is black, so the controller uses the pose of the base that the robot reads (`Robot::getBase`) until the line is clear again.
+The logic plugs the kinematic backend of the core, `KinematicBase` ([Backends](../architecture/07-backends.md#-the-backends-today)): each wheel follows its command with a delay of 50 ms, and the base moves as the wheels say, without slip. No physics engine runs. At each run the seed makes the real wheels differ from the robot file: each radius by up to 2 %. The robot does not know it: it commands and estimates with the robot file.
 
-The assertions ask for a base less than 1 cm from the goal, with a heading error below 0.01 rad, that never went more than 1 cm from the line during its moves (`grid.cross_track_max`).
+The robot finds where it is in two parts, and the controller reads only the result. The scenarios ask for `localization: plugin` ([Localization](../reference/04-scenario-file.md#-localization)), so `Robot::getBase` gives this estimate, not the true pose.
+
+1. The odometry (`robotik::WheelOdometry`) adds at each period the small move that the wheels measure (`MobileBase::getVelocity`). Its error grows by about 2 cm per metre, because the wheels are not the size of the file.
+2. A camera under the chassis (`floor_camera`, 48 × 48 pixels) sees about 16 cm of floor. Each dark pixel is put on the floor from the estimated pose. The lines of the map are at whole metres, so the dark pixels must fall on them. Their mean distance to the line gives the error across it, and their slope gives the error of the heading. The logic removes half of the error at each picture (`lineFix` in `Grid.cpp`). Along a row, the robot learns its position along the row only when it crosses a column.
+
+The logic writes the estimate with `RobotRuntime::estimateBase`. The controller then drives the base along the line to the goal and back to the line across it. While it turns in place, it holds the crossing: wheels of unequal sizes push the base aside as it turns. It stops when the base stays within 2 mm of the goal, slower than 1 cm/s, during 10 periods.
+
+The assertions ask for a base less than 1 cm from the goal, with a heading error below 0.01 rad, that never went more than 1 cm from the line it follows (`grid.cross_track_max`: its row, then the column of the goal). `grid.estimate_error_max` is the largest distance between the estimate and the truth: below 3 cm.
 
 ## 🦾 An arm on a mobile base
 
@@ -89,17 +97,36 @@ Change the goal of `grid_mecanum` on the copy in `build/` to the far corner, wit
 ```
 
 ```text
-[PASS] (< grid.distance 0.01)  (grid.distance = 0.00193386)
-[PASS] (< grid.heading_error 0.01)  (grid.heading_error = 5.32907e-15)
-[PASS] (< grid.cross_track_max 0.01)  (grid.cross_track_max = 0.00179668)
-[PASS] default                  seed=0      controller succeeded at 13 s  time=13
+[PASS] (< grid.distance 0.01)  (grid.distance = 0.00179597)
+[PASS] (< grid.heading_error 0.01)  (grid.heading_error = 0.000589942)
+[PASS] (< grid.cross_track_max 0.01)  (grid.cross_track_max = 0.00257857)
+[PASS] (< grid.estimate_error_max 0.03)  (grid.estimate_error_max = 0.0122763)
+[PASS] default                  seed=0      controller succeeded at 12.01 s (localization plugin)  time=12.01
 ```
 
-The run needs 13 s instead of 7.4 s: a half turn and 4 m of lines. Now give a column outside the grid, `column: 3`. The scenario does not load:
+The run needs 12 s instead of 7 s: a half turn and 4 m of lines. Now give a column outside the grid, `column: 3`. The scenario does not load:
 
 ```text
 grid column and row must be integers from -2 to 2
 ```
+
+Then restore the goal and disable the floor camera from the start, with a [fault](../guides/recover-from-a-fault.md) before `timeout:`:
+
+```yaml
+  faults:
+    - { at: 0.0, resource: floor_camera, action: disable }
+```
+
+```text
+[PASS] controller.success  (controller.success = 1)
+[FAIL] (< grid.distance 0.01)  (grid.distance = 0.0118441)
+[FAIL] (< grid.heading_error 0.01)  (grid.heading_error = 0.010542)
+[FAIL] (< grid.cross_track_max 0.01)  (grid.cross_track_max = 0.0231755)
+[PASS] (< grid.estimate_error_max 0.03)  (grid.estimate_error_max = 0.0256704)
+[FAIL] default                  seed=0      controller succeeded at 7.48 s (localization plugin)  time=7.48
+```
+
+The controller believes that it has arrived, but only the odometry is left, and it drifted: the base stops 1.2 cm from the goal and went 2.3 cm away from its line. With the camera off, no seed from 1 to 10 passes on any of the three grids.
 
 Restore the copy afterwards with `cp demos/LineFollower/scenarios/grid_mecanum.scenario.yaml build/linux-gcc-debug/lib/robotik/plugins/LineFollower/scenarios/`.
 
@@ -107,7 +134,7 @@ Restore the copy afterwards with `cp demos/LineFollower/scenarios/grid_mecanum.s
 
 The wheels have no physics. `KinematicBase` moves the base with the equations of the table, without slip, and no physics engine runs. A pass of the assertions says that the table and the controller agree. It does not say that the wheels could push a real chassis: the rollers are drawn only, and the URDF has no mass and no collision shape. A wheel lifted from the floor, a slippery floor or a wall in the path changes nothing.
 
-The scenarios keep the default [localization](../reference/04-scenario-file.md#-localization), `truth`: the controller reads the true pose of the base. The floor camera then changes nothing. With the camera disabled from the start, `grid_mecanum` ends at the same time with the same metrics. With `localization: plugin` the base never reaches its goal (14.5 m away at the timeout), because the logic writes no estimated pose. An odometry that writes the estimated pose and wheels simulated by MuJoCo are future work.
+The only error of the wheels is their size, fixed for a run. The encoders have no noise, the wheels do not slip, and the delay of the wheels is the same for every run. The localization assumes that its error stays below half a metre (each dark pixel goes to the nearest line) and it does not know where it starts: the logic gives it the start pose. The controller follows the lines with two fixed laws; a trajectory follower shared with the line follower, and wheels simulated by MuJoCo, are future work.
 
 The experiment `mobility_baseline` runs the line follower with five seeds and the three grids, with two far corners. Run it before and after a change of the locomotion code: all 30 runs must pass.
 
@@ -123,7 +150,7 @@ The wheel geometry is written twice, in the URDF of the pack `robotik.robots.gen
 
 ## 📁 Files
 
-`data/packs/robotik.robots.generic.holonomic/`: `mecanum.urdf`, `kiwi.urdf` (the bodies, the wheels and their rollers, drawn only) and `mobile.robot.yaml` (`mecanum_base`, `kiwi_base` and their actuator `drive`). `demos/LineFollower/`: `worlds/grid_*.world.yaml`, `scenarios/grid_*.scenario.yaml`, `src/Grid.hpp`, `src/Grid.cpp` (the logic, the backend, the floor camera), the panel **Grid goal** in `src/Plugin.cpp`, and `experiments/mobility_baseline.experiment.yaml`.
+`data/packs/robotik.robots.generic.holonomic/`: `mecanum.urdf`, `kiwi.urdf` (the bodies, the wheels and their rollers, drawn only) and `mobile.robot.yaml` (`mecanum_base`, `kiwi_base` and their actuator `drive`). `demos/LineFollower/`: `worlds/grid_*.world.yaml`, `scenarios/grid_*.scenario.yaml`, `src/Grid.hpp`, `src/Grid.cpp` (the logic, the localization on the lines, the floor camera), the panel **Grid goal** in `src/Plugin.cpp`, and `experiments/mobility_baseline.experiment.yaml`.
 
 ## 🔗 See also
 

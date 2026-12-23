@@ -47,7 +47,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **MoveL (linear move)**: the name, on industrial robots, of a move where the tool follows a straight line. The IK runs at each millimetre of the line, before the move: a line that cannot be done is refused before the arm moves. Use it near an object: approach, grasp, stroke. In RobotIK: `MoveLinearSkill`, a cartesian trajectory with `path: linear`. See [Joint and linear moves](../concepts/06-joint-and-linear-moves.md).
 - **MuJoCo**: the physics engine: gravity, contacts, motor forces.
 - **Noise model**: how a sensor spoils the true value: bias, random noise, rounding, limits.
-- **Odometry**: the pose of a mobile base computed from the turns of its wheels. Its error grows with the distance, so a robot corrects it with landmarks.
+- **Odometry**: the pose of a mobile base computed from the turns of its wheels (`robotik::WheelOdometry`). Its error grows with the distance, so a robot corrects it with landmarks.
 - **Pace** (`Pacer`): how fast a host runs a mission: as fast as the computer can (tests, RL), in real time (the simulator), or at the rhythm of the hardware.
 - **Pinocchio**: the library that computes kinematics.
 - **Pose**: a position plus a rotation.
@@ -197,6 +197,7 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 - **Input**: what changes from one run of a scenario to the next (`arrival`, `host_here`), declared with its limits in `inputs:`. The run chooses its value; the files read it as `${input.x}`, the conditions as `(input x)` ([Inputs](04-scenario-file.md#-inputs)).
 - **Metric**: a named number a run publishes (`time`, `laps`).
 - **Outcome**: why a run ended: success, failure, timeout, stop condition.
+- **Pairwise** means that every valid pair of values from two different inputs appears in at least one [selected case](../concepts/02-worlds-scenarios-experiments.md#-how-greedy-pairwise-selection-works).
 - **Place**: a named point of the floor in a story (`counter: [1.6, 0.0]`), a target of the moves.
 - **Run report**: what a run leaves: outcome, verdicts, metrics, seed, and how real it was (physics and perception fidelity).
 - **Scenario**: a world plus what happens in it (controller, faults) and how it is judged (timeout, assertions).

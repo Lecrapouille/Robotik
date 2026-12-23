@@ -440,12 +440,16 @@ public:
     //! Writes where the robot thinks its base is: the result of a
     //! localization algorithm of a plugin (odometry, landmarks). The skills
     //! read it with @ref Robot::getBase. With @ref LocalizationFidelity::Truth
-    //! the next @ref measureBase overwrites it.
+    //! it does nothing: the skills keep the true base, so the same algorithm
+    //! runs under both levels and only the scenario chooses.
     //! @param p_base Estimated pose and velocity in the world.
     // -------------------------------------------------------------------------
     void estimateBase(BaseState const& p_base)
     {
-        m_robot.m_base = p_base;
+        if (m_localization == LocalizationFidelity::Plugin)
+        {
+            m_robot.m_base = p_base;
+        }
     }
 
     // -------------------------------------------------------------------------

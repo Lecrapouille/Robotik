@@ -184,11 +184,7 @@ void LineFollowerLogic::reset(robotik::SimulatedMission& p_mission,
         robotik::require(robotik::WheelLayout::create(wheels)));
     p_mission.cell().runtime().setStartPose(toPose(pose));
 
-    m_navigation->estimate = {};
-    m_navigation->fixes = 0;
-    m_navigation->rejected = 0;
-    m_navigation->streak = 0;
-    m_navigation->last_fix = robotik::Seconds(-1.0);
+    m_navigation->restart(Pose2{});
 
     m_following = 0.0;
     m_was_following = false;
@@ -211,6 +207,8 @@ void LineFollowerLogic::act(robotik::RobotContext& /*p_context*/,
     if (m_base != nullptr && m_navigation != nullptr)
     {
         m_navigation->odometry(m_base->getVelocity(), p_dt);
+        // What the skills read with Robot::getBase (localization: plugin).
+        m_runtime->estimateBase(m_navigation->wheels.getState());
     }
 }
 
@@ -259,7 +257,7 @@ void LineFollowerLogic::observe(robotik::SimulatedMission const& p_mission,
     if (++m_steps % 5U == 0U)
     {
         m_truth_path.push_back(toPose2(m_runtime->getTrueBase().pose));
-        m_estimate_path.push_back(m_navigation->estimate);
+        m_estimate_path.push_back(m_navigation->estimate());
     }
 }
 
