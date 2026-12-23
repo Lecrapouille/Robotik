@@ -446,7 +446,7 @@ std::vector<ConditionQuery> Mission::missionQueries() const
          beliefVocabulary(m_cell_context, thresholds).queries)
     {
         if (query.name == "confirmed" || query.name == "visible" ||
-            query.name == "located")
+            query.name == "located" || query.name == "memory")
         {
             queries.push_back(std::move(query));
         }

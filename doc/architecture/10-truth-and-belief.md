@@ -36,7 +36,7 @@ Writing a good detector takes time, and a test of the plan does not need one. Th
 
 1. **One entry.** The skills, the PDDL observers and the scenario logic read the `Beliefs` only. `make check-layers` compiles `Autonomy/` without `Simulation/Cell/` and `Robot/RobotRuntime.hpp`, so a call to the truth does not build.
 2. **Source and age.** Each belief says where it comes from (`BeliefSource`: prior, sensed, noisy truth, truth, carried) and when it was seen. With `perception.max_age`, an older belief is unknown to the planner.
-3. **An effect is seen, not assumed.** The plan executor checks the effects of each step on the beliefs. With `planner.verify: observed`, only a belief seen after the start of the step counts, so a failed grasp is not taken for a held object.
+3. **An effect is seen, not assumed.** The plan executor checks the effects of each step on the beliefs. With `planner.verify: observed`, only a belief seen after the start of the step counts, so a failed grasp is not taken for a held object, and a goal that the beliefs cannot tell is not reached.
 
 ## 🔗 Next
 

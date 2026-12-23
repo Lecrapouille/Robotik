@@ -20,7 +20,8 @@ scenes=build/linux-gcc-debug/lib/robotik/plugins/HumanoidWalk/scenarios
 | [serve_coffee](scenarios/serve_coffee.scenario.yaml) | Kairos plans the walks and the transfers. The robot takes one cup to each table and returns to the rug. Case study: [Humanoid serves coffee](../../doc/case-studies/humanoid-coffee.md). |
 | [serve_coffee_vision](scenarios/serve_coffee_vision.scenario.yaml) | The same service, but the head camera finds the cups: YOLOX sees a cup, the colour of its glaze names it, the depth places it. Needs pictures: `robotik-sim` (or `--headless`), not `robotik-run`. |
 | [find_object](scenarios/find_object.scenario.yaml) | The first step alone: walk to the counter and find the two cups with the camera. |
-| [find_missing](scenarios/find_missing.scenario.yaml) | The robot is told that a cup is on table1; it is not. The inspection fails, the planner tries again and gives up: the run must fail. |
+| [find_moved](scenarios/find_moved.scenario.yaml) | A person moves a cup while the robot walks to it. The robot does not see it where it was told, searches the other tables, finds it and serves it. |
+| [find_missing](scenarios/find_missing.scenario.yaml) | A person takes a cup away. The robot looks on every table, then gives up: the run must fail. |
 
 ## 📁 Data
 

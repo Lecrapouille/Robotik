@@ -1,7 +1,10 @@
 ; cafe.domain.pddl for cups found by the head camera. The robot knows where
 ; each cup is expected (expected ?c ?p), not where it is: inspect looks at
 ; the surface, and its effect (on ?c ?p) holds only when the camera sees the
-; cup there (verify: observed). A cup that is not there fails the step.
+; cup there (verify: observed). A cup that is not there fails the step, and
+; the robot remembers it: (looked ?c ?p) and (doubt ?c). With a doubt, search
+; looks on a surface not looked at yet; each failure leads to a new plan,
+; until the camera sees the cup or no surface is left.
 (define (domain cafe_vision)
   (:requirements :strips :typing :negative-preconditions)
   (:types place cup)
@@ -11,6 +14,8 @@
     (visited ?p - place)
     (surface ?p - place)
     (expected ?c - cup ?p - place)
+    (looked ?c - cup ?p - place)
+    (doubt ?c - cup)
     (on ?c - cup ?p - place)
     (holding ?c - cup)
     (empty))
@@ -27,7 +32,14 @@
 
   (:action inspect
     :parameters (?c - cup ?p - place)
-    :precondition (and (ready) (at ?p) (surface ?p) (expected ?c ?p))
+    :precondition (and (ready) (at ?p) (surface ?p) (expected ?c ?p)
+                       (not (looked ?c ?p)))
+    :effect (on ?c ?p))
+
+  (:action search
+    :parameters (?c - cup ?p - place)
+    :precondition (and (ready) (at ?p) (surface ?p) (doubt ?c)
+                       (not (looked ?c ?p)))
     :effect (on ?c ?p))
 
   (:action pickup

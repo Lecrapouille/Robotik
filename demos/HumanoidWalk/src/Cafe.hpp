@@ -122,6 +122,9 @@ private:
     //! Adds the eyes for the cups seen by the camera: YOLOX finds a cup, its
     //! colour names it, the depth places it.
     void addEyes(robotik::SimulatedMission& p_mission);
+    //! Adds the story action move_cup: a person moves a cup to a surface,
+    //! or takes it away.
+    void addMoves(robotik::SimulatedMission& p_mission);
     [[nodiscard]] Stop const& requireStop(std::string_view p_name) const;
 
     WalkDrive* m_drive = nullptr;
@@ -144,6 +147,13 @@ private:
     //! Cup put down this step, and where.
     std::string_view m_release;
     Stop const* m_drop = nullptr;
+    //! Cups a person moved this step (story), and where (world frame).
+    struct Move
+    {
+        std::string_view cup;
+        robotik::Vector3 to;
+    };
+    std::vector<Move> m_moves;
 
     double m_max_error = 0.0;
     double m_max_heading = 0.0;

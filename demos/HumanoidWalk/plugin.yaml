@@ -44,3 +44,4 @@ scenarios:
     - { id: serve_coffee_vision, name: Serve coffee seen by the head camera, file: serve_coffee_vision.scenario.yaml, menu: Pretrained policy }
     - { id: find_object, name: Find the cups with the head camera, file: find_object.scenario.yaml, menu: Pretrained policy }
     - { id: find_missing, name: Look for a cup that is not there, file: find_missing.scenario.yaml, menu: Pretrained policy }
+    - { id: find_moved, name: Search a cup that a person moved, file: find_moved.scenario.yaml, menu: Pretrained policy }

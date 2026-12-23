@@ -19,6 +19,7 @@
 #include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Story/Story.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -41,6 +42,11 @@ static constexpr double CUP_HALF_HEIGHT_M = 0.07;
 //! inspection looks for it before it fails (s).
 static constexpr double SEEN_PUT_DOWN_S = 3.0;
 static constexpr double INSPECT_S = 4.0;
+//! A fresh sighting farther than this from the surface inspected: the cup
+//! is elsewhere, the inspection ends at once (m).
+static constexpr double ELSEWHERE_M = 0.5;
+//! Where a cup taken away by a person goes: out of the house, out of view.
+static robotik::Vector3 const AWAY{ 30.0, 30.0, 0.05 };
 
 // -----------------------------------------------------------------------------
 //! Signed shortest turn in radians.
@@ -359,6 +365,12 @@ private:
 //! Stand at a stop and look at its surface until the camera sees the cup on
 //! it. The PDDL effect (on cup place) is then a fresh observation; a cup
 //! that is not there makes the step fail, and the planner plans again.
+//! A failure writes what the robot learnt in its memory: it looked there
+//! (looked_<cup>_<place>), and it doubts where the cup is (doubt_<cup>):
+//! the planner then searches the other surfaces (action search, the same
+//! skill under the name Search). A fresh sighting of the cup elsewhere ends
+//! the step at once: the robot does not wait for a cup it sees on another
+//! table.
 class Cafe::Inspect final: public robotik::Skill
 {
 public:
@@ -395,13 +407,26 @@ public:
             m_start = p_context.time;
         }
         auto const* cup = p_context.beliefs.find(m_cup);
-        if (cup != nullptr && observed(*cup) && cup->seen >= m_start &&
-            on(p_context, cup, m_stop) == Truth::True)
+        bool const fresh =
+            cup != nullptr && observed(*cup) && cup->seen >= m_start;
+        if (fresh && on(p_context, cup, m_stop) == Truth::True)
         {
             return Status::SUCCESS;
         }
+        if (fresh)
+        {
+            Vector3 const delta =
+                toWorld(p_context, cup->position) - m_stop.surface;
+            if (std::hypot(delta.x, delta.y) > ELSEWHERE_M)
+            {
+                ruleOut(p_context);
+                return fail("cup_elsewhere",
+                            "The camera sees the cup on another surface");
+            }
+        }
         if (p_context.time - m_start > Seconds(INSPECT_S))
         {
+            ruleOut(p_context);
             return fail("cup_not_seen",
                         "The camera did not see the cup on the surface");
         }
@@ -409,6 +434,16 @@ public:
     }
 
 private:
+
+    // -----------------------------------------------------------------------------
+    //! The cup is not on this surface: remember it, and doubt the place
+    //! told by the scenario.
+    void ruleOut(robotik::RobotContext& p_context) const
+    {
+        p_context.beliefs.remember(
+            "looked_" + std::string(m_cup) + "_" + m_stop.name, 1.0);
+        p_context.beliefs.remember("doubt_" + std::string(m_cup), 1.0);
+    }
 
     Cafe& m_cafe;
     Stop const& m_stop;
@@ -472,6 +507,8 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
                     p_spec, *this, stop, cup, false);
                 p_spec.name = "Inspect" + args;
                 p_mission.skills().add<Inspect>(p_spec, *this, stop, cup);
+                p_spec.name = "Search" + args;
+                p_mission.skills().add<Inspect>(p_spec, *this, stop, cup);
             }
         }
     }
@@ -501,6 +538,7 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
     }
 
     addEyes(p_mission);
+    addMoves(p_mission);
 
     auto& domain = p_mission.planning();
     domain.observe("ready",
@@ -543,11 +581,69 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
     domain.bind("walk", { "WalkTo({1})" });
     domain.bind("pickup", { "PickUp({0}, {1})" });
     domain.bind("place", { "Place({0}, {1})" });
-    // A cup found by the camera needs cafe_vision.domain.pddl: inspect.
+    // A cup found by the camera needs cafe_vision.domain.pddl: inspect,
+    // and search once the place told by the scenario failed.
     if (!m_sensed.empty())
     {
+        domain.observe("looked",
+                       [](CellContext const& p_context, Args p_args)
+                       {
+                           return truth(p_context.beliefs
+                                            .recall("looked_" + p_args[0] +
+                                                    "_" + p_args[1])
+                                            .value_or(0.0) > 0.0);
+                       });
+        domain.observe("doubt",
+                       [](CellContext const& p_context, Args p_args)
+                       {
+                           return truth(
+                               p_context.beliefs.recall("doubt_" + p_args[0])
+                                   .value_or(0.0) > 0.0);
+                       });
         domain.bind("inspect", { "Inspect({0}, {1})" });
+        domain.bind("search", { "Search({0}, {1})" });
     }
+}
+
+// -----------------------------------------------------------------------------
+void Cafe::addMoves(robotik::SimulatedMission& p_mission)
+{
+    using namespace robotik;
+    // A person moves a cup: (move_cup: { cup: espresso, to: table2 }), or
+    // takes it away (to: away). Only the truth moves: the robot learns it
+    // with its camera, or not at all.
+    p_mission.addStoryAction(
+        { .keyword = "move_cup",
+          .check = [this](ConfigNode const& p_options) -> Result<void>
+          {
+              ROBOTIK_TRY(p_options.checkKeys({ "cup", "to" }, "move_cup"));
+              std::string const cup = p_options.text("cup");
+              std::string const to = p_options.text("to");
+              if (std::ranges::find(m_cups, cup) == m_cups.end())
+              {
+                  return failure("move_cup: '" + cup + "' is not a cup");
+              }
+              bool const known = std::ranges::any_of(
+                  m_stops,
+                  [&to](Stop const& p_stop)
+                  { return p_stop.name == to && p_stop.name != "station"; });
+              if (to != "away" && !known)
+              {
+                  return failure("move_cup: 'to' is a surface or away, not '" +
+                                 to + "'");
+              }
+              return success();
+          },
+          .play =
+              [this](CustomStoryAction::Step const& p_step)
+          {
+              std::string const cup = p_step.options.text("cup");
+              std::string const to = p_step.options.text("to");
+              auto const name = std::ranges::find(m_cups, cup);
+              m_moves.push_back(
+                  { *name, to == "away" ? AWAY : requireStop(to).surface });
+              return StoryOutcome::Done;
+          } });
 }
 
 // -----------------------------------------------------------------------------
@@ -645,6 +741,7 @@ void Cafe::reset()
     m_max_error = m_max_heading = 0.0;
     m_sightings = 0.0;
     m_counted = robotik::Seconds(-1.0);
+    m_moves.clear();
     for (auto& stop : m_stops)
     {
         stop.visited = false;
@@ -700,6 +797,15 @@ Cafe::getCarriedCup(robotik::RobotContext const& p_context) const
 // -----------------------------------------------------------------------------
 void Cafe::simulate(robotik::RoboticCell& p_cell)
 {
+    // A person moved a cup (story): not the one on the tray.
+    for (Move const& move : m_moves)
+    {
+        if (move.cup != m_carry)
+        {
+            moveProp(p_cell.entity(move.cup), move.to, robotik::Quaternion{});
+        }
+    }
+    m_moves.clear();
     auto const& base = p_cell.runtime().getTrueBase().pose;
     moveProp(p_cell.entity("tray"), base * TRAY, base.rotation);
     if (m_drop)

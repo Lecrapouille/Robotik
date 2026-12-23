@@ -211,6 +211,23 @@ TEST(ObjectTracking, AConfirmedCupRefusesAFarDetectionButAPriorAcceptsIt)
 }
 
 // -----------------------------------------------------------------------------
+TEST(ObjectTracking, APriorNeverSeenTakesTheFirstDetectionOfItsName)
+{
+    // The scenario says the coffee is 1.5 m away from where it is: a hint,
+    // not a sighting. The first detection named coffee wins, far outside
+    // the gate, and it is not counted as a reacquisition.
+    robotik::Beliefs beliefs;
+    beliefs.setTracking(robotik::Beliefs::Tracking{});
+    beliefs.add("coffee", COFFEE + Vector3{ 1.5, 0.0, 0.0 }, CUP_SIZE, "cup");
+    beliefs.update(frameOf(cameraAt(0.0, 0.0), 0.1, { { "coffee", COFFEE } }));
+    robotik::WorldObject const& coffee = *beliefs.find("coffee");
+    EXPECT_EQ(coffee.observations, 1U);
+    EXPECT_NEAR(coffee.position.x, COFFEE.x, 1e-6);
+    EXPECT_EQ(beliefs.getCounts().reacquisitions, 0U);
+    EXPECT_EQ(beliefs.getCounts().refused, 0U);
+}
+
+// -----------------------------------------------------------------------------
 TEST(ObjectTracking, AHiddenCupIsOccludedThenLostThenFoundAgain)
 {
     robotik::Beliefs beliefs = twoCups();

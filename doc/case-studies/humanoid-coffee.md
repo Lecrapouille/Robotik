@@ -169,7 +169,7 @@ Sequence  Plan
 3. The scheduler grants the exclusive `body` resource. The skill returns `RUNNING` during the transfer and waits for confirmation.
 4. After the skill succeeds, `Check` compares the positive and negative effects with the observations. A failed check can trigger a new plan.
 
-`verify: observed` requires a known result for each checked effect. For each argument with an object belief, its observation time must be at least the step start time. Predicates without object arguments, such as `ready`, have no object timestamp to check. Skipping a step requires all its effects to be known and satisfied.
+`verify: observed` requires a known result for each checked effect. For each argument with an object belief, its observation time must be at least the step start time. Predicates without object arguments, such as `ready`, have no object timestamp to check. Skipping a step requires all its effects to be known and satisfied. The goal is strict too: when the plan ends, a goal that the beliefs cannot tell is "not confirmed", and the planner tries again.
 
 After the tree succeeds, the executor checks the goal again. A known contradiction requests a new plan. An unknown final goal alone does not trigger a retry. The two independent geometry assertions still evaluate the actual cup positions.
 
@@ -388,7 +388,16 @@ What changes in the mission:
 
 The planner skips a step whose effects are already observed: the camera sees both cups while the robot walks to the counter, so the two `inspect` steps take no time. The assertions check that the camera did the work: `vision.cup_sightings`, `(belief_error cup)` with `unknown: skip` (no answer before the first sight), `(confirmed cup)` and `(located cup)` at the end, and `(== track.losses 0)`: no cup lost on the way.
 
-[find_missing](../../demos/HumanoidWalk/scenarios/find_missing.scenario.yaml) tells the robot that the espresso is on table1. The camera does not see it there: `Inspect` fails with `cup_not_seen`, the planner tries again three times, and the run fails. A cup that is not seen is never served, and the robot is never sure of it: `(confirmed espresso)` stays 0.
+### Search a cup that is not where it was told
+
+The place in `(expected ?c ?p)` is a hint. When `Inspect` does not see the cup there, it fails with `cup_not_seen` and writes two memories in the beliefs: `looked_<cup>_<place>` (the robot looked there) and `doubt_<cup>` (the hint was wrong). The domain reads them as `(looked ?c ?p)` and `(doubt ?c)`. `inspect` needs `(not (looked ?c ?p))`, and a second action, `search`, needs `(doubt ?c)`: it looks on a surface not looked at yet. Each failure gives a new plan, until the camera sees the cup or no surface is left. When the camera sees the cup on another surface during an inspection, the step fails at once with `cup_elsewhere`: the robot does not wait 4 s for a cup it already sees. The beliefs take the first detection of a cup never seen before, wherever it is: a prior is not a sighting.
+
+| Scenario | What happens | What the assertions check |
+|---|---|---|
+| [find_moved](../../demos/HumanoidWalk/scenarios/find_moved.scenario.yaml) | A person moves the espresso from the counter to table2 at 3 s (story action `move_cup`). The robot looks at the counter, then table1, then finds it on table2 and serves it. | success, `(> planner.replans 0)`, `(memory doubt_espresso)`, `(confirmed espresso)`, `(located espresso)` |
+| [find_missing](../../demos/HumanoidWalk/scenarios/find_missing.scenario.yaml) | A person takes the espresso away (`to: away`). The robot looks on the three surfaces, then no plan is left. | failure, the three `looked_*` memories, `(confirmed espresso)` and `(located espresso)` stay 0 |
+
+The planner does not replan when a belief changes during a step: the skill that watches the surface ends its step (`cup_elsewhere`), and the planner replans on that failure. This keeps one place for the decision, the skill that looks. The story action `move_cup: { cup, to }` belongs to the café logic (`SimulatedMission::addStoryAction`): it moves the truth only, and the robot learns it with its camera.
 
 The pictures need a GPU: run these scenarios with `robotik-sim` (`--headless` draws offscreen). `robotik-run` refuses them with an explicit message.
 
@@ -397,7 +406,7 @@ The pictures need a GPU: run these scenarios with `robotik-sim` (`--headless` dr
 | Current assumption | Required change |
 |---|---|
 | Fixed, known service positions and clear paths | Add localization, obstacle observations and a path follower behind `WalkTo`. Provide a recovery action for stops between destinations. |
-| Exact positions from the simulator | `serve_coffee_vision` finds the cups with the camera and tracks them with a doubt and a confidence. Still to do: a cup moved by a person while the robot looks elsewhere, then a search for it. |
+| Exact positions from the simulator | `serve_coffee_vision` finds the cups with the camera and tracks them with a doubt and a confidence; `find_moved` searches a cup that a person moved. Still to do: a search that also looks under and behind things, not only on the known surfaces. |
 | A rigid visual tray with no payload | Model its mount, mass and inertia. Simulate cup contact, friction and tipping. Validate the gait under load. |
 | Direct writes to cup poses | Replace `Transfer` with reach, grasp, lift and release skills. Verify the grasp from sensors and measure the final cup pose. |
 | One network commands all joints | Define who controls the arms during manipulation. Validate balance through the handover and the return to walking. |

@@ -229,8 +229,9 @@ public:
     //! each axis, @ref correct). Its doubt grows by @ref drift at each frame
     //! that does not show it, never above the doubt of a prior. A detection passes if
     //! its squared Mahalanobis distance is below @ref CHI2_95_2D (height
-    //! kept: object of known size) or @ref CHI2_95_3D. A lost object
-    //! accepts a detection anywhere (reacquisition). Each frame gives an
+    //! kept: object of known size) or @ref CHI2_95_3D. A lost object, and
+    //! a prior never seen, accept a detection of their name anywhere
+    //! (reacquisition; the prior was a hint). Each frame gives an
     //! evidence to each object (@ref weigh): 1 when a detection is
     //! accepted; 0 when the object is in the picture, nearer than
     //! @ref range, as large as @ref smallest_size, not behind another

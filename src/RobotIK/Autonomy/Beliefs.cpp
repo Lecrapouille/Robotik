@@ -219,11 +219,14 @@ bool Beliefs::observeTracked(std::size_t p_index,
             (void)correct(filter.z, p_point.z, p_variance);
         }
     }
-    else if (object.state == TrackState::Lost && std::isfinite(p_point.x) &&
-             std::isfinite(p_point.y) && std::isfinite(p_point.z))
+    else if ((object.state == TrackState::Lost || object.observations == 0U) &&
+             std::isfinite(p_point.x) && std::isfinite(p_point.y) &&
+             std::isfinite(p_point.z))
     {
         // Reacquisition: a lost object is where it is seen again, at the
-        // measured height when the point measures it (another table).
+        // measured height when the point measures it (another table). A
+        // prior never seen is a hint, not a sighting: the first detection
+        // of its name wins.
         if (rests && p_height)
         {
             object.position.z = p_point.z;
@@ -232,7 +235,10 @@ bool Beliefs::observeTracked(std::size_t p_index,
         filter.y = makeConstantVelocityAxis(p_point.y, p_variance, 0.0);
         filter.z = makeConstantVelocityAxis(
             rests ? object.position.z : p_point.z, p_variance, 0.0);
-        ++m_counts.reacquisitions;
+        if (object.observations > 0U)
+        {
+            ++m_counts.reacquisitions;
+        }
     }
     else
     {

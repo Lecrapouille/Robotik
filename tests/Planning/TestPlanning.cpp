@@ -7,11 +7,12 @@
 
 #include "main.hpp"
 
+#include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
-#include "RobotIK/Robot/Resources.hpp"
-#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
+#include "RobotIK/Robot/Resources.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -305,4 +306,58 @@ TEST(Planning, ExecutorListsEveryProblemOfTheSetup)
                 world(),
                 domain);
     EXPECT_NE(invalid.find("robotik_bad.pddl"), std::string::npos) << invalid;
+}
+
+// -----------------------------------------------------------------------------
+//! Ticks @p p_executor until it ends or 200 ticks of 0.1 s go by.
+static robotik::PlanState runToEnd(robotik::PlanExecutor& p_executor)
+{
+    robotik::Beliefs beliefs;
+    double time = 0.0;
+    for (int i = 0; i < 200; ++i)
+    {
+        robotik::CellContext const context{ .beliefs = beliefs,
+                                            .time = robotik::Seconds(time),
+                                            .dt = robotik::Seconds(0.1) };
+        p_executor.tick(context);
+        if (p_executor.state() == robotik::PlanState::Succeeded ||
+            p_executor.state() == robotik::PlanState::Failed)
+        {
+            break;
+        }
+        time += 0.1;
+    }
+    return p_executor.state();
+}
+
+// -----------------------------------------------------------------------------
+TEST(Planning, AnObservedGoalTheBeliefsCannotTellIsNotReached)
+{
+    // The goal is a fact of the scenario, and no observer can tell it: the
+    // plan is empty and done at once.
+    robotik::ResourceManager resources;
+    robotik::SkillScheduler skills(resources);
+    bt::NodeFactory factory;
+    robotik::PlanningDomain const domain = complete();
+    robotik::PlannerSpec given =
+        spec(writeDomain("robotik_blocks.pddl", BLOCKS));
+    given.facts = { robotik::parseLiteral("(at red_cube bin)").take() };
+
+    // Without verify: observed, a goal nobody can tell counts as reached.
+    robotik::PlanExecutor trusting(
+        given, world(), domain, "s", factory, skills);
+    EXPECT_EQ(runToEnd(trusting), robotik::PlanState::Succeeded);
+
+    // With it, the beliefs must confirm the goal: the plan fails, and says
+    // why.
+    given.observed = true;
+    robotik::PlanExecutor strict(given, world(), domain, "s", factory, skills);
+    EXPECT_EQ(runToEnd(strict), robotik::PlanState::Failed);
+    bool told = false;
+    for (robotik::PlanningRecord const& record : strict.history())
+    {
+        told = told || record.cause.find("not confirmed by the beliefs") !=
+                           std::string::npos;
+    }
+    EXPECT_TRUE(told) << strict.failure();
 }
