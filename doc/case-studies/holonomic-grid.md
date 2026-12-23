@@ -40,7 +40,17 @@ The controller computes a velocity in the world: along the line towards the goal
 r \, \dot\theta_i = a_i \, v_x + b_i \, v_y + c_i \, \omega
 ```
 
-$r$ is the rolling radius of the wheel (0.1 m), $\dot\theta_i$ the speed of the wheel in rad/s, $a_i$ and $b_i$ have no unit, and $c_i$ is in metres. For a Mecanum base in the X layout, $a_i = 1$, $b_i = \pm 1$ and $c_i = \pm (L + W)$, with $L$ the half length (0.22 m) and $W$ the half track (0.25 m): the front left wheel turns at $(v_x - v_y - 0.47\,\omega)/r$. For the Kiwi base, the wheels are at 0°, 120° and 240° and roll along the circle of radius 0.30 m: $(a_i, b_i)$ is the direction of that roll and $c_i = 0.30$. The two tables are `MECANUM` and `KIWI` in `Grid.cpp`. The same table, read the other way, gives the velocity of the base from the measured wheel speeds (the odometry): the columns of each table are orthogonal, so each velocity is the sum of its column times the wheel speeds, divided by the squared length of the column.
+$r$ is the rolling radius of the wheel (0.1 m), $\dot\theta_i$ the speed of the wheel in rad/s, $a_i$ and $b_i$ have no unit, and $c_i$ is in metres. $c_i$ comes from the point $(x_i, y_i)$ where the wheel touches the floor: $c_i = b_i \, x_i - a_i \, y_i$. For a Mecanum base in the X layout, $a_i = 1$, $b_i = \pm 1$ and $c_i = \pm (L + W)$, with $L$ the half length (0.22 m) and $W$ the half track (0.25 m): the front left wheel turns at $(v_x - v_y - 0.47\,\omega)/r$. For the Kiwi base, the wheels are at 0°, 120° and 240° and roll along the circle of radius 0.30 m: $(a_i, b_i)$ is the direction of that roll and $c_i = 0.30$.
+
+The core class `robotik::WheelLayout` (`RobotIK/Common/Mobility/WheelLayout.hpp`) holds this table. `WheelLayout::mecanum` and `WheelLayout::kiwi` build the two layouts of the demo from their sizes, and the logic of `Grid.cpp` gives only the names of the motors:
+
+```cpp
+m_layout = require(kiwi ? WheelLayout::kiwi(Length(RADIUS), Length(0.30))
+                        : WheelLayout::mecanum(
+                              Length(RADIUS), Length(0.22), Length(0.25)));
+```
+
+The same table, read the other way, gives the velocity of the base from the measured wheel speeds (the odometry). Four wheels give four equations for three unknowns, so `toBaseVelocity` solves them in the least squares sense, with a matrix computed once at load. When a wheel slips or is blocked, the result is the motion that agrees best with all the wheels. The line follower uses the same class for its two wheels. A normal wheel also cannot slide sideways: this extra equation is why a differential drive cannot move sideways.
 
 The logic plugs its own backend, `GridDrive`: each wheel follows its command with a delay of 50 ms, and the base moves as the odometry says, without slip. No physics engine runs. A camera under the chassis (`floor_camera`, 48 × 48 pixels) reads the painted grid in the same way as the camera of the line follower: each pixel ray meets a flat map of the floor. The controller measures where the black line is across the direction of motion, and steers back to it. At a crossing the whole scan is black, so the controller uses the pose of the base that the robot reads (`Robot::getBase`) until the line is clear again.
 
@@ -98,7 +108,7 @@ The experiment `mobility_baseline` runs the line follower with five seeds and th
 mobility_baseline: 30/30 runs passed
 ```
 
-The wheel geometry is written twice, in the URDF of the pack `robotik.robots.generic.holonomic` and in the tables of `Grid.cpp`: change both together. The scenarios are in the LineFollower plugin, which needs OpenCV at build time, even if the grid uses none of it.
+The wheel geometry is written twice, in the URDF of the pack `robotik.robots.generic.holonomic` and in the sizes that `Grid.cpp` gives to `WheelLayout`: change both together. The scenarios are in the LineFollower plugin, which needs OpenCV at build time, even if the grid uses none of it.
 
 ## 📁 Files
 

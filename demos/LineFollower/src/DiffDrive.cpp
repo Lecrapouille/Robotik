@@ -7,10 +7,24 @@
 
 #include "DiffDrive.hpp"
 
+#include "RobotIK/Common/Mobility/WheelLayout.hpp"
+
 #include <cmath>
 #include <numbers>
 
 #define WHEEL_TIME_CONSTANT_S 0.05
+
+// -----------------------------------------------------------------------------
+robotik::WheelLayout DriveGeometry::layout() const
+{
+    // Left then right; the axes point to -Y, so @c sign flips both wheels.
+    using Wheel = robotik::WheelLayout::Wheel;
+    Wheel const wheels[2] = {
+        { axle, track / 2.0, sign, 0.0, radius, Wheel::Kind::Fixed },
+        { axle, -track / 2.0, sign, 0.0, radius, Wheel::Kind::Fixed }
+    };
+    return robotik::require(robotik::WheelLayout::create(wheels));
+}
 
 // -----------------------------------------------------------------------------
 void DriveGeometry::twist(robotik::AngularVelocity p_left,
@@ -18,10 +32,10 @@ void DriveGeometry::twist(robotik::AngularVelocity p_left,
                           robotik::LinearVelocity& p_speed,
                           robotik::AngularVelocity& p_yaw_rate) const
 {
-    double const left = sign * radius.value() * p_left.value();
-    double const right = sign * radius.value() * p_right.value();
-    p_speed = robotik::LinearVelocity(0.5 * (left + right));
-    p_yaw_rate = robotik::AngularVelocity((right - left) / track.value());
+    robotik::AngularVelocity const speeds[2] = { p_left, p_right };
+    robotik::PlanarVelocity const v = layout().toBaseVelocity(speeds);
+    p_speed = v.forward;
+    p_yaw_rate = v.yaw;
 }
 
 // -----------------------------------------------------------------------------
@@ -30,12 +44,10 @@ void DriveGeometry::wheels(robotik::LinearVelocity p_speed,
                            robotik::AngularVelocity& p_left,
                            robotik::AngularVelocity& p_right) const
 {
-    p_left = robotik::AngularVelocity(
-        (p_speed.value() - 0.5 * track.value() * p_yaw_rate.value()) /
-        (sign * radius.value()));
-    p_right = robotik::AngularVelocity(
-        (p_speed.value() + 0.5 * track.value() * p_yaw_rate.value()) /
-        (sign * radius.value()));
+    robotik::AngularVelocity speeds[2];
+    layout().toWheelSpeeds({ p_speed, sideOf(p_yaw_rate), p_yaw_rate }, speeds);
+    p_left = speeds[0];
+    p_right = speeds[1];
 }
 
 // -----------------------------------------------------------------------------
@@ -44,23 +56,24 @@ Pose2 DriveGeometry::integrate(Pose2 const& p_pose,
                                robotik::AngularVelocity p_yaw_rate,
                                robotik::Seconds p_dt) const
 {
-    double x = p_pose.x.value() + axle.value() * std::cos(p_pose.yaw.value());
-    double y = p_pose.y.value() + axle.value() * std::sin(p_pose.yaw.value());
-    double const yaw = p_pose.yaw.value() + (p_yaw_rate * p_dt).value();
-    if (std::abs(p_yaw_rate.value()) > 1e-9)
-    {
-        double const r = p_speed.value() / p_yaw_rate.value();
-        x += r * (std::sin(yaw) - std::sin(p_pose.yaw.value()));
-        y -= r * (std::cos(yaw) - std::cos(p_pose.yaw.value()));
-    }
-    else
-    {
-        x += (p_speed * p_dt).value() * std::cos(p_pose.yaw.value());
-        y += (p_speed * p_dt).value() * std::sin(p_pose.yaw.value());
-    }
-    return { robotik::Length(x - axle.value() * std::cos(yaw)),
-             robotik::Length(y - axle.value() * std::sin(yaw)),
-             robotik::Radians(std::remainder(yaw, 2.0 * std::numbers::pi)) };
+    robotik::Pose start;
+    start.position = { p_pose.x.value(), p_pose.y.value(), 0.0 };
+    start.rotation =
+        robotik::Quaternion::fromAngleAxis(p_pose.yaw, { 0.0, 0.0, 1.0 });
+    robotik::Pose const end = robotik::integrate(
+        start, { p_speed, sideOf(p_yaw_rate), p_yaw_rate }, p_dt);
+    return { robotik::Length(end.position.x),
+             robotik::Length(end.position.y),
+             robotik::yaw(end.rotation) };
+}
+
+// -----------------------------------------------------------------------------
+robotik::LinearVelocity
+DriveGeometry::sideOf(robotik::AngularVelocity p_yaw_rate) const
+{
+    // The axle does not slide sideways: the origin, ahead of the axle by
+    // -axle, moves to the side at yaw rate times that distance.
+    return robotik::LinearVelocity(-p_yaw_rate.value() * axle.value());
 }
 
 // -----------------------------------------------------------------------------
@@ -96,7 +109,8 @@ void DiffDriveBackend::reset(robotik::RobotIo& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-void DiffDriveBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) noexcept
+void DiffDriveBackend::write(robotik::RobotIo& p_robot,
+                             robotik::Seconds p_dt) noexcept
 {
     double const dt = p_dt.value();
     double const blend = 1.0 - std::exp(-dt / WHEEL_TIME_CONSTANT_S);

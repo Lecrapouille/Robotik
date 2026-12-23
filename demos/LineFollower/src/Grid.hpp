@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "RobotIK/Common/Mobility/WheelLayout.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include "Compages/World/Entity.hpp"
@@ -58,22 +59,11 @@ struct GridGoal
 };
 
 // ****************************************************************************
-//! One wheel: its motor and how a body velocity becomes its rim speed.
-// ****************************************************************************
-struct GridWheel
-{
-    char const* motor; //!< Actuator name in the robot file.
-    double forward;    //!< Rim speed per m/s along the body X axis.
-    double lateral;    //!< Rim speed per m/s along the body Y axis.
-    double turn;       //!< Rim speed per rad/s about Z, in metres.
-};
-
-// ****************************************************************************
 //! Scenario logic of the grid scenarios (grid_mecanum, grid_kiwi,
 //! grid_mecanum_arm).
 //!
 //! Why: show that one controller drives two wheel layouts, given as a table
-//! of @ref GridWheel.
+//! of wheels (robotik::WheelLayout).
 //! How: the logic plugs a kinematic backend (wheels without slip) and a
 //! floor camera that reads the painted grid, so no physics engine is used.
 //! Limits: the wheel geometry is written in Grid.cpp and in the URDF of the
@@ -147,7 +137,9 @@ private:
     std::optional<GridGoal> m_next;
     //! Y of the row the base follows in @ref Phase::AlongRow (m).
     double m_lane = 0;
-    std::span<GridWheel const> m_layout;
+    //! Wheels of the base, and the names of their motors in that order.
+    std::optional<robotik::WheelLayout> m_layout;
+    std::span<char const* const> m_names;
     std::array<robotik::Motor*, 4> m_motors{};
     std::unique_ptr<GridCamera> m_source;
     robotik::Camera* m_camera = nullptr;

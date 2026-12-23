@@ -71,6 +71,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Random (Seed), Version,
             Condition (compiled PDDL-like conditions), Metrics,
             Status, TreeTypes (tree types without BlackThorn)
+            Mobility/ (WheelLayout: wheel table of a mobile base, speeds <->
+            base velocity, least squares odometry; integrate: exact arc)
   Hal/      what a backend implements and sees: RobotBackend, RobotIo (joint
             commands in, measures out), PhysicsWorld (simulation only),
             JointTypes, Measurements, ToolMount, Clock, Pacer

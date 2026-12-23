@@ -8,6 +8,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Common/Mobility/WheelLayout.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include <string>
@@ -48,6 +49,16 @@ struct DriveGeometry
                                   robotik::LinearVelocity p_speed,
                                   robotik::AngularVelocity p_yaw_rate,
                                   robotik::Seconds p_dt) const;
+    // The equations of these two wheels (robotik::WheelLayout). Built on
+    // each call: the geometry changes with the calibration error. The
+    // shared base actuator of the mobility roadmap (P2) will keep one.
+    [[nodiscard]] robotik::WheelLayout layout() const;
+
+private:
+
+    // Side speed of the base origin for a yaw rate (the axle cannot slide).
+    [[nodiscard]] robotik::LinearVelocity
+    sideOf(robotik::AngularVelocity p_yaw_rate) const;
 };
 
 // Kinematic backend: wheels follow their velocity targets through a first
@@ -62,7 +73,8 @@ public:
 
     void attach(robotik::RobotIo& p_robot) override;
     void reset(robotik::RobotIo& p_robot) override;
-    void write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) noexcept override;
+    void write(robotik::RobotIo& p_robot,
+               robotik::Seconds p_dt) noexcept override;
     void read(robotik::RobotIo& /*p_robot*/) noexcept override
     {
         // Measured in write: the model moves the robot there.
