@@ -8,6 +8,14 @@
 #include "main.hpp"
 
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
+#include "RobotIK/Simulation/Assets/Config.hpp"
+
+#include <sys/wait.h>
+
+#include <algorithm>
+#include <cstdlib>
+#include <string>
+#include <vector>
 
 // -----------------------------------------------------------------------------
 //! Path of one file under tests/Assets/fixtures.
@@ -120,6 +128,57 @@ TEST(AssetPack, ModelLeavingThePackIsRejected)
 }
 
 // -----------------------------------------------------------------------------
+//! True when Git ignores @p_file: a plugin build makes it (Reception.mk
+//! downloads Soldier.glb and the ONNX networks). Outside a Git tree nobody
+//! can tell, and the answer is true.
+static bool isIgnoredByGit(std::filesystem::path const& p_file)
+{
+    std::string const command = "git -C \"" + repoFile(".").string() +
+                                "\" check-ignore -q \"" + p_file.string() +
+                                "\" > /dev/null 2>&1";
+    int const status = std::system(command.c_str());
+    return !(WIFEXITED(status) && WEXITSTATUS(status) == 1);
+}
+
+// -----------------------------------------------------------------------------
+//! True when the manifest @p_manifest names a file that is absent and that
+//! Git ignores: the pack waits for the build of its plugin, and the resolver
+//! refuses it until then. An absent file that Git does not ignore is a
+//! mistake in the manifest, and the answer is false.
+static bool waitsForABuild(std::filesystem::path const& p_manifest)
+{
+    robotik::Result<robotik::ConfigNode> node =
+        robotik::ConfigNode::load(p_manifest);
+    if (!node)
+    {
+        return false;
+    }
+    std::vector<std::string> files;
+    for (auto const& [key, file] : node.value().at("models").entries())
+    {
+        files.push_back(file.scalar());
+    }
+    for (robotik::ConfigNode const& file : node.value().at("robots").items())
+    {
+        files.push_back(file.scalar());
+    }
+    bool waits = false;
+    for (std::string const& name : files)
+    {
+        std::filesystem::path const file = p_manifest.parent_path() / name;
+        if (!std::filesystem::is_regular_file(file))
+        {
+            if (!isIgnoredByGit(file))
+            {
+                return false;
+            }
+            waits = true;
+        }
+    }
+    return waits;
+}
+
+// -----------------------------------------------------------------------------
 TEST(AssetResolver, RepositoryPacksHaveTheirModels)
 {
     for (robotik::AssetPack const& pack : testAssets().getPacks())
@@ -137,9 +196,28 @@ TEST(AssetResolver, RepositoryPacksHaveTheirModels)
                 << pack.id << "." << key;
         }
     }
-    EXPECT_TRUE(testAssets().getErrors().empty())
-        << (testAssets().getErrors().empty()
-                ? ""
-                : testAssets().getErrors().front());
+
+    // A pack of a plugin that was not built yet is refused: make check does
+    // not build the plugins of PLUGINS. Any other error is a mistake.
+    std::vector<std::filesystem::path> waiting;
+    for (auto const& entry :
+         std::filesystem::directory_iterator(repoFile("demos")))
+    {
+        std::filesystem::path const manifest = entry.path() / "data/pack.yaml";
+        if (std::filesystem::is_regular_file(manifest) &&
+            waitsForABuild(manifest))
+        {
+            waiting.push_back(std::filesystem::weakly_canonical(manifest));
+        }
+    }
+    for (std::string const& error : testAssets().getErrors())
+    {
+        // An error starts with the path of its manifest.
+        std::filesystem::path const manifest =
+            std::filesystem::weakly_canonical(
+                error.substr(0, error.find(": ")));
+        EXPECT_TRUE(std::ranges::find(waiting, manifest) != waiting.end())
+            << error;
+    }
     EXPECT_NE(testAssets().find("robotik.painter"), nullptr);
 }
