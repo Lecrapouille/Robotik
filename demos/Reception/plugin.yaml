@@ -16,8 +16,9 @@ resources:
   packs:
     - { id: robotik.limx, version: "1.0" }
 
-# The humanoid comes from the pack of the plugin HumanoidWalk. The networks
-# of the eyes are downloaded by Reception.mk; ONNX Runtime runs them.
+# The humanoid, its head camera and YOLOX come from the pack of the plugin
+# HumanoidWalk. The networks of the faces are downloaded by Reception.mk;
+# ONNX Runtime runs them all.
 dependencies:
   plugins: [robotik.humanoid_walk]
   thirdparties:

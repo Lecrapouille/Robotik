@@ -6,10 +6,8 @@ description: >
   The home where the LimX serves coffee: an open kitchen and a living room
   (house), and the two mugs that follow the cup props on the tray (coffee,
   espresso). glTF meshes, Z up, metres; drawn only: no collision. The eyes
-  of the robot (downloaded by HumanoidWalk.mk): YOLOX-Nano (Apache-2.0,
-  Megvii), trained on the 80 kinds of objects of COCO.
+  of the robot are in the pack robotik.limx.
 models:
   house: house.urdf
   coffee: coffee.urdf
   espresso: espresso.urdf
-  object_detector: models/yolox_nano.onnx

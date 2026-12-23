@@ -64,7 +64,7 @@ This run took 62.2 s of simulated time. The order and durations are examples fro
 | [cafe.domain.pddl](../../demos/HumanoidWalk/scenarios/cafe.domain.pddl) | Define the actions available to Kairos and their symbolic effects. |
 | [WalkLogic.cpp](../../demos/HumanoidWalk/src/WalkLogic.cpp) | Configure MuJoCo, register skills, load the room and collect measurements. |
 | [Cafe.cpp](../../demos/HumanoidWalk/src/Cafe.cpp) | Register observers and bindings, control the walk, request transfers and move the props. |
-| [WalkSkills.cpp](../../demos/HumanoidWalk/src/WalkSkills.cpp) and [WalkPolicy.cpp](../../demos/HumanoidWalk/src/WalkPolicy.cpp) | Hold the starting pose, process the sensors and run the trained network. |
+| [LimxWalk.hpp](../../demos/common/LimxWalk.hpp) | Hold the starting pose, process the sensors and run the trained network. Shared by the demos: any plugin with the pack `robotik.limx` can make the LimX walk. |
 
 The look comes from the asset pack `robotik.house` in [data/house](../../demos/HumanoidWalk/data/house/pack.yaml): [the furnished room](../../demos/HumanoidWalk/data/house/house.urdf) and one mug for [coffee](../../demos/HumanoidWalk/data/house/coffee.urdf) and for [espresso](../../demos/HumanoidWalk/data/house/espresso.urdf). Each URDF has one glTF mesh and no collision. The world places the room as a fixed `body`, so the robot walks through the furniture. The scenario parameter `cup_looks` names the mug of each cup, and `Cafe::setup` hangs that model on the cup prop: the mug moves with the prop. These looks are data of the world: a view draws them, and a headless run never reads the meshes.
 
@@ -197,7 +197,7 @@ A position written in step 6 becomes visible to the perception mock on a later c
 
 `Stand` holds the default joint angles for one second. Its completion test measures elapsed time. It does not measure foot support or predict future stability.
 
-The [LimX policy](../../demos/HumanoidWalk/src/WalkPolicy.cpp) reads the inertial measurement unit (IMU), joint encoders, velocity command and previous network outputs. Each observation contains 102 values.
+The [LimX policy](../../demos/common/LimxWalk.hpp) reads the inertial measurement unit (IMU), joint encoders, velocity command and previous network outputs. Each observation contains 102 values.
 
 | Input | Values |
 |---|---:|
@@ -368,9 +368,9 @@ perception:
   overrides: { coffee: sensed, espresso: sensed }
 ```
 
-The camera is the RGB-D camera of the Reception hall, on `head_pitch_link`, tilted 0.55 rad further down (`house.world.yaml`, 640 × 360 pixels, 10 Hz). Three stages turn a picture into beliefs (`Cafe::addEyes`):
+The camera is the RealSense of the head, as Reception has it: the world takes `use: robotik.limx.hu_d04_01_head_camera` from the robot file of the pack, and changes only the tilt (0.55 rad further down), the size (640 × 360 pixels) and the rate (10 Hz). Three stages turn a picture into beliefs (`Cafe::addEyes`):
 
-1. `vision::YoloxDetector` ([demos/common/YoloxDetector.hpp](../../demos/common/YoloxDetector.hpp)) finds the boxes of kind `cup`. Reception uses the same class for `person`.
+1. `vision::YoloxDetector` ([demos/common/YoloxDetector.hpp](../../demos/common/YoloxDetector.hpp)) finds the boxes of kind `cup`, with the network `robotik.limx.object_detector`. Reception uses the same class and network for `person`.
 2. `CupColours` names a cup by the hue of its glaze (`parameters.cup_colours`). The content of a mug cannot be seen; its colour can.
 3. `DepthEstimator` gives the 3D point. It is a point of the front of the mug, a few centimetres from its centre.
 

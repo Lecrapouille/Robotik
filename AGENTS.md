@@ -146,7 +146,8 @@ src/capi/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, o
              own error `rkv_last_error`) over librobotik-viewer: window or EGL context, the maker, draw, picture, path of a tool (`rkv_trail`) and marks
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
-demos/common/  headers shared by demos: PolicyRuntime (ONNX policy), OnnxVision + YoloxDetector
+demos/common/  headers shared by demos: PolicyRuntime (ONNX policy), OnnxVision + YoloxDetector,
+             LimxWalk (LimX walking policy, WalkDrive, Stand/Walk skills)
              (YOLOX, any COCO kind: people in Reception, cups in HumanoidWalk)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
 examples/    small programs over the libraries, built, not run by the tests (robotik-example-view: a window)

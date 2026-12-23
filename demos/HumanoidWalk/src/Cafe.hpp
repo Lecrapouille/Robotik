@@ -19,7 +19,7 @@
 
 #pragma once
 
-#include "WalkSkills.hpp"
+#include "../../common/LimxWalk.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"

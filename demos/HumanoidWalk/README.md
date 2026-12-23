@@ -26,7 +26,7 @@ scenes=build/linux-gcc-debug/lib/robotik/plugins/HumanoidWalk/scenarios
 
 The plugin has two asset packs in `data/`:
 
-- `data/limx/` is the pack `robotik.limx`. `prepare_assets.py` writes `hu_d04/` and `pack.yaml` there (gitignored): the serial URDF without its floating joint, the meshes, `walk.onnx` and its contract `walk.yaml` (joint order, PD gains, default posture, scales, armature). The robot file `hu_d04_01.robot.yaml` is kept in git. Without ONNX Runtime or this folder, `make` skips the plugin.
+- `data/limx/` is the pack `robotik.limx`. `prepare_assets.py` writes `hu_d04/` and `pack.yaml` there (gitignored): the serial URDF without its floating joint, the meshes, `walk.onnx` and its contract `walk.yaml` (joint order, PD gains, default posture, scales, armature). The robot file `hu_d04_01.robot.yaml` is kept in git: `hu_d04_01`, and `hu_d04_01_head_camera` with the RealSense of the head (Reception uses it too). `data/limx/models/yolox_nano.onnx`, the eyes of that camera, is downloaded and checked by its SHA256. The walking policy, `WalkDrive` and the Stand and Walk skills are in [demos/common/LimxWalk.hpp](../common/LimxWalk.hpp), for any plugin that uses the pack. Without ONNX Runtime or this folder, `make` skips the plugin.
 - `data/house/` is the pack `robotik.house`, kept in git: the room of the house and the two mugs. Each one is a URDF file with one glTF mesh (metres, Z up) and no collision. The robot walks through the furniture.
 
 If an older build left `data/pack.yaml` or `data/hu_d04/`, remove them: a folder with a `pack.yaml` is one pack, and its subfolders are not read.

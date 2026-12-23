@@ -6,7 +6,6 @@
 // See LICENSING.md for details.
 
 #include "WalkLogic.hpp"
-#include "WalkSkills.hpp"
 
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"

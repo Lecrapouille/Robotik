@@ -582,7 +582,7 @@ void Cafe::addEyes(robotik::SimulatedMission& p_mission)
     eyes.classes = { "cup" };
     PerceptionPipeline& pipeline = p_mission.perception();
     pipeline.add<vision::YoloxDetector>(
-        require(assets.resolveModel("robotik.house.object_detector")), eyes);
+        require(assets.resolveModel("robotik.limx.object_detector")), eyes);
     pipeline.add<CupColours>(std::move(colours));
     pipeline.add<DepthEstimator>(3);
 }
