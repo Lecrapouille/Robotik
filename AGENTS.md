@@ -14,6 +14,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Make people (actors) move and talk in a scenario | `robotik-scenario` | doc/reference/07-story-file.md, .roadmaps/ROADMAP-HRI.md |
 | Write a skill, a behavior tree, handle faults | `robotik-skill` | doc/concepts/07-skills-and-behavior-trees.md |
 | Arm motion: trajectories, IK, collisions, path planning | — | .roadmaps/ROADMAP-MOTION.md |
+| Mobile bases: wheel equations, odometry, locomotion fidelity | — | doc/case-studies/holonomic-grid.md, .roadmaps/ROADMAP-MOBILITY.md |
 | Plan from a PDDL goal (domain, observers, bindings) | `robotik-skill` | doc/concepts/08-pddl-planner.md |
 | People talk to the robot: language model, dialog tools, `dialog:` | `robotik-scenario` | doc/concepts/09-talking-to-the-robot.md |
 | Change the simulator interface (panels, layouts, scenario editor) | `robotik-simulator` | doc/tutorials/01-getting-started.md |

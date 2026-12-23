@@ -42,7 +42,7 @@ r \, \dot\theta_i = a_i \, v_x + b_i \, v_y + c_i \, \omega
 
 $r$ is the rolling radius of the wheel (0.1 m), $\dot\theta_i$ the speed of the wheel in rad/s, $a_i$ and $b_i$ have no unit, and $c_i$ is in metres. For a Mecanum base in the X layout, $a_i = 1$, $b_i = \pm 1$ and $c_i = \pm (L + W)$, with $L$ the half length (0.22 m) and $W$ the half track (0.25 m): the front left wheel turns at $(v_x - v_y - 0.47\,\omega)/r$. For the Kiwi base, the wheels are at 0°, 120° and 240° and roll along the circle of radius 0.30 m: $(a_i, b_i)$ is the direction of that roll and $c_i = 0.30$. The two tables are `MECANUM` and `KIWI` in `Grid.cpp`. The same table, read the other way, gives the velocity of the base from the measured wheel speeds (the odometry): the columns of each table are orthogonal, so each velocity is the sum of its column times the wheel speeds, divided by the squared length of the column.
 
-The logic plugs its own backend, `GridDrive`: each wheel follows its command with a delay of 50 ms, and the base moves as the odometry says, without slip. No physics engine runs. A camera under the chassis (`floor_camera`, 48 × 48 pixels) reads the painted grid in the same way as the camera of the line follower: each pixel ray meets a flat map of the floor. The controller measures where the black line is across the direction of motion, and steers back to it. At a crossing the whole scan is black, so the controller uses the estimated pose until the line is clear again.
+The logic plugs its own backend, `GridDrive`: each wheel follows its command with a delay of 50 ms, and the base moves as the odometry says, without slip. No physics engine runs. A camera under the chassis (`floor_camera`, 48 × 48 pixels) reads the painted grid in the same way as the camera of the line follower: each pixel ray meets a flat map of the floor. The controller measures where the black line is across the direction of motion, and steers back to it. At a crossing the whole scan is black, so the controller uses the pose of the base that the robot reads (`Robot::getBase`) until the line is clear again.
 
 The assertions ask for a base less than 1 cm from the goal, with a heading error below 0.01 rad, that never went more than 1 cm from the line during its moves (`grid.cross_track_max`).
 
@@ -84,11 +84,25 @@ Restore the copy afterwards with `cp demos/LineFollower/scenarios/grid_mecanum.s
 
 ## 🚧 Limits
 
-The wheels have no physics: the base never slips, so the odometry is exact and the camera corrects only small errors of the controller. The wheel geometry is written twice, in the URDF of the pack `robotik.robots.generic.holonomic` and in the tables of `Grid.cpp`: change both together. The scenarios are in the LineFollower plugin, which needs OpenCV at build time, even if the grid uses none of it.
+The wheels have no physics. `GridDrive` moves the base with the equations of the table, without slip, and no physics engine runs. A pass of the assertions says that the table and the controller agree. It does not say that the wheels could push a real chassis: the rollers are drawn only, and the URDF has no mass and no collision shape. A wheel lifted from the floor, a slippery floor or a wall in the path changes nothing.
+
+The scenarios keep the default [localization](../reference/04-scenario-file.md#-localization), `truth`: the controller reads the true pose of the base. The floor camera then changes nothing. With the camera disabled from the start, `grid_mecanum` ends at the same time with the same metrics. With `localization: plugin` the base never reaches its goal (14.5 m away at the timeout), because the logic writes no estimated pose. A failed wheel motor makes its wheel brake in `GridDrive`, but a failed `Motor` must let its wheel turn freely. A shared kinematic backend, an odometry that writes the estimated pose, and wheels simulated by MuJoCo are future work.
+
+The experiment `mobility_baseline` runs the line follower with five seeds and the three grids, with two far corners. Run it before and after a change of the locomotion code: all 30 runs must pass.
+
+```bash
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/LineFollower/experiments/mobility_baseline.experiment.yaml
+```
+
+```text
+mobility_baseline: 30/30 runs passed
+```
+
+The wheel geometry is written twice, in the URDF of the pack `robotik.robots.generic.holonomic` and in the tables of `Grid.cpp`: change both together. The scenarios are in the LineFollower plugin, which needs OpenCV at build time, even if the grid uses none of it.
 
 ## 📁 Files
 
-`data/packs/robotik.robots.generic.holonomic/`: `mecanum.urdf`, `kiwi.urdf` (the bodies, the wheels and their rollers, drawn only) and `mobile.robot.yaml` (`mecanum_base`, `kiwi_base` and their motors). `demos/LineFollower/`: `worlds/grid_*.world.yaml`, `scenarios/grid_*.scenario.yaml`, `src/Grid.hpp`, `src/Grid.cpp` (the logic, the backend, the floor camera) and the panel **Grid goal** in `src/Plugin.cpp`.
+`data/packs/robotik.robots.generic.holonomic/`: `mecanum.urdf`, `kiwi.urdf` (the bodies, the wheels and their rollers, drawn only) and `mobile.robot.yaml` (`mecanum_base`, `kiwi_base` and their motors). `demos/LineFollower/`: `worlds/grid_*.world.yaml`, `scenarios/grid_*.scenario.yaml`, `src/Grid.hpp`, `src/Grid.cpp` (the logic, the backend, the floor camera), the panel **Grid goal** in `src/Plugin.cpp`, and `experiments/mobility_baseline.experiment.yaml`.
 
 ## 🔗 See also
 

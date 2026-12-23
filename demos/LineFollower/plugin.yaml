@@ -37,3 +37,8 @@ scenarios:
     - { id: grid_mecanum, name: Grid - Mecanum, file: grid_mecanum.scenario.yaml }
     - { id: grid_kiwi, name: Grid - Kiwi, file: grid_kiwi.scenario.yaml }
     - { id: grid_mecanum_arm, name: Grid - Mecanum Arm, file: grid_mecanum_arm.scenario.yaml }
+
+experiments:
+  directory: experiments
+  entries:
+    - { id: mobility_baseline, name: Mobile bases baseline, file: mobility_baseline.experiment.yaml }

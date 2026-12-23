@@ -1,0 +1,39 @@
+# The baseline of the mobile bases before the locomotion code moves to the
+# core (.roadmaps/ROADMAP-MOBILITY.md, P0). Every run must pass before and
+# after each step. The grid bases use an ideal kinematic model (no slip, no
+# physics): a pass says the equations and the controller agree, not that
+# the wheels would push a real chassis (doc/case-studies/holonomic-grid.md).
+# The grids draw no random number: the seeds only change the line follower.
+experiment:
+  id: mobility_baseline
+  description: Line follower and holonomic grids, to compare before and after a change of the locomotion code.
+  seeds: [1, 2, 3, 4, 5]
+
+  cases:
+    # Seed 4 loses the line once at 6.7 s and finds it again.
+    - id: line_follower
+      scenario: scenarios/line_follower.scenario.yaml
+
+    - id: mecanum
+      scenario: scenarios/grid_mecanum.scenario.yaml
+
+    # A half turn and both directions of each axis: a wrong sign shows here.
+    - id: mecanum_far_corner
+      scenario: scenarios/grid_mecanum.scenario.yaml
+      overrides:
+        scenario.parameters: { column: -2, row: -2, heading_deg: 180 }
+
+    - id: kiwi
+      scenario: scenarios/grid_kiwi.scenario.yaml
+
+    - id: kiwi_far_corner
+      scenario: scenarios/grid_kiwi.scenario.yaml
+      overrides:
+        scenario.parameters: { column: -2, row: 2, heading_deg: -90 }
+
+    - id: mecanum_arm
+      scenario: scenarios/grid_mecanum_arm.scenario.yaml
+
+  evaluation:
+    metrics:
+      - time
