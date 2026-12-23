@@ -59,18 +59,12 @@ namespace robotik
 //! physics engine (MuJoCo).
 //!
 //! @code
-//! // In the setup of a scenario logic: the base actuator gives the table
-//! // and the joints of the wheels (demos/LineFollower).
-//! robotik::Robot const& robot = runtime.robot();
-//! auto const& base = robot.requireActuator<robotik::MobileBase>("drive");
-//! std::vector<std::string> joints;
-//! for (robotik::JointId const id : base.getJoints())
-//! {
-//!     joints.push_back(robot.getJoints().getName(id));
-//! }
-//! // Wheels 50 ms behind their commands; the cell then runs no physics.
-//! runtime.connect(std::make_unique<robotik::KinematicBase>(
-//!     base.getLayout(), std::move(joints), 0.05_s));
+//! // The cell plugs it on each mobile base (scenario physics.locomotion);
+//! // a scenario logic finds it to give the real wheels other sizes than
+//! // the robot file, before each run (demos/LineFollower).
+//! auto* backend =
+//!     dynamic_cast<robotik::KinematicBase*>(runtime.getBackend());
+//! backend->setLayout(robotik::require(robotik::WheelLayout::create(wheels)));
 //! @endcode
 // ****************************************************************************
 class KinematicBase final: public RobotBackend

@@ -290,8 +290,37 @@ static Result<void> readPhysics(Scenario& p_scenario, ConfigNode const& p_node)
     {
         return success();
     }
-    ROBOTIK_TRY(p_node.checkKeys(
-        { "backend", "metrics", "queries", "fidelity", "overrides" }, "physics"));
+    ROBOTIK_TRY(p_node.checkKeys({ "backend",
+                                   "metrics",
+                                   "queries",
+                                   "fidelity",
+                                   "overrides",
+                                   "locomotion" },
+                                 "physics"));
+    if (p_node.has("locomotion"))
+    {
+        std::string const locomotion = p_node.text("locomotion");
+        if (locomotion == "ideal")
+        {
+            p_scenario.cell.physics.locomotion = LocomotionFidelity::Ideal;
+        }
+        else if (locomotion == "kinematic")
+        {
+            p_scenario.cell.physics.locomotion = LocomotionFidelity::Kinematic;
+        }
+        else if (locomotion == "dynamic")
+        {
+            return failure("physics.locomotion: dynamic is not available yet "
+                           "(the wheels are not simulated by MuJoCo): ideal "
+                           "or kinematic");
+        }
+        else
+        {
+            return failure("physics.locomotion must be ideal, kinematic or "
+                           "dynamic, not '" +
+                           locomotion + "'");
+        }
+    }
     std::string const backend = p_node.text("backend", "mujoco");
     if (backend == "mujoco")
     {

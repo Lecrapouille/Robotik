@@ -1,0 +1,56 @@
+# The same runs at two levels of locomotion (doc/reference/04-scenario-file.md,
+# "Locomotion"): ideal (the wheels turn at their command at once) and
+# kinematic (50 ms behind it, the default). Same seeds, so the same wrong
+# wheel sizes: only the level changes. The truth cases keep the localization
+# out of the comparison: the controller reads the true base at both levels.
+# dynamic (MuJoCo wheels) is not available yet (ROADMAP-MOBILITY.md, P6).
+experiment:
+  id: locomotion_levels
+  description: Line follower and holonomic grids at the ideal and kinematic levels of locomotion, with the same seeds.
+  seeds: [1, 2, 3, 4, 5]
+
+  cases:
+    - id: line_kinematic
+      scenario: scenarios/line_follower.scenario.yaml
+    - id: line_ideal
+      scenario: scenarios/line_follower.scenario.yaml
+      overrides:
+        scenario.physics.locomotion: ideal
+
+    - id: mecanum_kinematic
+      scenario: scenarios/grid_mecanum.scenario.yaml
+    - id: mecanum_ideal
+      scenario: scenarios/grid_mecanum.scenario.yaml
+      overrides:
+        scenario.physics.locomotion: ideal
+    - id: mecanum_kinematic_truth
+      scenario: scenarios/grid_mecanum.scenario.yaml
+      overrides:
+        scenario.localization: truth
+    - id: mecanum_ideal_truth
+      scenario: scenarios/grid_mecanum.scenario.yaml
+      overrides:
+        scenario.physics.locomotion: ideal
+        scenario.localization: truth
+
+    - id: kiwi_kinematic
+      scenario: scenarios/grid_kiwi.scenario.yaml
+    - id: kiwi_ideal
+      scenario: scenarios/grid_kiwi.scenario.yaml
+      overrides:
+        scenario.physics.locomotion: ideal
+    - id: kiwi_kinematic_truth
+      scenario: scenarios/grid_kiwi.scenario.yaml
+      overrides:
+        scenario.localization: truth
+    - id: kiwi_ideal_truth
+      scenario: scenarios/grid_kiwi.scenario.yaml
+      overrides:
+        scenario.physics.locomotion: ideal
+        scenario.localization: truth
+
+  evaluation:
+    metrics:
+      - time
+      - grid.distance
+      - grid.estimate_error_max

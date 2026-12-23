@@ -65,8 +65,9 @@ struct GridGoal
 //! Why: show that one controller drives two wheel layouts: it commands the
 //! velocity of the base actuator (robotik::MobileBase, "drive" in the robot
 //! file), which knows the wheels.
-//! How: the logic plugs a kinematic backend (wheels without slip) and a
-//! floor camera that reads the painted grid, so no physics engine is used.
+//! How: the cell moves the base without physics (scenario
+//! physics.locomotion); the logic gives its wheels wrong sizes at each run,
+//! and corrects the odometry with the lines that a floor camera sees.
 //! Limits: the wheel geometry is written in the URDF and in mobile.robot.yaml
 //! of the pack robotik.robots.generic.holonomic; change both together.
 //!

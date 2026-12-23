@@ -47,6 +47,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **MoveL (linear move)**: the name, on industrial robots, of a move where the tool follows a straight line. The IK runs at each millimetre of the line, before the move: a line that cannot be done is refused before the arm moves. Use it near an object: approach, grasp, stroke. In RobotIK: `MoveLinearSkill`, a cartesian trajectory with `path: linear`. See [Joint and linear moves](../concepts/06-joint-and-linear-moves.md).
 - **MuJoCo**: the physics engine: gravity, contacts, motor forces.
 - **Noise model**: how a sensor spoils the true value: bias, random noise, rounding, limits.
+- **Locomotion**: how the simulation moves a mobile base, chosen by the scenario (`physics.locomotion`): `ideal` (the wheels turn at their command at once), `kinematic` (with a delay of 50 ms), `dynamic` (the physics engine; not available yet). See [Locomotion](04-scenario-file.md#-locomotion).
 - **Odometry**: the pose of a mobile base computed from the turns of its wheels (`robotik::WheelOdometry`). Its error grows with the distance, so a robot corrects it with landmarks.
 - **Pace** (`Pacer`): how fast a host runs a mission: as fast as the computer can (tests, RL), in real time (the simulator), or at the rhythm of the hardware.
 - **Pinocchio**: the library that computes kinematics.

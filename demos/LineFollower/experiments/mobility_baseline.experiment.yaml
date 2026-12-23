@@ -1,9 +1,10 @@
-# The baseline of the mobile bases before the locomotion code moves to the
-# core (.roadmaps/ROADMAP-MOBILITY.md, P0). Every run must pass before and
-# after each step. The grid bases use an ideal kinematic model (no slip, no
-# physics): a pass says the equations and the controller agree, not that
-# the wheels would push a real chassis (doc/case-studies/holonomic-grid.md).
-# The grids draw no random number: the seeds only change the line follower.
+# The baseline of the mobile bases (.roadmaps/ROADMAP-MOBILITY.md, P0).
+# Every run must pass before and after a change of the locomotion code. The
+# bases move at the default level of locomotion, kinematic: no slip, no
+# physics engine. A pass says the equations, the localization and the
+# controller agree, not that the wheels would push a real chassis
+# (doc/case-studies/holonomic-grid.md). The seed draws the wrong sizes of
+# the wheels, so each seed gives another run.
 experiment:
   id: mobility_baseline
   description: Line follower and holonomic grids, to compare before and after a change of the locomotion code.

@@ -26,6 +26,8 @@
 #define TAG_MIN_SIDE_PX 18.0
 #define TAG_HAMMING_BITS 1
 #define TAG_MAX_DISTANCE_M 1.5
+// The second pose must explain the corners this many times worse.
+#define TAG_MIN_AMBIGUITY 1.5
 
 // -----------------------------------------------------------------------------
 // Wraps the RGB8 image without copying it.
@@ -86,8 +88,33 @@ void AprilTagDetector::detect(robotik::CameraFrame const& p_frame,
         apriltag_detection_info_t info{ tag,           m_tag_size.value(),
                                         intrinsics.fx, intrinsics.fy,
                                         intrinsics.cx, intrinsics.cy };
-        apriltag_pose_t pose;
-        (void)estimate_tag_pose(&info, &pose);
+        // Two poses explain the corners of a small or far tag almost as
+        // well: the wrong one turns the robot around the tag. Keep a tag
+        // only when the best pose explains the corners clearly better.
+        double err1 = 0.0;
+        double err2 = 0.0;
+        apriltag_pose_t pose1{};
+        apriltag_pose_t pose2{};
+        estimate_tag_pose_orthogonal_iteration(
+            &info, &err1, &pose1, &err2, &pose2, 50);
+        bool const first = pose2.R == nullptr || err1 <= err2;
+        apriltag_pose_t pose = first ? pose1 : pose2;
+        apriltag_pose_t other = first ? pose2 : pose1;
+        double const best = first ? err1 : err2;
+        double const worse = first ? err2 : err1;
+        bool const ambiguous =
+            other.R != nullptr && worse < TAG_MIN_AMBIGUITY * best;
+        if (other.R != nullptr)
+        {
+            matd_destroy(other.R);
+            matd_destroy(other.t);
+        }
+        if (ambiguous)
+        {
+            matd_destroy(pose.R);
+            matd_destroy(pose.t);
+            continue;
+        }
         double const distance = std::hypot(MATD_EL(pose.t, 0, 0),
                                            MATD_EL(pose.t, 1, 0),
                                            MATD_EL(pose.t, 2, 0));

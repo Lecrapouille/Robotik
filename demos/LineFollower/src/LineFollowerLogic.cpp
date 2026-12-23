@@ -103,16 +103,14 @@ void LineFollowerLogic::setup(robotik::SimulatedMission& p_mission)
         throw std::runtime_error(
             "Line follower needs the mobile base actuator 'drive'");
     }
-    // Wheels without slip, 50 ms behind their commands, no physics engine.
-    std::vector<std::string> joints;
-    for (robotik::JointId const id : m_base->getJoints())
+    // The cell moves the base (physics.locomotion): the logic only changes
+    // the true size of the wheels at each run.
+    m_backend = dynamic_cast<robotik::KinematicBase*>(m_runtime->getBackend());
+    if (m_backend == nullptr)
     {
-        joints.push_back(robot.getJoints().getName(id));
+        throw std::runtime_error(
+            "Line follower needs physics.locomotion ideal or kinematic");
     }
-    auto backend = std::make_unique<robotik::KinematicBase>(
-        m_base->getLayout(), std::move(joints), robotik::Seconds(0.05));
-    m_backend = backend.get();
-    m_runtime->connect(std::move(backend));
 
     p_mission.perception().add<AprilTagDetector>(robotik::Length(TAG_SIZE_M));
     p_mission.perception().add<LineDetector>();

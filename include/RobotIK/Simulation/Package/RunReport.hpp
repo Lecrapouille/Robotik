@@ -136,6 +136,9 @@ struct RunRecord
     //! Physics fidelity, e.g. "abstract" or "abstract, red_cube: rigid":
     //! never compare metrics of runs at different levels.
     std::string physics;
+    //! How the mobile bases moved: "ideal" or "kinematic" (see
+    //! @ref LocomotionFidelity); empty in a world without mobile base.
+    std::string locomotion;
     //! Joints whose acceleration and jerk were estimated from their speed,
     //! as @c robot.joint: the world file gave no @c joints: values for them
     //! (see @ref limitsOf). Their moves are cautious, not real.

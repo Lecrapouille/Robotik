@@ -187,6 +187,15 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
           robotik::hasPerceptionMock(p_app.simulation->mission())
               ? " (the simulator gives the true poses)"
               : "");
+    field(
+        "localization", "%s", robotik::toString(scenario.mission.localization));
+    if (robotik::hasMobileBase(scenario.cell) &&
+        scenario.cell.physics.backend == robotik::PhysicsSpec::Backend::Mujoco)
+    {
+        field("locomotion",
+              "%s (mobile bases outside the physics engine)",
+              robotik::toString(robotik::locomotionOf(scenario.cell.physics)));
+    }
     if (p_package != nullptr)
     {
         field("clock",

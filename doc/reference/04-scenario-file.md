@@ -47,6 +47,7 @@ scenario:
 | `perception` | Where the beliefs come from: `fidelity`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)). A `sensed` level has the cameras drawn by the GPU: a host without OpenGL (`robotik-run`) refuses it ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). `blind` is removed: a load error says what to write |
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
 | `physics` | What simulates the world, `backend`: `mujoco` (default) or `external` ([Another simulator](#-another-simulator)); physics fidelity: `abstract` (default) or `rigid`, per entity (see below) |
+| `physics.locomotion` | How the simulation moves the mobile bases: `ideal`, `kinematic` (default) or `dynamic` (not available yet) ([Locomotion](#-locomotion)) |
 | `localization` | Where the base pose of the skills comes from: `truth` (default) or `plugin` ([Localization](#-localization)) |
 | `hearing` | What a microphone gives of a sentence: `text` (default) or `meaning` ([Hearing](#-hearing)) |
 | `clock` | The hour at the start of the run: `time_of_day`, and `offset` in seconds ([Time of day](#-time-of-day)) |
@@ -266,6 +267,41 @@ localization: truth    # truth (default) | plugin
 | `plugin` | what the plugin writes with `estimateBase`; the start pose until then | test a localization or a calibration algorithm |
 
 A robot bolted to a table has the same base in both levels. The report gives the level (`localization` in `--report`; the console says it when it is not `truth`).
+
+## 🛞 Locomotion
+
+A [mobile base](02-world-file.md#-sensors-and-actuators) (`type: mobile_base`) rolls on its wheels. The simulator can move it in several ways, from the fastest to the most faithful. The skills, the localization and the assertions are the same at every level. The cell moves the base itself: a scenario logic does not plug a backend for it.
+
+| Level | How the base moves | Use it to |
+|-------|--------------------|-----------|
+| `ideal` | each wheel turns at its command at once, without slip; the base moves as the robot file says | test the task and the controller, fast |
+| `kinematic` (default) | each wheel follows its command with a delay of 50 ms (to 63 %), without slip | test the controller and the localization with wheels that do not react at once |
+| `dynamic` | (not available yet) the physics engine moves the wheels and the base: forces, masses, contacts | study the mechanics, a load, a collision |
+
+```yaml
+scenario:
+  physics:
+    locomotion: kinematic     # ideal | kinematic (default) | dynamic
+```
+
+The `KinematicBase` backend moves the base at the `ideal` and `kinematic` levels ([Backends](../architecture/07-backends.md#-the-backends-today)). A scenario logic finds it with `dynamic_cast<KinematicBase*>(runtime.getBackend())`, for example to give the real wheels other sizes than the robot file at each run (`KinematicBase::setLayout`).
+
+Rules:
+
+- `physics.locomotion` in a world without mobile base is a load error. So is `dynamic`.
+- At `ideal` and `kinematic`, the base moves outside the physics engine: it cannot push nor hit a body. A world with a mobile base and a `type: body` entity or a rigid prop is a load error.
+- Another robot in a world with a mobile base needs a backend from the scenario logic (LineFollower `MountedArm`): else the start fails and names the robot.
+- With `physics: { backend: external }`, the other simulator moves the bases, and `locomotion` is a load error.
+- Keep the scenario at the default level and compare the levels in an **experiment**, with the same seeds (LineFollower `experiments/locomotion_levels.experiment.yaml`):
+
+  ```yaml
+  - id: mecanum_ideal
+    scenario: scenarios/grid_mecanum.scenario.yaml
+    overrides:
+      scenario.physics.locomotion: ideal
+  ```
+
+The report gives the level (`locomotion` in `--report`, empty without mobile base; the console says it when it is not `kinematic`).
 
 ## 👂 Hearing
 

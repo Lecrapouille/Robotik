@@ -123,6 +123,11 @@ RunRecord captureRun(Simulation const& p_simulation,
     record.hearing = toString(p_simulation.scenario().mission.hearing);
     PhysicsSpec const& physics = p_simulation.scenario().cell.physics;
     record.physics = toString(physics.fidelity);
+    if (hasMobileBase(p_simulation.scenario().cell) &&
+        physics.backend == PhysicsSpec::Backend::Mujoco)
+    {
+        record.locomotion = toString(locomotionOf(physics));
+    }
     for (auto const& [id, level] : physics.overrides)
     {
         record.physics += ", " + id + ": " + toString(level);
@@ -305,13 +310,17 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
             continue;
         }
         p_out << " " << run.outcome << " at " << run.time.value() << " s"
-              << (run.perception_mock ? " (perception " + run.perception + ")" : "")
+              << (run.perception_mock ? " (perception " + run.perception + ")"
+                                      : "")
               << (run.physics.empty() || run.physics == "abstract"
                       ? ""
                       : " (physics " + run.physics + ")")
               << (run.localization.empty() || run.localization == "truth"
                       ? ""
-                      : " (localization " + run.localization + ")");
+                      : " (localization " + run.localization + ")")
+              << (run.locomotion.empty() || run.locomotion == "kinematic"
+                      ? ""
+                      : " (locomotion " + run.locomotion + ")");
         for (auto const& [name, value] : run.metrics)
         {
             p_out << "  " << name << '=';
@@ -384,6 +393,7 @@ void writeJson(RunReport const& p_report, std::ostream& p_out)
               << "      \"perception\": " << quoted(run.perception) << ",\n"
               << "      \"physics\": " << quoted(run.physics) << ",\n"
               << "      \"localization\": " << quoted(run.localization) << ",\n"
+              << "      \"locomotion\": " << quoted(run.locomotion) << ",\n"
               << "      \"hearing\": " << quoted(run.hearing) << ",\n"
               << "      \"estimated_limits\": [";
         for (std::size_t k = 0; k < run.estimated_limits.size(); ++k)

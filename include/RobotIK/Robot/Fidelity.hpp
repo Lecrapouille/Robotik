@@ -122,6 +122,36 @@ toString(LocalizationFidelity p_localization)
 //! hearing: { fidelity: meaning }   # text (default) | meaning
 //! @endcode
 // ****************************************************************************
+// ****************************************************************************
+//! How the simulation moves a mobile base (scenario @c physics.locomotion).
+//! doc/reference/04-scenario-file.md, "Locomotion".
+// ****************************************************************************
+enum class LocomotionFidelity : std::uint8_t
+{
+    //! Each wheel turns at its command at once, without slip: the base
+    //! moves as the robot file says.
+    Ideal,
+    //! Each wheel follows its command with a delay of 50 ms, without slip.
+    Kinematic,
+    //! The physics engine moves the wheels and the base (forces, contacts).
+    //! Not built yet: a load error.
+    Dynamic,
+};
+
+[[nodiscard]] constexpr char const* toString(LocomotionFidelity p_locomotion)
+{
+    switch (p_locomotion)
+    {
+        case LocomotionFidelity::Ideal:
+            return "ideal";
+        case LocomotionFidelity::Kinematic:
+            return "kinematic";
+        case LocomotionFidelity::Dynamic:
+            return "dynamic";
+    }
+    return "?";
+}
+
 enum class HearingFidelity : std::uint8_t
 {
     //! The words only (a perfect transcript): the robot understands them.

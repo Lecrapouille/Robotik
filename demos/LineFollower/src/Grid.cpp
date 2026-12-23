@@ -378,16 +378,14 @@ void GridLogic::setup(SimulatedMission& p_mission)
     auto& robot = m_base->robot();
     // The robot file says which wheels: the logic is the same for all.
     m_drive = &robot.requireActuator<MobileBase>("drive");
-    std::vector<std::string> joints;
-    for (JointId const id : m_drive->getJoints())
+    // The cell moves the base (physics.locomotion): the logic only changes
+    // the true size of the wheels at each run.
+    m_backend = dynamic_cast<KinematicBase*>(m_base->getBackend());
+    if (m_backend == nullptr)
     {
-        joints.push_back(robot.getJoints().getName(id));
+        throw std::runtime_error(
+            "Grid needs physics.locomotion ideal or kinematic");
     }
-    // Wheels without slip, 50 ms behind their commands, no physics engine.
-    auto backend = std::make_unique<KinematicBase>(
-        m_drive->getLayout(), std::move(joints), Seconds(0.05));
-    m_backend = backend.get();
-    m_base->connect(std::move(backend));
     m_arm = cell.findRuntime("arm");
     if (m_arm)
     {

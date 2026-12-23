@@ -7,16 +7,18 @@
 
 #include "RobotIK/Simulation/Cell/RoboticCell.hpp"
 
-#include "RobotIK/Simulation/Cell/CellPhysics.hpp"
-#include "RobotIK/Simulation/Cell/Grasp/ContainerBounds.hpp"
-#include "RobotIK/Simulation/Cell/Grasp/GraspModel.hpp"
 #include "RobotIK/Common/SExpression.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
+#include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
+#include "RobotIK/Simulation/Backends/Kinematic/KinematicBase.hpp"
+#include "RobotIK/Simulation/Cell/CellPhysics.hpp"
+#include "RobotIK/Simulation/Cell/Grasp/ContainerBounds.hpp"
+#include "RobotIK/Simulation/Cell/Grasp/GraspModel.hpp"
+#include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 #include "Compages/World/Import/UrdfLoader.hpp"
 #include "Compages/World/World.hpp"
@@ -250,6 +252,7 @@ RoboticCell::RoboticCell(compages::world::World& p_world, CellDesc p_desc)
     m_devices_scene = std::make_unique<RobotScene>(p_world, getDevices());
     // Robot devices, props and bodies of the world file.
     build();
+    plugMobileBases();
     syncScenes();
 }
 
@@ -261,9 +264,30 @@ void RoboticCell::connect()
     // A scenario logic may have plugged its own backend in its setup.
     bool const plugged = std::ranges::any_of(
         runtimes(),
-        [](std::unique_ptr<RobotRuntime> const& p_robot) noexcept
-        { return p_robot->getBackend() != nullptr; });
-    if (!plugged)
+        [this](std::unique_ptr<RobotRuntime> const& p_robot) noexcept
+        {
+            return p_robot->getBackend() != nullptr &&
+                   std::ranges::find(m_moved_bases, p_robot.get()) ==
+                       m_moved_bases.end();
+        });
+    if (!m_moved_bases.empty())
+    {
+        // The bases move outside the physics: nothing can share one with
+        // them yet (dynamic locomotion, doc/reference/04-scenario-file.md).
+        for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
+        {
+            if (robot->getBackend() == nullptr)
+            {
+                throw std::runtime_error(
+                    "robot '" + robot->robot().getId() +
+                    "' has no backend: the mobile bases of this world move "
+                    "outside the physics engine (physics.locomotion " +
+                    toString(locomotionOf(m_desc.physics)) +
+                    "), so its scenario logic must plug one");
+            }
+        }
+    }
+    else if (!plugged)
     {
         std::vector<PhysicsEntity> entities;
         entities.reserve(m_records.size());
@@ -287,6 +311,41 @@ void RoboticCell::connect()
     syncScenes();
     // The devices are fixed: reserve the memory of the cycle and start.
     activate();
+}
+
+// -----------------------------------------------------------------------------
+void RoboticCell::plugMobileBases()
+{
+    if (m_desc.physics.backend == PhysicsSpec::Backend::External)
+    {
+        return; // The other simulator moves the bases.
+    }
+    // Ideal: the wheels turn at their command at once.
+    Seconds const delay(
+        locomotionOf(m_desc.physics) == LocomotionFidelity::Ideal ? 0.0 : 0.05);
+    for (EntityDesc const* spec : robotsOf(m_desc))
+    {
+        RobotRuntime& runtime = requireRuntime(spec->id);
+        for (ActuatorDesc const& actuator : spec->actuators)
+        {
+            if (actuator.type != ActuatorDesc::Type::MobileBase)
+            {
+                continue;
+            }
+            Robot const& robot = runtime.robot();
+            MobileBase const& base =
+                robot.requireActuator<MobileBase>(actuator.name);
+            std::vector<std::string> joints;
+            for (JointId const id : base.getJoints())
+            {
+                joints.push_back(robot.getJoints().getName(id));
+            }
+            runtime.connect(std::make_unique<KinematicBase>(
+                base.getLayout(), std::move(joints), delay));
+            m_moved_bases.push_back(&runtime);
+            break; // One base per robot.
+        }
+    }
 }
 
 // -----------------------------------------------------------------------------

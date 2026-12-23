@@ -64,7 +64,7 @@ m_drive->drive({ LinearVelocity(forward),
 
 The same table, read the other way, gives the velocity of the base from the measured wheel speeds (the odometry). Four wheels give four equations for three unknowns, so `toBaseVelocity` solves them in the least squares sense, with a matrix computed once at load. When a wheel slips or is blocked, the result is the motion that agrees best with all the wheels. The line follower uses the same class for its two wheels. A normal wheel also cannot slide sideways: this extra equation is why a differential drive cannot move sideways.
 
-The logic plugs the kinematic backend of the core, `KinematicBase` ([Backends](../architecture/07-backends.md#-the-backends-today)): each wheel follows its command with a delay of 50 ms, and the base moves as the wheels say, without slip. No physics engine runs. At each run the seed makes the real wheels differ from the robot file: each radius by up to 2 %. The robot does not know it: it commands and estimates with the robot file.
+The cell moves the base with the kinematic backend of the core, `KinematicBase` ([Locomotion](../reference/04-scenario-file.md#-locomotion) `kinematic`, the default): each wheel follows its command with a delay of 50 ms, and the base moves as the wheels say, without slip. No physics engine runs. At each run the seed makes the real wheels differ from the robot file: each radius by up to 2 %. The robot does not know it: it commands and estimates with the robot file.
 
 The robot finds where it is in two parts, and the controller reads only the result. The scenarios ask for `localization: plugin` ([Localization](../reference/04-scenario-file.md#-localization)), so `Robot::getBase` gives this estimate, not the true pose.
 
@@ -144,6 +144,16 @@ The experiment `mobility_baseline` runs the line follower with five seeds and th
 
 ```text
 mobility_baseline: 30/30 runs passed
+```
+
+The experiment `locomotion_levels` plays the line follower and two grids at the levels `ideal` and `kinematic`, with the same seeds, so with the same wrong wheel sizes. Its `truth` cases keep the localization out of the comparison. All 50 runs pass. The grids are about 0.3 s slower at `ideal` (7.7 to 7.9 s against 7.3 to 7.5 s for `grid_mecanum`). The controller is proportional: at `ideal` the distance to the goal falls as $e^{-3t}$. At `kinematic`, the delay of the wheels adds a second pole: the loop has the poles $-3.7$ and $-16.3$ s⁻¹, and the slower one is faster than $-3$. So a delay that is small against the time of the controller makes the end of the approach shorter.
+
+```bash
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/LineFollower/experiments/locomotion_levels.experiment.yaml
+```
+
+```text
+locomotion_levels: 50/50 runs passed
 ```
 
 The wheel geometry is written twice, in the URDF of the pack `robotik.robots.generic.holonomic` and in the sizes of `mobile.robot.yaml`: change both together. The scenarios are in the LineFollower plugin, which needs OpenCV at build time, even if the grid uses none of it.

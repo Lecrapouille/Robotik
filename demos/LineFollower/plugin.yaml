@@ -42,3 +42,4 @@ experiments:
   directory: experiments
   entries:
     - { id: mobility_baseline, name: Mobile bases baseline, file: mobility_baseline.experiment.yaml }
+    - { id: locomotion_levels, name: Levels of locomotion, file: locomotion_levels.experiment.yaml }

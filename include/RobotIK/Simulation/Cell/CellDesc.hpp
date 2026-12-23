@@ -345,7 +345,19 @@ struct PhysicsSpec
     PhysicsFidelity fidelity = PhysicsFidelity::Abstract;
     //! Level per world entity or actuator id.
     std::map<std::string, PhysicsFidelity, std::less<>> overrides;
+    //! How the mobile bases move (@c locomotion:); empty: the default,
+    //! @ref LocomotionFidelity::Kinematic (see @ref locomotionOf).
+    std::optional<LocomotionFidelity> locomotion;
 };
+
+// -------------------------------------------------------------------------
+//! @return How the mobile bases of a world with @p p_physics move.
+// -------------------------------------------------------------------------
+[[nodiscard]] inline LocomotionFidelity
+locomotionOf(PhysicsSpec const& p_physics)
+{
+    return p_physics.locomotion.value_or(LocomotionFidelity::Kinematic);
+}
 
 // -------------------------------------------------------------------------
 //! @param p_id Entity or actuator id.
@@ -478,6 +490,12 @@ struct CellDesc
 [[nodiscard]] Result<void> mountTool(CellDesc& p_world,
                                      std::string_view p_id,
                                      std::string_view p_robot = {});
+
+// ----------------------------------------------------------------------------
+//! @return True when a robot of @p p_world has a mobile base actuator
+//!   (@c type: @c mobile_base): @c physics.locomotion then applies.
+// ----------------------------------------------------------------------------
+[[nodiscard]] bool hasMobileBase(CellDesc const& p_world);
 
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<void> validate(CellDesc const& p_world);
