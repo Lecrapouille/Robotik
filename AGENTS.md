@@ -74,7 +74,9 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Mobility/ (WheelLayout: wheel table of a mobile base, speeds <->
             base velocity, least squares odometry; integrate: exact arc)
             Estimation/ (ConstantVelocityAxis: one axis of a Kalman filter,
-            predict/correct; PersonTracker keeps one per floor axis)
+            predict/correct/mahalanobis; PersonTracker keeps one per floor
+            axis; Existence: filtered confidence with a hysteresis, weigh;
+            Beliefs::Tracking uses both: perception.tracking, (confirmed o))
   Hal/      what a backend implements and sees: RobotBackend, RobotIo (joint
             commands in, measures out), PhysicsWorld (simulation only),
             JointTypes, Measurements, ToolMount, Clock, Pacer

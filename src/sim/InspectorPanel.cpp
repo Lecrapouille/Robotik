@@ -785,6 +785,22 @@ static void objectView(App& p_app, std::string const& p_name)
         }
         factName("Confidence");
         ImGui::Text("%.0f %%", static_cast<double>(belief->confidence) * 100.0);
+        if (mission.getBeliefs().getTracking())
+        {
+            static constexpr char const* STATES[] = { "tentative",
+                                                      "confirmed",
+                                                      "occluded",
+                                                      "lost" };
+            factName("Track");
+            ImGui::TextColored(
+                belief->state == robotik::TrackState::Confirmed ? GREEN
+                : belief->state == robotik::TrackState::Lost    ? RED
+                                                                : GREY,
+                "%s, sure at %.0f %%, within %.0f mm",
+                STATES[static_cast<std::size_t>(belief->state)],
+                belief->existence.confidence * 100.0,
+                std::sqrt(belief->position_variance) * 1000.0);
+        }
         factName("Seen");
         if (robotik::observed(*belief))
         {

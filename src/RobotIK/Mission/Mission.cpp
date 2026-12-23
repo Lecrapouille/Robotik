@@ -96,6 +96,10 @@ void Mission::start()
     {
         m_beliefs.setGate(Length(WORLD_MODEL_GATE_M));
     }
+    if (m_spec.perception.tracking)
+    {
+        m_beliefs.setTracking(Beliefs::Tracking{});
+    }
     addSkills();
     registerSkills(*m_factory, *m_scheduler);
     // With a dialog, a planner without goal waits for the first request.
@@ -434,6 +438,15 @@ std::vector<ConditionQuery> Mission::missionQueries() const
           },
           true });
     queries.push_back(inputQuery(m_spec.inputs));
+    // What the robot is sure of (tracked objects): an assertion may ask it
+    // as a tree does.
+    for (ConditionQuery& query : beliefVocabulary(m_cell_context).queries)
+    {
+        if (query.name == "confirmed")
+        {
+            queries.push_back(std::move(query));
+        }
+    }
     return queries;
 }
 

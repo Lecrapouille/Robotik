@@ -26,6 +26,7 @@ scenario:
   perception:
     fidelity: truth
     frame: world          # the robot walks: its beliefs stay in the room
+    tracking: true        # a doubt per cup, a confidence that it is there
     overrides: { coffee: sensed, espresso: sensed }
   physics: { fidelity: abstract }
   timeout: 150
@@ -54,3 +55,6 @@ scenario:
     - (> vision.cup_sightings 20)
     - { condition: (< (belief_error coffee) 0.1), unknown: skip }
     - { condition: (< (belief_error espresso) 0.1), unknown: skip }
+    # Tracked: each cup ends sure, seen again where it was put down.
+    - (confirmed coffee)
+    - (confirmed espresso)

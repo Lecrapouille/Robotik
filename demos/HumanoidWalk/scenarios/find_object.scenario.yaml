@@ -27,6 +27,7 @@ scenario:
   perception:
     fidelity: truth
     frame: world
+    tracking: true        # a doubt per cup, a confidence that it is there
     overrides: { coffee: sensed, espresso: sensed }
   physics: { fidelity: abstract }
   timeout: 30
@@ -47,3 +48,5 @@ scenario:
     - (> vision.cup_sightings 10)
     - { condition: (< (belief_error coffee) 0.1), unknown: skip }
     - { condition: (< (belief_error espresso) 0.1), unknown: skip }
+    - (confirmed coffee)               # sure of each cup, not one sighting
+    - (confirmed espresso)

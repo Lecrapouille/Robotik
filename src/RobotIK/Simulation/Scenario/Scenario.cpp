@@ -419,7 +419,8 @@ static Result<void> readPerception(Scenario& p_scenario,
             "drawn by robotik-sim (--headless draws them offscreen)");
     }
     ROBOTIK_TRY(p_node.checkKeys(
-        { "fidelity", "overrides", "noise", "max_age", "frame" }, "perception"));
+        { "fidelity", "overrides", "noise", "max_age", "frame", "tracking" },
+        "perception"));
     PerceptionSpec& perception = p_scenario.mission.perception;
     if (p_node.has("fidelity"))
     {
@@ -457,6 +458,8 @@ static Result<void> readPerception(Scenario& p_scenario,
         return failure("perception.frame must be robot or world, not '" +
                        frame + "'");
     }
+    ROBOTIK_TRY_ASSIGN(perception.tracking,
+                       p_node.flag("tracking", perception.tracking));
     return success();
 }
 

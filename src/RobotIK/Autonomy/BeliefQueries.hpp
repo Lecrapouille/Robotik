@@ -56,6 +56,7 @@ struct BeliefThresholds
 //! | `(approaching p)` | 1 when @c p is seen, near and comes toward the robot |
 //! | `(heard p id)` | 1 when a microphone of the robot heard the sentence @c id of @c p |
 //! | `(memory k)` | the fact @c k the robot wrote (@ref Beliefs::remember), 0 when never written |
+//! | `(confirmed o)` | 1 when the tracked object @c o is confirmed (@ref Beliefs::Tracking); no answer without tracking |
 //!
 //! The distances are from the only robot of the cell (a query on a person
 //! throws @c std::logic_error when the cell has several robots). It is at

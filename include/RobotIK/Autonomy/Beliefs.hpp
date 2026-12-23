@@ -26,6 +26,8 @@
 #pragma once
 
 #include "RobotIK/Autonomy/Perception/Detection.hpp"
+#include "RobotIK/Common/Estimation/ConstantVelocity.hpp"
+#include "RobotIK/Common/Estimation/Existence.hpp"
 
 #include <limits>
 #include <map>
@@ -55,6 +57,25 @@ enum class BeliefSource : std::uint8_t
 };
 
 // ****************************************************************************
+//! Where a tracked object is in its life (see @ref Beliefs::Tracking). The
+//! end of a track never removes the object: a lost object keeps its last
+//! position, and the next detection anywhere finds it again.
+// ****************************************************************************
+enum class TrackState : std::uint8_t
+{
+    //! Never confirmed yet: a prior, or a few detections only.
+    Tentative,
+    //! Confirmed, and seen when last in view.
+    Confirmed,
+    //! Confirmed, but not seen when last in view: hidden, or gone; the
+    //! confidence still holds it.
+    Occluded,
+    //! Was confirmed, then missed until the confidence fell below the low
+    //! limit. Its position is the last one estimated.
+    Lost,
+};
+
+// ****************************************************************************
 //! Belief about one object, in the robot base frame (in the world frame when
 //! several robots share the beliefs: Simulation::beliefFrame).
 //!
@@ -80,6 +101,15 @@ struct WorldObject
     std::uint32_t observations = 0;
     //! Where the last value comes from.
     BeliefSource source = BeliefSource::Prior;
+    //! How sure the robot is that the object is there, filtered with a
+    //! hysteresis; with @ref Beliefs::Tracking only (else stays empty).
+    //! Not the score of the detector: that is @ref confidence.
+    Existence existence;
+    //! Variance of the horizontal position (m²); with @ref Beliefs::Tracking
+    //! only (else 0).
+    double position_variance = 0.0;
+    //! Where the object is in its life; with @ref Beliefs::Tracking only.
+    TrackState state = TrackState::Tentative;
 };
 
 // -------------------------------------------------------------------------
@@ -165,6 +195,11 @@ struct WorldPerson
 //! belief is ignored, so one wrong detection does not teleport an object.
 //! An object never seen keeps its prior; @ref observed tells it apart.
 //!
+//! With @ref setTracking, each object keeps a doubt on its position and a
+//! confidence that it is there (@ref Tracking): a statistical gate replaces
+//! the fixed one, and an image that should have shown the object but did
+//! not lowers the confidence slowly.
+//!
 //! @code
 //! robotik::Beliefs beliefs;
 //! beliefs.add("red_cube", robotik::Vector3(0.4, 0.0, 0.02),
@@ -176,6 +211,51 @@ struct WorldPerson
 class Beliefs
 {
 public:
+
+    // ************************************************************************
+    //! How objects are tracked: a doubt on the position of each object, a
+    //! gate on the doubt, and a confidence that the object is there.
+    //!
+    //! Why: a fixed gate of 10 cm refuses a cup that the robot sees again
+    //! after a long walk, and accepts a wrong detection of a cup it has
+    //! seen a hundred times. A doubt that grows while the object is not
+    //! seen, and shrinks with each detection, makes the gate fit.
+    //!
+    //! How: an object rests where it is (a filter of constant position on
+    //! each axis, @ref correct). Its doubt grows by @ref drift while it is
+    //! not seen, never above the doubt of a prior. A detection passes if
+    //! its squared Mahalanobis distance is below @ref CHI2_95_2D (height
+    //! kept: object of known size) or @ref CHI2_95_3D. A lost object
+    //! accepts a detection anywhere (reacquisition). Each frame gives an
+    //! evidence to each object (@ref weigh): 1 when a detection is
+    //! accepted; 0 when the object is in the picture, nearer than
+    //! @ref range, not behind another detection, and no detection of it
+    //! is accepted; none otherwise (out of view, seen in part, no frame).
+    //! @ref Beliefs::place (truth, carried) confirms the object.
+    //!
+    //! Limits: an object that moves while seen is followed only by its
+    //! detections, without a speed; one carried by the robot is written by
+    //! @ref place. Without a depth image the robot cannot tell a hidden
+    //! object from a missing one, unless a detection covers it. Track in a
+    //! fixed frame (perception.frame: world) when the robot moves.
+    // ************************************************************************
+    struct Tracking
+    {
+        //! Limits and speed of the confidence.
+        ExistenceRule existence;
+        //! Standard deviation of a measured position, at 1 m from the
+        //! camera; it grows with the distance.
+        Length measure_noise{ 0.03 };
+        //! Standard deviation of a prior position (the layout): the most
+        //! doubt the robot has about an object.
+        Length prior_noise{ 0.3 };
+        //! Growth of the standard deviation while the object is not seen,
+        //! in m per square root of a second.
+        double drift = 0.02;
+        //! Beyond this distance from the camera, a miss gives no evidence:
+        //! the detector may not see so small an object.
+        Length range{ 3.0 };
+    };
 
     // -------------------------------------------------------------------------
     //! Declares an object with a prior position, or resets the prior of a
@@ -199,6 +279,23 @@ public:
     [[nodiscard]] WorldObject const* find(std::string_view p_name) const;
 
     // -------------------------------------------------------------------------
+    //! Tracks the objects (see @ref Tracking) from now on; the gate of
+    //! @ref setGate is then unused. The beliefs already declared start
+    //! again from their position, with the doubt of a prior.
+    //! @param p_tracking Noises and limits.
+    // -------------------------------------------------------------------------
+    void setTracking(Tracking const& p_tracking);
+
+    // -------------------------------------------------------------------------
+    //! @return The tracking settings, or nothing when objects are not
+    //!   tracked.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<Tracking> const& getTracking() const
+    {
+        return m_tracking;
+    }
+
+    // -------------------------------------------------------------------------
     //! Rejects observations too far from the current belief: a detector
     //! matching the wrong thing (a robot link of the same color) must not
     //! teleport an object. Unbounded by default.
@@ -219,7 +316,8 @@ public:
 
     // -------------------------------------------------------------------------
     //! Records that an object was seen. Unknown names and observations
-    //! outside the @ref gate are ignored.
+    //! outside the gate are ignored. With @ref Tracking, the measure has
+    //! the noise of a measure at 1 m.
     //! @param p_name Object name.
     //! @param p_point Seen position (robot base frame).
     //! @param p_confidence Confidence of the detector in [0, 1].
@@ -232,7 +330,8 @@ public:
                  Seconds p_stamp);
 
     // -------------------------------------------------------------------------
-    //! Overwrites the belief (perception mock / RL). No gate. Stamps @p_stamp so
+    //! Overwrites the belief (perception mock / RL, a carried object). No
+    //! gate; with @ref Tracking, the object is confirmed. Stamps @p_stamp so
     //! Detect sees a fresh observation.
     //! @param p_name Object name.
     //! @param p_position New center (m).
@@ -255,6 +354,8 @@ public:
     //! picture, or the detection box is smaller than the face would look
     //! (@ref WHOLE_VIEW), as when the gripper hides the object it nears.
     //! The belief then keeps the last position seen whole.
+    //! With @ref Tracking, the objects not detected in the frame receive
+    //! their evidence too (see @ref Tracking).
     //! @param p_detections Detections with the camera pose of the frame.
     // -------------------------------------------------------------------------
     void update(Detections const& p_detections);
@@ -342,11 +443,51 @@ public:
     void clear()
     {
         m_objects.clear();
+        m_filters.clear();
         m_persons.clear();
         m_memory.clear();
     }
 
 private:
+
+    //! What tracking keeps of an object besides its @ref WorldObject. Same
+    //! index as in @ref m_objects.
+    struct Filter
+    {
+        //! Position (m) along each axis; the speed stays zero.
+        ConstantVelocityAxis x;
+        ConstantVelocityAxis y;
+        ConstantVelocityAxis z;
+        //! Time of the state; negative before any measure.
+        Seconds stamp{ -1.0 };
+        //! True once the object was confirmed: a later fall is a loss.
+        bool confirmed_once = false;
+    };
+
+    //! Evidence a frame gives an object (Beliefs::update).
+    enum class Evidence : std::uint8_t
+    {
+        None,     //!< Out of view, or not tracked.
+        Detected, //!< A detection was accepted.
+        Partial,  //!< Detected, seen in part: no evidence.
+    };
+
+    //! Starts the filter of object @p p_index again at its position with
+    //! the doubt of a prior.
+    void restart(std::size_t p_index);
+    //! Grows the doubt of object @p p_index up to @p p_stamp.
+    void drift(std::size_t p_index, Seconds p_stamp);
+    //! Tracked version of observe: @p p_variance is the variance of the
+    //! measure.
+    bool observeTracked(std::size_t p_index,
+                        Vector3 const& p_point,
+                        double p_variance,
+                        float p_confidence,
+                        Seconds p_stamp);
+    //! A miss of object @p p_index at @p p_stamp: lowers its confidence.
+    void miss(std::size_t p_index, Seconds p_stamp);
+    //! Copies the filter of object @p p_index into its belief.
+    void publish(std::size_t p_index, bool p_seen);
 
     //! Beliefs about objects, in declaration order.
     std::vector<WorldObject> m_objects;
@@ -356,6 +497,12 @@ private:
     std::map<std::string, double, std::less<>> m_memory;
     //! Largest accepted jump (m).
     Length m_gate{ std::numeric_limits<double>::infinity() };
+    //! The filter of each object, same index; used with tracking only.
+    std::vector<Filter> m_filters;
+    //! How objects are tracked; nothing: not tracked.
+    std::optional<Tracking> m_tracking;
+    //! Evidence of the frame being folded, one per object (reused).
+    std::vector<Evidence> m_evidence;
 };
 
 } // namespace robotik

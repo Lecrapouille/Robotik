@@ -215,3 +215,26 @@ TEST(PerceptionFidelity, AnUnknownBeliefFrameIsALoadError)
     EXPECT_NE(read.error().find("perception.frame"), std::string::npos)
         << read.error();
 }
+
+// -----------------------------------------------------------------------------
+TEST(PerceptionFidelity, TheScenarioTurnsTheTrackingOfObjectsOn)
+{
+    robotik::ScenarioSource source =
+        robotik::loadScenarioSource(
+            repoFile(
+                "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml"))
+            .take();
+    auto read = robotik::readScenario(source, testAssets());
+    ASSERT_TRUE(read) << read.error();
+    EXPECT_FALSE(read.value().mission.perception.tracking);
+
+    ASSERT_TRUE(robotik::overrideValue(
+        source, "scenario.perception.tracking", robotik::ConfigNode("true")));
+    read = robotik::readScenario(source, testAssets());
+    ASSERT_TRUE(read) << read.error();
+    EXPECT_TRUE(read.value().mission.perception.tracking);
+
+    ASSERT_TRUE(robotik::overrideValue(
+        source, "scenario.perception.tracking", robotik::ConfigNode("maybe")));
+    EXPECT_FALSE(robotik::readScenario(source, testAssets()));
+}

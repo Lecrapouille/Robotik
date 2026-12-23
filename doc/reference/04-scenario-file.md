@@ -44,7 +44,7 @@ scenario:
 | `seed` | Master seed. The layout, the sensor noise and the random faults come from it |
 | `controller` | The default strategy: a `behavior_tree`, a goal for the PDDL `planner` ([The PDDL planner: reference](06-pddl-planner.md)), or a `grafcet` ([GRAFCET](#-grafcet)). One of them at most. Without it, the plugin scenario logic drives the robot. `decision_period` (s, default 0: each step) is the time between two decisions: the controller, the skills and the faults tick at this period, the robots move and sense at each step. The time a skill gets is the period. One thread and one clock, so a run with a period gives the same result each time |
 | `trajectories` | Named paths, one file each ([Trajectories](#-trajectories)) |
-| `perception` | Where the beliefs come from: `fidelity`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)), and where they are written: `frame` ([Belief frame](#-belief-frame)). A `sensed` level has the cameras drawn by the GPU: a host without OpenGL (`robotik-run`) refuses it ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). `blind` is removed: a load error says what to write |
+| `perception` | Where the beliefs come from: `fidelity`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)), where they are written: `frame` ([Belief frame](#-belief-frame)), and if the objects are tracked: `tracking` ([Track the objects](#-track-the-objects)). A `sensed` level has the cameras drawn by the GPU: a host without OpenGL (`robotik-run`) refuses it ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). `blind` is removed: a load error says what to write |
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
 | `physics` | What simulates the world, `backend`: `mujoco` (default) or `external` ([Another simulator](#-another-simulator)); physics fidelity: `abstract` (default) or `rigid`, per entity (see below) |
 | `physics.locomotion` | How the simulation moves the mobile bases: `ideal`, `kinematic` (default) or `dynamic` ([Locomotion](#-locomotion)) |
@@ -286,6 +286,31 @@ scenario:
     fidelity: truth
     frame: world            # the robot walks: its beliefs stay in the room
     overrides: { coffee: sensed, espresso: sensed }
+```
+
+## 🎯 Track the objects
+
+`perception.tracking: true` gives each object of the beliefs a doubt on its position and a confidence that it is there. It is off by default: the beliefs then accept a detection nearer than 10 cm, as before.
+
+| What | Without tracking | With `tracking: true` |
+|------|------------------|-----------------------|
+| Gate | a fixed jump of 10 cm | the doubt of the belief and of the measure (Mahalanobis distance, 95 %) |
+| Doubt | none | small after many detections, larger while the object is not seen, at most the doubt of a prior (30 cm) |
+| Not detected | nothing changes | a picture that should show the object lowers its confidence slowly; out of view, hidden behind another detection or too far (3 m): nothing changes |
+| Lost object | kept where it was | kept where it was; the next detection anywhere finds it again |
+| Condition | — | `(confirmed o)`: 1 when the robot is sure `o` is there ([existence confidence](glossary.md)) |
+
+An object goes through four states: tentative (not confirmed yet), confirmed, occluded (confirmed, not seen when last in view) and lost (confirmed once, then missed for about 0.5 s). The end of a track never removes the object from the beliefs. The Inspector of `robotik-sim` shows the state of each object. Track in the world frame (`frame: world`) when the robot moves.
+
+```yaml
+scenario:
+  perception:
+    fidelity: truth
+    frame: world
+    tracking: true          # a doubt per cup, a confidence that it is there
+    overrides: { coffee: sensed, espresso: sensed }
+  assertions:
+    - (confirmed coffee)
 ```
 
 ## 🛞 Locomotion

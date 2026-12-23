@@ -66,6 +66,20 @@ ConditionVocabulary beliefVocabulary(CellContext const& p_context,
                          : 0.0;
           } });
     vocabulary.queries.push_back(
+        { "confirmed",
+          1U,
+          1U,
+          [context](Arguments const& p_args) -> std::optional<double>
+          {
+              // No answer when objects are not tracked: no existence.
+              WorldObject const* object = context->beliefs.find(p_args[0]);
+              if (object == nullptr || !context->beliefs.getTracking())
+              {
+                  return std::nullopt;
+              }
+              return object->existence.confirmed ? 1.0 : 0.0;
+          } });
+    vocabulary.queries.push_back(
         { "person_distance",
           1U,
           1U,

@@ -15,8 +15,10 @@
 //! two images it moves the position with the speed and grows the doubt
 //! (@ref robotik::predict). When a measure comes, it moves the estimate
 //! towards it, by an amount that depends on the doubt of each side
-//! (@ref robotik::correct). A tracker in two or three dimensions keeps one
-//! axis per coordinate. See the glossary: doc/reference/glossary.md
+//! (@ref robotik::correct). Before it corrects, a tracker asks if the
+//! measure fits the doubt (@ref robotik::mahalanobis), so one wrong
+//! detection does not move the estimate. A tracker in two or three
+//! dimensions keeps one axis per coordinate. See the glossary: doc/reference/glossary.md
 //! (Kalman filter).
 //!
 //! @par Contract
@@ -134,5 +136,27 @@ bool predict(ConstantVelocityAxis& p_axis,
 bool correct(ConstantVelocityAxis& p_axis,
              double p_measure,
              double p_measure_variance) noexcept;
+
+// -----------------------------------------------------------------------------
+//! Says how far a measure is from the estimate, in units of the doubt of
+//! both: the squared innovation divided by its variance,
+//! (z - x)² / (P + r). Sum it over the axes of a tracker and compare it to
+//! @ref CHI2_95_2D or @ref CHI2_95_3D: a measure above the limit has less
+//! than 5 % chance to come from the tracked thing.
+//! @param p_axis The axis, already predicted to the time of the measure.
+//! @param p_measure The measured position.
+//! @param p_measure_variance Variance of the measure; must be positive.
+//! @return The squared distance, without unit; infinity for an invalid
+//! input, so a wrong measure never passes a gate.
+// -----------------------------------------------------------------------------
+[[nodiscard]] double mahalanobis(ConstantVelocityAxis const& p_axis,
+                                 double p_measure,
+                                 double p_measure_variance) noexcept;
+
+//! Limit of the squared Mahalanobis distance over two independent axes
+//! that keeps 95 % of the true measures (chi-squared, 2 degrees of freedom).
+inline constexpr double CHI2_95_2D = 5.991;
+//! Same limit over three axes (chi-squared, 3 degrees of freedom).
+inline constexpr double CHI2_95_3D = 7.815;
 
 } // namespace robotik

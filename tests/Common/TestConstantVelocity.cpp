@@ -122,3 +122,32 @@ TEST(ConstantVelocity, AnInvalidInputLeavesTheAxisUnchanged)
     EXPECT_FALSE(robotik::correct(axis, 1.0, nan));
     EXPECT_TRUE(same(axis, before));
 }
+
+// -----------------------------------------------------------------------------
+TEST(ConstantVelocity, TheMahalanobisDistanceWeighsTheInnovationByTheDoubt)
+{
+    ConstantVelocityAxis const axis =
+        robotik::makeConstantVelocityAxis(1.0, 0.03, 1.0);
+    // (1.2 - 1)² / (0.03 + 0.01) = 1.
+    EXPECT_NEAR(robotik::mahalanobis(axis, 1.2, 0.01), 1.0, EPS);
+    EXPECT_NEAR(robotik::mahalanobis(axis, 0.8, 0.01), 1.0, EPS);
+    EXPECT_EQ(robotik::mahalanobis(axis, 1.0, 0.01), 0.0);
+    // The same jump passes when the estimate is unsure, not when it is sure.
+    ConstantVelocityAxis unsure = axis;
+    unsure.position_variance = 1.0;
+    EXPECT_LT(robotik::mahalanobis(unsure, 1.5, 0.01), robotik::CHI2_95_2D);
+    EXPECT_GT(robotik::mahalanobis(axis, 1.5, 0.01), robotik::CHI2_95_2D);
+}
+
+// -----------------------------------------------------------------------------
+TEST(ConstantVelocity, AnInvalidMeasureIsInfinitelyFar)
+{
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    double const inf = std::numeric_limits<double>::infinity();
+    ConstantVelocityAxis const axis =
+        robotik::makeConstantVelocityAxis(1.0, 0.03, 1.0);
+    EXPECT_EQ(robotik::mahalanobis(axis, nan, 0.01), inf);
+    EXPECT_EQ(robotik::mahalanobis(axis, inf, 0.01), inf);
+    EXPECT_EQ(robotik::mahalanobis(axis, 1.0, 0.0), inf);
+    EXPECT_EQ(robotik::mahalanobis(axis, 1.0, -1.0), inf);
+}

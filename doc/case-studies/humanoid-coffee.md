@@ -364,6 +364,7 @@ In `serve_coffee`, the robot reads the true cup positions: `perception: { fideli
 perception:
   fidelity: truth
   frame: world          # the robot walks: its beliefs stay in the room
+  tracking: true        # a doubt per cup, a confidence that it is there
   overrides: { coffee: sensed, espresso: sensed }
 ```
 
@@ -372,6 +373,8 @@ The camera is the RGB-D camera of the Reception hall, on `head_pitch_link`, tilt
 1. `vision::YoloxDetector` ([demos/common/YoloxDetector.hpp](../../demos/common/YoloxDetector.hpp)) finds the boxes of kind `cup`. Reception uses the same class for `person`.
 2. `CupColours` names a cup by the hue of its glaze (`parameters.cup_colours`). The content of a mug cannot be seen; its colour can.
 3. `DepthEstimator` gives the 3D point. It is a point of the front of the mug, a few centimetres from its centre.
+
+The beliefs then track each cup ([Track the objects](../reference/04-scenario-file.md#-track-the-objects)): a detection must fit the doubt of the belief, and a cup the camera should see but does not loses its confidence slowly. `(confirmed coffee)` says that the robot is sure of the cup, not that it saw it once.
 
 What changes in the mission:
 
@@ -383,9 +386,9 @@ What changes in the mission:
 | Cup on the tray | the mock writes its position | the belief follows the tray (`BeliefSource::Carried`) |
 | Cup put down | the mock writes its position | an expected place (a prior) until the camera sees it there, in 3 s at most |
 
-The planner skips a step whose effects are already observed: the camera sees both cups while the robot walks to the counter, so the two `inspect` steps take no time. The assertions check that the camera did the work: `vision.cup_sightings` and `(belief_error cup)` with `unknown: skip` (no answer before the first sight).
+The planner skips a step whose effects are already observed: the camera sees both cups while the robot walks to the counter, so the two `inspect` steps take no time. The assertions check that the camera did the work: `vision.cup_sightings`, `(belief_error cup)` with `unknown: skip` (no answer before the first sight), and `(confirmed cup)` at the end.
 
-[find_missing](../../demos/HumanoidWalk/scenarios/find_missing.scenario.yaml) tells the robot that the espresso is on table1. The camera does not see it there: `Inspect` fails with `cup_not_seen`, the planner tries again three times, and the run fails. A cup that is not seen is never served.
+[find_missing](../../demos/HumanoidWalk/scenarios/find_missing.scenario.yaml) tells the robot that the espresso is on table1. The camera does not see it there: `Inspect` fails with `cup_not_seen`, the planner tries again three times, and the run fails. A cup that is not seen is never served, and the robot is never sure of it: `(confirmed espresso)` stays 0.
 
 The pictures need a GPU: run these scenarios with `robotik-sim` (`--headless` draws offscreen). `robotik-run` refuses them with an explicit message.
 
@@ -394,7 +397,7 @@ The pictures need a GPU: run these scenarios with `robotik-sim` (`--headless` dr
 | Current assumption | Required change |
 |---|---|
 | Fixed, known service positions and clear paths | Add localization, obstacle observations and a path follower behind `WalkTo`. Provide a recovery action for stops between destinations. |
-| Exact positions from the simulator | `serve_coffee_vision` finds the cups with the camera. Still to do: track them with an uncertainty, handle occlusion and a cup moved by a person, then search for it. |
+| Exact positions from the simulator | `serve_coffee_vision` finds the cups with the camera and tracks them with a doubt and a confidence. Still to do: a cup moved by a person while the robot looks elsewhere, then a search for it. |
 | A rigid visual tray with no payload | Model its mount, mass and inertia. Simulate cup contact, friction and tipping. Validate the gait under load. |
 | Direct writes to cup poses | Replace `Transfer` with reach, grasp, lift and release skills. Verify the grasp from sensors and measure the final cup pose. |
 | One network commands all joints | Define who controls the arms during manipulation. Validate balance through the handover and the return to walking. |

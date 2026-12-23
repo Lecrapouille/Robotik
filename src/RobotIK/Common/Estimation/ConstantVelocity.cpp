@@ -8,6 +8,7 @@
 #include "RobotIK/Common/Estimation/ConstantVelocity.hpp"
 
 #include <cmath>
+#include <limits>
 
 namespace robotik
 {
@@ -53,6 +54,21 @@ bool correct(ConstantVelocityAxis& p_axis,
     p_axis.covariance *= (1.0 - kp);
     p_axis.position_variance *= (1.0 - kp);
     return true;
+}
+
+// -----------------------------------------------------------------------------
+double mahalanobis(ConstantVelocityAxis const& p_axis,
+                   double p_measure,
+                   double p_measure_variance) noexcept
+{
+    double const s = p_axis.position_variance + p_measure_variance;
+    double const innovation = p_measure - p_axis.position;
+    if (!std::isfinite(innovation) || !(p_measure_variance > 0.0) ||
+        !std::isfinite(s) || !(s > 0.0))
+    {
+        return std::numeric_limits<double>::infinity();
+    }
+    return innovation * innovation / s;
 }
 
 } // namespace robotik
