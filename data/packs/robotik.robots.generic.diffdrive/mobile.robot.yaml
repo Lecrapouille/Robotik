@@ -1,0 +1,15 @@
+robots:
+  # Sizes of diff_drive_robot.urdf: wheels of radius 0.1 m, 0.3 m apart, on
+  # an axle 0.15 m behind the origin of the base. Both joint axes point to
+  # -Y: a positive speed rolls the wheel backwards.
+  diff_drive_base:
+    model: robotik.robots.generic.diffdrive.diff_drive_robot
+    actuators:
+      drive:
+        type: mobile_base
+        kinematics: differential
+        radius: 0.1
+        track: 0.3
+        axle: -0.15
+        joints: [left_wheel_joint, right_wheel_joint]
+        reversed: [left_wheel_joint, right_wheel_joint]

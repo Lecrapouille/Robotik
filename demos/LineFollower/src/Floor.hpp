@@ -7,7 +7,8 @@
 
 #pragma once
 
-#include "DiffDrive.hpp"
+#include "Base.hpp"
+#include "RobotIK/Robot/RobotRuntime.hpp"
 #include "Track.hpp"
 
 #include "RobotIK/Autonomy/Perception/Localization.hpp"
@@ -77,13 +78,14 @@ private:
 };
 
 // Simulated camera: casts each pixel ray onto the floor map. Plays the role
-// of the renderer without a GPU, so the demo runs anywhere.
+// of the renderer without a GPU, so the demo runs anywhere. It follows the
+// true base of the robot (simulation only), whatever moves it.
 class FloorCamera final: public robotik::FrameSource
 {
 public:
 
-    FloorCamera(FloorMap const& p_floor, DiffDriveBackend const& p_drive)
-        : m_floor(p_floor), m_drive(p_drive)
+    FloorCamera(FloorMap const& p_floor, robotik::RobotRuntime const& p_base)
+        : m_floor(p_floor), m_base(p_base)
     {
     }
 
@@ -93,7 +95,7 @@ public:
 private:
 
     FloorMap const& m_floor;
-    DiffDriveBackend const& m_drive;
+    robotik::RobotRuntime const& m_base;
     // Camera directions for each pixel, calculated once for each set of camera
     // settings.
     std::vector<robotik::Vector3> m_rays;

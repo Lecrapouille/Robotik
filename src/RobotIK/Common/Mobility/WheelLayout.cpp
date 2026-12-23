@@ -31,6 +31,53 @@ std::string nameOf(std::size_t p_index)
 {
     return "wheel " + std::to_string(p_index) + ": ";
 }
+
+//! Weight given to a wheel whose weight is zero or less, so that the
+//! normal matrix of a valid layout stays invertible.
+constexpr double MIN_WEIGHT = 1e-6;
+
+// -----------------------------------------------------------------------------
+//! Adds p_weight × row × row^T to the normal matrix.
+void addOuter(double (&p_normal)[3][3],
+              std::array<double, 3> const& p_row,
+              double p_weight)
+{
+    for (int i = 0; i < 3; ++i)
+    {
+        for (int j = 0; j < 3; ++j)
+        {
+            p_normal[i][j] += p_weight * p_row[i] * p_row[j];
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! Inverse of a symmetric 3 × 3 matrix by its cofactors.
+//! @return False when it is singular: the wheels cannot tell forward,
+//!   sideways and turn apart.
+bool invert(double const (&p_n)[3][3], double (&p_inverse)[3][3])
+{
+    auto const& n = p_n;
+    double const c00 = n[1][1] * n[2][2] - n[1][2] * n[2][1];
+    double const c01 = n[1][2] * n[2][0] - n[1][0] * n[2][2];
+    double const c02 = n[1][0] * n[2][1] - n[1][1] * n[2][0];
+    double const det = n[0][0] * c00 + n[0][1] * c01 + n[0][2] * c02;
+    double const diagonal = n[0][0] * n[1][1] * n[2][2];
+    if (!(diagonal > 0.0) || det <= SINGULAR * diagonal)
+    {
+        return false;
+    }
+    p_inverse[0][0] = c00 / det;
+    p_inverse[0][1] = (n[0][2] * n[2][1] - n[0][1] * n[2][2]) / det;
+    p_inverse[0][2] = (n[0][1] * n[1][2] - n[0][2] * n[1][1]) / det;
+    p_inverse[1][0] = c01 / det;
+    p_inverse[1][1] = (n[0][0] * n[2][2] - n[0][2] * n[2][0]) / det;
+    p_inverse[1][2] = (n[0][2] * n[1][0] - n[0][0] * n[1][2]) / det;
+    p_inverse[2][0] = c02 / det;
+    p_inverse[2][1] = (n[0][1] * n[2][0] - n[0][0] * n[2][1]) / det;
+    p_inverse[2][2] = (n[0][0] * n[1][1] - n[0][1] * n[1][0]) / det;
+    return true;
+}
 } // namespace
 
 // -----------------------------------------------------------------------------
@@ -52,16 +99,6 @@ Result<WheelLayout> WheelLayout::create(std::span<Wheel const> p_wheels)
     // Normal matrix of the least squares problem: sum of row × row^T over
     // the wheel equations and the "no side slip" equations of fixed wheels.
     double normal[3][3] = {};
-    auto add = [&normal](double const(&p_row)[3])
-    {
-        for (int i = 0; i < 3; ++i)
-        {
-            for (int j = 0; j < 3; ++j)
-            {
-                normal[i][j] += p_row[i] * p_row[j];
-            }
-        }
-    };
     for (std::size_t w = 0; w < p_wheels.size(); ++w)
     {
         Wheel const& wheel = p_wheels[w];
@@ -86,41 +123,24 @@ Result<WheelLayout> WheelLayout::create(std::span<Wheel const> p_wheels)
                                        "the wheel pushes nowhere");
         }
         // The contact point moves at (vx - yaw y, vy + yaw x).
-        double const rim[3] = { a, b, b * x - a * y };
         layout.m_wheels[w] = wheel;
-        layout.m_rows[w] = { rim[0], rim[1], rim[2] };
-        add(rim);
+        layout.m_rows[w] = { a, b, b * x - a * y };
+        addOuter(normal, layout.m_rows[w], 1.0);
         if (wheel.kind == Wheel::Kind::Fixed)
         {
             // Speed across the rolling direction (-b, a): zero.
-            double const side[3] = { -b, a, a * x + b * y };
-            add(side);
+            layout.m_sides[w] = { -b, a, a * x + b * y };
+            addOuter(normal, layout.m_sides[w], 1.0);
         }
     }
 
-    // Inverse of the symmetric 3 × 3 normal matrix by its cofactors.
-    double const(&n)[3][3] = normal;
-    double const c00 = n[1][1] * n[2][2] - n[1][2] * n[2][1];
-    double const c01 = n[1][2] * n[2][0] - n[1][0] * n[2][2];
-    double const c02 = n[1][0] * n[2][1] - n[1][1] * n[2][0];
-    double const det = n[0][0] * c00 + n[0][1] * c01 + n[0][2] * c02;
-    double const diagonal = n[0][0] * n[1][1] * n[2][2];
-    if (!(diagonal > 0.0) || det <= SINGULAR * diagonal)
+    double inverse[3][3];
+    if (!invert(normal, inverse))
     {
         return failure("the wheels do not give the velocity of the base: "
                        "they cannot tell all of forward, sideways and turn "
                        "apart (on one line, or too few)");
     }
-    double inverse[3][3];
-    inverse[0][0] = c00 / det;
-    inverse[0][1] = (n[0][2] * n[2][1] - n[0][1] * n[2][2]) / det;
-    inverse[0][2] = (n[0][1] * n[1][2] - n[0][2] * n[1][1]) / det;
-    inverse[1][0] = c01 / det;
-    inverse[1][1] = (n[0][0] * n[2][2] - n[0][2] * n[2][0]) / det;
-    inverse[1][2] = (n[0][2] * n[1][0] - n[0][0] * n[1][2]) / det;
-    inverse[2][0] = c02 / det;
-    inverse[2][1] = (n[0][1] * n[2][0] - n[0][0] * n[2][1]) / det;
-    inverse[2][2] = (n[0][0] * n[1][1] - n[0][1] * n[1][0]) / det;
 
     // The side equations ask for zero: only the wheel columns of the
     // solution matter. velocity = inverse × row(w) × rim speed(w).
@@ -215,6 +235,45 @@ PlanarVelocity WheelLayout::readBaseVelocity(
         {
             v[i] += m_solve[i][w] * rim;
         }
+    }
+    return { LinearVelocity(v[0]),
+             LinearVelocity(v[1]),
+             AngularVelocity(v[2]) };
+}
+
+// -----------------------------------------------------------------------------
+PlanarVelocity WheelLayout::readWeightedVelocity(
+    std::span<AngularVelocity const> p_speeds,
+    std::span<double const> p_weights) const noexcept
+{
+    double normal[3][3] = {};
+    double rhs[3] = {};
+    for (std::size_t w = 0; w < m_count; ++w)
+    {
+        double const weight = std::max(p_weights[w], MIN_WEIGHT);
+        auto const& row = m_rows[w];
+        addOuter(normal, row, weight);
+        double const rim = p_speeds[w].value() * m_wheels[w].radius.value();
+        for (int i = 0; i < 3; ++i)
+        {
+            rhs[i] += weight * row[i] * rim;
+        }
+        if (m_wheels[w].kind == Wheel::Kind::Fixed)
+        {
+            // The rule of no side slip holds for a free wheel too.
+            addOuter(normal, m_sides[w], 1.0);
+        }
+    }
+    double inverse[3][3];
+    if (!invert(normal, inverse))
+    {
+        return readBaseVelocity(p_speeds);
+    }
+    double v[3];
+    for (int i = 0; i < 3; ++i)
+    {
+        v[i] = inverse[i][0] * rhs[0] + inverse[i][1] * rhs[1] +
+               inverse[i][2] * rhs[2];
     }
     return { LinearVelocity(v[0]),
              LinearVelocity(v[1]),

@@ -97,7 +97,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             loop, start(), controllers, scheduler, beliefs, cameras; hooks a
             simulation overrides), MissionDialog (microphone, model, speaker)
   Simulation/
-    Backends/ engines (Mujoco, External), only Common and Hal
+    Backends/ engines (Mujoco, External, Kinematic: a mobile base without
+              physics, wheels with a delay), only Common and Hal
     Scene/    RobotScene, SceneFeed (what a view attaches to: world, steps, cameras waiting
               for pictures; no view known), StandaloneRobot, Components/ (ECS: the look as data)
     Assets/   asset packs, resolver, Config (editable YAML tree)

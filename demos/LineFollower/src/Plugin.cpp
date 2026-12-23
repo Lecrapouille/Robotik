@@ -155,9 +155,9 @@ private:
              << "  cross-track max " << (1000.0 * line->crossTrackMax())
              << " mm";
         p_canvas.text(laps.str());
-        if (line->drive() != nullptr)
+        if (std::optional<Pose2> const found = line->truth())
         {
-            Pose2 const& truth = line->drive()->truth();
+            Pose2 const& truth = *found;
             std::ostringstream pose;
             pose << "Truth " << truth.x.value() << " " << truth.y.value()
                  << "   estimate " << line->navigation().estimate.x.value()

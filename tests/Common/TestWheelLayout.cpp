@@ -208,6 +208,45 @@ TEST(WheelLayout, WheelSpeedsDecideTheMotionOfTheBase)
 }
 
 // -----------------------------------------------------------------------------
+//! Weights choose which wheels to trust: equal weights give the plain least
+//! squares, and a wheel of tiny weight barely moves the answer.
+TEST(WheelLayout, WeightsTellWhichWheelsToTrust)
+{
+    auto const layout =
+        robotik::require(WheelLayout::mecanum(0.1_m, 0.22_m, 0.25_m));
+    std::vector<AngularVelocity> const speeds = { AngularVelocity(0.0),
+                                                  AngularVelocity(10.0),
+                                                  AngularVelocity(10.0),
+                                                  AngularVelocity(10.0) };
+
+    std::array<double, 4> const equal = { 2.0, 2.0, 2.0, 2.0 };
+    PlanarVelocity const plain = layout.toBaseVelocity(speeds);
+    PlanarVelocity const weighted = layout.toBaseVelocity(speeds, equal);
+    expectVelocity(weighted,
+                   plain.forward.value(),
+                   plain.lateral.value(),
+                   plain.yaw.value());
+
+    // The blocked front left wheel is not trusted: the three others say
+    // forward at 1 m/s.
+    std::array<double, 4> const free = { 1e-4, 1.0, 1.0, 1.0 };
+    PlanarVelocity const v = layout.toBaseVelocity(speeds, free);
+    EXPECT_NEAR(v.forward.value(), 1.0, 1e-3);
+    EXPECT_NEAR(v.lateral.value(), 0.0, 1e-3);
+    EXPECT_NEAR(v.yaw.value(), 0.0, 1e-3);
+
+    // A weight of zero is kept defined.
+    std::array<double, 4> const zero = { 0.0, 0.0, 0.0, 0.0 };
+    expectVelocity(layout.toBaseVelocity(speeds, zero),
+                   plain.forward.value(),
+                   plain.lateral.value(),
+                   plain.yaw.value());
+    std::array<double, 3> const short_weights = { 1.0, 1.0, 1.0 };
+    EXPECT_THROW((void)layout.toBaseVelocity(speeds, short_weights),
+                 std::invalid_argument);
+}
+
+// -----------------------------------------------------------------------------
 //! A table that cannot give the velocity of the base is refused at load.
 TEST(WheelLayout, RefusesATableThatCannotGiveTheVelocity)
 {

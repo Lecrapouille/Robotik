@@ -81,6 +81,8 @@ The simulation backends live in `Simulation/Backends/`. The `Robot` and `Backend
 
 With several robots in one world, each robot gets its own `RobotBackend` from a static `member(world, robot)`, and all of them share one `PhysicsWorld`. MuJoCo loads each robot as a chain with a name prefix (`left_`, `right_`), so two copies of the same arm do not clash. `ExternalWorld` derives only from `PhysicsWorld`: a world alone is not a robot, so its `RobotBackend` side is the class that `member` returns. The cell builds all this once, in a private factory (`connectPhysics`, `src/RobotIK/Simulation/Cell/CellPhysics.hpp`).
 
+A third backend moves a [mobile base](../reference/02-world-file.md#-sensors-and-actuators) without physics: `KinematicBase` (`Simulation/Backends/Kinematic/KinematicBase`). It is a `RobotBackend` only. Each wheel follows its speed command with a first-order delay, and the base moves by the velocity that agrees best with the wheels (the least squares solve of `WheelLayout`), along an exact arc, without slip. A wheel whose actuator is disabled turns freely: it follows the base and does not brake it. A scenario logic plugs it with `RobotRuntime::connect` in its `setup`, then no physics runs in the cell: today a plugged backend replaces the physics of the whole cell, objects included. The line follower and the holonomic grids of the LineFollower plugin use it.
+
 ## 📡 Sensors and communication
 
 A robot reads more than its joints, and on a real robot the data often comes over a network. RobotIK keeps the same rule for each kind of data: the code that reads the data does not know where it comes from, and the part that runs in the control cycle only copies.

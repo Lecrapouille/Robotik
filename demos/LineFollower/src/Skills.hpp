@@ -7,31 +7,27 @@
 
 #pragma once
 
-#include "DiffDrive.hpp"
+#include "Base.hpp"
 #include "Track.hpp"
 
 #include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
 #include "RobotIK/Autonomy/Perception/Localization.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
-#include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Mobility/MobileBase.hpp"
 
 #include <cstdint>
 
-// Estimate the robot position from wheel movement. The wheel settings include a
-// calibration error. AprilTag markers correct this estimate. After the first
+// Estimate the robot position from wheel movement. The real wheels differ from
+// the sizes of the robot file (a calibration error that the robot does not
+// know), so the estimate drifts. AprilTag markers correct this estimate. After the first
 // position is known, ignore a marker reading that is too far away. Several such
 // readings in a row mean the estimate is probably wrong; use them to find the
 // position again.
 struct Navigation
 {
-    Navigation(Track const& p_track, DriveGeometry const& p_model)
-        : track(p_track), model(p_model)
-    {
-    }
+    explicit Navigation(Track const& p_track) : track(p_track) {}
 
     Track const& track;
-    // Geometry the odometry believes in (not the true one).
-    DriveGeometry model;
     Pose2 estimate;
     std::uint32_t fixes = 0;
     std::uint32_t rejected = 0;
@@ -40,17 +36,15 @@ struct Navigation
 
     // @return False when the fix is rejected.
     bool fix(robotik::Localization const& p_fix, robotik::Seconds p_stamp);
-    void odometry(robotik::AngularVelocity p_left,
-                  robotik::AngularVelocity p_right,
+    // @param p_velocity What the wheel encoders say (MobileBase::getVelocity).
+    void odometry(robotik::PlanarVelocity const& p_velocity,
                   robotik::Seconds p_dt);
 };
 
-// Both wheel motors, commanded as a unicycle.
+// The two wheels, commanded as a unicycle: a speed of the axle and a yaw rate.
 struct Wheels
 {
-    robotik::Motor& left;
-    robotik::Motor& right;
-    DriveGeometry const& model;
+    robotik::MobileBase& base;
 
     void drive(robotik::LinearVelocity p_speed,
                robotik::AngularVelocity p_yaw_rate);

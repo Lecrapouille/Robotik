@@ -107,7 +107,7 @@ These packs are in `data/packs/`. The `robotik.robots.generic.*` robots are made
 | `robotik.robots.generic.arm6` | `robot_6axis`, `robot_6axis_vacuum` | `arm_6axis`, `arm_6axis_camera` | GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial |
 | `robotik.robots.generic.cartesian` | `cartesian_robot` (a gantry) | — | same |
 | `robotik.robots.generic.scara` | `scara_robot` | — | same |
-| `robotik.robots.generic.diffdrive` | `diff_drive_robot` (a mobile base with two driven wheels) | — | same |
+| `robotik.robots.generic.diffdrive` | `diff_drive_robot` (a mobile base with two driven wheels) | `diff_drive_base` (the wheels as one mobile base actuator) | same |
 | `robotik.robots.generic.holonomic` | `mecanum` (four Mecanum wheels), `kiwi` (three omni wheels): [holonomic bases](../case-studies/holonomic-grid.md), shapes only (no inertia, no collision) | `mecanum_base`, `kiwi_base` | same |
 | `robotik.tools` | `default`, `vacuum`, `gripper`, `drill`, `welding` ([The tools](#-the-tools)) | — | same |
 | `robotik.robots.abb` | `irb1600id`, `irb2400` | — | NOASSERTION (see `Credits.txt`) |

@@ -11,10 +11,11 @@
 
 #include "RobotIK/Autonomy/Perception/Localization.hpp"
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
-#include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
+#include "RobotIK/Simulation/Backends/Kinematic/KinematicBase.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include <cmath>
 #include <numbers>
@@ -71,7 +72,7 @@ void LineFollowerLogic::bindCamera(robotik::SimulatedMission& p_mission)
         { 0.2, 0.0, 0.2 },
         robotik::Quaternion::fromBasis(
             { 0.0, -1.0, 0.0 }, { -s, 0.0, -c }, { c, 0.0, -s }) });
-    m_source = std::make_unique<FloorCamera>(*m_floor, *m_drive);
+    m_source = std::make_unique<FloorCamera>(*m_floor, *m_runtime);
     camera->setSource(m_source.get());
     camera->onFrame(
         [this, &p_mission](robotik::CameraFrame const& p_frame)
@@ -80,7 +81,7 @@ void LineFollowerLogic::bindCamera(robotik::SimulatedMission& p_mission)
                     p_mission.perception().detections(), m_floor->landmarks());
                 fix && m_navigation->fix(*fix, p_frame.stamp))
             {
-                Pose2 const& truth = m_drive->truth();
+                Pose2 const truth = toPose2(m_runtime->getTrueBase().pose);
                 double const error =
                     std::hypot(fix->pose.position.x - truth.x.value(),
                                fix->pose.position.y - truth.y.value());
@@ -94,37 +95,39 @@ void LineFollowerLogic::bindCamera(robotik::SimulatedMission& p_mission)
 // -----------------------------------------------------------------------------
 void LineFollowerLogic::setup(robotik::SimulatedMission& p_mission)
 {
-    auto backend = std::make_unique<DiffDriveBackend>("left_wheel_joint",
-                                                      "right_wheel_joint");
-    m_drive = backend.get();
-    p_mission.cell().runtime().connect(std::move(backend));
-
-    m_left = p_mission.cell().robot().findActuator<robotik::Motor>(
-        "left_wheel");
-    m_right = p_mission.cell().robot().findActuator<robotik::Motor>(
-        "right_wheel");
-    if (m_left == nullptr || m_right == nullptr)
+    m_runtime = &p_mission.cell().runtime();
+    robotik::Robot& robot = m_runtime->robot();
+    m_base = robot.findActuator<robotik::MobileBase>("drive");
+    if (m_base == nullptr)
     {
         throw std::runtime_error(
-            "Line follower needs left_wheel and right_wheel motors");
+            "Line follower needs the mobile base actuator 'drive'");
     }
+    // Wheels without slip, 50 ms behind their commands, no physics engine.
+    std::vector<std::string> joints;
+    for (robotik::JointId const id : m_base->getJoints())
+    {
+        joints.push_back(robot.getJoints().getName(id));
+    }
+    auto backend = std::make_unique<robotik::KinematicBase>(
+        m_base->getLayout(), std::move(joints), robotik::Seconds(0.05));
+    m_backend = backend.get();
+    m_runtime->connect(std::move(backend));
 
     p_mission.perception().add<AprilTagDetector>(robotik::Length(TAG_SIZE_M));
     p_mission.perception().add<LineDetector>();
     bindCamera(p_mission);
 
-    m_navigation = std::make_unique<Navigation>(m_track, m_drive->geometry());
+    m_navigation = std::make_unique<Navigation>(m_track);
 
-    robotik::ResourceManager& resources =
-        p_mission.cell().getResources();
+    robotik::ResourceManager& resources = p_mission.cell().getResources();
     robotik::SkillSpec describe;
     describe.priority = SKILL_PRIORITY;
-    describe.resources = { resources.require("left_wheel"),
-                           resources.require("right_wheel"),
+    describe.resources = { resources.require("drive"),
                            resources.require("front_camera",
                                              robotik::Access::Shared) };
 
-    Wheels const wheels{ *m_left, *m_right, m_navigation->model };
+    Wheels const wheels{ *m_base };
     describe.name = "Localize";
     p_mission.skills().add<LocalizeSkill>(describe, wheels, *m_navigation);
     describe.name = "ReachLine";
@@ -154,19 +157,33 @@ void LineFollowerLogic::reset(robotik::SimulatedMission& p_mission,
     Track::Point const near = m_track.at(
         robotik::Length(start.uniform(0.0, m_track.getPerimeter().value())));
     double const offset = start.uniform(-0.3, 0.3);
-    m_drive->start(
-        { robotik::Length(near.x.value() -
-                          offset * std::sin(near.heading.value())),
-          robotik::Length(near.y.value() +
-                          offset * std::cos(near.heading.value())),
-          robotik::Radians(near.heading.value() + start.uniform(-0.8, 0.8)) });
-    p_mission.cell().runtime().setStartPose(m_drive->pose());
+    Pose2 const pose{ robotik::Length(near.x.value() -
+                                      offset * std::sin(near.heading.value())),
+                      robotik::Length(near.y.value() +
+                                      offset * std::cos(near.heading.value())),
+                      robotik::Radians(near.heading.value() +
+                                       start.uniform(-0.8, 0.8)) };
 
+    // The robot file is wrong by a factor: radius within 3 %, track within
+    // 5 %. The real wheels are the file divided by it. The robot commands and
+    // estimates with the file, so its odometry drifts. Before the start
+    // pose: it resets the backend.
     robotik::Random calibration(p_seed.derive("odometry"));
-    DriveGeometry model = m_drive->geometry();
-    model.radius *= 1.0 + calibration.uniform(-0.03, 0.03);
-    model.track *= 1.0 + calibration.uniform(-0.05, 0.05);
-    m_navigation->model = model;
+    double const radius = 1.0 + calibration.uniform(-0.03, 0.03);
+    double const track = 1.0 + calibration.uniform(-0.05, 0.05);
+    robotik::WheelLayout const& nominal = m_base->getLayout();
+    std::vector<robotik::WheelLayout::Wheel> wheels;
+    for (std::size_t i = 0; i < nominal.countWheels(); ++i)
+    {
+        robotik::WheelLayout::Wheel wheel = nominal.getWheel(i);
+        wheel.radius /= radius;
+        wheel.y /= track;
+        wheels.push_back(wheel);
+    }
+    m_backend->setLayout(
+        robotik::require(robotik::WheelLayout::create(wheels)));
+    p_mission.cell().runtime().setStartPose(toPose(pose));
+
     m_navigation->estimate = {};
     m_navigation->fixes = 0;
     m_navigation->rejected = 0;
@@ -191,12 +208,9 @@ void LineFollowerLogic::act(robotik::RobotContext& /*p_context*/,
                             robotik::Seconds p_dt)
 {
     // Odometry: what the robot measures of its own wheels.
-    if (m_left != nullptr && m_navigation != nullptr)
+    if (m_base != nullptr && m_navigation != nullptr)
     {
-        m_navigation->odometry(
-            robotik::AngularVelocity(m_left->getVelocity().value()),
-            robotik::AngularVelocity(m_right->getVelocity().value()),
-            robotik::Seconds(p_dt.value()));
+        m_navigation->odometry(m_base->getVelocity(), p_dt);
     }
 }
 
@@ -204,7 +218,7 @@ void LineFollowerLogic::act(robotik::RobotContext& /*p_context*/,
 void LineFollowerLogic::observe(robotik::SimulatedMission const& p_mission,
                                 robotik::Seconds p_dt)
 {
-    if (m_left == nullptr || m_navigation == nullptr)
+    if (m_base == nullptr || m_navigation == nullptr)
     {
         return;
     }
@@ -230,12 +244,11 @@ void LineFollowerLogic::observe(robotik::SimulatedMission const& p_mission,
     }
     if (m_following > CROSS_TRACK_SETTLE_S)
     {
-        Pose2 const& truth = m_drive->truth();
-        DriveGeometry const& model = m_navigation->model;
+        Pose2 const truth = toPose2(m_runtime->getTrueBase().pose);
         double const ax =
-            truth.x.value() + model.axle.value() * std::cos(truth.yaw.value());
+            truth.x.value() + AXLE_M * std::cos(truth.yaw.value());
         double const ay =
-            truth.y.value() + model.axle.value() * std::sin(truth.yaw.value());
+            truth.y.value() + AXLE_M * std::sin(truth.yaw.value());
         Track::Point const on =
             m_track.closest(robotik::Length(ax), robotik::Length(ay));
         double const error = std::hypot(ax - on.x.value(), ay - on.y.value());
@@ -245,7 +258,7 @@ void LineFollowerLogic::observe(robotik::SimulatedMission const& p_mission,
     }
     if (++m_steps % 5U == 0U)
     {
-        m_truth_path.push_back(m_drive->truth());
+        m_truth_path.push_back(toPose2(m_runtime->getTrueBase().pose));
         m_estimate_path.push_back(m_navigation->estimate);
     }
 }
@@ -268,6 +281,16 @@ void LineFollowerLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
         p_metrics.set("fixes.rejected",
                       static_cast<double>(m_navigation->rejected));
     }
+}
+
+// -----------------------------------------------------------------------------
+std::optional<Pose2> LineFollowerLogic::truth() const
+{
+    if (m_runtime == nullptr)
+    {
+        return std::nullopt;
+    }
+    return toPose2(m_runtime->getTrueBase().pose);
 }
 
 // -----------------------------------------------------------------------------

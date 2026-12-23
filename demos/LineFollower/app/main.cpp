@@ -198,7 +198,7 @@ int main(int argc, char** argv)
             std::cout << '\n';
         }
         bool const passed = simulation.passed();
-        Pose2 const& truth = logic.drive()->truth();
+        Pose2 const truth = logic.truth().value_or(Pose2{});
         double const final_error =
             std::hypot(logic.navigation().estimate.x.value() - truth.x.value(),
                        logic.navigation().estimate.y.value() - truth.y.value());

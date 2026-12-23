@@ -3,7 +3,9 @@
 # "generic": this robot is made up for RobotIK; it copies no real or
 # commercial robot.
 #
-# A world names the model robotik.robots.generic.diffdrive.diff_drive_robot.
+# A world names the model robotik.robots.generic.diffdrive.diff_drive_robot,
+# or the ready robot robotik.robots.generic.diffdrive.diff_drive_base (its
+# wheels as one mobile_base actuator, mobile.robot.yaml).
 
 id: robotik.robots.generic.diffdrive
 version: 1.0.0
@@ -13,3 +15,5 @@ description: Generic mobile base with two driven wheels (differential drive).
 
 models:
   diff_drive_robot: diff_drive_robot.urdf
+robots:
+  - mobile.robot.yaml

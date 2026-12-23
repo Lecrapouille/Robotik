@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "DiffDrive.hpp"
+#include "Base.hpp"
 #include "Floor.hpp"
 #include "Skills.hpp"
 #include "Track.hpp"
@@ -15,7 +15,14 @@
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
+#include <optional>
+
 #include <cstdint>
+
+namespace robotik
+{
+class KinematicBase;
+} // namespace robotik
 #include <memory>
 #include <vector>
 
@@ -44,10 +51,8 @@ public:
         return *m_floor;
     }
 
-    [[nodiscard]] DiffDriveBackend const* drive() const
-    {
-        return m_drive;
-    }
+    // @return Where the robot really is (simulation truth), once set up.
+    [[nodiscard]] std::optional<Pose2> truth() const;
 
     [[nodiscard]] Navigation const& navigation() const
     {
@@ -89,10 +94,11 @@ private:
     std::vector<FloorTag> m_tags;
     std::unique_ptr<FloorMap> m_floor;
     std::unique_ptr<FloorCamera> m_source;
-    DiffDriveBackend* m_drive = nullptr;
+    // The robot, its wheels and the backend that moves it without physics.
+    robotik::RobotRuntime* m_runtime = nullptr;
+    robotik::MobileBase* m_base = nullptr;
+    robotik::KinematicBase* m_backend = nullptr;
     std::unique_ptr<Navigation> m_navigation;
-    robotik::Motor* m_left = nullptr;
-    robotik::Motor* m_right = nullptr;
     robotik::SkillId m_follow = robotik::NO_SKILL;
     FollowLineSkill const* m_follow_skill = nullptr;
     std::uint32_t m_steps = 0;

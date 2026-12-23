@@ -174,7 +174,7 @@ bool FloorCamera::capture(robotik::Camera const& p_camera,
         }
     }
 
-    robotik::Pose const optical = m_drive.pose() * p_frame.pose;
+    robotik::Pose const optical = m_base.getTrueBase().pose * p_frame.pose;
     p_frame.rgb.resize(m_width, m_height, robotik::PixelFormat::RGB8);
     for (std::uint32_t v = 0; v < m_height; ++v)
     {

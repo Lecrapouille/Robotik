@@ -200,6 +200,26 @@ public:
         return readBaseVelocity(p_speeds);
     }
 
+    // ------------------------------------------------------------------------
+    //! Velocity of the base when the wheels are not all trusted the same: a
+    //! wheel whose motor has no torque turns as the others push the base, so
+    //! its speed says little. Allocates nothing: call it at each period.
+    //! @param p_speeds One measured speed per wheel joint.
+    //! @param p_weights One weight per wheel: 1 for a wheel that pushes, a
+    //!   small value (1e-4) for a free wheel. A weight of zero or less is
+    //!   taken as 1e-6, so that the answer stays defined. The rule of no side
+    //!   slip of a normal wheel keeps its full weight.
+    //! @throws std::invalid_argument if a span has not one element per wheel.
+    // ------------------------------------------------------------------------
+    [[nodiscard]] PlanarVelocity
+    toBaseVelocity(std::span<AngularVelocity const> p_speeds,
+                   std::span<double const> p_weights) const
+    {
+        checkSize(p_speeds.size());
+        checkSize(p_weights.size());
+        return readWeightedVelocity(p_speeds, p_weights);
+    }
+
     //! @return True when the base can move in any direction without a turn
     //!   first: every wheel is an omni or Mecanum wheel.
     [[nodiscard]] bool isHolonomic() const noexcept;
@@ -238,11 +258,17 @@ private:
                           std::span<AngularVelocity> p_speeds) const noexcept;
     [[nodiscard]] PlanarVelocity
     readBaseVelocity(std::span<AngularVelocity const> p_speeds) const noexcept;
+    [[nodiscard]] PlanarVelocity
+    readWeightedVelocity(std::span<AngularVelocity const> p_speeds,
+                         std::span<double const> p_weights) const noexcept;
 
     std::array<Wheel, MAX_WHEELS> m_wheels{};
     std::size_t m_count = 0;
     //! Rim speed per unit of each velocity: [wheel][forward, lateral, yaw].
     std::array<std::array<double, 3>, MAX_WHEELS> m_rows{};
+    //! Side speed of the contact point of a fixed wheel (zero rows for the
+    //! omni wheels): the rule of no side slip.
+    std::array<std::array<double, 3>, MAX_WHEELS> m_sides{};
     //! Least squares solution, wheel part: velocity = m_solve × rim speeds.
     std::array<std::array<double, MAX_WHEELS>, 3> m_solve{};
 };

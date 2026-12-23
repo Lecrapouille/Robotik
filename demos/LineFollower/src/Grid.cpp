@@ -10,6 +10,7 @@
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
+#include "RobotIK/Simulation/Backends/Kinematic/KinematicBase.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
@@ -18,13 +19,14 @@
 #include <numbers>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace robotik;
 
 namespace
 {
 constexpr double PI = std::numbers::pi;
-//! Rolling radius of every wheel (roller tips), m. Same as the URDF.
+//! Height of the base frame above the floor (the wheel radius), m.
 constexpr double RADIUS = 0.1;
 //! Height of the arm base above the base frame, m.
 constexpr double DECK = 0.12;
@@ -36,106 +38,15 @@ constexpr double REACHED = 0.002;
 constexpr double MARK = 0.8;
 
 // ****************************************************************************
-//! Simulate the wheel servos and integrate their measured speeds without slip.
-class GridDrive final: public RobotBackend
-{
-public:
-
-    // -----------------------------------------------------------------------------
-    //! The wheels of the base actuator, and its joints in the same order.
-    explicit GridDrive(MobileBase const& p_base) : m_layout(p_base.getLayout())
-    {
-        auto const joints = p_base.getJoints();
-        m_count = joints.size();
-        for (size_t i = 0; i < m_count; ++i)
-        {
-            m_joints[i] = Revolute{ joints[i] };
-        }
-    }
-
-    // -----------------------------------------------------------------------------
-    void attach(RobotIo&) override {}
-
-    // -----------------------------------------------------------------------------
-    void reset(RobotIo& p_io) override
-    {
-        m_speed.fill(AngularVelocity{});
-        m_state = p_io.getTrueBase();
-        m_state.twist = {};
-        for (size_t i = 0; i < m_count; ++i)
-        {
-            p_io.measureJoint(m_joints[i],
-                              Radians(p_io.getPosition(m_joints[i].id)),
-                              AngularVelocity{});
-        }
-        p_io.measureBase(m_state);
-    }
-
-    // -----------------------------------------------------------------------------
-    void write(RobotIo& p_io, Seconds p_dt) noexcept override
-    {
-        double const dt = p_dt.value();
-        double const blend = 1 - std::exp(-dt / 0.05);
-        size_t const count = m_count;
-        for (size_t i = 0; i < count; ++i)
-        {
-            auto joint = m_joints[i];
-            double target = p_io.getMode(joint.id) == JointMode::Velocity
-                                ? p_io.getTarget(joint.id)
-                                : 0;
-            m_speed[i] +=
-                AngularVelocity(blend * (target - m_speed[i].value()));
-            p_io.measureJoint(joint,
-                              Radians(p_io.getPosition(joint.id)) +
-                                  m_speed[i] * p_dt,
-                              m_speed[i]);
-        }
-        // The base moves as its wheels say, without slip.
-        PlanarVelocity const v =
-            m_layout.toBaseVelocity(std::span(m_speed.data(), count));
-        double const mid =
-            yaw(m_state.pose.rotation).value() + v.yaw.value() * dt / 2;
-        m_state.pose = integrate(m_state.pose, v, p_dt);
-        double const vx = v.forward.value() * std::cos(mid) -
-                          v.lateral.value() * std::sin(mid);
-        double const vy = v.forward.value() * std::sin(mid) +
-                          v.lateral.value() * std::cos(mid);
-        m_state.twist.linear = { LinearVelocity(vx),
-                                 LinearVelocity(vy),
-                                 LinearVelocity{} };
-        m_state.twist.angular.z = v.yaw;
-    }
-
-    // -----------------------------------------------------------------------------
-    void read(RobotIo& p_io) noexcept override
-    {
-        p_io.measureBase(m_state);
-    }
-
-    // -----------------------------------------------------------------------------
-    BaseState const& getState() const noexcept
-    {
-        return m_state;
-    }
-
-private:
-
-    WheelLayout m_layout;
-    size_t m_count = 0;
-    std::array<Revolute, WheelLayout::MAX_WHEELS> m_joints{};
-    std::array<AngularVelocity, WheelLayout::MAX_WHEELS> m_speed{};
-    BaseState m_state{};
-};
-
-// ****************************************************************************
-//! The team writes all drives before it reads any robot. The arm stays at
-//! home and receives the new deck pose in the same step, in either robot order.
+//! The base writes its true pose in its write, and the team writes all the
+//! robots before it reads any: the arm stays at home and receives the deck
+//! pose of the same step, in either robot order.
 class MountedArm final: public RobotBackend
 {
 public:
 
     // -----------------------------------------------------------------------------
-    explicit MountedArm(GridDrive const& p_drive) : m_drive(p_drive) {}
+    explicit MountedArm(RobotRuntime const& p_base) : m_base(p_base) {}
 
     // -----------------------------------------------------------------------------
     void attach(RobotIo&) override {}
@@ -149,14 +60,14 @@ public:
     // -----------------------------------------------------------------------------
     void read(RobotIo& p_io) noexcept override
     {
-        BaseState arm = m_drive.getState();
+        BaseState arm = m_base.getTrueBase();
         arm.pose.position.z += DECK;
         p_io.measureBase(arm);
     }
 
 private:
 
-    GridDrive const& m_drive;
+    RobotRuntime const& m_base;
 };
 
 // -----------------------------------------------------------------------------
@@ -282,10 +193,11 @@ class GridCamera final: public robotik::FrameSource
 public:
 
     // -----------------------------------------------------------------------------
-    GridCamera(GridDrive const& p_drive,
+    //! @param p_base Whose true pose the camera follows (simulation only).
+    GridCamera(RobotRuntime const& p_base,
                Image p_map,
                CameraIntrinsics const& p_k)
-        : m_drive(p_drive),
+        : m_base(p_base),
           m_map(std::move(p_map)),
           m_buffer(p_k.width, p_k.height, PixelFormat::RGB8)
     {
@@ -295,7 +207,7 @@ public:
     bool capture(Camera const&, CameraFrame& p_frame) noexcept override
     {
         auto const& k = p_frame.intrinsics;
-        auto const& pose = m_drive.getState().pose;
+        auto const& pose = m_base.getTrueBase().pose;
         auto const rotation = pose.rotation * p_frame.pose.rotation;
         if (p_frame.rgb.isEmpty())
         {
@@ -326,7 +238,7 @@ public:
 
 private:
 
-    GridDrive const& m_drive;
+    RobotRuntime const& m_base;
     Image m_map;
     Image m_buffer;
 };
@@ -356,13 +268,18 @@ void GridLogic::setup(SimulatedMission& p_mission)
     auto& robot = m_base->robot();
     // The robot file says which wheels: the logic is the same for all.
     m_drive = &robot.requireActuator<MobileBase>("drive");
-    auto drive = std::make_unique<GridDrive>(*m_drive);
-    auto& chassis = *drive;
-    m_base->connect(std::move(drive));
+    std::vector<std::string> joints;
+    for (JointId const id : m_drive->getJoints())
+    {
+        joints.push_back(robot.getJoints().getName(id));
+    }
+    // Wheels without slip, 50 ms behind their commands, no physics engine.
+    m_base->connect(std::make_unique<KinematicBase>(
+        m_drive->getLayout(), std::move(joints), Seconds(0.05)));
     m_arm = cell.findRuntime("arm");
     if (m_arm)
     {
-        m_arm->connect(std::make_unique<MountedArm>(chassis));
+        m_arm->connect(std::make_unique<MountedArm>(*m_base));
     }
     auto image = makeGridImage();
     cell.paintGround(image, Length(WIDTH), Length(WIDTH));
@@ -372,7 +289,7 @@ void GridLogic::setup(SimulatedMission& p_mission)
         throw std::runtime_error("Grid requires floor_camera under the base");
     }
     m_source = std::make_unique<GridCamera>(
-        chassis, std::move(image), m_camera->getIntrinsics());
+        *m_base, std::move(image), m_camera->getIntrinsics());
     m_camera->setSource(m_source.get());
     m_marks = { cell.decorate(mark("grid_goal_south", MARK, 0.03)),
                 cell.decorate(mark("grid_goal_north", MARK, 0.03)),

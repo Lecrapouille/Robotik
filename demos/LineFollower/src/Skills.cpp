@@ -52,39 +52,27 @@ bool Navigation::fix(robotik::Localization const& p_fix,
 }
 
 // -----------------------------------------------------------------------------
-void Navigation::odometry(robotik::AngularVelocity p_left,
-                          robotik::AngularVelocity p_right,
+void Navigation::odometry(robotik::PlanarVelocity const& p_velocity,
                           robotik::Seconds p_dt)
 {
-    robotik::LinearVelocity speed{};
-    robotik::AngularVelocity yaw_rate{};
-    model.twist(robotik::AngularVelocity(p_left),
-                robotik::AngularVelocity(p_right),
-                speed,
-                yaw_rate);
-    estimate =
-        model.integrate(estimate, speed, yaw_rate, robotik::Seconds(p_dt));
+    estimate = integrate(estimate, p_velocity, p_dt);
 }
 
 // -----------------------------------------------------------------------------
 void Wheels::drive(robotik::LinearVelocity p_speed,
                    robotik::AngularVelocity p_yaw_rate)
 {
-    robotik::AngularVelocity left_speed{};
-    robotik::AngularVelocity right_speed{};
-    model.wheels(robotik::LinearVelocity(p_speed),
-                 robotik::AngularVelocity(p_yaw_rate),
-                 left_speed,
-                 right_speed);
-    left.spin(robotik::AngularVelocity(left_speed));
-    right.spin(robotik::AngularVelocity(right_speed));
+    // The axle does not slide: the origin, ahead of it, moves sideways when
+    // the base turns.
+    (void)base.drive({ p_speed,
+                       robotik::LinearVelocity(-p_yaw_rate.value() * AXLE_M),
+                       p_yaw_rate });
 }
 
 // -----------------------------------------------------------------------------
 void Wheels::stop()
 {
-    left.stop();
-    right.stop();
+    base.stop();
 }
 
 // -----------------------------------------------------------------------------
@@ -241,12 +229,11 @@ robotik::Status FollowLineSkill::tick(robotik::RobotContext& p_context,
         robotik::Vector3 const ray =
             detections.camera.rotation *
             detections.intrinsics.getRay(line->center[0], line->center[1]);
-        double const floor = -m_wheels.model.height.value();
+        double const floor = -BASE_HEIGHT_M;
         if (ray.z < -1e-6)
         {
             double const t = (floor - detections.camera.position.z) / ray.z;
-            double const x = detections.camera.position.x + t * ray.x -
-                             m_wheels.model.axle.value();
+            double const x = detections.camera.position.x + t * ray.x - AXLE_M;
             double const y = detections.camera.position.y + t * ray.y;
             m_turn = 2.0 * y / (x * x + y * y);
         }
