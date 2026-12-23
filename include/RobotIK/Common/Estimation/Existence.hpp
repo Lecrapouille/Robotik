@@ -25,7 +25,8 @@
 //!   throws nothing. The confidence stays in [0, 1].
 //! - Expects: evidence in [0, 1] and stamps that do not go back in time.
 //! - Errors: an invalid input (evidence out of [0, 1] or not finite, a
-//!   stamp older than the last one, a rule whose limits cross) leaves the
+//!   stamp older than the last one, a rule whose limits cross or whose
+//!   times are not positive) leaves the
 //!   state unchanged and the function returns @c false.
 //! - Limits: no evidence means no change. The caller decides what counts
 //!   as evidence: a thing out of the field of view, a camera off or an
@@ -60,6 +61,10 @@ struct ExistenceRule
     //! Number of detections (evidence above @ref leave) needed to confirm,
     //! counted since the confidence was last at or below @ref leave.
     std::uint32_t hits = 3U;
+    //! A longer time between two pieces of evidence counts as this: a
+    //! long time without evidence (out of view) is no evidence, and must
+    //! not make the next piece weigh more. Two frames at 10 Hz.
+    Seconds longest_gap{ 0.2 };
 };
 
 // ****************************************************************************
@@ -75,7 +80,9 @@ struct ExistenceRule
 //! and false when c ≤ leave.
 //!
 //! Guarantees: between the two limits, the confirmation does not change.
-//! A first evidence counts as one time constant (α = 0.63).
+//! A first evidence counts as one time constant (α = 0.63). A gap longer
+//! than @ref ExistenceRule::longest_gap counts as that gap: one miss after
+//! a minute out of view moves a confidence of 0.9 to 0.58, not to 0.
 //!
 //! Why this choice: an exponential filter needs one number and works with
 //! irregular images (a dropped frame only makes the next step larger). A

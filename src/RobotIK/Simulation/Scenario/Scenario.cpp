@@ -458,8 +458,28 @@ static Result<void> readPerception(Scenario& p_scenario,
         return failure("perception.frame must be robot or world, not '" +
                        frame + "'");
     }
-    ROBOTIK_TRY_ASSIGN(perception.tracking,
-                       p_node.flag("tracking", perception.tracking));
+    ConfigNode const& tracking = p_node.at("tracking");
+    if (tracking.isMap())
+    {
+        ROBOTIK_TRY(tracking.checkKeys({ "range", "smallest_size" },
+                                       "perception.tracking"));
+        Beliefs::Tracking settings;
+        ROBOTIK_TRY_ASSIGN(settings.range,
+                           tracking.quantity("range", settings.range));
+        ROBOTIK_TRY_ASSIGN(
+            settings.smallest_size,
+            tracking.number("smallest_size", settings.smallest_size));
+        perception.tracking = settings;
+    }
+    else
+    {
+        bool on = false;
+        ROBOTIK_TRY_ASSIGN(on, p_node.flag("tracking", false));
+        if (on)
+        {
+            perception.tracking = Beliefs::Tracking{};
+        }
+    }
     return success();
 }
 

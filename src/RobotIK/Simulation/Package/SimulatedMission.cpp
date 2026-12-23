@@ -331,7 +331,8 @@ void SimulatedMission::reset(Seed p_seed)
             getBeliefs().add(
                 entity.id,
                 to_base * m_cell.requireDescribedPose(entity.id).position,
-                entity.shape->size);
+                entity.shape->size,
+                entity.kind);
         }
     }
     if (m_story)

@@ -80,6 +80,48 @@ ConditionVocabulary beliefVocabulary(CellContext const& p_context,
               return object->existence.confirmed ? 1.0 : 0.0;
           } });
     vocabulary.queries.push_back(
+        { "visible",
+          1U,
+          1U,
+          [context,
+           p_thresholds](Arguments const& p_args) -> std::optional<double>
+          {
+              WorldObject const* object = context->beliefs.find(p_args[0]);
+              if (object == nullptr)
+              {
+                  return std::nullopt;
+              }
+              return observed(*object) && context->time - object->seen <=
+                                              p_thresholds.visible_age
+                         ? 1.0
+                         : 0.0;
+          } });
+    vocabulary.queries.push_back(
+        { "located",
+          1U,
+          1U,
+          [context,
+           p_thresholds](Arguments const& p_args) -> std::optional<double>
+          {
+              WorldObject const* object = context->beliefs.find(p_args[0]);
+              if (object == nullptr)
+              {
+                  return std::nullopt;
+              }
+              if (context->beliefs.getTracking())
+              {
+                  double const doubt = p_thresholds.located_doubt.value();
+                  return object->existence.confirmed &&
+                                 object->position_variance <= doubt * doubt
+                             ? 1.0
+                             : 0.0;
+              }
+              return observed(*object) && context->time - object->seen <=
+                                              p_thresholds.max_age
+                         ? 1.0
+                         : 0.0;
+          } });
+    vocabulary.queries.push_back(
         { "person_distance",
           1U,
           1U,

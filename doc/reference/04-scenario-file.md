@@ -290,15 +290,22 @@ scenario:
 
 ## 🎯 Track the objects
 
-`perception.tracking: true` gives each object of the beliefs a doubt on its position and a confidence that it is there. It is off by default: the beliefs then accept a detection nearer than 10 cm, as before.
+`perception.tracking: true` gives each object of the beliefs a doubt on its position and a confidence that it is there. It is off by default: the beliefs then accept a detection nearer than 10 cm, as before. A map turns it on with settings:
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `range` | 3 m | beyond this distance from the camera, a miss is no evidence |
+| `smallest_size` | 16 | an object that would look smaller than this in the picture (pixels, its largest side) gives no evidence by a miss: calibrate it for the detector (YOLOX nano: 40 for a cup) |
 
 | What | Without tracking | With `tracking: true` |
 |------|------------------|-----------------------|
 | Gate | a fixed jump of 10 cm | the doubt of the belief and of the measure (Mahalanobis distance, 95 %) |
 | Doubt | none | small after many detections, larger while the object is not seen, at most the doubt of a prior (30 cm) |
 | Not detected | nothing changes | a picture that should show the object lowers its confidence slowly; out of view, hidden behind another detection or too far (3 m): nothing changes |
-| Lost object | kept where it was | kept where it was; the next detection anywhere finds it again |
-| Condition | — | `(confirmed o)`: 1 when the robot is sure `o` is there ([existence confidence](glossary.md)) |
+| Lost object | kept where it was | kept where it was; the next detection of its name anywhere finds it again, at the measured height |
+| Detection of a class | ignored | a detection labelled `cup` (the `kind:` of the world entities) with a 3D point updates the cup that fits it best; it never finds a lost cup |
+| Conditions | `(visible o)`, `(located o)` | `(confirmed o)`, `(visible o)`, `(located o)`: see [conditions on the beliefs](05-behavior-tree-file.md#-a-condition-on-the-beliefs) |
+| Metrics | — | `track.losses`, `track.reacquisitions`, `track.refused` (detections of a name out of the gate) |
 
 An object goes through four states: tentative (not confirmed yet), confirmed, occluded (confirmed, not seen when last in view) and lost (confirmed once, then missed for about 0.5 s). The end of a track never removes the object from the beliefs. The Inspector of `robotik-sim` shows the state of each object. Track in the world frame (`frame: world`) when the robot moves.
 
@@ -307,10 +314,12 @@ scenario:
   perception:
     fidelity: truth
     frame: world
-    tracking: true          # a doubt per cup, a confidence that it is there
+    tracking: { smallest_size: 40 }   # YOLOX nano misses smaller cups
     overrides: { coffee: sensed, espresso: sensed }
   assertions:
     - (confirmed coffee)
+    - (located coffee)
+    - (== track.losses 0)
 ```
 
 ## 🛞 Locomotion

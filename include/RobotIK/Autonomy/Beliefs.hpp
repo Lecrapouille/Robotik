@@ -89,6 +89,10 @@ struct WorldObject
 {
     //! Object name, matched to the detection labels.
     std::string name;
+    //! Class of the object, as a detector writes it in a label (@c cup);
+    //! empty: only a detection of its name updates it. Several objects may
+    //! share a class: their names tell them apart.
+    std::string kind;
     //! Estimated center (m).
     Vector3 position = Vector3::ZERO;
     //! Known extents (m); zero when unknown.
@@ -222,16 +226,23 @@ public:
     //! seen, and shrinks with each detection, makes the gate fit.
     //!
     //! How: an object rests where it is (a filter of constant position on
-    //! each axis, @ref correct). Its doubt grows by @ref drift while it is
-    //! not seen, never above the doubt of a prior. A detection passes if
+    //! each axis, @ref correct). Its doubt grows by @ref drift at each frame
+    //! that does not show it, never above the doubt of a prior. A detection passes if
     //! its squared Mahalanobis distance is below @ref CHI2_95_2D (height
     //! kept: object of known size) or @ref CHI2_95_3D. A lost object
     //! accepts a detection anywhere (reacquisition). Each frame gives an
     //! evidence to each object (@ref weigh): 1 when a detection is
     //! accepted; 0 when the object is in the picture, nearer than
-    //! @ref range, not behind another detection, and no detection of it
-    //! is accepted; none otherwise (out of view, seen in part, no frame).
+    //! @ref range, as large as @ref smallest_size, not behind another
+    //! detection, and no detection of it is accepted; none otherwise (out of view, seen in part, no frame).
     //! @ref Beliefs::place (truth, carried) confirms the object.
+    //!
+    //! A detection labelled with a class (@ref WorldObject::kind) and not
+    //! a name, with a 3D point, updates the object of that class that fits
+    //! it best, sure detections first; a lost object is never found again
+    //! by its class alone (it needs its name). An object of known size
+    //! keeps its height while it rests; found again from a 3D point, it
+    //! takes the measured height (someone moved it to another table).
     //!
     //! Limits: an object that moves while seen is followed only by its
     //! detections, without a speed; one carried by the robot is written by
@@ -252,9 +263,13 @@ public:
         //! Growth of the standard deviation while the object is not seen,
         //! in m per square root of a second.
         double drift = 0.02;
-        //! Beyond this distance from the camera, a miss gives no evidence:
-        //! the detector may not see so small an object.
+        //! Beyond this distance from the camera, a miss gives no evidence.
         Length range{ 3.0 };
+        //! An object of known size that would look smaller than this in
+        //! the picture (its largest side, in pixels) gives no evidence by a
+        //! miss: the detector may not see so small an object. Calibrate it
+        //! for the detector (YOLOX nano: about 40 px for a cup).
+        double smallest_size = 16.0;
     };
 
     // -------------------------------------------------------------------------
@@ -263,10 +278,14 @@ public:
     //! @param p_name Object name, matched to the detection labels.
     //! @param p_position Prior center (m).
     //! @param p_size Known extents (m); zero when unknown.
+    //! @param p_kind Class of the object (@ref WorldObject::kind); empty
+    //!   keeps the class of a known object.
     //! @return The belief.
     // -------------------------------------------------------------------------
-    WorldObject&
-    add(std::string p_name, Vector3 p_position, Vector3 p_size = {});
+    WorldObject& add(std::string p_name,
+                     Vector3 p_position,
+                     Vector3 p_size = {},
+                     std::string_view p_kind = {});
 
     // -------------------------------------------------------------------------
     //! Finds a belief by name.
@@ -285,6 +304,29 @@ public:
     //! @param p_tracking Noises and limits.
     // -------------------------------------------------------------------------
     void setTracking(Tracking const& p_tracking);
+
+    // ************************************************************************
+    //! What tracking did since the last @ref clear: the metrics
+    //! @c track.* of a run.
+    // ************************************************************************
+    struct Counts
+    {
+        //! Lost objects found again by a detection outside their gate.
+        std::uint32_t reacquisitions = 0U;
+        //! Times an object became lost.
+        std::uint32_t losses = 0U;
+        //! Detections of a name refused by the gate.
+        std::uint32_t refused = 0U;
+    };
+
+    // -------------------------------------------------------------------------
+    //! @return What tracking did since the last @ref clear; zeros without
+    //!   tracking.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Counts const& getCounts() const
+    {
+        return m_counts;
+    }
 
     // -------------------------------------------------------------------------
     //! @return The tracking settings, or nothing when objects are not
@@ -354,7 +396,8 @@ public:
     //! picture, or the detection box is smaller than the face would look
     //! (@ref WHOLE_VIEW), as when the gripper hides the object it nears.
     //! The belief then keeps the last position seen whole.
-    //! With @ref Tracking, the objects not detected in the frame receive
+    //! With @ref Tracking, a detection of a class updates an object of
+    //! that class, and the objects not detected in the frame receive
     //! their evidence too (see @ref Tracking).
     //! @param p_detections Detections with the camera pose of the frame.
     // -------------------------------------------------------------------------
@@ -446,6 +489,7 @@ public:
         m_filters.clear();
         m_persons.clear();
         m_memory.clear();
+        m_counts = {};
     }
 
 private:
@@ -478,12 +522,23 @@ private:
     //! Grows the doubt of object @p p_index up to @p p_stamp.
     void drift(std::size_t p_index, Seconds p_stamp);
     //! Tracked version of observe: @p p_variance is the variance of the
-    //! measure.
+    //! measure; @p p_height true when @p p_point measures the height (a 3D
+    //! point, not a point put on the top plane).
     bool observeTracked(std::size_t p_index,
                         Vector3 const& p_point,
                         double p_variance,
                         float p_confidence,
-                        Seconds p_stamp);
+                        Seconds p_stamp,
+                        bool p_height = true);
+    //! Squared Mahalanobis distance of @p p_point to object @p p_index at
+    //! @p p_stamp, divided by the limit of its gate: at most 1 passes.
+    double gated(std::size_t p_index,
+                 Vector3 const& p_point,
+                 double p_variance,
+                 Seconds p_stamp);
+    //! Gives the detections of a class, with a 3D point, to the objects of
+    //! that class not detected by name in the frame.
+    void associate(Detections const& p_detections);
     //! A miss of object @p p_index at @p p_stamp: lowers its confidence.
     void miss(std::size_t p_index, Seconds p_stamp);
     //! Copies the filter of object @p p_index into its belief.
@@ -503,6 +558,8 @@ private:
     std::optional<Tracking> m_tracking;
     //! Evidence of the frame being folded, one per object (reused).
     std::vector<Evidence> m_evidence;
+    //! What tracking did since the last clear.
+    Counts m_counts;
 };
 
 } // namespace robotik

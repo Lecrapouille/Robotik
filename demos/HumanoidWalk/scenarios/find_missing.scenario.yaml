@@ -24,7 +24,9 @@ scenario:
   perception:
     fidelity: truth
     frame: world
-    tracking: true        # a doubt per cup, a confidence that it is there
+    # A doubt per cup and a confidence that it is there. YOLOX nano misses
+    # a cup smaller than 40 px: such a miss is no evidence.
+    tracking: { smallest_size: 40 }
     overrides: { coffee: sensed, espresso: sensed }
   physics: { fidelity: abstract }
   timeout: 60
@@ -44,4 +46,5 @@ scenario:
     - (> planner.replans 0)            # it tried again before giving up
     - (== vision.cup_sightings 0)      # nothing named on table1
     - (== (confirmed espresso) 0)      # never sure of a cup never seen
+    - (== (located espresso) 0)        # nor of where it is
     - { condition: (> humanoid.height_min 0.7), phase: always }

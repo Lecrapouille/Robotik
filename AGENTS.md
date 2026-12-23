@@ -76,7 +76,9 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Estimation/ (ConstantVelocityAxis: one axis of a Kalman filter,
             predict/correct/mahalanobis; PersonTracker keeps one per floor
             axis; Existence: filtered confidence with a hysteresis, weigh;
-            Beliefs::Tracking uses both: perception.tracking, (confirmed o))
+            Beliefs::Tracking uses both: perception.tracking (true or
+            { range, smallest_size }), WorldObject::kind (class) matches a
+            class detection, (confirmed o) (visible o) (located o), track.*)
   Hal/      what a backend implements and sees: RobotBackend, RobotIo (joint
             commands in, measures out), PhysicsWorld (simulation only),
             JointTypes, Measurements, ToolMount, Clock, Pacer

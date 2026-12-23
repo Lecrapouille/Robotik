@@ -234,6 +234,17 @@ TEST(PerceptionFidelity, TheScenarioTurnsTheTrackingOfObjectsOn)
     ASSERT_TRUE(read) << read.error();
     EXPECT_TRUE(read.value().mission.perception.tracking);
 
+    EXPECT_EQ(read.value().mission.perception.tracking->smallest_size, 16.0);
+
+    ASSERT_TRUE(robotik::overrideValue(
+        source,
+        "scenario.perception.tracking",
+        robotik::ConfigNode::parse("{ smallest_size: 40 }").take()));
+    read = robotik::readScenario(source, testAssets());
+    ASSERT_TRUE(read) << read.error();
+    ASSERT_TRUE(read.value().mission.perception.tracking);
+    EXPECT_EQ(read.value().mission.perception.tracking->smallest_size, 40.0);
+
     ASSERT_TRUE(robotik::overrideValue(
         source, "scenario.perception.tracking", robotik::ConfigNode("maybe")));
     EXPECT_FALSE(robotik::readScenario(source, testAssets()));

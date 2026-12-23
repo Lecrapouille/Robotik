@@ -98,7 +98,7 @@ void Mission::start()
     }
     if (m_spec.perception.tracking)
     {
-        m_beliefs.setTracking(Beliefs::Tracking{});
+        m_beliefs.setTracking(*m_spec.perception.tracking);
     }
     addSkills();
     registerSkills(*m_factory, *m_scheduler);
@@ -438,11 +438,15 @@ std::vector<ConditionQuery> Mission::missionQueries() const
           },
           true });
     queries.push_back(inputQuery(m_spec.inputs));
-    // What the robot is sure of (tracked objects): an assertion may ask it
-    // as a tree does.
-    for (ConditionQuery& query : beliefVocabulary(m_cell_context).queries)
+    // What the robot knows of the objects: an assertion may ask it as a
+    // tree does.
+    BeliefThresholds thresholds;
+    thresholds.max_age = m_spec.perception.max_age;
+    for (ConditionQuery& query :
+         beliefVocabulary(m_cell_context, thresholds).queries)
     {
-        if (query.name == "confirmed")
+        if (query.name == "confirmed" || query.name == "visible" ||
+            query.name == "located")
         {
             queries.push_back(std::move(query));
         }
@@ -756,6 +760,14 @@ void Mission::measure(Metrics& p_metrics) const
     {
         metrics.set("grafcet.firings",
                     static_cast<double>(m_grafcet->countFirings()));
+    }
+    if (m_beliefs.getTracking())
+    {
+        Beliefs::Counts const& counts = m_beliefs.getCounts();
+        metrics.set("track.reacquisitions",
+                    static_cast<double>(counts.reacquisitions));
+        metrics.set("track.losses", static_cast<double>(counts.losses));
+        metrics.set("track.refused", static_cast<double>(counts.refused));
     }
 }
 

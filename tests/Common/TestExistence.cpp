@@ -107,16 +107,23 @@ TEST(Existence, TheConfirmationLeavesOnlyBelowTheLowLimit)
 }
 
 // -----------------------------------------------------------------------------
-TEST(Existence, ALongGapWeighsMoreThanAShortOne)
+TEST(Existence, ALongGapCountsAsTheLongestGap)
 {
     Existence a;
     Existence b;
+    Existence c;
     feed(a, 1.0, 20, 0.0);
     feed(b, 1.0, 20, 0.0);
+    feed(c, 1.0, 20, 0.0);
+    // Two frames missed weigh more than one.
     ASSERT_TRUE(robotik::weigh(a, 0.0, 2.1_s, ExistenceRule{}));
-    ASSERT_TRUE(robotik::weigh(b, 0.0, 4.0_s, ExistenceRule{}));
+    ASSERT_TRUE(robotik::weigh(b, 0.0, 2.2_s, ExistenceRule{}));
     EXPECT_GT(a.confidence, b.confidence);
-    EXPECT_GE(b.confidence, 0.0);
+    // A minute out of view weighs no more than two frames: one miss does
+    // not wipe a sure thing.
+    ASSERT_TRUE(robotik::weigh(c, 0.0, 62.0_s, ExistenceRule{}));
+    EXPECT_NEAR(c.confidence, b.confidence, 1e-12);
+    EXPECT_TRUE(c.confirmed);
 }
 
 // -----------------------------------------------------------------------------
@@ -131,6 +138,8 @@ TEST(Existence, AnInvalidInputLeavesTheStateUnchanged)
     crossed.leave = 0.6;
     ExistenceRule still;
     still.time_constant = 0.0_s;
+    ExistenceRule no_gap;
+    no_gap.longest_gap = 0.0_s;
 
     EXPECT_FALSE(robotik::weigh(cup, 1.5, 1.0_s, ExistenceRule{}));
     EXPECT_FALSE(robotik::weigh(cup, -0.1, 1.0_s, ExistenceRule{}));
@@ -140,6 +149,7 @@ TEST(Existence, AnInvalidInputLeavesTheStateUnchanged)
         robotik::weigh(cup, 1.0, robotik::Seconds(nan), ExistenceRule{}));
     EXPECT_FALSE(robotik::weigh(cup, 1.0, 1.0_s, crossed));
     EXPECT_FALSE(robotik::weigh(cup, 1.0, 1.0_s, still));
+    EXPECT_FALSE(robotik::weigh(cup, 1.0, 1.0_s, no_gap));
     EXPECT_EQ(cup.confidence, before.confidence);
     EXPECT_EQ(cup.hits, before.hits);
     EXPECT_EQ(cup.confirmed, before.confirmed);

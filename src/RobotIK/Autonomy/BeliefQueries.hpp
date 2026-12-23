@@ -43,6 +43,11 @@ struct BeliefThresholds
     LinearVelocity approach_speed{ 0.25 };
     //! @c approaching: distance (m) at most.
     Length approach_range{ 5.0 };
+    //! @c visible: an object seen less than this ago is in view.
+    Seconds visible_age{ 0.5 };
+    //! @c located: with tracking, the largest doubt (standard deviation)
+    //! on the position of an object the robot may walk to.
+    Length located_doubt{ 0.15 };
 };
 
 // ----------------------------------------------------------------------------
@@ -57,6 +62,8 @@ struct BeliefThresholds
 //! | `(heard p id)` | 1 when a microphone of the robot heard the sentence @c id of @c p |
 //! | `(memory k)` | the fact @c k the robot wrote (@ref Beliefs::remember), 0 when never written |
 //! | `(confirmed o)` | 1 when the tracked object @c o is confirmed (@ref Beliefs::Tracking); no answer without tracking |
+//! | `(visible o)` | 1 when object @c o was seen less than @c visible_age ago |
+//! | `(located o)` | 1 when the robot knows where @c o is well enough to go to it: confirmed with a doubt below @c located_doubt (tracking), or seen less than @c max_age ago (no tracking) |
 //!
 //! The distances are from the only robot of the cell (a query on a person
 //! throws @c std::logic_error when the cell has several robots). It is at

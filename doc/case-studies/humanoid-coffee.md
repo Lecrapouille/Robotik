@@ -364,7 +364,7 @@ In `serve_coffee`, the robot reads the true cup positions: `perception: { fideli
 perception:
   fidelity: truth
   frame: world          # the robot walks: its beliefs stay in the room
-  tracking: true        # a doubt per cup, a confidence that it is there
+  tracking: { smallest_size: 40 }   # a doubt per cup, a confidence that it is there
   overrides: { coffee: sensed, espresso: sensed }
 ```
 
@@ -374,7 +374,7 @@ The camera is the RGB-D camera of the Reception hall, on `head_pitch_link`, tilt
 2. `CupColours` names a cup by the hue of its glaze (`parameters.cup_colours`). The content of a mug cannot be seen; its colour can.
 3. `DepthEstimator` gives the 3D point. It is a point of the front of the mug, a few centimetres from its centre.
 
-The beliefs then track each cup ([Track the objects](../reference/04-scenario-file.md#-track-the-objects)): a detection must fit the doubt of the belief, and a cup the camera should see but does not loses its confidence slowly. `(confirmed coffee)` says that the robot is sure of the cup, not that it saw it once.
+The beliefs then track each cup ([Track the objects](../reference/04-scenario-file.md#-track-the-objects)): a detection must fit the doubt of the belief, and a cup the camera should see but does not loses its confidence slowly. `(confirmed coffee)` says that the robot is sure of the cup, not that it saw it once, and `(located coffee)` that it knows where well enough to walk to it. YOLOX nano misses a cup smaller than about 40 px: at 2 m the mug is 30 px wide, and a miss there is no evidence (`smallest_size: 40`). The cups are of kind `cup` in the world: when `CupColours` cannot name a mug, the detection `cup` still updates the mug that fits it best. With a glaze colour that matches no mug, `find_object` still finds the espresso by its class.
 
 What changes in the mission:
 
@@ -386,7 +386,7 @@ What changes in the mission:
 | Cup on the tray | the mock writes its position | the belief follows the tray (`BeliefSource::Carried`) |
 | Cup put down | the mock writes its position | an expected place (a prior) until the camera sees it there, in 3 s at most |
 
-The planner skips a step whose effects are already observed: the camera sees both cups while the robot walks to the counter, so the two `inspect` steps take no time. The assertions check that the camera did the work: `vision.cup_sightings`, `(belief_error cup)` with `unknown: skip` (no answer before the first sight), and `(confirmed cup)` at the end.
+The planner skips a step whose effects are already observed: the camera sees both cups while the robot walks to the counter, so the two `inspect` steps take no time. The assertions check that the camera did the work: `vision.cup_sightings`, `(belief_error cup)` with `unknown: skip` (no answer before the first sight), `(confirmed cup)` and `(located cup)` at the end, and `(== track.losses 0)`: no cup lost on the way.
 
 [find_missing](../../demos/HumanoidWalk/scenarios/find_missing.scenario.yaml) tells the robot that the espresso is on table1. The camera does not see it there: `Inspect` fails with `cup_not_seen`, the planner tries again three times, and the run fails. A cup that is not seen is never served, and the robot is never sure of it: `(confirmed espresso)` stays 0.
 

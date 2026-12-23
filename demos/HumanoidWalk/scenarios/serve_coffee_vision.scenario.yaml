@@ -26,7 +26,9 @@ scenario:
   perception:
     fidelity: truth
     frame: world          # the robot walks: its beliefs stay in the room
-    tracking: true        # a doubt per cup, a confidence that it is there
+    # A doubt per cup and a confidence that it is there. YOLOX nano misses
+    # a cup smaller than 40 px: such a miss is no evidence.
+    tracking: { smallest_size: 40 }
     overrides: { coffee: sensed, espresso: sensed }
   physics: { fidelity: abstract }
   timeout: 150
@@ -58,3 +60,6 @@ scenario:
     # Tracked: each cup ends sure, seen again where it was put down.
     - (confirmed coffee)
     - (confirmed espresso)
+    - (located coffee)                 # sure of where, to walk to it
+    - (located espresso)
+    - (== track.losses 0)              # no cup lost on the way

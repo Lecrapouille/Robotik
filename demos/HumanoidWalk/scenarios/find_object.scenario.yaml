@@ -27,7 +27,9 @@ scenario:
   perception:
     fidelity: truth
     frame: world
-    tracking: true        # a doubt per cup, a confidence that it is there
+    # A doubt per cup and a confidence that it is there. YOLOX nano misses
+    # a cup smaller than 40 px: such a miss is no evidence.
+    tracking: { smallest_size: 40 }
     overrides: { coffee: sensed, espresso: sensed }
   physics: { fidelity: abstract }
   timeout: 30
@@ -50,3 +52,6 @@ scenario:
     - { condition: (< (belief_error espresso) 0.1), unknown: skip }
     - (confirmed coffee)               # sure of each cup, not one sighting
     - (confirmed espresso)
+    - (located coffee)
+    - (located espresso)
+    - (== track.losses 0)

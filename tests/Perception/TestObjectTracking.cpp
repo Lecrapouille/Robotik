@@ -10,7 +10,9 @@
 
 #include "main.hpp"
 
+#include "RobotIK/Autonomy/BeliefQueries.hpp"
 #include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
 
 #include <cmath>
 #include <numbers>
@@ -55,7 +57,7 @@ robotik::Detections frameOf(robotik::Pose const& p_camera,
     robotik::Detections frame;
     frame.camera = p_camera;
     frame.intrinsics = robotik::CameraIntrinsics::fromFov(
-        320U, 240U, robotik::Radians(70.0 * std::numbers::pi / 180.0));
+        640U, 480U, robotik::Radians(70.0 * std::numbers::pi / 180.0));
     frame.stamp = robotik::Seconds(p_time);
     for (Seen const& seen : p_seen)
     {
@@ -83,8 +85,9 @@ robotik::Beliefs twoCups()
 {
     robotik::Beliefs beliefs;
     beliefs.setTracking(robotik::Beliefs::Tracking{});
-    beliefs.add("coffee", COFFEE + Vector3{ 0.05, 0.0, 0.0 }, CUP_SIZE);
-    beliefs.add("espresso", ESPRESSO + Vector3{ 0.0, -0.05, 0.0 }, CUP_SIZE);
+    beliefs.add("coffee", COFFEE + Vector3{ 0.05, 0.0, 0.0 }, CUP_SIZE, "cup");
+    beliefs.add(
+        "espresso", ESPRESSO + Vector3{ 0.0, -0.05, 0.0 }, CUP_SIZE, "cup");
     return beliefs;
 }
 
@@ -104,6 +107,48 @@ double showBoth(robotik::Beliefs& p_beliefs, int p_count, double p_from = 0.0)
                                    { "espresso", ESPRESSO - noise } }));
     }
     return time;
+}
+
+// -----------------------------------------------------------------------------
+//! Shows only the coffee @p p_count times at 10 Hz, with the label
+//! @p p_label, at @p p_point; returns the time of the last frame.
+double showCoffee(robotik::Beliefs& p_beliefs,
+                  char const* p_label,
+                  Vector3 const& p_point,
+                  int p_count,
+                  double p_from)
+{
+    double time = p_from;
+    for (int i = 0; i < p_count; ++i)
+    {
+        time += 0.1;
+        p_beliefs.update(
+            frameOf(cameraAt(0.0, 0.0),
+                    time,
+                    { { p_label, p_point }, { "espresso", ESPRESSO } }));
+    }
+    return time;
+}
+
+// -----------------------------------------------------------------------------
+//! The answer of the belief query @p p_name about @p p_object.
+std::optional<double> ask(robotik::Beliefs& p_beliefs,
+                          double p_time,
+                          char const* p_name,
+                          char const* p_object)
+{
+    robotik::CellContext context{ p_beliefs };
+    context.time = robotik::Seconds(p_time);
+    for (robotik::ConditionQuery const& query :
+         robotik::beliefVocabulary(context).queries)
+    {
+        if (query.name == p_name)
+        {
+            return query.answer({ p_object });
+        }
+    }
+    ADD_FAILURE() << "no query " << p_name;
+    return std::nullopt;
 }
 
 } // namespace
@@ -255,6 +300,21 @@ TEST(ObjectTracking, AbsenceIsNoEvidenceWhenTheCupCannotBeSeen)
     }
     EXPECT_EQ(coffee.existence.confidence, sure);
 
+    // Too small for the detector: the cup would look 29 px wide.
+    robotik::Beliefs::Tracking fussy;
+    fussy.smallest_size = 40.0;
+    robotik::Beliefs small;
+    small.setTracking(fussy);
+    small.add("coffee", COFFEE, CUP_SIZE, "cup");
+    double t = showBoth(small, 20);
+    double const before = small.find("coffee")->existence.confidence;
+    for (int i = 0; i < 30; ++i)
+    {
+        t += 0.1;
+        small.update(frameOf(cameraAt(0.0, 0.0), t, {}));
+    }
+    EXPECT_EQ(small.find("coffee")->existence.confidence, before);
+
     // While not seen, the doubt grows, never above the doubt of a prior.
     EXPECT_GT(coffee.position_variance, 0.0001);
     EXPECT_LE(coffee.position_variance, 0.09);
@@ -290,4 +350,135 @@ TEST(ObjectTracking, WithoutTrackingTheBeliefsAreAsBefore)
     EXPECT_EQ(coffee.existence.confidence, 0.0);
     EXPECT_EQ(coffee.position_variance, 0.0);
     EXPECT_FALSE(beliefs.getTracking());
+}
+
+// -----------------------------------------------------------------------------
+TEST(ObjectTracking, TwoCupsOfOneClassKeepTheirNames)
+{
+    robotik::Beliefs beliefs = twoCups();
+    double time = showBoth(beliefs, 20);
+    robotik::WorldObject const& coffee = *beliefs.find("coffee");
+    robotik::WorldObject const& espresso = *beliefs.find("espresso");
+    EXPECT_EQ(coffee.kind, "cup");
+
+    // The colours are not seen any more: the detector says "cup" only.
+    for (int i = 0; i < 20; ++i)
+    {
+        time += 0.1;
+        Vector3 const noise{ (i % 2 == 0 ? 0.01 : -0.01), 0.005, 0.0 };
+        beliefs.update(frameOf(
+            cameraAt(0.0, 0.0),
+            time,
+            { { "cup", ESPRESSO + noise }, { "cup", COFFEE - noise } }));
+    }
+    for (robotik::WorldObject const* cup : { &coffee, &espresso })
+    {
+        EXPECT_EQ(cup->state, TrackState::Confirmed) << cup->name;
+        EXPECT_EQ(cup->observations, 40U) << cup->name;
+    }
+    EXPECT_NEAR(coffee.position.x, COFFEE.x, 0.01);
+    EXPECT_NEAR(espresso.position.x, ESPRESSO.x, 0.01);
+
+    // A cup far from both: it is no known cup, nothing moves.
+    time += 0.1;
+    beliefs.update(frameOf(cameraAt(0.0, 0.0),
+                           time,
+                           { { "cup", { 0.0, -0.3, 0.05 } },
+                             { "coffee", COFFEE },
+                             { "espresso", ESPRESSO } }));
+    EXPECT_NEAR(coffee.position.x, COFFEE.x, 0.01);
+    EXPECT_EQ(coffee.observations, 41U);
+    EXPECT_EQ(espresso.observations, 41U);
+}
+
+// -----------------------------------------------------------------------------
+TEST(ObjectTracking, ACupMovedInViewIsLostThenFoundAgain)
+{
+    // The gate refuses the cup at its new place; the misses at the old
+    // place lose it; the next detection finds it: no cup stays lost
+    // because of the gate.
+    robotik::Beliefs beliefs = twoCups();
+    double time = showBoth(beliefs, 20);
+    robotik::WorldObject const& coffee = *beliefs.find("coffee");
+    Vector3 const moved = COFFEE + Vector3{ -0.1, -0.35, 0.0 };
+    time = showCoffee(beliefs, "coffee", moved, 15, time);
+    EXPECT_EQ(coffee.state, TrackState::Confirmed);
+    EXPECT_NEAR(coffee.position.x, moved.x, 0.01);
+    EXPECT_NEAR(coffee.position.y, moved.y, 0.01);
+    robotik::Beliefs::Counts const& counts = beliefs.getCounts();
+    EXPECT_GE(counts.refused, 4U);
+    EXPECT_LE(counts.refused, 8U);
+    EXPECT_EQ(counts.losses, 1U);
+    EXPECT_EQ(counts.reacquisitions, 1U);
+
+    beliefs.clear();
+    EXPECT_EQ(beliefs.getCounts().losses, 0U);
+}
+
+// -----------------------------------------------------------------------------
+TEST(ObjectTracking, ALostCupIsNotFoundByItsClassAlone)
+{
+    robotik::Beliefs beliefs = twoCups();
+    double time = showBoth(beliefs, 20);
+    robotik::WorldObject const& coffee = *beliefs.find("coffee");
+    Vector3 const moved = COFFEE + Vector3{ -0.1, -0.35, 0.0 };
+    time = showCoffee(beliefs, "cup", moved, 15, time);
+    EXPECT_EQ(coffee.state, TrackState::Lost)
+        << "a cup without its name could be any cup";
+    EXPECT_NEAR(coffee.position.x, COFFEE.x, 0.02);
+    EXPECT_EQ(beliefs.getCounts().reacquisitions, 0U);
+}
+
+// -----------------------------------------------------------------------------
+TEST(ObjectTracking, ACupFoundOnAnotherTableTakesItsHeight)
+{
+    robotik::Beliefs beliefs = twoCups();
+    double time = showBoth(beliefs, 20);
+    robotik::WorldObject const& coffee = *beliefs.find("coffee");
+    // Lost, then seen on a table 0.75 m high.
+    for (int i = 0; i < 10; ++i)
+    {
+        time += 0.1;
+        beliefs.update(
+            frameOf(cameraAt(0.0, 0.0), time, { { "espresso", ESPRESSO } }));
+    }
+    ASSERT_EQ(coffee.state, TrackState::Lost);
+    Vector3 const on_table{ 0.1, -0.2, 0.80 };
+    showCoffee(beliefs, "coffee", on_table, 10, time);
+    EXPECT_EQ(coffee.state, TrackState::Confirmed);
+    EXPECT_NEAR(coffee.position.z, 0.80, 1e-9);
+    EXPECT_NEAR(coffee.position.x, on_table.x, 1e-6);
+}
+
+// -----------------------------------------------------------------------------
+TEST(ObjectTracking, TheQueriesSayWhatTheRobotKnows)
+{
+    robotik::Beliefs beliefs = twoCups();
+    EXPECT_EQ(ask(beliefs, 0.0, "visible", "coffee"), 0.0);
+    EXPECT_EQ(ask(beliefs, 0.0, "located", "coffee"), 0.0) << "a prior";
+    EXPECT_EQ(ask(beliefs, 0.0, "confirmed", "coffee"), 0.0);
+    EXPECT_FALSE(ask(beliefs, 0.0, "visible", "teapot")) << "unknown";
+
+    double time = showBoth(beliefs, 20);
+    EXPECT_EQ(ask(beliefs, time, "visible", "coffee"), 1.0);
+    EXPECT_EQ(ask(beliefs, time, "located", "coffee"), 1.0);
+    EXPECT_EQ(ask(beliefs, time, "confirmed", "coffee"), 1.0);
+
+    // The camera looks away for a minute: no longer visible, still
+    // located (the doubt grows slowly), still confirmed (no evidence).
+    for (int i = 0; i < 600; ++i)
+    {
+        time += 0.1;
+        beliefs.update(frameOf(cameraAt(5.0, 0.0), time, {}));
+    }
+    EXPECT_EQ(ask(beliefs, time, "visible", "coffee"), 0.0);
+    EXPECT_EQ(ask(beliefs, time, "confirmed", "coffee"), 1.0);
+    EXPECT_EQ(ask(beliefs, time, "located", "coffee"), 0.0)
+        << "after 60 s the doubt is larger than 15 cm";
+
+    // Without tracking: confirmed has no answer.
+    robotik::Beliefs plain;
+    plain.add("coffee", COFFEE, CUP_SIZE, "cup");
+    EXPECT_FALSE(ask(plain, 0.0, "confirmed", "coffee"));
+    EXPECT_EQ(ask(plain, 0.0, "located", "coffee"), 0.0);
 }
