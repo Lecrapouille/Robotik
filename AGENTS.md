@@ -100,7 +100,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
   Simulation/
     Backends/ engines (Mujoco, External, Kinematic: a mobile base without
               physics, wheels with a delay; the cell plugs it from
-              scenario physics.locomotion: ideal | kinematic), only Common and Hal
+              scenario physics.locomotion: ideal | kinematic; dynamic: Mujoco adds
+              passive rollers from the wheel table, ChainOptions::rollers), only Common and Hal
     Scene/    RobotScene, SceneFeed (what a view attaches to: world, steps, cameras waiting
               for pictures; no view known), StandaloneRobot, Components/ (ECS: the look as data)
     Assets/   asset packs, resolver, Config (editable YAML tree)

@@ -7,6 +7,7 @@
 
 #include "RobotIK/Simulation/Cell/CellPhysics.hpp"
 
+#include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Simulation/Cell/Grasp/GraspModel.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
@@ -41,6 +42,31 @@ std::string physicsPrefix(RobotTeam const& p_team, std::string_view p_id)
 {
     return p_id == hostOf(p_team).robot().getId() ? std::string()
                                                   : std::string(p_id) + "/";
+}
+
+// -----------------------------------------------------------------------------
+std::optional<ChainOptions::Rollers> mobileBaseOf(RobotTeam const& p_team,
+                                                  EntityDesc const& p_spec)
+{
+    for (ActuatorDesc const& actuator : p_spec.actuators)
+    {
+        if (actuator.type != ActuatorDesc::Type::MobileBase)
+        {
+            continue;
+        }
+        Robot const& robot = p_team.requireRuntime(p_spec.id).robot();
+        MobileBase const& base =
+            robot.requireActuator<MobileBase>(actuator.name);
+        std::vector<std::string> joints;
+        for (JointId const id : base.getJoints())
+        {
+            joints.push_back(robot.getJoints().getName(id));
+        }
+        return ChainOptions::Rollers{ base.getLayout(),
+                                      std::move(joints),
+                                      actuator.casters };
+    }
+    return std::nullopt;
 }
 
 // -----------------------------------------------------------------------------
@@ -205,8 +231,17 @@ CellPhysics connectPhysics(CellDesc const& p_desc,
             return p_entity.type == EntityDesc::Type::Prop &&
                    isRigidProp(p_desc, p_entity);
         });
-    p_options.floor = p_options.floor || p_desc.floor || rigid;
+    // Dynamic locomotion: the wheels roll on the floor, the base is free.
+    bool const rolling =
+        locomotionOf(p_desc.physics) == LocomotionFidelity::Dynamic &&
+        hasMobileBase(p_desc);
+    p_options.floor = p_options.floor || p_desc.floor || rigid || rolling;
     p_options.floor_friction = p_desc.floor_friction;
+    std::vector<EntityDesc const*> const robots = robotsOf(p_desc);
+    if (rolling && !robots.empty() && mobileBaseOf(p_team, *robots.front()))
+    {
+        p_options.floating_base = true; // The host chain.
+    }
     auto physics = std::make_shared<MujocoBackend>(p_options);
     // The first robot is the host chain; the others stand in the world with
     // a prefix of their own, their tool with the same prefix.
@@ -217,11 +252,16 @@ CellPhysics connectPhysics(CellDesc const& p_desc,
                                  ToolMount{},
                                  ChainOptions{});
     }
-    for (EntityDesc const* robot_spec : robotsOf(p_desc))
+    for (EntityDesc const* robot_spec : robots)
     {
         ChainOptions chain;
         chain.pose = robot_spec->pose;
         chain.prefix = physicsPrefix(p_team, robot_spec->id);
+        if (rolling)
+        {
+            chain.rollers = mobileBaseOf(p_team, *robot_spec);
+            chain.floating = chain.rollers.has_value();
+        }
         (void)physics->loadRobot(
             robot_spec->model, toolMountOf(p_desc, robot_spec->id), chain);
     }
@@ -246,9 +286,11 @@ CellPhysics connectPhysics(CellDesc const& p_desc,
         }
         else
         {
-            ChainOptions chain{
-                free, entity.nominal, spec.friction, spec.id + "/"
-            };
+            ChainOptions chain;
+            chain.floating = free;
+            chain.pose = entity.nominal;
+            chain.friction = spec.friction;
+            chain.prefix = spec.id + "/";
             (void)physics->load(spec.model, chain);
         }
     }

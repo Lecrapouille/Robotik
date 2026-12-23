@@ -429,6 +429,10 @@
         <color rgba="0.17 0.18 0.21 1"/>
       </material>
     </visual>
+    <collision>
+      <origin xyz="0 0 -0.005" rpy="0 0 0"/>
+      <geometry><sphere radius="0.02"/></geometry>
+    </collision>
   </link>
 
   <joint name="left_wheel_joint" type="continuous">

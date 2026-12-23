@@ -132,9 +132,11 @@ Restore the copy afterwards with `cp demos/LineFollower/scenarios/grid_mecanum.s
 
 ## 🚧 Limits
 
-The wheels have no physics. `KinematicBase` moves the base with the equations of the table, without slip, and no physics engine runs. A pass of the assertions says that the table and the controller agree. It does not say that the wheels could push a real chassis: the rollers are drawn only, and the URDF has no mass and no collision shape. A wheel lifted from the floor, a slippery floor or a wall in the path changes nothing.
+By default the wheels have no physics. `KinematicBase` moves the base with the equations of the table, without slip, and no physics engine runs. A pass of the assertions then says that the table and the controller agree. It does not say that the wheels could push a real chassis: a wheel lifted from the floor, a slippery floor or a wall in the path changes nothing.
 
-The only error of the wheels is their size, fixed for a run. The encoders have no noise, the wheels do not slip, and the delay of the wheels is the same for every run. The localization assumes that its error stays below half a metre (each dark pixel goes to the nearest line) and it does not know where it starts: the logic gives it the start pose. The controller follows the lines with two fixed laws; a trajectory follower shared with the line follower, and wheels simulated by MuJoCo, are future work.
+With `physics.locomotion: dynamic`, MuJoCo rolls the base on free rollers that it builds from the wheel table ([Locomotion](../reference/04-scenario-file.md#-locomotion)). Masses, slip and contacts then act. Both grids pass: `grid_mecanum` in 7.9 s and `grid_kiwi` in 9.7 s. The 45 degree rollers of the Mecanum wheels lose about 4 % when the base goes sideways, so the estimate of the robot is up to 3.2 cm off before a line brings it back (0.5 cm at `kinematic`). The scenario accepts 4 cm. The omni wheels of the Kiwi base lose less: 1.3 cm. The tests of `tests/Scenario/TestLocomotion.cpp` drive the Mecanum base on ice, on a stand with its wheels in the air, into a wall and with a load of 20 kg. The arm of `grid_mecanum_arm` still needs a kinematic level: the arm is not fixed to the base in MuJoCo.
+
+At the kinematic levels, the only error of the wheels is their size, fixed for a run. At `dynamic`, the wheels have the size of the URDF, so all the seeds give the same run on a grid. The encoders have no noise, and the delay of the wheels is the same for every run. The localization assumes that its error stays below half a metre (each dark pixel goes to the nearest line) and it does not know where it starts: the logic gives it the start pose. The controller follows the lines with two fixed laws; a trajectory follower shared with the line follower is future work.
 
 The experiment `mobility_baseline` runs the line follower with five seeds and the three grids, with two far corners. Run it before and after a change of the locomotion code: all 30 runs must pass.
 
@@ -146,21 +148,21 @@ The experiment `mobility_baseline` runs the line follower with five seeds and th
 mobility_baseline: 30/30 runs passed
 ```
 
-The experiment `locomotion_levels` plays the line follower and two grids at the levels `ideal` and `kinematic`, with the same seeds, so with the same wrong wheel sizes. Its `truth` cases keep the localization out of the comparison. All 50 runs pass. The grids are about 0.3 s slower at `ideal` (7.7 to 7.9 s against 7.3 to 7.5 s for `grid_mecanum`). The controller is proportional: at `ideal` the distance to the goal falls as $e^{-3t}$. At `kinematic`, the delay of the wheels adds a second pole: the loop has the poles $-3.7$ and $-16.3$ s⁻¹, and the slower one is faster than $-3$. So a delay that is small against the time of the controller makes the end of the approach shorter.
+The experiment `locomotion_levels` plays the line follower and two grids at the levels `ideal`, `kinematic` and `dynamic`, with the same seeds. At `ideal` and `kinematic` the seeds give the same wrong wheel sizes. Its `truth` cases keep the localization out of the comparison. All 75 runs pass. The grids are about 0.3 s slower at `ideal` (7.7 to 7.9 s against 7.3 to 7.5 s for `grid_mecanum`). The controller is proportional: at `ideal` the distance to the goal falls as $e^{-3t}$. At `kinematic`, the delay of the wheels adds a second pole: the loop has the poles $-3.7$ and $-16.3$ s⁻¹, and the slower one is faster than $-3$. So a delay that is small against the time of the controller makes the end of the approach shorter.
 
 ```bash
 ./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/LineFollower/experiments/locomotion_levels.experiment.yaml
 ```
 
 ```text
-locomotion_levels: 50/50 runs passed
+locomotion_levels: 75/75 runs passed
 ```
 
-The wheel geometry is written twice, in the URDF of the pack `robotik.robots.generic.holonomic` and in the sizes of `mobile.robot.yaml`: change both together. The scenarios are in the LineFollower plugin, which needs OpenCV at build time, even if the grid uses none of it.
+The wheel geometry is written twice, in the URDF of the pack `robotik.robots.generic.holonomic` and in the sizes of `mobile.robot.yaml`: change both together. At `dynamic`, a wheel joint more than 1 cm from its place in the robot file, or one that turns the other way, stops the start with its name. The scenarios are in the LineFollower plugin, which needs OpenCV at build time, even if the grid uses none of it.
 
 ## 📁 Files
 
-`data/packs/robotik.robots.generic.holonomic/`: `mecanum.urdf`, `kiwi.urdf` (the bodies, the wheels and their rollers, drawn only) and `mobile.robot.yaml` (`mecanum_base`, `kiwi_base` and their actuator `drive`). `demos/LineFollower/`: `worlds/grid_*.world.yaml`, `scenarios/grid_*.scenario.yaml`, `src/Grid.hpp`, `src/Grid.cpp` (the logic, the localization on the lines, the floor camera), the panel **Grid goal** in `src/Plugin.cpp`, and `experiments/mobility_baseline.experiment.yaml`.
+`data/packs/robotik.robots.generic.holonomic/`: `mecanum.urdf`, `kiwi.urdf` (the bodies with their masses and the collision shape of the chassis, the wheels and their rollers, drawn only) and `mobile.robot.yaml` (`mecanum_base`, `kiwi_base` and their actuator `drive`). `demos/LineFollower/`: `worlds/grid_*.world.yaml`, `scenarios/grid_*.scenario.yaml`, `src/Grid.hpp`, `src/Grid.cpp` (the logic, the localization on the lines, the floor camera), the panel **Grid goal** in `src/Plugin.cpp`, and `experiments/mobility_baseline.experiment.yaml`.
 
 ## 🔗 See also
 

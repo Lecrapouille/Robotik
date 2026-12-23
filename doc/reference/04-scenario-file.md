@@ -47,7 +47,7 @@ scenario:
 | `perception` | Where the beliefs come from: `fidelity`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)). A `sensed` level has the cameras drawn by the GPU: a host without OpenGL (`robotik-run`) refuses it ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). `blind` is removed: a load error says what to write |
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
 | `physics` | What simulates the world, `backend`: `mujoco` (default) or `external` ([Another simulator](#-another-simulator)); physics fidelity: `abstract` (default) or `rigid`, per entity (see below) |
-| `physics.locomotion` | How the simulation moves the mobile bases: `ideal`, `kinematic` (default) or `dynamic` (not available yet) ([Locomotion](#-locomotion)) |
+| `physics.locomotion` | How the simulation moves the mobile bases: `ideal`, `kinematic` (default) or `dynamic` ([Locomotion](#-locomotion)) |
 | `localization` | Where the base pose of the skills comes from: `truth` (default) or `plugin` ([Localization](#-localization)) |
 | `hearing` | What a microphone gives of a sentence: `text` (default) or `meaning` ([Hearing](#-hearing)) |
 | `clock` | The hour at the start of the run: `time_of_day`, and `offset` in seconds ([Time of day](#-time-of-day)) |
@@ -276,7 +276,7 @@ A [mobile base](02-world-file.md#-sensors-and-actuators) (`type: mobile_base`) r
 |-------|--------------------|-----------|
 | `ideal` | each wheel turns at its command at once, without slip; the base moves as the robot file says | test the task and the controller, fast |
 | `kinematic` (default) | each wheel follows its command with a delay of 50 ms (to 63 %), without slip | test the controller and the localization with wheels that do not react at once |
-| `dynamic` | (not available yet) the physics engine moves the wheels and the base: forces, masses, contacts | study the mechanics, a load, a collision |
+| `dynamic` | MuJoCo moves the wheels and the base: forces, masses, slip, contacts; the wheels roll on free rollers | study the mechanics, a load, a collision, a slippery floor |
 
 ```yaml
 scenario:
@@ -284,13 +284,23 @@ scenario:
     locomotion: kinematic     # ideal | kinematic (default) | dynamic
 ```
 
-The `KinematicBase` backend moves the base at the `ideal` and `kinematic` levels ([Backends](../architecture/07-backends.md#-the-backends-today)). A scenario logic finds it with `dynamic_cast<KinematicBase*>(runtime.getBackend())`, for example to give the real wheels other sizes than the robot file at each run (`KinematicBase::setLayout`).
+The `KinematicBase` backend moves the base at the `ideal` and `kinematic` levels ([Backends](../architecture/07-backends.md#-the-backends-today)). A scenario logic finds it with `dynamic_cast<KinematicBase*>(runtime.getBackend())`, for example to give the real wheels other sizes than the robot file at each run (`KinematicBase::setLayout`). At `dynamic` the cast gives null: the wheels are the size of the URDF, and the errors come from slip.
+
+At `dynamic`, MuJoCo moves the base in the physics of the world. The cell gives the base a free joint and the world a floor. MuJoCo then adds rollers around each wheel of the robot file:
+
+- Mecanum and omni wheels get eight free rollers. Each roller turns on an axis set by the shares of the wheel table: 45 degrees for Mecanum, along the rim for omni. Only the rollers touch the floor.
+- A normal wheel (`differential`) gets one tyre.
+- The links in `casters` of the actuator slide with a friction of 0.01 ([World file](02-world-file.md#-sensors-and-actuators)).
+
+The rollers are free joints of MuJoCo only: Pinocchio, the skills and the joint arrays still see the wheel joints alone. The floor, or the other body, gives the friction of a contact (`floor: { friction: 0.02 }` is ice). The URDF gives the masses, and the collision shape of the chassis gives the contacts with walls and loads.
+
+The URDF must agree with the robot file: each wheel joint within 1 cm of the place in the wheel table, on a horizontal axle, turning the way the table says. Else the start fails and names the joint. Kinematic levels never check this, because they do not read the URDF.
 
 Rules:
 
-- `physics.locomotion` in a world without mobile base is a load error. So is `dynamic`.
-- At `ideal` and `kinematic`, the base moves outside the physics engine: it cannot push nor hit a body. A world with a mobile base and a `type: body` entity or a rigid prop is a load error.
-- Another robot in a world with a mobile base needs a backend from the scenario logic (LineFollower `MountedArm`): else the start fails and names the robot.
+- `physics.locomotion` in a world without mobile base is a load error.
+- At `ideal` and `kinematic`, the base moves outside the physics engine: it cannot push nor hit a body. A world with a mobile base and a `type: body` entity or a rigid prop is then a load error; use `dynamic`.
+- At `ideal` and `kinematic`, another robot in a world with a mobile base needs a backend from the scenario logic (LineFollower `MountedArm`): else the start fails and names the robot. At `dynamic` all the robots share MuJoCo; the LineFollower arm on the grid base needs a kinematic level.
 - With `physics: { backend: external }`, the other simulator moves the bases, and `locomotion` is a load error.
 - Keep the scenario at the default level and compare the levels in an **experiment**, with the same seeds (LineFollower `experiments/locomotion_levels.experiment.yaml`):
 

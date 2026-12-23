@@ -1,9 +1,11 @@
 <?xml version="1.0"?>
-<!-- Rollers turn with the hub. Only the wheel joints move. Visuals only: no
-     inertia and no collision, so the base needs a kinematic backend (GridDrive
-     in demos/LineFollower), not MuJoCo. Rolling radius 0.1 m (roller tips);
-     wheels 0.30 m from the centre at 0, 120 and 240 degrees: keep in step
-     with KIWI in Grid.cpp. -->
+<!-- A Kiwi base: three omni wheels whose rollers turn along the rim.
+     Rolling radius 0.1 m (roller tips); wheels 0.30 m from the centre at 0,
+     120 and 240 degrees: keep in step with mobile.robot.yaml. The rollers
+     here are visuals that turn with the hub. With physics.locomotion
+     dynamic, MuJoCo adds free rollers of its own from the wheel table of the
+     robot file (MujocoBackend, ChainOptions::Rollers); the chassis cylinder
+     below is the only collision of the base. -->
 <robot name="kiwi">
   <material name="frame"><color rgba="0.10 0.16 0.24 1"/></material>
   <material name="deck"><color rgba="0.21 0.55 0.68 1"/></material>
@@ -25,6 +27,15 @@
       <geometry><box size="0.055 0.13 0.008"/></geometry>
       <material name="orange"/>
     </visual>
+    <collision>
+      <origin xyz="0 0 0.04" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.235" length="0.16"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0.04" rpy="0 0 0"/>
+      <mass value="10"/>
+      <inertia ixx="0.159" ixy="0" ixz="0" iyy="0.159" iyz="0" izz="0.276"/>
+    </inertial>
   </link>
   <joint name="front_joint" type="continuous">
     <parent link="base_link"/>
@@ -89,6 +100,10 @@
       <geometry><cylinder radius="0.016" length="0.048"/></geometry>
       <material name="roller"/>
     </visual>
+    <inertial>
+      <mass value="0.6"/>
+      <inertia ixx="0.0012" ixy="0" ixz="0" iyy="0.0016" iyz="0" izz="0.0012"/>
+    </inertial>
   </link>
   <joint name="rear_left_joint" type="continuous">
     <parent link="base_link"/>
@@ -153,6 +168,10 @@
       <geometry><cylinder radius="0.016" length="0.048"/></geometry>
       <material name="roller"/>
     </visual>
+    <inertial>
+      <mass value="0.6"/>
+      <inertia ixx="0.0012" ixy="0" ixz="0" iyy="0.0016" iyz="0" izz="0.0012"/>
+    </inertial>
   </link>
   <joint name="rear_right_joint" type="continuous">
     <parent link="base_link"/>
@@ -217,5 +236,9 @@
       <geometry><cylinder radius="0.016" length="0.048"/></geometry>
       <material name="roller"/>
     </visual>
+    <inertial>
+      <mass value="0.6"/>
+      <inertia ixx="0.0012" ixy="0" ixz="0" iyy="0.0016" iyz="0" izz="0.0012"/>
+    </inertial>
   </link>
 </robot>

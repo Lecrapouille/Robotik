@@ -280,6 +280,7 @@ A `mobile_base` owns its wheel joints: no other actuator may name one of them (l
 | `half_length`, `half_track` | `mecanum`: distance from the centre to the front axle and to the left wheels (required) |
 | `distance` | `kiwi`: distance from the centre to each wheel (required) |
 | `reversed` | joints whose axis points the other way: a positive speed rolls that wheel backwards |
+| `casters` | links that slide on the floor, such as a ball under the front; with `physics.locomotion: dynamic` their collision shapes get a friction of 0.01 ([Locomotion](04-scenario-file.md#-locomotion)) |
 | `max_speed`, `max_turn`, `max_wheel_speed` | highest speed of the base (m/s, any direction), turn rate (rad/s) and wheel speed (rad/s); 0 or missing: no limit. The wheels are slowed together, so the base keeps its direction |
 
 ```yaml

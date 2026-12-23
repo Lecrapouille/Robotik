@@ -146,6 +146,9 @@ struct ActuatorDesc
     Length length{ 0.0 };
     //! Wheels of a mobile base, in the order of @ref joints.
     std::optional<WheelLayout> wheels;
+    //! Links of a mobile base that slide on the floor (a ball caster): with
+    //! dynamic locomotion they get a low friction.
+    std::vector<std::string> casters;
     //! Highest speeds of a mobile base.
     MobileBase::Limits limits;
 };
@@ -499,6 +502,16 @@ struct CellDesc
 
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<void> validate(CellDesc const& p_world);
+
+// ----------------------------------------------------------------------------
+//! Checks the physics section of a scenario against its world: a level of
+//! locomotion needs a mobile base, another simulator chooses its own, and
+//! a base moved outside MuJoCo (ideal, kinematic) shares the world with no
+//! physical body. Call it once the scenario has set @ref CellDesc::physics.
+//! @param p_world The world with the physics of its scenario.
+//! @return Fails with the first broken rule.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<void> validatePhysics(CellDesc const& p_world);
 
 // ----------------------------------------------------------------------------
 //! Checks the world (see @ref validate(CellDesc const&)) and that

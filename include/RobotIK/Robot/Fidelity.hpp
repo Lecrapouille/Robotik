@@ -133,8 +133,8 @@ enum class LocomotionFidelity : std::uint8_t
     Ideal,
     //! Each wheel follows its command with a delay of 50 ms, without slip.
     Kinematic,
-    //! The physics engine moves the wheels and the base (forces, contacts).
-    //! Not built yet: a load error.
+    //! MuJoCo moves the wheels and the base: forces, slip, contacts; the
+    //! wheels roll on passive rollers.
     Dynamic,
 };
 

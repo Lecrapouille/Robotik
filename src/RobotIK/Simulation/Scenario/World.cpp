@@ -295,12 +295,14 @@ static Result<void> readMobileBase(std::string const& p_where,
                                    "half_track",
                                    "distance",
                                    "reversed",
+                                   "casters",
                                    "max_speed",
                                    "max_turn",
                                    "max_wheel_speed" },
                                  p_where));
     p_spec.type = ActuatorDesc::Type::MobileBase;
     p_spec.joints = p_node.strings("joints");
+    p_spec.casters = p_node.strings("casters");
     std::string const kinematics = p_node.text("kinematics");
     ROBOTIK_TRY_LET(radius, size(p_where, p_node, kinematics, "radius"));
     Result<WheelLayout> layout = failure("");

@@ -12,6 +12,7 @@
 #include <pugixml.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <filesystem>
@@ -25,6 +26,21 @@
 
 #define ROTOR_ARMATURE 0.1
 #define JOINT_DAMPING 0.5
+// A wheel drive holds its speed: its loop cancels the viscous friction that
+// JOINT_DAMPING models, which the P velocity loop of RobotIo cannot do.
+#define HUB_DAMPING 0.01
+// Rollers turn freely on their axle.
+#define ROLLER_ARMATURE 1e-5
+#define ROLLER_DAMPING 1e-4
+#define ROLLER_MASS 0.02
+// Roller radius per metre of wheel radius, and length margin so the
+// rollers of a wheel overlap and its rim stays round.
+#define ROLLER_THICKNESS 0.22
+#define ROLLER_OVERLAP 1.15
+// A ball caster slides: this friction wins over the floor (geom priority).
+#define CASTER_FRICTION 0.01
+// A layout and its URDF may differ by this much at most.
+#define WHEEL_TOLERANCE 0.01
 #define MAX_SUBSTEPS 50
 #define MAX_RAY_HOPS 16
 
@@ -760,6 +776,273 @@ void MujocoBackend::invalidate()
     }
 }
 
+//! A vector of three numbers for the roller geometry.
+using Triple = std::array<double, 3>;
+
+// -----------------------------------------------------------------------------
+//! @return The dot product of @p p_a and @p p_b.
+static double dot(Triple const& p_a, Triple const& p_b)
+{
+    return p_a[0] * p_b[0] + p_a[1] * p_b[1] + p_a[2] * p_b[2];
+}
+
+// -----------------------------------------------------------------------------
+//! @return The cross product of @p p_a and @p p_b.
+static Triple cross(Triple const& p_a, Triple const& p_b)
+{
+    return { p_a[1] * p_b[2] - p_a[2] * p_b[1],
+             p_a[2] * p_b[0] - p_a[0] * p_b[2],
+             p_a[0] * p_b[1] - p_a[1] * p_b[0] };
+}
+
+// -----------------------------------------------------------------------------
+//! @return @p p_a times @p p_k plus @p p_b times @p p_l.
+static Triple mix(Triple const& p_a, double p_k, Triple const& p_b, double p_l)
+{
+    return { p_a[0] * p_k + p_b[0] * p_l,
+             p_a[1] * p_k + p_b[1] * p_l,
+             p_a[2] * p_k + p_b[2] * p_l };
+}
+
+// -----------------------------------------------------------------------------
+//! @return @p p_a with a length of one (zero stays zero).
+static Triple unit(Triple const& p_a)
+{
+    double const norm = std::sqrt(dot(p_a, p_a));
+    return norm < 1e-12 ? p_a : mix(p_a, 1.0 / norm, p_a, 0.0);
+}
+
+// -----------------------------------------------------------------------------
+//! @return @p p_v in the frame of rotation @p p_mat (row major, local to
+//!   world): its transpose times @p p_v.
+static Triple toLocal(mjtNum const* p_mat, Triple const& p_v)
+{
+    return { p_mat[0] * p_v[0] + p_mat[3] * p_v[1] + p_mat[6] * p_v[2],
+             p_mat[1] * p_v[0] + p_mat[4] * p_v[1] + p_mat[7] * p_v[2],
+             p_mat[2] * p_v[0] + p_mat[5] * p_v[1] + p_mat[8] * p_v[2] };
+}
+
+// -----------------------------------------------------------------------------
+//! @return @p p_v out of the frame of rotation @p p_mat: @p p_mat times it.
+static Triple toWorld(mjtNum const* p_mat, Triple const& p_v)
+{
+    return { p_mat[0] * p_v[0] + p_mat[1] * p_v[1] + p_mat[2] * p_v[2],
+             p_mat[3] * p_v[0] + p_mat[4] * p_v[1] + p_mat[5] * p_v[2],
+             p_mat[6] * p_v[0] + p_mat[7] * p_v[1] + p_mat[8] * p_v[2] };
+}
+
+// -----------------------------------------------------------------------------
+//! Writes in @p p_quat (w, x, y, z) the turn that brings +Z onto @p p_axis.
+static void turnZOnto(Triple const& p_axis, double* p_quat)
+{
+    Triple const axis = unit(p_axis);
+    Triple const pivot = cross({ 0.0, 0.0, 1.0 }, axis);
+    double const sine = std::sqrt(dot(pivot, pivot));
+    if (sine < 1e-12)
+    {
+        bool const up = axis[2] > 0.0;
+        p_quat[0] = up ? 1.0 : 0.0;
+        p_quat[1] = up ? 0.0 : 1.0;
+        p_quat[2] = p_quat[3] = 0.0;
+        return;
+    }
+    double const half = 0.5 * std::atan2(sine, axis[2]);
+    p_quat[0] = std::cos(half);
+    for (int i = 0; i < 3; ++i)
+    {
+        p_quat[i + 1] = pivot[i] / sine * std::sin(half);
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! Formats a length in millimetres for an error message.
+static std::string millimetres(double p_metres)
+{
+    return std::to_string(static_cast<int>(std::lround(p_metres * 1000.0))) +
+           " mm";
+}
+
+// -----------------------------------------------------------------------------
+//! Hangs the passive rollers of @p p_rollers on the wheels of one chain in
+//! @p p_host. @p p_probe is the model compiled without them, at its rest
+//! position: it gives the frames of the base @p p_root and of the hubs. Each
+//! roller turns on the line its contact would slide along: its axis mixes
+//! the rim direction and the hub axis, in the shares of the layout (45
+//! degrees for (1, 1), along the rim for an omni wheel). Writes the roller
+//! joints in @p p_passive and the hub joints in @p p_hubs.
+//! @throw std::runtime_error A wheel joint is missing, not where the layout
+//!   puts it, not horizontal, or turns the other way.
+static void addRollers(mjSpec* p_host,
+                       mjModel const* p_probe,
+                       mjData const* p_rest,
+                       ChainOptions::Rollers const& p_rollers,
+                       std::string const& p_prefix,
+                       int p_root,
+                       std::vector<std::string>& p_passive,
+                       std::vector<std::string>& p_hubs)
+{
+    WheelLayout const& layout = p_rollers.layout;
+    if (p_rollers.joints.size() != layout.countWheels())
+    {
+        throw std::runtime_error(
+            "MuJoCo: the rollers need one joint per wheel");
+    }
+    if (p_rollers.count < 3)
+    {
+        throw std::runtime_error("MuJoCo: a wheel needs three rollers or more");
+    }
+    std::string const root_name = mj_id2name(p_probe, mjOBJ_BODY, p_root);
+    mjtNum const* root_mat = p_rest->xmat + 9 * p_root;
+    Triple const root_pos{ p_rest->xpos[3 * p_root],
+                           p_rest->xpos[3 * p_root + 1],
+                           p_rest->xpos[3 * p_root + 2] };
+    Triple const down{ 0.0, 0.0, -1.0 };
+    int const count = p_rollers.count;
+    for (std::string const& caster : p_rollers.casters)
+    {
+        mjsBody* const body = mjs_findBody(p_host, (p_prefix + caster).c_str());
+        if (body == nullptr)
+        {
+            throw std::runtime_error("MuJoCo: no caster link '" + p_prefix +
+                                     caster + "'");
+        }
+        for (mjsElement* element = mjs_firstChild(body, mjOBJ_GEOM, 0);
+             element != nullptr;
+             element = mjs_nextChild(body, element, 0))
+        {
+            mjsGeom* const geom = mjs_asGeom(element);
+            geom->friction[0] = CASTER_FRICTION;
+            geom->priority = 1;
+        }
+    }
+    for (std::size_t k = 0; k < layout.countWheels(); ++k)
+    {
+        WheelLayout::Wheel const& wheel = layout.getWheel(k);
+        std::string const name = p_prefix + p_rollers.joints[k];
+        int const joint = mj_name2id(p_probe, mjOBJ_JOINT, name.c_str());
+        if (joint < 0 || p_probe->jnt_type[joint] != mjJNT_HINGE)
+        {
+            throw std::runtime_error("MuJoCo: no wheel joint '" + name + "'");
+        }
+        int const hub = p_probe->jnt_bodyid[joint];
+        mjtNum const* hub_mat = p_rest->xmat + 9 * hub;
+        Triple const hub_pos{ p_rest->xpos[3 * hub],
+                              p_rest->xpos[3 * hub + 1],
+                              p_rest->xpos[3 * hub + 2] };
+        // Hub axis and centre in the frame of the base.
+        Triple const axis = unit(toLocal(root_mat,
+                                         { p_rest->xaxis[3 * joint],
+                                           p_rest->xaxis[3 * joint + 1],
+                                           p_rest->xaxis[3 * joint + 2] }));
+        Triple const centre = toLocal(root_mat,
+                                      mix({ p_rest->xanchor[3 * joint],
+                                            p_rest->xanchor[3 * joint + 1],
+                                            p_rest->xanchor[3 * joint + 2] },
+                                          1.0,
+                                          root_pos,
+                                          -1.0));
+        double const dx = centre[0] - wheel.x.value();
+        double const dy = centre[1] - wheel.y.value();
+        if (std::hypot(dx, dy) > WHEEL_TOLERANCE)
+        {
+            throw std::runtime_error(
+                "MuJoCo: wheel joint '" + name + "' is " +
+                millimetres(std::hypot(dx, dy)) +
+                " away from where the mobile base puts its wheel");
+        }
+        if (std::abs(axis[2]) > 0.1)
+        {
+            throw std::runtime_error("MuJoCo: wheel joint '" + name +
+                                     "' does not turn on a horizontal axle");
+        }
+        // A positive turn drives the base along `rolling`; the rollers
+        // transmit only along `share`, the direction the layout gives.
+        Triple const rolling = unit(mix(cross(axis, down), -1.0, down, 0.0));
+        Triple const share = unit({ wheel.forward, wheel.lateral, 0.0 });
+        double const along = dot(share, rolling);
+        double const across = dot(share, axis);
+        if (along < 0.1)
+        {
+            throw std::runtime_error(
+                "MuJoCo: wheel joint '" + name +
+                "' turns the other way than the mobile base expects");
+        }
+        double const radius = wheel.radius.value();
+        double const thickness = ROLLER_THICKNESS * radius;
+        double const half =
+            ROLLER_OVERLAP * M_PI * radius / (count * std::max(along, 0.3));
+        mjsBody* const body =
+            mjs_findBody(p_host, mj_id2name(p_probe, mjOBJ_BODY, hub));
+        p_hubs.push_back(name);
+        if (wheel.kind == WheelLayout::Wheel::Kind::Fixed)
+        {
+            // A normal wheel: one tyre, it does not slide sideways.
+            mjsGeom* const geom = mjs_addGeom(body, nullptr);
+            geom->type = mjGEOM_CYLINDER;
+            geom->size[0] = radius;
+            geom->size[1] = thickness;
+            Triple const offset =
+                toLocal(hub_mat,
+                        mix(mix(toWorld(root_mat, centre), 1.0, root_pos, 1.0),
+                            1.0,
+                            hub_pos,
+                            -1.0));
+            std::copy(offset.begin(), offset.end(), geom->pos);
+            turnZOnto(toLocal(hub_mat, toWorld(root_mat, axis)), geom->quat);
+            geom->contype = 2;
+            geom->conaffinity = 1;
+            geom->friction[0] = geom->friction[1] = geom->friction[2] = 0.0;
+            continue;
+        }
+        for (int i = 0; i < count; ++i)
+        {
+            double const angle = 2.0 * M_PI * i / count;
+            Triple const normal =
+                mix(down, std::cos(angle), cross(axis, down), std::sin(angle));
+            Triple const tangent = mix(cross(axis, normal), -1.0, normal, 0.0);
+            Triple const roll = unit(mix(tangent, along, axis, across));
+            // From the base frame to the hub frame, through the world.
+            Triple const world = mix(
+                toWorld(root_mat, mix(centre, 1.0, normal, radius - thickness)),
+                1.0,
+                root_pos,
+                1.0);
+            Triple const position =
+                toLocal(hub_mat, mix(world, 1.0, hub_pos, -1.0));
+            Triple const roller_axis =
+                toLocal(hub_mat, toWorld(root_mat, roll));
+
+            std::string const roller = name + "_roller" + std::to_string(i);
+            mjsBody* const child = mjs_addBody(body, nullptr);
+            mjs_setName(child->element, roller.c_str());
+            std::copy(position.begin(), position.end(), child->pos);
+            mjsJoint* const hinge = mjs_addJoint(child, nullptr);
+            mjs_setName(hinge->element, roller.c_str());
+            hinge->type = mjJNT_HINGE;
+            std::copy(roller_axis.begin(), roller_axis.end(), hinge->axis);
+            hinge->armature = ROLLER_ARMATURE;
+            hinge->damping[0] = ROLLER_DAMPING;
+            mjsGeom* const geom = mjs_addGeom(child, nullptr);
+            geom->type = mjGEOM_ELLIPSOID;
+            geom->size[0] = geom->size[1] = thickness;
+            geom->size[2] = half;
+            turnZOnto(roller_axis, geom->quat);
+            // Rollers touch the floor and the world, never each other.
+            geom->contype = 2;
+            geom->conaffinity = 1;
+            geom->mass = ROLLER_MASS;
+            // MuJoCo keeps the larger friction of two geoms: the floor, or
+            // the other body, decides.
+            geom->friction[0] = geom->friction[1] = geom->friction[2] = 0.0;
+            // The deck sits above the rollers: no contact with it.
+            mjsExclude* const exclude = mjs_addExclude(p_host);
+            mjs_setString(exclude->bodyname1, root_name.c_str());
+            mjs_setString(exclude->bodyname2, roller.c_str());
+            p_passive.push_back(roller);
+        }
+    }
+}
+
 // -----------------------------------------------------------------------------
 void MujocoBackend::compile()
 {
@@ -927,6 +1210,55 @@ void MujocoBackend::compile()
         mjs_setString(exclude->bodyname1, body1.c_str());
         mjs_setString(exclude->bodyname2, body2.c_str());
     }
+    // Rollers: their geometry comes from the frames of the model without
+    // them, so compile it once first.
+    std::vector<std::string> passive;
+    std::vector<std::string> hubs;
+    bool const rolled =
+        std::ranges::any_of(m_impl->chains,
+                            [](Impl::Chain const& p_chain) noexcept
+                            { return p_chain.options.rollers.has_value(); });
+    if (rolled)
+    {
+        mjModel* const probe = mj_compile(host, nullptr);
+        if (probe == nullptr)
+        {
+            throw std::runtime_error(
+                std::string("MuJoCo failed to compile the kinematic chains: ") +
+                mjs_getError(host));
+        }
+        mjData* const rest = mj_makeData(probe);
+        mj_kinematics(probe, rest);
+        try
+        {
+            for (Impl::Chain const& chain : m_impl->chains)
+            {
+                if (!chain.options.rollers)
+                {
+                    continue;
+                }
+                std::string const prefix = prefixOf(chain.name);
+                int const root = mj_name2id(
+                    probe, mjOBJ_BODY, (prefix + chain.root).c_str());
+                addRollers(host,
+                           probe,
+                           rest,
+                           *chain.options.rollers,
+                           prefix,
+                           root,
+                           passive,
+                           hubs);
+            }
+        }
+        catch (...)
+        {
+            mj_deleteData(rest);
+            mj_deleteModel(probe);
+            throw;
+        }
+        mj_deleteData(rest);
+        mj_deleteModel(probe);
+    }
     mjModel* const fresh = mj_compile(host, nullptr);
     std::string const compile_error = mjs_getError(host);
     if (fresh == nullptr)
@@ -943,11 +1275,17 @@ void MujocoBackend::compile()
 
     // Reflected rotor inertia and viscous friction of real gear motors. Without
     // them a light wrist makes the explicit PD loop unstable at 1 ms. The free
-    // joint of a floating base is not a motor.
+    // joint of a floating base is not a motor, nor a roller of a wheel.
+    std::unordered_set<int> free_rollers;
+    for (std::string const& roller : passive)
+    {
+        free_rollers.insert(mj_name2id(fresh, mjOBJ_JOINT, roller.c_str()));
+    }
     for (int joint = 0; joint < fresh->njnt; ++joint)
     {
-        if (fresh->jnt_type[joint] != mjJNT_HINGE &&
-            fresh->jnt_type[joint] != mjJNT_SLIDE)
+        if ((fresh->jnt_type[joint] != mjJNT_HINGE &&
+             fresh->jnt_type[joint] != mjJNT_SLIDE) ||
+            free_rollers.contains(joint))
         {
             continue;
         }
@@ -956,6 +1294,11 @@ void MujocoBackend::compile()
             std::max(fresh->dof_armature[dof], ROTOR_ARMATURE);
         fresh->dof_damping[dof] =
             std::max(fresh->dof_damping[dof], JOINT_DAMPING);
+    }
+    for (std::string const& hub : hubs)
+    {
+        int const joint = mj_name2id(fresh, mjOBJ_JOINT, hub.c_str());
+        fresh->dof_damping[fresh->jnt_dofadr[joint]] = HUB_DAMPING;
     }
     // A caller that knows its rotors (a small servo, far below the floors)
     // keeps its values.

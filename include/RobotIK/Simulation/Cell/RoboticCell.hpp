@@ -121,10 +121,12 @@ public:
     //! own); then holds the home posture of each robot and activates the
     //! runtimes (RobotRuntime::activate): no device may be added after it.
     //!
-    //! A robot with a mobile base actuator already has its backend: the
-    //! constructor plugged a @ref KinematicBase (@c physics.locomotion
-    //! @c ideal or @c kinematic). Such a base moves outside the physics, so
-    //! the other robots need a backend from the scenario logic.
+    //! At @c physics.locomotion @c ideal or @c kinematic, a robot with a
+    //! mobile base actuator already has its backend: the constructor
+    //! plugged a @ref KinematicBase. Such a base moves outside the physics,
+    //! so the other robots need a backend from the scenario logic. At
+    //! @c dynamic, MuJoCo moves the base with the other robots: a free
+    //! joint, a floor and rollers on its wheels (@ref ChainOptions::rollers).
     //! @throws std::runtime_error when a robot is left without backend
     //!   beside a mobile base of the cell.
     // -------------------------------------------------------------------------
@@ -434,7 +436,8 @@ private:
     //! Contacts of the entity with other entities, floor excluded.
     [[nodiscard]] int contactsOf(Record const& p_record,
                                  std::vector<Contact> const& p_contacts) const;
-    //! Plugs a KinematicBase on every robot with a mobile base actuator.
+    //! Plugs a KinematicBase on every robot with a mobile base actuator,
+    //! except at dynamic locomotion and with another simulator.
     void plugMobileBases();
     //! The queries every cell answers (see @ref requireQuery).
     [[nodiscard]] std::vector<ConditionQuery> builtinQueries() const;

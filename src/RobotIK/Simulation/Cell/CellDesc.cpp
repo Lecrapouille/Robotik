@@ -367,6 +367,52 @@ bool hasMobileBase(CellDesc const& p_world)
 }
 
 // ----------------------------------------------------------------------------
+Result<void> validatePhysics(CellDesc const& p_world)
+{
+    std::string const where = p_world.id.empty() ? std::string("world")
+                                                 : "world '" + p_world.id + "'";
+    // A locomotion level speaks of mobile bases: one must exist.
+    if (p_world.physics.locomotion && !hasMobileBase(p_world))
+    {
+        return fail(where,
+                    "physics.locomotion needs a robot with a mobile base "
+                    "actuator (type: mobile_base)");
+    }
+    if (hasMobileBase(p_world))
+    {
+        if (p_world.physics.backend == PhysicsSpec::Backend::External)
+        {
+            if (p_world.physics.locomotion)
+            {
+                return fail(where,
+                            "physics.locomotion: another simulator moves the "
+                            "mobile bases (backend: external)");
+            }
+        }
+        else if (locomotionOf(p_world.physics) != LocomotionFidelity::Dynamic)
+        {
+            // Ideal and kinematic bases move outside the physics engine: a
+            // body would not stop them, and they would pass through it.
+            for (EntityDesc const& spec : p_world.entities)
+            {
+                if (spec.type == EntityDesc::Type::Body ||
+                    (spec.type == EntityDesc::Type::Prop &&
+                     isRigidProp(p_world, spec)))
+                {
+                    return fail(where + ", entity '" + spec.id + "'",
+                                std::string("a mobile base with locomotion ") +
+                                    toString(locomotionOf(p_world.physics)) +
+                                    " moves outside the physics: it cannot "
+                                    "push nor hit a physical body (use "
+                                    "locomotion dynamic)");
+                }
+            }
+        }
+    }
+    return success();
+}
+
+// ----------------------------------------------------------------------------
 Result<void> validate(CellDesc const& p_world)
 {
     std::string const where = p_world.id.empty() ? std::string("world")
@@ -401,45 +447,6 @@ Result<void> validate(CellDesc const& p_world)
     {
         return fail(where,
                     "a robot, or a device of the cell (cell:), is required");
-    }
-
-    // A locomotion level speaks of mobile bases: one must exist.
-    if (p_world.physics.locomotion && !hasMobileBase(p_world))
-    {
-        return fail(where,
-                    "physics.locomotion needs a robot with a mobile base "
-                    "actuator (type: mobile_base)");
-    }
-    if (hasMobileBase(p_world))
-    {
-        if (p_world.physics.backend == PhysicsSpec::Backend::External)
-        {
-            if (p_world.physics.locomotion)
-            {
-                return fail(where,
-                            "physics.locomotion: another simulator moves the "
-                            "mobile bases (backend: external)");
-            }
-        }
-        else
-        {
-            // Ideal and kinematic bases move outside the physics engine: a
-            // body would not stop them, and they would pass through it.
-            for (EntityDesc const& spec : p_world.entities)
-            {
-                if (spec.type == EntityDesc::Type::Body ||
-                    (spec.type == EntityDesc::Type::Prop &&
-                     isRigidProp(p_world, spec)))
-                {
-                    return fail(where + ", entity '" + spec.id + "'",
-                                std::string("a mobile base with locomotion ") +
-                                    toString(locomotionOf(p_world.physics)) +
-                                    " moves outside the physics: it cannot "
-                                    "push nor hit a physical body (dynamic "
-                                    "locomotion is not available yet)");
-                }
-            }
-        }
     }
 
     std::map<std::string, int, std::less<>> mounted;

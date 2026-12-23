@@ -13,4 +13,7 @@ scenario:
     - (< grid.distance 0.01)
     - (< grid.heading_error 0.01)
     - (< grid.cross_track_max 0.01)
-    - (< grid.estimate_error_max 0.03)
+    # With locomotion dynamic the 45 degree rollers slip about 4 % when the
+    # base goes sideways: the estimate is up to 3.2 cm off before a line
+    # brings it back (0.5 cm at kinematic).
+    - (< grid.estimate_error_max 0.04)

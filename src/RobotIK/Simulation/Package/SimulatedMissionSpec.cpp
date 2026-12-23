@@ -234,6 +234,7 @@ Result<void> validate(CellDesc const& p_cell,
                       SimulatedMissionSpec const& p_mission)
 {
     ROBOTIK_TRY(validate(p_cell));
+    ROBOTIK_TRY(validatePhysics(p_cell));
     ROBOTIK_TRY(validateStory(p_cell, p_mission));
     return success();
 }

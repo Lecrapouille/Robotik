@@ -32,12 +32,14 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Common/Mobility/WheelLayout.hpp"
 #include "RobotIK/Hal/PhysicsWorld.hpp"
 #include "RobotIK/Hal/RobotBackend.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -117,6 +119,31 @@ struct ChainOptions
     //! its tool use the same prefix; RobotIK names stay local (see
     //! @ref MujocoBackend::join). Ignored for the first chain.
     std::string prefix;
+    //! Mecanum or omni wheels of a mobile base, to roll on the floor. See
+    //! @ref Rollers.
+    struct Rollers
+    {
+        //! The wheels: position, rim speed shares and rolling radius. The
+        //! shares give the angle of the rollers (45 degrees for Mecanum,
+        //! 90 degrees for omni).
+        WheelLayout layout;
+        //! The wheel joint of each wheel of @ref layout, in the same order.
+        std::vector<std::string> joints;
+        //! Links that slide on the floor (a ball caster): their shapes get a
+        //! friction of 0.01 that wins over the friction of the floor.
+        std::vector<std::string> casters;
+        //! Rollers around each wheel. Eight keep the height of the base
+        //! within 1 mm while it rolls.
+        int count = 8;
+    };
+    //! Adds passive rollers around the listed wheels: free rolling bodies that
+    //! alone touch the floor, so the base moves by friction as a real Mecanum
+    //! or omni base. The wheel joints stay the only joints RobotIK sees:
+    //! Pinocchio and the joint arrays never see the rollers. Each wheel joint
+    //! must be where @ref Rollers::layout puts its wheel, and turn the way it
+    //! says, or @ref MujocoBackend::compile throws. The base needs a free
+    //! joint and the world a floor.
+    std::optional<Rollers> rollers;
 };
 
 // ****************************************************************************

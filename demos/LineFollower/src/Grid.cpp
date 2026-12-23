@@ -378,17 +378,18 @@ void GridLogic::setup(SimulatedMission& p_mission)
     auto& robot = m_base->robot();
     // The robot file says which wheels: the logic is the same for all.
     m_drive = &robot.requireActuator<MobileBase>("drive");
-    // The cell moves the base (physics.locomotion): the logic only changes
-    // the true size of the wheels at each run.
+    // The cell moves the base (physics.locomotion): with ideal or kinematic
+    // wheels the logic only changes their true size at each run; MuJoCo
+    // (dynamic) has its own errors, slip and contacts.
     m_backend = dynamic_cast<KinematicBase*>(m_base->getBackend());
-    if (m_backend == nullptr)
-    {
-        throw std::runtime_error(
-            "Grid needs physics.locomotion ideal or kinematic");
-    }
     m_arm = cell.findRuntime("arm");
     if (m_arm)
     {
+        if (m_backend == nullptr)
+        {
+            throw std::runtime_error("Grid carries the arm with "
+                                     "physics.locomotion ideal or kinematic");
+        }
         m_arm->connect(std::make_unique<MountedArm>(*m_base));
     }
     auto image = makeGridImage();
@@ -415,16 +416,20 @@ void GridLogic::reset(SimulatedMission&, Seed p_seed)
     // The real wheels are not the size of the robot file: each radius
     // within 2 %. The robot commands and estimates with the robot file, so
     // its odometry drifts and only the lines of the floor bring it back.
-    Random calibration(p_seed.derive("odometry"));
-    WheelLayout const& nominal = m_drive->getLayout();
-    std::vector<WheelLayout::Wheel> wheels;
-    for (std::size_t i = 0; i < nominal.countWheels(); ++i)
+    if (m_backend != nullptr)
     {
-        WheelLayout::Wheel wheel = nominal.getWheel(i);
-        wheel.radius /= 1.0 + calibration.uniform(-RADIUS_ERROR, RADIUS_ERROR);
-        wheels.push_back(wheel);
+        Random calibration(p_seed.derive("odometry"));
+        WheelLayout const& nominal = m_drive->getLayout();
+        std::vector<WheelLayout::Wheel> wheels;
+        for (std::size_t i = 0; i < nominal.countWheels(); ++i)
+        {
+            WheelLayout::Wheel wheel = nominal.getWheel(i);
+            wheel.radius /=
+                1.0 + calibration.uniform(-RADIUS_ERROR, RADIUS_ERROR);
+            wheels.push_back(wheel);
+        }
+        m_backend->setLayout(require(WheelLayout::create(wheels)));
     }
-    m_backend->setLayout(require(WheelLayout::create(wheels)));
     // The robot knows where it starts (the cell has just placed it).
     m_odometry.reset(m_base->getTrueBase().pose);
     m_base->estimateBase(m_odometry.getState());

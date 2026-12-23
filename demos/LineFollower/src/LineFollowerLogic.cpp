@@ -103,14 +103,10 @@ void LineFollowerLogic::setup(robotik::SimulatedMission& p_mission)
         throw std::runtime_error(
             "Line follower needs the mobile base actuator 'drive'");
     }
-    // The cell moves the base (physics.locomotion): the logic only changes
-    // the true size of the wheels at each run.
+    // The cell moves the base (physics.locomotion): with ideal or kinematic
+    // wheels the logic only changes their true size at each run; MuJoCo
+    // (dynamic) has its own errors, slip and contacts.
     m_backend = dynamic_cast<robotik::KinematicBase*>(m_runtime->getBackend());
-    if (m_backend == nullptr)
-    {
-        throw std::runtime_error(
-            "Line follower needs physics.locomotion ideal or kinematic");
-    }
 
     p_mission.perception().add<AprilTagDetector>(robotik::Length(TAG_SIZE_M));
     p_mission.perception().add<LineDetector>();
@@ -166,20 +162,23 @@ void LineFollowerLogic::reset(robotik::SimulatedMission& p_mission,
     // 5 %. The real wheels are the file divided by it. The robot commands and
     // estimates with the file, so its odometry drifts. Before the start
     // pose: it resets the backend.
-    robotik::Random calibration(p_seed.derive("odometry"));
-    double const radius = 1.0 + calibration.uniform(-0.03, 0.03);
-    double const track = 1.0 + calibration.uniform(-0.05, 0.05);
-    robotik::WheelLayout const& nominal = m_base->getLayout();
-    std::vector<robotik::WheelLayout::Wheel> wheels;
-    for (std::size_t i = 0; i < nominal.countWheels(); ++i)
+    if (m_backend != nullptr)
     {
-        robotik::WheelLayout::Wheel wheel = nominal.getWheel(i);
-        wheel.radius /= radius;
-        wheel.y /= track;
-        wheels.push_back(wheel);
+        robotik::Random calibration(p_seed.derive("odometry"));
+        double const radius = 1.0 + calibration.uniform(-0.03, 0.03);
+        double const track = 1.0 + calibration.uniform(-0.05, 0.05);
+        robotik::WheelLayout const& nominal = m_base->getLayout();
+        std::vector<robotik::WheelLayout::Wheel> wheels;
+        for (std::size_t i = 0; i < nominal.countWheels(); ++i)
+        {
+            robotik::WheelLayout::Wheel wheel = nominal.getWheel(i);
+            wheel.radius /= radius;
+            wheel.y /= track;
+            wheels.push_back(wheel);
+        }
+        m_backend->setLayout(
+            robotik::require(robotik::WheelLayout::create(wheels)));
     }
-    m_backend->setLayout(
-        robotik::require(robotik::WheelLayout::create(wheels)));
     p_mission.cell().runtime().setStartPose(toPose(pose));
 
     m_navigation->restart(Pose2{});

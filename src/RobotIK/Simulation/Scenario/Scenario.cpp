@@ -310,9 +310,7 @@ static Result<void> readPhysics(Scenario& p_scenario, ConfigNode const& p_node)
         }
         else if (locomotion == "dynamic")
         {
-            return failure("physics.locomotion: dynamic is not available yet "
-                           "(the wheels are not simulated by MuJoCo): ideal "
-                           "or kinematic");
+            p_scenario.cell.physics.locomotion = LocomotionFidelity::Dynamic;
         }
         else
         {

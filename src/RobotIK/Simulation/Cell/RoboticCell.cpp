@@ -316,34 +316,23 @@ void RoboticCell::connect()
 // -----------------------------------------------------------------------------
 void RoboticCell::plugMobileBases()
 {
-    if (m_desc.physics.backend == PhysicsSpec::Backend::External)
+    LocomotionFidelity const locomotion = locomotionOf(m_desc.physics);
+    if (m_desc.physics.backend == PhysicsSpec::Backend::External ||
+        locomotion == LocomotionFidelity::Dynamic)
     {
-        return; // The other simulator moves the bases.
+        return; // The other simulator, or MuJoCo, moves the bases.
     }
     // Ideal: the wheels turn at their command at once.
-    Seconds const delay(
-        locomotionOf(m_desc.physics) == LocomotionFidelity::Ideal ? 0.0 : 0.05);
+    Seconds const delay(locomotion == LocomotionFidelity::Ideal ? 0.0 : 0.05);
     for (EntityDesc const* spec : robotsOf(m_desc))
     {
-        RobotRuntime& runtime = requireRuntime(spec->id);
-        for (ActuatorDesc const& actuator : spec->actuators)
+        if (std::optional<ChainOptions::Rollers> wheels =
+                mobileBaseOf(*this, *spec))
         {
-            if (actuator.type != ActuatorDesc::Type::MobileBase)
-            {
-                continue;
-            }
-            Robot const& robot = runtime.robot();
-            MobileBase const& base =
-                robot.requireActuator<MobileBase>(actuator.name);
-            std::vector<std::string> joints;
-            for (JointId const id : base.getJoints())
-            {
-                joints.push_back(robot.getJoints().getName(id));
-            }
+            RobotRuntime& runtime = requireRuntime(spec->id);
             runtime.connect(std::make_unique<KinematicBase>(
-                base.getLayout(), std::move(joints), delay));
+                wheels->layout, std::move(wheels->joints), delay));
             m_moved_bases.push_back(&runtime);
-            break; // One base per robot.
         }
     }
 }

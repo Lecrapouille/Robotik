@@ -28,6 +28,7 @@
 #include "RobotIK/Robot/RobotTeam.hpp"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -84,6 +85,14 @@ connectPhysics(CellDesc const& p_desc,
 // -----------------------------------------------------------------------------
 [[nodiscard]] std::string physicsPrefix(RobotTeam const& p_team,
                                         std::string_view p_id);
+
+// -----------------------------------------------------------------------------
+//! @return The wheels of the mobile base actuator of robot @p p_spec (the
+//!   layout of its robot file and the names of its wheel joints), or nothing
+//!   when the robot has no mobile base. One base per robot: the first.
+// -----------------------------------------------------------------------------
+[[nodiscard]] std::optional<ChainOptions::Rollers>
+mobileBaseOf(RobotTeam const& p_team, EntityDesc const& p_spec);
 
 // -----------------------------------------------------------------------------
 //! @return The robot that carries @p p_spec: a robot itself, the robot a

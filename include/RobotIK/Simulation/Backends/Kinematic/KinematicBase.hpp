@@ -56,7 +56,7 @@ namespace robotik
 //! Guarantees: the same commands give the same path on every machine.
 //!
 //! Limits: see the file contract. For contacts, masses and slip, use the
-//! physics engine (MuJoCo).
+//! physics engine: @c physics.locomotion @c dynamic (MujocoBackend rollers).
 //!
 //! @code
 //! // The cell plugs it on each mobile base (scenario physics.locomotion);

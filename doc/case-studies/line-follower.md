@@ -63,6 +63,8 @@ Three seeds finish in about 32 s. The seed 4 loses the line and needs 13 s more.
 
 The plugin needs OpenCV (the `core` and `imgproc` modules only) and AprilTag at build time. The picture of the camera does not come from the 3D renderer: a camera of the plugin (`FloorCamera`) casts the ray of each pixel onto a flat map of the floor. So the detectors run headless too, without a GPU, but the picture has no light, no shadow and no blur.
 
+With `physics.locomotion: dynamic`, MuJoCo rolls the two wheels on the floor, and the ball under the front slides (`casters: [caster_wheel]` in the robot file). The wheels then have the size of the URDF, so the seed no longer changes them: the errors come from slip. The five seeds of `locomotion_levels` pass. Seeds 1, 2, 3 and 5 take 32.4 to 33.1 s. Seed 4 takes 124.9 s: its first `FollowLine` fails after 90 s ("the laps take three times too long"), then the second attempt does the lap in 30.3 s.
+
 ## 📁 Files
 
 `demos/LineFollower/`: `worlds/` (the track and its tags), `scenarios/line_follower.scenario.yaml` and `line_follower.bt.yaml`, `src/` (the line and tag detectors, the localisation, the skills, the program `robotik-demo-line-follower`).

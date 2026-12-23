@@ -1,7 +1,8 @@
 robots:
   # Sizes of diff_drive_robot.urdf: wheels of radius 0.1 m, 0.3 m apart, on
   # an axle 0.15 m behind the origin of the base. Both joint axes point to
-  # -Y: a positive speed rolls the wheel backwards.
+  # -Y: a positive speed rolls the wheel backwards. The base stands with its
+  # wheels on the floor at z = 0.075.
   diff_drive_base:
     model: robotik.robots.generic.diffdrive.diff_drive_robot
     actuators:
@@ -13,3 +14,5 @@ robots:
         axle: -0.15
         joints: [left_wheel_joint, right_wheel_joint]
         reversed: [left_wheel_joint, right_wheel_joint]
+        # A ball under the front: it slides (physics.locomotion dynamic).
+        casters: [caster_wheel]

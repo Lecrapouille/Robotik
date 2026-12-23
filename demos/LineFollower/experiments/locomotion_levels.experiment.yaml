@@ -1,12 +1,13 @@
-# The same runs at two levels of locomotion (doc/reference/04-scenario-file.md,
-# "Locomotion"): ideal (the wheels turn at their command at once) and
-# kinematic (50 ms behind it, the default). Same seeds, so the same wrong
-# wheel sizes: only the level changes. The truth cases keep the localization
-# out of the comparison: the controller reads the true base at both levels.
-# dynamic (MuJoCo wheels) is not available yet (ROADMAP-MOBILITY.md, P6).
+# The same runs at three levels of locomotion (doc/reference/04-scenario-file.md,
+# "Locomotion"): ideal (the wheels turn at their command at once), kinematic
+# (50 ms behind it, the default) and dynamic (MuJoCo rolls the wheels on
+# rollers: forces, slip, contacts). Same seeds, so at ideal and kinematic the
+# same wrong wheel sizes; at dynamic the wheels are the size of the robot
+# file and the errors come from slip. The truth cases keep the localization
+# out of the comparison: the controller reads the true base.
 experiment:
   id: locomotion_levels
-  description: Line follower and holonomic grids at the ideal and kinematic levels of locomotion, with the same seeds.
+  description: Line follower and holonomic grids at the ideal, kinematic and dynamic levels of locomotion, with the same seeds.
   seeds: [1, 2, 3, 4, 5]
 
   cases:
@@ -16,6 +17,10 @@ experiment:
       scenario: scenarios/line_follower.scenario.yaml
       overrides:
         scenario.physics.locomotion: ideal
+    - id: line_dynamic
+      scenario: scenarios/line_follower.scenario.yaml
+      overrides:
+        scenario.physics.locomotion: dynamic
 
     - id: mecanum_kinematic
       scenario: scenarios/grid_mecanum.scenario.yaml
@@ -32,6 +37,15 @@ experiment:
       overrides:
         scenario.physics.locomotion: ideal
         scenario.localization: truth
+    - id: mecanum_dynamic
+      scenario: scenarios/grid_mecanum.scenario.yaml
+      overrides:
+        scenario.physics.locomotion: dynamic
+    - id: mecanum_dynamic_truth
+      scenario: scenarios/grid_mecanum.scenario.yaml
+      overrides:
+        scenario.physics.locomotion: dynamic
+        scenario.localization: truth
 
     - id: kiwi_kinematic
       scenario: scenarios/grid_kiwi.scenario.yaml
@@ -47,6 +61,15 @@ experiment:
       scenario: scenarios/grid_kiwi.scenario.yaml
       overrides:
         scenario.physics.locomotion: ideal
+        scenario.localization: truth
+    - id: kiwi_dynamic
+      scenario: scenarios/grid_kiwi.scenario.yaml
+      overrides:
+        scenario.physics.locomotion: dynamic
+    - id: kiwi_dynamic_truth
+      scenario: scenarios/grid_kiwi.scenario.yaml
+      overrides:
+        scenario.physics.locomotion: dynamic
         scenario.localization: truth
 
   evaluation:
