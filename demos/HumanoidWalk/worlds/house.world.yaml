@@ -11,6 +11,19 @@ world:
     - id: humanoid
       use: robotik.limx.hu_d04_01
       pose: { position: [-1, -1, 0.905] }
+      sensors:
+        # The RGB-D camera of the Reception hall (a RealSense D435 at the
+        # head_camera_joint of the LimX description), tilted 0.55 rad
+        # further down: from a stop, it sees the top of the surface. A
+        # scenario with sensed cups draws its pictures; the others never do.
+        head_camera:
+          type: rgbd
+          parent: head_pitch_link
+          position: [0.07453, 0.0175, 0.065]
+          rpy: [-2.1208, 0.0, -1.5708]
+          fov: 42                   # vertical
+          resolution: [640, 360]
+          frequency: 10
     # Kitchen, living room, tables and chairs: move a table here and in
     # the mesh together.
     - id: room

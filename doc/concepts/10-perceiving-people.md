@@ -10,7 +10,7 @@ Each step is a stage of the perception pipeline of the mission (`PerceptionPipel
 
 ```mermaid
 flowchart LR
-    image[Camera image<br/>colour + depth] --> yolo[YoloxPersons<br/>boxes of people]
+    image[Camera image<br/>colour + depth] --> yolo[YoloxDetector<br/>boxes of people]
     yolo --> depth[DepthEstimator<br/>a 3D point per box]
     depth --> track[PersonTracker<br/>same id from image to image]
     track --> face[FaceIdentity<br/>same id when the person comes back]
@@ -18,7 +18,7 @@ flowchart LR
     beliefs --> tree[Behavior tree<br/>approaching, seen, heard]
 ```
 
-`DepthEstimator` and `PersonTracker` are in the core: they work for any robot. The two networks (`YoloxPersons`, `FaceIdentity`) are in the plugin, with ONNX Runtime, because only this plugin needs them.
+`DepthEstimator` and `PersonTracker` are in the core: they work for any robot. The networks are in the demos, with ONNX Runtime: `YoloxDetector` (`demos/common/YoloxDetector.hpp`, any of the 80 COCO kinds, shared with HumanoidWalk, which finds cups with it) and `FaceIdentity` (Reception only).
 
 ## 🎭 First a mock
 
@@ -114,7 +114,8 @@ A sentence of the story may carry its meaning: the slots it tells (`name: Alice 
 | `include/RobotIK/Autonomy/Beliefs.hpp` | `WorldPerson`, `approachSpeed`, `remember` |
 | `src/RobotIK/Autonomy/BeliefQueries.hpp` (private) | The queries on the beliefs |
 | `include/RobotIK/Robot/Sensors/Microphone.hpp`, `Robot/Actuators.hpp` | The microphone and the speaker |
-| `demos/Reception/src/PeopleDetectors.cpp` | YOLOX, YuNet and SFace with ONNX Runtime |
+| `demos/common/YoloxDetector.hpp` | YOLOX with ONNX Runtime, the kinds of objects chosen by name |
+| `demos/Reception/src/PeopleDetectors.cpp` | YuNet and SFace with ONNX Runtime |
 | `demos/Reception/src/ReceptionSkills.cpp` | `LookAt`, `Say`, `Attend`, `Remember` |
 
 ## 🔗 See also

@@ -419,7 +419,7 @@ static Result<void> readPerception(Scenario& p_scenario,
             "drawn by robotik-sim (--headless draws them offscreen)");
     }
     ROBOTIK_TRY(p_node.checkKeys(
-        { "fidelity", "overrides", "noise", "max_age" }, "perception"));
+        { "fidelity", "overrides", "noise", "max_age", "frame" }, "perception"));
     PerceptionSpec& perception = p_scenario.mission.perception;
     if (p_node.has("fidelity"))
     {
@@ -448,6 +448,15 @@ static Result<void> readPerception(Scenario& p_scenario,
     ROBOTIK_TRY_ASSIGN(max_age,
                        p_node.number("max_age", perception.max_age.value()));
     perception.max_age = Seconds(max_age);
+    if (std::string const frame = p_node.text("frame"); frame == "world")
+    {
+        perception.frame = BeliefFrame::World;
+    }
+    else if (!frame.empty() && frame != "robot")
+    {
+        return failure("perception.frame must be robot or world, not '" +
+                       frame + "'");
+    }
     return success();
 }
 

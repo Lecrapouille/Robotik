@@ -321,8 +321,8 @@ void SimulatedMission::reset(Seed p_seed)
     m_perception_random = Random(p_seed.derive("perception"));
     Mission::reset(p_seed);
 
-    // The robot only knows the nominal layout (in its base frame); the true
-    // positions are randomized by the cell.
+    // The robot only knows the nominal layout (in the frame of its
+    // beliefs); the true positions are randomized by the cell.
     Pose const to_base = trueBeliefFrame().inverse();
     for (EntityDesc const& entity : m_cell.getDesc().entities)
     {
@@ -733,8 +733,9 @@ void SimulatedMission::perceiveTruth()
 // -----------------------------------------------------------------------------
 Pose SimulatedMission::trueBeliefFrame() const
 {
-    return m_cell.runtimes().size() == 1U ? m_cell.runtime().getTrueBase().pose
-                                          : Pose{ Vector3::ZERO, Quaternion{} };
+    return m_cell.runtimes().size() == 1U && isInBaseFrame(getCellContext())
+               ? m_cell.runtime().getTrueBase().pose
+               : Pose{ Vector3::ZERO, Quaternion{} };
 }
 // -----------------------------------------------------------------------------
 //! Answers a query, after checking the number of its arguments.

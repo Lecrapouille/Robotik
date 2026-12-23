@@ -48,6 +48,10 @@ enum class BeliefSource : std::uint8_t
     Sensed,     //!< Observed by the perception pipeline.
     NoisyTruth, //!< Written by the simulator from the truth, degraded.
     Truth,      //!< Written by the simulator from the truth (a mock).
+    //! Moved by the robot that carries it: the robot knows where it put it
+    //! on itself (a tray, a hand), no sensor saw it there. Written by the
+    //! skill that carries it, as a grasp skill writes the label of a cup.
+    Carried,
 };
 
 // ****************************************************************************

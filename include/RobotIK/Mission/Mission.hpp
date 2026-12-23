@@ -704,7 +704,8 @@ private:
 // ----------------------------------------------------------------------------
 //! Frame of the beliefs in the world, as the robot believes it: the
 //! estimated base of the robot when it is alone, the world itself when the
-//! robots share the beliefs. A host draws a belief with
+//! robots share the beliefs or the scenario writes @c perception.frame:
+//! @c world. A host draws a belief with
 //! @c beliefFrame(mission) * belief; a skill uses @ref toBase instead.
 //! @param p_mission The mission.
 //! @return The frame of @c Mission::getBeliefs in the world.

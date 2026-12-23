@@ -106,7 +106,8 @@ static void objects(DescribeInput const& p_input, std::string& p_out)
                      list.end(),
                      [](WorldObject const* p_a, WorldObject const* p_b)
                      { return observed(*p_a) && !observed(*p_b); });
-    bool const base = p_input.context.team.size() == 1U;
+    bool const base =
+        p_input.context.team.size() == 1U && isInBaseFrame(p_input.context);
     p_out += "Objects:\n";
     std::size_t count = 0U;
     for (WorldObject const* object : list)
@@ -142,7 +143,8 @@ static void people(DescribeInput const& p_input, std::string& p_out)
     {
         return;
     }
-    bool const base = p_input.context.team.size() == 1U;
+    bool const base =
+        p_input.context.team.size() == 1U && isInBaseFrame(p_input.context);
     p_out += "People:\n";
     for (WorldPerson const& person : persons)
     {

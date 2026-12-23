@@ -44,6 +44,24 @@ class Robot;
 class Beliefs;
 
 // ****************************************************************************
+//! Where the positions of the beliefs are written (scenario
+//! @c perception.frame).
+//!
+//! A robot arm on a fixed base writes them in its base frame, where its
+//! kinematics work. A robot that walks or rolls cannot: a cup seen 1 m
+//! ahead stays 1 m ahead in the base frame while the robot walks to it. It
+//! writes them in the world frame, as it believes it from its estimated
+//! base (@c localization), and the cup stays where it was seen.
+// ****************************************************************************
+enum class BeliefFrame
+{
+    //! The base frame of a robot alone; the world frame with several robots.
+    Robot,
+    //! The world frame, always.
+    World
+};
+
+// ****************************************************************************
 //! Per-tick view of a cell, without a robot: what the planner, the observers
 //! of the planner, the conditions of a tree and the skills of the cell read.
 //!
@@ -92,10 +110,24 @@ struct CellContext
     std::string_view id{};
     //! The hour at the start of the tick, as the time since midnight
     //! (@c Clock::getTimeOfDay): compare it with an hour of a file
-    //! (@c parseTimeOfDay("10:00")), never with @c std::chrono. Last, so
-    //! that a context written in order keeps its fields.
+    //! (@c parseTimeOfDay("10:00")), never with @c std::chrono.
     Seconds time_of_day{};
+    //! Where the positions of @ref beliefs are written; read it with
+    //! @ref isInBaseFrame. Last, so that a context written in order keeps
+    //! its fields.
+    BeliefFrame belief_frame = BeliefFrame::Robot;
 };
+
+// ----------------------------------------------------------------------------
+//! @return true when the beliefs are in the base frame of the only robot of
+//! the cell (@ref BeliefFrame::Robot with one robot or none), false when they
+//! are in the world frame (several robots, or @ref BeliefFrame::World).
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline bool isInBaseFrame(CellContext const& p_context) noexcept
+{
+    return p_context.belief_frame == BeliefFrame::Robot &&
+           p_context.team.size() <= 1U;
+}
 
 // ----------------------------------------------------------------------------
 //! Finds a robot of the cell by its entity id: an observer of the planner
@@ -125,7 +157,6 @@ struct CellContext
 //!   one with @ref requireTeammate.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Robot const& onlyRobot(CellContext const& p_context);
-
 
 // ****************************************************************************
 //! Per-tick view handed to skills: the robot API and the beliefs.
@@ -162,10 +193,10 @@ struct RobotContext: CellContext
 
 // ----------------------------------------------------------------------------
 //! Puts a belief in the base frame of the robot of the context, where its
-//! kinematics work (@c Robot::inverseKinematics). A robot alone keeps its
-//! beliefs in its base frame: the point is given back. With several robots
-//! the beliefs are in the world frame (@c Mission::beliefFrame): the point
-//! is moved by the estimated base, never the true one.
+//! kinematics work (@c Robot::inverseKinematics). When the beliefs are in
+//! that base frame (@ref isInBaseFrame), the point is given back. When they
+//! are in the world frame (several robots, or @ref BeliefFrame::World), the
+//! point is moved by the estimated base, never the true one.
 //! @code
 //! robotik::Vector3 const at = robotik::toBase(p_context, cube->position);
 //! @endcode

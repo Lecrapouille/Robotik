@@ -6,6 +6,8 @@
 // See LICENSING.md for details.
 
 #include "PeopleDetectors.hpp"
+
+#include "../../common/YoloxDetector.hpp"
 #include "ReceptionSkills.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
@@ -101,8 +103,8 @@ public:
         auto model = [&assets](char const* p_key)
         { return robotik::require(assets.resolveModel(std::string("robotik.reception.") + p_key)); };
         robotik::PerceptionPipeline& eyes = p_mission.perception();
-        eyes.add<reception::YoloxPersons>(model("person_detector"),
-                                          reception::YoloxPersons::Settings{});
+        eyes.add<vision::YoloxDetector>(model("person_detector"),
+                                        vision::YoloxDetector::Settings{});
         eyes.add<robotik::DepthEstimator>(3);
         m_tracker = &eyes.add<robotik::PersonTracker>();
         m_faces = &eyes.add<reception::FaceIdentity>(

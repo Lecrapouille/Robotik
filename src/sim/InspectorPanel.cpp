@@ -681,6 +681,9 @@ static char const* sourceOf(robotik::BeliefSource p_source, ImVec4& p_color)
         case robotik::BeliefSource::NoisyTruth:
             p_color = ORANGE;
             return "noisy truth (mock)";
+        case robotik::BeliefSource::Carried:
+            p_color = GREEN;
+            return "carried";
         case robotik::BeliefSource::Truth:
             p_color = ORANGE;
             return "truth (mock)";

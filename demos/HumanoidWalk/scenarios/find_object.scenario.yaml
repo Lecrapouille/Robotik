@@ -1,0 +1,49 @@
+# The first step of serve_coffee_vision alone: the robot walks to the
+# counter and looks for the two cups with its head camera (YOLOX, the
+# colour of the glaze, the depth). It knows where they should be, not where
+# they are. Read doc/case-studies/humanoid-coffee.md.
+scenario:
+  id: find_object
+  description: Walk to the counter and find the two cups with the camera.
+  world: worlds/house.world.yaml
+  seed: 1
+  controller:
+    planner:
+      domain: scenarios/cafe_vision.domain.pddl
+      search: eager-lama
+      verify: observed
+      facts:
+        - (surface counter)
+        - (surface table1)
+        - (surface table2)
+        - (expected coffee counter)
+        - (expected espresso counter)
+      goal:
+        - (on coffee counter)
+        - (on espresso counter)
+        - (at counter)
+
+  localization: truth
+  perception:
+    fidelity: truth
+    frame: world
+    overrides: { coffee: sensed, espresso: sensed }
+  physics: { fidelity: abstract }
+  timeout: 30
+
+  parameters:
+    stand_duration: 1.0
+    tiled_ground: false
+    cup_looks:
+      coffee: robotik.house.coffee
+      espresso: robotik.house.espresso
+    cup_colours:
+      coffee: [1.0, 0.80, 0.34]
+      espresso: [0.93, 0.38, 0.21]
+
+  assertions:
+    - controller.success
+    - { condition: (> humanoid.height_min 0.7), phase: always }
+    - (> vision.cup_sightings 10)
+    - { condition: (< (belief_error coffee) 0.1), unknown: skip }
+    - { condition: (< (belief_error espresso) 0.1), unknown: skip }

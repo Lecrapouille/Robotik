@@ -356,12 +356,45 @@ Edit the sources under `demos/HumanoidWalk`. Run `make robotik_humanoid_walk` af
 - **Add a table.** Give the prop `kind: place` and add a `surface` fact. Update the goal, the visit count and the geometry assertion. The plugin registers the skills at setup. Keep `station` for the rug.
 - **Change the cups.** Keep the 0.14 m height unless you also change the holder and release offsets. For another mug, add its URDF and glTF file to the pack `robotik.house`, then name the model in `cup_looks` of the scenario. A cup without a look shows its box.
 
+## 👁 Find the cups with the camera
+
+In `serve_coffee`, the robot reads the true cup positions: `perception: { fidelity: truth }`. [serve_coffee_vision](../../demos/HumanoidWalk/scenarios/serve_coffee_vision.scenario.yaml) keeps the places at `truth` and makes the two cups `sensed`: the head camera must find them.
+
+```yaml
+perception:
+  fidelity: truth
+  frame: world          # the robot walks: its beliefs stay in the room
+  overrides: { coffee: sensed, espresso: sensed }
+```
+
+The camera is the RGB-D camera of the Reception hall, on `head_pitch_link`, tilted 0.55 rad further down (`house.world.yaml`, 640 × 360 pixels, 10 Hz). Three stages turn a picture into beliefs (`Cafe::addEyes`):
+
+1. `vision::YoloxDetector` ([demos/common/YoloxDetector.hpp](../../demos/common/YoloxDetector.hpp)) finds the boxes of kind `cup`. Reception uses the same class for `person`.
+2. `CupColours` names a cup by the hue of its glaze (`parameters.cup_colours`). The content of a mug cannot be seen; its colour can.
+3. `DepthEstimator` gives the 3D point. It is a point of the front of the mug, a few centimetres from its centre.
+
+What changes in the mission:
+
+| Part | `serve_coffee` | `serve_coffee_vision` |
+|---|---|---|
+| Domain | [cafe.domain.pddl](../../demos/HumanoidWalk/scenarios/cafe.domain.pddl) | [cafe_vision.domain.pddl](../../demos/HumanoidWalk/scenarios/cafe_vision.domain.pddl): `(expected ?c ?p)` facts, and an `inspect` action whose effect `(on ?c ?p)` holds only when the camera sees the cup there |
+| First plan | the layout is accepted before the first step | a sensed cup is unknown until it is seen: the plan starts with `inspect` |
+| `holding`, `empty` | the geometry of the beliefs | what the robot took (the tray has no sensor), as a vacuum cup knows its label |
+| Cup on the tray | the mock writes its position | the belief follows the tray (`BeliefSource::Carried`) |
+| Cup put down | the mock writes its position | an expected place (a prior) until the camera sees it there, in 3 s at most |
+
+The planner skips a step whose effects are already observed: the camera sees both cups while the robot walks to the counter, so the two `inspect` steps take no time. The assertions check that the camera did the work: `vision.cup_sightings` and `(belief_error cup)` with `unknown: skip` (no answer before the first sight).
+
+[find_missing](../../demos/HumanoidWalk/scenarios/find_missing.scenario.yaml) tells the robot that the espresso is on table1. The camera does not see it there: `Inspect` fails with `cup_not_seen`, the planner tries again three times, and the run fails. A cup that is not seen is never served.
+
+The pictures need a GPU: run these scenarios with `robotik-sim` (`--headless` draws offscreen). `robotik-run` refuses them with an explicit message.
+
 ## 🚧 What would have to change on a real robot?
 
 | Current assumption | Required change |
 |---|---|
 | Fixed, known service positions and clear paths | Add localization, obstacle observations and a path follower behind `WalkTo`. Provide a recovery action for stops between destinations. |
-| Exact positions from the simulator | Supply measured object poses with timestamps and uncertainty. Handle occlusion and reacquisition during transport. |
+| Exact positions from the simulator | `serve_coffee_vision` finds the cups with the camera. Still to do: track them with an uncertainty, handle occlusion and a cup moved by a person, then search for it. |
 | A rigid visual tray with no payload | Model its mount, mass and inertia. Simulate cup contact, friction and tipping. Validate the gait under load. |
 | Direct writes to cup poses | Replace `Transfer` with reach, grasp, lift and release skills. Verify the grasp from sensors and measure the final cup pose. |
 | One network commands all joints | Define who controls the arms during manipulation. Validate balance through the handover and the return to walking. |

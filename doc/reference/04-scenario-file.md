@@ -44,7 +44,7 @@ scenario:
 | `seed` | Master seed. The layout, the sensor noise and the random faults come from it |
 | `controller` | The default strategy: a `behavior_tree`, a goal for the PDDL `planner` ([The PDDL planner: reference](06-pddl-planner.md)), or a `grafcet` ([GRAFCET](#-grafcet)). One of them at most. Without it, the plugin scenario logic drives the robot. `decision_period` (s, default 0: each step) is the time between two decisions: the controller, the skills and the faults tick at this period, the robots move and sense at each step. The time a skill gets is the period. One thread and one clock, so a run with a period gives the same result each time |
 | `trajectories` | Named paths, one file each ([Trajectories](#-trajectories)) |
-| `perception` | Where the beliefs come from: `fidelity`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)). A `sensed` level has the cameras drawn by the GPU: a host without OpenGL (`robotik-run`) refuses it ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). `blind` is removed: a load error says what to write |
+| `perception` | Where the beliefs come from: `fidelity`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)), and where they are written: `frame` ([Belief frame](#-belief-frame)). A `sensed` level has the cameras drawn by the GPU: a host without OpenGL (`robotik-run`) refuses it ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). `blind` is removed: a load error says what to write |
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
 | `physics` | What simulates the world, `backend`: `mujoco` (default) or `external` ([Another simulator](#-another-simulator)); physics fidelity: `abstract` (default) or `rigid`, per entity (see below) |
 | `physics.locomotion` | How the simulation moves the mobile bases: `ideal`, `kinematic` (default) or `dynamic` ([Locomotion](#-locomotion)) |
@@ -267,6 +267,26 @@ localization: truth    # truth (default) | plugin
 | `plugin` | what the plugin writes with `estimateBase`; the start pose until then | test a localization or a calibration algorithm |
 
 A robot bolted to a table has the same base in both levels. The report gives the level (`localization` in `--report`; the console says it when it is not `truth`).
+
+## 📍 Belief frame
+
+`perception.frame` says in which frame the robot writes the positions of its beliefs.
+
+| Value | Frame | Use |
+|-------|-------|-----|
+| `robot` (default) | the base frame of a robot alone; the world frame with several robots | an arm on a fixed base: its kinematics work in its base frame |
+| `world` | the world frame, as the robot believes it from its estimated base (`localization`) | a robot that walks or rolls and sees with a camera |
+
+A robot that moves cannot keep what it saw in its base frame: a cup seen 1 m ahead stays "1 m ahead" while the robot walks to it. With `world`, the cup stays where the camera saw it. A skill gets a point in its base frame with `toBase(context, p)`, and `isInBaseFrame(context)` tells the frame. With `truth` or `noisy_truth` the mock rewrites the beliefs at each step, so the frame changes nothing for them. Another value is a load error.
+
+```yaml
+scenario:
+  localization: truth
+  perception:
+    fidelity: truth
+    frame: world            # the robot walks: its beliefs stay in the room
+    overrides: { coffee: sensed, espresso: sensed }
+```
 
 ## 🛞 Locomotion
 

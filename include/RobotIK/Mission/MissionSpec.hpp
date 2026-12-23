@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Dialog/LanguageModel.hpp"
 #include "RobotIK/Autonomy/Grafcet/GrafcetSpec.hpp"
 #include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
@@ -164,6 +165,10 @@ struct PerceptionSpec
     //! A belief older than this is unknown to the planner; infinite by
     //! default.
     Seconds max_age{ std::numeric_limits<double>::infinity() };
+    //! Where the positions of the beliefs are written (@c frame: robot |
+    //! world). A robot that walks or rolls and sees with a camera needs
+    //! @c world: its base moves under what it saw.
+    BeliefFrame frame = BeliefFrame::Robot;
 };
 
 // ----------------------------------------------------------------------------

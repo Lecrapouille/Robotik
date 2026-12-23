@@ -17,17 +17,18 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-//! Where the robot of the cell is in the frame of the beliefs: a robot
-//! alone keeps them in its base frame, so it is at their origin.
+//! Where the robot of the cell is in the frame of the beliefs: at their
+//! origin when they are in its base frame, at its estimated base when they
+//! are in the world frame.
 //! @throws std::logic_error when the cell has several robots: a distance
 //!   "to the robot" would not say which one.
 static Vector3 robotPoint(CellContext const& p_context)
 {
-    if (p_context.team.size() > 1U)
+    if (isInBaseFrame(p_context))
     {
-        (void)onlyRobot(p_context); // Throws: names the robots to choose.
+        return Vector3::ZERO;
     }
-    return Vector3::ZERO;
+    return onlyRobot(p_context).getBase().pose.position; // Throws: several.
 }
 
 // -----------------------------------------------------------------------------
@@ -128,8 +129,7 @@ ConditionVocabulary beliefVocabulary(CellContext const& p_context,
                   {
                       auto const* ear =
                           dynamic_cast<Microphone const*>(&sensors[i]);
-                      if (ear != nullptr &&
-                          ear->hasHeard(p_args[0], p_args[1]))
+                      if (ear != nullptr && ear->hasHeard(p_args[0], p_args[1]))
                       {
                           return true;
                       }

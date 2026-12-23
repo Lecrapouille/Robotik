@@ -111,13 +111,17 @@ TEST(PluginCatalog, ReadsTheLibrariesAndTheirLicense)
     robotik::PluginPackage const* walk =
         catalog.findPackage("robotik.humanoid_walk");
     ASSERT_NE(walk, nullptr);
-    ASSERT_EQ(walk->thirdparties.size(), 3U);
+    ASSERT_GE(walk->thirdparties.size(), 3U);
     // A quoted value keeps its colon; an entry without repo keeps its url.
     EXPECT_EQ(walk->thirdparties[0].description,
               "LimX HU_D04 humanoid: URDF and meshes");
     EXPECT_EQ(walk->thirdparties[2].name, "onnxruntime");
     EXPECT_EQ(walk->thirdparties[2].url, "https://onnxruntime.ai");
     EXPECT_EQ(walk->thirdparties[2].license, "MIT");
+    // The network of the camera scenarios: a model, credited like a library.
+    ASSERT_EQ(walk->thirdparties.size(), 4U);
+    EXPECT_EQ(walk->thirdparties[3].name, "YOLOX");
+    EXPECT_EQ(walk->thirdparties[3].license, "Apache-2.0");
 }
 
 // -----------------------------------------------------------------------------

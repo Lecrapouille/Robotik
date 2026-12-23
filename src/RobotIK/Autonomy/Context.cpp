@@ -17,9 +17,9 @@ namespace robotik
 // -----------------------------------------------------------------------------
 Vector3 toBase(RobotContext const& p_context, Vector3 const& p_belief)
 {
-    if (p_context.team.size() <= 1U)
+    if (isInBaseFrame(p_context))
     {
-        return p_belief; // A robot alone: the beliefs are in its base frame.
+        return p_belief;
     }
     return p_context.robot.getBase().pose.inverse() * p_belief;
 }
@@ -45,8 +45,7 @@ Robot const& requireTeammate(CellContext const& p_context,
     {
         return *robot;
     }
-    throw std::logic_error("The cell has no robot '" + std::string(p_id) +
-                           "'");
+    throw std::logic_error("The cell has no robot '" + std::string(p_id) + "'");
 }
 
 // -----------------------------------------------------------------------------

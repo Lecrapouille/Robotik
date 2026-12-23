@@ -1,0 +1,45 @@
+# The robot is told that the espresso is on table1; it is on the counter.
+# It walks to table1 and inspects it: the camera does not see the cup, the
+# step fails, the planner tries again and gives up. A cup that is not seen
+# is never served: the run must fail, not believe. Read doc/case-studies/humanoid-coffee.md.
+scenario:
+  id: find_missing
+  description: Look for a cup where it is not; the plan must fail.
+  world: worlds/house.world.yaml
+  seed: 1
+  controller:
+    planner:
+      domain: scenarios/cafe_vision.domain.pddl
+      search: eager-lama
+      verify: observed
+      facts:
+        - (surface counter)
+        - (surface table1)
+        - (surface table2)
+        - (expected espresso table1)     # wrong: it is on the counter
+      goal:
+        - (on espresso table1)
+
+  localization: truth
+  perception:
+    fidelity: truth
+    frame: world
+    overrides: { coffee: sensed, espresso: sensed }
+  physics: { fidelity: abstract }
+  timeout: 60
+
+  parameters:
+    stand_duration: 1.0
+    tiled_ground: false
+    cup_looks:
+      coffee: robotik.house.coffee
+      espresso: robotik.house.espresso
+    cup_colours:
+      coffee: [1.0, 0.80, 0.34]
+      espresso: [0.93, 0.38, 0.21]
+
+  assertions:
+    - (== controller.success 0)
+    - (> planner.replans 0)            # it tried again before giving up
+    - (== vision.cup_sightings 0)      # nothing named on table1
+    - { condition: (> humanoid.height_min 0.7), phase: always }

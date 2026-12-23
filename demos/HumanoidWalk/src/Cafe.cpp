@@ -6,6 +6,9 @@
 // See LICENSING.md for details.
 
 #include "Cafe.hpp"
+#include "CupColours.hpp"
+
+#include "../../common/YoloxDetector.hpp"
 
 #include "Compages/World/Import/UrdfLoader.hpp"
 #include "Compages/World/World.hpp"
@@ -15,6 +18,7 @@
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -33,6 +37,10 @@ static constexpr double HEADING_RAD = 0.24;
 static constexpr double APPROACH_M = 0.64;
 //! Height of a cup centre above the top of a surface (m): half a 14 cm cup.
 static constexpr double CUP_HALF_HEIGHT_M = 0.07;
+//! A cup seen by the camera: time to see it put down (s), and time an
+//! inspection looks for it before it fails (s).
+static constexpr double SEEN_PUT_DOWN_S = 3.0;
+static constexpr double INSPECT_S = 4.0;
 
 // -----------------------------------------------------------------------------
 //! Signed shortest turn in radians.
@@ -52,21 +60,45 @@ static bool at(Pose const& p_base, Cafe::Stop const& p_stop)
 }
 
 // -----------------------------------------------------------------------------
-//! The planner can use the layout before the first measurement.
-static WorldObject const* observation(CellContext const& p_context,
-                                      std::string_view p_name)
+//! A point of the beliefs in the world frame, as the robot believes it.
+static Vector3 toWorld(CellContext const& p_context, Vector3 const& p_belief)
 {
-    auto const* cup = p_context.beliefs.find(p_name);
-    return cup && (observed(*cup) || p_context.time.value() <= 0.0) ? cup
-                                                                    : nullptr;
+    return isInBaseFrame(p_context)
+               ? onlyRobot(p_context).getBase().pose * p_belief
+               : p_belief;
 }
 
 // -----------------------------------------------------------------------------
-//! The robot has one tray. The belief frame is the pelvis.
-static Truth heldOnTray(WorldObject const* p_cup)
+//! A point of the pelvis frame in the frame of the beliefs.
+static Vector3 fromPelvis(CellContext const& p_context, Vector3 const& p_point)
 {
-    return p_cup ? truth(norm(p_cup->position - HOLDER) < 0.06)
-                 : Truth::Unknown;
+    return isInBaseFrame(p_context)
+               ? p_point
+               : onlyRobot(p_context).getBase().pose * p_point;
+}
+
+// -----------------------------------------------------------------------------
+//! A point of the world frame in the frame of the beliefs.
+static Vector3 fromWorld(CellContext const& p_context, Vector3 const& p_point)
+{
+    return isInBaseFrame(p_context)
+               ? onlyRobot(p_context).getBase().pose.inverse() * p_point
+               : p_point;
+}
+
+// -----------------------------------------------------------------------------
+//! The robot has one tray, at HOLDER in the pelvis frame.
+static Truth heldOnTray(CellContext const& p_context, WorldObject const* p_cup)
+{
+    if (!p_cup)
+    {
+        return Truth::Unknown;
+    }
+    Vector3 const in_pelvis =
+        isInBaseFrame(p_context)
+            ? p_cup->position
+            : onlyRobot(p_context).getBase().pose.inverse() * p_cup->position;
+    return truth(norm(in_pelvis - HOLDER) < 0.06);
 }
 
 // -----------------------------------------------------------------------------
@@ -79,8 +111,7 @@ static Truth on(CellContext const& p_context,
     {
         return Truth::Unknown;
     }
-    auto const delta =
-        onlyRobot(p_context).getBase().pose * p_cup->position - p_stop.surface;
+    auto const delta = toWorld(p_context, p_cup->position) - p_stop.surface;
     return truth(std::hypot(delta.x, delta.y) < 0.20 &&
                  std::abs(delta.z) < 0.02);
 }
@@ -129,7 +160,8 @@ public:
         command = {};
         m_elapsed += p_dt.value();
         if (!m_cafe.m_carry.empty() &&
-            heldOnTray(m_cafe.getCarriedCup(p_context)) != Truth::True)
+            heldOnTray(p_context, m_cafe.getCarriedCup(p_context)) !=
+                Truth::True)
         {
             return fail("cup_lost", "The cup left the holder");
         }
@@ -262,7 +294,7 @@ public:
         auto const objects = p_context.beliefs.objects();
         if (m_elapsed <= 0.0)
         {
-            auto const* measured = observation(p_context, m_cup);
+            auto const* measured = m_cafe.findCup(p_context, m_cup);
             if (!measured)
             {
                 return fail("missing_cup", "No observation of the cup");
@@ -274,8 +306,12 @@ public:
             return fail("missing_cup", "The cup disappeared");
         }
         auto const* cup = &objects[m_slot];
-        Truth const held = heldOnTray(cup);
-        Truth const rests = on(p_context, cup, m_stop);
+        bool const sensed = m_cafe.isSensed(m_cup);
+        Truth const held = sensed ? m_cafe.holds(p_context, m_cup)
+                                  : heldOnTray(p_context, cup);
+        // A cup put down is seen there again before it counts.
+        Truth const rests = on(
+            p_context, sensed ? m_cafe.findCup(p_context, m_cup) : cup, m_stop);
         if (m_elapsed <= 0.0)
         {
             if ((m_take ? rests : held) != Truth::True)
@@ -289,9 +325,18 @@ public:
             m_cafe.m_carry = m_take ? m_cup : std::string_view{};
             m_cafe.m_release = m_take ? std::string_view{} : m_cup;
             m_cafe.m_drop = m_take ? nullptr : &m_stop;
+            if (sensed && !m_take)
+            {
+                // The robot knows where it puts the cup, not that it is
+                // there: an expected place (a prior), until the camera sees
+                // it there; a jump too large for the gate otherwise.
+                p_context.beliefs.add(std::string(m_cup),
+                                      fromWorld(p_context, m_stop.surface),
+                                      cup->size);
+            }
         }
         m_elapsed += p_dt.value();
-        if (m_elapsed > 1.5)
+        if (m_elapsed > (sensed && !m_take ? SEEN_PUT_DOWN_S : 1.5))
         {
             return fail("transfer_failed", "The cup did not reach its target");
         }
@@ -310,6 +355,68 @@ private:
     double m_elapsed = 0.0;
 };
 
+// ****************************************************************************
+//! Stand at a stop and look at its surface until the camera sees the cup on
+//! it. The PDDL effect (on cup place) is then a fresh observation; a cup
+//! that is not there makes the step fail, and the planner plans again.
+class Cafe::Inspect final: public robotik::Skill
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    Inspect(Cafe& p_cafe, Stop const& p_stop, std::string_view p_cup)
+        : m_cafe(p_cafe), m_stop(p_stop), m_cup(p_cup)
+    {
+    }
+
+    // -----------------------------------------------------------------------------
+    void reset() override
+    {
+        m_start = Seconds(-1.0);
+    }
+
+    // -----------------------------------------------------------------------------
+    robotik::Status tick(robotik::RobotContext& p_context,
+                         robotik::Seconds p_dt) override
+    {
+        using namespace robotik;
+        m_cafe.drive(p_context, p_dt);
+        if (m_cafe.hasFault())
+        {
+            return fail("balance_lost",
+                        "The robot cannot balance during the inspection");
+        }
+        if (!at(p_context.robot.getBase().pose, m_stop))
+        {
+            return fail("out_of_reach", "The robot left the stop");
+        }
+        if (m_start.value() < 0.0)
+        {
+            m_start = p_context.time;
+        }
+        auto const* cup = p_context.beliefs.find(m_cup);
+        if (cup != nullptr && observed(*cup) && cup->seen >= m_start &&
+            on(p_context, cup, m_stop) == Truth::True)
+        {
+            return Status::SUCCESS;
+        }
+        if (p_context.time - m_start > Seconds(INSPECT_S))
+        {
+            return fail("cup_not_seen",
+                        "The camera did not see the cup on the surface");
+        }
+        return Status::RUNNING;
+    }
+
+private:
+
+    Cafe& m_cafe;
+    Stop const& m_stop;
+    std::string_view m_cup;
+    //! Time of the first tick: only what is seen after counts.
+    Seconds m_start{ -1.0 };
+};
+
 // -----------------------------------------------------------------------------
 void Cafe::setup(robotik::SimulatedMission& p_mission,
                  robotik::SkillSpec p_spec,
@@ -323,6 +430,11 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
         if (entity.kind == "cup")
         {
             m_cups.push_back(entity.id);
+            if (perceptionOf(p_mission, entity.id) ==
+                PerceptionFidelity::Sensed)
+            {
+                m_sensed.push_back(entity.id);
+            }
         }
         if (entity.kind != "place")
         {
@@ -336,10 +448,11 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
                                               APPROACH_M * std::sin(angle),
                                               0.0);
         auto const height = entity.shape ? entity.shape->size.z * 0.5 : 0.0;
-        m_stops.push_back({ entity.id,
-                            centre - offset,
-                            angle,
-                            centre + Vector3(0, 0, height + CUP_HALF_HEIGHT_M) });
+        m_stops.push_back(
+            { entity.id,
+              centre - offset,
+              angle,
+              centre + Vector3(0, 0, height + CUP_HALF_HEIGHT_M) });
     }
     // Finish the vector before the skills take references to its elements.
     for (auto& stop : m_stops)
@@ -357,6 +470,8 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
                 p_spec.name = "Place" + args;
                 p_mission.skills().add<Transfer>(
                     p_spec, *this, stop, cup, false);
+                p_spec.name = "Inspect" + args;
+                p_mission.skills().add<Inspect>(p_spec, *this, stop, cup);
             }
         }
     }
@@ -385,6 +500,8 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
             .rotation({ 1.0F, 0.0F, 0.0F, 0.0F });
     }
 
+    addEyes(p_mission);
+
     auto& domain = p_mission.planning();
     domain.observe("ready",
                    [this](CellContext const&, Args) noexcept
@@ -398,34 +515,108 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
     domain.observe("visited",
                    [this](CellContext const&, Args p_args)
                    { return truth(requireStop(p_args[0]).visited); });
-    domain.observe(
-        "empty",
-        [this](CellContext const& p_context, Args)
-        {
-            for (auto const& cup : m_cups)
-            {
-                Truth const held = heldOnTray(observation(p_context, cup));
-                if (held != Truth::False)
-                {
-                    return held == Truth::True ? Truth::False : Truth::Unknown;
-                }
-            }
-            return Truth::True;
-        });
+    domain.observe("empty",
+                   [this](CellContext const& p_context, Args)
+                   {
+                       for (auto const& cup : m_cups)
+                       {
+                           Truth const held = holds(p_context, cup);
+                           if (held != Truth::False)
+                           {
+                               return held == Truth::True ? Truth::False
+                                                          : Truth::Unknown;
+                           }
+                       }
+                       return Truth::True;
+                   });
     domain.observe("holding",
-                   [](CellContext const& p_context, Args p_args)
-                   { return heldOnTray(observation(p_context, p_args[0])); });
+                   [this](CellContext const& p_context, Args p_args)
+                   { return holds(p_context, p_args[0]); });
     domain.observe("on",
                    [this](CellContext const& p_context, Args p_args)
                    {
                        return on(p_context,
-                                 observation(p_context, p_args[0]),
+                                 findCup(p_context, p_args[0]),
                                  requireStop(p_args[1]));
                    });
     domain.bind("stand", { "Stand" });
     domain.bind("walk", { "WalkTo({1})" });
     domain.bind("pickup", { "PickUp({0}, {1})" });
     domain.bind("place", { "Place({0}, {1})" });
+    // A cup found by the camera needs cafe_vision.domain.pddl: inspect.
+    if (!m_sensed.empty())
+    {
+        domain.bind("inspect", { "Inspect({0}, {1})" });
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Cafe::addEyes(robotik::SimulatedMission& p_mission)
+{
+    if (m_sensed.empty())
+    {
+        return;
+    }
+    using namespace robotik;
+    // The reference colour of each cup: parameters.cup_colours, red, green
+    // and blue in [0, 1] (the glaze of its mug).
+    std::vector<CupColours::Colour> colours;
+    ConfigNode const& table = p_mission.getParameters().at("cup_colours");
+    for (auto const& cup : m_sensed)
+    {
+        std::vector<double> rgb;
+        for (ConfigNode const& item : table.at(cup).items())
+        {
+            rgb.push_back(item.asNumber().value_or(-1.0));
+        }
+        if (rgb.size() != 3U)
+        {
+            throw std::invalid_argument("parameters.cup_colours." + cup +
+                                        ": three numbers (red, green, blue) "
+                                        "are needed for a sensed cup");
+        }
+        colours.push_back({ cup, CupColours::hueOf(rgb[0], rgb[1], rgb[2]) });
+    }
+    AssetResolver const& assets = p_mission.cell().getDesc().assets;
+    vision::YoloxDetector::Settings eyes;
+    eyes.classes = { "cup" };
+    PerceptionPipeline& pipeline = p_mission.perception();
+    pipeline.add<vision::YoloxDetector>(
+        require(assets.resolveModel("robotik.house.object_detector")), eyes);
+    pipeline.add<CupColours>(std::move(colours));
+    pipeline.add<DepthEstimator>(3);
+}
+
+// -----------------------------------------------------------------------------
+bool Cafe::isSensed(std::string_view p_cup) const
+{
+    return std::ranges::find(m_sensed, p_cup) != m_sensed.end();
+}
+
+// -----------------------------------------------------------------------------
+robotik::WorldObject const* Cafe::findCup(robotik::CellContext const& p_context,
+                                          std::string_view p_name) const
+{
+    auto const* cup = p_context.beliefs.find(p_name);
+    if (cup == nullptr)
+    {
+        return nullptr;
+    }
+    // The planner may use the layout before the first measurement, but not
+    // for a cup the camera has to find.
+    bool const layout = p_context.time.value() <= 0.0 && !isSensed(p_name);
+    return observed(*cup) || layout ? cup : nullptr;
+}
+
+// -----------------------------------------------------------------------------
+robotik::Truth Cafe::holds(robotik::CellContext const& p_context,
+                           std::string_view p_cup) const
+{
+    if (isSensed(p_cup))
+    {
+        return robotik::truth(m_carry == p_cup);
+    }
+    return heldOnTray(p_context, findCup(p_context, p_cup));
 }
 
 // -----------------------------------------------------------------------------
@@ -452,6 +643,8 @@ void Cafe::reset()
     m_command = {};
     m_drop = nullptr;
     m_max_error = m_max_heading = 0.0;
+    m_sightings = 0.0;
+    m_counted = robotik::Seconds(-1.0);
     for (auto& stop : m_stops)
     {
         stop.visited = false;
@@ -473,6 +666,16 @@ void Cafe::drive(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 // and observation history while the robot balances with zero speed.
 void Cafe::balance(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 {
+    // The robot knows that a cup it took rides on its tray: the belief
+    // follows the tray (BeliefSource::Carried), so it is never left where
+    // it was taken. A cup of the truth gets its position from the mock.
+    if (!m_carry.empty() && isSensed(m_carry))
+    {
+        p_context.beliefs.place(m_carry,
+                                fromPelvis(p_context, HOLDER),
+                                p_context.time,
+                                robotik::BeliefSource::Carried);
+    }
     if (ready && !m_driven)
     {
         m_command = {};
@@ -512,8 +715,27 @@ void Cafe::simulate(robotik::RoboticCell& p_cell)
 }
 
 // -----------------------------------------------------------------------------
+void Cafe::observe(robotik::SimulatedMission const& p_mission)
+{
+    robotik::Detections const& seen = p_mission.perception().detections();
+    if (m_sensed.empty() || seen.stamp <= m_counted)
+    {
+        return;
+    }
+    m_counted = seen.stamp;
+    for (robotik::Detection const& detection : seen.items)
+    {
+        if (isSensed(detection.label))
+        {
+            m_sightings += 1.0;
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
 void Cafe::measure(robotik::Metrics& p_metrics) const
 {
+    p_metrics.set("vision.cup_sightings", m_sightings);
     p_metrics.set("navigation.arrival_error", m_max_error);
     p_metrics.set("navigation.heading_error", m_max_heading);
     p_metrics.set("navigation.visited",

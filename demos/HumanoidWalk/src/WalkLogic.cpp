@@ -188,6 +188,10 @@ void WalkLogic::simulate(robotik::RoboticCell& p_cell, robotik::Seconds /*p_dt*/
 void WalkLogic::observe(robotik::SimulatedMission const& p_mission,
                         robotik::Seconds /*p_dt*/)
 {
+    if (m_planned)
+    {
+        m_cafe.observe(p_mission);
+    }
     robotik::Pose const base = p_mission.cell().requirePose(m_base);
     m_height = base.position.z;
     m_height_min = std::min(m_height_min, base.position.z);
