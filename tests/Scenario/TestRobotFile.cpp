@@ -161,3 +161,81 @@ entities:
     EXPECT_NE(loop.error().find("comes back to itself"), std::string::npos)
         << loop.error();
 }
+
+// -----------------------------------------------------------------------------
+//! A mobile base is read with its wheels: the table of the pack and a joint
+//! whose axis points the other way.
+TEST(RobotFile, MobileBaseReadsItsWheels)
+{
+    auto const cell = world(R"(
+id: cell
+entities:
+  - id: base
+    use: robotik.robots.generic.holonomic.mecanum_base
+  - id: cart
+    use: robotik.robots.generic.holonomic.kiwi_base
+    pose: { position: [2.0, 0.0, 0.1] }
+    actuators:
+      drive:
+        type: mobile_base
+        kinematics: differential
+        radius: 0.1
+        track: 0.4
+        axle: -0.1
+        joints: [front_joint, rear_left_joint]
+        reversed: [rear_left_joint]
+        max_speed: 0.5
+)");
+    ASSERT_TRUE(cell) << cell.error();
+    robotik::ActuatorDesc const& mecanum =
+        cell.value().entities.at(0).actuators.at(0);
+    EXPECT_EQ(mecanum.type, robotik::ActuatorDesc::Type::MobileBase);
+    ASSERT_TRUE(mecanum.wheels);
+    EXPECT_EQ(mecanum.wheels->countWheels(), 4u);
+    EXPECT_TRUE(mecanum.wheels->isHolonomic());
+
+    robotik::ActuatorDesc const& cart =
+        cell.value().entities.at(1).actuators.at(0);
+    ASSERT_TRUE(cart.wheels);
+    EXPECT_FALSE(cart.wheels->isHolonomic());
+    EXPECT_DOUBLE_EQ(cart.wheels->getWheel(0).forward, 1.0);
+    EXPECT_DOUBLE_EQ(cart.wheels->getWheel(1).forward, -1.0);
+    EXPECT_DOUBLE_EQ(cart.wheels->getWheel(1).x.value(), -0.1);
+    EXPECT_DOUBLE_EQ(cart.limits.speed.value(), 0.5);
+}
+
+// -----------------------------------------------------------------------------
+//! A mobile base that cannot be built is a load error that says why. (A new
+//! name: the entries of "drive" would merge with the one of the pack.)
+TEST(RobotFile, MobileBaseErrorsSayWhatIsWrong)
+{
+    auto const error = [](char const* p_drive)
+    {
+        std::string const yaml = std::string(R"(
+id: cell
+entities:
+  - id: base
+    use: robotik.robots.generic.holonomic.kiwi_base
+    actuators:
+      other: )") + p_drive + "\n";
+        auto const cell = world(yaml.c_str());
+        return cell ? std::string() : cell.error();
+    };
+    EXPECT_THAT(error("{ type: mobile_base, kinematics: tank, radius: 0.1 }"),
+                HasSubstr("differential, mecanum or kiwi"));
+    EXPECT_THAT(error("{ type: mobile_base, kinematics: kiwi, radius: 0.1, "
+                      "joints: [front_joint] }"),
+                HasSubstr("kiwi needs 'distance'"));
+    EXPECT_THAT(error("{ type: mobile_base, kinematics: kiwi, radius: 0.1, "
+                      "distance: 0.3, joints: [front_joint] }"),
+                HasSubstr("needs 3 joints"));
+    EXPECT_THAT(error("{ type: mobile_base, kinematics: kiwi, radius: -1, "
+                      "distance: 0.3, joints: [a, b, c] }"),
+                HasSubstr("'radius' must be above zero"));
+    EXPECT_THAT(error("{ type: mobile_base, kinematics: kiwi, radius: 0.1, "
+                      "distance: 0.3, joints: [a, b, c], reversed: [d] }"),
+                HasSubstr("reversed joint 'd' is not in joints"));
+    EXPECT_THAT(error("{ type: mobile_base, kinematics: kiwi, radius: 0.1, "
+                      "distance: 0.3, joints: [a, b, c], speed: 1 }"),
+                HasSubstr("speed"));
+}

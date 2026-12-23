@@ -13,9 +13,8 @@
 //! to the row of the goal. A camera under the chassis keeps it on the line.
 //!
 //! @par Contract
-//! The world has a robot @c base with the motors of a Mecanum base
-//! (@c front_left ...) or of a Kiwi base (@c front, @c rear_left,
-//! @c rear_right) and a camera @c floor_camera. An optional robot @c arm
+//! The world has a robot @c base with a mobile base actuator @c drive
+//! (any wheel layout: robotik::MobileBase) and a camera @c floor_camera. An optional robot @c arm
 //! rides on the deck at home: it only follows the base (see the limits in
 //! doc/case-studies/holonomic-grid.md). The scenario parameters @c column,
 //! @c row (integers from -2 to 2) and @c heading_deg give the goal; a wrong
@@ -25,7 +24,6 @@
 
 #pragma once
 
-#include "RobotIK/Common/Mobility/WheelLayout.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include "Compages/World/Entity.hpp"
@@ -39,7 +37,7 @@
 namespace robotik
 {
 class Camera;
-class Motor;
+class MobileBase;
 class RobotRuntime;
 } // namespace robotik
 
@@ -62,12 +60,13 @@ struct GridGoal
 //! Scenario logic of the grid scenarios (grid_mecanum, grid_kiwi,
 //! grid_mecanum_arm).
 //!
-//! Why: show that one controller drives two wheel layouts, given as a table
-//! of wheels (robotik::WheelLayout).
+//! Why: show that one controller drives two wheel layouts: it commands the
+//! velocity of the base actuator (robotik::MobileBase, "drive" in the robot
+//! file), which knows the wheels.
 //! How: the logic plugs a kinematic backend (wheels without slip) and a
 //! floor camera that reads the painted grid, so no physics engine is used.
-//! Limits: the wheel geometry is written in Grid.cpp and in the URDF of the
-//! pack robotik.robots.generic.holonomic; change both together.
+//! Limits: the wheel geometry is written in the URDF and in mobile.robot.yaml
+//! of the pack robotik.robots.generic.holonomic; change both together.
 //!
 //! @code
 //! { "grid_mecanum", makeGrid }   // in the plugin table (Plugin.cpp)
@@ -137,10 +136,8 @@ private:
     std::optional<GridGoal> m_next;
     //! Y of the row the base follows in @ref Phase::AlongRow (m).
     double m_lane = 0;
-    //! Wheels of the base, and the names of their motors in that order.
-    std::optional<robotik::WheelLayout> m_layout;
-    std::span<char const* const> m_names;
-    std::array<robotik::Motor*, 4> m_motors{};
+    //! The wheels of the base, commanded as one velocity.
+    robotik::MobileBase* m_drive = nullptr;
     std::unique_ptr<GridCamera> m_source;
     robotik::Camera* m_camera = nullptr;
     std::optional<double> m_offset;

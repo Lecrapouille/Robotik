@@ -7,7 +7,7 @@
 
 #include "Grid.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
-#include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
@@ -35,17 +35,6 @@ constexpr double REACHED = 0.002;
 //! Side of the square drawn around the goal, m.
 constexpr double MARK = 0.8;
 
-// Motors of the robot file, in the order of WheelLayout::mecanum: the
-// Mecanum X layout, 0.22 m half length and 0.25 m half track (the URDF).
-constexpr char const* MECANUM[] = { "front_left",
-                                    "front_right",
-                                    "rear_left",
-                                    "rear_right" };
-// In the order of WheelLayout::kiwi: wheels at 0, 120 and 240 degrees,
-// 0.30 m from the centre. The positive joint axes point inwards, so a
-// positive speed turns the base anticlockwise, as the factory expects.
-constexpr char const* KIWI[] = { "front", "rear_left", "rear_right" };
-
 // ****************************************************************************
 //! Simulate the wheel servos and integrate their measured speeds without slip.
 class GridDrive final: public RobotBackend
@@ -53,20 +42,19 @@ class GridDrive final: public RobotBackend
 public:
 
     // -----------------------------------------------------------------------------
-    GridDrive(WheelLayout const& p_layout, std::span<char const* const> p_names)
-        : m_layout(p_layout), m_names(p_names)
+    //! The wheels of the base actuator, and its joints in the same order.
+    explicit GridDrive(MobileBase const& p_base) : m_layout(p_base.getLayout())
     {
+        auto const joints = p_base.getJoints();
+        m_count = joints.size();
+        for (size_t i = 0; i < m_count; ++i)
+        {
+            m_joints[i] = Revolute{ joints[i] };
+        }
     }
 
     // -----------------------------------------------------------------------------
-    void attach(RobotIo& p_io) override
-    {
-        for (size_t i = 0; i < m_names.size(); ++i)
-        {
-            m_joints[i] =
-                p_io.requireRevolute(std::string(m_names[i]) + "_joint");
-        }
-    }
+    void attach(RobotIo&) override {}
 
     // -----------------------------------------------------------------------------
     void reset(RobotIo& p_io) override
@@ -74,7 +62,7 @@ public:
         m_speed.fill(AngularVelocity{});
         m_state = p_io.getTrueBase();
         m_state.twist = {};
-        for (size_t i = 0; i < m_names.size(); ++i)
+        for (size_t i = 0; i < m_count; ++i)
         {
             p_io.measureJoint(m_joints[i],
                               Radians(p_io.getPosition(m_joints[i].id)),
@@ -88,7 +76,7 @@ public:
     {
         double const dt = p_dt.value();
         double const blend = 1 - std::exp(-dt / 0.05);
-        size_t const count = m_names.size();
+        size_t const count = m_count;
         for (size_t i = 0; i < count; ++i)
         {
             auto joint = m_joints[i];
@@ -133,9 +121,9 @@ public:
 private:
 
     WheelLayout m_layout;
-    std::span<char const* const> m_names;
-    std::array<Revolute, 4> m_joints{};
-    std::array<AngularVelocity, 4> m_speed{};
+    size_t m_count = 0;
+    std::array<Revolute, WheelLayout::MAX_WHEELS> m_joints{};
+    std::array<AngularVelocity, WheelLayout::MAX_WHEELS> m_speed{};
     BaseState m_state{};
 };
 
@@ -366,17 +354,9 @@ void GridLogic::setup(SimulatedMission& p_mission)
     auto& cell = p_mission.cell();
     m_base = &cell.requireRuntime("base");
     auto& robot = m_base->robot();
-    bool const kiwi = robot.findActuator<Motor>("front") != nullptr;
-    m_names = kiwi ? std::span<char const* const>(KIWI)
-                   : std::span<char const* const>(MECANUM);
-    m_layout = require(kiwi ? WheelLayout::kiwi(Length(RADIUS), Length(0.30))
-                            : WheelLayout::mecanum(
-                                  Length(RADIUS), Length(0.22), Length(0.25)));
-    for (size_t i = 0; i < m_names.size(); ++i)
-    {
-        m_motors[i] = &robot.requireActuator<Motor>(m_names[i]);
-    }
-    auto drive = std::make_unique<GridDrive>(*m_layout, m_names);
+    // The robot file says which wheels: the logic is the same for all.
+    m_drive = &robot.requireActuator<MobileBase>("drive");
+    auto drive = std::make_unique<GridDrive>(*m_drive);
     auto& chassis = *drive;
     m_base->connect(std::move(drive));
     m_arm = cell.findRuntime("arm");
@@ -496,18 +476,15 @@ void GridLogic::act(RobotContext& p_context, Seconds)
     double const lateral =
         moving ? vy * std::cos(angle) - vx * std::sin(angle) : 0;
     double const turn = std::clamp(3 * heading, -1.2, 1.2);
-    std::array<AngularVelocity, 4> speeds{};
-    std::span<AngularVelocity> const wheels(speeds.data(), m_names.size());
-    if (m_phase != Phase::Done)
+    if (m_phase == Phase::Done)
     {
-        m_layout->toWheelSpeeds({ LinearVelocity(forward),
-                                  LinearVelocity(lateral),
-                                  AngularVelocity(turn) },
-                                wheels);
+        m_drive->stop();
     }
-    for (size_t i = 0; i < wheels.size(); ++i)
+    else
     {
-        m_motors[i]->spin(wheels[i]);
+        m_drive->drive({ LinearVelocity(forward),
+                         LinearVelocity(lateral),
+                         AngularVelocity(turn) });
     }
 }
 

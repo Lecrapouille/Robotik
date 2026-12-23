@@ -42,12 +42,23 @@ r \, \dot\theta_i = a_i \, v_x + b_i \, v_y + c_i \, \omega
 
 $r$ is the rolling radius of the wheel (0.1 m), $\dot\theta_i$ the speed of the wheel in rad/s, $a_i$ and $b_i$ have no unit, and $c_i$ is in metres. $c_i$ comes from the point $(x_i, y_i)$ where the wheel touches the floor: $c_i = b_i \, x_i - a_i \, y_i$. For a Mecanum base in the X layout, $a_i = 1$, $b_i = \pm 1$ and $c_i = \pm (L + W)$, with $L$ the half length (0.22 m) and $W$ the half track (0.25 m): the front left wheel turns at $(v_x - v_y - 0.47\,\omega)/r$. For the Kiwi base, the wheels are at 0°, 120° and 240° and roll along the circle of radius 0.30 m: $(a_i, b_i)$ is the direction of that roll and $c_i = 0.30$.
 
-The core class `robotik::WheelLayout` (`RobotIK/Common/Mobility/WheelLayout.hpp`) holds this table. `WheelLayout::mecanum` and `WheelLayout::kiwi` build the two layouts of the demo from their sizes, and the logic of `Grid.cpp` gives only the names of the motors:
+The core class `robotik::WheelLayout` (`RobotIK/Common/Mobility/WheelLayout.hpp`) holds this table. The robot file of the pack declares the wheels of each base as one actuator, `drive`, of type [`mobile_base`](../reference/02-world-file.md#-sensors-and-actuators), with the sizes of the URDF:
+
+```yaml
+drive:
+  type: mobile_base
+  kinematics: kiwi
+  radius: 0.1
+  distance: 0.30
+  joints: [front_joint, rear_left_joint, rear_right_joint]
+```
+
+The logic of `Grid.cpp` does not know which base it drives. It gives the velocity of the base to the actuator (`robotik::MobileBase`), which finds the speed of each wheel:
 
 ```cpp
-m_layout = require(kiwi ? WheelLayout::kiwi(Length(RADIUS), Length(0.30))
-                        : WheelLayout::mecanum(
-                              Length(RADIUS), Length(0.22), Length(0.25)));
+m_drive->drive({ LinearVelocity(forward),
+                 LinearVelocity(lateral),
+                 AngularVelocity(turn) });
 ```
 
 The same table, read the other way, gives the velocity of the base from the measured wheel speeds (the odometry). Four wheels give four equations for three unknowns, so `toBaseVelocity` solves them in the least squares sense, with a matrix computed once at load. When a wheel slips or is blocked, the result is the motion that agrees best with all the wheels. The line follower uses the same class for its two wheels. A normal wheel also cannot slide sideways: this extra equation is why a differential drive cannot move sideways.
@@ -108,11 +119,11 @@ The experiment `mobility_baseline` runs the line follower with five seeds and th
 mobility_baseline: 30/30 runs passed
 ```
 
-The wheel geometry is written twice, in the URDF of the pack `robotik.robots.generic.holonomic` and in the sizes that `Grid.cpp` gives to `WheelLayout`: change both together. The scenarios are in the LineFollower plugin, which needs OpenCV at build time, even if the grid uses none of it.
+The wheel geometry is written twice, in the URDF of the pack `robotik.robots.generic.holonomic` and in the sizes of `mobile.robot.yaml`: change both together. The scenarios are in the LineFollower plugin, which needs OpenCV at build time, even if the grid uses none of it.
 
 ## 📁 Files
 
-`data/packs/robotik.robots.generic.holonomic/`: `mecanum.urdf`, `kiwi.urdf` (the bodies, the wheels and their rollers, drawn only) and `mobile.robot.yaml` (`mecanum_base`, `kiwi_base` and their motors). `demos/LineFollower/`: `worlds/grid_*.world.yaml`, `scenarios/grid_*.scenario.yaml`, `src/Grid.hpp`, `src/Grid.cpp` (the logic, the backend, the floor camera), the panel **Grid goal** in `src/Plugin.cpp`, and `experiments/mobility_baseline.experiment.yaml`.
+`data/packs/robotik.robots.generic.holonomic/`: `mecanum.urdf`, `kiwi.urdf` (the bodies, the wheels and their rollers, drawn only) and `mobile.robot.yaml` (`mecanum_base`, `kiwi_base` and their actuator `drive`). `demos/LineFollower/`: `worlds/grid_*.world.yaml`, `scenarios/grid_*.scenario.yaml`, `src/Grid.hpp`, `src/Grid.cpp` (the logic, the backend, the floor camera), the panel **Grid goal** in `src/Plugin.cpp`, and `experiments/mobility_baseline.experiment.yaml`.
 
 ## 🔗 See also
 

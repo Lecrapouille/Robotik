@@ -14,6 +14,7 @@
 #include "RobotIK/Robot/Joints.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <numbers>
 
 namespace robotik
@@ -259,6 +260,125 @@ static Result<SensorDesc> sensor(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
+//! Reads a size of a mobile base: required and above zero.
+static Result<Length> size(std::string const& p_where,
+                           ConfigNode const& p_node,
+                           std::string const& p_kinematics,
+                           std::string_view p_key)
+{
+    if (!p_node.has(p_key))
+    {
+        return fail(p_where,
+                    p_kinematics + " needs '" + std::string(p_key) + "'");
+    }
+    ROBOTIK_TRY_LET(value, within(p_where, p_node.number(p_key, 0.0)));
+    if (!std::isfinite(value) || value <= 0.0)
+    {
+        return fail(p_where, "'" + std::string(p_key) + "' must be above zero");
+    }
+    return Length(value);
+}
+
+// -----------------------------------------------------------------------------
+//! Reads the wheels and limits of a mobile base (type: mobile_base).
+static Result<void> readMobileBase(std::string const& p_where,
+                                   ConfigNode const& p_node,
+                                   ActuatorDesc& p_spec)
+{
+    ROBOTIK_TRY(p_node.checkKeys({ "type",
+                                   "kinematics",
+                                   "joints",
+                                   "radius",
+                                   "track",
+                                   "axle",
+                                   "half_length",
+                                   "half_track",
+                                   "distance",
+                                   "reversed",
+                                   "max_speed",
+                                   "max_turn",
+                                   "max_wheel_speed" },
+                                 p_where));
+    p_spec.type = ActuatorDesc::Type::MobileBase;
+    p_spec.joints = p_node.strings("joints");
+    std::string const kinematics = p_node.text("kinematics");
+    ROBOTIK_TRY_LET(radius, size(p_where, p_node, kinematics, "radius"));
+    Result<WheelLayout> layout = failure("");
+    if (kinematics == "differential")
+    {
+        ROBOTIK_TRY_LET(track, size(p_where, p_node, kinematics, "track"));
+        ROBOTIK_TRY_LET(axle, within(p_where, p_node.number("axle", 0.0)));
+        layout = WheelLayout::differential(radius, track, Length(axle));
+    }
+    else if (kinematics == "mecanum")
+    {
+        ROBOTIK_TRY_LET(length,
+                        size(p_where, p_node, kinematics, "half_length"));
+        ROBOTIK_TRY_LET(track, size(p_where, p_node, kinematics, "half_track"));
+        layout = WheelLayout::mecanum(radius, length, track);
+    }
+    else if (kinematics == "kiwi")
+    {
+        ROBOTIK_TRY_LET(distance,
+                        size(p_where, p_node, kinematics, "distance"));
+        layout = WheelLayout::kiwi(radius, distance);
+    }
+    else
+    {
+        return fail(p_where,
+                    "kinematics must be differential, mecanum or kiwi, not '" +
+                        kinematics + "'");
+    }
+    if (!layout)
+    {
+        return fail(p_where, layout.error());
+    }
+    std::size_t const count = layout.value().countWheels();
+    if (p_spec.joints.size() != count)
+    {
+        return fail(p_where,
+                    kinematics + " needs " + std::to_string(count) +
+                        " joints, in the order of the wheels, not " +
+                        std::to_string(p_spec.joints.size()));
+    }
+    // A joint whose axis points the other way: its wheel pushes backwards.
+    std::vector<WheelLayout::Wheel> wheels;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        wheels.push_back(layout.value().getWheel(i));
+    }
+    for (std::string const& joint : p_node.strings("reversed"))
+    {
+        auto const found = std::ranges::find(p_spec.joints, joint);
+        if (found == p_spec.joints.end())
+        {
+            return fail(p_where,
+                        "reversed joint '" + joint + "' is not in joints");
+        }
+        auto& wheel = wheels[static_cast<std::size_t>(
+            std::distance(p_spec.joints.begin(), found))];
+        wheel.forward = -wheel.forward;
+        wheel.lateral = -wheel.lateral;
+    }
+    ROBOTIK_TRY_LET(wheel_layout, within(p_where, WheelLayout::create(wheels)));
+    p_spec.wheels = wheel_layout;
+    ROBOTIK_TRY_LET(speed, within(p_where, p_node.number("max_speed", 0.0)));
+    ROBOTIK_TRY_LET(turn, within(p_where, p_node.number("max_turn", 0.0)));
+    ROBOTIK_TRY_LET(wheel,
+                    within(p_where, p_node.number("max_wheel_speed", 0.0)));
+    if (speed < 0.0 || turn < 0.0 || wheel < 0.0)
+    {
+        return fail(p_where,
+                    "max_speed, max_turn and max_wheel_speed must "
+                    "not be negative (0: no limit)");
+    }
+    p_spec.limits = { LinearVelocity(speed),
+                      AngularVelocity(turn),
+                      AngularVelocity(wheel) };
+    return {};
+}
+
+// -----------------------------------------------------------------------------
 //! Reads one actuator entry of an entity.
 static Result<ActuatorDesc> actuator(std::string const& p_where,
                                      std::string const& p_name,
@@ -298,11 +418,15 @@ static Result<ActuatorDesc> actuator(std::string const& p_where,
         ROBOTIK_TRY(p_node.checkKeys({ "type" }, where));
         spec.type = ActuatorDesc::Type::Speaker;
     }
+    else if (type == "mobile_base")
+    {
+        ROBOTIK_TRY(readMobileBase(where, p_node, spec));
+    }
     else
     {
         return fail(where,
                     "unknown type '" + type +
-                        "' (joint_group, motor, vacuum, speaker)");
+                        "' (joint_group, motor, vacuum, speaker, mobile_base)");
     }
     return spec;
 }

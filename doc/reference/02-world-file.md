@@ -267,6 +267,30 @@ Each sensor and each actuator is also a **resource** with the same name: skills 
 | `motor` | one joint |
 | `vacuum` | a vacuum gripper: grasps what touches it |
 | `speaker` | says a sentence; in a simulation it goes into the story, so that `(said robot id)` can start an event |
+| `mobile_base` | all the wheels of a mobile base, from one velocity: forward, sideways, turn (keys below) |
+
+A `mobile_base` owns its wheel joints: no other actuator may name one of them (load error). The wheels follow the table of `kinematics`; the joints are listed in the order of that table. In C++ the actuator is a `robotik::MobileBase`: `drive(velocity)`, `stop()`, `getVelocity()` (what the wheels measure) ([Holonomic grid](../case-studies/holonomic-grid.md)).
+
+| Key | Value |
+|-----|-------|
+| `kinematics` | `differential` (2 wheels: left, right), `mecanum` (4 wheels in the X layout: front left, front right, rear left, rear right), `kiwi` (3 omni wheels at 0°, 120°, 240°: front, rear left, rear right) |
+| `joints` | one revolute joint per wheel, in the order above |
+| `radius` | rolling radius of the wheels, m (required) |
+| `track`, `axle` | `differential`: distance between the wheels (required) and position of the axle along X of the base (default 0) |
+| `half_length`, `half_track` | `mecanum`: distance from the centre to the front axle and to the left wheels (required) |
+| `distance` | `kiwi`: distance from the centre to each wheel (required) |
+| `reversed` | joints whose axis points the other way: a positive speed rolls that wheel backwards |
+| `max_speed`, `max_turn`, `max_wheel_speed` | highest speed of the base (m/s, any direction), turn rate (rad/s) and wheel speed (rad/s); 0 or missing: no limit. The wheels are slowed together, so the base keeps its direction |
+
+```yaml
+drive:
+  type: mobile_base
+  kinematics: mecanum
+  radius: 0.1
+  half_length: 0.22
+  half_track: 0.25
+  joints: [front_left_joint, front_right_joint, rear_left_joint, rear_right_joint]
+```
 
 **Noise.** A noise channel is a standard deviation (`noise: 0.01`) or a full model `{ sigma, bias, resolution, saturation: [min, max] }`, applied in this order. `latency` delays the delivery of a measure; the measure keeps its capture time. Every reading has a common header: time stamp, frame, sequence number, validity (false while the resource is in fault).
 

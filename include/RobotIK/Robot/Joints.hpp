@@ -331,6 +331,7 @@ class JointSet
     // The actuators say which resource guards their joints.
     friend class Motor;
     friend class JointGroup;
+    friend class MobileBase;
 
 public:
 

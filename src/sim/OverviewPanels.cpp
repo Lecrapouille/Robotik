@@ -73,6 +73,8 @@ static char const* typeOf(robotik::ActuatorDesc::Type p_type)
             return "vacuum";
         case robotik::ActuatorDesc::Type::Speaker:
             return "speaker";
+        case robotik::ActuatorDesc::Type::MobileBase:
+            return "mobile base";
     }
     return "";
 }

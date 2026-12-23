@@ -1,14 +1,25 @@
 robots:
+  # Sizes of mecanum.urdf: wheels 0.22 m ahead of and behind the centre,
+  # 0.25 m on each side, rolling radius 0.1 m (to the tips of the rollers).
   mecanum_base:
     model: robotik.robots.generic.holonomic.mecanum
     actuators:
-      front_left: { type: motor, joint: front_left_joint }
-      front_right: { type: motor, joint: front_right_joint }
-      rear_left: { type: motor, joint: rear_left_joint }
-      rear_right: { type: motor, joint: rear_right_joint }
+      drive:
+        type: mobile_base
+        kinematics: mecanum
+        radius: 0.1
+        half_length: 0.22
+        half_track: 0.25
+        joints: [front_left_joint, front_right_joint, rear_left_joint, rear_right_joint]
+  # Sizes of kiwi.urdf: three wheels at 0, 120 and 240 degrees, 0.30 m from
+  # the centre. Their joint axes point inwards: a positive speed turns the
+  # base anticlockwise, as kinematics: kiwi expects.
   kiwi_base:
     model: robotik.robots.generic.holonomic.kiwi
     actuators:
-      front: { type: motor, joint: front_joint }
-      rear_left: { type: motor, joint: rear_left_joint }
-      rear_right: { type: motor, joint: rear_right_joint }
+      drive:
+        type: mobile_base
+        kinematics: kiwi
+        radius: 0.1
+        distance: 0.30
+        joints: [front_joint, rear_left_joint, rear_right_joint]

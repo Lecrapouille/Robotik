@@ -372,6 +372,12 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
             case ActuatorDesc::Type::Speaker:
                 p_robot.addActuator<Speaker>(actuator.name);
                 break;
+            case ActuatorDesc::Type::MobileBase:
+                p_robot.addActuator<MobileBase>(actuator.name,
+                                                *actuator.wheels,
+                                                actuator.joints,
+                                                actuator.limits);
+                break;
         }
     }
 

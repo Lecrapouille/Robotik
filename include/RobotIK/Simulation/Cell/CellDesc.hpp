@@ -34,6 +34,7 @@
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Robot/Fidelity.hpp"
+#include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/RobotTeam.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
@@ -114,6 +115,9 @@ struct SensorDesc
 //!   arm: { type: joint_group, joints: [joint1, joint2, joint3] }
 //!   left_motor: { type: motor, joint: left_wheel_joint }
 //!   vacuum: { type: vacuum, parent: tool_tip, length: 0.02 }
+//!   drive: { type: mobile_base, kinematics: mecanum, radius: 0.1,
+//!            half_length: 0.22, half_track: 0.25,
+//!            joints: [fl_joint, fr_joint, rl_joint, rr_joint] }
 //! @endcode
 // ****************************************************************************
 struct ActuatorDesc
@@ -127,6 +131,7 @@ struct ActuatorDesc
         Motor,      //!< @ref Motor.
         Vacuum,     //!< @ref VacuumGripper.
         Speaker,    //!< @ref Speaker.
+        MobileBase, //!< @ref MobileBase.
     };
 
     //! Actuator name, also its resource name.
@@ -139,6 +144,10 @@ struct ActuatorDesc
     std::string link;
     //! Flange to cup tip distance of a vacuum gripper.
     Length length{ 0.0 };
+    //! Wheels of a mobile base, in the order of @ref joints.
+    std::optional<WheelLayout> wheels;
+    //! Highest speeds of a mobile base.
+    MobileBase::Limits limits;
 };
 
 // ****************************************************************************
