@@ -202,3 +202,27 @@ TEST(JointPosture, TheUrdfSaysWhichJointsTurnAndWhichSlide)
     EXPECT_EQ(types.value().at("end_effector"), robotik::JointType::Prismatic);
     EXPECT_FALSE(robotik::readJointTypes("no_such.urdf"));
 }
+
+// -----------------------------------------------------------------------------
+TEST(JointPosture, ALimitWithoutEffortNamesTheJoint)
+{
+    // The URDF reader of the kinematics refuses this file with a message that
+    // names neither the joint nor the attribute: the load says both.
+    auto const types =
+        robotik::readJointTypes(repoFile("tests/data/robots/limit_without_effort.urdf"));
+    ASSERT_FALSE(types);
+    EXPECT_NE(types.error().find("joint 'joint'"), std::string::npos) << types.error();
+    EXPECT_NE(types.error().find("velocity and effort"), std::string::npos) << types.error();
+}
+
+// -----------------------------------------------------------------------------
+TEST(JointPosture, AColladaCollisionMeshNamesTheLink)
+{
+    // MuJoCo cannot read a COLLADA collision mesh, and its message names no
+    // link: the load says which link and what to give instead.
+    auto const types =
+        robotik::readJointTypes(repoFile("tests/data/robots/collada_collision.urdf"));
+    ASSERT_FALSE(types);
+    EXPECT_NE(types.error().find("link 'link'"), std::string::npos) << types.error();
+    EXPECT_NE(types.error().find("STL or OBJ"), std::string::npos) << types.error();
+}

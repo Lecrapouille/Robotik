@@ -233,6 +233,58 @@ static void hang(mjSpec* p_host,
 }
 
 // -----------------------------------------------------------------------------
+//! Where the mesh @p_filename of a robot model file in @p_directory is on disk:
+//! the same rules as the view (the URDF loader of Compages), so that a file
+//! drawn by the view also loads in the physics. A path is relative to the
+//! folder of the model file. "file://" is dropped. "package://name/rest" is
+//! looked for as name/rest next to the file, then one folder up, then as rest
+//! next to the file, then as rest one folder up (a ROS package: name/urdf/x.urdf
+//! names name/meshes/y.stl). Returns the first
+//! candidate when none exists, so that MuJoCo names it in its error, and an
+//! empty path for another scheme (http://...), left as it is.
+static std::filesystem::path meshFile(std::filesystem::path const& p_directory,
+                                      std::string p_filename)
+{
+    constexpr std::string_view PACKAGE = "package://";
+    constexpr std::string_view FILE = "file://";
+    if (p_filename.starts_with(FILE))
+    {
+        p_filename.erase(0U, FILE.size());
+        std::filesystem::path const file(p_filename);
+        return file.is_absolute() ? file : p_directory / file;
+    }
+    if (!p_filename.starts_with(PACKAGE))
+    {
+        if (p_filename.find("://") != std::string::npos)
+        {
+            return {};
+        }
+        return p_directory / p_filename;
+    }
+    std::filesystem::path const inside(p_filename.substr(PACKAGE.size()));
+    std::filesystem::path without_package;
+    for (auto part = std::next(inside.begin()); part != inside.end(); ++part)
+    {
+        without_package /= *part;
+    }
+    std::array<std::filesystem::path, 4> const candidates = {
+        p_directory / inside,
+        p_directory.parent_path() / inside,
+        p_directory / without_package,
+        p_directory.parent_path() / without_package
+    };
+    for (std::filesystem::path const& candidate : candidates)
+    {
+        std::error_code error;
+        if (std::filesystem::exists(candidate, error))
+        {
+            return candidate;
+        }
+    }
+    return candidates.front();
+}
+
+// -----------------------------------------------------------------------------
 // MuJoCo requires a moving body to have non-zero mass and resistance to
 // acceleration. Robot model files often omit these values. Small defaults let
 // the file load without changing the model seen by Pinocchio or Compages.
@@ -274,19 +326,23 @@ withInertia(std::filesystem::path const& p_filename)
         }
     }
 
-    // Model image and shape paths are relative to the robot model file. Convert
-    // them to absolute paths before copying the file to a temporary folder.
+    // Model image and shape paths are relative to the robot model file, with
+    // an optional package:// or file:// prefix (ROS writes them). Convert them
+    // to absolute paths before copying the file to a temporary folder.
     for (pugi::xpath_node found : document.select_nodes("//mesh"))
     {
         pugi::xml_attribute filename = found.node().attribute("filename");
         std::string const value = filename.as_string();
-        if (value.empty() || value.find("://") != std::string::npos ||
-            value.front() == '/')
+        if (value.empty() || value.front() == '/')
         {
             continue;
         }
-        filename.set_value(
-            (directory / value).lexically_normal().string().c_str());
+        std::filesystem::path const mesh = meshFile(directory, value);
+        if (mesh.empty())
+        {
+            continue;
+        }
+        filename.set_value(mesh.lexically_normal().string().c_str());
         changed = true;
     }
 

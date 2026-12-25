@@ -108,6 +108,19 @@ TEST(MujocoBackend, AttachesAndDetachesAToolChain)
 }
 
 // -----------------------------------------------------------------------------
+TEST(MujocoBackend, FindsTheMeshesOfARosPackage)
+{
+    // ros_arm/urdf/ros_arm.urdf names package://ros_arm/meshes/link.stl, as a
+    // ROS package does: the physics finds the file the view draws.
+    std::filesystem::path const urdf =
+        repoFile("tests/data/robots/ros_arm/urdf/ros_arm.urdf");
+    auto physics = std::make_unique<robotik::MujocoBackend>();
+    EXPECT_NO_THROW((void)physics->load(urdf));
+    robotik::RobotRuntime robot(urdf);
+    EXPECT_NO_THROW(robot.connect(std::move(physics)));
+}
+
+// -----------------------------------------------------------------------------
 TEST(RobotRuntime, MoveJointReachesTheCommand)
 {
     std::filesystem::path const urdf =

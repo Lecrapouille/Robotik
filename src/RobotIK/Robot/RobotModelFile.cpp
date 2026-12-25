@@ -34,6 +34,7 @@
 namespace pugi = robotik_rt_pugixml;
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -79,6 +80,26 @@ static Result<UrdfRobot> parseUrdf(std::filesystem::path const& p_urdf)
     for (pugi::xml_node node : robot.children("link"))
     {
         result.links.emplace_back(node.attribute("name").as_string());
+        // The physics (MuJoCo) reads STL and OBJ collision meshes, not
+        // COLLADA: its own message ("no decoder found") names no link.
+        for (pugi::xml_node collision : node.children("collision"))
+        {
+            std::string const mesh = collision.child("geometry")
+                                         .child("mesh")
+                                         .attribute("filename")
+                                         .as_string();
+            std::string extension = std::filesystem::path(mesh).extension().string();
+            std::ranges::transform(extension, extension.begin(),
+                                   [](unsigned char c) { return char(std::tolower(c)); });
+            if (extension == ".dae")
+            {
+                return failure("URDF '" + p_urdf.string() + "': link '" +
+                               result.links.back() + "': the physics cannot "
+                               "read the COLLADA collision mesh '" + mesh +
+                               "': give an STL or OBJ file (a .dae file is "
+                               "fine as a visual mesh)");
+            }
+        }
     }
     for (pugi::xml_node node : robot.children("joint"))
     {
@@ -88,7 +109,26 @@ static Result<UrdfRobot> parseUrdf(std::filesystem::path const& p_urdf)
                          std::nullopt,
                          std::nullopt,
                          0.0 };
-        if (pugi::xml_node const limit = node.child("limit"))
+        pugi::xml_node const limit = node.child("limit");
+        // The URDF reader of Pinocchio refuses these joints with a message
+        // that names neither the joint nor the attribute: say it here.
+        bool const needs_limit =
+            joint.type == "revolute" || joint.type == "prismatic";
+        if (needs_limit && !limit)
+        {
+            return failure("URDF '" + p_urdf.string() + "': joint '" +
+                           joint.name + "' (" + joint.type +
+                           ") has no <limit>: give lower, upper, velocity "
+                           "and effort");
+        }
+        if (limit && (!limit.attribute("velocity") || !limit.attribute("effort")))
+        {
+            return failure("URDF '" + p_urdf.string() + "': joint '" +
+                           joint.name + "': <limit> needs the attributes "
+                           "velocity and effort (the speed and the force or "
+                           "torque of the motor)");
+        }
+        if (limit)
         {
             if (pugi::xml_attribute const lower = limit.attribute("lower"))
             {

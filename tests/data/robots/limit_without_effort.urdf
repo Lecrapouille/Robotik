@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- The limit of 'joint' has no effort: the URDF reader refuses it. Used by
+     TestJoints.cpp. -->
+<robot name="limit_without_effort">
+  <link name="base_link"/>
+  <link name="link"/>
+  <joint name="joint" type="revolute">
+    <parent link="base_link"/><child link="link"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1" upper="1" velocity="1"/>
+  </joint>
+</robot>

@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- The collision mesh of 'link' is a COLLADA file, which the physics cannot
+     read. Used by TestJoints.cpp. -->
+<robot name="collada_collision">
+  <link name="base_link"/>
+  <link name="link">
+    <collision><geometry><mesh filename="meshes/link.dae"/></geometry></collision>
+  </link>
+  <joint name="joint" type="revolute">
+    <parent link="base_link"/><child link="link"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1" upper="1" velocity="1" effort="10"/>
+  </joint>
+</robot>
