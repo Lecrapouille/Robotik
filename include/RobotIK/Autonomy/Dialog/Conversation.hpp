@@ -31,6 +31,7 @@
 #include "RobotIK/Autonomy/Dialog/Tools.hpp"
 
 #include <deque>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -47,7 +48,8 @@ namespace robotik
 //! the person cannot tell. When: one per person the robot talks to, driven
 //! by a skill that hears and speaks (@c ConverseSkill). How: the loop of the
 //! Python decorator @c llm_form_fill, one step at a time:
-//! 1. a sentence that holds a keyword of a tool calls it at once;
+//! 1. a sentence that holds a keyword of a tool calls it at once, also
+//!    while the model thinks;
 //! 2. otherwise the model reads the exchange and calls a tool with what it
 //!    found (every argument optional), or answers in words;
 //! 3. the C++ checks the values (@ref DialogTools::check); a wrong value or a
@@ -267,6 +269,14 @@ private:
         std::string param{};  //!< Argument asked for.
         std::string speaker{}; //!< Whom the robot asks.
     };
+
+    // -------------------------------------------------------------------------
+    //! Looks for a keyword in every sentence not read yet. Found: the request
+    //! in progress, the thought of the model and the sentences before it are
+    //! dropped.
+    //! @return The tool to call, or nothing.
+    // -------------------------------------------------------------------------
+    std::optional<Call> hearKeyword();
 
     // -------------------------------------------------------------------------
     //! Starts to say the first sentence that can be said now.

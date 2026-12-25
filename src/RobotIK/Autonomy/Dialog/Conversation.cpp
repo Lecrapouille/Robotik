@@ -248,9 +248,40 @@ bool Conversation::isOffered(std::string_view p_tool) const
 }
 
 // -----------------------------------------------------------------------------
+std::optional<Conversation::Call> Conversation::hearKeyword()
+{
+    for (std::size_t i = 0U; i < m_inbox.size(); ++i)
+    {
+        std::string tool = m_tools.matchKeyword(m_inbox[i].second);
+        if (tool.empty() || !isOffered(tool))
+        {
+            continue;
+        }
+        // What was said before it is no longer wanted.
+        for (std::size_t k = 0U; k <= i; ++k)
+        {
+            m_messages.push_back(
+                { LanguageModel::Message::Role::User, m_inbox[k].second });
+        }
+        std::string speaker = std::move(m_inbox[i].first);
+        m_inbox.erase(m_inbox.begin(),
+                      m_inbox.begin() + static_cast<std::ptrdiff_t>(i) + 1);
+        drop();
+        return Call{ std::move(tool), {}, {}, std::move(speaker) };
+    }
+    return std::nullopt;
+}
+
+// -----------------------------------------------------------------------------
 Conversation::Step Conversation::update(std::string_view p_context,
                                         ObjectsByType const& p_objects)
 {
+    // A keyword (stop) wins over everything: it does not wait for the model
+    // that thinks, nor for the sentences heard before it.
+    if (std::optional<Call> urgent = hearKeyword())
+    {
+        return std::move(*urgent);
+    }
     if (m_pending != Pending::None)
     {
         std::optional<Result<LanguageModel::Reply>> reply = m_model.poll(m_ticket);
@@ -288,13 +319,6 @@ Conversation::Step Conversation::update(std::string_view p_context,
     m_inbox.pop_front();
     m_messages.push_back({ LanguageModel::Message::Role::User, text });
 
-    // A keyword (stop) wins over everything, without the model.
-    std::string const keyword = m_tools.matchKeyword(text);
-    if (!keyword.empty() && isOffered(keyword))
-    {
-        endRequest();
-        return Call{ keyword, {}, {}, std::move(speaker) };
-    }
     if (m_tool.empty())
     {
         m_speaker = speaker;

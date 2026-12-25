@@ -218,6 +218,7 @@ struct ParamSpec
     std::string question{};                //!< Asked when missing; may be empty.
     std::vector<std::string> examples{};   //!< Values a person may say.
     std::optional<std::string> fallback{}; //!< Used when not said.
+    std::optional<std::string> constant{}; //!< The only value: never another.
 };
 
 // ****************************************************************************
@@ -709,6 +710,23 @@ public:
                                            ObjectsByType const& p_objects);
 
     // -------------------------------------------------------------------------
+    //! Gives an argument its only value. A fallback is what the robot takes
+    //! when nobody says anything; a constant is a limit: nobody changes it,
+    //! neither the person nor the model. The robot never asks for it, the
+    //! model is told so, and @ref call refuses another value rather than do
+    //! something else than what was asked.
+    //! @param p_tool A bound tool.
+    //! @param p_param One of its arguments.
+    //! @param p_value The value, checked as for @ref setFallback.
+    //! @param p_objects Objects the robot knows, to check an entity.
+    //! @return As @ref setFallback.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> setConstant(std::string_view p_tool,
+                                           std::string_view p_param,
+                                           std::string p_value,
+                                           ObjectsByType const& p_objects);
+
+    // -------------------------------------------------------------------------
     //! Words that call a tool at once, without the model: "stop", "halt".
     //! The tool must take no required argument. A word matches a sentence
     //! that holds it as a whole word, whatever the case.
@@ -796,6 +814,13 @@ private:
     void add(ToolSpec p_spec, Invoker p_invoke, std::vector<Checker> p_checkers);
     //! @return The entry of a tool; throws std::logic_error when unknown.
     [[nodiscard]] Entry const& require(std::string_view p_tool) const;
+    //! Checks a value and writes it in @p p_field of an argument.
+    [[nodiscard]] Result<void>
+    setValue(std::string_view p_tool,
+             std::string_view p_param,
+             std::string const& p_value,
+             ObjectsByType const& p_objects,
+             std::optional<std::string> ParamSpec::* p_field);
 
     //! Tools, in the order bound.
     std::vector<Entry> m_tools;

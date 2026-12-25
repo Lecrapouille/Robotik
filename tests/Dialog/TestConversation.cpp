@@ -454,7 +454,10 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    void cancel(Ticket) override {}
+    void cancel(Ticket) override
+    {
+        ++cancelled;
+    }
 
     // -----------------------------------------------------------------------------
     [[nodiscard]] std::string getName() const override
@@ -464,6 +467,7 @@ public:
 
     Request last;      //!< Last request.
     bool down = false; //!< The server does not answer.
+    int cancelled = 0; //!< Requests nobody waits for any more.
 
 private:
 
@@ -493,4 +497,50 @@ TEST(Conversation, ARealModelChoosesTheWords)
         EXPECT_EQ(words->text, down ? "It is done." : "C'est fait.")
             << "a robot whose server is down still speaks";
     }
+}
+
+// -----------------------------------------------------------------------------
+TEST(Conversation, StopDoesNotWaitForTheModel)
+{
+    // The model thinks for a long time about the first sentence.
+    robotik::DialogTools const all = tools();
+    Translator model;
+    Conversation talk(all, model, {});
+    Conversation::Step step = say(talk, "Prends un cube");
+    ASSERT_TRUE(std::holds_alternative<Conversation::Thinking>(step));
+    talk.hear("operator", "Le rouge");
+    step = say(talk, "Stop !");
+    auto const* call = std::get_if<Conversation::Call>(&step);
+    ASSERT_NE(call, nullptr) << "in the step that hears it";
+    EXPECT_EQ(call->tool, "stop");
+    EXPECT_EQ(model.cancelled, 1) << "nobody reads that answer";
+    // What was said before it is no longer wanted.
+    EXPECT_FALSE(talk.isThinking());
+    EXPECT_FALSE(talk.hasUnread());
+}
+
+// -----------------------------------------------------------------------------
+TEST(Tools, AConstantIsNotADefault)
+{
+    robotik::DialogTools all = tools();
+    robotik::ObjectsByType known = objects();
+    known["bin"].push_back("shelf");
+    ASSERT_TRUE(all.setConstant("put", "bin", "box", known));
+    EXPECT_FALSE(all.setConstant("put", "bin", "moon", known));
+
+    // Not said, or said right: the constant. The robot does not ask.
+    EXPECT_TRUE(all.check("put", { { "object", "red_cube" } }, known).empty());
+    for (robotik::ToolArgs const& args :
+         { robotik::ToolArgs{ { "object", "red_cube" } },
+           robotik::ToolArgs{ { "object", "red_cube" }, { "bin", " Box " } } })
+    {
+        auto const launch = all.call("put", args, known);
+        ASSERT_TRUE(launch) << launch.error();
+        EXPECT_EQ(launch.value().goal.at(0).atom.args.at(1), "box");
+    }
+    // Another value, although it exists: refused, and the message tells why.
+    auto const other = all.call(
+        "put", { { "object", "red_cube" }, { "bin", "shelf" } }, known);
+    ASSERT_FALSE(other);
+    EXPECT_NE(other.error().find("always box"), std::string::npos);
 }
