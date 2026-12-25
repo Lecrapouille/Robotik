@@ -41,6 +41,7 @@ scenarios:
   entries:
     - { id: walk_circle, name: Walk in a circle (panel), file: walk_circle.scenario.yaml, menu: Pretrained policy }
     - { id: serve_coffee, name: Serve coffee at home, file: serve_coffee.scenario.yaml, menu: Pretrained policy }
+    - { id: cafe, name: "A waiter: ask for a coffee", file: cafe.scenario.yaml, menu: Pretrained policy }
     - { id: serve_coffee_vision, name: Serve coffee seen by the head camera, file: serve_coffee_vision.scenario.yaml, menu: Pretrained policy }
     - { id: find_object, name: Find the cups with the head camera, file: find_object.scenario.yaml, menu: Pretrained policy }
     - { id: find_missing, name: Look for a cup that is not there, file: find_missing.scenario.yaml, menu: Pretrained policy }

@@ -13,10 +13,10 @@
     (at ?p - place)
     (visited ?p - place)
     (surface ?p - place)
-    (expected ?c - cup ?p - place)
+    (expected ?c - cup ?p - place)  ; the cup should be there: somebody said so
     (looked ?c - cup ?p - place)
     (doubt ?c - cup)
-    (on ?c - cup ?p - place)
+    (on ?c - cup ?p - place)        ; the cup stands on this table or counter
     (holding ?c - cup)
     (empty))
 

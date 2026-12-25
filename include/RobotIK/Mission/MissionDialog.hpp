@@ -48,6 +48,7 @@
 #include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Common/Status.hpp"
+#include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Mission/MissionSpec.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
@@ -82,7 +83,13 @@ inline constexpr std::string_view REPLY_SKILL = "Reply";
 //! fact @c tool_<skill> for a behavior tree), a goal (@ref Mission::achieve),
 //! or words.
 //!
-//! Limits: one robot listens; one request at a time (@ref DialogSpec::on_busy).
+//! With a role (@ref RoleSpec) the requests go to the @ref Agenda of the
+//! mission: the robot does them one after the other. When no plan reaches a
+//! goal, it asks a person for what it misses (@ref PlanningDomain::ask), and
+//! tells how the goal ends.
+//!
+//! Limits: one robot listens; one request at a time without a role
+//! (@ref DialogSpec::on_busy).
 //! A finished goal does not end the run: the robot waits for the next
 //! request. A scenario with @c user: lines ends when the last one is done
 //! (@ref isIdle); else with @c stop_when or its timeout. With several
@@ -236,6 +243,21 @@ private:
     void bindSkills(SkillScheduler const& p_skills);
     //! A goal of a request ended.
     void ended(Mission& p_mission, Status p_status);
+    //! Asks a person for a fact this goal misses, one not asked yet.
+    //! @return The key of the question, or empty: nothing to ask.
+    [[nodiscard]] std::string askAbout(Mission const& p_mission,
+                                       AgendaGoal const& p_goal);
+    //! A goal of the agenda ended: tells the person who asked for it.
+    void concluded(AgendaGoal const& p_goal, bool p_reached);
+    //! Gives up the goal parked when no answer will come.
+    void watchQuestion(Mission& p_mission);
+    //! Goals offered that the role serves; all of them without @c serve.
+    [[nodiscard]] static std::vector<std::string>
+    servedGoals(Mission const& p_mission);
+    //! Entity id of a PDDL object name (lower case).
+    [[nodiscard]] std::string idOf(std::string const& p_name) const;
+    //! Gives a request to the agenda.
+    void enqueue(Mission& p_mission, Launch const& p_launch);
     //! Starts what a tool returned.
     void launch(Mission& p_mission, Launch const& p_launch);
     //! The robot says words, to the person who asked.
@@ -269,8 +291,10 @@ private:
     std::size_t m_heard = 0U;
     //! Who asked the request in progress.
     std::string m_speaker;
-    //! A goal of a request runs.
+    //! A goal of a request runs (without a role).
     bool m_busy = false;
+    //! When the robot asked for a fact, on the clock of the mission.
+    Seconds m_asked_at{};
     //! The skill Reply, added at the start.
     SkillId m_think{};
     //! The model thinks (what the skill Reply reads).

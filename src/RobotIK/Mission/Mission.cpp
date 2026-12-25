@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
 
 #include "RobotIK/Autonomy/BeliefQueries.hpp"
@@ -75,6 +76,22 @@ Mission::Mission(RobotTeam& p_team,
             RobotContext{ m_cell_context, m_team.getDevices().robot() });
     }
     connectPerception();
+    if (m_spec.role)
+    {
+        if (!m_spec.controller.planner ||
+            !m_spec.controller.planner->goal.empty() ||
+            !m_spec.controller.planner->goal_pddl.empty() ||
+            !m_spec.controller.behavior_tree.empty() ||
+            m_spec.controller.grafcet)
+        {
+            throw std::invalid_argument(
+                "Mission: a role needs a planner without goal, and no other "
+                "controller");
+        }
+        m_role_planner = *m_spec.controller.planner;
+        m_learnt_planner = m_role_planner;
+        m_agenda = std::make_unique<Agenda>(*m_spec.role);
+    }
     if (m_spec.dialog)
     {
         m_dialog = std::make_unique<MissionDialog>(*m_spec.dialog);
@@ -108,6 +125,10 @@ void Mission::start()
          !m_spec.controller.planner->goal_pddl.empty()))
     {
         achieve(*m_spec.controller.planner);
+    }
+    if (m_agenda)
+    {
+        checkRole();
     }
     if (m_spec.controller.grafcet)
     {
@@ -242,6 +263,13 @@ void Mission::reset(Seed p_seed)
             }
         }
     }
+    if (m_agenda)
+    {
+        m_executor.reset();
+        m_learnt_planner = m_role_planner;
+        m_agenda_replans = 0U;
+        m_agenda->reset();
+    }
     if (m_executor)
     {
         m_executor->reset(p_seed);
@@ -287,7 +315,22 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
     {
         beforeDecide(before, elapsed);
         setTime(before, elapsed);
-        if (m_executor && !m_controller_stopped)
+        if (m_agenda && !m_controller_stopped)
+        {
+            if (m_agenda->hasNext())
+            {
+                nextGoal();
+            }
+            if (m_agenda->isRunning())
+            {
+                endGoal(m_executor->tick(m_cell_context));
+            }
+            // Without anybody to serve, the run ends with the last goal.
+            m_status = m_dialog || !m_agenda->isDone() ? Status::RUNNING
+                       : m_agenda->countFailed() > 0U  ? Status::FAILURE
+                                                       : Status::SUCCESS;
+        }
+        else if (m_executor && !m_controller_stopped)
         {
             m_status = m_executor->tick(m_cell_context);
             if (m_dialog &&
@@ -332,7 +375,7 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
 bool Mission::hasController() const
 {
     return m_tree != nullptr || m_executor != nullptr || m_grafcet != nullptr ||
-           m_dialog != nullptr;
+           m_dialog != nullptr || m_agenda != nullptr;
 }
 
 // -----------------------------------------------------------------------------
@@ -477,6 +520,144 @@ void Mission::achieve(PlannerSpec p_spec)
     m_spec.controller.planner = std::move(p_spec);
     m_status = Status::IDLE;
     m_controller_stopped = false;
+}
+
+// -----------------------------------------------------------------------------
+void Mission::checkRole() const
+{
+    RoleSpec const& role = *m_spec.role;
+    // The executor checks the domain, the facts and the goals, as for a goal
+    // of the scenario.
+    PlannerSpec all = m_role_planner;
+    all.method = PlannerMethod::Search;
+    all.goal = role.goals;
+    all.goal.insert(all.goal.end(), role.rest.begin(), role.rest.end());
+    PlanExecutor const checked(
+        all, m_entities, m_planning, m_spec.id, *m_factory, *m_scheduler);
+    DomainSchema const& domain = checked.schema();
+    for (Literal const& served : role.serve)
+    {
+        std::string const where = "mission.serve: " + toString(served) + ": ";
+        auto const predicate = domain.predicates.find(served.atom.predicate);
+        if (!served.positive || predicate == domain.predicates.end())
+        {
+            throw std::runtime_error(
+                where + (served.positive ? "unknown predicate"
+                                         : "a goal to serve is not negative"));
+        }
+        std::size_t const count = predicate->second.types.size();
+        if (count != served.atom.args.size())
+        {
+            throw std::runtime_error(where + "expects " +
+                                     std::to_string(count) + " argument(s)");
+        }
+        if (std::ranges::count_if(role.serve,
+                                  [&served](Literal const& p_other) noexcept
+                                  {
+                                      return p_other.atom.predicate ==
+                                             served.atom.predicate;
+                                  }) > 1)
+        {
+            throw std::runtime_error(where + "a predicate is served once");
+        }
+        if (std::ranges::find(m_planning.getOffered(), served.atom.predicate) ==
+            m_planning.getOffered().end())
+        {
+            throw std::runtime_error(where +
+                                     "the logic does not offer this goal "
+                                     "(PlanningDomain::offer)");
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Mission::nextGoal()
+{
+    AgendaGoal const& next = m_agenda->start();
+    PlannerSpec spec = m_learnt_planner;
+    spec.goal = next.goal;
+    spec.goal_pddl = next.goal_pddl;
+    try
+    {
+        achieve(std::move(spec));
+    }
+    catch (std::runtime_error const& error)
+    {
+        // The goals of the role are checked at the start: this one comes
+        // from a person, and must not stop the robot.
+        if (next.origin != AgendaGoal::Origin::Request)
+        {
+            throw;
+        }
+        AgendaGoal const refused = next;
+        m_agenda->end(false);
+        if (m_dialog)
+        {
+            m_dialog->concluded(refused, false);
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Mission::endGoal(Status p_status)
+{
+    if (p_status != Status::SUCCESS && p_status != Status::FAILURE)
+    {
+        return;
+    }
+    bool const reached = p_status == Status::SUCCESS;
+    AgendaGoal const goal = *m_agenda->getCurrent();
+    m_agenda_replans += m_executor->replans();
+    if (!reached && m_dialog && m_executor->isStuck())
+    {
+        // No plan with what the robot knows: somebody may know more.
+        if (std::string question = m_dialog->askAbout(*this, goal);
+            !question.empty())
+        {
+            m_agenda->park(std::move(question));
+            m_executor.reset();
+            return;
+        }
+    }
+    m_agenda->end(reached);
+    if (m_dialog)
+    {
+        m_dialog->concluded(goal, reached);
+        m_executor.reset();
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Mission::learn(Literal const& p_fact)
+{
+    if (!m_agenda)
+    {
+        throw std::logic_error("Mission::learn: the mission has no role");
+    }
+    Literal fact = p_fact;
+    for (std::string& arg : fact.atom.args)
+    {
+        arg = lowerCase(arg);
+    }
+    // One value per object: a cup is expected in one place.
+    std::erase_if(m_learnt_planner.facts,
+                  [&fact](Literal const& p_known)
+                  {
+                      std::vector<std::string> const& a = p_known.atom.args;
+                      std::vector<std::string> const& b = fact.atom.args;
+                      return p_known.atom.predicate == fact.atom.predicate &&
+                             a.size() == b.size() && !a.empty() &&
+                             std::equal(a.begin(), a.end() - 1, b.begin());
+                  });
+    m_learnt_planner.facts.push_back(fact);
+    for (AskRule const& rule : m_planning.getAsked())
+    {
+        if (rule.predicate == fact.atom.predicate && rule.revise)
+        {
+            rule.revise(m_beliefs, p_fact.atom.args);
+        }
+    }
+    m_agenda->resume();
 }
 
 // -----------------------------------------------------------------------------
@@ -755,6 +936,15 @@ void Mission::measure(Metrics& p_metrics) const
         metrics.set("planner.steps",
                     static_cast<double>(m_executor->plan().size()));
         metrics.set("planner.done", static_cast<double>(m_executor->done()));
+    }
+    if (m_agenda)
+    {
+        metrics.set("mission.done", m_agenda->countDone());
+        metrics.set("mission.failed", m_agenda->countFailed());
+        metrics.set("mission.waiting",
+                    static_cast<double>(m_agenda->countWaiting()));
+        metrics.set("mission.questions", m_agenda->countQuestions());
+        metrics.set("mission.replans", m_agenda_replans);
     }
     if (m_grafcet)
     {

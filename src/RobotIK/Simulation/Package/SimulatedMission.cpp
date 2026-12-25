@@ -648,6 +648,13 @@ bool SimulatedMission::isDialogDone() const
     {
         return false;
     }
+    // A robot with a role also goes back to its place.
+    if (Agenda const* agenda = getAgenda();
+        agenda != nullptr && !agenda->isDone() &&
+        !findDialog()->isWaitingForAnswer())
+    {
+        return false;
+    }
     // A question nobody will answer ends the run as well.
     return findDialog()->isIdle(*this) || findDialog()->isWaitingForAnswer();
 }

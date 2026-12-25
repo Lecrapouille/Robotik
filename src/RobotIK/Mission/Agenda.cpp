@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+#include "RobotIK/Mission/Agenda.hpp"
+
+#include <stdexcept>
+#include <utility>
+
+namespace robotik
+{
+
+// -----------------------------------------------------------------------------
+Agenda::Agenda(RoleSpec p_role) : m_role(std::move(p_role))
+{
+    reset();
+}
+
+// -----------------------------------------------------------------------------
+void Agenda::reset()
+{
+    m_waiting.clear();
+    m_state = State::Idle;
+    m_done = 0U;
+    m_failed = 0U;
+    m_questions = 0U;
+    m_must_rest = !m_role.rest.empty();
+    if (!m_role.goals.empty())
+    {
+        m_waiting.push_back(
+            { .origin = AgendaGoal::Origin::Duty, .goal = m_role.goals });
+    }
+}
+
+// -----------------------------------------------------------------------------
+bool Agenda::add(AgendaGoal p_goal)
+{
+    if (m_waiting.size() >= MAX_WAITING)
+    {
+        return false;
+    }
+    m_waiting.push_back(std::move(p_goal));
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+bool Agenda::hasNext() const
+{
+    switch (m_state)
+    {
+        case State::Idle:
+            return !m_waiting.empty() || m_must_rest;
+        case State::Running:
+            return m_current.origin == AgendaGoal::Origin::Rest &&
+                   !m_waiting.empty();
+        case State::Parked:
+            return false;
+    }
+    return false;
+}
+
+// -----------------------------------------------------------------------------
+AgendaGoal const& Agenda::start()
+{
+    if (!hasNext())
+    {
+        throw std::logic_error("Agenda::start: no goal to start");
+    }
+    if (m_waiting.empty())
+    {
+        m_current = { .origin = AgendaGoal::Origin::Rest, .goal = m_role.rest };
+    }
+    else
+    {
+        m_current = std::move(m_waiting.front());
+        m_waiting.pop_front();
+        // The robot leaves its place: it goes back once all is done.
+        m_must_rest = !m_role.rest.empty();
+    }
+    m_state = State::Running;
+    return m_current;
+}
+
+// -----------------------------------------------------------------------------
+void Agenda::end(bool p_reached)
+{
+    if (m_state == State::Idle)
+    {
+        return;
+    }
+    m_state = State::Idle;
+    bool const rest = m_current.origin == AgendaGoal::Origin::Rest;
+    if (rest)
+    {
+        // Tried once: a robot that cannot go back does not try for ever.
+        m_must_rest = false;
+    }
+    if (!p_reached)
+    {
+        ++m_failed;
+    }
+    else if (!rest)
+    {
+        ++m_done;
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Agenda::park(std::string p_question)
+{
+    if (m_state == State::Running)
+    {
+        m_current.asked.push_back(std::move(p_question));
+        m_state = State::Parked;
+        ++m_questions;
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Agenda::resume()
+{
+    if (m_state != State::Idle && m_current.origin != AgendaGoal::Origin::Rest)
+    {
+        m_waiting.push_front(std::move(m_current));
+        m_state = State::Idle;
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Agenda::clear()
+{
+    m_waiting.clear();
+    m_state = State::Idle;
+}
+
+// -----------------------------------------------------------------------------
+void Agenda::stop()
+{
+    clear();
+    m_must_rest = false;
+}
+
+// -----------------------------------------------------------------------------
+bool Agenda::isBusy() const
+{
+    return !m_waiting.empty() || (m_state != State::Idle &&
+                                  m_current.origin != AgendaGoal::Origin::Rest);
+}
+
+} // namespace robotik

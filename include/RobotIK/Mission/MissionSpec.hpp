@@ -213,6 +213,7 @@ struct DialogSpec
     {
         Refuse,  //!< Says it is busy; the request is dropped.
         Replace, //!< Drops the goal in progress and takes the new one.
+        Queue,   //!< Does it later; with a role only (see RoleSpec).
     };
 
     //! The robot that listens and speaks; empty: the only robot.
@@ -240,6 +241,40 @@ struct DialogSpec
     OnBusy on_busy = OnBusy::Refuse;
     //! What the robot says when it starts a request.
     std::string acknowledge = "OK.";
+};
+
+// ****************************************************************************
+//! The role of the robots (@c mission: of a scenario, or an
+//! @c x.mission.yaml file): what they are for, not the steps to do.
+//!
+//! @code{.yaml}
+//! mission:
+//!   role: You are a waiter in a small cafe. Be polite and brief.
+//!   serve: [ (on ?cup ?place) ]     # what a person may ask, in any words
+//!   rest: [ (at station) ]          # when there is nothing else to do
+//!   planning:                       # as controller.planner, without goal
+//!     domain: scenarios/cafe.domain.pddl
+//! @endcode
+//!
+//! The mission decides when to plan, to ask, to answer and to go back
+//! (@ref Agenda). A capability is written once in C++, for every role: the
+//! goals a person may ask (@ref PlanningDomain::offer), the facts a person
+//! may tell (@ref PlanningDomain::ask), the skills. A role only chooses
+//! among them.
+// ****************************************************************************
+struct RoleSpec
+{
+    //! Goals reached without being asked, together, at the start of a run.
+    std::vector<Literal> goals{};
+    //! What a person may ask, among the goals the logic offers. An argument
+    //! starting with @c ? is said by the person, or asked by the robot; an
+    //! object is always this one, and never asked: @c (in ?cube box). Empty:
+    //! every goal offered.
+    std::vector<Literal> serve{};
+    //! Goal of a robot with nothing else to do. A request interrupts it.
+    std::vector<Literal> rest{};
+    //! How long the robot waits for the answer to a question it asked.
+    Seconds patience{ 30.0 };
 };
 
 // ****************************************************************************
@@ -276,6 +311,10 @@ struct MissionSpec
     InputValues inputs;
     //! A person talks to the robot (see DialogSpec); none when unset.
     std::optional<DialogSpec> dialog;
+    //! What the robots are for. It replaces the behavior tree, the GRAFCET
+    //! and the goal of the planner, and needs @c controller.planner for the
+    //! domain (without goal); none when unset.
+    std::optional<RoleSpec> role;
 };
 
 } // namespace robotik

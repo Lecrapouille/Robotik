@@ -65,6 +65,15 @@ Launch Launch::achievePddl(std::string p_pddl)
 }
 
 // -----------------------------------------------------------------------------
+Launch Launch::learn(Literal p_fact)
+{
+    Launch launch;
+    launch.kind = Kind::Learn;
+    launch.goal = { std::move(p_fact) };
+    return launch;
+}
+
+// -----------------------------------------------------------------------------
 Launch Launch::say(std::string p_text)
 {
     Launch launch;
@@ -273,17 +282,17 @@ void DialogTools::add(ToolSpec p_spec,
 }
 
 // -----------------------------------------------------------------------------
-void DialogTools::bindGoal(std::string p_name,
-                           std::string p_description,
-                           std::string p_predicate,
-                           std::vector<ParamSpec> p_params)
+//! Makes each argument an entity of its PDDL type.
+//! @return One check per argument: an object the robot knows.
+static std::vector<DialogTools::Checker>
+entityCheckers(std::vector<ParamSpec>& p_params, std::string const& p_name)
 {
-    std::vector<Checker> checkers;
+    std::vector<DialogTools::Checker> checkers;
     for (ParamSpec& param : p_params)
     {
         if (param.kind.empty())
         {
-            throw std::logic_error("DialogTools::bindGoal: the argument '" +
+            throw std::logic_error("DialogTools: the argument '" +
                                    param.name + "' of '" + p_name +
                                    "' has no PDDL type");
         }
@@ -301,6 +310,51 @@ void DialogTools::bindGoal(std::string p_name,
                 return success();
             });
     }
+    return checkers;
+}
+
+// -----------------------------------------------------------------------------
+void DialogTools::bindFact(std::string p_name,
+                           std::string p_description,
+                           std::string p_predicate,
+                           std::vector<ParamSpec> p_params)
+{
+    std::vector<Checker> checkers = entityCheckers(p_params, p_name);
+    ToolSpec spec{ std::move(p_name), std::move(p_description),
+                   std::move(p_params) };
+    Invoker invoker =
+        [predicate = std::move(p_predicate)](
+            std::span<ParamSpec const> p_specs,
+            ToolArgs const& p_args,
+            ObjectsByType const& p_objects,
+            std::span<std::string const>) -> Result<Launch>
+    {
+        Atom atom{ predicate, {} };
+        for (ParamSpec const& param : p_specs)
+        {
+            std::optional<std::string_view> const text =
+                detail::textOf(param, p_args);
+            if (!text)
+            {
+                return failure("the " + param.name + " is not said");
+            }
+            std::string id;
+            ROBOTIK_TRY_ASSIGN(
+                id, detail::parseEntity(*text, param.kind, p_objects));
+            atom.args.push_back(std::move(id));
+        }
+        return Launch::learn(Literal{ std::move(atom) });
+    };
+    add(std::move(spec), std::move(invoker), std::move(checkers));
+}
+
+// -----------------------------------------------------------------------------
+void DialogTools::bindGoal(std::string p_name,
+                           std::string p_description,
+                           std::string p_predicate,
+                           std::vector<ParamSpec> p_params)
+{
+    std::vector<Checker> checkers = entityCheckers(p_params, p_name);
     ToolSpec spec{ std::move(p_name), std::move(p_description),
                    std::move(p_params), true };
     Invoker invoker =

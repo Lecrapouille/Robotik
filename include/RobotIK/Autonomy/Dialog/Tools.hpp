@@ -258,13 +258,14 @@ struct Launch
     {
         Skill,   //!< Run the skill @ref name.
         Achieve, //!< Reach the goal @ref goal (or @ref goal_pddl).
+        Learn,   //!< Believe the facts @ref goal: a person told them.
         Say,     //!< Say @ref text: an answer, no action.
         Refuse,  //!< Say why the robot does not do it (@ref text).
     };
 
     Kind kind = Kind::Say;            //!< What to do.
     std::string name{};               //!< Skill to run.
-    std::vector<Literal> goal{};      //!< Conjunction to reach.
+    std::vector<Literal> goal{};      //!< Conjunction to reach, or facts told.
     std::string goal_pddl{};          //!< Goal in PDDL when literals cannot say it (exists).
     std::string text{};               //!< Sentence to say.
 
@@ -274,6 +275,8 @@ struct Launch
     [[nodiscard]] static Launch achieve(std::vector<Literal> p_goal);
     //! @param p_pddl A goal in PDDL, for what literals cannot say (exists).
     [[nodiscard]] static Launch achievePddl(std::string p_pddl);
+    //! @param p_fact What a person told the robot.
+    [[nodiscard]] static Launch learn(Literal p_fact);
     //! @param p_text Words to say; nothing is run.
     [[nodiscard]] static Launch say(std::string p_text);
     //! @param p_why Why the robot does not do it.
@@ -670,6 +673,21 @@ public:
     //!   @c kind.
     // -------------------------------------------------------------------------
     void bindGoal(std::string p_name,
+                  std::string p_description,
+                  std::string p_predicate,
+                  std::vector<ParamSpec> p_params);
+
+    // -------------------------------------------------------------------------
+    //! Binds a fact a person may tell as a tool: the call teaches
+    //! @c (p_predicate a b ...) to the robot (@ref Launch::learn). Every
+    //! argument is required: half a fact teaches nothing.
+    //! @param p_name Name the model calls.
+    //! @param p_description What the fact means, for the model.
+    //! @param p_predicate PDDL predicate.
+    //! @param p_params As for @ref bindGoal.
+    //! @throws std::logic_error as @ref bindGoal.
+    // -------------------------------------------------------------------------
+    void bindFact(std::string p_name,
                   std::string p_description,
                   std::string p_predicate,
                   std::vector<ParamSpec> p_params);

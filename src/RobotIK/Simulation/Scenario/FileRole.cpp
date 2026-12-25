@@ -22,7 +22,7 @@ struct Spelling
     std::string_view extension;
 };
 
-static constexpr std::array<Spelling, 26> SPELLINGS{ {
+static constexpr std::array<Spelling, 28> SPELLINGS{ {
     { FileRole::World, ".world.yaml" },
     { FileRole::Scenario, ".scenario.yaml" },
     { FileRole::Rl, ".rl.yaml" },
@@ -37,6 +37,7 @@ static constexpr std::array<Spelling, 26> SPELLINGS{ {
     { FileRole::Grafcet, ".grafcet.json" },
     { FileRole::Llm, ".llm.yaml" },
     { FileRole::DialogScript, ".dialog_script.yaml" },
+    { FileRole::Mission, ".mission.yaml" },
     { FileRole::World, ".world.yml" },
     { FileRole::Scenario, ".scenario.yml" },
     { FileRole::Rl, ".rl.yml" },
@@ -49,6 +50,7 @@ static constexpr std::array<Spelling, 26> SPELLINGS{ {
     { FileRole::Regressions, ".regressions.yml" },
     { FileRole::Llm, ".llm.yml" },
     { FileRole::DialogScript, ".dialog_script.yml" },
+    { FileRole::Mission, ".mission.yml" },
 } };
 
 // -----------------------------------------------------------------------------
@@ -130,6 +132,7 @@ bool runnableRole(std::filesystem::path const& p_file)
         case FileRole::Grafcet:     // read by a scenario.
         case FileRole::Llm:         // read by a scenario (dialog).
         case FileRole::DialogScript: // read by a scenario (dialog).
+        case FileRole::Mission:      // read by a scenario.
             break;
     }
     return false;

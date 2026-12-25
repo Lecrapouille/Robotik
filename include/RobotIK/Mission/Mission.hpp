@@ -61,6 +61,7 @@
 namespace robotik
 {
 
+class Agenda;
 class MissionDialog;
 
 // ****************************************************************************
@@ -224,8 +225,23 @@ public:
     //! @throws std::runtime_error when the domain, the goal, the objects and
     //!   the bindings do not agree (every problem is listed), or when the
     //!   controller is a behavior tree.
+    //!
+    //! The goal replaces the one in progress, whose skills are cancelled. In a
+    //! mission with a role (@ref RoleSpec) use @ref getAgenda instead: a goal
+    //! given here is dropped when the agenda starts its next one.
     // -------------------------------------------------------------------------
     void achieve(PlannerSpec p_spec);
+
+    // -------------------------------------------------------------------------
+    //! Teaches a fact to the robot, for every next plan of its role: the fact
+    //! replaces the one known for the same first arguments, then the beliefs
+    //! are revised (@ref PlanningDomain::ask). The goal that waited for this
+    //! answer starts again.
+    //! @param p_fact A fact of a predicate a person may tell, its arguments as
+    //!   entity ids.
+    //! @throws std::logic_error when the mission has no role.
+    // -------------------------------------------------------------------------
+    void learn(Literal const& p_fact);
 
     // -------------------------------------------------------------------------
     //! Stops ticking the controller (behavior tree, plan); the robots,
@@ -304,6 +320,21 @@ public:
     [[nodiscard]] MissionDialog const* findDialog() const
     {
         return m_dialog.get();
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return What the robots have to do, or null without a role
+    //!   (@ref MissionSpec::role).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Agenda* getAgenda()
+    {
+        return m_agenda.get();
+    }
+
+    //! @copydoc getAgenda()
+    [[nodiscard]] Agenda const* getAgenda() const
+    {
+        return m_agenda.get();
     }
 
     // -------------------------------------------------------------------------
@@ -624,6 +655,12 @@ private:
     void perceive();
     //! Adds the generic skills (@c Home, @c Stop...) to the scheduler.
     void addSkills();
+    //! Checks the role before the run: every goal, what is served.
+    void checkRole() const;
+    //! Starts the next goal of the agenda, if any.
+    void nextGoal();
+    //! The goal of the agenda ended: asks a person, or counts it.
+    void endGoal(Status p_status);
     //! Builds the behavior tree of the mission, if it has one.
     void loadTree();
     //! Clock of the behavior trees and of the planner: the clock of the
@@ -695,6 +732,14 @@ private:
     PlanningDomain m_planning;
     //! After the factory and the scheduler it uses.
     std::unique_ptr<PlanExecutor> m_executor;
+    //! What the robots have to do; null without a role.
+    std::unique_ptr<Agenda> m_agenda;
+    //! Planner of the role as written, and with the facts learnt since the
+    //! reset. Without goal.
+    PlannerSpec m_role_planner;
+    PlannerSpec m_learnt_planner;
+    //! Replans of the goals of the agenda that ended.
+    std::uint32_t m_agenda_replans = 0U;
     //! GRAFCET of the mission, or null. After the scheduler it uses.
     std::unique_ptr<GrafcetController> m_grafcet;
     //! The conversation with the people; null without @c dialog: section.

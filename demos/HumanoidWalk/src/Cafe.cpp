@@ -577,6 +577,8 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
                                  findCup(p_context, p_args[0]),
                                  requireStop(p_args[1]));
                    });
+    // "A coffee at the first table, please."
+    domain.offer("on");
     domain.bind("stand", { "Stand" });
     domain.bind("walk", { "WalkTo({1})" });
     domain.bind("pickup", { "PickUp({0}, {1})" });
@@ -600,6 +602,15 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
                                p_context.beliefs.recall("doubt_" + p_args[0])
                                    .value_or(0.0) > 0.0);
                        });
+        // A person may tell where a cup is. The robot then trusts this place
+        // again, even when it looked there before.
+        domain.ask("expected",
+                   "I cannot find the {0}. Where is it?",
+                   [](Beliefs& p_beliefs, Args p_args)
+                   {
+                       p_beliefs.remember(
+                           "looked_" + p_args[0] + "_" + p_args[1], 0.0);
+                   });
         domain.bind("inspect", { "Inspect({0}, {1})" });
         domain.bind("search", { "Search({0}, {1})" });
     }

@@ -156,7 +156,9 @@ void MissionDialog::start(Mission& p_mission)
         m_domain = schema.take();
     }
     // --- What a person may ask: decided in C++, never in the scenario. -----
-    std::vector<std::string> const& goals = p_mission.planning().getOffered();
+    std::vector<std::string> const goals =
+        spec.role ? servedGoals(p_mission)
+                  : p_mission.planning().getOffered();
     if (!goals.empty())
     {
         if (!m_domain)
@@ -167,6 +169,16 @@ void MissionDialog::start(Mission& p_mission)
                 "(controller: planner:)");
         }
         Result<void> bound = bindGoals(m_tools, *m_domain, goals);
+        if (!bound)
+        {
+            throw std::runtime_error("dialog: " + bound.error());
+        }
+    }
+    if (spec.role)
+    {
+        // A fact is used by the next plans of the role.
+        Result<void> const bound =
+            bindFacts(m_tools, *m_domain, p_mission.planning().getAsked());
         if (!bound)
         {
             throw std::runtime_error("dialog: " + bound.error());
@@ -183,6 +195,31 @@ void MissionDialog::start(Mission& p_mission)
 
     // --- Values never asked (defaults:). -------------------------------------
     ObjectsByType const known = objects(p_mission);
+    for (Literal const& served :
+         spec.role ? spec.role->serve : std::vector<Literal>{})
+    {
+        // (in ?cube box): the bin of this role is always the box.
+        std::vector<ParamSpec> const params =
+            paramsOf(m_domain->predicates.at(served.atom.predicate));
+        for (std::size_t i = 0U; i < params.size(); ++i)
+        {
+            std::string const& arg = served.atom.args[i];
+            if (arg.starts_with('?'))
+            {
+                continue;
+            }
+            Result<void> const set = m_tools.setFallback(
+                std::string(GOAL_TOOL_PREFIX) + served.atom.predicate,
+                params[i].name,
+                idOf(arg),
+                known);
+            if (!set)
+            {
+                throw std::runtime_error("mission.serve: " + toString(served) +
+                                         ": " + set.error());
+            }
+        }
+    }
     for (auto const& [tool, values] : m_spec.defaults)
     {
         std::string name = std::string(GOAL_TOOL_PREFIX) + tool;
@@ -237,6 +274,19 @@ void MissionDialog::start(Mission& p_mission)
                    .wait = false,
                    .robot = m_robot },
         std::make_unique<ReplySkill>(m_thinking, m_model_error));
+}
+
+// -----------------------------------------------------------------------------
+std::string MissionDialog::idOf(std::string const& p_name) const
+{
+    for (auto const& [id, kind] : m_entities)
+    {
+        if (!kind.empty() && lowerCase(id) == p_name)
+        {
+            return id;
+        }
+    }
+    return p_name;
 }
 
 // -----------------------------------------------------------------------------
@@ -340,8 +390,13 @@ void MissionDialog::bindSkills(SkillScheduler const& p_skills)
 bool MissionDialog::isIdle(Mission const& p_mission) const
 {
     if (m_conversation == nullptr || m_conversation->isThinking() ||
-        m_conversation->hasUnread() || m_conversation->isWaitingForAnswer() ||
-        m_busy)
+        m_conversation->hasUnread() || m_conversation->hasToSpeak() ||
+        m_conversation->isWaitingForAnswer() || m_busy)
+    {
+        return false;
+    }
+    if (Agenda const* agenda = p_mission.getAgenda();
+        agenda != nullptr && agenda->isBusy())
     {
         return false;
     }
@@ -494,7 +549,7 @@ void MissionDialog::step(Mission& p_mission)
     }
     else if (auto const* words = std::get_if<Conversation::Say>(&next))
     {
-        say(p_mission, "say", words->text);
+        say(p_mission, words->code, words->text);
     }
     else if (auto const* stop = std::get_if<Conversation::GiveUp>(&next))
     {
@@ -512,10 +567,12 @@ void MissionDialog::step(Mission& p_mission)
         if (!launched)
         {
             say(p_mission, "refuse", launched.error());
+            watchQuestion(p_mission);
             return;
         }
         launch(p_mission, launched.value());
     }
+    watchQuestion(p_mission);
 }
 
 // -----------------------------------------------------------------------------
@@ -567,6 +624,12 @@ void MissionDialog::launch(Mission& p_mission, Launch const& p_launch)
                 }
                 for (SkillId const id : ids)
                 {
+                    if (Agenda* agenda = p_mission.getAgenda();
+                        agenda != nullptr && skills.description(id).urgent)
+                    {
+                        // Stop means stop: not the next goal of the agenda.
+                        agenda->stop();
+                    }
                     (void)skills.request(id);
                     if (std::ranges::find(m_launched, id) == m_launched.end())
                     {
@@ -577,8 +640,20 @@ void MissionDialog::launch(Mission& p_mission, Launch const& p_launch)
             say(p_mission, "acknowledge", m_spec.acknowledge);
             return;
         }
+        case Launch::Kind::Learn:
+            for (Literal const& fact : p_launch.goal)
+            {
+                p_mission.learn(fact);
+            }
+            say(p_mission, "acknowledge", m_spec.acknowledge);
+            return;
         case Launch::Kind::Achieve:
         {
+            if (p_mission.getAgenda() != nullptr)
+            {
+                enqueue(p_mission, p_launch);
+                return;
+            }
             if (!m_base)
             {
                 say(p_mission, "refuse", "I have no planner.");
@@ -599,6 +674,207 @@ void MissionDialog::launch(Mission& p_mission, Launch const& p_launch)
             say(p_mission, "acknowledge", m_spec.acknowledge);
             return;
         }
+    }
+}
+
+// -----------------------------------------------------------------------------
+std::vector<std::string>
+MissionDialog::servedGoals(Mission const& p_mission)
+{
+    std::vector<Literal> const& serve = p_mission.getSpec().role->serve;
+    if (serve.empty())
+    {
+        return p_mission.planning().getOffered();
+    }
+    std::vector<std::string> goals;
+    for (Literal const& served : serve)
+    {
+        goals.push_back(served.atom.predicate);
+    }
+    return goals;
+}
+
+// -----------------------------------------------------------------------------
+void MissionDialog::enqueue(Mission& p_mission, Launch const& p_launch)
+{
+    Agenda& agenda = *p_mission.getAgenda();
+    bool const busy = agenda.isBusy();
+    if (busy && m_spec.on_busy == DialogSpec::OnBusy::Refuse)
+    {
+        say(p_mission, "busy", "I am busy; ask me again when I am done.");
+        return;
+    }
+    if (busy && m_spec.on_busy == DialogSpec::OnBusy::Replace)
+    {
+        agenda.clear();
+    }
+    if (!agenda.add({ .goal = p_launch.goal,
+                      .goal_pddl = p_launch.goal_pddl,
+                      .speaker = m_speaker }))
+    {
+        say(p_mission, "busy", "I have too much to do; ask me again later.");
+        return;
+    }
+    if (busy && m_spec.on_busy == DialogSpec::OnBusy::Queue)
+    {
+        m_conversation->tell("queued", "I will do it next.");
+        return;
+    }
+    say(p_mission, "acknowledge", m_spec.acknowledge);
+}
+
+// -----------------------------------------------------------------------------
+std::string MissionDialog::askAbout(Mission const& p_mission,
+                                    AgendaGoal const& p_goal)
+{
+    PlanExecutor const& executor = *p_mission.planner();
+    std::vector<ObservedAtom> const observed =
+        executor.observe(p_mission.getCellContext());
+    // The objects of what is not done yet: no question about the others.
+    std::vector<PlanningObject> concerned;
+    for (Literal const& literal : p_goal.goal)
+    {
+        std::vector<PlanningObject> objects;
+        for (std::string const& arg : literal.atom.args)
+        {
+            for (PlanningObject const& object : executor.objects())
+            {
+                if (object.name == lowerCase(arg))
+                {
+                    objects.push_back(object);
+                }
+            }
+        }
+        bool const done = std::ranges::any_of(
+            observed,
+            [&](ObservedAtom const& p_atom)
+            {
+                return p_atom.first.predicate == literal.atom.predicate &&
+                       std::ranges::equal(p_atom.first.args,
+                                          objects,
+                                          {},
+                                          {},
+                                          &PlanningObject::id) &&
+                       p_atom.second ==
+                           (literal.positive ? Truth::True : Truth::False);
+            });
+        if (!done)
+        {
+            concerned.insert(concerned.end(), objects.begin(), objects.end());
+        }
+    }
+    for (AskRule const& rule : p_mission.planning().getAsked())
+    {
+        PredicateSchema const& predicate =
+            m_domain->predicates.at(rule.predicate);
+        std::vector<ParamSpec> const params = paramsOf(predicate);
+        // The first argument tells the question: one per object concerned.
+        for (std::size_t first = 0U;
+             first < (params.size() > 1U ? concerned.size() : 1U);
+             ++first)
+        {
+            std::vector<std::string> known;
+            for (std::size_t i = 0U; i + 1U < params.size(); ++i)
+            {
+                auto const from =
+                    concerned.begin() +
+                    static_cast<std::ptrdiff_t>(i == 0U ? first : 0U);
+                auto const to = i == 0U ? from + 1 : concerned.end();
+                auto const match = std::find_if(
+                    from,
+                    to,
+                    [&](PlanningObject const& p_object)
+                    {
+                        return isA(*m_domain,
+                                   p_object.type,
+                                   predicate.types[i]) &&
+                               std::ranges::find(known, p_object.id) ==
+                                   known.end();
+                    });
+                if (match == to)
+                {
+                    break;
+                }
+                known.push_back(match->id);
+            }
+            if (known.size() + 1U != params.size())
+            {
+                continue;
+            }
+            std::string key = rule.predicate;
+            ToolArgs args;
+            for (std::size_t i = 0U; i < known.size(); ++i)
+            {
+                key += " " + known[i];
+                args[params[i].name] = known[i];
+            }
+            if (std::ranges::find(p_goal.asked, key) != p_goal.asked.end())
+            {
+                continue;
+            }
+            if (!p_goal.speaker.empty())
+            {
+                m_speaker = p_goal.speaker;
+            }
+            m_conversation->ask(std::string(FACT_TOOL_PREFIX) + rule.predicate,
+                                std::move(args),
+                                params.back().name,
+                                expand(rule.question, known),
+                                m_speaker);
+            m_asked_at = p_mission.team().time();
+            return key;
+        }
+    }
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+void MissionDialog::concluded(AgendaGoal const& p_goal, bool p_reached)
+{
+    if (p_goal.origin == AgendaGoal::Origin::Rest || (p_reached && !m_spec.narrate))
+    {
+        return;
+    }
+    if (!p_goal.speaker.empty())
+    {
+        m_speaker = p_goal.speaker;
+    }
+    if (p_reached)
+    {
+        m_conversation->tell("done", "It is done.");
+    }
+    else
+    {
+        // Always said: a person does not wait for a robot that gave up.
+        m_conversation->tell("failed", "I could not do it.");
+    }
+}
+
+// -----------------------------------------------------------------------------
+void MissionDialog::watchQuestion(Mission& p_mission)
+{
+    Agenda* agenda = p_mission.getAgenda();
+    if (agenda == nullptr || !agenda->isParked())
+    {
+        return;
+    }
+    bool const open =
+        m_conversation->isThinking() || m_conversation->hasUnread() ||
+        m_conversation->hasToSpeak() || m_conversation->isWaitingForAnswer();
+    if (!open)
+    {
+        // The person does not know, or talked about something else: the
+        // conversation said why it stops.
+        agenda->end(false);
+        return;
+    }
+    if (p_mission.team().time() - m_asked_at >
+        p_mission.getSpec().role->patience)
+    {
+        AgendaGoal const goal = *agenda->getCurrent();
+        m_conversation->drop();
+        agenda->end(false);
+        concluded(goal, false);
     }
 }
 

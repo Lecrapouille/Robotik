@@ -21,6 +21,11 @@ world:
           rpy: [-2.1208, 0.0, -1.5708]
           resolution: [640, 360]
           frequency: 10
+        # The ears and the voice of the waiter (cafe.scenario.yaml): a
+        # perfect transcript of what is said in the room.
+        ear: { type: microphone, range: 8.0 }
+      actuators:
+        voice: { type: speaker }
     # Kitchen, living room, tables and chairs: move a table here and in
     # the mesh together.
     - id: room

@@ -69,6 +69,7 @@ enum class FileRole
     Grafcet,     //!< @c x.grafcet.json: a GRAFCET of TimedPetriNetEditor.
     Llm,         //!< @c x.llm.yaml: a language model a dialog talks to.
     DialogScript, //!< @c x.dialog_script.yaml: replies of a scripted model.
+    Mission,     //!< @c x.mission.yaml: the role of the robots.
     //! No known double extension.
     Unknown,
 };
