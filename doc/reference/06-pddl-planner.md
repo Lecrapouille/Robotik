@@ -21,8 +21,10 @@ A scenario can give a goal instead of a behavior tree: `controller.planner` name
 | `parallel` | true | Run together the steps that do not depend on each other ([Steps that run together](../concepts/08-pddl-planner.md#-steps-that-run-together)); `false` runs the plan step by step |
 | `search` | `lama` | Kairos search: `ff`, `lama`, `eager-lama`, `novelty`, `lama-novelty`, `ehc`, `goals` |
 | `timeout` | 10 | Wall-clock limit of one search, in seconds |
+| `latency` | 0 | Seconds of the mission clock between the request and the plan. The search runs in its own thread and the robot goes on; the plan is used after exactly this time, so a run stays reproducible. 0: the step waits for the plan. Not with `pabt` |
+| `background` | false | `true`: a step never waits for the search, and the plan is used when it is found. For a real robot: two runs may differ |
 
-A scenario has `behavior_tree` **or** `planner`, not both.
+A scenario has `behavior_tree` **or** `planner`, not both. The section `mission.planning` takes the same keys, without `goal` ([Mission](04-scenario-file.md#-mission)).
 
 Beliefs older than `perception.max_age` (seconds, infinite by default) are unknown to the planner: an observer does not plan on what the robot saw long ago.
 

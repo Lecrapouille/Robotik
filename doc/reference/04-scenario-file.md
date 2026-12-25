@@ -43,6 +43,7 @@ scenario:
 | `world` | The world file, relative to the package root (see below) |
 | `seed` | Master seed. The layout, the sensor noise and the random faults come from it |
 | `controller` | The default strategy: a `behavior_tree`, a goal for the PDDL `planner` ([The PDDL planner: reference](06-pddl-planner.md)), or a `grafcet` ([GRAFCET](#-grafcet)). One of them at most. Without it, the plugin scenario logic drives the robot. `decision_period` (s, default 0: each step) is the time between two decisions: the controller, the skills and the faults tick at this period, the robots move and sense at each step. The time a skill gets is the period. One thread and one clock, so a run with a period gives the same result each time |
+| `mission` | The role of the robots, in place of a `controller`: a section, or the path of an `x.mission.yaml` file ([Mission](#-mission)) |
 | `trajectories` | Named paths, one file each ([Trajectories](#-trajectories)) |
 | `perception` | Where the beliefs come from: `fidelity`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)), where they are written: `frame` ([Belief frame](#-belief-frame)), and if the objects are tracked: `tracking` ([Track the objects](#-track-the-objects)). A `sensed` level has the cameras drawn by the GPU: a host without OpenGL (`robotik-run`) refuses it ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). `blind` is removed: a load error says what to write |
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
@@ -72,6 +73,29 @@ scenario:
 ```
 
 A name may not leave the package. `..` and symbolic links are allowed, but the real file (its canonical path) must be inside the package folder; an absolute path is refused. Otherwise the load fails with the reason. So a package is a closed folder: you can copy or install it as a whole. A model of an asset pack is named by its id (`robotik.tools.vacuum`), not by a path.
+
+## 🎩 Mission
+
+A `mission` says what the robots are for, and the mission finds the steps ([A role instead of a script](../concepts/13-roles.md)). It replaces `controller.behavior_tree`, `planner` and `grafcet`; `controller.decision_period` stays. Write the section in the scenario, or in a file `x.mission.yaml` that several scenarios share:
+
+```yaml
+scenario:
+  mission: scenarios/cafe.mission.yaml
+  dialog: { script: scenarios/cafe.dialog_script.yaml }
+```
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `role` | the default of the dialog | Who the robot is and how it talks: the `system` text of the [dialog](#-dialog). Not with `dialog.system` |
+| `goals` | none | Literals to reach together at the start, without being asked |
+| `serve` | every goal offered | Goals that a person may ask, among those that the plugin offers (`PlanningDomain::offer`). An argument with `?` is said by the person or asked by the robot; an object is fixed. Each predicate once |
+| `rest` | none | Literals to reach when there is nothing else to do. A request interrupts it |
+| `patience` | 30 | Seconds that the robot waits for an answer before it gives up the goal |
+| `planning` | required | The keys of [`controller.planner`](06-pddl-planner.md#-controllerplanner), without `goal` and `goal_pddl` |
+
+`goals`, `serve` and `rest` take a list, or one literal alone. With a mission, `dialog.on_busy` is `queue` by default (a request waits for its turn) and `dialog.narrate` is `true`. The keys of a mission file cannot use the `inputs` of the scenario nor be replaced by an experiment: write the section in the scenario for that.
+
+Without a `dialog`, the run ends when the goals and the rest are done: the controller succeeds when all are reached. With a `dialog`, it ends as described in [The sentences of the user](#-the-sentences-of-the-user), once the robot is at rest again.
 
 ## 🏭 GRAFCET
 
@@ -413,7 +437,7 @@ hearing: { fidelity: text }
 | `script` | none | The replies of the scripted model: a file `x.dialog_script.yaml` |
 | `robot` | the only robot | The robot that listens and speaks |
 | `narrate` | `false` | Says each step of a plan as it starts, and how the goal ends |
-| `on_busy` | `refuse` | A request while a goal runs: `refuse` (the robot says it is busy) or `replace` (the new goal replaces the old one) |
+| `on_busy` | `refuse` | A request while a goal runs: `refuse` (the robot says it is busy) or `replace` (the new goal replaces the old one). With a [`mission`](#-mission) the default is to do it next |
 | `acknowledge` | `OK.` | What the robot says when a skill or a goal starts |
 
 The keys `tools`, `goals`, `role` and `language` of older scenarios are load errors that name what replaces them.
@@ -651,6 +675,8 @@ A value is a number, a metric, or a query on the world:
 | `time` | Simulated time (s) |
 | `time_of_day` | The hour of the clock, as the seconds since midnight: 36000 at 10:00 ([Time of day](#-time-of-day)) |
 | `controller.success` | 1 if the controller succeeded |
+| `mission.done`, `mission.failed` | Goals of a [mission](#-mission) reached (the rest is not counted), and not reached |
+| `mission.waiting`, `mission.questions`, `mission.replans` | Goals that wait for their turn, questions asked to a person, and new plans of the goals that ended |
 | `grafcet.firings` | Transitions fired by a GRAFCET controller ([GRAFCET](#-grafcet)) |
 | `motion.<robot>.max_acceleration`, `max_jerk` | Largest measured acceleration and jerk of any joint of the robot since the start, filtered over 20 ms, in the unit of each joint (rad or m per s², s³) ([Joint and linear moves](../concepts/06-joint-and-linear-moves.md)) |
 | `motion.<robot>.max_tracking_error` | Largest distance between the reference of a planned move and the measured joint (rad or m) |

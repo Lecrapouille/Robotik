@@ -21,6 +21,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Edit the documentation | `robotik-docs` | doc/README.md |
 | Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-four-small-programs.md |
 | Find a class or method | — | doc/reference/api/README.md |
+| Say what a robot is for, without steps (`mission:`, role, agenda) | `robotik-scenario` | doc/concepts/13-roles.md |
 | A word you do not know | — | doc/reference/glossary.md |
 | Change the core | — | doc/architecture/README.md |
 | Code in the control cycle, a motor driver, real time, allocations | `robotik-plugin` (Real-time design) | doc/architecture/14-the-real-time-core.md, .roadmaps/ROADMAP-TEMPS-REEL.md |
@@ -106,7 +107,9 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
   Mission/  the job of a team, on real robots or simulated: MissionSpec (data:
             controller, perception, dialog), Mission (on a RobotTeam&: step
             loop, start(), controllers, scheduler, beliefs, cameras; hooks a
-            simulation overrides), MissionDialog (microphone, model, speaker)
+            simulation overrides), MissionDialog (microphone, model, speaker),
+            RoleSpec + Agenda (`mission:`: goals, serve, rest; no steps: the
+            mission plans, asks a person when no plan is left, goes back)
   Simulation/
     Backends/ engines (Mujoco, External, Kinematic: KinematicJoints for a robot
               carried by such a base, KinematicBase: a mobile base without
@@ -250,7 +253,7 @@ sources. At run time the hosts find the built packages with
 - File names carry their role: `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
   `x.rl.yaml`, `x.bt.yaml`, `x.domain.pddl`, `x.trajectory.yaml`,
   `x.story.yaml`, `x.experiment.yaml`, `x.factory.yaml`, `x.regressions.yaml`,
-  `x.grafcet.json`, `x.llm.yaml` (in data/llms/ or ~/.config/robotik/llms/, chosen by name:
+  `x.grafcet.json`, `x.mission.yaml` (role of the robots, scenario key `mission:`), `x.llm.yaml` (in data/llms/ or ~/.config/robotik/llms/, chosen by name:
   `dialog.model`, `--llm`, Model list of the Conversation panel), `x.dialog_script.yaml`
   (doc/concepts/02-worlds-scenarios-experiments.md).
   id = name without `.yaml` and `.scenario`, other dots → `_`

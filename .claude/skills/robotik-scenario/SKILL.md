@@ -21,6 +21,8 @@ Unknown keys are refused at load (exit 1, "did you mean"): a new key needs
 its name in the `checkKeys` list of the reader (`ConfigNode::checkKeys`).
 Free values of the scenario logic go under `scenario.parameters` (not checked). Quote a
 text with a comma inside a flow map `{ name: "a, b" }`.
+`mission:` (section or `x.mission.yaml`) replaces `controller:` for a robot with a role
+(`serve`, `rest`, `goals`, `planning`; no steps): doc/concepts/13-roles.md.
 Edit `demos/...` (or `doc/tutorials/HelloWorld/...`), then `make <target>` (it overwrites `build/`).
 File names carry their role (doc/concepts/02-worlds-scenarios-experiments.md): `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
 `x.rl.yaml` (RL scenario), `x.bt.yaml`, `x.domain.pddl`,

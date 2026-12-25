@@ -1,3 +1,12 @@
+Next version:
+    * A role instead of a script: the section mission: (or x.mission.yaml)
+      says what a robot serves and where it rests; the mission plans, queues
+      the requests, asks a person when no plan is left, learns the answer
+    * PlanningDomain::ask: a fact that a person may tell
+    * Planner: latency and background run the search in its own thread; a
+      plan cancels only the skills it started
+    * Kairos 1.0.7
+
 Version 0.4.0:
     * Library split in three layers, Robot, Task and Package, over Common;
       make check-layers refuses an include upwards

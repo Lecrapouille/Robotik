@@ -224,7 +224,7 @@ With `planner.parallel: false` (one step at a time) the same plan ends at 39.61 
 
 The durations of the domain only order the plan: the executor waits for the skills, not for the clock. A skill that ends early does not wait for its planned duration.
 
-**Reproducible.** The planner runs inside a simulation step: simulated time does not move during the search. It uses one thread, a fixed search (`search: lama`) and no "anytime" improvement. The same seed gives the same plans. `timeout` is only a safety net on the wall clock.
+**Reproducible.** The planner runs inside a simulation step: simulated time does not move during the search. It uses one thread, a fixed search (`search: lama`) and no "anytime" improvement. The same seed gives the same plans. `timeout` is only a safety net on the wall clock. With `latency` or `background`, the search runs in its own thread and the robot goes on meanwhile ([The robot does not stop to think](13-roles.md#-the-robot-does-not-stop-to-think)).
 
 ### 🌱 Without search: a tree grown from the goal (PA-BT)
 
@@ -351,7 +351,7 @@ The `timeout` of the search is the only wall-clock time of a run. When a search 
 
 ## 🚧 Limits
 
-- A search blocks the step of the mission while it runs (see above).
+- A search blocks the step of the mission while it runs (see above), unless the planner has a `latency` or `background: true`.
 - The order between steps is read from the atoms each end of an action names. A quantified variable (`forall (?y - zone) ...`) matches any object, so a step with a `forall` waits for more steps than needed.
 - Two steps that overlap in a temporal plan and need the same exclusive resource are not ordered by the executor: the scheduler makes the second one wait for the resource.
 - Two steps running together share the blackboard of the tree: two `parameters` of the same name in parallel bindings would clash.
