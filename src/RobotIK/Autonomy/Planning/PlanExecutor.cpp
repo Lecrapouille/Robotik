@@ -24,9 +24,8 @@
 #include <sstream>
 #include <stdexcept>
 
-//! Plans dropped in a row because the beliefs changed during the search. The
-//! next one is used anyway: each step checks its effects, and a robot that
-//! plans for ever does nothing.
+//! Plans dropped in a row because the beliefs changed during the search; then
+//! the robot waits before it tries again, and counts a replan.
 #define MAX_STALE_PLANS 3U
 
 namespace robotik
@@ -108,6 +107,27 @@ char const* toString(PlanState p_state)
 }
 
 // -----------------------------------------------------------------------------
+char const* toString(PlanFailure p_failure)
+{
+    switch (p_failure)
+    {
+        case PlanFailure::None:
+            return "none";
+        case PlanFailure::NoPlan:
+            return "no plan";
+        case PlanFailure::GaveUp:
+            return "gave up";
+        case PlanFailure::BadSetup:
+            return "bad setup";
+        case PlanFailure::Step:
+            return "step failed";
+        case PlanFailure::Unstable:
+            return "unstable world";
+    }
+    return "?";
+}
+
+// -----------------------------------------------------------------------------
 char const* toString(StepStatus p_status)
 {
     switch (p_status)
@@ -148,7 +168,7 @@ PlanExecutor::PlanExecutor(PlannerSpec p_spec,
                            std::string const& p_name,
                            bt::NodeFactory& p_factory,
                            SkillScheduler& p_skills,
-                           std::unique_ptr<PlanningEngine> p_engine)
+                           std::shared_ptr<PlanningEngine> p_engine)
     : m_spec(std::move(p_spec)),
       m_domain(p_domain),
       m_factory(p_factory),
@@ -195,10 +215,11 @@ void PlanExecutor::cancel()
         m_tree->halt();
         m_tree.reset();
     }
-    if (m_request)
+    if (m_request || m_probe)
     {
         m_engine->cancel();
         m_request.reset();
+        m_probe.reset();
     }
     m_state = PlanState::Planning;
 }
@@ -431,7 +452,7 @@ void PlanExecutor::reset(Seed p_seed)
     cancel();
     m_seed = p_seed.value;
     m_stale = 0U;
-    m_no_plan = false;
+    m_cause = PlanFailure::None;
     m_resume = Seconds{};
     m_replans = 0U;
     m_failure.clear();
@@ -570,8 +591,7 @@ bt::Tree const* PlanExecutor::tree() const
 // ----------------------------------------------------------------------------
 void PlanExecutor::plan(CellContext const& p_context, std::string p_cause)
 {
-    bool const waits = m_spec.latency.value() > 0.0 || m_spec.background;
-    if (!waits)
+    if (!isThreaded())
     {
         PlanningRecord record = request(p_context, std::move(p_cause));
         record.result = m_engine->solve(record.problem, getOptions());
@@ -584,25 +604,64 @@ void PlanExecutor::plan(CellContext const& p_context, std::string p_cause)
         m_engine->submit(m_request->problem, getOptions());
         return;
     }
-    if (!isDue(p_context))
+    if (!isDue(*m_request, p_context))
     {
         return;
     }
     PlanningRecord record = std::move(*m_request);
     m_request.reset();
     record.result = m_engine->take();
-    // The robot went on during the search: a plan for a state of the world
-    // that is gone is not worth starting.
-    if (m_stale < MAX_STALE_PLANS &&
-        problemOf(observe(p_context)) != record.problem)
+    // The robot went on during the search. A plan that still works from the
+    // beliefs of now is good, whatever else changed; any other answer is
+    // about a world that is gone.
+    PlanningRecord now = request(p_context, record.cause);
+    if (now.problem != record.problem &&
+        !(solved(record.result) &&
+          m_engine->isValid(now.problem, record.result.steps)))
     {
-        ++m_stale;
-        m_request = request(p_context, "the beliefs changed during the search");
-        m_engine->submit(m_request->problem, getOptions());
+        if (++m_stale < MAX_STALE_PLANS)
+        {
+            now.cause = "the beliefs changed during the search";
+            m_request = std::move(now);
+            m_engine->submit(m_request->problem, getOptions());
+            return;
+        }
+        m_stale = 0U;
+        retry(p_context,
+              "the beliefs change faster than the search",
+              PlanFailure::Unstable);
         return;
     }
     m_stale = 0U;
-    accept(p_context, std::move(record));
+    now.result = std::move(record.result);
+    accept(p_context, std::move(now));
+}
+
+// ----------------------------------------------------------------------------
+void PlanExecutor::probe(CellContext const& p_supposed)
+{
+    m_probe = request(p_supposed, "would an answer help?");
+    if (isThreaded())
+    {
+        m_engine->submit(m_probe->problem, getOptions());
+    }
+    else
+    {
+        m_probe->result = m_engine->solve(m_probe->problem, getOptions());
+    }
+}
+
+// ----------------------------------------------------------------------------
+std::optional<bool> PlanExecutor::getProbe(CellContext const& p_context)
+{
+    if (!m_probe || (isThreaded() && !isDue(*m_probe, p_context)))
+    {
+        return std::nullopt;
+    }
+    bool const helps =
+        solved(isThreaded() ? m_engine->take() : m_probe->result);
+    m_probe.reset();
+    return helps;
 }
 
 // ----------------------------------------------------------------------------
@@ -624,17 +683,18 @@ PlanningRecord PlanExecutor::request(CellContext const& p_context,
     record.time = p_context.time;
     record.cause = std::move(p_cause);
     record.observed = observe(p_context);
-    record.problem = problemOf(record.observed);
+    record.problem = problemOf(record.observed, p_context.beliefs);
     return record;
 }
 
 // ----------------------------------------------------------------------------
-bool PlanExecutor::isDue(CellContext const& p_context) const
+bool PlanExecutor::isDue(PlanningRecord const& p_request,
+                         CellContext const& p_context) const
 {
     // The latency decides in a simulation: a search that lasts longer is
     // waited for, so that a slow computer gives the same run. Half a tick
     // of margin: the sum of the steps may round below it.
-    return p_context.time - m_request->time + p_context.dt * 0.5 >=
+    return p_context.time - p_request.time + p_context.dt * 0.5 >=
                m_spec.latency &&
            (!m_spec.background || m_engine->isReady());
 }
@@ -643,7 +703,6 @@ bool PlanExecutor::isDue(CellContext const& p_context) const
 void PlanExecutor::accept(CellContext const& p_context, PlanningRecord p_record)
 {
     PlanningRecord& record = p_record;
-    m_no_plan = !solved(record.result);
     m_plan.clear();
     m_done = 0U;
     m_tree.reset();
@@ -678,11 +737,16 @@ void PlanExecutor::accept(CellContext const& p_context, PlanningRecord p_record)
         // A wrong problem will not get better by waiting.
         if (result.status == PlanningResult::Status::Invalid)
         {
-            fail(std::move(why));
+            fail(std::move(why), PlanFailure::BadSetup);
         }
         else
         {
-            retry(p_context, std::move(why));
+            bool const none =
+                result.status == PlanningResult::Status::Unsolvable ||
+                result.status == PlanningResult::Status::NoPlanFound;
+            retry(p_context,
+                  std::move(why),
+                  none ? PlanFailure::NoPlan : PlanFailure::GaveUp);
         }
         return;
     }
@@ -811,6 +875,22 @@ void PlanExecutor::compile()
              << yamlQuoted(skip)
              << "\n        - Sequence:\n            name: \"Do\"\n"
              << "            children:\n";
+        // The world may have changed since the plan, or since the step
+        // before: what the action needs is read again.
+        std::string const start = "May start? " + title;
+        m_factory.registerNode(start,
+                               [this, k]()
+                               {
+                                   return std::make_unique<bt::CallbackLeaf>(
+                                       [this, k]()
+                                       {
+                                           return m_context != nullptr
+                                                      ? mayStart(k, *m_context)
+                                                      : bt::Status::FAILURE;
+                                       });
+                               });
+        yaml << "              - Action:\n                  name: "
+             << yamlQuoted(start) << "\n";
         for (std::string const& node : nodes(step))
         {
             yaml << "              - Action:\n                  name: "
@@ -857,7 +937,8 @@ void PlanExecutor::compile()
     if (!built)
     {
         fail("behavior tree of the plan: " + built.getError() +
-             " (a binding names a node that is not a skill?)");
+                 " (a binding names a node that is not a skill?)",
+             PlanFailure::BadSetup);
         return;
     }
     m_tree = std::move(built.getValue());
@@ -880,27 +961,17 @@ std::vector<std::string> PlanExecutor::nodes(GroundAction const& p_step) const
 }
 
 // ----------------------------------------------------------------------------
-std::vector<Literal> PlanExecutor::effects(std::size_t p_step,
-                                           bool& p_partial) const
+std::vector<Literal>
+PlanExecutor::ground(GroundAction const& p_step,
+                     ActionSchema const& p_action,
+                     std::vector<Literal> const& p_literals)
 {
     std::vector<Literal> result;
-    p_partial = true;
-    if (p_step >= m_plan.size())
+    auto const& parameters = p_action.parameters;
+    for (Literal const& literal : p_literals)
     {
-        return result;
-    }
-    GroundAction const& step = m_plan[p_step];
-    auto const action = m_schema.actions.find(step.name);
-    if (action == m_schema.actions.end())
-    {
-        return result;
-    }
-    p_partial = action->second.partial;
-    auto const& parameters = action->second.parameters;
-    for (Literal const& effect : action->second.effects)
-    {
-        Literal ground{ { effect.atom.predicate, {} }, effect.positive };
-        for (std::string const& arg : effect.atom.args)
+        Literal ground{ { literal.atom.predicate, {} }, literal.positive };
+        for (std::string const& arg : literal.atom.args)
         {
             auto const found =
                 std::ranges::find_if(parameters,
@@ -908,12 +979,64 @@ std::vector<Literal> PlanExecutor::effects(std::size_t p_step,
                                      { return "?" + p_parameter.name == arg; });
             std::size_t const index =
                 static_cast<std::size_t>(found - parameters.begin());
-            ground.atom.args.push_back(
-                index < step.args.size() ? lowerCase(step.args[index]) : arg);
+            ground.atom.args.push_back(index < p_step.args.size()
+                                           ? lowerCase(p_step.args[index])
+                                           : arg);
         }
         result.push_back(std::move(ground));
     }
     return result;
+}
+
+// ----------------------------------------------------------------------------
+std::vector<Literal> PlanExecutor::effects(std::size_t p_step,
+                                           bool& p_partial) const
+{
+    p_partial = true;
+    if (p_step >= m_plan.size())
+    {
+        return {};
+    }
+    GroundAction const& step = m_plan[p_step];
+    auto const action = m_schema.actions.find(step.name);
+    if (action == m_schema.actions.end())
+    {
+        return {};
+    }
+    p_partial = action->second.partial;
+    return ground(step, action->second, action->second.effects);
+}
+
+// ----------------------------------------------------------------------------
+bt::Status PlanExecutor::mayStart(std::size_t p_step,
+                                  CellContext const& p_context)
+{
+    if (p_step >= m_plan.size() || !m_spec.verify)
+    {
+        return bt::Status::SUCCESS;
+    }
+    GroundAction const& step = m_plan[p_step];
+    auto const action = m_schema.actions.find(step.name);
+    // An "over all" condition of a durative action may become true by the
+    // start of the action itself: only plain actions are checked.
+    if (action == m_schema.actions.end() || action->second.durative)
+    {
+        return bt::Status::SUCCESS;
+    }
+    for (Literal const& condition :
+         ground(step, action->second, action->second.preconditions))
+    {
+        Truth const value = evaluate(condition.atom, p_context);
+        if (value != Truth::Unknown &&
+            (value == Truth::True) != condition.positive)
+        {
+            m_check_failure = std::to_string(p_step + 1U) + ". " + label(step) +
+                              ": not started, " + toString(condition) +
+                              " no longer holds";
+            return bt::Status::FAILURE;
+        }
+    }
+    return bt::Status::SUCCESS;
 }
 
 // ----------------------------------------------------------------------------
@@ -1159,11 +1282,9 @@ Truth PlanExecutor::evaluate(Atom const& p_atom,
     {
         return Truth::Unknown;
     }
-    // A static predicate: true when listed in the facts.
-    bool const listed = std::ranges::any_of(m_spec.facts,
-                                            [&](Literal const& p_fact)
-                                            { return p_fact.atom == p_atom; });
-    return truth(listed);
+    // No sensor gives it: true when told by a person, or in the facts.
+    std::vector<Atom> const known = knownFacts(p_context.beliefs);
+    return truth(std::ranges::find(known, p_atom) != known.end());
 }
 
 // ----------------------------------------------------------------------------
@@ -1229,18 +1350,21 @@ std::string PlanExecutor::stepFailure() const
 }
 
 // ----------------------------------------------------------------------------
-void PlanExecutor::fail(std::string p_why)
+void PlanExecutor::fail(std::string p_why, PlanFailure p_failure)
 {
+    m_cause = p_failure;
     m_failure = std::move(p_why);
     m_state = PlanState::Failed;
 }
 
 // ----------------------------------------------------------------------------
-void PlanExecutor::retry(CellContext const& p_context, std::string p_cause)
+void PlanExecutor::retry(CellContext const& p_context,
+                         std::string p_cause,
+                         PlanFailure p_failure)
 {
     if (m_replans >= m_spec.max_replans)
     {
-        fail(p_cause + " (no replan left)");
+        fail(p_cause + " (no replan left)", p_failure);
         return;
     }
     ++m_replans;
@@ -1323,12 +1447,49 @@ PlanExecutor::observe(CellContext const& p_context) const
 // ----------------------------------------------------------------------------
 std::string PlanExecutor::problem(CellContext const& p_context) const
 {
-    return problemOf(observe(p_context));
+    return problemOf(observe(p_context), p_context.beliefs);
 }
 
 // ----------------------------------------------------------------------------
-std::string
-PlanExecutor::problemOf(std::vector<ObservedAtom> const& p_observed) const
+std::vector<Atom> PlanExecutor::knownFacts(Beliefs const& p_beliefs) const
+{
+    std::vector<Atom> facts;
+    std::vector<ToldFact> told;
+    for (ToldFact fact : p_beliefs.getTold())
+    {
+        // A predicate the robot observes is not taken from words; one the
+        // domain does not know is about something else.
+        auto const predicate = m_schema.predicates.find(fact.predicate);
+        if (predicate == m_schema.predicates.end() ||
+            predicate->second.derived ||
+            predicate->second.types.size() != fact.args.size() ||
+            m_domain.observer(fact.predicate) != nullptr)
+        {
+            continue;
+        }
+        for (std::string& arg : fact.args)
+        {
+            arg = lowerCase(arg);
+        }
+        facts.push_back({ fact.predicate, fact.args });
+        told.push_back(std::move(fact));
+    }
+    for (Literal const& fact : m_spec.facts)
+    {
+        ToldFact const prior{ fact.atom.predicate, fact.atom.args };
+        if (std::ranges::none_of(told,
+                                 [&prior](ToldFact const& p_told)
+                                 { return isAboutTheSame(p_told, prior); }))
+        {
+            facts.push_back(fact.atom);
+        }
+    }
+    return facts;
+}
+
+// ----------------------------------------------------------------------------
+std::string PlanExecutor::problemOf(std::vector<ObservedAtom> const& p_observed,
+                                    Beliefs const& p_beliefs) const
 {
     std::ostringstream text;
     text << "; Generated by RobotIK from the world, the scenario and the "
@@ -1346,14 +1507,15 @@ PlanExecutor::problemOf(std::vector<ObservedAtom> const& p_observed) const
     }
     text << "  (:init\n";
     std::set<std::string, std::less<>> written;
-    if (!m_spec.facts.empty())
+    std::vector<Atom> const known = knownFacts(p_beliefs);
+    if (!known.empty())
     {
-        text << "    ; facts of the scenario\n";
-        for (Literal const& fact : m_spec.facts)
+        text << "    ; facts of the scenario, and told by persons\n";
+        for (Atom const& fact : known)
         {
-            if (written.insert(toPddl(fact.atom)).second)
+            if (written.insert(toPddl(fact)).second)
             {
-                text << "    " << toPddl(fact.atom) << "\n";
+                text << "    " << toPddl(fact) << "\n";
             }
         }
     }
@@ -1653,7 +1815,8 @@ void PlanExecutor::compileBackchain(CellContext const& p_context,
     {
         m_tree.reset();
         fail("behavior tree grown from the goal: " + built.getError() +
-             " (a binding names a node that is not a skill?)");
+                 " (a binding names a node that is not a skill?)",
+             PlanFailure::BadSetup);
         return;
     }
     m_tree = std::move(built.getValue());

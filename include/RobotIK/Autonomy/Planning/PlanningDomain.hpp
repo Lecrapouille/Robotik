@@ -99,7 +99,10 @@ struct ActionBinding
 struct AskRule
 {
     //! What the robot believed and must believe no more, now that a person
-    //! told @p args: a place already searched may be searched again.
+    //! told @p args: a place already searched may be searched again. It
+    //! changes the beliefs it is given and nothing else: the mission also
+    //! calls it on a copy, to know whether an answer would help before it
+    //! asks.
     using Revise = std::function<void(Beliefs&, Args)>;
 
     //! PDDL predicate name.

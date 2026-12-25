@@ -10,6 +10,7 @@
 #include "RobotIK/Mission/MissionDialog.hpp"
 
 #include "RobotIK/Autonomy/BeliefQueries.hpp"
+#include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
@@ -89,7 +90,6 @@ Mission::Mission(RobotTeam& p_team,
                 "controller");
         }
         m_role_planner = *m_spec.controller.planner;
-        m_learnt_planner = m_role_planner;
         m_agenda = std::make_unique<Agenda>(*m_spec.role);
     }
     if (m_spec.dialog)
@@ -266,7 +266,7 @@ void Mission::reset(Seed p_seed)
     if (m_agenda)
     {
         m_executor.reset();
-        m_learnt_planner = m_role_planner;
+        m_investigating = false;
         m_agenda_replans = 0U;
         m_agenda->reset();
     }
@@ -321,9 +321,18 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
             {
                 nextGoal();
             }
-            if (m_agenda->isRunning())
+            if (m_agenda->isRunning() && m_investigating)
+            {
+                investigate();
+            }
+            else if (m_agenda->isRunning())
             {
                 endGoal(m_executor->tick(m_cell_context));
+            }
+            else if (m_dialog)
+            {
+                // A goal dropped (stop, another request): its skills end.
+                m_executor.reset();
             }
             // Without anybody to serve, the run ends with the last goal.
             m_status = m_dialog || !m_agenda->isDone() ? Status::RUNNING
@@ -511,8 +520,18 @@ void Mission::achieve(PlannerSpec p_spec)
         throw std::runtime_error("achieve: the controller is a GRAFCET; "
                                  "give a GRAFCET or a goal, not both");
     }
-    auto executor = std::make_unique<PlanExecutor>(
-        p_spec, m_entities, m_planning, m_spec.id, *m_factory, *m_scheduler);
+    if (!m_engine || m_engine_domain != p_spec.domain)
+    {
+        m_engine = makeKairosPlanner();
+        m_engine_domain = p_spec.domain;
+    }
+    auto executor = std::make_unique<PlanExecutor>(p_spec,
+                                                   m_entities,
+                                                   m_planning,
+                                                   m_spec.id,
+                                                   *m_factory,
+                                                   *m_scheduler,
+                                                   m_engine);
     executor->clock(treeClock());
     executor->maxAge(m_spec.perception.max_age);
     executor->reset(m_seed);
@@ -574,7 +593,8 @@ void Mission::checkRole() const
 void Mission::nextGoal()
 {
     AgendaGoal const& next = m_agenda->start();
-    PlannerSpec spec = m_learnt_planner;
+    m_investigating = false;
+    PlannerSpec spec = m_role_planner;
     spec.goal = next.goal;
     spec.goal_pddl = next.goal_pddl;
     try
@@ -593,7 +613,7 @@ void Mission::nextGoal()
         m_agenda->end(false);
         if (m_dialog)
         {
-            m_dialog->concluded(refused, false);
+            m_dialog->concluded(refused, PlanFailure::BadSetup);
         }
     }
 }
@@ -605,59 +625,68 @@ void Mission::endGoal(Status p_status)
     {
         return;
     }
-    bool const reached = p_status == Status::SUCCESS;
+    PlanFailure const cause = m_executor->getFailureCause();
+    if (cause == PlanFailure::NoPlan && m_dialog &&
+        m_agenda->getCurrent()->origin != AgendaGoal::Origin::Rest)
+    {
+        // Not for another cause: an answer does not repair a gripper, nor
+        // give time to a planner.
+        m_dialog->prepareQuestions(*this, *m_agenda->getCurrent());
+        m_investigating = true;
+        investigate();
+        return;
+    }
+    concludeGoal(cause);
+}
+
+// -----------------------------------------------------------------------------
+void Mission::investigate()
+{
+    std::optional<std::string> question =
+        m_dialog->nextQuestion(*this, *m_agenda->getCurrent());
+    if (!question)
+    {
+        return; // The planner searches.
+    }
+    m_investigating = false;
+    if (question->empty())
+    {
+        concludeGoal(PlanFailure::NoPlan);
+        return;
+    }
+    m_agenda_replans += m_executor->replans();
+    m_agenda->park(std::move(*question));
+    m_executor.reset();
+}
+
+// -----------------------------------------------------------------------------
+void Mission::concludeGoal(PlanFailure p_failure)
+{
     AgendaGoal const goal = *m_agenda->getCurrent();
     m_agenda_replans += m_executor->replans();
-    if (!reached && m_dialog && m_executor->isStuck())
-    {
-        // No plan with what the robot knows: somebody may know more.
-        if (std::string question = m_dialog->askAbout(*this, goal);
-            !question.empty())
-        {
-            m_agenda->park(std::move(question));
-            m_executor.reset();
-            return;
-        }
-    }
-    m_agenda->end(reached);
+    m_agenda->end(p_failure == PlanFailure::None);
     if (m_dialog)
     {
-        m_dialog->concluded(goal, reached);
+        m_dialog->concluded(goal, p_failure);
         m_executor.reset();
     }
 }
 
 // -----------------------------------------------------------------------------
-void Mission::learn(Literal const& p_fact)
+void Mission::learn(ToldFact p_fact)
 {
-    if (!m_agenda)
-    {
-        throw std::logic_error("Mission::learn: the mission has no role");
-    }
-    Literal fact = p_fact;
-    for (std::string& arg : fact.atom.args)
-    {
-        arg = lowerCase(arg);
-    }
-    // One value per object: a cup is expected in one place.
-    std::erase_if(m_learnt_planner.facts,
-                  [&fact](Literal const& p_known)
-                  {
-                      std::vector<std::string> const& a = p_known.atom.args;
-                      std::vector<std::string> const& b = fact.atom.args;
-                      return p_known.atom.predicate == fact.atom.predicate &&
-                             a.size() == b.size() && !a.empty() &&
-                             std::equal(a.begin(), a.end() - 1, b.begin());
-                  });
-    m_learnt_planner.facts.push_back(fact);
     for (AskRule const& rule : m_planning.getAsked())
     {
-        if (rule.predicate == fact.atom.predicate && rule.revise)
+        if (rule.predicate == p_fact.predicate && rule.revise)
         {
-            rule.revise(m_beliefs, p_fact.atom.args);
+            rule.revise(m_beliefs, p_fact.args);
         }
     }
-    m_agenda->resume();
+    m_beliefs.learn(std::move(p_fact));
+    if (m_agenda)
+    {
+        m_agenda->resume();
+    }
 }
 
 // -----------------------------------------------------------------------------

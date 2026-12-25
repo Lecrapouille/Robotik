@@ -20,7 +20,9 @@
 //! - Promises: @c submit never waits for a search that has its own thread
 //!   (Kairos, except in the web page, which has no threads).
 //! - Expects: a PDDL problem as text; one search at a time.
-//! - Not real time: @c take waits for the search, @c cancel for its thread.
+//! - Promises: @c cancel never waits: the answer of a cancelled search is
+//!   dropped when it comes.
+//! - Not real time: @c solve and @c take wait for the search.
 // ****************************************************************************
 
 #pragma once
@@ -32,6 +34,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace robotik
 {
@@ -74,6 +77,23 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual PlanningResult
     solve(std::string const& p_problem, PlanningOptions const& p_options) = 0;
+
+    // -------------------------------------------------------------------------
+    //! Tells whether a plan still works for another state of the world: each
+    //! action may start when its turn comes, and the goal holds at the end.
+    //! Much faster than a search. A change that does not touch the plan (a
+    //! door it never uses) leaves it valid.
+    //! @param p_problem PDDL text of the problem, with the state of now.
+    //! @param p_steps Steps of a plan of this domain, as @ref solve gave them.
+    //! @return True when the plan reaches the goal from this state; false also
+    //!   for an engine that cannot tell.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] virtual bool
+    isValid(std::string const& /*p_problem*/,
+            std::vector<GroundAction> const& /*p_steps*/) const
+    {
+        return false;
+    }
 
     // -------------------------------------------------------------------------
     //! Starts a search and returns at once, for an engine that has a thread.

@@ -29,12 +29,14 @@
 #include "RobotIK/Common/Estimation/ConstantVelocity.hpp"
 #include "RobotIK/Common/Estimation/Existence.hpp"
 
+#include <algorithm>
 #include <limits>
 #include <map>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace robotik
@@ -182,6 +184,41 @@ struct WorldPerson
 // -------------------------------------------------------------------------
 [[nodiscard]] Length floorDistance(WorldPerson const& p_person,
                                    Vector3 const& p_point);
+
+// ****************************************************************************
+//! A fact a person told the robot: a belief like the others, that no sensor
+//! gave. It says who told it and when, so that a report can tell it from what
+//! the robot saw. What the robot sees for itself wins over it: the planning
+//! domain says how (an observer is read before what was told).
+//!
+//! @code
+//! // "The espresso is on the second table."
+//! beliefs.learn({ "expected", { "espresso", "table2" }, "alice", now });
+//! @endcode
+// ****************************************************************************
+struct ToldFact
+{
+    //! Predicate of the planning domain.
+    std::string predicate;
+    //! Its arguments, as entity ids. The last one is the value told.
+    std::vector<std::string> args;
+    //! Who told it.
+    std::string speaker{};
+    //! When, on the clock of the mission.
+    Seconds time{};
+};
+
+// ----------------------------------------------------------------------------
+//! @return True when two facts give a value to the same thing: the same
+//!   predicate, and the same arguments but the last one.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline bool isAboutTheSame(ToldFact const& p_a,
+                                         ToldFact const& p_b)
+{
+    return p_a.predicate == p_b.predicate &&
+           p_a.args.size() == p_b.args.size() && !p_a.args.empty() &&
+           std::equal(p_a.args.begin(), p_a.args.end() - 1, p_b.args.begin());
+}
 
 // ****************************************************************************
 //! Dense list of beliefs, matched to detections by label.
@@ -466,6 +503,39 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Believes what a person said. It replaces what was told about the same
+    //! thing: the same predicate and the same arguments but the last one (a
+    //! cup is expected in one place).
+    //! @param p_fact What was said.
+    // -------------------------------------------------------------------------
+    void learn(ToldFact p_fact)
+    {
+        std::erase_if(m_told,
+                      [&p_fact](ToldFact const& p_known)
+                      { return isAboutTheSame(p_known, p_fact); });
+        m_told.push_back(std::move(p_fact));
+    }
+
+    // -------------------------------------------------------------------------
+    //! Adds a fact beside those told about the same thing: what the robot
+    //! would believe if one of several answers came. For a copy of the
+    //! beliefs, to compare the answers; never for those of the robot.
+    //! @param p_fact A possible answer.
+    // -------------------------------------------------------------------------
+    void suppose(ToldFact p_fact)
+    {
+        m_told.push_back(std::move(p_fact));
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return What persons told, the oldest first.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<ToldFact const> getTold() const
+    {
+        return m_told;
+    }
+
+    // -------------------------------------------------------------------------
     //! @return Every belief about an object, in declaration order.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::span<WorldObject const> objects() const
@@ -490,6 +560,7 @@ public:
         m_filters.clear();
         m_persons.clear();
         m_memory.clear();
+        m_told.clear();
         m_counts = {};
     }
 
@@ -551,6 +622,8 @@ private:
     std::vector<WorldPerson> m_persons;
     //! Facts the robot wrote (@ref remember).
     std::map<std::string, double, std::less<>> m_memory;
+    //! Facts persons told (@ref learn).
+    std::vector<ToldFact> m_told;
     //! Largest accepted jump (m).
     Length m_gate{ std::numeric_limits<double>::infinity() };
     //! The filter of each object, same index; used with tracking only.

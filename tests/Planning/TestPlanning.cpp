@@ -413,7 +413,9 @@ class Walk
 public:
 
     // -----------------------------------------------------------------------------
-    explicit Walk(robotik::PlannerSpec p_spec = {})
+    explicit Walk(robotik::PlannerSpec p_spec = {},
+                  std::shared_ptr<robotik::PlanningEngine> p_engine =
+                      robotik::makeKairosPlanner())
         : robot(repoFile("tests/data/robots/simple_revolute_robot.urdf")),
           skills(robot.getResources()),
           context{ { beliefs }, robot.robot() }
@@ -434,8 +436,13 @@ public:
         p_spec.goal = { robotik::parseLiteral("(at b)").take() };
         executor = std::make_unique<robotik::PlanExecutor>(
             p_spec,
-            std::vector<robotik::PlanningEntity>{ { "a", "place" }, { "b", "place" } },
-            domain, "walk", factory, skills);
+            std::vector<robotik::PlanningEntity>{
+                { "a", "place" }, { "b", "place" }, { "c", "place" } },
+            domain,
+            "walk",
+            factory,
+            skills,
+            std::move(p_engine));
         executor->reset(robotik::Seed(1U));
     }
 
@@ -482,32 +489,43 @@ TEST(Planning, APlanCostsItsLatencyWhateverTheComputer)
 }
 
 // -----------------------------------------------------------------------------
-TEST(Planning, APlanForAWorldThatChangedIsNotUsed)
+TEST(Planning, AChangeThatDoesNotTouchThePlanIsIgnored)
 {
     Walk walk({ .latency = robotik::Seconds(0.3) });
     walk.tick();
-    walk.lit = true; // while the planner thinks
-    for (int i = 0; i < 4; ++i)
-    {
-        walk.tick();
-    }
-    EXPECT_TRUE(walk.executor->isThinking()) << "it asks again";
+    walk.lit = true; // while the planner thinks; no action reads it
     for (int i = 0; i < 4; ++i)
     {
         walk.tick();
     }
     EXPECT_EQ(walk.executor->state(), robotik::PlanState::Executing);
-    ASSERT_EQ(walk.executor->history().size(), 1U);
-    EXPECT_NE(walk.executor->history()[0].problem.find("(lit)"), std::string::npos);
+    EXPECT_EQ(walk.executor->history().size(), 1U);
+}
 
-    // A world that never stops changing does not stop the robot.
-    Walk moving({ .latency = robotik::Seconds(0.1) });
-    for (int i = 0; i < 40 && moving.executor->history().empty(); ++i)
+// -----------------------------------------------------------------------------
+TEST(Planning, APlanForAWorldThatIsGoneIsNeverStarted)
+{
+    // Somebody moves the robot while the planner thinks, again and again.
+    Walk walk({ .max_replans = 1U, .latency = robotik::Seconds(0.1) });
+    for (int i = 0; i < 100; ++i)
     {
-        moving.lit = !moving.lit;
-        moving.tick();
+        walk.place = walk.place == "a" ? "c" : "a";
+        walk.tick();
+        EXPECT_NE(walk.executor->state(), robotik::PlanState::Executing);
     }
-    EXPECT_FALSE(moving.executor->history().empty());
+    EXPECT_EQ(walk.executor->state(), robotik::PlanState::Failed);
+    EXPECT_EQ(walk.executor->getFailureCause(), robotik::PlanFailure::Unstable);
+
+    // Moved once, then the world is calm: a plan from the place of now.
+    Walk calm({ .latency = robotik::Seconds(0.1) });
+    calm.tick();
+    calm.place = "c";
+    for (int i = 0; i < 6; ++i)
+    {
+        calm.tick();
+    }
+    ASSERT_EQ(calm.executor->plan().size(), 1U);
+    EXPECT_EQ(robotik::toPddl(calm.executor->plan()[0]), "(go c b)");
 }
 
 // -----------------------------------------------------------------------------
@@ -559,15 +577,59 @@ TEST(Planning, APlanCancelsItsOwnSkillsOnly)
     }
 }
 
-// -----------------------------------------------------------------------------
-TEST(Planning, TellsWhenNoPlanExists)
+// ****************************************************************************
+//! A planner that always gives the same answer.
+// ****************************************************************************
+class Oracle final: public robotik::PlanningEngine
 {
-    Walk walk({ .max_replans = 0U });
-    walk.place = "nowhere";
-    walk.tick();
-    EXPECT_EQ(walk.executor->state(), robotik::PlanState::Failed);
-    EXPECT_TRUE(walk.executor->isStuck());
+public:
 
+    // -----------------------------------------------------------------------------
+    explicit Oracle(robotik::PlanningResult::Status p_status)
+        : m_status(p_status)
+    {
+    }
+
+    // -----------------------------------------------------------------------------
+    std::string load(std::string const&, std::filesystem::path const&) override
+    {
+        return {};
+    }
+
+    // -----------------------------------------------------------------------------
+    robotik::PlanningResult solve(std::string const&,
+                                  robotik::PlanningOptions const&) override
+    {
+        robotik::PlanningResult result;
+        result.status = m_status;
+        return result;
+    }
+
+private:
+
+    robotik::PlanningResult::Status m_status;
+};
+
+// -----------------------------------------------------------------------------
+TEST(Planning, TellsWhyAGoalIsNotReached)
+{
+    using Status = robotik::PlanningResult::Status;
+    using robotik::PlanFailure;
+    for (auto const& [status, cause] :
+         std::vector<std::pair<Status, PlanFailure>>{
+             { Status::Unsolvable, PlanFailure::NoPlan },
+             { Status::NoPlanFound, PlanFailure::NoPlan },
+             { Status::TimedOut, PlanFailure::GaveUp },
+             { Status::GaveUp, PlanFailure::GaveUp },
+             { Status::Invalid, PlanFailure::BadSetup } })
+    {
+        Walk walk({ .max_replans = 0U }, std::make_shared<Oracle>(status));
+        EXPECT_EQ(walk.executor->getFailureCause(), PlanFailure::None);
+        walk.tick();
+        EXPECT_EQ(walk.executor->state(), robotik::PlanState::Failed);
+        EXPECT_EQ(walk.executor->getFailureCause(), cause)
+            << robotik::toString(status);
+    }
     Walk lazy({ .max_replans = 0U });
     lazy.walking->result = robotik::Status::FAILURE;
     for (int i = 0; i < 6; ++i)
@@ -575,5 +637,45 @@ TEST(Planning, TellsWhenNoPlanExists)
         lazy.tick();
     }
     EXPECT_EQ(lazy.executor->state(), robotik::PlanState::Failed);
-    EXPECT_FALSE(lazy.executor->isStuck()) << "the plan was there, the skill failed";
+    EXPECT_EQ(lazy.executor->getFailureCause(), PlanFailure::Step)
+        << "the plan was there, the skill failed";
+}
+
+// -----------------------------------------------------------------------------
+TEST(Planning, KairosTellsWhetherAPlanStillWorks)
+{
+    std::unique_ptr<robotik::PlanningEngine> const engine =
+        robotik::makeKairosPlanner();
+    ASSERT_EQ(engine->load(BLOCKS, "blocks.pddl"), "");
+    robotik::PlanningResult const plan =
+        engine->solve(problemOf("(at red_cube table) (hand_empty)"), {});
+    ASSERT_EQ(plan.steps.size(), 2U);
+    EXPECT_TRUE(engine->isValid(problemOf("(at red_cube table) (hand_empty)"),
+                                plan.steps));
+    EXPECT_FALSE(engine->isValid(problemOf("(hand_empty)"), plan.steps))
+        << "the cube is gone";
+}
+
+// -----------------------------------------------------------------------------
+TEST(Planning, KairosDropsTheSearchesNobodyWantsAnyMore)
+{
+    // Requests that replace each other without waiting: only the last one
+    // has an answer, and it is the right one.
+    std::unique_ptr<robotik::PlanningEngine> const engine =
+        robotik::makeKairosPlanner();
+    ASSERT_EQ(engine->load(BLOCKS, "blocks.pddl"), "");
+    for (int i = 0; i < 50; ++i)
+    {
+        engine->submit(problemOf("(hand_empty)"), {});
+        if (i % 3 == 0)
+        {
+            engine->cancel();
+            EXPECT_FALSE(engine->isReady());
+        }
+        engine->submit(problemOf("(at red_cube table) (hand_empty)"), {});
+        robotik::PlanningResult const last = engine->take();
+        ASSERT_TRUE(robotik::solved(last)) << i;
+        EXPECT_EQ(last.steps.size(), 2U);
+        EXPECT_FALSE(engine->isReady()) << "an answer is given once";
+    }
 }

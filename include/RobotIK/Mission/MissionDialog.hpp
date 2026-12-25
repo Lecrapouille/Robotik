@@ -41,10 +41,12 @@
 
 #pragma once
 
+#include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Dialog/Conversation.hpp"
 #include "RobotIK/Autonomy/Dialog/LanguageModel.hpp"
 #include "RobotIK/Autonomy/Dialog/Tools.hpp"
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 #include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Common/Status.hpp"
@@ -53,6 +55,7 @@
 
 #include "Compages/Core/NotCopiable.hpp"
 
+#include <deque>
 #include <map>
 #include <memory>
 #include <optional>
@@ -243,12 +246,30 @@ private:
     void bindSkills(SkillScheduler const& p_skills);
     //! A goal of a request ended.
     void ended(Mission& p_mission, Status p_status);
-    //! Asks a person for a fact this goal misses, one not asked yet.
-    //! @return The key of the question, or empty: nothing to ask.
-    [[nodiscard]] std::string askAbout(Mission const& p_mission,
-                                       AgendaGoal const& p_goal);
+    //! A question the robot could ask to reach a goal.
+    struct Question
+    {
+        std::size_t rule = 0U;          //!< Index in PlanningDomain::getAsked.
+        std::vector<std::string> known; //!< Arguments known, as entity ids.
+        std::string key{};              //!< "expected espresso".
+    };
+
+    //! Lists the questions about the objects of this goal, not asked yet:
+    //! @ref nextQuestion then finds one worth asking.
+    void prepareQuestions(Mission const& p_mission, AgendaGoal const& p_goal);
+    //! Asks the first question whose answer would give a plan. A question no
+    //! answer of which helps is not asked: a person is not disturbed for
+    //! nothing.
+    //! @return The key of the question asked; empty when none helps; nothing
+    //!   while the planner searches.
+    [[nodiscard]] std::optional<std::string>
+    nextQuestion(Mission& p_mission, AgendaGoal const& p_goal);
+    //! The beliefs of the robot if any answer to @p p_question came.
+    [[nodiscard]] Beliefs suppose(Mission const& p_mission,
+                                  Question const& p_question) const;
     //! A goal of the agenda ended: tells the person who asked for it.
-    void concluded(AgendaGoal const& p_goal, bool p_reached);
+    //! @param p_failure Why it is not reached; @c None when it is.
+    void concluded(AgendaGoal const& p_goal, PlanFailure p_failure);
     //! Gives up the goal parked when no answer will come.
     void watchQuestion(Mission& p_mission);
     //! Goals offered that the role serves; all of them without @c serve.
@@ -293,6 +314,8 @@ private:
     std::string m_speaker;
     //! A goal of a request runs (without a role).
     bool m_busy = false;
+    //! Questions not examined yet for the goal that failed.
+    std::deque<Question> m_questions;
     //! When the robot asked for a fact, on the clock of the mission.
     Seconds m_asked_at{};
     //! The skill Reply, added at the start.

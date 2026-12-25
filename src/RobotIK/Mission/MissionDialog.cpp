@@ -208,7 +208,7 @@ void MissionDialog::start(Mission& p_mission)
             {
                 continue;
             }
-            Result<void> const set = m_tools.setFallback(
+            Result<void> const set = m_tools.setConstant(
                 std::string(GOAL_TOOL_PREFIX) + served.atom.predicate,
                 params[i].name,
                 idOf(arg),
@@ -427,6 +427,7 @@ void MissionDialog::reset()
     m_heard = 0U;
     m_speaker.clear();
     m_busy = false;
+    m_questions.clear();
     m_thinking = false;
     m_model_error.clear();
     if (m_conversation)
@@ -566,7 +567,14 @@ void MissionDialog::step(Mission& p_mission)
             m_tools.call(call->tool, call->args, known, call->waived);
         if (!launched)
         {
-            say(p_mission, "refuse", launched.error());
+            if (p_mission.getAgenda() != nullptr)
+            {
+                m_conversation->tell("refuse", "I cannot: " + launched.error());
+            }
+            else
+            {
+                say(p_mission, "refuse", launched.error());
+            }
             watchQuestion(p_mission);
             return;
         }
@@ -643,7 +651,10 @@ void MissionDialog::launch(Mission& p_mission, Launch const& p_launch)
         case Launch::Kind::Learn:
             for (Literal const& fact : p_launch.goal)
             {
-                p_mission.learn(fact);
+                p_mission.learn({ fact.atom.predicate,
+                                  fact.atom.args,
+                                  m_speaker,
+                                  p_mission.team().time() });
             }
             say(p_mission, "acknowledge", m_spec.acknowledge);
             return;
@@ -724,9 +735,10 @@ void MissionDialog::enqueue(Mission& p_mission, Launch const& p_launch)
 }
 
 // -----------------------------------------------------------------------------
-std::string MissionDialog::askAbout(Mission const& p_mission,
-                                    AgendaGoal const& p_goal)
+void MissionDialog::prepareQuestions(Mission const& p_mission,
+                                     AgendaGoal const& p_goal)
 {
+    m_questions.clear();
     PlanExecutor const& executor = *p_mission.planner();
     std::vector<ObservedAtom> const observed =
         executor.observe(p_mission.getCellContext());
@@ -763,75 +775,159 @@ std::string MissionDialog::askAbout(Mission const& p_mission,
             concerned.insert(concerned.end(), objects.begin(), objects.end());
         }
     }
-    for (AskRule const& rule : p_mission.planning().getAsked())
+    std::vector<AskRule> const& rules = p_mission.planning().getAsked();
+    for (std::size_t r = 0U; r < rules.size(); ++r)
     {
-        PredicateSchema const& predicate =
-            m_domain->predicates.at(rule.predicate);
-        std::vector<ParamSpec> const params = paramsOf(predicate);
+        std::vector<std::string> const& types =
+            m_domain->predicates.at(rules[r].predicate).types;
         // The first argument tells the question: one per object concerned.
         for (std::size_t first = 0U;
-             first < (params.size() > 1U ? concerned.size() : 1U);
+             first < (types.size() > 1U ? concerned.size() : 1U);
              ++first)
         {
-            std::vector<std::string> known;
-            for (std::size_t i = 0U; i + 1U < params.size(); ++i)
+            Question question{ r, {}, rules[r].predicate };
+            for (std::size_t i = 0U; i + 1U < types.size(); ++i)
             {
-                auto const from =
-                    concerned.begin() +
-                    static_cast<std::ptrdiff_t>(i == 0U ? first : 0U);
-                auto const to = i == 0U ? from + 1 : concerned.end();
-                auto const match = std::find_if(
-                    from,
-                    to,
-                    [&](PlanningObject const& p_object)
-                    {
-                        return isA(*m_domain,
-                                   p_object.type,
-                                   predicate.types[i]) &&
-                               std::ranges::find(known, p_object.id) ==
-                                   known.end();
-                    });
-                if (match == to)
+                for (std::size_t k = i == 0U ? first : 0U;
+                     k < (i == 0U ? first + 1U : concerned.size());
+                     ++k)
                 {
-                    break;
+                    if (isA(*m_domain, concerned[k].type, types[i]) &&
+                        std::ranges::find(question.known, concerned[k].id) ==
+                            question.known.end())
+                    {
+                        question.known.push_back(concerned[k].id);
+                        question.key += " " + concerned[k].id;
+                        break;
+                    }
                 }
-                known.push_back(match->id);
             }
-            if (known.size() + 1U != params.size())
+            bool const complete = question.known.size() + 1U == types.size();
+            bool const twice =
+                std::ranges::find(p_goal.asked, question.key) !=
+                    p_goal.asked.end() ||
+                std::ranges::find(m_questions, question.key, &Question::key) !=
+                    m_questions.end();
+            if (complete && !twice)
             {
-                continue;
+                m_questions.push_back(std::move(question));
             }
-            std::string key = rule.predicate;
-            ToolArgs args;
-            for (std::size_t i = 0U; i < known.size(); ++i)
-            {
-                key += " " + known[i];
-                args[params[i].name] = known[i];
-            }
-            if (std::ranges::find(p_goal.asked, key) != p_goal.asked.end())
-            {
-                continue;
-            }
-            if (!p_goal.speaker.empty())
-            {
-                m_speaker = p_goal.speaker;
-            }
-            m_conversation->ask(std::string(FACT_TOOL_PREFIX) + rule.predicate,
-                                std::move(args),
-                                params.back().name,
-                                expand(rule.question, known),
-                                m_speaker);
-            m_asked_at = p_mission.team().time();
-            return key;
         }
     }
-    return {};
 }
 
 // -----------------------------------------------------------------------------
-void MissionDialog::concluded(AgendaGoal const& p_goal, bool p_reached)
+Beliefs MissionDialog::suppose(Mission const& p_mission,
+                               Question const& p_question) const
 {
-    if (p_goal.origin == AgendaGoal::Origin::Rest || (p_reached && !m_spec.narrate))
+    // Every answer at once: one search instead of one per place. When even
+    // that gives no plan, no answer alone does.
+    AskRule const& rule = p_mission.planning().getAsked()[p_question.rule];
+    std::string const& type =
+        m_domain->predicates.at(rule.predicate).types.back();
+    Beliefs supposed = p_mission.getBeliefs();
+    ObjectsByType const known = objects(p_mission);
+    auto const values = known.find(type);
+    if (values == known.end())
+    {
+        return supposed;
+    }
+    for (std::string const& value : values->second)
+    {
+        std::vector<std::string> args = p_question.known;
+        args.push_back(value);
+        supposed.suppose({ rule.predicate, args });
+        if (rule.revise)
+        {
+            rule.revise(supposed, args);
+        }
+    }
+    return supposed;
+}
+
+// -----------------------------------------------------------------------------
+std::optional<std::string> MissionDialog::nextQuestion(Mission& p_mission,
+                                                       AgendaGoal const& p_goal)
+{
+    PlanExecutor& planner = *p_mission.planner();
+    CellContext const& now = p_mission.getCellContext();
+    while (!m_questions.empty())
+    {
+        if (!planner.isProbing())
+        {
+            Beliefs supposed = suppose(p_mission, m_questions.front());
+            planner.probe(CellContext{ .beliefs = supposed,
+                                       .time = now.time,
+                                       .dt = now.dt,
+                                       .team = now.team,
+                                       .devices = now.devices,
+                                       .id = now.id,
+                                       .time_of_day = now.time_of_day,
+                                       .belief_frame = now.belief_frame });
+        }
+        std::optional<bool> const helps = planner.getProbe(now);
+        if (!helps)
+        {
+            return std::nullopt;
+        }
+        Question const question = std::move(m_questions.front());
+        m_questions.pop_front();
+        if (!*helps)
+        {
+            continue;
+        }
+        AskRule const& rule = p_mission.planning().getAsked()[question.rule];
+        std::vector<ParamSpec> const params =
+            paramsOf(m_domain->predicates.at(rule.predicate));
+        ToolArgs args;
+        for (std::size_t i = 0U; i < question.known.size(); ++i)
+        {
+            args[params[i].name] = question.known[i];
+        }
+        if (!p_goal.speaker.empty())
+        {
+            m_speaker = p_goal.speaker;
+        }
+        m_conversation->ask(std::string(FACT_TOOL_PREFIX) + rule.predicate,
+                            std::move(args),
+                            params.back().name,
+                            expand(rule.question, question.known),
+                            m_speaker);
+        m_asked_at = p_mission.team().time();
+        m_questions.clear();
+        return question.key;
+    }
+    return std::string();
+}
+
+// -----------------------------------------------------------------------------
+//! What the robot says of a goal it did not reach: the person must know
+//! whether to help, to wait or to call somebody.
+static char const* excuse(PlanFailure p_failure)
+{
+    switch (p_failure)
+    {
+        case PlanFailure::NoPlan:
+            return "I cannot do it: I see no way to do it.";
+        case PlanFailure::GaveUp:
+            return "I could not do it: I did not find how in time.";
+        case PlanFailure::BadSetup:
+            return "I cannot do it: there is a mistake in my program.";
+        case PlanFailure::Unstable:
+            return "I could not do it: things change too fast around me.";
+        case PlanFailure::None:
+        case PlanFailure::Step:
+            break;
+    }
+    return "I could not do it: something went wrong.";
+}
+
+// -----------------------------------------------------------------------------
+void MissionDialog::concluded(AgendaGoal const& p_goal, PlanFailure p_failure)
+{
+    bool const reached = p_failure == PlanFailure::None;
+    if (p_goal.origin == AgendaGoal::Origin::Rest ||
+        (reached && !m_spec.narrate))
     {
         return;
     }
@@ -839,15 +935,10 @@ void MissionDialog::concluded(AgendaGoal const& p_goal, bool p_reached)
     {
         m_speaker = p_goal.speaker;
     }
-    if (p_reached)
-    {
-        m_conversation->tell("done", "It is done.");
-    }
-    else
-    {
-        // Always said: a person does not wait for a robot that gave up.
-        m_conversation->tell("failed", "I could not do it.");
-    }
+    // A failure is always told: a person does not wait for a robot that gave
+    // up.
+    m_conversation->tell(reached ? "done" : "failed",
+                         reached ? "It is done." : excuse(p_failure));
 }
 
 // -----------------------------------------------------------------------------
@@ -874,7 +965,7 @@ void MissionDialog::watchQuestion(Mission& p_mission)
         AgendaGoal const goal = *agenda->getCurrent();
         m_conversation->drop();
         agenda->end(false);
-        concluded(goal, false);
+        concluded(goal, PlanFailure::NoPlan);
     }
 }
 

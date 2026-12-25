@@ -51,6 +51,7 @@
 #include "Compages/Core/NotCopiable.hpp"
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <span>
@@ -63,6 +64,7 @@ namespace robotik
 
 class Agenda;
 class MissionDialog;
+class PlanningEngine;
 
 // ****************************************************************************
 //! Robots of a team doing a job together, replayable from a seed.
@@ -233,15 +235,13 @@ public:
     void achieve(PlannerSpec p_spec);
 
     // -------------------------------------------------------------------------
-    //! Teaches a fact to the robot, for every next plan of its role: the fact
-    //! replaces the one known for the same first arguments, then the beliefs
-    //! are revised (@ref PlanningDomain::ask). The goal that waited for this
-    //! answer starts again.
-    //! @param p_fact A fact of a predicate a person may tell, its arguments as
-    //!   entity ids.
-    //! @throws std::logic_error when the mission has no role.
+    //! A person tells something: the robot believes it (@ref Beliefs::learn)
+    //! and revises what it contradicts (@ref PlanningDomain::ask). With a
+    //! role, the goal in progress, or the one that waited for this answer, is
+    //! planned again.
+    //! @param p_fact What was said, its arguments as entity ids.
     // -------------------------------------------------------------------------
-    void learn(Literal const& p_fact);
+    void learn(ToldFact p_fact);
 
     // -------------------------------------------------------------------------
     //! Stops ticking the controller (behavior tree, plan); the robots,
@@ -659,8 +659,12 @@ private:
     void checkRole() const;
     //! Starts the next goal of the agenda, if any.
     void nextGoal();
-    //! The goal of the agenda ended: asks a person, or counts it.
+    //! Acts on the status of the goal in progress: ended, or it goes on.
     void endGoal(Status p_status);
+    //! No plan: looks for a question worth asking, then ends the goal.
+    void investigate();
+    //! Counts the goal in progress and tells how it ended.
+    void concludeGoal(PlanFailure p_failure);
     //! Builds the behavior tree of the mission, if it has one.
     void loadTree();
     //! Clock of the behavior trees and of the planner: the clock of the
@@ -734,10 +738,15 @@ private:
     std::unique_ptr<PlanExecutor> m_executor;
     //! What the robots have to do; null without a role.
     std::unique_ptr<Agenda> m_agenda;
-    //! Planner of the role as written, and with the facts learnt since the
-    //! reset. Without goal.
+    //! Planner of the role, without goal.
     PlannerSpec m_role_planner;
-    PlannerSpec m_learnt_planner;
+    //! One planner for every goal of a domain: it keeps its thread and the
+    //! domain it read.
+    std::shared_ptr<PlanningEngine> m_engine;
+    //! Domain file of @ref m_engine.
+    std::filesystem::path m_engine_domain;
+    //! The goal has no plan: the mission looks for a question to ask.
+    bool m_investigating = false;
     //! Replans of the goals of the agenda that ended.
     std::uint32_t m_agenda_replans = 0U;
     //! GRAFCET of the mission, or null. After the scheduler it uses.

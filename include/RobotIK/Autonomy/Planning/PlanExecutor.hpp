@@ -34,9 +34,15 @@
 //! during the search, and the search is deterministic (@ref
 //! robotik::PlanningOptions). With @c planner.latency or @c
 //! planner.background the search runs in its own thread and the robot goes on
-//! meanwhile. The beliefs may change before the plan comes: the executor
-//! reads them again, and asks for another plan when the problem is no longer
-//! the same.
+//! meanwhile. The beliefs may change before the plan comes: the executor then
+//! checks that the plan still works from the beliefs of now. A plan that does
+//! not is never started: the executor asks for another one, and when the
+//! world changes faster than the search, it waits (replan.delay) and counts a
+//! replan.
+//!
+//! Before each step starts, its plain preconditions are read again on the
+//! beliefs: a step whose condition became false is not started, and the
+//! executor plans again (with @c planner.verify).
 //!
 //! @par Contract
 //! - Promises: an effect is "done" only when the beliefs show it; with
@@ -70,6 +76,7 @@
 namespace robotik
 {
 
+class Beliefs;
 class PlanningEngine;
 
 class SkillScheduler;
@@ -163,6 +170,27 @@ enum class PlanState : std::uint8_t
 [[nodiscard]] char const* toString(PlanState p_state);
 
 // ****************************************************************************
+//! Why a goal was not reached: what to do next depends on it.
+// ****************************************************************************
+enum class PlanFailure : std::uint8_t
+{
+    None,     //!< It did not fail.
+    NoPlan,   //!< No plan reaches the goal from the beliefs: a capability or a
+              //!< piece of knowledge is missing.
+    GaveUp,   //!< The search stopped before the end (time, memory): a plan may
+              //!< exist, the problem is too large.
+    BadSetup, //!< The planner refused the problem: a mistake in the domain.
+    Step, //!< A plan existed, but a skill failed or its effect was not seen.
+    Unstable, //!< The world changed faster than the planner.
+};
+
+// ----------------------------------------------------------------------------
+//! @param p_failure Failure to name.
+//! @return Its name, for the user interface and reports.
+// ----------------------------------------------------------------------------
+[[nodiscard]] char const* toString(PlanFailure p_failure);
+
+// ****************************************************************************
 //! Where one step of the current plan is.
 // ****************************************************************************
 enum class StepStatus : std::uint8_t
@@ -234,9 +262,10 @@ public:
                  SkillScheduler& p_skills);
 
     // -------------------------------------------------------------------------
-    //! Same, with another planner (a test gives a mock). PlanningEngine.hpp
-    //! is private to the core and its tests.
-    //! @param p_engine Planner, not null.
+    //! Same, with another planner: the one a mission keeps from one goal to
+    //! the next, or the mock of a test. PlanningEngine.hpp is private to the
+    //! core and its tests.
+    //! @param p_engine Planner, not null; one executor uses it at a time.
     // -------------------------------------------------------------------------
     PlanExecutor(PlannerSpec p_spec,
                  std::vector<PlanningEntity> const& p_entities,
@@ -244,7 +273,7 @@ public:
                  std::string const& p_name,
                  bt::NodeFactory& p_factory,
                  SkillScheduler& p_skills,
-                 std::unique_ptr<PlanningEngine> p_engine);
+                 std::shared_ptr<PlanningEngine> p_engine);
 
     //! Stops the search and the skills of the plan (@ref cancel).
     ~PlanExecutor();
@@ -297,6 +326,29 @@ public:
     //! again; use it before giving the robot another goal.
     // -------------------------------------------------------------------------
     void cancel();
+
+    // -------------------------------------------------------------------------
+    //! Asks whether the goal could be reached from other beliefs: what the
+    //! robot would know after the answer of a person. Nothing is executed.
+    //! Use it once the run failed; it searches as a plan does, in its own
+    //! thread with @c latency or @c background.
+    //! @param p_supposed Context holding the supposed beliefs; read now, not
+    //!   kept.
+    // -------------------------------------------------------------------------
+    void probe(CellContext const& p_supposed);
+
+    // -------------------------------------------------------------------------
+    //! @param p_context Context of now, for its time.
+    //! @return True when the state of @ref probe has a plan, false when it has
+    //!   none or the search gave up; nothing while it searches.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<bool> getProbe(CellContext const& p_context);
+
+    //! @return True between @ref probe and the answer of @ref getProbe.
+    [[nodiscard]] bool isProbing() const
+    {
+        return m_probe.has_value();
+    }
 
     // -------------------------------------------------------------------------
     //! @param p_context Robot API and beliefs.
@@ -396,12 +448,11 @@ public:
         return m_request.has_value();
     }
 
-    //! @return True when the run failed because no plan reaches the goal
-    //!   from the beliefs, not because an action failed: something may be
-    //!   missing in what the robot knows.
-    [[nodiscard]] bool isStuck() const
+    //! @return Why the goal was not reached; @c None unless the state is
+    //!   @c Failed.
+    [[nodiscard]] PlanFailure getFailureCause() const
     {
-        return m_state == PlanState::Failed && m_no_plan;
+        return m_state == PlanState::Failed ? m_cause : PlanFailure::None;
     }
 
     //! @return Last thing that went wrong, empty if none.
@@ -443,8 +494,14 @@ private:
                                          std::string p_cause) const;
     //! Options of a search: preset, seed, safety net.
     [[nodiscard]] PlanningOptions getOptions() const;
-    //! True when the plan of @ref m_request may be used now.
-    [[nodiscard]] bool isDue(CellContext const& p_context) const;
+    //! True when a search runs in its own thread.
+    [[nodiscard]] bool isThreaded() const
+    {
+        return m_spec.latency.value() > 0.0 || m_spec.background;
+    }
+    //! True when the answer to @p p_request may be used now.
+    [[nodiscard]] bool isDue(PlanningRecord const& p_request,
+                             CellContext const& p_context) const;
     //! Uses an answer of the planner: compiles the plan, or tries again.
     void accept(CellContext const& p_context, PlanningRecord p_record);
     //! Orders the steps and builds the behavior tree of the plan.
@@ -460,9 +517,14 @@ private:
     //! PA-BT: true while action @p_action runs in the tree.
     [[nodiscard]] bool acting(std::size_t p_action) const;
     //! Ends the episode in @ref PlanState::Failed.
-    void fail(std::string p_why);
+    void fail(std::string p_why, PlanFailure p_failure);
     //! Waits replan.delay then plans again, or fails when no replan is left.
-    void retry(CellContext const& p_context, std::string p_cause);
+    void retry(CellContext const& p_context,
+               std::string p_cause,
+               PlanFailure p_failure = PlanFailure::Step);
+    //! Tree node: SUCCESS when no plain precondition of @p_step is false.
+    [[nodiscard]] bt::Status mayStart(std::size_t p_step,
+                                      CellContext const& p_context);
     //! Tree node: SUCCESS when the effects of @p_step hold (or verify is off).
     [[nodiscard]] bt::Status check(std::size_t p_step,
                                    CellContext const& p_context);
@@ -483,6 +545,12 @@ private:
     [[nodiscard]] std::size_t failingStep() const;
     //! Partial order of @ref m_plan (a chain unless spec.parallel).
     [[nodiscard]] std::vector<StepOrder> partialOrder() const;
+    //! These literals of an action, with the arguments of @p_step (PDDL
+    //! names).
+    [[nodiscard]] static std::vector<Literal>
+    ground(GroundAction const& p_step,
+           ActionSchema const& p_action,
+           std::vector<Literal> const& p_literals);
     //! Plain effects of a step, as ground literals (PDDL names);
     //! @p_partial tells that some effects cannot be checked.
     [[nodiscard]] std::vector<Literal> effects(std::size_t p_step,
@@ -504,7 +572,11 @@ private:
     ids(std::vector<std::string> const& p_names) const;
     //! PDDL problem from observed atoms, facts, objects and goal.
     [[nodiscard]] std::string
-    problemOf(std::vector<ObservedAtom> const& p_observed) const;
+    problemOf(std::vector<ObservedAtom> const& p_observed,
+              Beliefs const& p_beliefs) const;
+    //! Atoms no sensor gives: what persons told, then the facts of the
+    //! scenario about anything else.
+    [[nodiscard]] std::vector<Atom> knownFacts(Beliefs const& p_beliefs) const;
 
 private:
 
@@ -519,7 +591,7 @@ private:
     //! Scheduler running the skills.
     SkillScheduler& m_skills;
     //! The planner.
-    std::unique_ptr<PlanningEngine> m_engine;
+    std::shared_ptr<PlanningEngine> m_engine;
 
     //! Text of the domain file.
     std::string m_domain_text;
@@ -540,8 +612,10 @@ private:
     std::optional<PlanningRecord> m_request;
     //! Plans dropped in a row because the beliefs changed during the search.
     std::uint32_t m_stale = 0U;
-    //! The last answer of the planner held no plan.
-    bool m_no_plan = false;
+    //! Why the last try failed.
+    PlanFailure m_cause = PlanFailure::None;
+    //! The question of @ref probe, or nothing.
+    std::optional<PlanningRecord> m_probe;
     //! Last thing that went wrong.
     std::string m_failure;
     //! Every call to the planner.

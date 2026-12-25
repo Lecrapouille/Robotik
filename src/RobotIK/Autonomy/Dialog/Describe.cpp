@@ -223,6 +223,11 @@ static void facts(DescribeInput const& p_input, std::string& p_out)
             }
         }
     }
+    for (ToldFact const& told : p_input.context.beliefs.getTold())
+    {
+        lines.push_back("- " + toPddl(Atom{ told.predicate, told.args }) +
+                        " (told by " + told.speaker + ")");
+    }
     if (lines.empty())
     {
         return;
