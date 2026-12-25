@@ -10,7 +10,7 @@ A tutorial teaches by doing. Follow the steps in order: each one gives a result 
 4. [Your first plugin](04-your-first-plugin.md): what a plugin is, how a host loads it, and the smallest scenario logic. Change its C++ code and see the verdict change.
 5. [Move the arm](05-move-the-arm.md): command one joint, then reach a point with inverse kinematics.
 6. [A skill and a behavior tree](06-skills-and-a-behavior-tree.md): write a skill, register it with its resources, and give the order of the skills in a tree.
-7. [Your own plugin](07-your-own-plugin.md): write a plugin from zero, build it, run it, and change its robot.
+7. [Your own plugin](07-your-own-plugin.md): write a plugin from zero, build it, run it, change its robot, and bring your own robot (URDF and STL meshes).
 8. [A planned pick and place](08-a-planned-pick-and-place.md): give a goal instead of a behavior tree, read the PDDL domain, and watch the planner plan again after a fault.
 9. [See and grasp](09-see-and-grasp.md): from the camera to the grasp. Add noise to the beliefs, and find the error that makes the grasp fail.
 10. [Find the bottleneck of a cell](10-find-the-bottleneck.md): measure the cycle time of a cell, see which machine limits it and which one to buy, why a conveyor must not be the limit, and check that a GRAFCET cannot block.

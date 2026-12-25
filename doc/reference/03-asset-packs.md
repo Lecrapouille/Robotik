@@ -36,6 +36,21 @@ An unknown key is a load error that names the closest key (`unknown key 'licence
 
 A plugin says which packs it needs in its [plugin.yaml](01-plugin.md#-pluginyaml-reference): `resources.packs` lists the shared packs with a version, and `resources.directory` gives the folder of its own pack (usually `data`). If that folder has no `pack.yaml`, each of its subfolders with a `pack.yaml` is one pack: MicroDuck and HumanoidWalk have two packs each. The subfolders of a folder that has a `pack.yaml` are not read.
 
+## 🦾 The URDF file of a model
+
+A URDF file describes the links and the joints of a robot. Each link can have a visual shape (what the view draws) and a collision shape (what the physics touches). A shape is a box, a cylinder, a sphere or a mesh: a file of triangles (`<mesh filename="..."/>`). The physics (MuJoCo), the kinematics (Pinocchio) and the view (Compages) read the same file, so it must satisfy all three.
+
+| Rule | Why |
+|------|-----|
+| Write the `filename` of a mesh relative to the folder of the URDF file: `meshes/arm.stl` | The physics copies the URDF file to a temporary folder and makes these paths absolute first |
+| Do not write `package://` or `file://` in a `filename` | The view finds these files, but the physics does not: the run stops with `Error opening file 'package:/...'`. Replace `package://<name>/` with the path from the URDF file |
+| Use STL or glTF (`.glb`, `.gltf`) for a visual mesh | The view reads only these two formats. Convert a `.dae` or an `.obj` file first (with Blender or MeshLab) |
+| Use STL, or a box, a cylinder or a sphere, for a collision shape | The demos and the tests use only these. The glTF files of the demos are visual shapes only |
+| Give each `<limit>` of a moving joint its four values: `lower`, `upper`, `velocity` and `effort` | Without `velocity` or `effort`, the URDF reader refuses the file: `does not contain a valid URDF model` |
+| Give each moving link an `<inertial>` (mass and inertia) | The physics needs a mass to move a link. Without one, RobotIK gives the link 1 kg in the physics only, and the motion is not the motion of your robot |
+
+The names of the joints and of the links are the names that the world file, the skills and the assertions use (`joint2`, `tool0`). A joint without acceleration and jerk limits in the world file gets a cautious estimate ([world file](02-world-file.md#-entities)).
+
 ## 🔎 Where the resolver looks
 
 The resolver looks for packs in this order:

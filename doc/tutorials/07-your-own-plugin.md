@@ -2,7 +2,7 @@
 
 [⏫ Tutorials](README.md)
 
-In tutorials 4 to 6 you read the HelloWorld plugin. Now you write the five files of your own plugin, `MyRobot`. Its arm nods three times (`joint2` goes down, then up), and the scenario checks it.
+In tutorials 4 to 6 you read the HelloWorld plugin. Now you write the five files of your own plugin, `MyRobot`. Its arm nods three times (`joint2` goes down, then up), and the scenario checks it. At the end, you replace the arm with your own robot.
 
 ```text
 📦 demos/MyRobot/
@@ -239,6 +239,86 @@ The arm nods, but the run fails at 0.01 s, before any motion. The SCARA has a th
 
 Now the run passes. The assertion found a mistake in the world file that the C++ code could not see.
 
+## 🦾 8. Use your own robot
+
+Your robot is not in the packs of RobotIK. You have its URDF file and the meshes of its parts (STL files), made by your CAD tool or by its maker. In this step you put them in an asset pack of your plugin. The robot of this step is a small arm with a base, an arm and a forearm. Its two joints are named `joint1` and `joint2`, so `NodLogic` drives it with no change.
+
+Put the files in the `data/` folder of the plugin:
+
+```text
+📦 demos/MyRobot/
+┗ 📂 data/
+  ┣ 📄 pack.yaml            ⬅️ the pack: its id and its models
+  ┗ 📂 my_arm/
+    ┣ 📄 my_arm.urdf        ⬅️ the links and the joints
+    ┗ 📂 meshes/
+      ┣ 📄 base.stl
+      ┣ 📄 arm.stl
+      ┗ 📄 forearm.stl
+```
+
+In the URDF file, write the path of each mesh from the folder of the URDF file. Here is the forearm and the joint that moves it:
+
+```xml
+  <link name="link2">
+    <visual><geometry><mesh filename="meshes/forearm.stl"/></geometry></visual>
+    <collision><geometry><mesh filename="meshes/forearm.stl"/></geometry></collision>
+    <inertial><mass value="0.5"/><inertia ixx="0.004" ixy="0" ixz="0" iyy="0.004" iyz="0" izz="0.0005"/></inertial>
+  </link>
+  <joint name="joint2" type="revolute">
+    <parent link="link1"/><child link="link2"/>
+    <origin xyz="0 0 0.4"/><axis xyz="0 1 0"/>
+    <limit lower="-1.5" upper="1.5" velocity="1.5" effort="30"/>
+  </joint>
+```
+
+A URDF file from a ROS package often writes `package://my_arm/meshes/forearm.stl`. RobotIK does not read this form: replace it with the path from the URDF file. If the meshes are `.dae` or `.obj` files, convert them to STL first. Each `<limit>` needs its four values, and each moving link needs an `<inertial>`. The reasons are in [The URDF file of a model](../reference/03-asset-packs.md#-the-urdf-file-of-a-model).
+
+Create `demos/MyRobot/data/pack.yaml`. It gives the pack the id `my.robots` and names the URDF file `arm`:
+
+```yaml
+id: my.robots
+version: 1.0.0
+license: GPL-3.0-or-later
+source: https://example.org/my-robots
+description: The arm of my plugin.
+models:
+  arm: my_arm/my_arm.urdf
+```
+
+The `license` says who may copy your files. If you do not know the license of the meshes, write `NOASSERTION`. Then tell the plugin where its pack is, with `resources.directory` in `plugin.yaml`:
+
+```yaml
+resources:
+  directory: data
+  packs:
+    - { id: robotik.robots.generic.arm6, version: "1.0" }
+```
+
+Name the model by its id in the world file, `<pack id>.<model key>`:
+
+```yaml
+      model: my.robots.arm
+```
+
+Build and run again. `make` copies `data/` with the other folders of the plugin:
+
+```bash
+make robotik_my_robot
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/MyRobot/scenarios/nod.scenario.yaml
+```
+
+```text
+[PASS] controller.success  (controller.success = 1)
+[PASS] (>= nod.count 3)  (nod.count = 3)
+[PASS] (joint_limits_respected robot)  ((joint_limits_respected robot) = 1)
+[PASS] default                  seed=1      controller succeeded at 6.69 s  time=6.69
+         estimated acceleration and jerk: robot: joint1, joint2
+nod: 1/1 runs passed
+```
+
+Open the scenario in the simulator to look at the meshes. If a part is not where you expect, check the `<origin>` of its joint and of its visual. To give the same robot to other plugins, or to write its `home` and its actuators once in a robot file, read [Share 3D models in an asset pack](../guides/share-3d-models.md).
+
 ## 🐞 Common errors
 
 | Message | Cause |
@@ -250,6 +330,10 @@ Now the run passes. The assertion found a mistake in the world file that the C++
 | `plugin built with another RobotIK build: ...` | The library was built by another version or compiler of RobotIK: build it again |
 | `built for plugin API 99 ...` | `api_version` in `plugin.yaml` is not the version of the host (`1`) |
 | A pack `robotik.xxx` is in the message | A pack of `resources.packs` is not found, or its version is not compatible |
+| `Pack 'my.robots' has no model 'X'` | The model key in the world file is not in `models` of `pack.yaml` |
+| `Error opening file 'package:/...'` | The URDF file writes a mesh with `package://`: write the path from the URDF file |
+| `Error opening file '.../meshes/arm.stl'` | The mesh is not at this path: check the `filename` and the folders of `data/` |
+| `does not contain a valid URDF model` | The URDF file has an error, often a `<limit>` without `velocity` or `effort` |
 | `Unknown Pinocchio frame: tcp` | An assertion uses `robot.tcp`, but no tool is mounted: use `robot.tool0` |
 | A `body` falls forever | The world has no `floor:` |
 
