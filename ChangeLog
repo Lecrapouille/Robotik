@@ -2,6 +2,10 @@ Next version:
     * A role instead of a script: the section mission: (or x.mission.yaml)
       says what a robot serves and where it rests; the mission plans, queues
       the requests, asks a person when no plan is left, learns the answer
+    * mission.recipes: a behavior tree or a GRAFCET with the goal it achieves;
+      the supervisor runs it when it may start, checks the goal on the
+      beliefs, and gives the goal to the planner when it fails (never with
+      exclusive: true); --trace and --report tell each try
     * PlanningDomain::ask: a fact that a person may tell
     * What a person tells is a belief with its author (Beliefs::learn); the
       robot asks only when an answer would give a plan

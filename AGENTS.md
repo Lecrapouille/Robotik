@@ -109,7 +109,10 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             loop, start(), controllers, scheduler, beliefs, cameras; hooks a
             simulation overrides), MissionDialog (microphone, model, speaker),
             RoleSpec + Agenda (`mission:`: goals, serve, rest; no steps: the
-            mission plans, asks a person when no plan is left, goes back)
+            mission plans, asks a person when no plan is left, goes back);
+            private Supervisor (friend of Mission: which goal, which method;
+            Recipe = a tree or a GRAFCET + the goal it `achieves`, then the
+            planner; each try is an Attempt)
   Simulation/
     Backends/ engines (Mujoco, External, Kinematic: KinematicJoints for a robot
               carried by such a base, KinematicBase: a mobile base without

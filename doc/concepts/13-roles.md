@@ -62,13 +62,17 @@ The run, with the scripted language model:
 
 ## 🧭 How the mission decides
 
-The mission has one loop, written once in C++ for every robot. At each decision, the **agenda** gives the next goal, the planner finds the actions, and the scheduler runs the skills.
+The mission has one loop, written once in C++ for every robot. At each decision, the **agenda** gives the next goal, a recipe or the planner reaches it, and the scheduler runs the skills.
 
 ```mermaid
 flowchart TD
     P["A person asks"] --> A["Agenda: duties, requests, rest"]
     A --> G["Next goal"]
-    G --> S["Planner"]
+    G --> R{"A recipe for it?"}
+    R -- "yes" --> F["Behavior tree or GRAFCET"]
+    F -- "goal seen true" --> T
+    F -- "it failed" --> R
+    R -- "no, or none left" --> S["Planner"]
     S -- "a plan" --> E["The skills run"]
     E -- "a step fails" --> S
     E -- "goal reached" --> T["Tell the person"]
@@ -144,6 +148,58 @@ The beliefs can change during the search. When the plan comes, the mission reads
 
 The world can also change while the plan runs. Before each step, the robot reads what this step needs. If the cup fell on the way, the robot does not put down an empty hand: it plans again.
 
+## 🍳 Recipes: when somebody knows the way
+
+A planner finds a way. It does not know that a workshop always takes the red cube with the same checked sequence, or that a tree written by hand is faster. A **recipe** gives this knowledge to the role. It is a behavior tree or a GRAFCET, with the goal that it achieves:
+
+```yaml
+# demos/PickAndPlace/scenarios/pick_and_place_role.scenario.yaml
+mission:
+  serve: (in ?cube ?bin)
+  recipes:
+    - achieves: (in red_cube box)
+      when: (hand_empty)
+      grafcet: { file: scenarios/pick_and_place.grafcet.json, success: X11 }
+    - achieves: (in ?cube ?bin)
+      when: (hand_empty)
+      behavior_tree: scenarios/quick_pick.bt.yaml
+      timeout: 40
+  planning:
+    domain: scenarios/pick_and_place.domain.pddl
+```
+
+The tree does not say when it runs, and the goal does not say how. `achieves` is the only link between them. The part of the mission that chooses is the **supervisor**. For each goal, it does this:
+
+1. It takes the first recipe of the list that achieves the goal, and whose `when` is known to be true.
+2. It runs the tree. In the text of the tree, `${cube}` is the object of `?cube`.
+3. When the tree ends, it reads the goal in the beliefs. The end of a sequence is not a proof: the cube may have fallen.
+4. If the goal is not true, it takes the next recipe.
+5. When no recipe is left, it gives the goal to the planner. The planner starts from what the robot believes at that moment: a cube already in the gripper stays there.
+
+In the demo, the camera is lost when the tree looks for the green cube:
+
+```bash
+./build/linux-gcc-debug/bin/robotik-run build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place_role.scenario.yaml --trace
+```
+
+```text
+  goal (in red_cube box) at 0.01 s: pick_and_place.grafcet.json reached (8.04 s)
+  goal (in green_cube box) at 8.07 s: quick_pick.bt.yaml failed, the sequence failed (0.01 s)
+  goal (in green_cube box) at 8.08 s: plan reached (6.31 s)
+```
+
+The robot saw the green cube before the camera was lost. The planner knows it and does not look again; the tree always looks. The people who wrote the tree did not have to think of a lost camera.
+
+### 🔒 A sequence that must not be improvised
+
+A sequence that somebody checked for safety must not be replaced by a plan that nobody read. With `exclusive: true`, the planner never works on the goals of this recipe. If the recipes fail, the goal fails, and the robot says it.
+
+A GRAFCET is checked for its objects, so a GRAFCET recipe names them: `achieves` has no `?`. It needs a `success` condition, or nothing says when it ends.
+
+### 🧪 What is checked before the run
+
+The mission builds the tree of each recipe with every object that it can take, before the first step. If `quick_pick.bt.yaml` names a skill that the green cube does not have, the scenario does not start. The person does not find it by asking for the green cube.
+
 ## ⚖ When a role is the wrong tool
 
 Four jobs of the demos show the border.
@@ -151,7 +207,7 @@ Four jobs of the demos show the border.
 | Job | With a role | Why |
 |-----|-------------|-----|
 | Serve coffees (HumanoidWalk) | yes: `cafe.mission.yaml` | the job is a state of the world that a person wants |
-| Pick a cube and place it (PickAndPlace) | yes for the goal, no for a certified order of steps | a [GRAFCET](../reference/04-scenario-file.md#-grafcet) gives the same order at each cycle, and it can be checked before the run |
+| Pick a cube and place it (PickAndPlace) | yes, with a recipe for a certified order of steps | a [GRAFCET](../reference/04-scenario-file.md#-grafcet) gives the same order at each cycle, and `exclusive: true` keeps the planner away from it |
 | Welcome visitors (Reception) | not yet | to look at a person who comes and to greet them is a reaction, not a state to reach; the [reactive tree](07-skills-and-behavior-trees.md) stays better |
 | Tidy a room full of toys | in part | `goals:` with every toy makes one large plan; nothing chooses the next toy yet |
 
@@ -164,7 +220,10 @@ A role is less predictable than a tree. Do not test its sentences or the order o
 - What a person says is believed until somebody says something else or the run ends. It has no confidence and does not grow old.
 - The robot supposes all the answers at once, with one search. It may ask a question although only two answers together would give a plan.
 - The robot asks about the objects named in the goal. It does not ask for a goal with an open argument ("any cup").
-- A behavior tree or a GRAFCET cannot be a step of a role yet. The plan is to declare the goal that a tree reaches, so that the planner uses it as an action.
+- The recipes are tried in the order of the file. The supervisor does not compare their time or their chances of success.
+- A recipe reaches a goal of one literal. `goals:` with several literals goes to the planner, because a recipe for one of them may undo another.
+- A recipe is a whole way to a goal, not a step inside a plan: the planner does not use it as an action.
+- `robotik-run --check` reads the GRAFCET of `controller.grafcet` only. Check the GRAFCET of a recipe with a scenario of its own.
 - The reader of `x.mission.yaml` is in `librobotik-simulation`. A program for a real robot fills `RoleSpec` in C++.
 - The sentences `OK.`, `I am busy` and the questions of a dialog tool written in C++ keep their words.
 
@@ -172,10 +231,10 @@ A role is less predictable than a tree. Do not test its sentences or the order o
 
 | File | Holds |
 |------|-------|
-| `include/RobotIK/Mission/MissionSpec.hpp` | `RoleSpec`: the role as data |
-| `include/RobotIK/Mission/Agenda.hpp` | the goals and their order |
+| `include/RobotIK/Mission/MissionSpec.hpp` | `RoleSpec` and `Recipe`: the role as data |
+| `include/RobotIK/Mission/Agenda.hpp` | the goals and their order; `Attempt`: how each one was tried |
 | `include/RobotIK/Autonomy/Planning/PlanningDomain.hpp` | `observe`, `offer`, `ask` |
-| `src/RobotIK/Mission/Mission.cpp` | `nextGoal`, `investigate`, `learn` |
+| `src/RobotIK/Mission/Supervisor.cpp` | which goal, by which method, and what follows a failure |
 | `tests/Mission/TestRole.cpp` | a small shop without a simulator: each situation of this page |
 
 ## 🔗 See also

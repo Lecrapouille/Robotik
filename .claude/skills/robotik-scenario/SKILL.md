@@ -23,6 +23,8 @@ Free values of the scenario logic go under `scenario.parameters` (not checked). 
 text with a comma inside a flow map `{ name: "a, b" }`.
 `mission:` (section or `x.mission.yaml`) replaces `controller:` for a robot with a role
 (`serve`, `rest`, `goals`, `planning`; no steps): doc/concepts/13-roles.md.
+`recipes:` of a mission: `{ achieves: (in ?cube box), when: ..., behavior_tree: | grafcet:, exclusive, timeout }`,
+tried before the planner; `${cube}` in the tree is the object of `?cube`.
 Edit `demos/...` (or `doc/tutorials/HelloWorld/...`), then `make <target>` (it overwrites `build/`).
 File names carry their role (doc/concepts/02-worlds-scenarios-experiments.md): `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
 `x.rl.yaml` (RL scenario), `x.bt.yaml`, `x.domain.pddl`,

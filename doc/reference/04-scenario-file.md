@@ -90,10 +90,22 @@ scenario:
 | `goals` | none | Literals to reach together at the start, without being asked |
 | `serve` | every goal offered | Goals that a person may ask, among those that the plugin offers (`PlanningDomain::offer`). An argument with `?` is said by the person or asked by the robot; an object is fixed, and another value is refused. Each predicate once |
 | `rest` | none | Literals to reach when there is nothing else to do. A request interrupts it |
+| `recipes` | none | Known ways to reach some goals, tried in this order before the planner (table below) |
 | `patience` | 30 | Seconds that the robot waits for an answer before it gives up the goal |
 | `planning` | required | The keys of [`controller.planner`](06-pddl-planner.md#-controllerplanner), without `goal` and `goal_pddl` |
 
 `goals`, `serve` and `rest` take a list, or one literal alone. With a mission, `dialog.on_busy` is `queue` by default (a request waits for its turn) and `dialog.narrate` is `true`. The keys of a mission file cannot use the `inputs` of the scenario nor be replaced by an experiment: write the section in the scenario for that.
+
+Each item of `recipes` is a behavior tree or a GRAFCET, and the goal it achieves ([Recipes](../concepts/13-roles.md#-recipes-when-somebody-knows-the-way)):
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `achieves` | required | One literal. An argument with `?` takes any object of its type |
+| `when` | always | Literals that must be known to be true before it starts. Their `?` arguments are those of `achieves` |
+| `behavior_tree` | none | A `x.bt.yaml` file. `${cube}` in its text is the object of `?cube`. This key or `grafcet` |
+| `grafcet` | none | `file`, `success`, `failure` and `inputs` as in [GRAFCET](#-grafcet). `success` is required, `events` is refused, and `achieves` has no `?` |
+| `exclusive` | false | `true`: the planner never works on this goal, also when the recipe fails |
+| `timeout` | none | Seconds allowed; then the recipe failed and its skills are cancelled |
 
 Without a `dialog`, the run ends when the goals and the rest are done: the controller succeeds when all are reached. With a `dialog`, it ends as described in [The sentences of the user](#-the-sentences-of-the-user), once the robot is at rest again.
 
@@ -676,6 +688,7 @@ A value is a number, a metric, or a query on the world:
 | `time_of_day` | The hour of the clock, as the seconds since midnight: 36000 at 10:00 ([Time of day](#-time-of-day)) |
 | `controller.success` | 1 if the controller succeeded |
 | `mission.done`, `mission.failed` | Goals of a [mission](#-mission) reached (the rest is not counted), and not reached |
+| `mission.recipes` | Goals reached by a recipe of the mission, not by a plan |
 | `mission.waiting`, `mission.questions`, `mission.replans` | Goals that wait for their turn, questions asked to a person, and new plans of the goals that ended |
 | `grafcet.firings` | Transitions fired by a GRAFCET controller ([GRAFCET](#-grafcet)) |
 | `motion.<robot>.max_acceleration`, `max_jerk` | Largest measured acceleration and jerk of any joint of the robot since the start, filtered over 20 ms, in the unit of each joint (rad or m per s², s³) ([Joint and linear moves](../concepts/06-joint-and-linear-moves.md)) |
