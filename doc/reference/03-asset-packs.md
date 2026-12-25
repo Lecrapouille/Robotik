@@ -42,11 +42,11 @@ A URDF file describes the links and the joints of a robot. Each link can have a 
 
 | Rule | Why |
 |------|-----|
-| Write the `filename` of a mesh relative to the folder of the URDF file: `meshes/arm.stl` | The physics copies the URDF file to a temporary folder and makes these paths absolute first |
-| Do not write `package://` or `file://` in a `filename` | The view finds these files, but the physics does not: the run stops with `Error opening file 'package:/...'`. Replace `package://<name>/` with the path from the URDF file |
-| Use STL or glTF (`.glb`, `.gltf`) for a visual mesh | The view reads only these two formats. Convert a `.dae` or an `.obj` file first (with Blender or MeshLab) |
-| Use STL, or a box, a cylinder or a sphere, for a collision shape | The demos and the tests use only these. The glTF files of the demos are visual shapes only |
-| Give each `<limit>` of a moving joint its four values: `lower`, `upper`, `velocity` and `effort` | Without `velocity` or `effort`, the URDF reader refuses the file: `does not contain a valid URDF model` |
+| Write the `filename` of a mesh relative to the folder of the URDF file: `meshes/arm.stl` | The physics and the view both look for the file from there |
+| A `package://<name>/` prefix, as ROS writes it, is allowed | The physics and the view look for `<name>/...` next to the URDF file, then one folder up, then for `...` next to the URDF file and one folder up. The last one is the usual layout of a ROS package: `<name>/urdf/robot.urdf` names `<name>/meshes/part.stl` |
+| Use STL, OBJ, COLLADA (`.dae`) or glTF (`.glb`, `.gltf`) for a visual mesh | The view reads these four formats. It keeps the shape only: the colour comes from the `<material>` of the link. The physics does not read the visual meshes |
+| Use STL or OBJ, or a box, a cylinder or a sphere, for a collision shape | The physics cannot read a COLLADA collision mesh: the load stops and names the link. Convert the file to STL (with Blender or MeshLab) |
+| Give each `<limit>` of a moving joint its four values: `lower`, `upper`, `velocity` and `effort` | The URDF reader refuses a `<limit>` without `velocity` or `effort`. The load stops and names the joint |
 | Give each moving link an `<inertial>` (mass and inertia) | The physics needs a mass to move a link. Without one, RobotIK gives the link 1 kg in the physics only, and the motion is not the motion of your robot |
 
 The names of the joints and of the links are the names that the world file, the skills and the assertions use (`joint2`, `tool0`). A joint without acceleration and jerk limits in the world file gets a cautious estimate ([world file](02-world-file.md#-entities)).

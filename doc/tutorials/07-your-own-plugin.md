@@ -272,7 +272,7 @@ In the URDF file, write the path of each mesh from the folder of the URDF file. 
   </joint>
 ```
 
-A URDF file from a ROS package often writes `package://my_arm/meshes/forearm.stl`. RobotIK does not read this form: replace it with the path from the URDF file. If the meshes are `.dae` or `.obj` files, convert them to STL first. Each `<limit>` needs its four values, and each moving link needs an `<inertial>`. The reasons are in [The URDF file of a model](../reference/03-asset-packs.md#-the-urdf-file-of-a-model).
+A URDF file from a ROS package often writes `package://my_arm/meshes/forearm.stl`: RobotIK finds this form too. The meshes can also be OBJ or COLLADA (`.dae`) files, but a collision mesh must be STL or OBJ. Each `<limit>` needs its four values, and each moving link needs an `<inertial>`. The reasons are in [The URDF file of a model](../reference/03-asset-packs.md#-the-urdf-file-of-a-model).
 
 Create `demos/MyRobot/data/pack.yaml`. It gives the pack the id `my.robots` and names the URDF file `arm`:
 
@@ -331,9 +331,10 @@ Open the scenario in the simulator to look at the meshes. If a part is not where
 | `built for plugin API 99 ...` | `api_version` in `plugin.yaml` is not the version of the host (`1`) |
 | A pack `robotik.xxx` is in the message | A pack of `resources.packs` is not found, or its version is not compatible |
 | `Pack 'my.robots' has no model 'X'` | The model key in the world file is not in `models` of `pack.yaml` |
-| `Error opening file 'package:/...'` | The URDF file writes a mesh with `package://`: write the path from the URDF file |
 | `Error opening file '.../meshes/arm.stl'` | The mesh is not at this path: check the `filename` and the folders of `data/` |
-| `does not contain a valid URDF model` | The URDF file has an error, often a `<limit>` without `velocity` or `effort` |
+| `joint 'joint2': <limit> needs the attributes velocity and effort` | Give the speed and the force or torque of the motor in the `<limit>` of the joint |
+| `the physics cannot read the COLLADA collision mesh` | Give an STL or OBJ file in the `<collision>` of the link named in the message |
+| `does not contain a valid URDF model` | Another error of the URDF file: the lines above this message, written by the URDF reader, say which |
 | `Unknown Pinocchio frame: tcp` | An assertion uses `robot.tcp`, but no tool is mounted: use `robot.tool0` |
 | A `body` falls forever | The world has no `floor:` |
 
