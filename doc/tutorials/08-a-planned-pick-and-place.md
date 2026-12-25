@@ -4,13 +4,13 @@
 
 In [tutorial 6](06-skills-and-a-behavior-tree.md), a behavior tree gave the order of the skills. You wrote this order yourself. When the mission changes, or when a step fails, you must write a new tree. A planner finds the order itself: you give it the result that you want (the goal), and it chooses the actions that make the goal true.
 
-In this tutorial you read and run the planned scenario of the PickAndPlace demo. An arm with a camera and a vacuum cup puts a red cube in a box. The scenario gives no tree, only the goal "the red cube is in the box". Then a camera fault breaks a step, and the planner makes a new plan.
+In this tutorial you read and run the planned scenario of the PickAndPlace demo. An arm with a camera and a suction gripper (a vacuum cup that holds a part by suction) puts a red cube in a box. The scenario gives no tree, only the goal "the red cube is in the box". Then a camera fault breaks a step, and the planner makes a new plan.
 
 ## 📖 The words of the planner
 
 RobotIK uses PDDL, a standard language of planners. A PDDL file, the domain, describes what the robot can do:
 
-- A predicate is a kind of fact that can be true or false: `(holding ?o)` is "the cup holds the object `?o`".
+- A predicate is a kind of fact that can be true or false: `(in red_cube box)` is true when the red cube is in the box. A word that starts with `?` is a parameter, which stands for any object: `(holding ?o)` is true when the gripper of the robot holds the object `?o`.
 - An action is a step that the planner can choose, for example `pick`. Its precondition must be true before the step, and its effect says which facts the step makes true or false.
 - The goal is the list of facts that must be true at the end: `(in red_cube box)`.
 
@@ -65,8 +65,8 @@ The line `plan 0` gives the plan: three actions, `detect`, `pick` and `place`. T
 
   (:predicates
     (seen ?o - object)                 ; observed by the camera at least once
-    (holding ?o - graspable)           ; held by the vacuum cup
-    (hand_empty)                       ; the cup holds nothing
+    (holding ?o - graspable)           ; held by the suction gripper
+    (hand_empty)                       ; the gripper holds nothing
     (in ?o - graspable ?b - bin))      ; resting inside the bin
 
   ; Look at the object: refines its position in the beliefs.
@@ -89,7 +89,7 @@ The line `plan 0` gives the plan: three actions, `detect`, `pick` and `place`. T
     :effect (and (in ?o ?b) (hand_empty) (not (holding ?o)))))
 ```
 
-Read the plan of step 1 with this domain. At the start, the robot has not seen the cube. `pick` needs `(seen red_cube)`, so the plan starts with `detect`. After `pick`, the cup holds the cube, and `place` can make `(in red_cube box)` true: this is the goal.
+Read the plan of step 1 with this domain. At the start, the robot has not seen the cube. `pick` needs `(seen red_cube)`, so the plan starts with `detect`. After `pick`, the gripper holds the cube, and `place` can make `(in red_cube box)` true: this is the goal.
 
 The `?o` and `?b` are parameters. The planner gives them the objects of the world. An object of the world has a `kind`, which is its PDDL type. In the world file of the demo:
 
@@ -140,6 +140,13 @@ The `controller` is a `planner` instead of a `behavior_tree`. Its goal is a list
 `perception: { fidelity: truth }` gives the robot the true position of the cube instead of the detections of its camera: this tutorial tests the plan, not the camera. The simulator then draws no camera picture, and the run is the same in `robotik-run` and in the window of `robotik-sim`. The run report says it (`perception truth`), so a reader of the report knows that perception was not tested. To find the cube with the camera, see [See and grasp](09-see-and-grasp.md).
 
 The assertions read the truth. `(in red_cube box)` is what the robot believes. `(inside red_cube box)` is what is true in the simulated world. If the camera is wrong, the plan can succeed and the assertion can still fail.
+
+The same is true for the two `holding`. They have the same name, but they do not read the same thing:
+
+- In the domain, `(holding ?o)` takes an object. It is a belief: the robot thinks that its gripper holds `?o`. An observer of the C++ code tells the planner if it is true.
+- In the assertion, `(holding gripper)` takes the gripper, the actuator named `gripper` in the world file. It is a query on the truth: it is 1 while the gripper of the simulated world holds something. `(== (holding gripper) 0)` checks that the gripper is empty at the end of the run.
+
+The [queries of the assertions](../reference/04-scenario-file.md#-conditions) are not the predicates of a domain, even when a name is the same.
 
 ## 🔭 4. Read the observers and the bindings
 

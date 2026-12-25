@@ -36,9 +36,9 @@ pick_and_place: 1/1 runs passed
 
 Note `(perception truth)` on the last lines. This scenario tests the behavior tree, not the camera: it asks RobotIK to copy the true positions into the beliefs, and the simulator draws no camera picture. Section 5 explains this choice, and section 6 runs the same tree with the camera (`pick_and_place_vision.scenario.yaml`).
 
-## 📷 2. The camera and the cup in the world file
+## 📷 2. The camera and the gripper in the world file
 
-`demos/PickAndPlace/worlds/pick_place_cell.world.yaml` gives the robot a camera on its wrist, and mounts a vacuum cup:
+`demos/PickAndPlace/worlds/pick_place_cell.world.yaml` gives the robot a camera on its wrist, and mounts a suction gripper (a vacuum cup):
 
 ```yaml
     - id: robot
@@ -66,7 +66,7 @@ Note `(perception truth)` on the last lines. This scenario tests the behavior tr
         gripper: { type: vacuum }
 ```
 
-The camera is fixed on `link6`, the last link of the arm, so it looks where the tool goes. It takes 15 images per second, with a little noise on the colours. The camera and the cup are also resources: `wrist_camera` and `gripper`. A skill reserves them, and a fault can disable them.
+The camera is fixed on `link6`, the last link of the arm, so it looks where the tool goes. It takes 15 images per second, with a little noise on the colours. The camera and the gripper are also resources: `wrist_camera` and `gripper`. A skill reserves them, and a fault can disable them.
 
 The cube is a `prop` with a colour (`color: [0.9, 0.1, 0.1]`), and its position moves by up to 2 cm at each run (`randomize`), as in [A cube in a box](03-a-cube-in-a-box.md).
 
@@ -87,7 +87,7 @@ for (robotik::EntityDesc const* prop : props)
 
 `ColorDetector` (`demos/PickAndPlace/src/ColorDetector.hpp`) looks for the largest region of each colour in the image. Its result is a detection: a label (`red_cube`) and a place in the image. At each step, the cell turns the detections into beliefs in the `Beliefs`: a position, a size, the time when the object was seen.
 
-The camera has no depth, so `Beliefs` puts the cube where the ray through the centre of the region meets the plane of its top face. When the cup comes close, it hides a part of the cube, and the centre of the visible region moves. So a detection whose box is smaller than the top face would look, or whose face would leave the image, does not move the belief: the belief keeps the last position where the cube was seen whole.
+The camera has no depth, so `Beliefs` puts the cube where the ray through the centre of the region meets the plane of its top face. When the gripper comes close, it hides a part of the cube, and the centre of the visible region moves. So a detection whose box is smaller than the top face would look, or whose face would leave the image, does not move the belief: the belief keeps the last position where the cube was seen whole.
 
 ![Camera, CameraFrame, PerceptionPipeline with its detectors, Detections, Beliefs.](../concepts/images/perception-pipeline.svg)
 
@@ -102,9 +102,9 @@ For each prop, the scenario logic registers a family of skills. The tree (`scena
 | Skill | It reserves | What it does |
 |-------|-------------|--------------|
 | `Detect(red_cube)` | `wrist_camera` (shared) | waits for a new observation of the cube; fails after 2 s |
-| `Approach(red_cube)` | `arm` | moves the cup 10 cm above the belief of the cube |
-| `Reach(red_cube)` | `arm` | moves the cup down on the cube |
-| `Grasp(red_cube)` | `gripper` | starts the vacuum; fails if the cup holds nothing |
+| `Approach(red_cube)` | `arm` | moves the gripper 10 cm above the belief of the cube |
+| `Reach(red_cube)` | `arm` | moves the gripper down on the cube |
+| `Grasp(red_cube)` | `gripper` | starts the vacuum; fails if the gripper holds nothing |
 | `Transit(box)`, `Approach(box)` | `arm` | carries the cube above the box |
 | `Release` | `gripper` | stops the vacuum |
 
@@ -134,7 +134,7 @@ Now find how much error the grasp accepts. In `demos/PickAndPlace/scenarios/pick
     - { condition: (< (belief_error red_cube) 0.01), phase: always, unknown: skip }
 ```
 
-`(belief_error red_cube)` is the distance between the belief and the true cube. `unknown: skip` ignores the steps where the robot has no belief, for example while the cup carries the cube. Run `make robotik_pick_and_place`, then the scenario. With `sigma: 0.005` (5 mm):
+`(belief_error red_cube)` is the distance between the belief and the true cube. `unknown: skip` ignores the steps where the robot has no belief, for example while the gripper carries the cube. Run `make robotik_pick_and_place`, then the scenario. With `sigma: 0.005` (5 mm):
 
 ```text
 [PASS] controller.success  (controller.success = 1)
@@ -153,7 +153,7 @@ The robot puts the cube in the box: an error of 1.3 cm is still good enough for 
 [FAIL] (< (belief_error red_cube) 0.01)  ((belief_error red_cube) = 0.029083)
 ```
 
-The belief is 2.9 cm wrong. The cup comes down beside the cube, the vacuum holds nothing after 0.5 s, and `Grasp` fails. The tree has no recovery for this failure, so the run fails. The simulator shows the reason that the skill gives: "suction holds nothing after 0.500000 s".
+The belief is 2.9 cm wrong. The gripper comes down beside the cube, the vacuum holds nothing after 0.5 s, and `Grasp` fails. The tree has no recovery for this failure, so the run fails. The simulator shows the reason that the skill gives: "suction holds nothing after 0.500000 s".
 
 You found the limit of the skills without a detector: between 1 and 3 cm of error. A detector for this cell must be better than 1 cm. When you are done, restore the file with `git checkout` and run `make robotik_pick_and_place`.
 

@@ -20,6 +20,10 @@ Each program uses the layer below it. At the end, you know which layer fits your
 
 The other layers have no entry point of their own. Autonomy (the skills, the beliefs, the planner) runs inside a mission. Hal and Backends are for the people who connect a new physics engine or a real robot ([Architecture](../architecture/02-the-layers.md)).
 
+![The layers from the top: Viewer on Package. Package combines Cell and Mission. Cell uses Sim, Sim uses Backends and Robot. Mission uses Autonomy, Autonomy uses Robot. Backends and Robot use Hal, and Hal uses Common.](../architecture/images/layers.svg)
+
+Read the diagram from the bottom to the top. The four programs of this tutorial start at four boxes: Robot, Cell, Mission and Package. Each box uses only the boxes below it, so a program written on Robot does not need Mission, and a program written on Package uses all the boxes below it.
+
 A robotic cell (cell) is the robots and the objects that share a world. A mission is the job that the robots of a cell do. A skill is one behaviour of the robot, for example "move a joint to an angle". The [glossary](../reference/glossary.md) defines the other words. If robots are new to you, read [Robotics in ten minutes](../concepts/01-robotics-in-ten-minutes.md) first.
 
 ## ▶ Run the four programs
@@ -194,6 +198,21 @@ EXPECT_EQ(simulation.outcome(), robotik::Simulation::Outcome::ControllerSucceede
 Each `step` steps the mission and evaluates the assertions. `outcome()` tells why the run ended. `passed()` tells if all the assertions hold. The two are different: a controller can succeed and an assertion can still fail.
 
 The C++ code publishes a number, and the YAML file says what a good number is. To change `(> hello.ticks 100)`, you edit the file and you do not compile again. The Package layer reads the files and judges the run. The Mission layer below it still runs the mission and its skills.
+
+### 🗂 What the YAML files hide
+
+The scenario file is short, but the layers of the first three programs are still there. The files describe them, and the Package layer builds them for you. When it loads `hello.scenario.yaml` and its world file, it makes the same objects that programs 1 to 3 made in C++:
+
+| In the files | Layer | In this tutorial, the C++ that the files replace |
+|--------------|-------|--------------------------------------------------|
+| The world file, an entity of `type: robot`: its `model`, its `home`, its `actuators` | Robot | Program 1: open the URDF file, find the joints, give them targets |
+| The world file, the other entities (a cube, a box); the key `physics` of the scenario | Cell | Programs 2 and 3: the `CellDesc`, its `EntityDesc` items and the shared physics |
+| The scenario file, the keys `controller` (a `behavior_tree` or a `planner`) and `perception` | Mission | Program 3: the mission, and the code that chooses the skills and runs them |
+| The scenario file, the keys `seed`, `timeout` and `assertions` | Package | Program 4: the end of the run and its verdict |
+
+A world file is a `CellDesc` written in YAML. The key `controller` replaces the calls to `mission.run`: a behavior tree or a planner chooses the next skill. Read each key of a YAML file with this table: it tells you which layer reads the key, and where to look when the key does not do what you expect.
+
+The lower layers stay available. A scenario logic still gives targets to the joints (Robot), reads the true pose of an object for a metric (Cell), and registers skills on the scheduler (Mission). The files only save you the code that builds them.
 
 The simulator and robotik-run step the simulation for you. They load your scenario logic and your files from a plugin: [Your first plugin](04-your-first-plugin.md) shows how.
 
