@@ -57,6 +57,7 @@
 namespace robotik
 {
 
+class Beliefs;
 struct CellContext;
 
 //! Arguments of an observed atom: entity ids, in the order of the PDDL
@@ -81,6 +82,33 @@ struct ActionBinding
     std::vector<std::string> nodes;
     //! Blackboard values of the step (@c {0} replaced as well).
     std::vector<std::pair<std::string, std::string>> parameters;
+};
+
+// ****************************************************************************
+//! A fact the robot cannot find by itself, and that a person may tell it.
+//!
+//! The last argument of the predicate is the unknown one: for
+//! @c (expected ?c - cup ?p - place), the robot asks the place of a cup. One
+//! value at a time: a new answer replaces the fact known for the same cup.
+//!
+//! @code
+//! // "Where is the espresso?" -> (expected espresso table2)
+//! domain.ask("expected", "Where is the {0}?");
+//! @endcode
+// ****************************************************************************
+struct AskRule
+{
+    //! What the robot believed and must believe no more, now that a person
+    //! told @p args: a place already searched may be searched again.
+    using Revise = std::function<void(Beliefs&, Args)>;
+
+    //! PDDL predicate name.
+    std::string predicate;
+    //! The question; @c {0} is the first argument. A language model may say
+    //! it with other words, in the language of the person.
+    std::string question;
+    //! Called with the arguments told; may be empty.
+    Revise revise;
 };
 
 // ****************************************************************************
@@ -132,6 +160,21 @@ public:
     void offer(std::string p_predicate);
 
     // -------------------------------------------------------------------------
+    //! Tells that a person may teach this predicate to the robot. The robot
+    //! asks when no plan reaches a goal, about the objects of that goal; a
+    //! person may also say it first ("the espresso is on table2"). The
+    //! predicate needs no observer: it is false until somebody tells it, or
+    //! until the scenario gives it as a fact.
+    //! @param p_predicate PDDL predicate name, with one argument at least.
+    //! @param p_question The question, @c {0} is the first argument.
+    //! @param p_revise Beliefs to change once told; may be empty.
+    //! @throws std::logic_error when the predicate is already asked.
+    // -------------------------------------------------------------------------
+    void ask(std::string p_predicate,
+             std::string p_question,
+             AskRule::Revise p_revise = {});
+
+    // -------------------------------------------------------------------------
     //! @param p_predicate PDDL predicate name.
     //! @return Its observer, or null.
     // -------------------------------------------------------------------------
@@ -170,13 +213,22 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Forgets every observer, binding and offered goal.
+    //! @return What a person may tell the robot, in the order declared.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<AskRule> const& getAsked() const
+    {
+        return m_asked;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Forgets every observer, binding, offered goal and question.
     // -------------------------------------------------------------------------
     void clear()
     {
         m_observers.clear();
         m_bindings.clear();
         m_offered.clear();
+        m_asked.clear();
     }
 
 private:
@@ -187,6 +239,8 @@ private:
     std::map<std::string, ActionBinding, std::less<>> m_bindings;
     //! Predicates offered to a person as goals.
     std::vector<std::string> m_offered;
+    //! Predicates a person may tell.
+    std::vector<AskRule> m_asked;
 };
 
 // ----------------------------------------------------------------------------

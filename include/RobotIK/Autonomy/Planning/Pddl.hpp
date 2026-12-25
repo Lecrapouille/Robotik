@@ -128,6 +128,15 @@ struct Literal
 //!   form @c in(red_cube, box) with the way to write it.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<Literal> parseLiteral(std::string_view p_text);
+
+// ----------------------------------------------------------------------------
+//! Reads a literal whose arguments may be variables: what a role serves,
+//! @c (on ?cup table1) ("any cup, on this table"). A goal for the planner is
+//! never a pattern: @ref parseLiteral refuses a variable.
+//! @param p_text As for @ref parseLiteral, an argument may start with @c ?.
+//! @return The literal, its variables with their @c ?.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<Literal> parsePattern(std::string_view p_text);
 //! @return @c "(not (in red_cube box))".
 [[nodiscard]] std::string toPddl(Literal const& p_literal);
 //! @return @c "(not (in red_cube box))", or @c "(not hand_empty)".

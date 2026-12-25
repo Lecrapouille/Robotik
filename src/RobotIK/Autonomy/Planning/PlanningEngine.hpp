@@ -17,7 +17,10 @@
 //!
 //! @par Contract
 //! - Promises: the same problem and options give the same plan.
-//! - Expects: a PDDL problem as text.
+//! - Promises: @c submit never waits for a search that has its own thread
+//!   (Kairos, except in the web page, which has no threads).
+//! - Expects: a PDDL problem as text; one search at a time.
+//! - Not real time: @c take waits for the search, @c cancel for its thread.
 // ****************************************************************************
 
 #pragma once
@@ -26,7 +29,9 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace robotik
 {
@@ -69,6 +74,64 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual PlanningResult
     solve(std::string const& p_problem, PlanningOptions const& p_options) = 0;
+
+    // -------------------------------------------------------------------------
+    //! Starts a search and returns at once, for an engine that has a thread.
+    //! The search in progress, if any, is cancelled. An engine without a
+    //! thread solves here: the caller sees the same answers, later calls
+    //! return at once.
+    //!
+    //! @code
+    //! planner->submit(problem_text, {});
+    //! while (!planner->isReady())
+    //!     step();                       // the robot goes on
+    //! robotik::PlanningResult const plan = planner->take();
+    //! @endcode
+    //! @param p_problem PDDL text of the problem.
+    //! @param p_options Search preset, seed and timeout.
+    // -------------------------------------------------------------------------
+    virtual void submit(std::string p_problem, PlanningOptions p_options)
+    {
+        m_answer = solve(p_problem, p_options);
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return True when @ref take answers without waiting.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] virtual bool isReady() const
+    {
+        return m_answer.has_value();
+    }
+
+    // -------------------------------------------------------------------------
+    //! The answer of the last @ref submit, given once. Waits for the search
+    //! when it is not over.
+    //! @return The plan, or why there is none.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] virtual PlanningResult take()
+    {
+        PlanningResult answer;
+        if (m_answer)
+        {
+            answer = std::move(*m_answer);
+            m_answer.reset();
+        }
+        return answer;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Drops the last @ref submit: the search stops and its answer is lost.
+    //! No effect without a search.
+    // -------------------------------------------------------------------------
+    virtual void cancel()
+    {
+        m_answer.reset();
+    }
+
+private:
+
+    //! Answer of an engine without a thread.
+    std::optional<PlanningResult> m_answer;
 };
 
 // ----------------------------------------------------------------------------

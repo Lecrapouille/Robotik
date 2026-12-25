@@ -512,7 +512,10 @@ std::string toString(Atom const& p_atom)
 
 // ----------------------------------------------------------------------------
 //! Reads the atom of a literal: @c (in red_cube box) or a bare @c hand_empty.
-static Result<Atom> atomOf(SExpression const& p_node, std::string_view p_text)
+//! With @p p_variables an argument may be a variable, @c ?cube.
+static Result<Atom> atomOf(SExpression const& p_node,
+                           std::string_view p_text,
+                           bool p_variables)
 {
     auto bad = [&](std::string const& p_why) -> Failure
     {
@@ -535,7 +538,10 @@ static Result<Atom> atomOf(SExpression const& p_node, std::string_view p_text)
     }
     for (SExpression const& word : p_node.items)
     {
-        if (word.kind != SExpression::Kind::Atom || !validName(word.text))
+        bool const variable = p_variables && &word != &p_node.items.front() &&
+                              word.text.starts_with('?');
+        if (word.kind != SExpression::Kind::Atom ||
+            !validName(variable ? word.text.substr(1U) : word.text))
         {
             return bad(word.kind == SExpression::Kind::List
                           ? "nested list"
@@ -554,7 +560,8 @@ static Result<Atom> atomOf(SExpression const& p_node, std::string_view p_text)
 }
 
 // -----------------------------------------------------------------------------
-Result<Literal> parseLiteral(std::string_view p_text)
+//! Reads a literal, or a pattern with variables.
+static Result<Literal> readLiteral(std::string_view p_text, bool p_variables)
 {
     // The older form in(a, b) reads as two words: say how to write it.
     if (std::string const text = trim(p_text);
@@ -580,11 +587,23 @@ Result<Literal> parseLiteral(std::string_view p_text)
             return failure("'" + std::string(p_text) + "': (not ...) takes one atom");
         }
         literal.positive = false;
-        ROBOTIK_TRY_ASSIGN(literal.atom, atomOf(node.items[1], p_text));
+        ROBOTIK_TRY_ASSIGN(literal.atom, atomOf(node.items[1], p_text, p_variables));
         return literal;
     }
-    ROBOTIK_TRY_ASSIGN(literal.atom, atomOf(node, p_text));
+    ROBOTIK_TRY_ASSIGN(literal.atom, atomOf(node, p_text, p_variables));
     return literal;
+}
+
+// ----------------------------------------------------------------------------
+Result<Literal> parseLiteral(std::string_view p_text)
+{
+    return readLiteral(p_text, false);
+}
+
+// ----------------------------------------------------------------------------
+Result<Literal> parsePattern(std::string_view p_text)
+{
+    return readLiteral(p_text, true);
 }
 
 // ----------------------------------------------------------------------------

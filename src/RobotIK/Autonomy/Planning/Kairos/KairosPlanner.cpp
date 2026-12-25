@@ -11,8 +11,13 @@
 
 #include <kairos/kairos.hpp>
 
+#include <atomic>
 #include <optional>
 #include <sstream>
+#include <stop_token>
+#include <string>
+#include <thread>
+#include <utility>
 
 namespace robotik
 {
@@ -34,15 +39,30 @@ describe(std::vector<kairos::Diagnostic> const& p_diagnostics,
 
 // ****************************************************************************
 //! @ref PlanningEngine on Kairos.
+//!
+//! A search started by @ref submit runs in its own thread, with the same
+//! options as @ref solve: the plan is the same, only the caller does not
+//! wait. The thread reads the domain and writes its answer; nothing else is
+//! shared, and @c m_done says when the answer can be read.
 // ****************************************************************************
 class KairosPlanner final: public PlanningEngine
 {
 public:
 
     // -----------------------------------------------------------------------------
+    KairosPlanner() = default;
+
+    // -----------------------------------------------------------------------------
+    ~KairosPlanner() override
+    {
+        stop();
+    }
+
+    // -----------------------------------------------------------------------------
     std::string load(std::string const& p_domain,
                      std::filesystem::path const& p_file) override
     {
+        cancel(); // The search in progress reads the domain.
         m_domain.reset();
         auto parsed = kairos::parse_domain(p_domain, p_file.string());
         if (!parsed)
@@ -57,6 +77,74 @@ public:
     // -----------------------------------------------------------------------------
     PlanningResult solve(std::string const& p_problem,
                          PlanningOptions const& p_options) override
+    {
+        return search(p_problem, p_options, {});
+    }
+
+#ifndef __EMSCRIPTEN__ // The web page has no threads: it solves in submit().
+
+    // -----------------------------------------------------------------------------
+    void submit(std::string p_problem, PlanningOptions p_options) override
+    {
+        stop();
+        m_done = false;
+        m_worker = std::jthread(
+            [this,
+             problem = std::move(p_problem),
+             options = std::move(p_options)](std::stop_token p_stop)
+            {
+                m_found = search(problem, options, std::move(p_stop));
+                m_done = true;
+            });
+    }
+
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] bool isReady() const override
+    {
+        return m_done;
+    }
+
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] PlanningResult take() override
+    {
+        if (m_worker.joinable())
+        {
+            m_worker.join();
+        }
+        m_done = false;
+        return std::exchange(m_found, PlanningResult{});
+    }
+
+    // -----------------------------------------------------------------------------
+    void cancel() override
+    {
+        stop();
+        m_done = false;
+        m_found = PlanningResult{};
+    }
+
+#endif
+
+private:
+
+    // -----------------------------------------------------------------------------
+    //! Asks the thread to end and waits for it.
+    void stop()
+    {
+#ifndef __EMSCRIPTEN__
+        if (m_worker.joinable())
+        {
+            m_worker.request_stop();
+            m_worker.join();
+        }
+#endif
+    }
+
+    // -----------------------------------------------------------------------------
+    //! One search, in the thread that calls it.
+    [[nodiscard]] PlanningResult search(std::string const& p_problem,
+                                        PlanningOptions const& p_options,
+                                        std::stop_token p_stop) const
     {
         PlanningResult result;
         if (!m_domain)
@@ -84,7 +172,7 @@ public:
                                   kairos::LogChannel,
                                   std::string_view) noexcept {};
         kairos::SolveResult const solved =
-            kairos::Planner().solve(*problem, options);
+            kairos::Planner().solve(*problem, options, std::move(p_stop));
 
         result.diagnostics = describe(solved.diagnostics, p_problem);
         result.expanded = solved.stats.expanded;
@@ -131,9 +219,14 @@ public:
         return result;
     }
 
-private:
-
     std::optional<kairos::Domain> m_domain;
+#ifndef __EMSCRIPTEN__
+    //! Answer of the thread, read once @ref m_done is true or it is joined.
+    PlanningResult m_found;
+    std::atomic<bool> m_done{ false };
+    //! Last: stopped and joined before what it uses is destroyed.
+    std::jthread m_worker;
+#endif
 };
 
 // -----------------------------------------------------------------------------

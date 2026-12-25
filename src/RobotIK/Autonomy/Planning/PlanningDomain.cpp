@@ -45,6 +45,24 @@ void PlanningDomain::offer(std::string p_predicate)
 }
 
 // -----------------------------------------------------------------------------
+void PlanningDomain::ask(std::string p_predicate,
+                         std::string p_question,
+                         AskRule::Revise p_revise)
+{
+    std::string name = lowerCase(p_predicate);
+    for (AskRule const& rule : m_asked)
+    {
+        if (rule.predicate == name)
+        {
+            throw std::logic_error("PlanningDomain::ask: '" + name +
+                                   "' is already asked");
+        }
+    }
+    m_asked.push_back(
+        { std::move(name), std::move(p_question), std::move(p_revise) });
+}
+
+// -----------------------------------------------------------------------------
 Observer const* PlanningDomain::observer(std::string_view p_predicate) const
 {
     auto const found = m_observers.find(p_predicate);

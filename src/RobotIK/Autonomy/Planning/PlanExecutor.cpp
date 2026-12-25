@@ -24,6 +24,11 @@
 #include <sstream>
 #include <stdexcept>
 
+//! Plans dropped in a row because the beliefs changed during the search. The
+//! next one is used anyway: each step checks its effects, and a robot that
+//! plans for ever does nothing.
+#define MAX_STALE_PLANS 3U
+
 namespace robotik
 {
 
@@ -159,10 +164,44 @@ PlanExecutor::PlanExecutor(PlannerSpec p_spec,
     {
         m_name = "p_" + m_name;
     }
+    // PDDL does not tell case apart: a goal or a fact may name an entity by
+    // its id ("Red_Cube").
+    for (std::vector<Literal>* literals : { &m_spec.goal, &m_spec.facts })
+    {
+        for (Literal& literal : *literals)
+        {
+            for (std::string& arg : literal.atom.args)
+            {
+                arg = lowerCase(arg);
+            }
+        }
+    }
     load(p_entities, p_domain);
 }
 
-PlanExecutor::~PlanExecutor() = default;
+// ----------------------------------------------------------------------------
+PlanExecutor::~PlanExecutor()
+{
+    cancel();
+}
+
+// ----------------------------------------------------------------------------
+void PlanExecutor::cancel()
+{
+    if (m_tree)
+    {
+        // Each node cancels the run it asked for: the skills of the other
+        // branches of the mission go on.
+        m_tree->halt();
+        m_tree.reset();
+    }
+    if (m_request)
+    {
+        m_engine->cancel();
+        m_request.reset();
+    }
+    m_state = PlanState::Planning;
+}
 
 // ----------------------------------------------------------------------------
 void PlanExecutor::load(std::vector<PlanningEntity> const& p_entities,
@@ -230,6 +269,11 @@ void PlanExecutor::load(std::vector<PlanningEntity> const& p_entities,
     for (Literal const& fact : m_spec.facts)
     {
         fact_predicates.insert(fact.atom.predicate);
+    }
+    // What a person may tell is false until they tell it: no fact needed.
+    for (AskRule const& rule : p_domain.getAsked())
+    {
+        fact_predicates.insert(rule.predicate);
     }
     for (auto const& [name, predicate] : m_schema.predicates)
     {
@@ -384,8 +428,10 @@ void PlanExecutor::load(std::vector<PlanningEntity> const& p_entities,
 // ----------------------------------------------------------------------------
 void PlanExecutor::reset(Seed p_seed)
 {
+    cancel();
     m_seed = p_seed.value;
-    m_state = PlanState::Planning;
+    m_stale = 0U;
+    m_no_plan = false;
     m_resume = Seconds{};
     m_replans = 0U;
     m_failure.clear();
@@ -406,13 +452,8 @@ void PlanExecutor::reset(Seed p_seed)
 // ----------------------------------------------------------------------------
 void PlanExecutor::replan(std::string p_cause)
 {
-    if (m_tree)
-    {
-        m_tree->halt();
-    }
-    m_skills.cancelAll();
+    cancel();
     m_failure = std::move(p_cause);
-    m_state = PlanState::Planning;
 }
 
 // ----------------------------------------------------------------------------
@@ -484,8 +525,9 @@ Status PlanExecutor::tick(CellContext const& p_context)
                 {
                     m_steps[failed] = StepStatus::Failed;
                 }
+                // The steps still running stop; the skills asked by others
+                // go on.
                 m_tree->halt();
-                m_skills.cancelAll();
                 if (m_spec.method == PlannerMethod::Backchaining)
                 {
                     // A condition no action was put under yet: grow the
@@ -528,19 +570,80 @@ bt::Tree const* PlanExecutor::tree() const
 // ----------------------------------------------------------------------------
 void PlanExecutor::plan(CellContext const& p_context, std::string p_cause)
 {
-    PlanningRecord record;
-    record.time = p_context.time;
-    record.cause = std::move(p_cause);
-    record.observed = observe(p_context);
-    record.problem = problemOf(record.observed);
+    bool const waits = m_spec.latency.value() > 0.0 || m_spec.background;
+    if (!waits)
+    {
+        PlanningRecord record = request(p_context, std::move(p_cause));
+        record.result = m_engine->solve(record.problem, getOptions());
+        accept(p_context, std::move(record));
+        return;
+    }
+    if (!m_request)
+    {
+        m_request = request(p_context, std::move(p_cause));
+        m_engine->submit(m_request->problem, getOptions());
+        return;
+    }
+    if (!isDue(p_context))
+    {
+        return;
+    }
+    PlanningRecord record = std::move(*m_request);
+    m_request.reset();
+    record.result = m_engine->take();
+    // The robot went on during the search: a plan for a state of the world
+    // that is gone is not worth starting.
+    if (m_stale < MAX_STALE_PLANS &&
+        problemOf(observe(p_context)) != record.problem)
+    {
+        ++m_stale;
+        m_request = request(p_context, "the beliefs changed during the search");
+        m_engine->submit(m_request->problem, getOptions());
+        return;
+    }
+    m_stale = 0U;
+    accept(p_context, std::move(record));
+}
 
+// ----------------------------------------------------------------------------
+PlanningOptions PlanExecutor::getOptions() const
+{
     PlanningOptions options;
     options.search = m_spec.search;
     options.seed = m_seed;
     options.timeout = std::chrono::milliseconds(static_cast<std::int64_t>(
         std::max(0.001, m_spec.timeout.value()) * 1000.0));
-    record.result = m_engine->solve(record.problem, options);
+    return options;
+}
 
+// ----------------------------------------------------------------------------
+PlanningRecord PlanExecutor::request(CellContext const& p_context,
+                                     std::string p_cause) const
+{
+    PlanningRecord record;
+    record.time = p_context.time;
+    record.cause = std::move(p_cause);
+    record.observed = observe(p_context);
+    record.problem = problemOf(record.observed);
+    return record;
+}
+
+// ----------------------------------------------------------------------------
+bool PlanExecutor::isDue(CellContext const& p_context) const
+{
+    // The latency decides in a simulation: a search that lasts longer is
+    // waited for, so that a slow computer gives the same run. Half a tick
+    // of margin: the sum of the steps may round below it.
+    return p_context.time - m_request->time + p_context.dt * 0.5 >=
+               m_spec.latency &&
+           (!m_spec.background || m_engine->isReady());
+}
+
+// ----------------------------------------------------------------------------
+void PlanExecutor::accept(CellContext const& p_context, PlanningRecord p_record)
+{
+    PlanningRecord& record = p_record;
+    m_no_plan = !solved(record.result);
     m_plan.clear();
     m_done = 0U;
     m_tree.reset();

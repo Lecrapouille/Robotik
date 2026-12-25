@@ -30,9 +30,13 @@
 //! (replan.max times). @ref plan lists the actions of the tree, and each
 //! growth of the tree is one record of @ref history.
 //!
-//! Planning happens inside a simulation step: simulated time does not move
+//! By default planning happens inside a step: simulated time does not move
 //! during the search, and the search is deterministic (@ref
-//! robotik::PlanningOptions).
+//! robotik::PlanningOptions). With @c planner.latency or @c
+//! planner.background the search runs in its own thread and the robot goes on
+//! meanwhile. The beliefs may change before the plan comes: the executor
+//! reads them again, and asks for another plan when the problem is no longer
+//! the same.
 //!
 //! @par Contract
 //! - Promises: an effect is "done" only when the beliefs show it; with
@@ -57,6 +61,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -240,6 +245,8 @@ public:
                  bt::NodeFactory& p_factory,
                  SkillScheduler& p_skills,
                  std::unique_ptr<PlanningEngine> p_engine);
+
+    //! Stops the search and the skills of the plan (@ref cancel).
     ~PlanExecutor();
 
     // -------------------------------------------------------------------------
@@ -283,6 +290,13 @@ public:
     //! @param p_cause Why, kept in @ref history.
     // -------------------------------------------------------------------------
     void replan(std::string p_cause);
+
+    // -------------------------------------------------------------------------
+    //! Drops the current plan: stops the search in progress and cancels the
+    //! skills this plan started, not those of others. The next tick plans
+    //! again; use it before giving the robot another goal.
+    // -------------------------------------------------------------------------
+    void cancel();
 
     // -------------------------------------------------------------------------
     //! @param p_context Robot API and beliefs.
@@ -375,6 +389,21 @@ public:
         return m_state;
     }
 
+    //! @return True while a search runs in its own thread: the robot waits
+    //!   for a plan (state @c Planning).
+    [[nodiscard]] bool isThinking() const
+    {
+        return m_request.has_value();
+    }
+
+    //! @return True when the run failed because no plan reaches the goal
+    //!   from the beliefs, not because an action failed: something may be
+    //!   missing in what the robot knows.
+    [[nodiscard]] bool isStuck() const
+    {
+        return m_state == PlanState::Failed && m_no_plan;
+    }
+
     //! @return Last thing that went wrong, empty if none.
     [[nodiscard]] std::string const& failure() const
     {
@@ -407,8 +436,17 @@ private:
     //! Reads the domain and checks it against the world and the scenario logic.
     void load(std::vector<PlanningEntity> const& p_entities,
               PlanningDomain const& p_domain);
-    //! Builds the problem, calls the planner and compiles the plan.
+    //! Asks for a plan, and compiles it once it is there.
     void plan(CellContext const& p_context, std::string p_cause);
+    //! Reads the beliefs and builds the problem.
+    [[nodiscard]] PlanningRecord request(CellContext const& p_context,
+                                         std::string p_cause) const;
+    //! Options of a search: preset, seed, safety net.
+    [[nodiscard]] PlanningOptions getOptions() const;
+    //! True when the plan of @ref m_request may be used now.
+    [[nodiscard]] bool isDue(CellContext const& p_context) const;
+    //! Uses an answer of the planner: compiles the plan, or tries again.
+    void accept(CellContext const& p_context, PlanningRecord p_record);
     //! Orders the steps and builds the behavior tree of the plan.
     void compile();
     //! PA-BT: builds the behavior tree of @ref m_backchain.
@@ -498,6 +536,12 @@ private:
     Seconds m_resume{};
     //! Replans since the reset.
     std::uint32_t m_replans = 0U;
+    //! The search in progress in the thread of the planner, or nothing.
+    std::optional<PlanningRecord> m_request;
+    //! Plans dropped in a row because the beliefs changed during the search.
+    std::uint32_t m_stale = 0U;
+    //! The last answer of the planner held no plan.
+    bool m_no_plan = false;
     //! Last thing that went wrong.
     std::string m_failure;
     //! Every call to the planner.
