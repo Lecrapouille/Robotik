@@ -3,8 +3,15 @@ Next version:
       says what a robot serves and where it rests; the mission plans, queues
       the requests, asks a person when no plan is left, learns the answer
     * PlanningDomain::ask: a fact that a person may tell
-    * Planner: latency and background run the search in its own thread; a
-      plan cancels only the skills it started
+    * What a person tells is a belief with its author (Beliefs::learn); the
+      robot asks only when an answer would give a plan
+    * Planner: latency and background run the search in one thread kept for
+      the mission; a plan that no longer works is never started; a step reads
+      its preconditions again; PlanFailure tells why a goal is not reached
+    * Planner: two plain actions that touch the same fact do not overlap (a
+      robot went away while it was still taking the cup)
+    * A plan cancels only the skills it started; stop does not wait for the
+      language model
     * Kairos 1.0.7
 
 Version 0.4.0:

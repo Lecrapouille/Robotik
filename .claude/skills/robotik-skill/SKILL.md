@@ -140,7 +140,9 @@ Reactive behaviors (Half-Life schedules): `ReactiveSelector` of branches,
 first = most urgent; `ReactiveSequence [Condition, skills]` stops when the
 condition turns false, `Sequence [Condition, skills]` tests it once. Example:
 `demos/Reception/scenarios/reception.bt.yaml`. Robot memory:
-`Beliefs::remember(k, v)` / `recall(k)`. People: `Beliefs::persons()`,
+`Beliefs::remember(k, v)` / `recall(k)`. What a person told:
+`Beliefs::learn({ predicate, args, speaker, time })` / `getTold()` (the planner
+reads it as a fact, unless the domain observes the predicate). People: `Beliefs::persons()`,
 `approachSpeed`, `floorDistance`. Speak: `Speaker::say` (actuator); hear:
 `Microphone::getHeard()` (sensor, written by the mission).
 

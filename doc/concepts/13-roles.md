@@ -27,7 +27,7 @@ The scenario `cafe` of the HumanoidWalk demo plays a hard case: somebody took th
 | "An espresso at the first table" | It takes the goal `(on espresso table1)` | `serve`, and the language model that reads the words |
 | The person does not say the table | It asks for the table | an argument of the goal is missing |
 | The cup is not on the counter | It searches the tables | the actions of the domain |
-| Every surface is searched | It asks where the cup is | no plan is left, and a person may tell `expected` |
+| Every surface is searched | It asks where the cup is | no plan is left, a person may tell `expected`, and an answer would give a plan |
 | "It is back on the counter" | It trusts this place again, goes there, and serves | the fact is learnt, the goal is planned again |
 | A second order comes meanwhile | It does it next | the agenda |
 | Nothing left to do | It goes back to its place | `rest` |
@@ -40,20 +40,20 @@ The run, with the scripted language model:
 
 ```text
   story  0.00 s user says 'An espresso at the first table, please.' to humanoid
-  story  45.38 s humanoid says 'I cannot find the espresso. Where is it?' to user
-  story  45.38 s user says 'Sorry, I had it. It is back on the counter.' to humanoid
-  story  68.06 s humanoid says 'It is done.' to user
+  story  45.58 s humanoid says 'I cannot find the espresso. Where is it?' to user
+  story  45.58 s user says 'Sorry, I had it. It is back on the counter.' to humanoid
+  story  68.25 s humanoid says 'It is done.' to user
   1.202 s  WalkTo(counter)  SUCCEEDED  (8.823 s)
   10.026 s  Inspect(espresso, counter)  FAILED (failed: cup_not_seen)  The camera did not see the cup on the surface  (4.001 s)
   14.729 s  WalkTo(table1)  SUCCEEDED  (7.965 s)
   22.695 s  Search(espresso, table1)  FAILED (failed: cup_not_seen)  The camera did not see the cup on the surface  (4 s)
   27.396 s  WalkTo(table2)  SUCCEEDED  (11.174 s)
   38.571 s  Search(espresso, table2)  FAILED (failed: cup_not_seen)  The camera did not see the cup on the surface  (4.001 s)
-  45.579 s  WalkTo(counter)  SUCCEEDED  (13.184 s)
-  58.764 s  PickUp(espresso, counter)  SUCCEEDED  (0.5 s)
-  59.265 s  WalkTo(table1)  SUCCEEDED  (8.298 s)
-  67.564 s  Place(espresso, table1)  SUCCEEDED  (0.499 s)
-  68.265 s  WalkTo(station)  SUCCEEDED  (16.907 s)
+  45.779 s  WalkTo(counter)  SUCCEEDED  (13.177 s)
+  58.957 s  PickUp(espresso, counter)  SUCCEEDED  (0.5 s)
+  59.458 s  WalkTo(table1)  SUCCEEDED  (8.294 s)
+  67.753 s  Place(espresso, table1)  SUCCEEDED  (0.499 s)
+  68.454 s  WalkTo(station)  SUCCEEDED  (16.869 s)
 [PASS] (on espresso table1)  ((on espresso table1) = 1)
 [PASS] (== mission.questions 1)  (mission.questions = 1)
 ```
@@ -72,16 +72,41 @@ flowchart TD
     S -- "a plan" --> E["The skills run"]
     E -- "a step fails" --> S
     E -- "goal reached" --> T["Tell the person"]
-    S -- "no plan" --> Q{"Can a person tell what is missing?"}
+    S -- "no plan" --> Q{"Would an answer give a plan?"}
     Q -- "yes, not asked yet" --> K["Ask, then learn the answer"]
     K --> G
     Q -- "no" --> T
+    S -- "no time, or an error" --> T
     T --> A
 ```
 
 The agenda has goals of three origins. The duties (`goals:`) come first, at the start of a run. The requests of the persons come next, in their order. The rest comes last, and a request interrupts it. The robot has one goal at a time.
 
 A goal that waits for an answer is parked, and no other goal starts: the person is in front of the robot. If no answer comes within `patience` (30 s by default), the robot says that it cannot do it and goes on. The same question is asked once per goal.
+
+### ❓ When the robot asks
+
+A question disturbs a person, so the robot first asks itself whether the answer would help. It copies its beliefs, supposes every possible answer in the copy ("the espresso is on the counter, on the first table, or on the second one"), and gives this copy to the planner. If there is still no plan, no answer can help, and the robot does not ask. A robot that does not know where it is does not ask where the cup is.
+
+The robot does this only when the planner searched everything and found nothing. The other failures have other causes, and the person hears which one:
+
+| Cause (`PlanFailure`) | What happened | What the robot says |
+|-----------------------|---------------|---------------------|
+| `NoPlan` | no plan exists with these beliefs | it asks if an answer helps, or it says that it sees no way |
+| `GaveUp` | the search had not enough time or memory | it did not find how in time |
+| `Step` | a skill failed, and no new plan is left | something went wrong |
+| `Unstable` | the beliefs changed faster than the search | things change too fast around it |
+| `BadSetup` | the domain or a binding has a mistake | there is a mistake in its program |
+
+### 👂 What a person says is a belief
+
+An answer goes in the [beliefs](../architecture/10-truth-and-belief.md) of the robot with its author and its time (`Beliefs::getTold`), beside what the sensors give. The planner reads both in the same place. A told fact replaces the older one about the same object, and it replaces the fact that the scenario supposed. The robot does not take from words what it observes itself: if somebody says that the cup is on the table, the robot goes there and looks.
+
+### 🛑 Stop
+
+A keyword ("stop") passes before everything: the sentences that wait, the request in progress, and the language model that thinks. The robot drops every goal and cancels the skills of the plan in the same step.
+
+This stop is a sentence, heard by a microphone and read by a program. It is not a safety function. A real robot needs an emergency stop that cuts the power of the motors without any of this code.
 
 ## 🧩 What stays in C++
 
@@ -100,9 +125,11 @@ domain.ask("expected",                     // a person may tell it
            });
 ```
 
+The last function changes only the beliefs that it receives. The mission also calls it on the copy that it makes to know whether an answer would help.
+
 The last argument of an asked predicate is the unknown one: `(expected ?c - cup ?p - place)` asks for the place of a cup. A person may also say it before the question ("the espresso is on the second table"). A new answer replaces the old one for the same cup.
 
-A role chooses among these capabilities. If `serve` names a goal that the plugin does not offer, the mission does not start, and the message says so. An argument written without `?` is fixed: `(on ?cup table1)` never asks for the table.
+A role chooses among these capabilities. If `serve` names a goal that the plugin does not offer, the mission does not start, and the message says so. An argument written without `?` is fixed: with `(on ?cup table1)`, the robot never asks for the table. If a person, or a language model that makes a mistake, names another table, the robot refuses and says why. It does not serve the first table without a word.
 
 The sentences are not fixed either. The C++ gives the meaning in plain words. A real language model says it in the role and in the language of the person. The scripted model of the tests keeps the plain words, and so does the robot when the server of the model does not answer.
 
@@ -113,7 +140,9 @@ A search can last. By default the step of the mission waits for the plan: the si
 - `latency: 0.2` gives the plan 0.2 s of the clock of the mission after the request, on every computer. The robot keeps its balance meanwhile. Two runs with the same seed stay the same. Use it in a simulation.
 - `background: true` never waits. The robot uses the plan at the first decision after it is found. Two runs can differ. Use it on a real robot.
 
-The beliefs can change during the search. When the plan comes, the mission reads them again. If the problem is no longer the same, it drops the plan and asks for another one, three times at most in a row.
+The beliefs can change during the search. When the plan comes, the mission reads them again and checks that the plan still works from there. A change that does not touch the plan (a door that opens in another room) costs nothing. If the plan no longer works, it is never started: the mission asks for another one, and after three in a row it waits `replan.delay` before it tries again.
+
+The world can also change while the plan runs. Before each step, the robot reads what this step needs. If the cup fell on the way, the robot does not put down an empty hand: it plans again.
 
 ## ⚖ When a role is the wrong tool
 
@@ -131,7 +160,9 @@ A role is less predictable than a tree. Do not test its sentences or the order o
 ## 🚧 Limits
 
 - One goal at a time, and no priority between requests. A robot with two arms does not serve two persons at once.
-- The robot asks only when no plan exists. If the last try failed for another reason (a skill that failed, no replan left), it says that it cannot do it. Give enough `replan: { max: ... }` to search every place.
+- The robot asks only when no plan exists. If the last try failed for another reason, it says which one. Give enough `replan: { max: ... }` to search every place.
+- What a person says is believed until somebody says something else or the run ends. It has no confidence and does not grow old.
+- The robot supposes all the answers at once, with one search. It may ask a question although only two answers together would give a plan.
 - The robot asks about the objects named in the goal. It does not ask for a goal with an open argument ("any cup").
 - A behavior tree or a GRAFCET cannot be a step of a role yet. The plan is to declare the goal that a tree reaches, so that the planner uses it as an action.
 - The reader of `x.mission.yaml` is in `librobotik-simulation`. A program for a real robot fills `RoleSpec` in C++.
@@ -144,7 +175,7 @@ A role is less predictable than a tree. Do not test its sentences or the order o
 | `include/RobotIK/Mission/MissionSpec.hpp` | `RoleSpec`: the role as data |
 | `include/RobotIK/Mission/Agenda.hpp` | the goals and their order |
 | `include/RobotIK/Autonomy/Planning/PlanningDomain.hpp` | `observe`, `offer`, `ask` |
-| `src/RobotIK/Mission/Mission.cpp` | `nextGoal`, `endGoal`, `learn` |
+| `src/RobotIK/Mission/Mission.cpp` | `nextGoal`, `investigate`, `learn` |
 | `tests/Mission/TestRole.cpp` | a small shop without a simulator: each situation of this page |
 
 ## 🔗 See also

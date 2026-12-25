@@ -88,7 +88,7 @@ scenario:
 |-----|---------|---------|
 | `role` | the default of the dialog | Who the robot is and how it talks: the `system` text of the [dialog](#-dialog). Not with `dialog.system` |
 | `goals` | none | Literals to reach together at the start, without being asked |
-| `serve` | every goal offered | Goals that a person may ask, among those that the plugin offers (`PlanningDomain::offer`). An argument with `?` is said by the person or asked by the robot; an object is fixed. Each predicate once |
+| `serve` | every goal offered | Goals that a person may ask, among those that the plugin offers (`PlanningDomain::offer`). An argument with `?` is said by the person or asked by the robot; an object is fixed, and another value is refused. Each predicate once |
 | `rest` | none | Literals to reach when there is nothing else to do. A request interrupts it |
 | `patience` | 30 | Seconds that the robot waits for an answer before it gives up the goal |
 | `planning` | required | The keys of [`controller.planner`](06-pddl-planner.md#-controllerplanner), without `goal` and `goal_pddl` |
