@@ -347,7 +347,7 @@ TEST(DomainTools, GoalsComeFromThePredicates)
     // The PDDL reader keeps the comment of each predicate, even after the
     // parenthesis that closes :predicates.
     EXPECT_EQ(domain.predicates.at("in").comment, "resting inside the bin");
-    EXPECT_EQ(domain.predicates.at("holding").comment, "held by the vacuum cup");
+    EXPECT_EQ(domain.predicates.at("holding").comment, "held by the suction gripper");
 
     robotik::DialogTools tools;
     std::vector<std::string> const offered{ "in", "holding" };

@@ -211,7 +211,7 @@ You can also give a scenario file directly:
 
 `--screenshot-ui ui.png` does the same with the whole window, panels included (`--at 0`: without playing). `--workspace robot` restores the Robot preset and its default editors, and `--select skill:Grasp` (or `resource:gripper`, `robot:left`) chooses what the Inspector shows: handy to check the interface without a person in front of it. `--view timeline` opens and focuses the Timeline editor; `--maximize timeline` expands that editor (also `flowshop`).
 
-Now try the reference demo, **Demos → Pick and place**: a 6-axis arm finds a red cube with its camera, takes it with a vacuum cup and drops it in a box.
+Now try the reference demo, **Demos → Pick and place**: a 6-axis arm finds a red cube with its camera, takes it with a suction gripper and drops it in a box.
 
 ## 🤫 Run without a window: headless
 

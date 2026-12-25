@@ -1,4 +1,4 @@
-; Pick and place with one arm and a vacuum cup. The objects are the world
+; Pick and place with one arm and a suction gripper (a vacuum cup). The objects are the world
 ; entities with a kind (cube, bin); the state is read on the beliefs of the
 ; robot by the observers of the scenario logic (PickPlacePlanning.cpp).
 (define (domain pick_and_place)
@@ -10,8 +10,8 @@
 
   (:predicates
     (seen ?o - object)                 ; observed by the camera at least once
-    (holding ?o - graspable)           ; held by the vacuum cup
-    (hand_empty)                       ; the cup holds nothing
+    (holding ?o - graspable)           ; held by the suction gripper
+    (hand_empty)                       ; the gripper holds nothing
     (in ?o - graspable ?b - bin))      ; resting inside the bin
 
   ; Look at the object: refines its position in the beliefs.

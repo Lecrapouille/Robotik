@@ -40,7 +40,7 @@ For one second, `Detect` fails at each step: the camera is a resource, and a ski
 
 The arm moves in two ways ([MoveJ and MoveL](../reference/glossary.md#-robot)). `Approach` from far and `Transit` are joint moves: fast, and the cup follows a curve. When the cup is already above or below its goal (less than 1 cm apart horizontally), `ApproachSkill` uses a straight line instead: the descent onto the cube (`Reach`), the lift after the grasp, and the descent into the box. A curve there could hit the cube or the walls of the box. The parameter `ApproachSkill::Path` (`Joint`, `Linear`, `Auto`) changes this choice; `Auto` is the default.
 
-The assertions judge the result, not the trajectory: the cube is in the box, the cup holds nothing, the arm touched nothing at any step, and the run took less than 30 s. [Design a scenario](../guides/design-a-scenario.md) builds this scenario from its question, key by key.
+The assertions judge the result, not the trajectory: the cube is in the box, the gripper holds nothing, the arm touched nothing at any step, and the run took less than 30 s. [Design a scenario](../guides/design-a-scenario.md) builds this scenario from its question, key by key.
 
 The scenario says `perception: { fidelity: truth }`, so the true cube position replaces the camera in every host, and the report says `perception truth`. `pick_and_place_vision.scenario.yaml` is the same tree with `sensed`: the GPU draws the image and the colour detector (`ColorDetector`) finds the cube, in `robotik-sim` or `robotik-sim --headless` ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). [See and grasp](../tutorials/09-see-and-grasp.md) follows this chain from the camera to the grasp.
 
