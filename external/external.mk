@@ -93,7 +93,7 @@ endif
 ### Kairos: task planning. License: Apache-2.0
 TARGETS += kairos
 kairos.GIT := https://github.com/PlanSys2/kairos.git
-kairos.VERSION := 1.0.0
+kairos.VERSION := 1.0.7
 kairos.TYPE := cmake
 ifeq ($(TARGET_OS),Emscripten)
     # The page has no shared library: Kairos is its static libraries.
