@@ -13,6 +13,7 @@ RobotIK uses PDDL, a standard language of planners. A PDDL file, the domain, des
 - A predicate is a kind of fact that can be true or false: `(in red_cube box)` is true when the red cube is in the box. A word that starts with `?` is a parameter, which stands for any object: `(holding ?o)` is true when the gripper of the robot holds the object `?o`.
 - An action is a step that the planner can choose, for example `pick`. Its precondition must be true before the step, and its effect says which facts the step makes true or false.
 - The goal is the list of facts that must be true at the end: `(in red_cube box)`.
+- The problem gives the objects, the facts that are true now, and the goal. A planner reads a domain and a problem, and finds a plan. RobotIK writes the problem for you before each plan ([step 4](#-4-read-the-problem-that-robotik-writes)).
 
 The domain does not move the robot. Two parts of your C++ code connect it to the robot:
 
@@ -33,13 +34,13 @@ Run the scenario `pick_and_place_pddl` with `--trace`:
 
 ```text
   0 s  Detect(red_cube)  SUCCEEDED  (0.01 s)
-  0.02 s  Approach(red_cube)  SUCCEEDED  (2.37 s)
-  2.4 s  Reach(red_cube)  SUCCEEDED  (0.5 s)
-  2.91 s  Grasp(red_cube)  SUCCEEDED  (0.01 s)
-  2.93 s  Approach(red_cube)  SUCCEEDED  (0.49 s)
-  3.43 s  Transit(box)  SUCCEEDED  (1.02 s)
-  4.46 s  Approach(box)  SUCCEEDED  (0.49 s)
-  4.96 s  Release  SUCCEEDED  (0.01 s)
+  0.02 s  Approach(red_cube)  SUCCEEDED  (1.84 s)
+  1.87 s  Reach(red_cube)  SUCCEEDED  (1.08 s)
+  2.96 s  Grasp(red_cube)  SUCCEEDED  (0.01 s)
+  2.98 s  Approach(red_cube)  SUCCEEDED  (0.67 s)
+  3.66 s  Transit(box)  SUCCEEDED  (1.31 s)
+  4.98 s  Approach(box)  SUCCEEDED  (1.15 s)
+  6.14 s  Release  SUCCEEDED  (0.01 s)
   plan 0 at 0 s (start): solved (detect red_cube) (pick red_cube) (place red_cube box)
 [PASS] controller.success  (controller.success = 1)
 [PASS] (inside red_cube box)  ((inside red_cube box) = 1)
@@ -53,7 +54,7 @@ The line `plan 0` gives the plan: three actions, `detect`, `pick` and `place`. T
 
 ## 📄 2. Read the domain
 
-`demos/PickAndPlace/scenarios/pick_and_place.domain.pddl`:
+The domain is the list of what the robot can do, written for the planner. It has a header, the types of the objects, the predicates (the kinds of facts) and the actions. `demos/PickAndPlace/scenarios/pick_and_place.domain.pddl`:
 
 ```lisp
 (define (domain pick_and_place)
@@ -89,9 +90,47 @@ The line `plan 0` gives the plan: three actions, `detect`, `pick` and `place`. T
     :effect (and (in ?o ?b) (hand_empty) (not (holding ?o)))))
 ```
 
-Read the plan of step 1 with this domain. At the start, the robot has not seen the cube. `pick` needs `(seen red_cube)`, so the plan starts with `detect`. After `pick`, the gripper holds the cube, and `place` can make `(in red_cube box)` true: this is the goal.
+### 🏷 The header, the types and the predicates
 
-The `?o` and `?b` are parameters. The planner gives them the objects of the world. An object of the world has a `kind`, which is its PDDL type. In the world file of the demo:
+`(define (domain pick_and_place)` gives the name of the domain. The problem names the domain that it uses with this name. `:requirements` lists the parts of PDDL that the file uses: `:strips` for actions made of preconditions and effects, `:typing` for the types of the objects, and `:negative-preconditions` for a `not` in a precondition (in `detect`).
+
+`graspable bin - object` says that a graspable and a bin are two kinds of objects. `cube - graspable` says that a cube is a graspable. So an action that takes a `graspable` accepts a cube, and an action that takes a `bin` does not.
+
+Each line of `:predicates` is a kind of fact. `(in ?o - graspable ?b - bin)` is a fact about a graspable and a bin. The text after `;` is a comment. A predicate says nothing about the robot: the observers of the C++ code tell if a fact is true ([step 5](#-5-read-the-observers-and-the-bindings)).
+
+### 🎯 An action: pick
+
+Here is the action `pick` again:
+
+```lisp
+  (:action pick
+    :parameters (?o - graspable)
+    :precondition (and (seen ?o) (hand_empty))
+    :effect (and (holding ?o) (not (hand_empty))))
+```
+
+- `:parameters` gives the object that the action works on. The planner tries each graspable of the problem as `?o`. Here there is one: `red_cube`.
+- `:precondition` is what must be true before the action. `(seen ?o)`: the robot knows where the object is, else its arm has no place to go. `(hand_empty)`: the gripper cannot take a second object. If a precondition is false, the planner does not choose the action at this point of the plan.
+- `:effect` is what the action changes. `(holding ?o)` becomes true, and `(not (hand_empty))` makes `(hand_empty)` false. The other facts do not change: after `pick`, `(seen red_cube)` is still true. So an effect lists only the changes.
+
+The preconditions and the effects are all that the planner knows of an action. They are enough to find the order: an effect of an action makes true a precondition of the next one. You never write "pick before place". `place` needs `(holding ?o)`, and only `pick` makes it true, so the planner puts `pick` first.
+
+The effects are also a promise. After the skills of `pick`, RobotIK reads the observers again. If the beliefs do not show `(holding red_cube)` (the cube slipped), the step failed, and the planner makes a new plan from what is true now (`verify` in [the reference](../reference/06-pddl-planner.md)).
+
+### 🔗 How the planner chains the actions
+
+At the start, the robot has not seen the cube and holds nothing: only `(hand_empty)` is true. Each action changes these facts:
+
+| After | Action | The facts that are true |
+|-------|--------|-------------------------|
+| the start | — | `(hand_empty)` |
+| step 1 | `(detect red_cube)` | `(hand_empty)` `(seen red_cube)` |
+| step 2 | `(pick red_cube)` | `(seen red_cube)` `(holding red_cube)` |
+| step 3 | `(place red_cube box)` | `(seen red_cube)` `(hand_empty)` `(in red_cube box)` |
+
+After step 3, `(in red_cube box)` is true: this is the goal. `pick` needs `(seen red_cube)`, so the plan starts with `detect`. `detect` needs `(not (seen ?o))`: the planner does not look again at an object that the robot has already seen. [Step 6](#-6-break-the-camera-and-see-the-new-plans) shows a plan without `detect` for this reason.
+
+The planner gives the parameters `?o` and `?b` the objects of the problem. These objects come from the world: an entity with a `kind` is an object, and its `kind` is its PDDL type. In the world file of the demo:
 
 ```yaml
     - id: red_cube
@@ -148,7 +187,35 @@ The same is true for the two `holding`. They have the same name, but they do not
 
 The [queries of the assertions](../reference/04-scenario-file.md#-conditions) are not the predicates of a domain, even when a name is the same.
 
-## 🔭 4. Read the observers and the bindings
+## 🧩 4. Read the problem that RobotIK writes
+
+A planner needs a problem as well as a domain. In most PDDL tools you write the problem file by hand. RobotIK writes it for you before each plan, from three sources. Here is the problem of the first plan of step 1:
+
+```lisp
+; Generated by RobotIK from the world, the scenario and the beliefs.
+(define (problem pick_and_place_pddl)
+  (:domain pick_and_place)
+  (:objects
+    red_cube - cube
+    box - bin
+  )
+  (:init
+    ; observed on the beliefs
+    (hand_empty)
+  )
+  (:goal (and
+    (in red_cube box)
+  ))
+)
+```
+
+- `:objects` comes from the world file: each entity with a `kind` is an object, and its `kind` is its type. The robot and its tools have no `kind`, so the planner cannot name them.
+- `:init` comes from the observers. RobotIK asks each observer about each fact, and writes the facts that are true now. Here the robot has not seen the cube and holds nothing, so only `(hand_empty)` is true. A fact that is not in `:init` is false. The key `facts` of the scenario adds facts that never change ([reference](../reference/06-pddl-planner.md)).
+- `:goal` comes from the key `goal` of the scenario.
+
+Before a new plan, RobotIK asks the observers again and writes a new problem. This is how the plan 2 of step 6 starts from `(seen red_cube)`. To read the problem of each plan in the simulator, open **Plugin → Files → Planner**.
+
+## 🔭 5. Read the observers and the bindings
 
 `demos/PickAndPlace/src/PickPlacePlanning.cpp` gives an observer to each predicate and a binding to each action. Here is the observer of `seen`, and the three bindings:
 
@@ -176,7 +243,7 @@ In a binding, `{0}` is the first parameter of the action and `{1}` the second on
 
 The scenario logic of the demo calls this function in its `setup`, with `p_mission.planning()`. The skills come from the same scenario logic: they are registered as in [tutorial 6](06-skills-and-a-behavior-tree.md).
 
-## 💥 5. Break the camera, and see the new plans
+## 💥 6. Break the camera, and see the new plans
 
 The scenario `pick_and_place_pddl_faults` is the same mission, with faults. The camera stops at 0 s, starts again at 1 s, and stops for good at 3 s:
 
@@ -201,14 +268,14 @@ The scenario `pick_and_place_pddl_faults` is the same mission, with faults. The 
 ```
 
 ```text
-  0 s  Detect(red_cube)  FAILED (unavailable: wrist_camera)  (0 s)
-  0.51 s  Detect(red_cube)  FAILED (unavailable: wrist_camera)  (0 s)
-  1.02 s  Approach(red_cube)  SUCCEEDED  (2.37 s)
+  0 s  Detect(red_cube)  FAILED (unavailable: robot.wrist_camera)  (0 s)
+  0.51 s  Detect(red_cube)  FAILED (unavailable: robot.wrist_camera)  (0 s)
+  1.03 s  Approach(red_cube)  SUCCEEDED  (1.84 s)
   ...
-  6.01 s  Release  SUCCEEDED  (0.01 s)
+  7.17 s  Release  SUCCEEDED  (0.01 s)
   plan 0 at 0 s (start): solved (detect red_cube) (pick red_cube) (place red_cube box)
-  plan 1 at 0.51 s (1. (detect red_cube): skill Detect(red_cube) FAILED (unavailable: wrist_camera)): solved (detect red_cube) (pick red_cube) (place red_cube box)
-  plan 2 at 1.02 s (1. (detect red_cube): skill Detect(red_cube) FAILED (unavailable: wrist_camera)): solved (pick red_cube) (place red_cube box)
+  plan 1 at 0.51 s (1. (detect red_cube): skill Detect(red_cube) FAILED (unavailable: robot.wrist_camera)): solved (detect red_cube) (pick red_cube) (place red_cube box)
+  plan 2 at 1.03 s (1. (detect red_cube): skill Detect(red_cube) FAILED (unavailable: robot.wrist_camera)): solved (pick red_cube) (place red_cube box)
 [PASS] controller.success  (controller.success = 1)
 [PASS] (inside red_cube box)  ((inside red_cube box) = 1)
 ...
@@ -219,13 +286,13 @@ Read the three plans:
 
 1. At 0 s, the robot has not seen the cube. The plan starts with `detect`. `Detect` fails, because its resource `wrist_camera` is not available.
 2. 0.5 s later, the planner makes a new plan from the beliefs. The camera is still down: same plan, same failure.
-3. At 1.02 s, the camera works again, and it has already seen the cube. Now `(seen red_cube)` is true, so the new plan has no `detect`.
+3. At 1.03 s, the camera works again, and it has already seen the cube. Now `(seen red_cube)` is true, so the new plan has no `detect`.
 
 At 3 s the camera stops again, while the arm moves to the cube. The robot continues with the position that it saw before, and the cube ends in the box.
 
 You did not write any code for these failures. The tree of tutorial 6 needs a node for each failure that you expect. The planner makes a new plan from what the robot believes now.
 
-## 👀 6. Watch it in the simulator
+## 👀 7. Watch it in the simulator
 
 Start the simulator and choose **Demos → Pick and place → PDDL planner**. Press **Play**, and look at the **Planner** panel of the **Mission** workspace. It shows each plan, the step that runs, and why the planner made a new plan ([debugging the planner](../reference/06-pddl-planner.md#-debugging)).
 
