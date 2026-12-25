@@ -662,6 +662,7 @@ static Result<void> readEntity(EntityDesc& p_spec,
             ROBOTIK_TRY_ASSIGN(spec.model,
                                p_assets.resolveModel(spec.model_ref));
         }
+        spec.model_folder = spec.model.parent_path();
         // Read a URDF file once at load: a joint that the URDF reader of the
         // kinematics would refuse is a load error that names the joint.
         if (spec.model.extension() == ".urdf")

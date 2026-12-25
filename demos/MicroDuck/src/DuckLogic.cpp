@@ -32,9 +32,10 @@ void DuckLogic::setup(robotik::SimulatedMission& p_mission)
 {
     robotik::CellDesc const& cell = p_mission.cell().getDesc();
     m_base = robotik::onlyRobot(cell).id + "." + TRUNK;
-    std::filesystem::path const& urdf = robotik::onlyRobot(cell).model;
+    // The policy is beside the model in the pack, not beside its copy.
+    std::filesystem::path const& folder = robotik::onlyRobot(cell).model_folder;
     DuckContract contract =
-        DuckContract::load(urdf.parent_path() / "walk.yaml");
+        DuckContract::load(folder / "walk.yaml");
     m_step = robotik::Seconds(contract.physics_step);
 
     // A free base on a floor, no gravity compensation. The rotors are far
@@ -97,7 +98,7 @@ void DuckLogic::setup(robotik::SimulatedMission& p_mission)
     robotik::Seconds const period(contract.physics_step * contract.decimation);
     std::vector<double> const posture = contract.default_angle;
 
-    std::filesystem::path const model = urdf.parent_path() / "walk.onnx";
+    std::filesystem::path const model = folder / "walk.onnx";
     m_policy = std::make_unique<DuckPolicy>(model, std::move(contract));
 
     robotik::SkillSpec describe;
