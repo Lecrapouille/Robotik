@@ -81,6 +81,15 @@ static bool contend(std::vector<ResourceRequirement> const& p_a,
     return false;
 }
 
+// -----------------------------------------------------------------------------
+//! Two plain actions that cannot overlap: one changes what the other reads.
+static bool exclude(StepFootprint const& p_a, StepFootprint const& p_b)
+{
+    return !p_a.durative && !p_b.durative &&
+           (interfere(p_a.start, p_b.start) || interfere(p_a.start, p_b.end) ||
+            interfere(p_a.end, p_b.start) || interfere(p_a.end, p_b.end));
+}
+
 // ----------------------------------------------------------------------------
 StepFootprint footprint(ActionSchema const& p_action,
                         GroundAction const& p_step)
@@ -111,6 +120,7 @@ StepFootprint footprint(ActionSchema const& p_action,
     result.start = { ground(p_action.start.reads),
                      ground(p_action.start.writes) };
     result.end = { ground(p_action.end.reads), ground(p_action.end.writes) };
+    result.durative = p_action.durative;
     result.start_coordinate = p_step.start;
     result.end_coordinate = p_step.start + p_step.duration;
     return result;
@@ -162,10 +172,11 @@ std::vector<StepOrder> orderSteps(std::span<StepFootprint const> p_steps)
             // A shared arm: the first step ends before the second one starts.
             // Steps that overlap in a temporal plan and share one are left
             // to the scheduler (the second waits for the resource).
-            before[i][j] =
-                interfere(phase(a), phase(b)) ||
-                (a.end && !b.end &&
-                 contend(p_steps[a.step].resources, p_steps[b.step].resources));
+            before[i][j] = interfere(phase(a), phase(b)) ||
+                           (a.end && !b.end &&
+                            (contend(p_steps[a.step].resources,
+                                     p_steps[b.step].resources) ||
+                             exclude(p_steps[a.step], p_steps[b.step])));
         }
     }
     // Transitive closure, in plan order (i < k < j).
