@@ -94,7 +94,8 @@ Result<AssetPack> loadAssetPack(std::filesystem::path const& p_manifest)
                                  "source",
                                  "description",
                                  "models",
-                                 "robots" },
+                                 "robots",
+                                 "ros_package" },
                                where));
 
     AssetPack pack;
@@ -103,6 +104,7 @@ Result<AssetPack> loadAssetPack(std::filesystem::path const& p_manifest)
     pack.license = node.text("license");
     pack.source = node.text("source");
     pack.description = node.text("description");
+    pack.ros_package = node.text("ros_package");
     std::optional<Version> const version = parseVersion(node.text("version"));
     if (pack.id.empty() || !version || pack.license.empty())
     {

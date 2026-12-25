@@ -671,6 +671,14 @@ static Result<void> readEntity(EntityDesc& p_spec,
             {
                 return fail(where, types.error());
             }
+            // Its meshes become absolute paths, found once here: the
+            // physics, the kinematics and the view know no scheme.
+            auto prepared = p_assets.prepareModel(spec.model, p_directory);
+            if (!prepared)
+            {
+                return fail(where, prepared.error());
+            }
+            spec.model = prepared.take();
         }
     }
     if (p_node.has("shape"))

@@ -259,6 +259,14 @@ sources. At run time the hosts find the built packages with
   of `plugin.yaml`): `world: worlds/arm.world.yaml`. `..` and symlinks are allowed
   but the canonical path must stay in the package; absolute paths are
   refused (`PackagePath.hpp`).
+- Files named inside a URDF (`<mesh filename>`, `<texture filename>`): a path
+  relative to the URDF, or `asset://<pack>/p`, `package://<name>/p` (pack with
+  `ros_package: <name>` or id, then ROS layouts), `plugin://p`, `user://p`
+  (`$XDG_DATA_HOME/robotik`; write only, never needed by a scenario).
+  `AssetResolver::prepareModel` resolves them once at world load (and in
+  `StandaloneRobot::open`) into a copy with absolute paths: MuJoCo, Pinocchio
+  and Compages never see a scheme (Compages refuses one). Do not resolve mesh
+  names anywhere else (doc/reference/03-asset-packs.md).
 - A library used by one plugin goes in `dependencies:` of its `plugin.yaml`
   (`system:` pkg-config names, `thirdparties:` `{ repo, license, description }`;
   the license is required for the credits) and is built by a rule of its

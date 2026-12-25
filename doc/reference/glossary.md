@@ -112,6 +112,7 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 - **Asset**: a file a robot project reuses: a robot model, a tool, an object.
 - **Asset pack**: a folder of assets with a `pack.yaml` file that lists them, with a version and a license. A model is named `pack_id.key`, for example `robotik.tools.vacuum` ([Asset packs and robot files](03-asset-packs.md)).
 - **Mesh**: a file of triangles that gives the shape of a link or of an object: STL, OBJ, COLLADA or glTF in RobotIK. A URDF file names it in `<mesh filename="..."/>` ([The URDF file of a model](03-asset-packs.md#-the-urdf-file-of-a-model)).
+- **Scheme**: the start of a file name that says where to look: `asset://` (a pack), `package://` (a ROS package), `plugin://` (the plugin), `user://` (the folder of the user). The resolver turns it into a path when the world loads ([The names of the files](03-asset-packs.md#-the-names-of-the-files-in-a-robot-file)).
 - **Robot file**: a file `x.robot.yaml` that gives one or more robots: a model with its home position, its sensors and its actuators. A world entity names it with `use:` and changes some of its fields ([The robot file](03-asset-packs.md#-the-robot-file)).
 - **Manifest**: a small file that describes a folder: what it contains, its version, what it needs. `pack.yaml` is the manifest of an asset pack, `plugin.yaml` the manifest of a plugin package.
 - **Package (plugin package)**: a folder with a `plugin.yaml`, a shared library, and its `worlds/`, `scenarios/`, `experiments/`, `data/`. Paths in its files start at this folder.

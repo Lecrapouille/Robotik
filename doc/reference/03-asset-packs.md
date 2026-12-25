@@ -31,6 +31,7 @@ robots:
 | `description` | One line, shown in the **Assets** panel of the simulator |
 | `models` | A map: model key → file, relative to the folder of the pack. A URDF for a robot, a tool or a fixed body; also a mesh (`.glb`, the people of Reception) or a neural network (`.onnx`, the detectors of Reception and Webcam) |
 | `robots` | Optional: a list of robot files of the pack ([The robot file](#-the-robot-file)) |
+| `ros_package` | Optional: the name of the ROS package that the files of the pack come from. A robot file that writes `package://<name>/...` then finds its files in this pack ([The names of the files](#-the-names-of-the-files-in-a-robot-file)) |
 
 An unknown key is a load error that names the closest key (`unknown key 'licence' (did you mean 'license'?)`). A pack with an error is not loaded, and a world that needs one of its models gives both errors ([Read the errors](../guides/share-3d-models.md#-6-read-the-errors)).
 
@@ -42,14 +43,41 @@ A URDF file describes the links and the joints of a robot. Each link can have a 
 
 | Rule | Why |
 |------|-----|
-| Write the `filename` of a mesh relative to the folder of the URDF file: `meshes/arm.stl` | The physics and the view both look for the file from there |
-| A `package://<name>/` prefix, as ROS writes it, is allowed | The physics and the view look for `<name>/...` next to the URDF file, then one folder up, then for `...` next to the URDF file and one folder up. The last one is the usual layout of a ROS package: `<name>/urdf/robot.urdf` names `<name>/meshes/part.stl` |
+| Name each mesh with a path or a scheme ([The names of the files](#-the-names-of-the-files-in-a-robot-file)) | RobotIK finds the files once, when the world loads, and gives the physics, the kinematics and the view a copy of the URDF file with absolute paths |
 | Use STL, OBJ, COLLADA (`.dae`) or glTF (`.glb`, `.gltf`) for a visual mesh | The view reads these four formats. It keeps the shape only: the colour comes from the `<material>` of the link. The physics does not read the visual meshes |
 | Use STL or OBJ, or a box, a cylinder or a sphere, for a collision shape | The physics cannot read a COLLADA collision mesh: the load stops and names the link. Convert the file to STL (with Blender or MeshLab) |
 | Give each `<limit>` of a moving joint its four values: `lower`, `upper`, `velocity` and `effort` | The URDF reader refuses a `<limit>` without `velocity` or `effort`. The load stops and names the joint |
 | Give each moving link an `<inertial>` (mass and inertia) | The physics needs a mass to move a link. Without one, RobotIK gives the link 1 kg in the physics only, and the motion is not the motion of your robot |
 
 The names of the joints and of the links are the names that the world file, the skills and the assertions use (`joint2`, `tool0`). A joint without acceleration and jerk limits in the world file gets a cautious estimate ([world file](02-world-file.md#-entities)).
+
+## 🔗 The names of the files in a robot file
+
+A URDF file names its meshes and its textures with `filename`. The name is a path or a scheme. When the world loads, the resolver (`AssetResolver::prepareModel`) finds each file. Then it writes a copy of the URDF file where every name is an absolute path, in `robotik-models` of the temporary folder. The physics, the kinematics and the view read this copy, and none of them knows a scheme. A file that is not found stops the load, with the link and the places tried.
+
+| Name | The file is | Use it for |
+|------|-------------|------------|
+| `meshes/arm.stl` | relative to the folder of the URDF file (an absolute path stays as it is) | the files of the same pack: the usual case |
+| `file://meshes/arm.stl` | the same, without the prefix | a URDF file that another tool wrote with `file://` |
+| `asset://<pack id>/<path>` | `<path>` in the folder of the asset pack `<pack id>` | a mesh of another pack: `asset://robotik.tools/meshes/gripper.stl` |
+| `package://<name>/<path>` | first in the pack whose `ros_package` (or id) is `<name>`; else `<name>/<path>` next to the URDF file and one folder up, then `<path>` next to the URDF file and one folder up | a URDF file of a ROS package, without a change. The last place is the usual layout of a ROS package: `<name>/urdf/robot.urdf` names `<name>/meshes/part.stl` |
+| `plugin://<path>` | `<path>` from the root of the plugin (the folder of `plugin.yaml`) | a file of the plugin outside its pack |
+| `user://<path>` | `<path>` in the folder of the user: `$XDG_DATA_HOME/robotik`, else `~/.local/share/robotik` | a file of one person on one machine |
+
+`asset://` names a pack, not a version: give the pack in `resources.packs` of `plugin.yaml` to check its version. `user://` is a place to write (taught points, reports): a scenario that needs it to run runs on one machine only, and not in the continuous integration. Another scheme (`http://`) is a load error.
+
+A ROS package often keeps its meshes in another package than its URDF file. Copy the meshes in a pack, and give the pack the name of that ROS package:
+
+```yaml
+# data/abb_meshes/pack.yaml
+id: my.abb.meshes
+version: 1.0.0
+license: NOASSERTION
+ros_package: abb_irb2400_support
+models: {}
+```
+
+Then `package://abb_irb2400_support/meshes/irb2400/visual/link_1.stl` is the file `data/abb_meshes/meshes/irb2400/visual/link_1.stl`.
 
 ## 🔎 Where the resolver looks
 

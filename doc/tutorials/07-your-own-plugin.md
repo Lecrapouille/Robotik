@@ -272,7 +272,7 @@ In the URDF file, write the path of each mesh from the folder of the URDF file. 
   </joint>
 ```
 
-A URDF file from a ROS package often writes `package://my_arm/meshes/forearm.stl`: RobotIK finds this form too. The meshes can also be OBJ or COLLADA (`.dae`) files, but a collision mesh must be STL or OBJ. Each `<limit>` needs its four values, and each moving link needs an `<inertial>`. The reasons are in [The URDF file of a model](../reference/03-asset-packs.md#-the-urdf-file-of-a-model).
+A URDF file from a ROS package often writes `package://my_arm/meshes/forearm.stl`: RobotIK finds this form too, and `asset://` names a mesh of another pack ([The names of the files](../reference/03-asset-packs.md#-the-names-of-the-files-in-a-robot-file)). The meshes can also be OBJ or COLLADA (`.dae`) files, but a collision mesh must be STL or OBJ. Each `<limit>` needs its four values, and each moving link needs an `<inertial>`. The reasons are in [The URDF file of a model](../reference/03-asset-packs.md#-the-urdf-file-of-a-model).
 
 Create `demos/MyRobot/data/pack.yaml`. It gives the pack the id `my.robots` and names the URDF file `arm`:
 

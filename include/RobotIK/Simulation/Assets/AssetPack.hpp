@@ -85,6 +85,10 @@ struct AssetPack
     //! Robot name to the @c x.robot.yaml file that holds it, relative to
     //! @ref root. One file may hold several robots.
     std::map<std::string, std::filesystem::path, std::less<>> robots;
+    //! Name of the ROS package that the files of this pack come from, or
+    //! empty. A robot file that writes @c package://<name>/... finds its
+    //! files in this pack (see AssetResolver::resolveFile).
+    std::string ros_package;
 };
 
 // ----------------------------------------------------------------------------

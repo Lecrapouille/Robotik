@@ -10,6 +10,7 @@
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
+#include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
@@ -111,9 +112,10 @@ TEST(MujocoBackend, AttachesAndDetachesAToolChain)
 TEST(MujocoBackend, FindsTheMeshesOfARosPackage)
 {
     // ros_arm/urdf/ros_arm.urdf names package://ros_arm/meshes/link.stl, as a
-    // ROS package does: the physics finds the file the view draws.
-    std::filesystem::path const urdf =
-        repoFile("tests/data/robots/ros_arm/urdf/ros_arm.urdf");
+    // ROS package does.
+    // AssetResolver::prepareModel finds the meshes, once, for every reader.
+    std::filesystem::path const urdf = robotik::require(robotik::AssetResolver().prepareModel(
+        repoFile("tests/data/robots/ros_arm/urdf/ros_arm.urdf")));
     auto physics = std::make_unique<robotik::MujocoBackend>();
     EXPECT_NO_THROW((void)physics->load(urdf));
     robotik::RobotRuntime robot(urdf);

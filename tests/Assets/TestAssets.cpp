@@ -14,6 +14,8 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -220,4 +222,122 @@ TEST(AssetResolver, RepositoryPacksHaveTheirModels)
             << error;
     }
     EXPECT_NE(testAssets().find("robotik.painter"), nullptr);
+}
+
+// -----------------------------------------------------------------------------
+//! Writes @p_text into @p_file, making its folders.
+static void writeFile(std::filesystem::path const& p_file, std::string const& p_text)
+{
+    std::filesystem::create_directories(p_file.parent_path());
+    std::ofstream(p_file) << p_text;
+}
+
+// -----------------------------------------------------------------------------
+//! A pack, a plugin and a user folder in a temporary folder, for the schemes
+//! of the files named inside a robot file.
+class ModelFiles: public ::testing::Test
+{
+protected:
+
+    // -----------------------------------------------------------------------------
+    void SetUp() override
+    {
+        m_root = std::filesystem::temp_directory_path() / "robotik-model-files";
+        std::filesystem::remove_all(m_root);
+        // A pack that holds the meshes of the ROS package arm_description.
+        writeFile(m_root / "packs/test.meshes/pack.yaml",
+                  "id: test.meshes\nversion: 1.0.0\nlicense: CC0-1.0\n"
+                  "ros_package: arm_description\nmodels:\n  base: meshes/base.stl\n");
+        writeFile(m_root / "packs/test.meshes/meshes/base.stl", "solid\n");
+        writeFile(m_root / "plugin/data/meshes/tip.stl", "solid\n");
+        writeFile(m_root / "user/robotik/meshes/mine.stl", "solid\n");
+        writeFile(m_root / "plugin/data/robot/near.stl", "solid\n");
+        m_assets.addRoot(m_root / "packs");
+        ::setenv("XDG_DATA_HOME", (m_root / "user").c_str(), 1);
+        m_context = { m_root / "plugin/data/robot", m_root / "plugin" };
+    }
+
+    // -----------------------------------------------------------------------------
+    void TearDown() override
+    {
+        ::unsetenv("XDG_DATA_HOME");
+        std::filesystem::remove_all(m_root);
+    }
+
+    std::filesystem::path m_root;
+    robotik::AssetResolver m_assets;
+    robotik::AssetResolver::FileContext m_context;
+};
+
+// -----------------------------------------------------------------------------
+TEST_F(ModelFiles, EachSchemeFindsItsFile)
+{
+    auto const find = [this](std::string_view p_name)
+    { return m_assets.resolveFile(p_name, m_context); };
+    auto const at = [this](char const* p_path)
+    { return (m_root / p_path).lexically_normal(); };
+
+    EXPECT_EQ(find("near.stl").value(), at("plugin/data/robot/near.stl"));
+    EXPECT_EQ(find("file://near.stl").value(), at("plugin/data/robot/near.stl"));
+    EXPECT_EQ(find("asset://test.meshes/meshes/base.stl").value(),
+              at("packs/test.meshes/meshes/base.stl"));
+    // The ROS name of the pack, then its id.
+    EXPECT_EQ(find("package://arm_description/meshes/base.stl").value(),
+              at("packs/test.meshes/meshes/base.stl"));
+    EXPECT_EQ(find("package://test.meshes/meshes/base.stl").value(),
+              at("packs/test.meshes/meshes/base.stl"));
+    EXPECT_EQ(find("plugin://data/meshes/tip.stl").value(), at("plugin/data/meshes/tip.stl"));
+    EXPECT_EQ(find("user://meshes/mine.stl").value(), at("user/robotik/meshes/mine.stl"));
+}
+
+// -----------------------------------------------------------------------------
+TEST_F(ModelFiles, AFileNotFoundListsThePlacesTried)
+{
+    auto missing = m_assets.resolveFile("package://other/meshes/x.stl", m_context);
+    ASSERT_FALSE(missing);
+    EXPECT_NE(missing.error().find("tried:"), std::string::npos) << missing.error();
+    EXPECT_NE(missing.error().find("robot/other/meshes/x.stl"), std::string::npos);
+
+    auto pack = m_assets.resolveFile("asset://no.such.pack/x.stl", m_context);
+    ASSERT_FALSE(pack);
+    EXPECT_NE(pack.error().find("no asset pack 'no.such.pack'"), std::string::npos);
+
+    auto scheme = m_assets.resolveFile("http://example.org/x.stl", m_context);
+    ASSERT_FALSE(scheme);
+    EXPECT_NE(scheme.error().find("unknown scheme"), std::string::npos);
+
+    auto outside = m_assets.resolveFile("plugin://x.stl", { m_root, {} });
+    ASSERT_FALSE(outside);
+    EXPECT_NE(outside.error().find("only known inside a plugin"), std::string::npos);
+}
+
+// -----------------------------------------------------------------------------
+TEST_F(ModelFiles, APreparedModelHasAbsoluteMeshes)
+{
+    std::filesystem::path const urdf = m_root / "plugin/data/robot/arm.urdf";
+    writeFile(urdf, R"(<robot name="arm">
+  <link name="base"><visual><geometry><mesh filename="package://arm_description/meshes/base.stl"/></geometry></visual></link>
+  <link name="tip"><collision><geometry><mesh filename="plugin://data/meshes/tip.stl"/></geometry></collision></link>
+</robot>)");
+    auto const prepared = m_assets.prepareModel(urdf, m_root / "plugin");
+    ASSERT_TRUE(prepared) << prepared.error();
+    EXPECT_NE(prepared.value(), urdf);
+    std::ifstream file(prepared.value());
+    std::string const text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    EXPECT_NE(text.find((m_root / "packs/test.meshes/meshes/base.stl").string()), std::string::npos) << text;
+    EXPECT_NE(text.find((m_root / "plugin/data/meshes/tip.stl").string()), std::string::npos) << text;
+    EXPECT_EQ(text.find("://"), std::string::npos) << text;
+
+    // A model without a path to change is read as it is.
+    std::filesystem::path const plain = m_root / "plain.urdf";
+    writeFile(plain, R"(<robot name="plain"><link name="base"/></robot>)");
+    EXPECT_EQ(m_assets.prepareModel(plain).value(), plain);
+
+    // A missing mesh names its link.
+    writeFile(urdf, R"(<robot name="arm">
+  <link name="forearm"><visual><geometry><mesh filename="meshes/none.stl"/></geometry></visual></link>
+</robot>)");
+    auto const missing = m_assets.prepareModel(urdf);
+    ASSERT_FALSE(missing);
+    EXPECT_NE(missing.error().find("link 'forearm'"), std::string::npos) << missing.error();
 }
