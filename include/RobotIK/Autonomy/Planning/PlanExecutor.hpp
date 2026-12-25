@@ -365,6 +365,25 @@ public:
 
     // --- Introspection ------------------------------------------------------
 
+    // -------------------------------------------------------------------------
+    //! What the robot believes of a fact now, as the planner reads it: the
+    //! observer of its predicate, else what persons told and the facts of
+    //! the scenario.
+    //! @param p_atom Its arguments in lower case (PDDL names).
+    //! @param p_context Beliefs and time.
+    //! @return @c Unknown for a belief too old, or a predicate that is not
+    //!   in the domain.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Truth evaluate(Atom const& p_atom,
+                                 CellContext const& p_context) const;
+
+    // -------------------------------------------------------------------------
+    //! @param p_names PDDL object names.
+    //! @return The entity ids; an unknown name is kept.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<std::string>
+    ids(std::vector<std::string> const& p_names) const;
+
     //! @return Goal and settings of the planner.
     [[nodiscard]] PlannerSpec const& spec() const
     {
@@ -560,16 +579,10 @@ private:
     [[nodiscard]] bool seenSince(Atom const& p_atom,
                                  CellContext const& p_context,
                                  Seconds p_since) const;
-    //! Value of a ground atom: a fact, or its observer on the beliefs.
-    [[nodiscard]] Truth evaluate(Atom const& p_atom,
-                                 CellContext const& p_context) const;
     //! Empty when the goal holds; else which goal literal is false.
     [[nodiscard]] std::string goalReached(CellContext const& p_context) const;
     //! Explains why the tree failed: the step and its failed skill.
     [[nodiscard]] std::string stepFailure() const;
-    //! Entity ids of PDDL object names (unknown names are kept).
-    [[nodiscard]] std::vector<std::string>
-    ids(std::vector<std::string> const& p_names) const;
     //! PDDL problem from observed atoms, facts, objects and goal.
     [[nodiscard]] std::string
     problemOf(std::vector<ObservedAtom> const& p_observed,

@@ -93,6 +93,50 @@ TEST(MissionFile, ReadsTheRoleFromItsFile)
 }
 
 // -----------------------------------------------------------------------------
+TEST(MissionFile, ReadsTheRecipes)
+{
+    std::string const head =
+        "  mission:\n"
+        "    rest: (at station)\n"
+        "    planning: { domain: scenarios/cafe.domain.pddl }\n"
+        "    recipes:\n";
+    auto scenario = read(
+        head +
+        "      - achieves: (on ?cup table1)\n"
+        "        when: [ (at station), (not (holding ?cup)) ]\n"
+        "        behavior_tree: scenarios/cafe.domain.pddl\n"
+        "        timeout: 20\n"
+        "      - achieves: (ready)\n"
+        "        exclusive: true\n"
+        "        grafcet: { file: scenarios/cafe.domain.pddl, success: X2 }\n");
+    ASSERT_TRUE(scenario) << scenario.error();
+    std::vector<robotik::Recipe> const& recipes =
+        scenario.value().mission.role->recipes;
+    ASSERT_EQ(recipes.size(), 2U);
+    EXPECT_EQ(robotik::toString(recipes[0].achieves), "(on ?cup table1)");
+    EXPECT_EQ(robotik::toString(recipes[0].when.at(1)), "(not (holding ?cup))");
+    EXPECT_DOUBLE_EQ(recipes[0].timeout.value(), 20.0);
+    EXPECT_FALSE(recipes[0].exclusive);
+    EXPECT_FALSE(recipes[0].grafcet);
+    EXPECT_TRUE(recipes[1].exclusive);
+    ASSERT_TRUE(recipes[1].grafcet);
+    EXPECT_EQ(recipes[1].grafcet->success, "X2");
+
+    auto error = [&](std::string const& p_recipe)
+    {
+        auto const wrong = read(head + "      - { " + p_recipe + " }\n");
+        return wrong ? std::string() : wrong.error();
+    };
+    EXPECT_NE(error("achieves: (ready)").find("behavior_tree or a grafcet"),
+              std::string::npos);
+    EXPECT_NE(
+        error("behavior_tree: scenarios/cafe.domain.pddl").find("one literal"),
+        std::string::npos);
+    EXPECT_NE(error("achieves: (ready), cost: 3").find("cost"),
+              std::string::npos);
+}
+
+// -----------------------------------------------------------------------------
 TEST(MissionFile, MistakesAreLoadErrors)
 {
     auto error = [](std::string const& p_body)

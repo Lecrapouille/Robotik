@@ -115,6 +115,7 @@ class MissionDialog: private compages::NotCopiable
 {
     // The mission starts it once its logic is set up, then steps it.
     friend class Mission;
+    friend class Supervisor;
 
 public:
 

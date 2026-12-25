@@ -17,6 +17,8 @@
 //!   goals: [ (ready) ]              # reached first, without being asked
 //!   serve: [ (on ?cup ?place) ]     # what a person may ask
 //!   rest: [ (at station) ]          # when there is nothing else to do
+//!   recipes:                        # known ways, before the planner
+//!     - { achieves: (on ?cup table1), behavior_tree: scenarios/x.bt.yaml }
 //!   patience: 30                    # s, for the answer to a question
 //!   planning: { domain: scenarios/cafe.domain.pddl, verify: observed }
 //! @endcode
@@ -48,6 +50,15 @@ namespace robotik
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<PlannerSpec>
 readPlanner(std::filesystem::path const& p_root, ConfigNode const& p_node);
+
+// ----------------------------------------------------------------------------
+//! Reads a GRAFCET: its file, end conditions, operator inputs and events.
+//! @param p_root Root of the package.
+//! @param p_node @c controller.grafcet:, or @c grafcet: of a recipe.
+//! @return The GRAFCET, or what is wrong.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<GrafcetSpec>
+readGrafcet(std::filesystem::path const& p_root, ConfigNode const& p_node);
 
 // ----------------------------------------------------------------------------
 //! Reads a mission into @p_spec: its role, its planner, and what the role

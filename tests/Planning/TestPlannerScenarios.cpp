@@ -9,6 +9,7 @@
 
 #include "main.hpp"
 
+#include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
 #include "PainterLogic.hpp"
@@ -210,6 +211,36 @@ TEST(PlannerScenario, PickAndPlaceGrowsATreeFromTheGoal)
     PlannedRun const again = run(simulation, robotik::Seed{ 42 }, 60.0);
     EXPECT_EQ(first.plans, again.plans);
     EXPECT_DOUBLE_EQ(first.time, again.time);
+}
+
+// -----------------------------------------------------------------------------
+TEST(PlannerScenario, ARoleChoosesAGrafcetATreeOrAPlan)
+{
+    PickPlaceLogic logic(true, true);
+    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+        scenario("demos/PickAndPlace/scenarios/"
+                 "pick_and_place_role.scenario.yaml"),
+        &logic));
+    robotik::Simulation& simulation = opened.simulation();
+    simulation.reset(robotik::Seed{ 42 });
+    while (!simulation.finished() && simulation.time() < robotik::Seconds(60.0))
+    {
+        simulation.step(robotik::Seconds(0.01));
+    }
+    simulation.conclude();
+    EXPECT_TRUE(simulation.passed());
+    auto const attempts = simulation.mission().getAttempts();
+    ASSERT_EQ(attempts.size(), 3U);
+    using Result = robotik::Attempt::Result;
+    EXPECT_EQ(attempts[0].goal, "(in red_cube box)");
+    EXPECT_EQ(attempts[0].method, "pick_and_place.grafcet.json");
+    EXPECT_EQ(attempts[0].result, Result::Reached);
+    // The camera is lost: the short tree fails, the planner goes on.
+    EXPECT_EQ(attempts[1].goal, "(in green_cube box)");
+    EXPECT_EQ(attempts[1].method, "quick_pick.bt.yaml");
+    EXPECT_EQ(attempts[1].result, Result::Failed);
+    EXPECT_EQ(attempts[2].method, "plan");
+    EXPECT_EQ(attempts[2].result, Result::Reached);
 }
 
 // -----------------------------------------------------------------------------

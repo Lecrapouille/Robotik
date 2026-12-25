@@ -9,6 +9,8 @@
 #include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
 
+#include "Supervisor.hpp"
+
 #include "RobotIK/Autonomy/BeliefQueries.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
@@ -23,6 +25,8 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -89,8 +93,8 @@ Mission::Mission(RobotTeam& p_team,
                 "Mission: a role needs a planner without goal, and no other "
                 "controller");
         }
-        m_role_planner = *m_spec.controller.planner;
-        m_agenda = std::make_unique<Agenda>(*m_spec.role);
+        m_supervisor = std::make_unique<Supervisor>(
+            *this, *m_spec.role, *m_spec.controller.planner);
     }
     if (m_spec.dialog)
     {
@@ -126,19 +130,13 @@ void Mission::start()
     {
         achieve(*m_spec.controller.planner);
     }
-    if (m_agenda)
+    if (m_supervisor)
     {
-        checkRole();
+        m_supervisor->check();
     }
     if (m_spec.controller.grafcet)
     {
-        auto loaded = GrafcetController::load(
-            *m_spec.controller.grafcet, *m_scheduler, m_planning);
-        if (!loaded)
-        {
-            throw std::runtime_error("GRAFCET: " + loaded.error());
-        }
-        m_grafcet = loaded.take();
+        m_grafcet = makeGrafcet(*m_spec.controller.grafcet);
     }
     if (m_dialog)
     {
@@ -263,12 +261,10 @@ void Mission::reset(Seed p_seed)
             }
         }
     }
-    if (m_agenda)
+    if (m_supervisor)
     {
-        m_executor.reset();
-        m_investigating = false;
-        m_agenda_replans = 0U;
-        m_agenda->reset();
+        dropController();
+        m_supervisor->reset();
     }
     if (m_executor)
     {
@@ -315,34 +311,20 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
     {
         beforeDecide(before, elapsed);
         setTime(before, elapsed);
-        if (m_agenda && !m_controller_stopped)
+        if (m_supervisor && !m_controller_stopped)
         {
-            if (m_agenda->hasNext())
-            {
-                nextGoal();
-            }
-            if (m_agenda->isRunning() && m_investigating)
-            {
-                investigate();
-            }
-            else if (m_agenda->isRunning())
-            {
-                endGoal(m_executor->tick(m_cell_context));
-            }
-            else if (m_dialog)
-            {
-                // A goal dropped (stop, another request): its skills end.
-                m_executor.reset();
-            }
+            m_supervisor->decide();
             // Without anybody to serve, the run ends with the last goal.
-            m_status = m_dialog || !m_agenda->isDone() ? Status::RUNNING
-                       : m_agenda->countFailed() > 0U  ? Status::FAILURE
-                                                       : Status::SUCCESS;
+            Agenda const& agenda = m_supervisor->getAgenda();
+            m_status = m_dialog || !agenda.isDone() ? Status::RUNNING
+                       : agenda.countFailed() > 0U  ? Status::FAILURE
+                                                    : Status::SUCCESS;
         }
-        else if (m_executor && !m_controller_stopped)
+        else if (!m_controller_stopped && hasRunner())
         {
-            m_status = m_executor->tick(m_cell_context);
-            if (m_dialog &&
+            bool const planned = m_executor != nullptr;
+            m_status = tickController();
+            if (planned && m_dialog &&
                 (m_status == Status::SUCCESS || m_status == Status::FAILURE))
             {
                 // A request ended; the robot waits for the next one.
@@ -350,14 +332,6 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
                 m_executor.reset();
                 m_dialog->ended(*this, ended);
             }
-        }
-        else if (m_tree && !m_controller_stopped)
-        {
-            m_status = toStatus(m_tree->tick());
-        }
-        else if (m_grafcet && !m_controller_stopped)
-        {
-            m_status = m_grafcet->tick(m_cell_context);
         }
         m_scheduler->update(m_cell_context, m_contexts);
     }
@@ -383,8 +357,57 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
 // -----------------------------------------------------------------------------
 bool Mission::hasController() const
 {
-    return m_tree != nullptr || m_executor != nullptr || m_grafcet != nullptr ||
-           m_dialog != nullptr || m_agenda != nullptr;
+    return hasRunner() || m_dialog != nullptr || m_supervisor != nullptr;
+}
+
+// -----------------------------------------------------------------------------
+bool Mission::hasRunner() const
+{
+    return m_executor != nullptr || m_tree != nullptr || m_grafcet != nullptr;
+}
+
+// -----------------------------------------------------------------------------
+Status Mission::tickController()
+{
+    return m_executor  ? m_executor->tick(m_cell_context)
+           : m_tree    ? toStatus(m_tree->tick())
+           : m_grafcet ? m_grafcet->tick(m_cell_context)
+                       : Status::IDLE;
+}
+
+// -----------------------------------------------------------------------------
+void Mission::dropController()
+{
+    m_executor.reset(); // It cancels its skills.
+    if (m_tree)
+    {
+        m_tree->halt();
+        m_tree.reset();
+    }
+    if (m_grafcet)
+    {
+        m_grafcet->cancel();
+        m_grafcet.reset();
+    }
+}
+
+// -----------------------------------------------------------------------------
+Agenda* Mission::getAgenda()
+{
+    return m_supervisor ? &m_supervisor->getAgenda() : nullptr;
+}
+
+// -----------------------------------------------------------------------------
+Agenda const* Mission::getAgenda() const
+{
+    return m_supervisor ? &std::as_const(*m_supervisor).getAgenda() : nullptr;
+}
+
+// -----------------------------------------------------------------------------
+std::span<Attempt const> Mission::getAttempts() const
+{
+    return m_supervisor ? std::span<Attempt const>(m_supervisor->getAttempts())
+                        : std::span<Attempt const>();
 }
 
 // -----------------------------------------------------------------------------
@@ -507,19 +530,8 @@ std::vector<ConditionQuery> Mission::missionQueries() const
 }
 
 // -----------------------------------------------------------------------------
-void Mission::achieve(PlannerSpec p_spec)
+std::unique_ptr<PlanExecutor> Mission::makeExecutor(PlannerSpec const& p_spec)
 {
-    if (!m_spec.controller.behavior_tree.empty())
-    {
-        throw std::runtime_error("achieve: the controller is a behavior tree; "
-                                 "give a tree or a goal, "
-                                 "not both");
-    }
-    if (m_grafcet)
-    {
-        throw std::runtime_error("achieve: the controller is a GRAFCET; "
-                                 "give a GRAFCET or a goal, not both");
-    }
     if (!m_engine || m_engine_domain != p_spec.domain)
     {
         m_engine = makeKairosPlanner();
@@ -534,142 +546,41 @@ void Mission::achieve(PlannerSpec p_spec)
                                                    m_engine);
     executor->clock(treeClock());
     executor->maxAge(m_spec.perception.max_age);
+    return executor;
+}
+
+// -----------------------------------------------------------------------------
+std::unique_ptr<GrafcetController>
+Mission::makeGrafcet(GrafcetSpec const& p_spec)
+{
+    auto loaded = GrafcetController::load(p_spec, *m_scheduler, m_planning);
+    if (!loaded)
+    {
+        throw std::runtime_error("GRAFCET: " + loaded.error());
+    }
+    return loaded.take();
+}
+
+// -----------------------------------------------------------------------------
+void Mission::achieve(PlannerSpec p_spec)
+{
+    if (!m_spec.controller.behavior_tree.empty())
+    {
+        throw std::runtime_error("achieve: the controller is a behavior tree; "
+                                 "give a tree or a goal, "
+                                 "not both");
+    }
+    if (m_grafcet)
+    {
+        throw std::runtime_error("achieve: the controller is a GRAFCET; "
+                                 "give a GRAFCET or a goal, not both");
+    }
+    auto executor = makeExecutor(p_spec);
     executor->reset(m_seed);
     m_executor = std::move(executor);
     m_spec.controller.planner = std::move(p_spec);
     m_status = Status::IDLE;
     m_controller_stopped = false;
-}
-
-// -----------------------------------------------------------------------------
-void Mission::checkRole() const
-{
-    RoleSpec const& role = *m_spec.role;
-    // The executor checks the domain, the facts and the goals, as for a goal
-    // of the scenario.
-    PlannerSpec all = m_role_planner;
-    all.method = PlannerMethod::Search;
-    all.goal = role.goals;
-    all.goal.insert(all.goal.end(), role.rest.begin(), role.rest.end());
-    PlanExecutor const checked(
-        all, m_entities, m_planning, m_spec.id, *m_factory, *m_scheduler);
-    DomainSchema const& domain = checked.schema();
-    for (Literal const& served : role.serve)
-    {
-        std::string const where = "mission.serve: " + toString(served) + ": ";
-        auto const predicate = domain.predicates.find(served.atom.predicate);
-        if (!served.positive || predicate == domain.predicates.end())
-        {
-            throw std::runtime_error(
-                where + (served.positive ? "unknown predicate"
-                                         : "a goal to serve is not negative"));
-        }
-        std::size_t const count = predicate->second.types.size();
-        if (count != served.atom.args.size())
-        {
-            throw std::runtime_error(where + "expects " +
-                                     std::to_string(count) + " argument(s)");
-        }
-        if (std::ranges::count_if(role.serve,
-                                  [&served](Literal const& p_other) noexcept
-                                  {
-                                      return p_other.atom.predicate ==
-                                             served.atom.predicate;
-                                  }) > 1)
-        {
-            throw std::runtime_error(where + "a predicate is served once");
-        }
-        if (std::ranges::find(m_planning.getOffered(), served.atom.predicate) ==
-            m_planning.getOffered().end())
-        {
-            throw std::runtime_error(where +
-                                     "the logic does not offer this goal "
-                                     "(PlanningDomain::offer)");
-        }
-    }
-}
-
-// -----------------------------------------------------------------------------
-void Mission::nextGoal()
-{
-    AgendaGoal const& next = m_agenda->start();
-    m_investigating = false;
-    PlannerSpec spec = m_role_planner;
-    spec.goal = next.goal;
-    spec.goal_pddl = next.goal_pddl;
-    try
-    {
-        achieve(std::move(spec));
-    }
-    catch (std::runtime_error const& error)
-    {
-        // The goals of the role are checked at the start: this one comes
-        // from a person, and must not stop the robot.
-        if (next.origin != AgendaGoal::Origin::Request)
-        {
-            throw;
-        }
-        AgendaGoal const refused = next;
-        m_agenda->end(false);
-        if (m_dialog)
-        {
-            m_dialog->concluded(refused, PlanFailure::BadSetup);
-        }
-    }
-}
-
-// -----------------------------------------------------------------------------
-void Mission::endGoal(Status p_status)
-{
-    if (p_status != Status::SUCCESS && p_status != Status::FAILURE)
-    {
-        return;
-    }
-    PlanFailure const cause = m_executor->getFailureCause();
-    if (cause == PlanFailure::NoPlan && m_dialog &&
-        m_agenda->getCurrent()->origin != AgendaGoal::Origin::Rest)
-    {
-        // Not for another cause: an answer does not repair a gripper, nor
-        // give time to a planner.
-        m_dialog->prepareQuestions(*this, *m_agenda->getCurrent());
-        m_investigating = true;
-        investigate();
-        return;
-    }
-    concludeGoal(cause);
-}
-
-// -----------------------------------------------------------------------------
-void Mission::investigate()
-{
-    std::optional<std::string> question =
-        m_dialog->nextQuestion(*this, *m_agenda->getCurrent());
-    if (!question)
-    {
-        return; // The planner searches.
-    }
-    m_investigating = false;
-    if (question->empty())
-    {
-        concludeGoal(PlanFailure::NoPlan);
-        return;
-    }
-    m_agenda_replans += m_executor->replans();
-    m_agenda->park(std::move(*question));
-    m_executor.reset();
-}
-
-// -----------------------------------------------------------------------------
-void Mission::concludeGoal(PlanFailure p_failure)
-{
-    AgendaGoal const goal = *m_agenda->getCurrent();
-    m_agenda_replans += m_executor->replans();
-    m_agenda->end(p_failure == PlanFailure::None);
-    if (m_dialog)
-    {
-        m_dialog->concluded(goal, p_failure);
-        m_executor.reset();
-    }
 }
 
 // -----------------------------------------------------------------------------
@@ -683,9 +594,9 @@ void Mission::learn(ToldFact p_fact)
         }
     }
     m_beliefs.learn(std::move(p_fact));
-    if (m_agenda)
+    if (m_supervisor)
     {
-        m_agenda->resume();
+        m_supervisor->learnt();
     }
 }
 
@@ -868,18 +779,53 @@ void Mission::loadTree()
 {
     m_tree.reset();
     m_status = Status::IDLE;
-    std::filesystem::path const& file = m_spec.controller.behavior_tree;
-    if (file.empty())
+    if (!m_spec.controller.behavior_tree.empty())
     {
-        return;
+        m_tree = makeTree(m_spec.controller.behavior_tree);
     }
-    m_blackboard = std::make_shared<bt::Blackboard>();
+}
+
+// -----------------------------------------------------------------------------
+//! Replaces @c ${key} by its value, for the keys of @p p_values only: the
+//! others are read on the blackboard while the tree runs.
+static std::string
+replaceKeys(std::string p_text,
+            std::map<std::string, std::string, std::less<>> const& p_values)
+{
+    for (auto const& [key, value] : p_values)
+    {
+        std::string const mark = "${" + key + "}";
+        for (std::size_t at = p_text.find(mark); at != std::string::npos;
+             at = p_text.find(mark, at + value.size()))
+        {
+            p_text.replace(at, mark.size(), value);
+        }
+    }
+    return p_text;
+}
+
+// -----------------------------------------------------------------------------
+std::unique_ptr<bt::Tree> Mission::makeTree(
+    std::filesystem::path const& p_file,
+    std::map<std::string, std::string, std::less<>> const& p_values)
+{
+    auto fail = [&p_file](std::string const& p_why)
+    {
+        throw std::runtime_error("Behavior tree '" + p_file.string() +
+                                 "': " + p_why);
+    };
+    std::ifstream stream(p_file);
+    if (!stream)
+    {
+        fail("cannot read the file");
+    }
+    std::string const text = replaceKeys(
+        std::string(std::istreambuf_iterator<char>(stream), {}), p_values);
     // The conditions written as text read the beliefs of the team.
-    auto yaml = bt::YamlDocument::parseFile(file.string());
+    auto yaml = bt::YamlDocument::parseText(text);
     if (!yaml)
     {
-        throw std::runtime_error("Behavior tree '" + file.string() +
-                                 "': " + yaml.getError());
+        fail(yaml.getError());
     }
     std::vector<std::string> texts;
     collectConditionTexts(yaml.getValue().root(), texts);
@@ -895,18 +841,18 @@ void Mission::loadTree()
                                [&context] { return beliefMetrics(context); });
         if (!registered)
         {
-            throw std::runtime_error("Behavior tree '" + file.string() +
-                                     "': " + registered.error());
+            fail(registered.error());
         }
     }
-    auto built = bt::Builder::fromFile(*m_factory, file.string(), m_blackboard);
+    auto built = bt::Builder::fromText(
+        *m_factory, text, std::make_shared<bt::Blackboard>());
     if (!built)
     {
-        throw std::runtime_error("Behavior tree '" + file.string() +
-                                 "': " + built.getError());
+        fail(built.getError());
     }
-    m_tree = std::move(built.getValue());
-    m_tree->clock(treeClock());
+    std::unique_ptr<bt::Tree> tree = std::move(built.getValue());
+    tree->clock(treeClock());
+    return tree;
 }
 
 // -----------------------------------------------------------------------------
@@ -966,14 +912,9 @@ void Mission::measure(Metrics& p_metrics) const
                     static_cast<double>(m_executor->plan().size()));
         metrics.set("planner.done", static_cast<double>(m_executor->done()));
     }
-    if (m_agenda)
+    if (m_supervisor)
     {
-        metrics.set("mission.done", m_agenda->countDone());
-        metrics.set("mission.failed", m_agenda->countFailed());
-        metrics.set("mission.waiting",
-                    static_cast<double>(m_agenda->countWaiting()));
-        metrics.set("mission.questions", m_agenda->countQuestions());
-        metrics.set("mission.replans", m_agenda_replans);
+        m_supervisor->measure(metrics);
     }
     if (m_grafcet)
     {

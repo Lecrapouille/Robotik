@@ -244,6 +244,48 @@ struct DialogSpec
 };
 
 // ****************************************************************************
+//! A known way to reach a goal: a behavior tree or a GRAFCET, and the goal
+//! it achieves (@c mission.recipes).
+//!
+//! Why: a planner finds a way, somebody who knows the work wrote a better
+//! one. The recipe says what the tree is for; the mission then runs it when
+//! somebody wants this goal, and plans when the recipe fails or does not
+//! apply (doc/concepts/13-roles.md).
+//!
+//! @code{.yaml}
+//! recipes:
+//!   - achieves: (in ?cube box)        # what is true when it ends well
+//!     when: (seen ?cube)              # when it may start
+//!     behavior_tree: scenarios/quick_pick.bt.yaml   # uses ${cube}
+//!     timeout: 40
+//!   - achieves: (welded frame)
+//!     exclusive: true                 # never replaced by a plan
+//!     grafcet: { file: scenarios/weld.grafcet.json, success: X9 }
+//! @endcode
+//!
+//! Limits: it serves a goal of one literal; the recipes are tried in the
+//! order of the file, without a cost. A GRAFCET takes no argument.
+// ****************************************************************************
+struct Recipe
+{
+    //! The goal. An argument starting with @c ? takes any object.
+    Literal achieves{};
+    //! What must be known to be true to start it, on the arguments of
+    //! @ref achieves. Empty: always.
+    std::vector<Literal> when{};
+    //! Behavior tree file, or empty. @c ${cube} in its text is the object
+    //! of @c ?cube.
+    std::filesystem::path behavior_tree{};
+    //! GRAFCET, or nothing. It needs a @c success condition.
+    std::optional<GrafcetSpec> grafcet{};
+    //! Only the recipes may reach this goal: no plan when they fail. For a
+    //! sequence that was checked and must not be improvised.
+    bool exclusive = false;
+    //! Time allowed on the clock of the mission; the recipe then failed.
+    Seconds timeout{ std::numeric_limits<double>::infinity() };
+};
+
+// ****************************************************************************
 //! The role of the robots (@c mission: of a scenario, or an
 //! @c x.mission.yaml file): what they are for, not the steps to do.
 //!
@@ -273,6 +315,9 @@ struct RoleSpec
     std::vector<Literal> serve{};
     //! Goal of a robot with nothing else to do. A request interrupts it.
     std::vector<Literal> rest{};
+    //! Known ways to reach some goals, tried in this order before the
+    //! planner.
+    std::vector<Recipe> recipes{};
     //! How long the robot waits for the answer to a question it asked.
     Seconds patience{ 30.0 };
 };

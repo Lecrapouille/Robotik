@@ -55,6 +55,45 @@ struct AgendaGoal
 };
 
 // ****************************************************************************
+//! One try to reach a goal of the agenda: with which recipe, or with the
+//! planner, and how it ended. The list of the tries explains a run: why the
+//! robot planned although there was a recipe.
+//!
+//! @code
+//! for (robotik::Attempt const& attempt : mission.getAttempts())
+//! {
+//!     std::cout << attempt.goal << ": " << attempt.method << ' '
+//!               << robotik::toString(attempt.result) << '\n';
+//! }
+//! @endcode
+// ****************************************************************************
+struct Attempt
+{
+    //! How a try ended.
+    enum class Result : std::uint8_t
+    {
+        Running, //!< In progress.
+        Reached, //!< The goal is true.
+        Failed,  //!< It is not; the next method is tried.
+        Skipped, //!< A recipe that could not start (@ref Recipe::when).
+        Dropped, //!< The goal changed: stop, a new fact, a question.
+    };
+
+    std::string goal{};              //!< @c "(in red_cube box)".
+    std::string method{};            //!< @c "plan", or the file of the recipe.
+    Seconds start{};                 //!< Clock of the mission.
+    Seconds end{};                   //!< Same, once it ended.
+    Result result = Result::Running; //!< How it ended.
+    std::string why{};               //!< Cause of a failure, or empty.
+};
+
+//! @return @c "reached", @c "failed"...
+[[nodiscard]] char const* toString(Attempt::Result p_result);
+//! @return One line for a trace: @c "(in red_cube box) at 0 s: pick.bt.yaml
+//!   failed, the sequence failed (3.2 s)".
+[[nodiscard]] std::string toString(Attempt const& p_attempt);
+
+// ****************************************************************************
 //! The goals of a robot that has a role: its intentions, where @ref Beliefs
 //! holds what it knows.
 //!

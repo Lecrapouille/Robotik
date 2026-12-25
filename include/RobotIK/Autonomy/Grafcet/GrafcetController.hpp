@@ -122,6 +122,12 @@ public:
     void reset();
 
     // -------------------------------------------------------------------------
+    //! Cancels the skills it requested and that still run: call it before
+    //! something else drives the robot.
+    // -------------------------------------------------------------------------
+    void cancel();
+
+    // -------------------------------------------------------------------------
     //! Sets an operator input (a latched button: @c AU).
     //! @param p_name Input name, as in the receptivities.
     //! @param p_value New value (0 or 1 for a button).

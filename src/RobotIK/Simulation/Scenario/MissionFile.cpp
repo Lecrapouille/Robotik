@@ -10,6 +10,7 @@
 #include "RobotIK/Simulation/Scenario/FileRole.hpp"
 #include "RobotIK/Simulation/Scenario/PackagePath.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <utility>
@@ -127,6 +128,106 @@ Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
 }
 
 // -----------------------------------------------------------------------------
+//! Reads the grafcet block: file, end conditions, operator inputs, events.
+Result<GrafcetSpec> readGrafcet(std::filesystem::path const& p_root,
+                                ConfigNode const& p_node)
+{
+    ROBOTIK_TRY(p_node.checkKeys(
+        { "file", "success", "failure", "inputs", "events" }, "grafcet"));
+    GrafcetSpec spec;
+    ROBOTIK_TRY_ASSIGN(spec.file, packageFile(p_root, p_node.text("file")));
+    if (spec.file.empty())
+    {
+        return failure(
+            "grafcet.file is required (a .grafcet.json file of the package)");
+    }
+    spec.success = p_node.text("success");
+    spec.failure = p_node.text("failure");
+    for (auto const& [name, value] : p_node.at("inputs").entries())
+    {
+        double number = 0.0;
+        ROBOTIK_TRY_ASSIGN(number, p_node.at("inputs").number(name, 0.0));
+        spec.inputs[name] = static_cast<int>(number);
+    }
+    for (ConfigNode const& item : p_node.at("events").items())
+    {
+        ROBOTIK_TRY(item.checkKeys({ "at", "input", "value", "pulse" },
+                                   "grafcet.events"));
+        GrafcetSpec::Event event;
+        double at = 0.0;
+        ROBOTIK_TRY_ASSIGN(at, item.number("at", 0.0));
+        event.at = Seconds(at);
+        event.input = item.text("input");
+        if (event.input.empty())
+        {
+            return failure("grafcet.events: an event needs an input");
+        }
+        double value = 1.0;
+        ROBOTIK_TRY_ASSIGN(value, item.number("value", 1.0));
+        event.value = static_cast<int>(value);
+        ROBOTIK_TRY_ASSIGN(event.pulse, item.flag("pulse", false));
+        spec.events.push_back(std::move(event));
+    }
+    std::ranges::stable_sort(spec.events,
+                             {},
+                             [](GrafcetSpec::Event const& e) noexcept
+                             { return e.at.value(); });
+    return spec;
+}
+
+// -----------------------------------------------------------------------------
+//! Reads the known ways to reach the goals of a role.
+static Result<std::vector<Recipe>>
+readRecipes(std::filesystem::path const& p_root, ConfigNode const& p_node)
+{
+    std::vector<Recipe> recipes;
+    for (ConfigNode const& item : p_node.items())
+    {
+        ROBOTIK_TRY(item.checkKeys({ "achieves",
+                                     "when",
+                                     "behavior_tree",
+                                     "grafcet",
+                                     "exclusive",
+                                     "timeout" },
+                                   "mission.recipes"));
+        std::vector<Literal> goal;
+        ROBOTIK_TRY_ASSIGN(
+            goal, readLiterals(item, "mission.recipes", "achieves", true));
+        if (goal.size() != 1U)
+        {
+            return failure("mission.recipes: each one achieves one literal, "
+                           "such as achieves: (in ?cube box)");
+        }
+        std::string const where =
+            "mission.recipes: " + toString(goal.front()) + ": ";
+        Recipe recipe;
+        recipe.achieves = goal.front();
+        ROBOTIK_TRY_ASSIGN(recipe.when,
+                           readLiterals(item, "mission.recipes", "when", true));
+        if (item.has("behavior_tree") == item.has("grafcet"))
+        {
+            return failure(where + "give a behavior_tree or a grafcet");
+        }
+        ROBOTIK_TRY_ASSIGN(recipe.behavior_tree,
+                           packageFile(p_root, item.text("behavior_tree")));
+        if (item.has("grafcet"))
+        {
+            ROBOTIK_TRY_ASSIGN(recipe.grafcet,
+                               readGrafcet(p_root, item.at("grafcet")));
+        }
+        ROBOTIK_TRY_ASSIGN(recipe.exclusive, item.flag("exclusive", false));
+        ROBOTIK_TRY_ASSIGN(recipe.timeout,
+                           item.quantity("timeout", recipe.timeout));
+        if (!(recipe.timeout.value() > 0.0))
+        {
+            return failure(where + "timeout must be a positive time (s)");
+        }
+        recipes.push_back(std::move(recipe));
+    }
+    return recipes;
+}
+
+// -----------------------------------------------------------------------------
 //! The section, read in its file when the scenario gives a path.
 static Result<ConfigNode> missionNode(std::filesystem::path const& p_root,
                                       ConfigNode const& p_node)
@@ -164,13 +265,14 @@ Result<void> readMission(MissionSpec& p_spec,
     ConfigNode node;
     ROBOTIK_TRY_ASSIGN(node, missionNode(p_root, p_node));
     ROBOTIK_TRY(node.checkKeys(
-        { "role", "goals", "serve", "rest", "patience", "planning" },
+        { "role", "goals", "serve", "rest", "recipes", "patience", "planning" },
         "mission"));
     RoleSpec role;
     ROBOTIK_TRY_ASSIGN(role.goals, readLiterals(node, "mission", "goals"));
     ROBOTIK_TRY_ASSIGN(role.serve,
                        readLiterals(node, "mission", "serve", true));
     ROBOTIK_TRY_ASSIGN(role.rest, readLiterals(node, "mission", "rest"));
+    ROBOTIK_TRY_ASSIGN(role.recipes, readRecipes(p_root, node.at("recipes")));
     ROBOTIK_TRY_ASSIGN(role.patience, node.quantity("patience", role.patience));
     if (!(role.patience.value() > 0.0))
     {

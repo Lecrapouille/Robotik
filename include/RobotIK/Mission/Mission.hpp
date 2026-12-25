@@ -52,6 +52,8 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -63,8 +65,10 @@ namespace robotik
 {
 
 class Agenda;
+struct Attempt;
 class MissionDialog;
 class PlanningEngine;
+class Supervisor;
 
 // ****************************************************************************
 //! Robots of a team doing a job together, replayable from a seed.
@@ -108,6 +112,9 @@ class PlanningEngine;
 // ****************************************************************************
 class Mission: private compages::NotCopiable
 {
+    // The policy of a role: it chooses which controller the mission runs.
+    friend class Supervisor;
+
 public:
 
     // -------------------------------------------------------------------------
@@ -326,16 +333,17 @@ public:
     //! @return What the robots have to do, or null without a role
     //!   (@ref MissionSpec::role).
     // -------------------------------------------------------------------------
-    [[nodiscard]] Agenda* getAgenda()
-    {
-        return m_agenda.get();
-    }
+    [[nodiscard]] Agenda* getAgenda();
 
     //! @copydoc getAgenda()
-    [[nodiscard]] Agenda const* getAgenda() const
-    {
-        return m_agenda.get();
-    }
+    [[nodiscard]] Agenda const* getAgenda() const;
+
+    // -------------------------------------------------------------------------
+    //! @return Each try to reach a goal of the role since the reset: which
+    //!   recipe or plan, and how it ended. Empty without a role. Include
+    //!   @c RobotIK/Mission/Agenda.hpp to read them.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<Attempt const> getAttempts() const;
 
     // -------------------------------------------------------------------------
     //! @return Observers and bindings of the PDDL planner. Fill them before
@@ -655,18 +663,31 @@ private:
     void perceive();
     //! Adds the generic skills (@c Home, @c Stop...) to the scheduler.
     void addSkills();
-    //! Checks the role before the run: every goal, what is served.
-    void checkRole() const;
-    //! Starts the next goal of the agenda, if any.
-    void nextGoal();
-    //! Acts on the status of the goal in progress: ended, or it goes on.
-    void endGoal(Status p_status);
-    //! No plan: looks for a question worth asking, then ends the goal.
-    void investigate();
-    //! Counts the goal in progress and tells how it ended.
-    void concludeGoal(PlanFailure p_failure);
     //! Builds the behavior tree of the mission, if it has one.
     void loadTree();
+
+    // --- What the supervisor of a role runs ----------------------------------
+
+    //! Makes a planner controller for a goal.
+    [[nodiscard]] std::unique_ptr<PlanExecutor>
+    makeExecutor(PlannerSpec const& p_spec);
+    //! Builds a behavior tree.
+    //! @param p_values Texts that replace @c ${key} in the file.
+    //! @throws std::runtime_error when the file is wrong.
+    [[nodiscard]] std::unique_ptr<bt::Tree> makeTree(
+        std::filesystem::path const& p_file,
+        std::map<std::string, std::string, std::less<>> const& p_values = {});
+    //! Loads a GRAFCET.
+    //! @throws std::runtime_error when the file is wrong.
+    [[nodiscard]] std::unique_ptr<GrafcetController>
+    makeGrafcet(GrafcetSpec const& p_spec);
+    //! @return True when a plan, a tree or a GRAFCET drives the robots.
+    [[nodiscard]] bool hasRunner() const;
+    //! One tick of what drives the robots.
+    [[nodiscard]] Status tickController();
+    //! Stops what drives the robots and cancels its skills.
+    void dropController();
+
     //! Clock of the behavior trees and of the planner: the clock of the
     //! team, as the time point BlackThorn reads.
     [[nodiscard]] TreeClock treeClock() const;
@@ -708,8 +729,6 @@ private:
     std::vector<RobotContext> m_contexts;
     //! Factory of the behavior tree nodes.
     std::unique_ptr<bt::NodeFactory> m_factory;
-    //! Blackboard of the behavior tree.
-    std::shared_ptr<bt::Blackboard> m_blackboard;
     //! Behavior tree of the mission, or null.
     std::unique_ptr<bt::Tree> m_tree;
     //! Last controller status.
@@ -736,23 +755,17 @@ private:
     PlanningDomain m_planning;
     //! After the factory and the scheduler it uses.
     std::unique_ptr<PlanExecutor> m_executor;
-    //! What the robots have to do; null without a role.
-    std::unique_ptr<Agenda> m_agenda;
-    //! Planner of the role, without goal.
-    PlannerSpec m_role_planner;
     //! One planner for every goal of a domain: it keeps its thread and the
     //! domain it read.
     std::shared_ptr<PlanningEngine> m_engine;
     //! Domain file of @ref m_engine.
     std::filesystem::path m_engine_domain;
-    //! The goal has no plan: the mission looks for a question to ask.
-    bool m_investigating = false;
-    //! Replans of the goals of the agenda that ended.
-    std::uint32_t m_agenda_replans = 0U;
     //! GRAFCET of the mission, or null. After the scheduler it uses.
     std::unique_ptr<GrafcetController> m_grafcet;
     //! The conversation with the people; null without @c dialog: section.
     std::unique_ptr<MissionDialog> m_dialog;
+    //! Chooses the goals and the methods of a role; null without one.
+    std::unique_ptr<Supervisor> m_supervisor;
 };
 
 // ----------------------------------------------------------------------------

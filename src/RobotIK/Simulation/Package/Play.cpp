@@ -7,6 +7,7 @@
 
 #include "RobotIK/Simulation/Package/Play.hpp"
 
+#include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Simulation/Package/Factory.hpp"
 #include "RobotIK/Simulation/Story/Story.hpp"
@@ -341,6 +342,11 @@ void writeTrace(Simulation const& p_simulation, std::ostream& p_out)
             }
         }
         p_out << "  (" << run.end - run.start << ")\n";
+    }
+    // The goals of a role: which recipe or plan, and how it ended.
+    for (Attempt const& attempt : p_simulation.mission().getAttempts())
+    {
+        p_out << "  goal " << toString(attempt) << '\n';
     }
     // The plans of the PDDL planner: when, why, what.
     if (PlanExecutor const* planner = p_simulation.mission().planner())

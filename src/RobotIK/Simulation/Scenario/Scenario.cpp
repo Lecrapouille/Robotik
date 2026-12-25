@@ -72,52 +72,6 @@ static Result<void> readFaults(Scenario& p_scenario, ConfigNode const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-//! Reads the grafcet block: file, end conditions, operator inputs, events.
-static Result<GrafcetSpec> readGrafcet(std::filesystem::path const& p_root,
-                                       ConfigNode const& p_node)
-{
-    ROBOTIK_TRY(p_node.checkKeys(
-        { "file", "success", "failure", "inputs", "events" }, "grafcet"));
-    GrafcetSpec spec;
-    ROBOTIK_TRY_ASSIGN(spec.file, packageFile(p_root, p_node.text("file")));
-    if (spec.file.empty())
-    {
-        return failure(
-            "grafcet.file is required (a .grafcet.json file of the package)");
-    }
-    spec.success = p_node.text("success");
-    spec.failure = p_node.text("failure");
-    for (auto const& [name, value] : p_node.at("inputs").entries())
-    {
-        double number = 0.0;
-        ROBOTIK_TRY_ASSIGN(number, p_node.at("inputs").number(name, 0.0));
-        spec.inputs[name] = static_cast<int>(number);
-    }
-    for (ConfigNode const& item : p_node.at("events").items())
-    {
-        ROBOTIK_TRY(item.checkKeys({ "at", "input", "value", "pulse" },
-                                   "grafcet.events"));
-        GrafcetSpec::Event event;
-        double at = 0.0;
-        ROBOTIK_TRY_ASSIGN(at, item.number("at", 0.0));
-        event.at = Seconds(at);
-        event.input = item.text("input");
-        if (event.input.empty())
-        {
-            return failure("grafcet.events: an event needs an input");
-        }
-        double value = 1.0;
-        ROBOTIK_TRY_ASSIGN(value, item.number("value", 1.0));
-        event.value = static_cast<int>(value);
-        ROBOTIK_TRY_ASSIGN(event.pulse, item.flag("pulse", false));
-        spec.events.push_back(std::move(event));
-    }
-    std::ranges::stable_sort(spec.events, {}, [](GrafcetSpec::Event const& e) noexcept
-                             { return e.at.value(); });
-    return spec;
-}
-
-// -----------------------------------------------------------------------------
 Result<ScenarioSource>
 loadScenarioSource(std::filesystem::path const& p_scenario)
 {
@@ -322,7 +276,8 @@ static Result<void> readPerception(Scenario& p_scenario,
     if (p_node.has("blind"))
     {
         return failure(
-            "perception.blind is removed: the run is the same with or without a "
+            "perception.blind is removed: the run is the same with or without "
+            "a "
             "window. Write perception.fidelity: truth (or noisy_truth) to give "
             "the true poses, or sensed (the default) for the camera pictures, "
             "drawn by robotik-sim (--headless draws them offscreen)");
@@ -426,27 +381,13 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
 {
     Scenario& scenario = p_scenario;
     ConfigNode const& node = p_node;
-    ROBOTIK_TRY(node.checkKeys({ "id",
-                                 "description",
-                                 "seed",
-                                 "world",
-                                 "controller",
-                                 "mission",
-                                 "trajectories",
-                                 "faults",
-                                 "perception",
-                                 "localization",
-                                 "hearing",
-                                 "dialog",
-                                 "clock",
-                                 "physics",
-                                 "timeout",
-                                 "stop_when",
-                                 "story",
-                                 "parameters",
-                                 "inputs",
-                                 "constraints",
-                                 "assertions" },
+    ROBOTIK_TRY(node.checkKeys({ "id",           "description", "seed",
+                                 "world",        "controller",  "mission",
+                                 "trajectories", "faults",      "perception",
+                                 "localization", "hearing",     "dialog",
+                                 "clock",        "physics",     "timeout",
+                                 "stop_when",    "story",       "parameters",
+                                 "inputs",       "constraints", "assertions" },
                                "scenario"));
     scenario.mission.id = node.text("id");
     if (scenario.mission.id.empty())
@@ -458,15 +399,16 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     ROBOTIK_TRY_ASSIGN(seed, node.number("seed", 0.0));
     scenario.mission.seed = static_cast<std::uint64_t>(seed);
     ConfigNode const& controller = node.at("controller");
-    ROBOTIK_TRY(
-        controller.checkKeys({ "behavior_tree", "planner", "grafcet", "decision_period" },
-                             "controller"));
+    ROBOTIK_TRY(controller.checkKeys(
+        { "behavior_tree", "planner", "grafcet", "decision_period" },
+        "controller"));
     ROBOTIK_TRY_ASSIGN(scenario.mission.controller.decision_period,
                        controller.quantity("decision_period", Seconds(0.0)));
     if (!(scenario.mission.controller.decision_period.value() >= 0.0) ||
         !std::isfinite(scenario.mission.controller.decision_period.value()))
     {
-        return failure("controller.decision_period must be zero or a positive time (s)");
+        return failure(
+            "controller.decision_period must be zero or a positive time (s)");
     }
     ROBOTIK_TRY_ASSIGN(scenario.mission.controller.behavior_tree,
                        packageFile(p_root, controller.text("behavior_tree")));
@@ -498,9 +440,10 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
         {
             if (controller.has(key))
             {
-                return failure("mission: decides by itself: remove controller." +
-                               std::string(key) +
-                               " (planning: of the mission sets the planner)");
+                return failure(
+                    "mission: decides by itself: remove controller." +
+                    std::string(key) +
+                    " (planning: of the mission sets the planner)");
             }
         }
         ROBOTIK_TRY(readMission(
@@ -570,10 +513,10 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     }
     // A dialog played by user: lines ends by itself (DialogDone); a safety
     // timeout still stops a robot that never becomes idle.
-    double const fallback = (scenario.mission.dialog &&
-                             !scenario.mission.dialog->user.empty())
-                                ? DIALOG_TIMEOUT_S
-                                : 0.0;
+    double const fallback =
+        (scenario.mission.dialog && !scenario.mission.dialog->user.empty())
+            ? DIALOG_TIMEOUT_S
+            : 0.0;
     double timeout = 0.0;
     ROBOTIK_TRY_ASSIGN(timeout, node.number("timeout", fallback));
     scenario.timeout = Seconds(timeout);

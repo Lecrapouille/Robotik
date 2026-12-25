@@ -7,11 +7,48 @@
 
 #include "RobotIK/Mission/Agenda.hpp"
 
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 
 namespace robotik
 {
+
+// -----------------------------------------------------------------------------
+char const* toString(Attempt::Result p_result)
+{
+    switch (p_result)
+    {
+        case Attempt::Result::Running:
+            return "running";
+        case Attempt::Result::Reached:
+            return "reached";
+        case Attempt::Result::Failed:
+            return "failed";
+        case Attempt::Result::Skipped:
+            return "skipped";
+        case Attempt::Result::Dropped:
+            return "dropped";
+    }
+    return "?";
+}
+
+// -----------------------------------------------------------------------------
+std::string toString(Attempt const& p_attempt)
+{
+    std::ostringstream text;
+    text << p_attempt.goal << " at " << p_attempt.start << ": "
+         << p_attempt.method << ' ' << toString(p_attempt.result);
+    if (!p_attempt.why.empty())
+    {
+        text << ", " << p_attempt.why;
+    }
+    if (p_attempt.end > p_attempt.start)
+    {
+        text << " (" << p_attempt.end - p_attempt.start << ')';
+    }
+    return text.str();
+}
 
 // -----------------------------------------------------------------------------
 Agenda::Agenda(RoleSpec p_role) : m_role(std::move(p_role))

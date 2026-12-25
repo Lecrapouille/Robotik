@@ -395,6 +395,20 @@ void GrafcetController::reset()
 }
 
 // -----------------------------------------------------------------------------
+void GrafcetController::cancel()
+{
+    for (GrafcetAction& action : m_impl->actions)
+    {
+        if (action.run != NO_RUN)
+        {
+            m_impl->skills.cancel(action.run);
+            action.run = NO_RUN;
+        }
+        action.previous = false;
+    }
+}
+
+// -----------------------------------------------------------------------------
 //! Value of an input computed from the beliefs, or of an operator input.
 static int valueOf(GrafcetInput const& p_input,
                    GrafcetController::Impl const& p_impl,
