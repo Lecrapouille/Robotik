@@ -30,6 +30,7 @@
 
 #include "RobotIK/Common/TreeTypes.hpp"
 
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -160,12 +161,22 @@ public:
     //! expects them later.
     static constexpr robotik::Seconds EARLY{ 300.0 };
 
-    //! @param p_said A request filled by the dialog (tool check_in),
-    //!   used in place of the tells of the microphone; null: the tells.
+    //! A request that the dialog filled.
+    struct Said
+    {
+        //! Who asked. When the robot answers, it may look at another person.
+        std::string person;
+        //! The details of the meeting.
+        VisitorRegister::Request request;
+    };
+
+    //! @param p_said Requests filled by the dialog (tool check_in), the
+    //!   oldest first, used in place of the tells of the microphone; null:
+    //!   the tells.
     CheckInSkill(Attention const& p_attention,
                  VisitorRegister& p_visitors,
                  Visit* p_visit = nullptr,
-                 std::optional<VisitorRegister::Request>* p_said = nullptr);
+                 std::deque<Said>* p_said = nullptr);
 
     void reset() override;
     robotik::Status tick(robotik::RobotContext& p_context,
@@ -182,8 +193,11 @@ private:
     Attention const& m_attention;
     VisitorRegister& m_visitors;
     Visit* m_visit;
-    //! The request of the dialog, taken once; null without dialog.
-    std::optional<VisitorRegister::Request>* m_said;
+    //! The requests of the dialog, each taken once; null without dialog.
+    std::deque<Said>* m_said;
+    //! Whom this run answers, chosen at its start: who asked, else the
+    //! person attended to. It stays when the attention moves.
+    std::string m_person;
     //! The slot asked last, or empty.
     std::string m_asked;
     //! When it was asked.

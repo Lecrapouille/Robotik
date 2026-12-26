@@ -59,7 +59,9 @@ namespace robotik
 //! 5. with every argument said, the step is @ref Call.
 //!
 //! Limits: one request at a time; a new tool named in the middle of a
-//! request replaces it.
+//! request replaces it. While the robot fills the form of a person, the
+//! sentences of the others wait: they are not answers. A keyword (stop) of
+//! anybody passes.
 //!
 //! @code
 //! robotik::Conversation talk(tools, model, {});
@@ -116,6 +118,9 @@ public:
         //! Name of the sentence, for the story and the reports: @c say for
         //! an answer, else the one given to @ref tell.
         std::string code = "say";
+        //! For whom, when the robot speaks first (@ref tell); empty: the
+        //! person it talks with.
+        std::string to{};
     };
 
     //! Call a tool: every argument is said or waived.
@@ -165,8 +170,9 @@ public:
     //! the scripted one keeps @p p_text, as does a model that fails.
     //! @param p_code Name of the sentence.
     //! @param p_text What to say, in plain words.
+    //! @param p_to For whom; empty: the person the robot talks with.
     // -------------------------------------------------------------------------
-    void tell(std::string p_code, std::string p_text);
+    void tell(std::string p_code, std::string p_text, std::string p_to = {});
 
     // -------------------------------------------------------------------------
     //! The robot asks a question nobody expects: it opens the form of a tool
@@ -242,6 +248,16 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! @return Whom the robot talks with: who said the sentence read last, or
+    //!   whom it asks a question. Another person who speaks meanwhile does
+    //!   not change it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::string const& getSpeaker() const
+    {
+        return m_speaker;
+    }
+
+    // -------------------------------------------------------------------------
     //! @return The tool being filled, or empty.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& getTool() const
@@ -267,7 +283,7 @@ private:
         std::string tool{};   //!< Tool of a question; empty: a sentence.
         ToolArgs args{};      //!< Arguments known.
         std::string param{};  //!< Argument asked for.
-        std::string speaker{}; //!< Whom the robot asks.
+        std::string speaker{}; //!< Whom the robot asks or tells.
     };
 
     // -------------------------------------------------------------------------

@@ -228,6 +228,7 @@ void Mission::reset(Seed p_seed)
 {
     m_seed = p_seed;
     m_controller_stopped = false;
+    m_paused = false;
     m_ticked = false;
     m_last_tick = Seconds{};
     m_stalled_steps = 0U;
@@ -320,7 +321,7 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
                 : agenda.countFailed() > 0U ? Status::FAILURE
                                             : Status::SUCCESS;
         }
-        else if (!m_controller_stopped && hasRunner())
+        else if (!m_controller_stopped && !m_paused && hasRunner())
         {
             bool const planned = m_executor != nullptr;
             m_status = tickController();
@@ -537,15 +538,22 @@ std::unique_ptr<PlanExecutor> Mission::makeExecutor(PlannerSpec const& p_spec)
         m_engine = makeKairosPlanner();
         m_engine_domain = p_spec.domain;
     }
+    if (m_rule_files != p_spec.rules)
+    {
+        m_rules.reset();
+    }
     auto executor = std::make_unique<PlanExecutor>(p_spec,
                                                    m_entities,
                                                    m_planning,
                                                    m_spec.id,
                                                    *m_factory,
                                                    *m_scheduler,
-                                                   m_engine);
+                                                   m_engine,
+                                                   m_rules);
     executor->clock(treeClock());
     executor->maxAge(m_spec.perception.max_age);
+    m_rules = executor->getRules();
+    m_rule_files = p_spec.rules;
     return executor;
 }
 
@@ -581,6 +589,119 @@ void Mission::achieve(PlannerSpec p_spec)
     m_spec.controller.planner = std::move(p_spec);
     m_status = Status::IDLE;
     m_controller_stopped = false;
+    m_paused = false;
+}
+
+// -----------------------------------------------------------------------------
+Result<GoalId> Mission::submit(std::vector<Literal> p_goal,
+                               std::string p_speaker)
+{
+    if (!m_supervisor)
+    {
+        return failure("submit: the mission has no role (mission:); without "
+                       "one, use achieve");
+    }
+    if (p_goal.empty())
+    {
+        return failure("submit: no goal");
+    }
+    for (Literal& literal : p_goal)
+    {
+        std::ranges::transform(
+            literal.atom.args, literal.atom.args.begin(), lowerCase);
+        if (std::ranges::any_of(literal.atom.args,
+                                [](std::string const& p_arg)
+                                { return p_arg.starts_with('?'); }))
+        {
+            return failure("submit: " + toString(literal) +
+                           ": name the objects, not a variable");
+        }
+        if (Result<void> const fits = getKnowledge()->check(literal); !fits)
+        {
+            return failure("submit: " + toString(literal) + ": " +
+                           fits.error());
+        }
+    }
+    std::optional<GoalId> const id = getAgenda()->add(
+        { .goal = std::move(p_goal), .speaker = std::move(p_speaker) });
+    if (!id)
+    {
+        return failure("submit: too many goals wait");
+    }
+    return *id;
+}
+
+// -----------------------------------------------------------------------------
+Result<GoalId> Mission::submit(std::string_view p_goal)
+{
+    Literal goal;
+    ROBOTIK_TRY_ASSIGN(goal, parsePattern(p_goal));
+    return submit(std::vector<Literal>{ std::move(goal) });
+}
+
+// -----------------------------------------------------------------------------
+bool Mission::cancel(GoalId p_goal)
+{
+    Agenda* const agenda = getAgenda();
+    return agenda != nullptr && agenda->cancel(p_goal);
+}
+
+// -----------------------------------------------------------------------------
+std::optional<GoalState> Mission::getGoalState(GoalId p_goal) const
+{
+    Agenda const* const agenda = getAgenda();
+    return agenda == nullptr ? std::nullopt : agenda->getState(p_goal);
+}
+
+// -----------------------------------------------------------------------------
+Knowledge const* Mission::getKnowledge() const
+{
+    if (m_supervisor)
+    {
+        return m_supervisor->getKnowledge();
+    }
+    return m_executor ? &m_executor->getKnowledge() : nullptr;
+}
+
+// -----------------------------------------------------------------------------
+Result<Truth> Mission::evaluate(std::string_view p_literal) const
+{
+    Literal literal;
+    ROBOTIK_TRY_ASSIGN(literal, parseLiteral(p_literal));
+    Knowledge const* const knowledge = getKnowledge();
+    if (knowledge == nullptr)
+    {
+        return failure("evaluate: the mission has no planner, so no domain");
+    }
+    if (Result<void> const fits = knowledge->check(literal); !fits)
+    {
+        return failure(toString(literal) + ": " + fits.error());
+    }
+    return knowledge->evaluate(literal, m_cell_context);
+}
+
+// -----------------------------------------------------------------------------
+void Mission::pauseController()
+{
+    m_paused = true;
+    if (m_tree)
+    {
+        m_tree->halt();
+    }
+    if (m_executor)
+    {
+        m_executor->cancel();
+        if (m_dialog)
+        {
+            // A person asked for this goal and wants it no more: the next
+            // request does not start it again.
+            m_executor.reset();
+        }
+    }
+    if (m_grafcet)
+    {
+        m_grafcet->cancel();
+    }
 }
 
 // -----------------------------------------------------------------------------

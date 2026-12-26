@@ -55,6 +55,7 @@ Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
     ROBOTIK_TRY(p_node.checkKeys({ "domain",
                                    "method",
                                    "facts",
+                                   "rules",
                                    "goal",
                                    "goal_pddl",
                                    "replan",
@@ -84,6 +85,18 @@ Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
     }
     ROBOTIK_TRY_ASSIGN(spec.facts, readLiterals(p_node, "planner", "facts"));
     ROBOTIK_TRY_ASSIGN(spec.goal, readLiterals(p_node, "planner", "goal"));
+    ConfigNode const& rules = p_node.at("rules");
+    for (ConfigNode const& item :
+         rules.isScalar() ? std::vector<ConfigNode>{ rules } : rules.items())
+    {
+        if (!item.isScalar())
+        {
+            return failure("planner.rules: a file of rules, or a list of them");
+        }
+        std::filesystem::path file;
+        ROBOTIK_TRY_ASSIGN(file, packageFile(p_root, item.scalar()));
+        spec.rules.push_back(std::move(file));
+    }
     spec.goal_pddl = p_node.text("goal_pddl");
     // Neither goal: allowed with a dialog only (readScenarioSection).
     if (!spec.goal.empty() && !spec.goal_pddl.empty())

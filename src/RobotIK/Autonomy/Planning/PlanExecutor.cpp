@@ -168,12 +168,14 @@ PlanExecutor::PlanExecutor(PlannerSpec p_spec,
                            std::string const& p_name,
                            bt::NodeFactory& p_factory,
                            SkillScheduler& p_skills,
-                           std::shared_ptr<PlanningEngine> p_engine)
+                           std::shared_ptr<PlanningEngine> p_engine,
+                           std::shared_ptr<RuleBook> p_rules)
     : m_spec(std::move(p_spec)),
       m_domain(p_domain),
       m_factory(p_factory),
       m_skills(p_skills),
-      m_engine(std::move(p_engine))
+      m_engine(std::move(p_engine)),
+      m_rules(std::move(p_rules))
 {
     for (char const c : lowerCase(p_name))
     {
@@ -225,6 +227,67 @@ void PlanExecutor::cancel()
 }
 
 // ----------------------------------------------------------------------------
+Result<std::shared_ptr<RuleBook>> openRuleBook(PlannerSpec const& p_spec,
+                                               DomainSchema const& p_schema,
+                                               PlanningDomain const& p_domain)
+{
+    // What a rule may read: what the robot sees, what it was told and the
+    // facts. Not what other rules compute.
+    std::vector<PredicateName> given{ { "kind", 2U }, { "is_a", 2U } };
+    for (auto const& [name, predicate] : p_schema.predicates)
+    {
+        if (name == "kind" || name == "is_a")
+        {
+            return failure("rules: the domain has a predicate '" + name +
+                           "': this name is the type of an object in the "
+                           "rules, rename the predicate");
+        }
+        bool const observed = p_domain.observer(name) != nullptr;
+        if (observed ||
+            (!predicate.derived && p_domain.findDerivation(name) == nullptr))
+        {
+            given.push_back({ name, predicate.types.size() });
+        }
+    }
+    Result<std::unique_ptr<InferenceEngine>> engine =
+        openRules(p_spec.rules, given);
+    if (!engine)
+    {
+        return failure(engine.error());
+    }
+    auto book = std::make_shared<RuleBook>(engine.take());
+    bool useful = false;
+    for (PredicateName const& defined : book->getDefined())
+    {
+        auto const predicate = p_schema.predicates.find(defined.name);
+        if (predicate == p_schema.predicates.end())
+        {
+            continue; // A step of the rules, internal to the file.
+        }
+        useful = true;
+        if (predicate->second.types.size() != defined.arity)
+        {
+            return failure("rules: " + defined.name + "/" +
+                           std::to_string(defined.arity) +
+                           ": the predicate of the domain has " +
+                           std::to_string(predicate->second.types.size()) +
+                           " argument(s)");
+        }
+        if (p_domain.observer(defined.name) != nullptr)
+        {
+            return failure("rules: '" + defined.name +
+                           "' has an observer in the scenario logic: the "
+                           "robot sees it, a rule cannot say otherwise");
+        }
+    }
+    if (!useful)
+    {
+        return failure("rules: no rule defines a predicate of the domain");
+    }
+    return book;
+}
+
+// ----------------------------------------------------------------------------
 void PlanExecutor::load(std::vector<PlanningEntity> const& p_entities,
                         PlanningDomain const& p_domain)
 {
@@ -235,7 +298,8 @@ void PlanExecutor::load(std::vector<PlanningEntity> const& p_entities,
     {
         throw std::runtime_error(file + ": " + schema.error());
     }
-    m_schema = schema.take();
+    DomainSchema const domain = schema.take();
+    std::vector<PlanningObject> objects;
     if (std::string const diagnostics = m_engine->load(m_domain_text, file);
         !diagnostics.empty())
     {
@@ -245,11 +309,11 @@ void PlanExecutor::load(std::vector<PlanningEntity> const& p_entities,
 
     std::vector<std::string> errors;
     auto known = [&](std::string_view p_type)
-    { return p_type == "object" || m_schema.types.contains(p_type); };
+    { return p_type == "object" || domain.types.contains(p_type); };
 
     // --- Objects: the entities with a kind ----------------------------------
     std::set<std::string, std::less<>> names;
-    for (auto const& [constant, type] : m_schema.constants)
+    for (auto const& [constant, type] : domain.constants)
     {
         names.insert(constant);
     }
@@ -277,9 +341,9 @@ void PlanExecutor::load(std::vector<PlanningEntity> const& p_entities,
             errors.push_back("entity '" + entity.id + "': kind '" +
                              object.type + "' is not a type of the domain");
         }
-        m_objects.push_back(std::move(object));
+        objects.push_back(std::move(object));
     }
-    if (m_objects.empty() && m_schema.constants.empty())
+    if (objects.empty() && domain.constants.empty())
     {
         errors.push_back(
             "no world entity has a kind: the problem has no object");
@@ -296,20 +360,9 @@ void PlanExecutor::load(std::vector<PlanningEntity> const& p_entities,
     {
         fact_predicates.insert(rule.predicate);
     }
-    for (auto const& [name, predicate] : m_schema.predicates)
-    {
-        if (!predicate.derived && p_domain.observer(name) == nullptr &&
-            !fact_predicates.contains(name))
-        {
-            errors.push_back("predicate '" + name +
-                             "' has no observer (PlanningDomain::observe in "
-                             "the scenario logic) "
-                             "and no fact (planner.facts)");
-        }
-    }
     for (auto const& [name, observer] : p_domain.observers())
     {
-        if (!m_schema.predicates.contains(name))
+        if (!domain.predicates.contains(name))
         {
             errors.push_back("observer '" + name +
                              "' is not a predicate of the domain");
@@ -317,13 +370,13 @@ void PlanExecutor::load(std::vector<PlanningEntity> const& p_entities,
     }
     for (auto const& [name, binding] : p_domain.bindings())
     {
-        if (!m_schema.actions.contains(name))
+        if (!domain.actions.contains(name))
         {
             errors.push_back("binding '" + name +
                              "' is not an action of the domain");
         }
     }
-    for (auto const& [name, action] : m_schema.actions)
+    for (auto const& [name, action] : domain.actions)
     {
         ActionBinding const* binding = p_domain.binding(name);
         if (binding == nullptr)
@@ -351,58 +404,57 @@ void PlanExecutor::load(std::vector<PlanningEntity> const& p_entities,
         }
     }
 
-    // --- Scenario: facts and goal -------------------------------------------
-    auto typeOf = [&](std::string const& p_name) -> std::string const*
+    // --- Rules of a file -------------------------------------------------------
+    if (!m_spec.rules.empty() && m_rules == nullptr)
     {
-        if (auto const constant = m_schema.constants.find(p_name);
-            constant != m_schema.constants.end())
+        Result<std::shared_ptr<RuleBook>> rules =
+            openRuleBook(m_spec, domain, p_domain);
+        if (!rules)
         {
-            return &constant->second;
+            throw std::runtime_error(rules.error());
         }
-        for (PlanningObject const& object : m_objects)
+        m_rules = rules.take();
+    }
+    m_knowledge.emplace(
+        p_domain, domain, std::move(objects), m_spec.facts, m_rules);
+    m_knowledge->setMaxAge(m_max_age);
+
+    for (auto const& [name, predicate] : domain.predicates)
+    {
+        bool const computed = m_knowledge->isOpaque(name);
+        if (predicate.derived && computed)
         {
-            if (object.name == p_name)
-            {
-                return &object.type;
-            }
+            errors.push_back("predicate '" + name +
+                             "' has a :derived rule in the domain and another "
+                             "one in C++ or in planner.rules: keep one");
         }
-        return nullptr;
-    };
+        if (!predicate.derived && !computed &&
+            p_domain.observer(name) == nullptr &&
+            !fact_predicates.contains(name))
+        {
+            errors.push_back("predicate '" + name +
+                             "' has no observer (PlanningDomain::observe in "
+                             "the scenario logic) "
+                             "and no fact (planner.facts)");
+        }
+    }
+    for (auto const& [name, derivation] : p_domain.getDerivations())
+    {
+        if (!domain.predicates.contains(name))
+        {
+            errors.push_back("PlanningDomain::derive('" + name +
+                             "') is not a predicate of the domain");
+        }
+    }
+
+    // --- Scenario: facts and goal -------------------------------------------
     auto checkLiteral =
         [&](Literal const& p_literal, std::string const& p_where)
     {
-        auto const predicate =
-            m_schema.predicates.find(p_literal.atom.predicate);
-        if (predicate == m_schema.predicates.end())
+        if (Result<void> const fits = m_knowledge->check(p_literal); !fits)
         {
-            errors.push_back(p_where + " " + toString(p_literal) +
-                             ": unknown predicate");
-            return;
-        }
-        if (predicate->second.types.size() != p_literal.atom.args.size())
-        {
-            errors.push_back(p_where + " " + toString(p_literal) +
-                             ": expects " +
-                             std::to_string(predicate->second.types.size()) +
-                             " argument(s)");
-            return;
-        }
-        for (std::size_t i = 0U; i < p_literal.atom.args.size(); ++i)
-        {
-            std::string const* type = typeOf(p_literal.atom.args[i]);
-            if (type == nullptr)
-            {
-                errors.push_back(
-                    p_where + " " + toString(p_literal) + ": '" +
-                    p_literal.atom.args[i] +
-                    "' is neither an entity with a kind nor a constant");
-            }
-            else if (!isA(m_schema, *type, predicate->second.types[i]))
-            {
-                errors.push_back(p_where + " " + toString(p_literal) + ": '" +
-                                 p_literal.atom.args[i] + "' is a " + *type +
-                                 ", not a " + predicate->second.types[i]);
-            }
+            errors.push_back(p_where + " " + toString(p_literal) + ": " +
+                             fits.error());
         }
     };
     for (Literal const& fact : m_spec.facts)
@@ -435,15 +487,15 @@ void PlanExecutor::load(std::vector<PlanningEntity> const& p_entities,
         }
         throw std::runtime_error(text);
     }
-    for (auto const& [constant, type] : m_schema.constants)
+    for (auto const& [constant, type] : domain.constants)
     {
         m_typed[constant] = type;
     }
-    for (PlanningObject const& object : m_objects)
+    for (PlanningObject const& object : m_knowledge->getObjects())
     {
         m_typed[object.name] = object.type;
     }
-    m_static = staticPredicates(m_schema);
+    m_static = staticPredicates(domain);
 }
 
 // ----------------------------------------------------------------------------
@@ -998,8 +1050,8 @@ std::vector<Literal> PlanExecutor::effects(std::size_t p_step,
         return {};
     }
     GroundAction const& step = m_plan[p_step];
-    auto const action = m_schema.actions.find(step.name);
-    if (action == m_schema.actions.end())
+    auto const action = schema().actions.find(step.name);
+    if (action == schema().actions.end())
     {
         return {};
     }
@@ -1016,10 +1068,10 @@ bt::Status PlanExecutor::mayStart(std::size_t p_step,
         return bt::Status::SUCCESS;
     }
     GroundAction const& step = m_plan[p_step];
-    auto const action = m_schema.actions.find(step.name);
+    auto const action = schema().actions.find(step.name);
     // An "over all" condition of a durative action may become true by the
     // start of the action itself: only plain actions are checked.
-    if (action == m_schema.actions.end() || action->second.durative)
+    if (action == schema().actions.end() || action->second.durative)
     {
         return bt::Status::SUCCESS;
     }
@@ -1215,8 +1267,8 @@ std::vector<StepOrder> PlanExecutor::partialOrder() const
     std::vector<StepFootprint> prints;
     for (GroundAction const& step : m_plan)
     {
-        auto const action = m_schema.actions.find(step.name);
-        if (action == m_schema.actions.end())
+        auto const action = schema().actions.find(step.name);
+        if (action == schema().actions.end())
         {
             return chain; // Unknown to RobotIK: keep the plan as it is.
         }
@@ -1262,29 +1314,7 @@ bool PlanExecutor::seenSince(Atom const& p_atom,
 Truth PlanExecutor::evaluate(Atom const& p_atom,
                              CellContext const& p_context) const
 {
-    if (Observer const* observer = m_domain.observer(p_atom.predicate))
-    {
-        std::vector<std::string> const args = ids(p_atom.args);
-        // A belief too old says nothing any more.
-        for (std::string const& id : args)
-        {
-            WorldObject const* belief = p_context.beliefs.find(id);
-            if (belief != nullptr && observed(*belief) &&
-                p_context.time - belief->seen > m_max_age)
-            {
-                return Truth::Unknown;
-            }
-        }
-        return (*observer)(p_context, args);
-    }
-    auto const predicate = m_schema.predicates.find(p_atom.predicate);
-    if (predicate == m_schema.predicates.end() || predicate->second.derived)
-    {
-        return Truth::Unknown;
-    }
-    // No sensor gives it: true when told by a person, or in the facts.
-    std::vector<Atom> const known = knownFacts(p_context.beliefs);
-    return truth(std::ranges::find(known, p_atom) != known.end());
+    return m_knowledge->evaluate(p_atom, p_context);
 }
 
 // ----------------------------------------------------------------------------
@@ -1377,71 +1407,14 @@ void PlanExecutor::retry(CellContext const& p_context,
 std::vector<std::string>
 PlanExecutor::ids(std::vector<std::string> const& p_names) const
 {
-    std::vector<std::string> result;
-    result.reserve(p_names.size());
-    for (std::string const& name : p_names)
-    {
-        auto const object =
-            std::ranges::find_if(m_objects,
-                                 [&](PlanningObject const& p_object) noexcept
-                                 { return p_object.name == name; });
-        result.push_back(object != m_objects.end() ? object->id : name);
-    }
-    return result;
+    return m_knowledge->ids(p_names);
 }
 
 // ----------------------------------------------------------------------------
 std::vector<ObservedAtom>
 PlanExecutor::observe(CellContext const& p_context) const
 {
-    std::vector<ObservedAtom> result;
-    for (auto const& [name, observer] : m_domain.observers())
-    {
-        auto const predicate = m_schema.predicates.find(name);
-        if (predicate == m_schema.predicates.end())
-        {
-            continue;
-        }
-        // Candidates of each argument: objects and constants of its type.
-        std::vector<std::vector<std::string>> candidates;
-        for (std::string const& type : predicate->second.types)
-        {
-            std::vector<std::string> names;
-            for (PlanningObject const& object : m_objects)
-            {
-                if (isA(m_schema, object.type, type))
-                {
-                    names.push_back(object.name);
-                }
-            }
-            for (auto const& [constant, constant_type] : m_schema.constants)
-            {
-                if (isA(m_schema, constant_type, type))
-                {
-                    names.push_back(constant);
-                }
-            }
-            candidates.push_back(std::move(names));
-        }
-        std::vector<std::string> tuple(candidates.size());
-        std::function<void(std::size_t)> visit = [&](std::size_t p_index)
-        {
-            if (p_index == candidates.size())
-            {
-                std::vector<std::string> const args = ids(tuple);
-                result.push_back(
-                    { Atom{ name, tuple }, observer(p_context, args) });
-                return;
-            }
-            for (std::string const& candidate : candidates[p_index])
-            {
-                tuple[p_index] = candidate;
-                visit(p_index + 1U);
-            }
-        };
-        visit(0U);
-    }
-    return result;
+    return m_knowledge->observe(p_context);
 }
 
 // ----------------------------------------------------------------------------
@@ -1451,55 +1424,18 @@ std::string PlanExecutor::problem(CellContext const& p_context) const
 }
 
 // ----------------------------------------------------------------------------
-std::vector<Atom> PlanExecutor::knownFacts(Beliefs const& p_beliefs) const
-{
-    std::vector<Atom> facts;
-    std::vector<ToldFact> told;
-    for (ToldFact fact : p_beliefs.getTold())
-    {
-        // A predicate the robot observes is not taken from words; one the
-        // domain does not know is about something else.
-        auto const predicate = m_schema.predicates.find(fact.predicate);
-        if (predicate == m_schema.predicates.end() ||
-            predicate->second.derived ||
-            predicate->second.types.size() != fact.args.size() ||
-            m_domain.observer(fact.predicate) != nullptr)
-        {
-            continue;
-        }
-        for (std::string& arg : fact.args)
-        {
-            arg = lowerCase(arg);
-        }
-        facts.push_back({ fact.predicate, fact.args });
-        told.push_back(std::move(fact));
-    }
-    for (Literal const& fact : m_spec.facts)
-    {
-        ToldFact const prior{ fact.atom.predicate, fact.atom.args };
-        if (std::ranges::none_of(told,
-                                 [&prior](ToldFact const& p_told)
-                                 { return isAboutTheSame(p_told, prior); }))
-        {
-            facts.push_back(fact.atom);
-        }
-    }
-    return facts;
-}
-
-// ----------------------------------------------------------------------------
 std::string PlanExecutor::problemOf(std::vector<ObservedAtom> const& p_observed,
                                     Beliefs const& p_beliefs) const
 {
     std::ostringstream text;
     text << "; Generated by RobotIK from the world, the scenario and the "
             "beliefs.\n"
-         << "(define (problem " << m_name << ")\n  (:domain " << m_schema.name
+         << "(define (problem " << m_name << ")\n  (:domain " << schema().name
          << ")\n";
-    if (!m_objects.empty())
+    if (!objects().empty())
     {
         text << "  (:objects\n";
-        for (PlanningObject const& object : m_objects)
+        for (PlanningObject const& object : objects())
         {
             text << "    " << object.name << " - " << object.type << "\n";
         }
@@ -1507,7 +1443,7 @@ std::string PlanExecutor::problemOf(std::vector<ObservedAtom> const& p_observed,
     }
     text << "  (:init\n";
     std::set<std::string, std::less<>> written;
-    std::vector<Atom> const known = knownFacts(p_beliefs);
+    std::vector<Atom> const known = m_knowledge->getFacts(p_beliefs);
     if (!known.empty())
     {
         text << "    ; facts of the scenario, and told by persons\n";
@@ -1613,11 +1549,11 @@ bool PlanExecutor::grow(CellContext const& p_context)
             std::size_t missing = 0U;
         };
         std::vector<Candidate> candidates;
-        for (GroundAction& action : achievers(m_schema, m_typed, literal))
+        for (GroundAction& action : achievers(schema(), m_typed, literal))
         {
             Candidate candidate{ std::move(action), {}, 0U };
             candidate.preconditions =
-                groundPreconditions(m_schema, candidate.action);
+                groundPreconditions(schema(), candidate.action);
             bool useful = true;
             for (Literal const& precondition : candidate.preconditions)
             {

@@ -73,6 +73,9 @@ struct PlannerSpec
     std::filesystem::path domain{};
     //! What cannot be observed and does not change: compatible(vacuum, cube).
     std::vector<Literal> facts{};
+    //! Files of rules that compute predicates of the domain from the others
+    //! (Prolog, @c x.pl; see InferenceEngine.hpp). Empty: none.
+    std::vector<std::filesystem::path> rules{};
     //! Search for a plan, or grow a reactive tree from the goal.
     PlannerMethod method = PlannerMethod::Search;
     //! Conjunction to reach.

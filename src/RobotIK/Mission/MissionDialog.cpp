@@ -528,14 +528,28 @@ void MissionDialog::step(Mission& p_mission)
         if (sentence.to.empty() || sentence.to == m_robot)
         {
             m_conversation->hear(sentence.speaker, sentence.text);
-            m_speaker = sentence.speaker; // The robot answers that person.
         }
+    }
+
+    // Somebody speaks while the robot waits for the answer of another person,
+    // who may have left: it does not wait for ever.
+    if (m_conversation->isWaitingForAnswer() && m_conversation->hasUnread() &&
+        !m_conversation->isThinking() &&
+        p_mission.team().time() - m_waiting_since > OTHERS_WAIT)
+    {
+        m_conversation->drop();
     }
 
     // --- One step of the exchange. --------------------------------------------
     ObjectsByType const known = objects(p_mission);
     Conversation::Step const next =
         m_conversation->update(describe(p_mission), known);
+    // The robot answers the person of the request, whoever spoke last.
+    if (!std::holds_alternative<Conversation::Idle>(next) &&
+        !m_conversation->getSpeaker().empty())
+    {
+        m_speaker = m_conversation->getSpeaker();
+    }
     // The model starts to think: the skill Reply runs until it answers.
     bool const thinking = m_conversation->isThinking();
     if (thinking && !m_thinking)
@@ -546,10 +560,15 @@ void MissionDialog::step(Mission& p_mission)
     m_thinking = thinking;
     if (auto const* ask = std::get_if<Conversation::Ask>(&next))
     {
+        m_waiting_since = p_mission.team().time();
         say(p_mission, "ask_" + ask->param, ask->question, { ask->param });
     }
     else if (auto const* words = std::get_if<Conversation::Say>(&next))
     {
+        if (!words->to.empty())
+        {
+            m_speaker = words->to;
+        }
         say(p_mission, words->code, words->text);
     }
     else if (auto const* stop = std::get_if<Conversation::GiveUp>(&next))
@@ -584,6 +603,67 @@ void MissionDialog::step(Mission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
+//! The skill of that name, else the skill of that short name on each robot
+//! that has it (left.Home, right.Home).
+static std::vector<SkillId> skillsNamed(SkillScheduler const& p_skills,
+                                        std::string const& p_name)
+{
+    if (SkillId const id = p_skills.find(p_name); id != NO_SKILL)
+    {
+        return { id };
+    }
+    std::vector<SkillId> ids;
+    for (SkillId id = 0; id < p_skills.size(); ++id)
+    {
+        if (shortName(p_skills.description(id)) == p_name)
+        {
+            ids.push_back(id);
+        }
+    }
+    return ids;
+}
+
+// -----------------------------------------------------------------------------
+void MissionDialog::request(Mission& p_mission,
+                            std::vector<SkillId> const& p_ids)
+{
+    for (SkillId const id : p_ids)
+    {
+        (void)p_mission.skills().request(id);
+        if (std::ranges::find(m_launched, id) == m_launched.end())
+        {
+            m_launched.push_back(id);
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+bool MissionDialog::stop(Mission& p_mission, std::string const& p_skill)
+{
+    SkillScheduler const& skills = p_mission.skills();
+    std::vector<SkillId> const ids = skillsNamed(skills, p_skill);
+    if (std::ranges::none_of(ids,
+                             [&skills](SkillId p_id)
+                             { return skills.description(p_id).urgent; }))
+    {
+        return false;
+    }
+    // Stop means stop, whatever drives the robot: not the next goal of the
+    // agenda, nor the next tick of a tree that asks for its skills again.
+    if (Agenda* const agenda = p_mission.getAgenda())
+    {
+        agenda->stop();
+    }
+    else
+    {
+        p_mission.pauseController();
+        m_busy = false;
+    }
+    request(p_mission, ids);
+    return true;
+}
+
+// -----------------------------------------------------------------------------
 void MissionDialog::launch(Mission& p_mission, Launch const& p_launch)
 {
     switch (p_launch.kind)
@@ -596,33 +676,23 @@ void MissionDialog::launch(Mission& p_mission, Launch const& p_launch)
             return;
         case Launch::Kind::Skill:
         {
+            if (stop(p_mission, p_launch.name))
+            {
+                say(p_mission, "acknowledge", m_spec.acknowledge);
+                return;
+            }
             if (!p_mission.getSpec().controller.behavior_tree.empty())
             {
+                // Somebody wants something again after a stop: the tree
+                // starts from its root.
+                p_mission.resumeController();
                 // The tree decides: it reads (memory tool_<skill>).
                 p_mission.getBeliefs().remember("tool_" + p_launch.name, 1.0);
             }
             else
             {
-                // The skill of that name, else the skill of that short
-                // name on each robot that has it (left.Home, right.Home).
-                std::vector<SkillId> ids;
-                SkillScheduler& skills = p_mission.skills();
-                if (SkillId const id = skills.find(p_launch.name);
-                    id != NO_SKILL)
-                {
-                    ids.push_back(id);
-                }
-                else
-                {
-                    for (SkillId other = 0; other < skills.size(); ++other)
-                    {
-                        if (shortName(skills.description(other)) ==
-                            p_launch.name)
-                        {
-                            ids.push_back(other);
-                        }
-                    }
-                }
+                std::vector<SkillId> const ids =
+                    skillsNamed(p_mission.skills(), p_launch.name);
                 if (ids.empty())
                 {
                     say(p_mission,
@@ -630,20 +700,7 @@ void MissionDialog::launch(Mission& p_mission, Launch const& p_launch)
                         "I have no skill '" + p_launch.name + "'.");
                     return;
                 }
-                for (SkillId const id : ids)
-                {
-                    if (Agenda* agenda = p_mission.getAgenda();
-                        agenda != nullptr && skills.description(id).urgent)
-                    {
-                        // Stop means stop: not the next goal of the agenda.
-                        agenda->stop();
-                    }
-                    (void)skills.request(id);
-                    if (std::ranges::find(m_launched, id) == m_launched.end())
-                    {
-                        m_launched.push_back(id);
-                    }
-                }
+                request(p_mission, ids);
             }
             say(p_mission, "acknowledge", m_spec.acknowledge);
             return;
@@ -935,16 +992,13 @@ void MissionDialog::concluded(AgendaGoal const& p_goal,
     {
         return;
     }
-    if (!p_goal.speaker.empty())
-    {
-        m_speaker = p_goal.speaker;
-    }
     // A failure is always told: a person does not wait for a robot that gave
     // up.
     m_conversation->tell(reached ? "done" : "failed",
                          p_sure    ? "It is done."
                          : reached ? "I did it, but I cannot see the result."
-                                   : excuse(p_failure));
+                                   : excuse(p_failure),
+                         p_goal.speaker);
 }
 
 // -----------------------------------------------------------------------------

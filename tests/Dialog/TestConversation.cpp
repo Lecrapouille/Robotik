@@ -53,9 +53,11 @@ static robotik::DialogTools tools()
 
 // -----------------------------------------------------------------------------
 //! Hears one sentence and gives the step that follows.
-static Conversation::Step say(Conversation& p_talk, std::string_view p_text)
+static Conversation::Step say(Conversation& p_talk,
+                              std::string_view p_text,
+                              std::string_view p_speaker = "operator")
 {
-    p_talk.hear("operator", p_text);
+    p_talk.hear(p_speaker, p_text);
     return p_talk.update("I see red_cube and blue_cube.", objects());
 }
 
@@ -407,7 +409,7 @@ TEST(Conversation, TheRobotOpensAFormByItself)
     EXPECT_EQ(ask->question, "Which cube is broken?");
     EXPECT_THAT(ask->choices, ElementsAre("red_cube", "blue_cube"));
     EXPECT_TRUE(talk.isWaitingForAnswer());
-    step = say(talk, "The red one");
+    step = say(talk, "The red one", "bob");
     auto const* call = std::get_if<Conversation::Call>(&step);
     ASSERT_NE(call, nullptr);
     EXPECT_EQ(call->args.at("object"), "red_cube");
@@ -543,4 +545,44 @@ TEST(Tools, AConstantIsNotADefault)
         "put", { { "object", "red_cube" }, { "bin", "shelf" } }, known);
     ASSERT_FALSE(other);
     EXPECT_NE(other.error().find("always box"), std::string::npos);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Conversation, OneRequestIsOnePerson)
+{
+    robotik::DialogTools const all = tools();
+    ScriptedLanguageModel model({ { .heard = "Take a cube", .call = "put" },
+                                  { .heard = "The red one",
+                                    .call = "put",
+                                    .args = { { "object", "red_cube" } } },
+                                  { .heard = "The blue one",
+                                    .call = "put",
+                                    .args = { { "object", "blue_cube" } } } });
+    Conversation talk(all, model, {});
+    talk.hear("alice", "Take a cube");
+    Conversation::Step step = talk.update("", objects());
+    ASSERT_TRUE(std::holds_alternative<Conversation::Ask>(step));
+
+    // Bob speaks first: his words are not the answer of Alice.
+    talk.hear("bob", "The blue one");
+    talk.hear("alice", "The red one");
+    step = talk.update("", objects());
+    auto const* call = std::get_if<Conversation::Call>(&step);
+    ASSERT_NE(call, nullptr);
+    EXPECT_EQ(call->args.at("object"), "red_cube");
+    EXPECT_EQ(call->speaker, "alice");
+    step = talk.update("", objects());
+    call = std::get_if<Conversation::Call>(&step);
+    ASSERT_NE(call, nullptr) << "then it is his turn";
+    EXPECT_EQ(call->args.at("object"), "blue_cube");
+    EXPECT_EQ(call->speaker, "bob");
+    // Anybody may stop the robot.
+    talk.hear("alice", "Take a cube");
+    (void)talk.update("", objects());
+    talk.hear("bob", "Stop!");
+    step = talk.update("", objects());
+    call = std::get_if<Conversation::Call>(&step);
+    ASSERT_NE(call, nullptr);
+    EXPECT_EQ(call->tool, "stop");
+    EXPECT_EQ(call->speaker, "bob");
 }

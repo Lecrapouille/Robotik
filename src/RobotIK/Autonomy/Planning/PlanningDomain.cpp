@@ -20,6 +20,21 @@ void PlanningDomain::observe(std::string_view p_predicate, Observer p_observer)
 }
 
 // -----------------------------------------------------------------------------
+void PlanningDomain::derive(std::string_view p_predicate,
+                            Derivation p_derivation)
+{
+    m_derivations[lowerCase(p_predicate)] = std::move(p_derivation);
+}
+
+// -----------------------------------------------------------------------------
+Derivation const*
+PlanningDomain::findDerivation(std::string_view p_predicate) const
+{
+    auto const found = m_derivations.find(p_predicate);
+    return found == m_derivations.end() ? nullptr : &found->second;
+}
+
+// -----------------------------------------------------------------------------
 void PlanningDomain::bind(
     std::string_view p_action,
     std::vector<std::string> p_nodes,

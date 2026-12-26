@@ -111,6 +111,12 @@ public:
         return m_attempts;
     }
 
+    //! @return What the robot believes; not null after @ref check.
+    [[nodiscard]] Knowledge const* getKnowledge() const
+    {
+        return m_judge ? &m_judge->getKnowledge() : nullptr;
+    }
+
 private:
 
     //! Object of each variable of a recipe, as entity ids, without the @c ?.
@@ -163,7 +169,7 @@ private:
                std::vector<std::string> const& p_types) const;
     //! Checks a recipe with every object it may take.
     void checkRecipe(Recipe const& p_recipe) const;
-    //! Checks the name and the number of arguments of a literal.
+    //! Checks the name, the number of arguments and the objects of a literal.
     //! @return Types of its arguments.
     std::vector<std::string> const&
     checkLiteral(Literal const& p_literal, std::string const& p_where) const;
@@ -182,7 +188,8 @@ private:
     void
     record(std::string p_method, Attempt::Result p_result, std::string p_why);
     //! Writes the end of the try in progress, if any.
-    void close(Attempt::Result p_result, std::string p_why = {});
+    //! @return True when a try was in progress.
+    bool close(Attempt::Result p_result, std::string p_why = {});
 
     Mission& m_mission;
     RoleSpec m_role;

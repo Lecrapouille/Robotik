@@ -416,6 +416,62 @@ static void collectAtoms(Sexpr const& p_node,
 }
 
 // ----------------------------------------------------------------------------
+//! Reads the body of a @c :derived rule.
+// ----------------------------------------------------------------------------
+static Formula formulaOf(Sexpr const& p_node)
+{
+    Formula formula;
+    std::string_view const head = p_node.head();
+    if (atomic(p_node))
+    {
+        formula.kind = Formula::Kind::Atom;
+        formula.atom = atomOf(p_node);
+        return formula;
+    }
+    std::vector<Sexpr> const& list = p_node.list;
+    auto isName = [](Sexpr const& p_item) { return !p_item.is_list; };
+    if (head == "=" && list.size() == 3U && std::ranges::all_of(list, isName))
+    {
+        formula.kind = Formula::Kind::Equal;
+        formula.atom = atomOf(p_node);
+        return formula;
+    }
+    std::size_t first = 1U;
+    if (head == "not" && list.size() == 2U)
+    {
+        formula.kind = Formula::Kind::Not;
+    }
+    else if (head == "and")
+    {
+        formula.kind = Formula::Kind::And;
+    }
+    else if (head == "or")
+    {
+        formula.kind = Formula::Kind::Or;
+    }
+    else if (head == "imply" && list.size() == 3U)
+    {
+        formula.kind = Formula::Kind::Imply;
+    }
+    else if ((head == "exists" || head == "forall") && list.size() == 3U)
+    {
+        formula.kind =
+            head == "exists" ? Formula::Kind::Exists : Formula::Kind::Forall;
+        formula.variables = typedList(list[1].list, 0U);
+        first = 2U;
+    }
+    else
+    {
+        return formula;
+    }
+    for (std::size_t i = first; i < list.size(); ++i)
+    {
+        formula.parts.push_back(formulaOf(list[i]));
+    }
+    return formula;
+}
+
+// ----------------------------------------------------------------------------
 //! Value following @p_key in a flat list (@c :parameters (...)).
 // ----------------------------------------------------------------------------
 static Sexpr const* keyed(Sexpr const& p_node, std::string_view p_key)
@@ -727,6 +783,11 @@ Result<DomainSchema> parseDomain(std::string_view p_text)
                     {
                         predicate.types.push_back(parameter.type);
                     }
+                }
+                if (section.list.size() == 3U)
+                {
+                    predicate.rules.push_back({ typedList(item.list, 1U),
+                                                formulaOf(section.list[2]) });
                 }
             }
             else if ((head == ":action" || head == ":durative-action") &&

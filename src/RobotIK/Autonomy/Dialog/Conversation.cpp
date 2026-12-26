@@ -103,9 +103,13 @@ void Conversation::hear(std::string_view p_speaker, std::string_view p_text)
 }
 
 // -----------------------------------------------------------------------------
-void Conversation::tell(std::string p_code, std::string p_text)
+void Conversation::tell(std::string p_code,
+                        std::string p_text,
+                        std::string p_to)
 {
-    m_outbox.push_back({ .code = std::move(p_code), .text = std::move(p_text) });
+    m_outbox.push_back({ .code = std::move(p_code),
+                         .text = std::move(p_text),
+                         .speaker = std::move(p_to) });
 }
 
 // -----------------------------------------------------------------------------
@@ -179,7 +183,9 @@ Conversation::Step Conversation::deliver(std::string p_words,
     said(text);
     if (out.tool.empty())
     {
-        return Say{ std::move(text), std::move(out.code) };
+        return Say{ std::move(text),
+                    std::move(out.code),
+                    std::move(out.speaker) };
     }
     m_tool = std::move(out.tool);
     m_args = std::move(out.args);
@@ -267,6 +273,7 @@ std::optional<Conversation::Call> Conversation::hearKeyword()
         m_inbox.erase(m_inbox.begin(),
                       m_inbox.begin() + static_cast<std::ptrdiff_t>(i) + 1);
         drop();
+        m_speaker = speaker;
         return Call{ std::move(tool), {}, {}, std::move(speaker) };
     }
     return std::nullopt;
@@ -311,15 +318,25 @@ Conversation::Step Conversation::update(std::string_view p_context,
         }
         return onExtracted(reply->value(), p_objects);
     }
-    if (m_inbox.empty())
+    // The robot fills a form with one person: the words of another one are
+    // not an answer. They wait for the end of this request. A question for
+    // nobody in particular is for the first who answers.
+    bool const anybody = m_tool.empty() || m_speaker.empty();
+    auto const next =
+        anybody
+            ? m_inbox.begin()
+            : std::ranges::find(m_inbox,
+                                m_speaker,
+                                &std::pair<std::string, std::string>::first);
+    if (next == m_inbox.end())
     {
         return speak(p_objects);
     }
-    auto [speaker, text] = std::move(m_inbox.front());
-    m_inbox.pop_front();
+    auto [speaker, text] = std::move(*next);
+    m_inbox.erase(next);
     m_messages.push_back({ LanguageModel::Message::Role::User, text });
 
-    if (m_tool.empty())
+    if (anybody)
     {
         m_speaker = speaker;
     }
@@ -345,6 +362,10 @@ void Conversation::extract(std::string_view p_context,
     request.messages.push_back({ LanguageModel::Message::Role::System, rules });
 
     std::string now = "What you know now:\n" + std::string(p_context);
+    if (!m_speaker.empty())
+    {
+        now += "\nThe person who speaks to you: " + m_speaker + ".";
+    }
     if (!m_tool.empty())
     {
         now += "\nA request is in progress: " + m_tool +

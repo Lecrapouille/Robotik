@@ -303,6 +303,9 @@ protected:
 
 private:
 
+    //! The story action @c move_object: somebody moves an object. Only the
+    //! truth changes; the robot learns it with its sensors.
+    [[nodiscard]] CustomStoryAction moveObject();
     //! Writes the beliefs of the props at the truth or noisy_truth level.
     void perceiveTruth();
     //! Puts the sentences of the robot speakers in the story.

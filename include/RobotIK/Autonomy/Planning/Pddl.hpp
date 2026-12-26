@@ -190,6 +190,55 @@ struct Parameter
 };
 
 // ****************************************************************************
+//! A condition of the domain on other predicates: the body of a @c :derived
+//! rule. @ref Knowledge computes it from what the robot believes, so that
+//! the robot and the planner read one rule.
+//!
+//! @code
+//! // (exists (?b - box) (and (inside ?t ?b) (belongs ?t ?b)))
+//! robotik::Formula const& body = domain.predicates.at("tidy").rules[0].body;
+//! body.kind;                         // robotik::Formula::Kind::Exists
+//! body.parts[0].parts[0].atom.args;  // { "?t", "?b" }
+//! @endcode
+// ****************************************************************************
+struct Formula
+{
+    //! What the formula says of its parts.
+    enum class Kind : std::uint8_t
+    {
+        Atom,   //!< @ref atom holds.
+        Equal,  //!< The two arguments of @ref atom are the same object.
+        Not,    //!< The part does not hold.
+        And,    //!< Every part holds.
+        Or,     //!< One part holds at least.
+        Imply,  //!< The second part holds when the first one does.
+        Exists, //!< The part holds for one value of @ref variables at least.
+        Forall, //!< The part holds for every value of @ref variables.
+        Other,  //!< A number, a preference: RobotIK does not compute it.
+    };
+
+    Kind kind = Kind::Other;            //!< What it says.
+    Atom atom{};                        //!< For @c Atom and @c Equal.
+    std::vector<Parameter> variables{}; //!< For @c Exists and @c Forall.
+    std::vector<Formula> parts{};       //!< The formulas inside.
+};
+
+// ****************************************************************************
+//! One @c :derived rule: the predicate holds for these parameters when the
+//! body does. Several rules of one predicate: one is enough.
+//!
+//! @code
+//! // (:derived (tidy ?t - toy) (exists (?b - box) ...))
+//! rule.parameters[0].name; // "t"
+//! @endcode
+// ****************************************************************************
+struct DerivedRule
+{
+    std::vector<Parameter> parameters{}; //!< Those of the predicate.
+    Formula body{};                      //!< What must hold.
+};
+
+// ****************************************************************************
 //! A predicate declared in @c :predicates.
 //!
 //! @code
@@ -212,6 +261,8 @@ struct PredicateSchema
     std::string comment;
     //! Defined by a @c :derived rule: the planner computes it.
     bool derived = false;
+    //! Its @c :derived rules, in the order of the file.
+    std::vector<DerivedRule> rules{};
 };
 
 // ****************************************************************************

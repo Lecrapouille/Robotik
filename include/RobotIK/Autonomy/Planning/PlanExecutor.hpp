@@ -55,10 +55,11 @@
 
 #pragma once
 
-#include "RobotIK/Common/Random.hpp"
+#include "RobotIK/Autonomy/Planning/Knowledge.hpp"
 #include "RobotIK/Autonomy/Planning/PlanTypes.hpp"
-#include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 #include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
+#include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
+#include "RobotIK/Common/Random.hpp"
 
 #include "RobotIK/Common/Status.hpp"
 #include "RobotIK/Common/TreeTypes.hpp"
@@ -102,28 +103,6 @@ struct PlanningEntity
     //! Words people use for it ("the bin"), for the dialog; may be empty.
     std::vector<std::string> words{};
 };
-
-// ****************************************************************************
-//! An object of the problem: a @ref PlanningEntity with a @c kind.
-//!
-//! @code
-//! for (robotik::PlanningObject const& o : executor.objects())
-//!     std::cout << o.name << " - " << o.type << "   ; entity " << o.id <<
-//!     '\n';
-//! @endcode
-// ****************************************************************************
-struct PlanningObject
-{
-    //! Entity id, as in the world file.
-    std::string id;
-    //! Lower-case name in the PDDL problem.
-    std::string name;
-    //! PDDL type (the @c kind of the entity).
-    std::string type;
-};
-
-//! An atom of the problem and its value in the beliefs.
-using ObservedAtom = std::pair<Atom, Truth>;
 
 // ****************************************************************************
 //! One call to the planner, kept for the user interface and reports.
@@ -266,6 +245,8 @@ public:
     //! the next, or the mock of a test. PlanningEngine.hpp is private to the
     //! core and its tests.
     //! @param p_engine Planner, not null; one executor uses it at a time.
+    //! @param p_rules Rules already read (@ref openRuleBook); null: the
+    //!   executor reads @ref PlannerSpec::rules itself.
     // -------------------------------------------------------------------------
     PlanExecutor(PlannerSpec p_spec,
                  std::vector<PlanningEntity> const& p_entities,
@@ -273,7 +254,8 @@ public:
                  std::string const& p_name,
                  bt::NodeFactory& p_factory,
                  SkillScheduler& p_skills,
-                 std::shared_ptr<PlanningEngine> p_engine);
+                 std::shared_ptr<PlanningEngine> p_engine,
+                 std::shared_ptr<RuleBook> p_rules = {});
 
     //! Stops the search and the skills of the plan (@ref cancel).
     ~PlanExecutor();
@@ -286,6 +268,7 @@ public:
     void maxAge(Seconds p_age)
     {
         m_max_age = p_age;
+        m_knowledge->setMaxAge(p_age);
     }
 
     // -------------------------------------------------------------------------
@@ -393,7 +376,7 @@ public:
     //! @return What RobotIK read of the domain.
     [[nodiscard]] DomainSchema const& schema() const
     {
-        return m_schema;
+        return m_knowledge->getSchema();
     }
 
     //! @return Text of the domain file.
@@ -405,7 +388,19 @@ public:
     //! @return Objects of the problem.
     [[nodiscard]] std::vector<PlanningObject> const& objects() const
     {
-        return m_objects;
+        return m_knowledge->getObjects();
+    }
+
+    //! @return The rules of a file, or null; to share with the next goal.
+    [[nodiscard]] std::shared_ptr<RuleBook> const& getRules() const
+    {
+        return m_rules;
+    }
+
+    //! @return What the robot believes, as facts of the domain.
+    [[nodiscard]] Knowledge const& getKnowledge() const
+    {
+        return *m_knowledge;
     }
 
     //! @return Every call to the planner since the reset.
@@ -587,9 +582,6 @@ private:
     [[nodiscard]] std::string
     problemOf(std::vector<ObservedAtom> const& p_observed,
               Beliefs const& p_beliefs) const;
-    //! Atoms no sensor gives: what persons told, then the facts of the
-    //! scenario about anything else.
-    [[nodiscard]] std::vector<Atom> knownFacts(Beliefs const& p_beliefs) const;
 
 private:
 
@@ -608,10 +600,10 @@ private:
 
     //! Text of the domain file.
     std::string m_domain_text;
-    //! What RobotIK read of the domain.
-    DomainSchema m_schema;
-    //! Objects of the problem.
-    std::vector<PlanningObject> m_objects;
+    //! Rules of a file, or null.
+    std::shared_ptr<RuleBook> m_rules;
+    //! Predicates, objects and their values; set by @ref load.
+    std::optional<Knowledge> m_knowledge;
 
     //! Seed of the episode.
     std::uint64_t m_seed = 0U;
@@ -674,5 +666,19 @@ private:
     //! PA-BT: predicates no action changes.
     std::set<std::string, std::less<>> m_static;
 };
+
+// ----------------------------------------------------------------------------
+//! Reads the files of @ref PlannerSpec::rules and checks them against the
+//! domain: a rule defines a predicate that has no observer, with its number
+//! of arguments.
+//! @param p_spec Its @c rules, not empty.
+//! @param p_schema The domain.
+//! @param p_domain Observers and C++ rules of the logic.
+//! @return The rules, shared by the goals of a mission, or what is wrong.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<std::shared_ptr<RuleBook>>
+openRuleBook(PlannerSpec const& p_spec,
+             DomainSchema const& p_schema,
+             PlanningDomain const& p_domain);
 
 } // namespace robotik

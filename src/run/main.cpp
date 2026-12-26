@@ -18,11 +18,17 @@
 
 #include "Headless.hpp"
 #include "HttpLanguageModels.hpp"
+#ifdef ROBOTIK_HAS_PROLOG
+#    include "PrologRules.hpp"
+#endif
 
 // -----------------------------------------------------------------------------
 int main(int argc, char** argv)
 {
     // The x.llm.yaml of the providers openai and anthropic.
     robotik::addHttpLanguageModels();
+#ifdef ROBOTIK_HAS_PROLOG
+    robotik::addPrologRules(); // planner.rules: x.pl
+#endif
     return robotik::host::runHeadless(argc, argv, "robotik-run");
 }

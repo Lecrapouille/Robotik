@@ -119,6 +119,10 @@ class MissionDialog: private compages::NotCopiable
 
 public:
 
+    //! How long the robot waits for the answer of a person while another one
+    //! speaks to it.
+    static constexpr Seconds OTHERS_WAIT{ 15.0 };
+
     // -------------------------------------------------------------------------
     //! @param p_spec The @c dialog: section of the scenario.
     // -------------------------------------------------------------------------
@@ -137,6 +141,16 @@ public:
     [[nodiscard]] DialogTools const& tools() const
     {
         return m_tools;
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The person whose request is being answered, as the microphone
+    //!   names them. A tool reads it to know for whom it works: the person
+    //!   the robot looks at may be another one.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::string const& getSpeaker() const
+    {
+        return m_speaker;
     }
 
     // -------------------------------------------------------------------------
@@ -284,6 +298,11 @@ private:
     [[nodiscard]] std::string idOf(std::string const& p_name) const;
     //! Gives a request to the agenda.
     void enqueue(Mission& p_mission, Launch const& p_launch);
+    //! Requests skills, and remembers that the dialog did.
+    void request(Mission& p_mission, std::vector<SkillId> const& p_ids);
+    //! Stops what drives the robot when the skill is an urgent one.
+    //! @return False for another skill: nothing is done.
+    [[nodiscard]] bool stop(Mission& p_mission, std::string const& p_skill);
     //! Starts what a tool returned.
     void launch(Mission& p_mission, Launch const& p_launch);
     //! The robot says words, to the person who asked.
@@ -323,6 +342,8 @@ private:
     std::deque<Question> m_questions;
     //! When the robot asked for a fact, on the clock of the mission.
     Seconds m_asked_at{};
+    //! When the robot asked its last question, whoever it asked.
+    Seconds m_waiting_since{};
     //! The skill Reply, added at the start.
     SkillId m_think{};
     //! The model thinks (what the skill Reply reads).

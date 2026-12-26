@@ -13,6 +13,7 @@ RobotIK-tests.TYPE := test
 RobotIK-tests.DESCRIPTION := Unit tests for RobotIK
 RobotIK-tests.SOURCES := **/*.cpp \
     ../demos/Reception/src/VisitorRegister.cpp ../demos/Reception/src/Escort.cpp \
+    ../demos/Reception/src/ReceptionSkills.cpp \
     ../demos/PickAndPlace/src/ColorDetector.cpp ../demos/PickAndPlace/src/PickPlaceLogic.cpp \
     ../demos/PickAndPlace/src/PickPlaceSkills.cpp ../demos/PickAndPlace/src/PickPlaceControl.cpp \
     ../demos/PickAndPlace/src/PickPlacePlanning.cpp \
@@ -23,7 +24,7 @@ RobotIK-tests.SOURCES := **/*.cpp \
     ../demos/FlyBrain/src/FlyTrace.cpp ../demos/FlyBrain/src/FlyLogic.cpp
 # ../src: the tests also check the private headers of the core.
 RobotIK-tests.INCLUDES := . ../src ../demos/Reception/src ../demos/PickAndPlace/src ../demos/FlyBrain/src ../demos/Painter/src
-RobotIK-tests.DEPENDS := robotik-simulation robotik-viewer Compages Compages-Headless robotik-llm-http cpp-httplib robotik-c robotik-viewer-c
+RobotIK-tests.DEPENDS := robotik-simulation robotik-viewer Compages Compages-Headless robotik-llm-http cpp-httplib robotik-c robotik-viewer-c $(ROBOTIK_PROLOG)
 # tests/Llm: a fake HTTP server, with the cpp-httplib of robotik-llm-http (same macro).
 RobotIK-tests.DEFINES := CPPHTTPLIB_OPENSSL_SUPPORT
 RobotIK-tests.PKG_CONFIG := gtest gmock glfw3 glew gl openssl

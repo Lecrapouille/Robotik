@@ -27,12 +27,40 @@
 
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace robotik
 {
+
+//! Number of a goal of the agenda, unique for the life of a mission: what
+//! @ref Mission::submit gives, to follow the goal or to cancel it. 0: none.
+using GoalId = std::uint64_t;
+
+// ****************************************************************************
+//! Where a goal of the agenda is.
+// ****************************************************************************
+enum class GoalState : std::uint8_t
+{
+    Waiting,   //!< Its turn has not come, or it starts again.
+    Running,   //!< The robot acts to reach it.
+    Asking,    //!< The robot waits for the answer of a person.
+    Reached,   //!< Done.
+    Failed,    //!< No method reached it.
+    Cancelled, //!< Dropped: cancelled, stop, another request instead.
+};
+
+//! @return @c "waiting", @c "running"...
+[[nodiscard]] char const* toString(GoalState p_state);
+
+//! @return True for a goal that will not change any more.
+[[nodiscard]] constexpr bool isOver(GoalState p_state)
+{
+    return p_state == GoalState::Reached || p_state == GoalState::Failed ||
+           p_state == GoalState::Cancelled;
+}
 
 // ****************************************************************************
 //! A goal of the agenda, and why the robot has it.
@@ -54,6 +82,8 @@ struct AgendaGoal
     std::string speaker{};           //!< Who asked; empty for the others.
     //! Questions already asked to reach it: each one is asked once.
     std::vector<std::string> asked{};
+    //! Given by the agenda.
+    GoalId id = 0U;
 };
 
 // ****************************************************************************
@@ -128,6 +158,8 @@ public:
 
     //! Requests waiting at most: a robot does not promise more.
     static constexpr std::size_t MAX_WAITING = 8U;
+    //! Goals over whose state is kept, the last ones.
+    static constexpr std::size_t MAX_OVER = 100U;
 
     // -------------------------------------------------------------------------
     //! @param p_role Duties and rest of the robot.
@@ -136,9 +168,24 @@ public:
 
     // -------------------------------------------------------------------------
     //! Adds a request at the end of the queue.
-    //! @return False when @ref MAX_WAITING requests wait already.
+    //! @return Its number; nothing when @ref MAX_WAITING requests wait
+    //!   already.
     // -------------------------------------------------------------------------
-    [[nodiscard]] bool add(AgendaGoal p_goal);
+    [[nodiscard]] std::optional<GoalId> add(AgendaGoal p_goal);
+
+    // -------------------------------------------------------------------------
+    //! Drops one goal, in progress or waiting; the others stay. It counts
+    //! neither as done nor failed.
+    //! @return False when it is over already, or unknown.
+    // -------------------------------------------------------------------------
+    bool cancel(GoalId p_id);
+
+    // -------------------------------------------------------------------------
+    //! @param p_id Number of a goal.
+    //! @return Where it is; nothing for a number never given, given before
+    //!   the last @ref reset, or too old (@ref MAX_OVER).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<GoalState> getState(GoalId p_id) const;
 
     // -------------------------------------------------------------------------
     //! Tells what the robot would restore next, or nothing. It replaces the
@@ -262,6 +309,9 @@ private:
         Parked,  //!< It waits for an answer.
     };
 
+    //! Keeps the end of a goal.
+    void conclude(AgendaGoal const& p_goal, GoalState p_state);
+
     RoleSpec m_role;                  //!< Duties and rest.
     std::deque<AgendaGoal> m_waiting; //!< Next goals, in order.
     std::optional<AgendaGoal> m_kept; //!< See @ref setKept.
@@ -272,6 +322,8 @@ private:
     std::uint32_t m_done = 0U;        //!< See @ref countDone.
     std::uint32_t m_failed = 0U;      //!< See @ref countFailed.
     std::uint32_t m_questions = 0U;   //!< See @ref countQuestions.
+    GoalId m_last_id = 0U;            //!< Never given twice.
+    std::map<GoalId, GoalState> m_over; //!< Goals over, the last ones.
 };
 
 } // namespace robotik

@@ -1,0 +1,8 @@
+# What the scripted model answers in two_visitors.scenario.yaml.
+exchanges:
+  - { heard: "Hello, I have a meeting.", call: check_in }
+  - { heard: "I am Alice Dupont.", call: check_in, args: { name: Alice Dupont } }
+  - { heard: "I come to see Ms Martin.", call: check_in, args: { host: Ms Martin } }
+  - heard: "I am Bob Petit. I have a meeting with Mr Roux at 10:00."
+    call: check_in
+    args: { name: Bob Petit, host: Mr Roux, time: "10:00" }

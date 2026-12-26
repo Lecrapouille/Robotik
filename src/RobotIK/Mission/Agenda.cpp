@@ -7,6 +7,7 @@
 
 #include "RobotIK/Mission/Agenda.hpp"
 
+#include <algorithm>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -29,6 +30,27 @@ char const* toString(Attempt::Result p_result)
             return "skipped";
         case Attempt::Result::Dropped:
             return "dropped";
+    }
+    return "?";
+}
+
+// -----------------------------------------------------------------------------
+char const* toString(GoalState p_state)
+{
+    switch (p_state)
+    {
+        case GoalState::Waiting:
+            return "waiting";
+        case GoalState::Running:
+            return "running";
+        case GoalState::Asking:
+            return "asking";
+        case GoalState::Reached:
+            return "reached";
+        case GoalState::Failed:
+            return "failed";
+        case GoalState::Cancelled:
+            return "cancelled";
     }
     return "?";
 }
@@ -61,6 +83,7 @@ void Agenda::reset()
 {
     m_waiting.clear();
     m_kept.reset();
+    m_over.clear();
     m_stopped = false;
     m_state = State::Idle;
     m_done = 0U;
@@ -69,21 +92,71 @@ void Agenda::reset()
     m_must_rest = !m_role.rest.empty();
     if (!m_role.goals.empty())
     {
-        m_waiting.push_back(
-            { .origin = AgendaGoal::Origin::Duty, .goal = m_role.goals });
+        m_waiting.push_back({ .origin = AgendaGoal::Origin::Duty,
+                              .goal = m_role.goals,
+                              .id = ++m_last_id });
     }
 }
 
 // -----------------------------------------------------------------------------
-bool Agenda::add(AgendaGoal p_goal)
+std::optional<GoalId> Agenda::add(AgendaGoal p_goal)
 {
     if (m_waiting.size() >= MAX_WAITING)
     {
-        return false;
+        return std::nullopt;
     }
+    p_goal.id = ++m_last_id;
     m_waiting.push_back(std::move(p_goal));
     m_stopped = false;
+    return m_last_id;
+}
+
+// -----------------------------------------------------------------------------
+bool Agenda::cancel(GoalId p_id)
+{
+    if (m_state != State::Idle && m_current.id == p_id)
+    {
+        conclude(m_current, GoalState::Cancelled);
+        m_state = State::Idle;
+        return true;
+    }
+    auto const waiting = std::ranges::find(m_waiting, p_id, &AgendaGoal::id);
+    if (waiting == m_waiting.end())
+    {
+        return false;
+    }
+    conclude(*waiting, GoalState::Cancelled);
+    m_waiting.erase(waiting);
     return true;
+}
+
+// -----------------------------------------------------------------------------
+std::optional<GoalState> Agenda::getState(GoalId p_id) const
+{
+    if (auto const over = m_over.find(p_id); over != m_over.end())
+    {
+        return over->second;
+    }
+    if (m_state != State::Idle && m_current.id == p_id)
+    {
+        return m_state == State::Running ? GoalState::Running
+                                         : GoalState::Asking;
+    }
+    if (std::ranges::find(m_waiting, p_id, &AgendaGoal::id) != m_waiting.end())
+    {
+        return GoalState::Waiting;
+    }
+    return std::nullopt;
+}
+
+// -----------------------------------------------------------------------------
+void Agenda::conclude(AgendaGoal const& p_goal, GoalState p_state)
+{
+    m_over[p_goal.id] = p_state;
+    if (m_over.size() > MAX_OVER)
+    {
+        m_over.erase(m_over.begin());
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -134,6 +207,10 @@ AgendaGoal const& Agenda::start()
         // The robot leaves its place: it goes back once all is done.
         m_must_rest = !m_role.rest.empty();
     }
+    if (m_current.id == 0U)
+    {
+        m_current.id = ++m_last_id; // Its own idea: nobody has a number yet.
+    }
     m_state = State::Running;
     return m_current;
 }
@@ -146,6 +223,7 @@ void Agenda::end(bool p_reached)
         return;
     }
     m_state = State::Idle;
+    conclude(m_current, p_reached ? GoalState::Reached : GoalState::Failed);
     bool const rest = m_current.origin == AgendaGoal::Origin::Rest;
     if (rest)
     {
@@ -186,6 +264,14 @@ void Agenda::resume()
 // -----------------------------------------------------------------------------
 void Agenda::clear()
 {
+    if (m_state != State::Idle)
+    {
+        conclude(m_current, GoalState::Cancelled);
+    }
+    for (AgendaGoal const& goal : m_waiting)
+    {
+        conclude(goal, GoalState::Cancelled);
+    }
     m_waiting.clear();
     m_kept.reset();
     m_state = State::Idle;

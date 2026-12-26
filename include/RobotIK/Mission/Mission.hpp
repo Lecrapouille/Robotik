@@ -45,6 +45,7 @@
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Common/Status.hpp"
 #include "RobotIK/Common/TreeTypes.hpp"
+#include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Mission/MissionSpec.hpp"
 #include "RobotIK/Robot/RobotTeam.hpp"
 
@@ -64,8 +65,6 @@
 namespace robotik
 {
 
-class Agenda;
-struct Attempt;
 class MissionDialog;
 class PlanningEngine;
 class Supervisor;
@@ -242,6 +241,54 @@ public:
     void achieve(PlannerSpec p_spec);
 
     // -------------------------------------------------------------------------
+    //! Gives a goal to a robot that has a role (@ref RoleSpec): the agenda
+    //! does it when its turn comes, with a recipe or with the planner, and
+    //! asks a person when something is missing. The program does not wait.
+    //!
+    //! @code
+    //! robotik::GoalId const box =
+    //!     mission.submit("(in red_cube box)").take();
+    //! while (!robotik::isOver(*mission.getGoalState(box)))
+    //!     mission.step(dt);
+    //! @endcode
+    //!
+    //! @param p_goal Literals to reach together, in PDDL.
+    //! @param p_speaker Who asked, told the result; empty: the program.
+    //! @return The number of the goal, or why it cannot be one: no role, a
+    //!   literal that does not fit the domain, too many goals that wait.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<GoalId> submit(std::vector<Literal> p_goal,
+                                        std::string p_speaker = {});
+
+    //! Same, for one literal as a scenario writes it.
+    [[nodiscard]] Result<GoalId> submit(std::string_view p_goal);
+
+    // -------------------------------------------------------------------------
+    //! Drops a goal: its skills end at the next decision, the other goals
+    //! stay.
+    //! @return False when it is over already, or unknown.
+    // -------------------------------------------------------------------------
+    bool cancel(GoalId p_goal);
+
+    // -------------------------------------------------------------------------
+    //! @return Where a goal is, or nothing (@ref Agenda::getState).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<GoalState> getGoalState(GoalId p_goal) const;
+
+    // -------------------------------------------------------------------------
+    //! @return What the robot believes, as facts of the PDDL domain; null
+    //!   without a planner. With a role it is there from the start.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Knowledge const* getKnowledge() const;
+
+    // -------------------------------------------------------------------------
+    //! @param p_literal A literal, @c "(tidy red_brick)".
+    //! @return Whether the robot believes it now; why the literal cannot be
+    //!   read (unknown predicate, no planner).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<Truth> evaluate(std::string_view p_literal) const;
+
+    // -------------------------------------------------------------------------
     //! A person tells something: the robot believes it (@ref Beliefs::learn)
     //! and revises what it contradicts (@ref PlanningDomain::ask). With a
     //! role, the goal in progress, or the one that waited for this answer, is
@@ -258,6 +305,28 @@ public:
     void stopController()
     {
         m_controller_stopped = true;
+    }
+
+    // -------------------------------------------------------------------------
+    //! A person said stop: the tree, the plan or the GRAFCET in progress is
+    //! left and its skills are cancelled; the robots, the sensors and the
+    //! dialog go on. Without this, a tree asks for its skills again at its
+    //! next tick. The next request of a person starts a tree again; a plan
+    //! asked by a person is dropped; a GRAFCET waits for
+    //! @ref resumeController. A robot with a role stops through its agenda
+    //! instead.
+    // -------------------------------------------------------------------------
+    void pauseController();
+
+    // -------------------------------------------------------------------------
+    //! Ends a pause: a tree starts again from its root, a plan of
+    //! the scenario is made again from the beliefs of now, a GRAFCET goes on
+    //! from its step. No effect
+    //! without a pause.
+    // -------------------------------------------------------------------------
+    void resumeController()
+    {
+        m_paused = false;
     }
 
     // -------------------------------------------------------------------------
@@ -741,6 +810,8 @@ private:
     bool m_gate = true;
     //! The controller is no longer ticked.
     bool m_controller_stopped = false;
+    //! See @ref pauseController.
+    bool m_paused = false;
     //! The decision side was ticked since the last reset.
     bool m_ticked = false;
     //! Clock at the last tick of the decision side.
@@ -762,6 +833,10 @@ private:
     std::shared_ptr<PlanningEngine> m_engine;
     //! Domain file of @ref m_engine.
     std::filesystem::path m_engine_domain;
+    //! Rules of the planner, read once and shared by its goals; or null.
+    std::shared_ptr<RuleBook> m_rules;
+    //! Files of @ref m_rules.
+    std::vector<std::filesystem::path> m_rule_files;
     //! GRAFCET of the mission, or null. After the scheduler it uses.
     std::unique_ptr<GrafcetController> m_grafcet;
     //! The conversation with the people; null without @c dialog: section.
