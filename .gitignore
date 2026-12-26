@@ -6,6 +6,7 @@ doc/code-coverage/*
 doc/doxygen/*
 external/*/
 !external/cmake/
+!external/windows/
 old/*
 compile_commands.json
 .vscode/browse.vc.db*
