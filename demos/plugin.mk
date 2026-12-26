@@ -46,10 +46,6 @@ $(1).DEPENDS += robotik-simulation
 $(1).INSTALL := no
 $(1).STAGE := lib/robotik/plugins/$(2)
 $(1).STAGE_FILES := plugin.yaml worlds scenarios controllers experiments factories data
-ifeq ($(TARGET_OS),Windows)
-# As in src/RobotIK/robotik.mk: a static library may be in two DLL.
-$(1).LDFLAGS += -Wl,--allow-multiple-definition
-endif
 ifeq ($$(SHARED_SUPPORTED),)
 $(1).DEFINES += ROBOTIK_PLUGIN_LIBRARY="lib$(1).so"
 endif

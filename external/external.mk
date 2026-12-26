@@ -199,6 +199,9 @@ ifeq ($(TARGET_OS),Windows)
     # An object file of Windows holds 65535 sections at most; the templates of
     # Eigen and Pinocchio make more.
     CXXFLAGS += -Wa,-mbig-obj
+    # A static library used by two DLL is in both, and a program that links
+    # both sees it twice: the first copy is taken.
+    LDFLAGS += -Wl,--allow-multiple-definition
     # The headers of Pinocchio take every Windows compiler for MSVC. M_PI is
     # not in the standard: MinGW hides it with -std=c++20.
     physics.PUBLIC_DEFINES += __FUNCSIG__=__PRETTY_FUNCTION__ _USE_MATH_DEFINES \

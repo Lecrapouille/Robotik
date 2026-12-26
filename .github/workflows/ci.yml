@@ -134,6 +134,10 @@ jobs:
         # quiet, MyMakefile hides what CMake and the compilers print.
         run: gmake -k ci || gmake -k V=1 -j1 ci
 
+      # No OpenGL without a window there: only scenarios that need no picture.
+      - name: Play some scenarios
+        run: gmake check-demos DEMOS="HelloWorld Painter DualArm TidyRoom"
+
   build-windows:
     name: Build and test on Windows (port in progress)
     runs-on: windows-latest
@@ -159,3 +163,7 @@ jobs:
 
       - name: Compile RobotIK and run the non regression tests
         run: mingw32-make -k ci || mingw32-make -k V=1 -j1 ci
+
+      # No OpenGL without a window there: only scenarios that need no picture.
+      - name: Play some scenarios
+        run: mingw32-make check-demos DEMOS="HelloWorld Painter DualArm TidyRoom"

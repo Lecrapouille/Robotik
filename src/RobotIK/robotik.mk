@@ -46,10 +46,8 @@ ifeq ($(TARGET_OS),Linux)
     ROBOTIK_LDFLAGS := -Wl,--no-undefined -Wl,--as-needed
 else ifeq ($(TARGET_OS),Windows)
     # A DLL exports everything, unless one object says dllexport: a third
-    # party does, and nothing of RobotIK would be exported. A static library
-    # used by two DLL is in both: the first copy, the one of the DLL below,
-    # is taken.
-    ROBOTIK_LDFLAGS := -Wl,--export-all-symbols -Wl,--allow-multiple-definition
+    # party does, and nothing of RobotIK would be exported.
+    ROBOTIK_LDFLAGS := -Wl,--export-all-symbols
 endif
 ROBOTIK_PHYSICS := $(if $(filter forge,$(TARGETS)),forge,eigen physics)
 
@@ -93,3 +91,7 @@ robotik-simulation.PROJECT_INFO := 1
 ROBOTIK_PACKS := $(abspath $(HERE)../../data/packs)
 ROBOTIK_LLMS := $(abspath $(HERE)../../data/llms)
 robotik-simulation.POST_BUILD := mkdir -p $$(BUILD)/share/robotik && ln -sfn $(ROBOTIK_PACKS) $$(BUILD)/share/robotik/packs && ln -sfn $(ROBOTIK_LLMS) $$(BUILD)/share/robotik/llms
+# Windows looks for a DLL beside the program: MuJoCo goes there.
+ifeq ($(TARGET_OS),Windows)
+    robotik-simulation.POST_BUILD += && cp -f $$(BUILD)/obj/physics/prefix/bin/libmujoco.dll $$(BUILD)/bin/
+endif
