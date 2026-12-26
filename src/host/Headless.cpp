@@ -36,12 +36,13 @@
 #include "ExternalServer.hpp"
 #include "Headless.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <cmath>
-#include <cstdio>
 #include <iostream>
 #include <map>
 #include <optional>
@@ -542,6 +543,313 @@ static int printTools(Options const& p_options)
 }
 
 // -----------------------------------------------------------------------------
+//! Prints why a run cannot go on.
+//! @return False, for the caller to return.
+static bool refuse(std::string const& p_why)
+{
+    std::cerr << p_why << '\n';
+    return false;
+}
+
+// -----------------------------------------------------------------------------
+//! @return True when the options go with the kind of the file.
+static bool
+optionsFit(Options const& p_options, bool p_factory, bool p_experiment)
+{
+    struct Rule
+    {
+        bool broken;
+        char const* why;
+    };
+    Rule const rules[] = {
+        { p_options.external && p_factory,
+          "--external plays a scenario or the runs of an experiment, not a "
+          "factory" },
+        { (!p_options.only_failed.empty() || p_options.keep_failures) &&
+              !p_experiment,
+          "--only-failed and --keep-failures play the runs of an experiment" },
+        { !p_options.inputs.empty() && (p_factory || p_experiment),
+          "--input gives the inputs of one scenario, not of an experiment nor "
+          "a factory" },
+        { !p_options.llm.empty() && p_factory,
+          "--llm chooses the model of a scenario or an experiment, not of a "
+          "factory" },
+        { p_options.tools && (p_factory || p_experiment),
+          "--tools reads one scenario, not an experiment nor a factory" },
+        { p_options.check && (p_factory || p_experiment),
+          "--check reads one scenario, not an experiment nor a factory" },
+    };
+    for (Rule const& rule : rules)
+    {
+        if (rule.broken)
+        {
+            return refuse(std::string(s_program) + ": " + rule.why);
+        }
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+//! Prints how many cases an experiment made.
+static void printGenerations(robotik::Experiment const& p_experiment)
+{
+    for (robotik::Experiment::Generation const& made : p_experiment.generations)
+    {
+        std::cout << made.case_id << ": " << made.combinations
+                  << (made.strategy == "random" ? " draws, "
+                                                : " combinations, ")
+                  << made.refused << " refused by the constraints, "
+                  << made.cases << " cases (" << made.strategy << ")\n";
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! @return The runs to play: every run, or those that failed in a report.
+static robotik::Result<std::vector<robotik::ExperimentRun>>
+runsOf(robotik::Experiment const& p_experiment, Options const& p_options)
+{
+    if (p_options.only_failed.empty())
+    {
+        return robotik::planRuns(p_experiment, p_options.seed);
+    }
+    auto failed = robotik::readFailedRuns(p_experiment, p_options.only_failed);
+    if (failed && failed.value().empty())
+    {
+        std::cout << p_options.only_failed.string()
+                  << ": no failed run to play again\n";
+    }
+    return failed;
+}
+
+// -----------------------------------------------------------------------------
+//! Plays the runs of an experiment in another simulator (--external).
+static std::optional<std::vector<robotik::RunRecord>>
+playRunsOutside(robotik::Experiment const& p_experiment,
+                std::vector<robotik::ExperimentRun> const& p_runs,
+                Options const& p_options)
+{
+    std::vector<robotik::ExternalRun> played;
+    for (robotik::ExperimentRun const& planned : p_runs)
+    {
+        robotik::ExperimentCase item =
+            robotik::caseOf(p_experiment, planned).take();
+        std::string const scenario = item.scenario.stem().string();
+        played.push_back(robotik::ExternalRun{
+            item.id,
+            scenario,
+            planned.seed,
+            item.inputs,
+            [&p_experiment, &p_options, item]()
+            { return robotik::openCase(p_experiment, item, p_options.llm); } });
+    }
+    return playExternal(std::move(played),
+                        p_experiment.metrics,
+                        p_options.trace,
+                        *p_options.external);
+}
+
+// -----------------------------------------------------------------------------
+//! Plays the runs of an experiment here. Each run loads its plugin and reads
+//! its files again: a case never inherits the world nor the plugin state of
+//! the previous one.
+static std::vector<robotik::RunRecord>
+playRunsHere(robotik::Experiment const& p_experiment,
+             std::vector<robotik::ExperimentRun> p_runs,
+             Options const& p_options)
+{
+    robotik::ExperimentOptions played{ .runs = std::move(p_runs),
+                                       .llm = p_options.llm,
+                                       .pace = p_options.pace,
+                                       .log = &std::cout,
+                                       .recorded = printRecord,
+                                       .jobs = p_options.jobs,
+                                       .watch = s_watch };
+    if (p_options.trace)
+    {
+        // One run at a time: each trace follows the line of its run.
+        played.jobs = 1U;
+        played.finished = [](robotik::Simulation const& p_simulation)
+        { robotik::writeTrace(p_simulation, std::cout); };
+    }
+    return robotik::playExperiment(p_experiment, played).runs;
+}
+
+// -----------------------------------------------------------------------------
+//! Plays an experiment and fills the report.
+//! @return False when it could not be played (the reason is printed).
+static bool runExperiment(Options const& p_options,
+                          robotik::RunReport& p_report)
+{
+    robotik::Result<robotik::Experiment> loaded =
+        robotik::loadExperiment(p_options.file);
+    if (!loaded)
+    {
+        return refuse(loaded.error());
+    }
+    robotik::Experiment const experiment = loaded.take();
+    p_report.experiment = experiment.id;
+    printGenerations(experiment);
+    auto runs = runsOf(experiment, p_options);
+    if (!runs)
+    {
+        return refuse(runs.error());
+    }
+    if (p_options.external)
+    {
+        auto records = playRunsOutside(experiment, runs.value(), p_options);
+        if (!records)
+        {
+            return false;
+        }
+        p_report.runs = std::move(*records);
+    }
+    else
+    {
+        p_report.runs = playRunsHere(experiment, runs.take(), p_options);
+    }
+    if (!p_options.keep_failures)
+    {
+        return true;
+    }
+    auto const kept = robotik::keepFailures(experiment, p_report);
+    if (!kept)
+    {
+        return refuse(kept.error());
+    }
+    std::cout << "regressions: " << kept.value() << " run(s) added to "
+              << experiment.regressions.string() << '\n';
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+//! Plays one scenario in another simulator (--external).
+//! @return False when it could not be played (the reason is printed).
+static bool runScenarioOutside(Options const& p_options,
+                               robotik::RunReport& p_report)
+{
+    auto records = playExternal(
+        { robotik::ExternalRun{ "default",
+                                p_options.file.stem().string(),
+                                p_options.seed,
+                                p_options.inputs,
+                                [&p_options]()
+                                {
+                                    return robotik::openScenario(
+                                        p_options.file, choicesOf(p_options));
+                                } } },
+        { "time" },
+        true,
+        *p_options.external,
+        p_options.flowshop);
+    if (!records)
+    {
+        return false;
+    }
+    p_report.runs = std::move(*records);
+    p_report.experiment = p_report.runs.front().scenario;
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+//! Plays one scenario here.
+//! @return False when it could not be played (the reason is printed).
+static bool runScenarioHere(Options const& p_options,
+                            robotik::RunReport& p_report)
+{
+    auto opened = robotik::openScenario(p_options.file, choicesOf(p_options));
+    if (!opened)
+    {
+        return refuse(opened.error());
+    }
+    // Let go before the simulation (declared after it).
+    std::shared_ptr<void> const watching =
+        s_watch ? s_watch(opened.value()) : nullptr;
+    if (auto seen = opened.value().simulation().mission().checkPictures();
+        !seen)
+    {
+        return refuse(seen.error());
+    }
+    robotik::Simulation const& simulation = opened.value().simulation();
+    p_report.experiment = simulation.scenario().mission.id;
+    p_report.runs.push_back(robotik::playRun(
+        opened.value(),
+        { .seed = p_options.seed, .pace = p_options.pace, .log = &std::cout }));
+    // A scenario alone always prints what it did.
+    robotik::writeTrace(simulation, std::cout);
+    if (!p_options.flowshop.empty())
+    {
+        chronometer(simulation, p_options.flowshop);
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+//! Plays one scenario, fills the report and prints its checks.
+//! @return False when it could not be played (the reason is printed).
+static bool runScenario(Options const& p_options, robotik::RunReport& p_report)
+{
+    bool const played = p_options.external
+                            ? runScenarioOutside(p_options, p_report)
+                            : runScenarioHere(p_options, p_report);
+    if (!played)
+    {
+        return false;
+    }
+    for (robotik::Check const& check : p_report.runs.back().checks)
+    {
+        std::cout << '[' << robotik::toString(check.verdict) << "] "
+                  << check.text << "  (" << check.detail << ")\n";
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+//! Plays the file of the command line.
+//! @return The exit code.
+static int play(Options const& p_options)
+{
+    bool const factory =
+        robotik::fileRole(p_options.file) == robotik::FileRole::Factory;
+    bool const experiment = robotik::isExperiment(p_options.file);
+    if (!optionsFit(p_options, factory, experiment))
+    {
+        return 1;
+    }
+    if (p_options.tools)
+    {
+        return printTools(p_options);
+    }
+    if (p_options.check)
+    {
+        return checkScenario(p_options);
+    }
+    if (factory)
+    {
+        return runFactory(p_options);
+    }
+    robotik::RunReport report;
+    if (!(experiment ? runExperiment(p_options, report)
+                     : runScenario(p_options, report)))
+    {
+        return 1;
+    }
+    robotik::writeText(report, std::cout);
+    if (!p_options.report.empty())
+    {
+        std::ofstream file(p_options.report);
+        robotik::writeJson(report, file);
+        std::cout << "report: " << p_options.report.string() << '\n';
+    }
+    if (!std::ranges::all_of(report.runs,
+                             [](robotik::RunRecord const& p_record)
+                             { return p_record.error.empty(); }))
+    {
+        return 1;
+    }
+    return robotik::passed(report) ? 0 : 2;
+}
+
+// -----------------------------------------------------------------------------
 int robotik::host::runHeadless(int argc,
                                char** argv,
                                char const* p_program,
@@ -555,242 +863,9 @@ int robotik::host::runHeadless(int argc,
         usage();
         return 1;
     }
-
     try
     {
-        bool const factory =
-            robotik::fileRole(options->file) == robotik::FileRole::Factory;
-        if (options->external && factory)
-        {
-            std::cerr << s_program << ": --external plays a scenario or the "
-                         "runs of an experiment, not a factory\n";
-            return 1;
-        }
-        if ((!options->only_failed.empty() || options->keep_failures) &&
-            !robotik::isExperiment(options->file))
-        {
-            std::cerr << s_program << ": --only-failed and --keep-failures "
-                         "play the runs of an experiment\n";
-            return 1;
-        }
-        if (!options->inputs.empty() &&
-            (factory || robotik::isExperiment(options->file)))
-        {
-            std::cerr << s_program << ": --input gives the inputs of one "
-                         "scenario, not of an experiment nor a factory\n";
-            return 1;
-        }
-        if (!options->llm.empty() && factory)
-        {
-            std::cerr << s_program << ": --llm chooses the model of a "
-                         "scenario or an experiment, not of a factory\n";
-            return 1;
-        }
-        if (options->tools)
-        {
-            if (factory || robotik::isExperiment(options->file))
-            {
-                std::cerr << s_program << ": --tools reads one scenario, not "
-                             "an experiment nor a factory\n";
-                return 1;
-            }
-            return printTools(*options);
-        }
-        if (options->check)
-        {
-            if (factory || robotik::isExperiment(options->file))
-            {
-                std::cerr << s_program << ": --check reads one scenario, not "
-                             "an experiment nor a factory\n";
-                return 1;
-            }
-            return checkScenario(*options);
-        }
-        if (factory)
-        {
-            return runFactory(*options);
-        }
-        robotik::RunReport report;
-
-        if (robotik::isExperiment(options->file))
-        {
-            robotik::Result<robotik::Experiment> loaded =
-                robotik::loadExperiment(options->file);
-            if (!loaded)
-            {
-                std::cerr << loaded.error() << '\n';
-                return 1;
-            }
-            robotik::Experiment const experiment = loaded.take();
-            report.experiment = experiment.id;
-            for (robotik::Experiment::Generation const& made :
-                 experiment.generations)
-            {
-                std::cout << made.case_id << ": " << made.combinations
-                          << (made.strategy == "random" ? " draws, "
-                                                        : " combinations, ")
-                          << made.refused << " refused by the constraints, "
-                          << made.cases << " cases (" << made.strategy << ")\n";
-            }
-            std::vector<robotik::ExperimentRun> runs;
-            if (!options->only_failed.empty())
-            {
-                robotik::Result<std::vector<robotik::ExperimentRun>> failed =
-                    robotik::readFailedRuns(experiment, options->only_failed);
-                if (!failed)
-                {
-                    std::cerr << failed.error() << '\n';
-                    return 1;
-                }
-                runs = failed.take();
-                if (runs.empty())
-                {
-                    std::cout << options->only_failed.string()
-                              << ": no failed run to play again\n";
-                }
-            }
-            else
-            {
-                runs = robotik::planRuns(experiment, options->seed);
-            }
-            if (options->external)
-            {
-                std::vector<robotik::ExternalRun> played;
-                for (robotik::ExperimentRun const& planned : runs)
-                {
-                    robotik::ExperimentCase item =
-                        robotik::caseOf(experiment, planned).take();
-                    std::string const scenario = item.scenario.stem().string();
-                    played.push_back(robotik::ExternalRun{
-                        item.id,
-                        scenario,
-                        planned.seed,
-                        item.inputs,
-                        [&experiment, &options, item]()
-                        { return robotik::openCase(experiment, item, options->llm); } });
-                }
-                std::optional<std::vector<robotik::RunRecord>> records =
-                    playExternal(std::move(played),
-                                 experiment.metrics,
-                                 options->trace,
-                                 *options->external);
-                if (!records)
-                {
-                    return 1;
-                }
-                report.runs = std::move(*records);
-            }
-            else
-            {
-                // Each run loads its plugin and reads its files again: a
-                // case never inherits the world nor the plugin state of the
-                // previous one.
-                // With --trace, one run at a time: each trace follows the line
-                // of its run.
-                robotik::ExperimentOptions played{ .runs = std::move(runs),
-                                                   .llm = options->llm,
-                                                   .pace = options->pace,
-                                                   .log = &std::cout,
-                                                   .recorded = printRecord,
-                                                   .jobs = options->trace ? 1U : options->jobs,
-                                                   .watch = s_watch };
-                if (options->trace)
-                {
-                    played.finished = [](robotik::Simulation const& p_simulation)
-                    { robotik::writeTrace(p_simulation, std::cout); };
-                }
-                report.runs = robotik::playExperiment(experiment, played).runs;
-            }
-            if (options->keep_failures)
-            {
-                robotik::Result<std::size_t> const kept =
-                    robotik::keepFailures(experiment, report);
-                if (!kept)
-                {
-                    std::cerr << kept.error() << '\n';
-                    return 1;
-                }
-                std::cout << "regressions: " << kept.value()
-                          << " run(s) added to "
-                          << experiment.regressions.string() << '\n';
-            }
-        }
-        else
-        {
-            // The inputs and the model given on the command line.
-            auto const openScenario = [&options]()
-            { return robotik::openScenario(options->file, choicesOf(*options)); };
-            std::string const scenario = options->file.stem().string();
-            if (options->external)
-            {
-                std::optional<std::vector<robotik::RunRecord>> records =
-                    playExternal({ robotik::ExternalRun{ "default",
-                                                         scenario,
-                                                         options->seed,
-                                                         options->inputs,
-                                                         openScenario } },
-                                 { "time" },
-                                 true,
-                                 *options->external,
-                                 options->flowshop);
-                if (!records)
-                {
-                    return 1;
-                }
-                report.runs = std::move(*records);
-                report.experiment = report.runs.front().scenario;
-            }
-            else
-            {
-                auto opened = openScenario();
-                if (!opened)
-                {
-                    std::cerr << opened.error() << '\n';
-                    return 1;
-                }
-                // Let go before the simulation (declared after it).
-                std::shared_ptr<void> const watching =
-                    s_watch ? s_watch(opened.value()) : nullptr;
-                if (auto seen = opened.value().simulation().mission().checkPictures(); !seen)
-                {
-                    std::cerr << seen.error() << '\n';
-                    return 1;
-                }
-                robotik::Simulation const& simulation =
-                    opened.value().simulation();
-                report.experiment = simulation.scenario().mission.id;
-                report.runs.push_back(robotik::playRun(
-                    opened.value(),
-                    { .seed = options->seed, .pace = options->pace, .log = &std::cout }));
-                // A scenario alone always prints what it did.
-                robotik::writeTrace(simulation, std::cout);
-                if (!options->flowshop.empty())
-                {
-                    chronometer(simulation, options->flowshop);
-                }
-            }
-            for (robotik::Check const& check : report.runs.back().checks)
-            {
-                std::cout << '[' << robotik::toString(check.verdict) << "] "
-                          << check.text << "  (" << check.detail << ")\n";
-            }
-        }
-
-        robotik::writeText(report, std::cout);
-        if (!options->report.empty())
-        {
-            std::ofstream file(options->report);
-            robotik::writeJson(report, file);
-            std::cout << "report: " << options->report.string() << '\n';
-        }
-        for (robotik::RunRecord const& record : report.runs)
-        {
-            if (!record.error.empty())
-            {
-                return 1;
-            }
-        }
-        return robotik::passed(report) ? 0 : 2;
+        return play(*options);
     }
     catch (std::exception const& error)
     {

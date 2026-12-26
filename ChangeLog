@@ -21,6 +21,8 @@ Next version:
     * A person may ask for a goal that a rule computes (offer("sorted"))
     * The last words of the robot are in the story when the run ends
     * Sorter: a tutorial plugin that plans, deduces and talks in 20 lines of C++
+    * AgentAction is removed: an action is a std::vector<float>. Also removed,
+      unused: hasInferenceEngine, fidelityBetween, Beliefs::getGate
     * doc: which piece for which job, how a mission decides, a robot that reasons
     * controller.decision_period: the skills now move at each step; only the
       choice of the skill waits for the period
