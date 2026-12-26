@@ -27,6 +27,7 @@
     if (/^[a-z0-9_]+$/i.test(query.get('scenario') || '')) {
       programArguments.push(query.get('scenario'));
       if (query.has('play')) { programArguments.push('--play'); }
+      if (query.has('progress')) { programArguments.push('--progress'); }
     }
     var Module = {
       arguments: programArguments,

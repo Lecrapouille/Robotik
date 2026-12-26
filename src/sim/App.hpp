@@ -547,6 +547,11 @@ struct App
     //! --exit-with-client: close the window when the other simulator ends
     //! its session; otherwise the window stays, with the verdict.
     bool exit_with_client = false;
+    //! Print the time of the run at each simulated second (--progress): a
+    //! check of the web page sees that it goes on.
+    bool progress = false;
+    //! Last second printed by @ref progress.
+    int progress_second = 0;
     //! The other simulator ended its session (quit, or left); a new client
     //! clears it.
     bool client_left = false;

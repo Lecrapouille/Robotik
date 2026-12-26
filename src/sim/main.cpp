@@ -144,6 +144,7 @@ static std::optional<int> runWithoutWindow(int argc, char** argv)
 //! [--select skill:<name>|resource:<name>|robot:<id>|object:<name>]
 //! [--maximize <view>] [--view <view>] [--external port]
 //! [--exit-with-client] [--llm name] [--play]
+//! [--progress]
 //! where scenario is a file, or the id of a scenario of a plugin,
 //! with view: scene|camera|timeline|plots|tree|planner|graph|events|
 //! inspector|flowshop. --external: another simulator plays the scenario;
@@ -217,6 +218,10 @@ readCommandLine(int argc, char** argv, App& p_app, PanelRequest& p_request)
             // The language model of every dialog, as the Model list of the
             // Conversation panel.
             p_app.llm = argv[++i];
+        }
+        else if (argument == "--progress")
+        {
+            p_app.progress = true;
         }
         else if (argument == "--play")
         {

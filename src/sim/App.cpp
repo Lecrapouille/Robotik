@@ -764,6 +764,13 @@ void App::step(robotik::Seconds p_elapsed)
         return;
     }
 
+    if (int const second = static_cast<int>(simulation->time().value());
+        progress && second != progress_second)
+    {
+        progress_second = second;
+        std::cout << "time " << second << " s" << std::endl;
+    }
+
     // The run is over: print it once and freeze the scene on its last
     // state. Manual mode (Joints, Teach Pendant) still moves the robot.
     if (simulation->finished() && !m_reported)

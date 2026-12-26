@@ -20,7 +20,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 
-LIMIT_S = 900
+LIMIT_S = 600
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -32,18 +32,19 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 def play(browser, address, scenario):
     """Play one scenario. Return True when its assertions pass."""
-    page = browser.new_page(viewport={"width": 1280, "height": 720})
+    # Small: a machine without a GPU draws each pixel itself.
+    page = browser.new_page(viewport={"width": 480, "height": 270})
     lines = []
     page.on("console", lambda message: lines.append(message.text))
     page.on("pageerror", lambda error: lines.append(f"page error: {error}"))
-    page.goto(f"{address}/robotik-sim.html?scenario={scenario}&play")
+    page.goto(f"{address}/robotik-sim.html?scenario={scenario}&play&progress")
     start = time.monotonic()
     seen = 0
     over = failed = False
     while time.monotonic() - start < LIMIT_S and not (over or failed):
         page.wait_for_timeout(500)
         for line in lines[seen:]:
-            print(f"  {line[:300]}", flush=True)
+            print(f"  {time.monotonic() - start:5.0f} s  {line[:300]}", flush=True)
             failed = failed or any(
                 word in line for word in ("page error", "Aborted", "robotik-sim:")
             )

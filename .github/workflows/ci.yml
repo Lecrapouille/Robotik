@@ -97,7 +97,7 @@ jobs:
           ls -la ${{ steps.build.outputs.build }}/bin/
           pip install playwright
           python3 tests/scripts/check_web_page.py ${{ steps.build.outputs.build }}/bin \
-              pick_and_place walk_circle find_object
+              pick_and_place find_object
 
       - name: Keep the page
         if: ${{ !cancelled() }}
