@@ -8,6 +8,7 @@
 // The only file that includes Kairos: no Kairos type leaves it.
 
 #include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
+#include "RobotIK/Common/Os.hpp"
 
 #include <kairos/kairos.hpp>
 
@@ -195,11 +196,14 @@ public:
         return kairos::validate_plan(m_text, p_problem, plan).valid();
     }
 
-#ifndef __EMSCRIPTEN__ // The web page has no threads: it solves in submit().
-
     // -----------------------------------------------------------------------------
     void submit(std::string p_problem, PlanningOptions p_options) override
     {
+        if (!os::hasThreads())
+        {
+            m_answer = solve(p_problem, p_options);
+            return;
+        }
         {
             std::lock_guard const lock(m_mutex);
             drop();
@@ -309,18 +313,11 @@ private:
     std::optional<PlanningResult> m_answer;
     //! Number of the last request: an answer with another one is dropped.
     std::uint64_t m_last = 0U;
-
-#endif
-
-private:
-
     std::shared_ptr<kairos::Domain const> m_domain;
     //! Text of @c m_domain.
     std::string m_text;
-#ifndef __EMSCRIPTEN__
     //! Last: joined before what it uses is destroyed.
     std::jthread m_worker;
-#endif
 };
 
 // -----------------------------------------------------------------------------

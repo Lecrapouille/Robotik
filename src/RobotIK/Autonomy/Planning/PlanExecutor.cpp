@@ -26,7 +26,7 @@
 
 //! Plans dropped in a row because the beliefs changed during the search; then
 //! the robot waits before it tries again, and counts a replan.
-#define MAX_STALE_PLANS 3U
+static constexpr unsigned MAX_STALE_PLANS = 3U;
 
 namespace robotik
 {

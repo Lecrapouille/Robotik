@@ -31,7 +31,7 @@
 #include <string>
 #include <utility>
 
-#define WORLD_MODEL_GATE_M 0.10
+static constexpr double WORLD_MODEL_GATE_M = 0.10;
 
 namespace robotik
 {

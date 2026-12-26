@@ -6,11 +6,11 @@
 # Read by the CMake of Pinocchio after its project() (CMAKE_PROJECT_INCLUDE):
 # what Pinocchio needs to find the libraries of the prefix.
 
-if(EMSCRIPTEN)
+if(EMSCRIPTEN OR MINGW)
     include(${CMAKE_CURRENT_LIST_DIR}/static-only.cmake)
 
-    # Pinocchio sets Boost_USE_STATIC_LIBS to OFF, but the prefix of the page
-    # has only static libraries: Boost would then refuse them. Turn it back
+    # Pinocchio sets Boost_USE_STATIC_LIBS to OFF, but the prefix has only
+    # static libraries there: Boost would then refuse them. Turn it back
     # on each time.
     function(robotik_static_boost p_variable p_access p_value)
         if(p_access STREQUAL "MODIFIED_ACCESS" AND NOT p_value)

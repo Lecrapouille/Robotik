@@ -77,7 +77,7 @@ ruckig.TYPE := static
 # Not the cloud client (Ruckig Pro over the network).
 ruckig.SOURCES := src/ruckig/brake.cpp src/ruckig/position_*.cpp src/ruckig/velocity_*.cpp
 ruckig.PUBLIC_INCLUDES := include
-ruckig.CXXFLAGS := -w
+ruckig.CXXFLAGS := -w -D_USE_MATH_DEFINES
 
 ################################################################################
 ### cpp-httplib: HTTP client of the language models, header only, with
@@ -95,9 +95,15 @@ TARGETS += kairos
 kairos.GIT := https://github.com/PlanSys2/kairos.git
 kairos.VERSION := 1.0.7
 kairos.TYPE := cmake
-ifeq ($(TARGET_OS),Emscripten)
-    # The page has no shared library: Kairos is its static libraries.
+ifneq ($(filter Emscripten Windows,$(TARGET_OS)),)
+    # The page has no shared library, and the DLL of Kairos exports nothing
+    # to its own libraries: Kairos is its static libraries.
     kairos.CMAKE_ARGS := -DKAIROS_BUILD_TESTS=OFF -DKAIROS_BUILD_CLI=OFF -DKAIROS_SHARED=OFF
+    kairos.PUBLIC_DEFINES := KAIROS_STATIC_DEFINE
+    ifeq ($(TARGET_OS),Windows)
+        # Two POSIX functions Windows does not have.
+        kairos.CMAKE_ARGS += "-DCMAKE_CXX_FLAGS=-isystem $(abspath $(HERE)windows)"
+    endif
     kairos.LIBRARIES := kairos kairos_orchestrator kairos_validate kairos_temporal kairos_plan \
         kairos_search kairos_heuristics kairos_sas kairos_normalize kairos_ground kairos_lift \
         kairos_state kairos_semantic kairos_pddl kairos_core
@@ -176,13 +182,36 @@ ifeq ($(TARGET_OS),Emscripten)
         boost_filesystem boost_serialization boost_atomic \
         mujoco ccd qhullstatic_r tinyobjloader miniz tinyxml2
 else
+ifeq ($(TARGET_OS),Windows)
+    # MuJoCo is a DLL, the others are static (external/cmake/CMakeLists.txt).
+    physics.LIBRARIES := pinocchio_parsers pinocchio_default urdfdom_model console_bridge \
+        boost_filesystem boost_serialization boost_atomic libmujoco.dll.a tinyxml2
+else
     # Shared libraries: they bring the ones they need.
     physics.LIBRARIES := libpinocchio_parsers$(PHYSICS_LIB_EXT) libpinocchio_default$(PHYSICS_LIB_EXT) \
         libmujoco$(PHYSICS_LIB_EXT)
 endif
+endif
 physics.PUBLIC_DEFINES := PINOCCHIO_ENABLE_TEMPLATE_INSTANTIATION PINOCCHIO_WITH_URDFDOM \
     PINOCCHIO_URDFDOM_HEADERS_MAJOR_VERSION=3 PINOCCHIO_URDFDOM_HEADERS_MINOR_VERSION=0 \
-    PINOCCHIO_URDFDOM_HEADERS_PATCH_VERSION=1 BOOST_FUSION_INVOKE_MAX_ARITY=12
+    PINOCCHIO_URDFDOM_HEADERS_PATCH_VERSION=1 BOOST_FUSION_INVOKE_MAX_ARITY=12 \
+    BOOST_VARIANT_LIMIT_TYPES=30 BOOST_MPL_LIMIT_LIST_SIZE=30 BOOST_MPL_LIMIT_VECTOR_SIZE=30 \
+    BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS
+ifeq ($(TARGET_OS),Windows)
+    # An object file of Windows holds 65535 sections at most; the templates of
+    # Eigen and Pinocchio make more.
+    CXXFLAGS += -Wa,-mbig-obj
+    # A static library used by two DLL is in both, and a program that links
+    # both sees it twice: the first copy is taken.
+    LDFLAGS += -Wl,--allow-multiple-definition
+    # The headers of Pinocchio take every Windows compiler for MSVC. M_PI is
+    # not in the standard: MinGW hides it with -std=c++20.
+    physics.PUBLIC_DEFINES += __FUNCSIG__=__PRETTY_FUNCTION__ _USE_MATH_DEFINES \
+        PINOCCHIO_STATIC PINOCCHIO_PARSERS_STATIC \
+        PINOCCHIO_EXPLICIT_INSTANTIATION_DECLARATION_DLLAPI= \
+        PINOCCHIO_EXPLICIT_INSTANTIATION_DEFINITION_DLLAPI= \
+        URDFDOM_STATIC CONSOLE_BRIDGE_STATIC_DEFINE
+endif
 
 else
 
@@ -194,7 +223,7 @@ forge.PATH := forge
 forge.PUBLIC_INCLUDES := include include/eigen3
 # What the CMake package of Pinocchio gives its users: without them,
 # Boost cannot hold its 25 joint types in one variant.
-forge.PUBLIC_DEFINES := BOOST_MPL_LIMIT_LIST_SIZE=30 BOOST_MPL_LIMIT_VECTOR_SIZE=30 \
+forge.PUBLIC_DEFINES := BOOST_VARIANT_LIMIT_TYPES=30 BOOST_MPL_LIMIT_LIST_SIZE=30 BOOST_MPL_LIMIT_VECTOR_SIZE=30 \
     BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS BOOST_FUSION_INVOKE_MAX_ARITY=12 \
     PINOCCHIO_ENABLE_TEMPLATE_INSTANTIATION
 # Pinocchio of conda-forge is built for the baseline x86_64. Code built for

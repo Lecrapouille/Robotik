@@ -36,6 +36,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Common/Os.hpp"
 #include "RobotIK/Common/Result.hpp"
 
 #include <chrono>
@@ -238,8 +239,7 @@ public:
     {
         std::time_t const now = std::chrono::system_clock::to_time_t(
             std::chrono::system_clock::now());
-        std::tm local{};
-        localtime_r(&now, &local);
+        std::tm const local = os::getLocalTime(now);
         return Seconds(local.tm_hour * 3600.0 + local.tm_min * 60.0 +
                        local.tm_sec);
     }

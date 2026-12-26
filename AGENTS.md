@@ -231,6 +231,12 @@ sources. At run time the hosts find the built packages with
 
 ## Rules that are easy to break
 
+- No `#if` nor `#define` in the code, above all in librobotik-rt. What depends
+  on the system (Windows, macOS, web page) is a function of `Common/Os.hpp`,
+  written in `Common/Os.cpp` alone; a number is a `static constexpr`; a macro
+  a third party wants goes in the `.mk`. Left on purpose: `ROBOTIK_TRY*`
+  (Result.hpp) and `Common/Raise.hpp` (compiled without exceptions).
+
 - Every new design asks: does it run at every control period? If yes:
   no allocation, no search by name, no exception, no lock, no
   `std::function` in the cycle; memory and handles before `activate`
