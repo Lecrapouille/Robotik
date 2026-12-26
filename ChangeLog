@@ -1,3 +1,10 @@
+Next version:
+    * RobotIK builds on macOS and Windows; what depends on the system is in
+      Common/Os.cpp alone
+    * PeriodicThread: the same work at a fixed period, in a thread of its own
+    * ThreadedBackend: the driver of the motors in such a thread; the mission may
+      be late, the motors are not
+
 Version 0.4.0:
     * Library split in three layers, Robot, Task and Package, over Common;
       make check-layers refuses an include upwards
