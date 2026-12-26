@@ -19,12 +19,13 @@
 //! {
 //!     robotik::PlanningDomain& domain = p_mission.planning();
 //!     // State: computed on the beliefs, never on the ground truth.
-//!     domain.observe("holding", [](robotik::CellContext const& p_context,
-//!                                  robotik::Args p_args) {
-//!         return robotik::truth(
-//!             heldObject(robotik::onlyRobot(p_context)) == p_args[0]);
+//!     domain.observe("holding", robotik::observers::isHolding); // ready made
+//!     domain.observe("open", [](robotik::CellContext const& p_context,
+//!                               robotik::Args p_args) {
+//!         return p_context.beliefs.recall("open_" + p_args[0]) > 0.0;
 //!     });
-//!     // Action -> behavior tree nodes; {0} is the first argument.
+//!     // Action -> behavior tree nodes; {0} is the first argument. Without
+//!     // this line, (pick ?c) runs the skill Pick(?c).
 //!     domain.bind("pick", { "Approach({0})", "Reach({0})", "Grasp({0})" });
 //!     // A node reading a blackboard value: parameters set it per step.
 //!     domain.bind("dip", { "Dip" }, { { "color", "{0}" } });
@@ -33,17 +34,18 @@
 //!
 //! Arguments are entity ids as written in the world file. Every predicate
 //! needs an observer, a rule, a fact of the scenario or a @c :derived rule, and
-//! every action a binding: the scenario is refused otherwise.
+//! every action a skill of its name or a binding: the scenario is refused
+//! otherwise.
 //!
 //! @par Contract
 //! - Promises: observers read beliefs, never the truth.
-//! - Expects: every predicate has an observer, a fact or a derived rule, and
-//!   every action a binding.
+//! - Expects: every predicate has an observer, a fact or a derived rule.
 //! - Errors: an argument index out of range throws @c std::out_of_range.
 // ****************************************************************************
 
 #pragma once
 
+#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
 
 #include <functional>
@@ -59,11 +61,6 @@ namespace robotik
 {
 
 class Beliefs;
-struct CellContext;
-
-//! Arguments of an observed atom: entity ids, in the order of the PDDL
-//! parameters.
-using Args = std::span<std::string const>;
 
 //! Value of a predicate for these arguments, from the beliefs. Return
 //! @c Truth::Unknown when the beliefs cannot tell.
@@ -195,11 +192,20 @@ public:
 
     // -------------------------------------------------------------------------
     //! Tells how to read a predicate on the beliefs. Replaces a previous
-    //! observer of the same predicate.
+    //! observer of the same predicate. The usual ones are ready made
+    //! (@ref robotik::observers).
     //! @param p_predicate PDDL predicate name.
-    //! @param p_observer Function computing its value.
+    //! @param p_observer Function of a @ref CellContext and @ref Args; it
+    //!   answers a @c bool, or a @ref Truth when the beliefs may not tell.
     // -------------------------------------------------------------------------
-    void observe(std::string_view p_predicate, Observer p_observer);
+    template <typename F>
+    void observe(std::string_view p_predicate, F p_observer)
+    {
+        m_observers[lowerCase(p_predicate)] =
+            [read = std::move(p_observer)](CellContext const& p_context,
+                                           Args p_args)
+        { return truth(read(p_context, p_args)); };
+    }
 
     // -------------------------------------------------------------------------
     //! Tells how to compute a predicate from others. Prefer a @c :derived
@@ -211,15 +217,23 @@ public:
     //! p_domain.derive("full", [](robotik::Facts const& f, robotik::Args a)
     //! {
     //!     auto const toys = f.getObjects("toy");
-    //!     return robotik::truth(std::ranges::count_if(toys, [&](auto& t)
+    //!     return std::ranges::count_if(toys, [&](auto& t)
     //!         { return f.is("inside", { t, a[0] }) == robotik::Truth::True;
-    //!         }) >= 4);
+    //!         }) >= 4;
     //! });
     //! @endcode
     //! @param p_predicate PDDL predicate name.
-    //! @param p_derivation Function computing it.
+    //! @param p_derivation Function of @ref Facts and @ref Args; it answers a
+    //!   @c bool or a @ref Truth.
     // -------------------------------------------------------------------------
-    void derive(std::string_view p_predicate, Derivation p_derivation);
+    template <typename F>
+    void derive(std::string_view p_predicate, F p_derivation)
+    {
+        m_derivations[lowerCase(p_predicate)] =
+            [compute = std::move(p_derivation)](Facts const& p_facts,
+                                                Args p_args)
+        { return truth(compute(p_facts, p_args)); };
+    }
 
     // -------------------------------------------------------------------------
     //! @param p_predicate PDDL predicate name.
@@ -238,7 +252,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Tells which nodes run an action. Replaces a previous binding.
+    //! Tells which nodes run an action. Replaces a previous binding. Not
+    //! needed when one skill does the action: @c (pick_up ?c) runs the skill
+    //! @c PickUp(?cup) by itself.
     //! @param p_action PDDL action name.
     //! @param p_nodes Node names, run in order; @c {0} is the first argument.
     //! @param p_parameters Blackboard values set for the step.

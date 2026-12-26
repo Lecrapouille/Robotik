@@ -26,10 +26,11 @@
 //!   a robot with a microphone and a speaker. What a person may ask is
 //!   decided in C++, in @c ScenarioLogic::setup: every skill with a
 //!   @ref robotik::SkillSpec::description, every goal the logic offers
-//!   (@ref robotik::PlanningDomain::offer) and every tool it binds
+//!   (@ref robotik::PlanningDomain::offer; none when a behavior tree or a
+//!   GRAFCET drives the robots) and every tool it binds
 //!   (@ref robotik::MissionDialog::tools). The scenario cannot hide one.
-//! - Errors: nothing to offer, an offered predicate unknown to the domain or
-//!   without a planner, a default of an unknown tool, argument or object, a
+//! - Errors: nothing to offer, an offered predicate unknown to the domain, a
+//!   default of an unknown tool, argument or object, a
 //!   skill and a tool with the same name, or a model that cannot be made (a
 //!   provider the program does not offer, no key) throw
 //!   @c std::runtime_error when the mission is built.
@@ -47,7 +48,6 @@
 #include "RobotIK/Autonomy/Dialog/Tools.hpp"
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
-#include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Common/Status.hpp"
 #include "RobotIK/Mission/Agenda.hpp"
@@ -55,8 +55,6 @@
 
 #include "Compages/Core/NotCopiable.hpp"
 
-#include <deque>
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -67,6 +65,7 @@ namespace robotik
 
 class Mission;
 class Microphone;
+class RobotTeam;
 class Speaker;
 
 //! Name of the skill that runs while the language model thinks: its delay
@@ -83,21 +82,15 @@ inline constexpr std::string_view REPLY_SKILL = "Reply";
 //! How: each step it reads the new sentences of the microphone, gives the
 //! model the beliefs as text, says the questions, and starts what a tool
 //! returns (@ref Launch): a skill (@ref SkillScheduler::request, or a memory
-//! fact @c tool_<skill> for a behavior tree), a goal (@ref Mission::achieve),
-//! or words.
+//! fact @c tool_<skill> for a behavior tree), a goal (@ref Mission::submit),
+//! or words. It chooses nothing: the mission orders the goals, decides which
+//! question is worth asking, and tells the dialog how a goal ends.
 //!
-//! With a role (@ref RoleSpec) the requests go to the @ref Agenda of the
-//! mission: the robot does them one after the other. When no plan reaches a
-//! goal, it asks a person for what it misses (@ref PlanningDomain::ask), and
-//! tells how the goal ends.
-//!
-//! Limits: one robot listens; one request at a time without a role
-//! (@ref DialogSpec::on_busy).
-//! A finished goal does not end the run: the robot waits for the next
-//! request. A scenario with @c user: lines ends when the last one is done
-//! (@ref isIdle); else with @c stop_when or its timeout. With several
-//! robots, a skill offered by its short name (@c Home) runs on each robot
-//! that has it.
+//! Limits: one robot listens. A finished goal does not end the run: the robot
+//! waits for the next request. A scenario with @c user: lines ends when the
+//! last one is done (@ref isIdle); else with @c stop_when or its timeout. With
+//! several robots, a skill offered by its short name (@c Home) runs on each
+//! robot that has it.
 //!
 //! @code
 //! // A skill with a description is offered: the tool "home".
@@ -251,82 +244,70 @@ public:
 
 private:
 
+    // --- What the mission calls ----------------------------------------------
+
     //! Binds the goal tools, chooses the model, starts the conversation.
     void start(Mission& p_mission);
     //! Reads, thinks, speaks, starts.
     void step(Mission& p_mission);
     //! Forgets the exchange (a new run).
     void reset();
-    //! Binds a tool for each skill with a description.
-    void bindSkills(SkillScheduler const& p_skills);
-    //! A goal of a request ended.
-    void ended(Mission& p_mission, Status p_status);
-    //! A question the robot could ask to reach a goal.
-    struct Question
-    {
-        std::size_t rule = 0U;          //!< Index in PlanningDomain::getAsked.
-        std::vector<std::string> known; //!< Arguments known, as entity ids.
-        std::string key{};              //!< "expected espresso".
-    };
-
-    //! Lists the questions about the objects of this goal, not asked yet:
-    //! @ref nextQuestion then finds one worth asking.
-    void prepareQuestions(Mission const& p_mission, AgendaGoal const& p_goal);
-    //! Asks the first question whose answer would give a plan. A question no
-    //! answer of which helps is not asked: a person is not disturbed for
-    //! nothing.
-    //! @return The key of the question asked; empty when none helps; nothing
-    //!   while the planner searches.
-    [[nodiscard]] std::optional<std::string>
-    nextQuestion(Mission& p_mission, AgendaGoal const& p_goal);
-    //! The beliefs of the robot if any answer to @p p_question came.
-    [[nodiscard]] Beliefs suppose(Mission const& p_mission,
-                                  Question const& p_question) const;
-    //! A goal of the agenda ended: tells the person who asked for it.
+    //! Asks a person for a fact.
+    //! @param p_rule What is asked.
+    //! @param p_known Its arguments but the last one, as entity ids.
+    //! @param p_speaker Who is asked; empty: the last person who spoke.
+    void ask(AskRule const& p_rule,
+             std::vector<std::string> const& p_known,
+             std::string const& p_speaker);
+    //! @return True while something goes on with a person: the model thinks, a
+    //!   sentence waits, or a question waits for its answer.
+    [[nodiscard]] bool isTalking() const;
+    //! Takes back the question of @ref ask: nobody needs the answer any more.
+    void withdrawQuestion();
+    //! Waits for the answer no more.
+    void dropQuestion();
+    //! A goal ended: tells the person who asked for it.
     //! @param p_failure Why it is not reached; @c None when it is.
     //! @param p_sure The beliefs show that it is reached: a robot that
     //!   cannot see its work does not say that it is done.
-    void concluded(AgendaGoal const& p_goal,
-                   PlanFailure p_failure,
-                   bool p_sure = false);
-    //! Gives up the goal parked when no answer will come.
-    void watchQuestion(Mission& p_mission);
-    //! Goals offered that the role serves; all of them without @c serve.
-    [[nodiscard]] static std::vector<std::string>
-    servedGoals(Mission const& p_mission);
-    //! Entity id of a PDDL object name (lower case).
-    [[nodiscard]] std::string idOf(std::string const& p_name) const;
-    //! Gives a request to the agenda.
-    void enqueue(Mission& p_mission, Launch const& p_launch);
-    //! Requests skills, and remembers that the dialog did.
-    void request(Mission& p_mission, std::vector<SkillId> const& p_ids);
-    //! Stops what drives the robot when the skill is an urgent one.
-    //! @return False for another skill: nothing is done.
-    [[nodiscard]] bool stop(Mission& p_mission, std::string const& p_skill);
+    void
+    concluded(AgendaGoal const& p_goal, PlanFailure p_failure, bool p_sure);
+
+    // --- Steps of start() ----------------------------------------------------
+
+    //! Finds the robot that talks, its microphone and its speaker.
+    void bindRobot(RobotTeam& p_team);
+    //! Binds a tool for each goal served and each fact a person may tell.
+    void bindDomain(Mission const& p_mission);
+    //! Binds a tool for each skill with a description.
+    void bindSkills(SkillScheduler const& p_skills);
+    //! Sets the values a role fixes, and those never asked.
+    void bindValues(Mission const& p_mission);
+    //! Opens the model of the spec, unless the logic gave one.
+    void openModel();
+
+    // --- Steps of step() -----------------------------------------------------
+
     //! Starts what a tool returned.
     void launch(Mission& p_mission, Launch const& p_launch);
+    //! Runs a skill a person asked for.
+    void launchSkill(Mission& p_mission, std::string const& p_name);
+    //! Gives a goal to the mission, or says why not.
+    void launchGoal(Mission& p_mission, Goal const& p_goal);
+    //! Requests skills, and remembers that the dialog did.
+    void request(Mission& p_mission, std::vector<SkillId> const& p_ids);
     //! The robot says words, to the person who asked.
     void say(Mission& p_mission, std::string p_id, std::string p_text,
              std::vector<std::string> p_asks = {});
-    //! Objects the robot knows, by PDDL type.
+    //! Objects the robot knows, by PDDL type; by kind without a domain.
     [[nodiscard]] ObjectsByType objects(Mission const& p_mission) const;
 
     DialogSpec m_spec;
     DialogTools m_tools;
     std::unique_ptr<LanguageModel> m_model;
     std::unique_ptr<Conversation> m_conversation;
-    //! The planner of the scenario as written: restored by a reset.
-    std::optional<PlannerSpec> m_start;
-    //! The planner of the scenario, without goal: each request adds its own.
-    std::optional<PlannerSpec> m_base;
-    //! The planning domain, when the scenario has a planner.
-    std::optional<DomainSchema> m_domain;
-    //! Words by entity id.
-    std::map<std::string, std::vector<std::string>, std::less<>> m_words;
     //! Skills a request started: the robot is idle when none runs.
     std::vector<SkillId> m_launched;
-    //! Each entity id and its kind.
-    std::vector<std::pair<std::string, std::string>> m_entities;
     //! The robot that listens and speaks.
     std::string m_robot;
     //! Devices owned by the robot and checked in start().
@@ -336,16 +317,8 @@ private:
     std::size_t m_heard = 0U;
     //! Who asked the request in progress.
     std::string m_speaker;
-    //! A goal of a request runs (without a role).
-    bool m_busy = false;
-    //! Questions not examined yet for the goal that failed.
-    std::deque<Question> m_questions;
-    //! Tool of the question of the robot that is open, or empty.
+    //! Tool of the question of @ref ask that is open, or empty.
     std::string m_asked_tool;
-    //! Goal that needs its answer.
-    GoalId m_asked_for{};
-    //! When the robot asked for a fact, on the clock of the mission.
-    Seconds m_asked_at{};
     //! When the robot asked its last question, whoever it asked.
     Seconds m_waiting_since{};
     //! The skill Reply, added at the start.

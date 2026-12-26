@@ -11,7 +11,7 @@ src/sim/                  robotik-sim (ImGui window, panels; --headless runs as 
 src/run/                  robotik-run (a main of one line: the headless run of src/host/)
 src/host/                 robotik-host, shared by the hosts: the command line of the headless run and what it prints, and the TCP socket of another simulator (--external)
 src/llm/                  robotik-llm-http, linked by the hosts: the language models over HTTP (OpenAI chat format, Anthropic Messages)
-src/prolog/               robotik-prolog, linked by the hosts when SWI-Prolog is installed: the rules of a scenario (planner.rules)
+src/prolog/               robotik-prolog, linked by the hosts when SWI-Prolog is installed: the rules of a scenario (rules: x.pl)
 demos/<Name>/             one plugin each; demos/plugin.mk is the shared build recipe
 data/packs/<id>/          shared asset packs (robots, tools)
 tests/                    unit tests (GoogleTest)
@@ -31,13 +31,13 @@ external/                 third-party sources (downloaded)
 | `Simulation/Assets/` | `AssetPack` (a `pack.yaml`), `AssetResolver` (`robotik.tools.vacuum` → file), `Config.hpp` (editable YAML tree) |
 | `Simulation/Scene/Components/` | Compages components for robots and objects |
 | `Simulation/Cell/` | `CellDesc` (entities, physics fidelity, assets: what exists), `RoboticCell` (a `RobotTeam` with objects, physics, scenes, truth, world queries) |
-| `Mission/` | `MissionSpec` (controller, perception, dialog: what to do), `Mission` (on a `RobotTeam`: controller, scheduler, beliefs, cameras; no truth), `MissionDialog` (microphone, language model, speaker); private, in `src/RobotIK/Mission/`: `MethodRunner` (one method at a time: a tree, a plan or a GRAFCET), `Supervisor` (which goal, by which method), `CameraFeed` (pictures to beliefs), `MissionQueries`, `StandardSkills` |
+| `Mission/` | `MissionSpec` (knowledge, role, planner, controller, perception, dialog: what to do), `Agenda` (the goals and their order), `Mission` (on a `RobotTeam`: controller, scheduler, beliefs, cameras; no truth), `MissionDialog` (microphone, language model, speaker); private, in `src/RobotIK/Mission/`: `MethodRunner` (one method at a time: a tree, a plan or a GRAFCET), `Supervisor` (which goal, by which method), `Inquiry` (which question is worth asking), `RoleCheck` (what is checked before the run), `CameraFeed` (pictures to beliefs), `MissionQueries`, `StandardSkills` |
 | `Autonomy/` | `Context.hpp` (`RobotContext`, `CellContext`), `Beliefs.hpp` (`Beliefs`) |
-| `Autonomy/Skills/` | `Skill`, `CellSkill`, `SkillScheduler`, `MotionSkills` (`Home`, `MoveJoint(s)`, `MoveTCP`, `Stop`), `SkillNodes` (the only header that includes BlackThorn) |
+| `Autonomy/Skills/` | `Skill`, `CellSkill`, `SkillScheduler`, `MotionSkills` (`Home`, `MoveJoint(s)`, `MoveTCP`, `Stop`), `ObjectSkills` (`Detect`, `Above`, `Grasp`, `Release`), `SkillNodes` (the only header that includes BlackThorn) |
 | `Autonomy/Perception/` | `CameraDetector` and `PerceptionPipeline` (`CameraDetector.hpp`), `Detection`, `Localization`, `PersonTracker` |
 | `Autonomy/Dialog/` | `Conversation`, `LanguageModel`, `Tools` (dialog tools), `DomainTools`, `Describe` |
 | `Autonomy/Grafcet/` | `GrafcetSpec`, `GrafcetController` |
-| `Autonomy/Planning/` | public: `Pddl` (symbols, domain schema), `PlannerSpec`, `PlanningDomain` (observers, bindings), `PlanExecutor` (plan → behavior tree, checks, replans), `PlanTypes`; private, in `src/RobotIK/Autonomy/Planning/`: `PlanningEngine` (Kairos behind it), `PlanGraph`, `Backchaining`, `Kairos/` |
+| `Autonomy/Planning/` | public: `Pddl` (symbols, goals, domain schema), `PlannerSpec` (`KnowledgeSpec`: the files; `PlannerSpec`: the settings), `PlanningDomain` (observers, bindings, questions), `Observers` (ready to use), `Knowledge` (is a fact true now), `InferenceEngine` (a language of rules), `PlanExecutor` (plan → behavior tree, checks, replans), `PlanTypes`; private, in `src/RobotIK/Autonomy/Planning/`: `PlanningEngine` (Kairos behind it), `PlanGraph`, `TreeText`, `ReactivePlan` and `Backchaining` (PA-BT), `Kairos/` |
 | `Simulation/Cell/Grasp/` | `GraspModel`: how a gripper holds an object, per physics fidelity (`AbstractGrasp`, `RigidGrasp`); container geometry |
 | `Simulation/Story/` | Actors, events, queries and actions in a simulated mission |
 | `Simulation/Faults/` | `FaultInjector` changes the availability of resources during a scenario |

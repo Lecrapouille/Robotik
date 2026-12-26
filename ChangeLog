@@ -1,4 +1,27 @@
 Next version:
+    * Mission::submit is the only way to give a goal, also without a role; the
+      first one starts the mission. Mission::achieve is removed. A failed
+      start is never half done
+    * One Knowledge and one planner per mission. KnowledgeSpec (domain, facts,
+      rules) apart from PlannerSpec (how it searches); Goal: literals or PDDL
+    * mission.domain, facts and rules beside the goals (planning.domain still
+      works); controller.knowledge gives facts to a behavior tree or a GRAFCET
+    * Mission::getDiagnostics in place of planner, tree, getAgenda, getAttempts,
+      getDetectionCamera and stalledSteps; pause and resume in place of
+      pauseController and resumeController; cancel() drops every goal
+    * One skill for every object: skills.add({ .name = "Grasp(?object)" }, maker),
+      SkillScheduler::obtain, serves
+    * An action without a binding runs the skill of the same name
+    * robotik::observers (isHolding, isHandEmpty, isInside, isSeen); an observer
+      may return a bool; ObjectSkills.hpp: DetectSkill, AboveSkill, GraspSkill,
+      ReleaseSkill, addGripperSkills
+    * LogicPlugin: one logic for every scenario, a plugin in two lines;
+      ScenarioPlugin takes a default logic; StandaloneMission::open takes a
+      function in place of a ScenarioLogic
+    * A person may ask for a goal that a rule computes (offer("sorted"))
+    * The last words of the robot are in the story when the run ends
+    * Sorter: a tutorial plugin that plans, deduces and talks in 20 lines of C++
+    * doc: which piece for which job, how a mission decides, a robot that reasons
     * controller.decision_period: the skills now move at each step; only the
       choice of the skill waits for the period
     * One answer for a fact: (believed ...), a GRAFCET and the text given to

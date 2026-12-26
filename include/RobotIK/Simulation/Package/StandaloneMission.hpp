@@ -54,6 +54,7 @@
 #include "Compages/Core/NotCopiable.hpp"
 #include "Compages/World/World.hpp"
 
+#include <functional>
 #include <memory>
 
 namespace robotik
@@ -90,6 +91,24 @@ public:
     open(CellDesc p_desc,
          SimulatedMissionSpec p_spec = {},
          ScenarioLogic* p_logic = nullptr);
+
+    // -------------------------------------------------------------------------
+    //! The same, for a program that needs no class of its own: one function
+    //! gives the skills and what the robot sees, before the mission starts.
+    //!
+    //! @code
+    //! StandaloneMission::open(cell, spec, [](SimulatedMission& p_mission)
+    //! {
+    //!     p_mission.skills().add<MoveJointSkill>({ .name = "Raise" },
+    //!                                            "joint2", 0.5_rad);
+    //! });
+    //! @endcode
+    //! @param p_setup Called once, as @ref ScenarioLogic::setup.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<StandaloneMission>
+    open(CellDesc p_desc,
+         SimulatedMissionSpec p_spec,
+         std::function<void(SimulatedMission&)> p_setup);
 
     // -------------------------------------------------------------------------
     //! One step of the mission: the controller, the physics, the sensors,
@@ -140,6 +159,8 @@ private:
 
     //! ECS world holding the entities; declared first, destroyed last.
     std::unique_ptr<compages::world::World> m_world;
+    //! The logic around a setup function, or null.
+    std::unique_ptr<ScenarioLogic> m_logic;
     //! The mission and its cell.
     std::unique_ptr<SimulatedMission> m_mission;
 };

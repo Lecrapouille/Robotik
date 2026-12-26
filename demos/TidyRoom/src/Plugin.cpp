@@ -9,27 +9,8 @@
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
-// ****************************************************************************
-//! The plugin: a room to keep tidy.
-// ****************************************************************************
-class TidyRoomPlugin final: public robotik::ScenarioPlugin
-{
-public:
-
-    // -----------------------------------------------------------------------------
-    //! The id must match plugin.id in plugin.yaml.
-    static robotik::PluginInfo describe()
-    {
-        return { .id = "robotik.tidy_room" };
-    }
-
-    // -----------------------------------------------------------------------------
-    TidyRoomPlugin()
-        : ScenarioPlugin(
-              { { "tidy_room", robotik::logic<tidy_room::TidyLogic>() },
-                { "tidy_by_kind", robotik::logic<tidy_room::TidyLogic>() } })
-    {
-    }
-};
+//! The plugin: a room to keep tidy. Its scenarios differ by their files only.
+using TidyRoomPlugin =
+    robotik::LogicPlugin<tidy_room::TidyLogic, "robotik.tidy_room">;
 
 ROBOTIK_EXPORT_PLUGIN(TidyRoomPlugin)

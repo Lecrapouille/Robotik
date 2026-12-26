@@ -14,8 +14,7 @@ mission:
     language of the person.
   serve: (on ?cup ?place)     # "an espresso at the first table, please"
   rest: (at station)          # when nobody wants anything
-  planning:
-    domain: scenarios/cafe_vision.domain.pddl
+  domain: scenarios/cafe_vision.domain.pddl
 ```
 
 ## 🎬 What happens with this role
@@ -111,7 +110,7 @@ An answer goes in the [beliefs](../architecture/10-truth-and-belief.md) of the r
 
 A keyword ("stop") passes before everything: the sentences that wait, the request in progress, and the language model that thinks. The robot drops every goal and cancels the skills of the plan in the same step.
 
-It works the same way without a role: a behavior tree is left and starts again from its root at the next request; a GRAFCET waits until a program calls `Mission::resumeController`.
+It works the same way without a role: a behavior tree is left and starts again from its root at the next request; a GRAFCET waits until a program calls `Mission::resume`.
 
 This stop is a sentence, heard by a microphone and read by a program. It is not a safety function. A real robot needs an emergency stop that cuts the power of the motors without any of this code.
 
@@ -142,12 +141,13 @@ The last argument of an asked predicate is the unknown one: `(expected ?c - cup 
 
 A role chooses among these capabilities. If `serve` names a goal that the plugin does not offer, the mission does not start, and the message says so. An argument written without `?` is fixed: with `(on ?cup table1)`, the robot never asks for the table. If a person, or a language model that makes a mistake, names another table, the robot refuses and says why. It does not serve the first table without a word.
 
-A program can also give a goal, without words. The agenda does it when its turn comes, with the same recipes, plans and questions:
+A program can also give a goal, without words. It uses the same door as the dialog: the agenda does the goal when its turn comes, with the same recipes, plans and questions. A mission needs no role for that, only a domain:
 
 ```cpp
 robotik::GoalId const goal = mission.submit("(on espresso table1)").take();
 mission.getGoalState(goal); // Waiting, Running, Asking, Reached, Failed or Cancelled
 mission.cancel(goal);       // its skills end; the other goals stay
+mission.cancel();           // every goal
 mission.evaluate("(on espresso table1)"); // what the robot believes now
 ```
 
@@ -155,7 +155,7 @@ The sentences are not fixed either. The C++ gives the meaning in plain words. A 
 
 ## ⏳ The robot does not stop to think
 
-A search can last. By default the step of the mission waits for the plan: the simulated time does not move, and nothing changes in the runs that exist. Two keys of `planning` move the search to its own thread:
+A search can last. By default the step of the mission waits for the plan: the simulated time does not move, and nothing changes in the runs that exist. Two keys of the section `planning:` move the search to its own thread:
 
 - `latency: 0.2` gives the plan 0.2 s of the clock of the mission after the request, on every computer. The robot keeps its balance meanwhile. Two runs with the same seed stay the same. Use it in a simulation.
 - `background: true` never waits. The robot uses the plan at the first decision after it is found. Two runs can differ. Use it on a real robot.
@@ -180,8 +180,7 @@ mission:
       when: (hand_empty)
       behavior_tree: scenarios/quick_pick.bt.yaml
       timeout: 40
-  planning:
-    domain: scenarios/pick_and_place.domain.pddl
+  domain: scenarios/pick_and_place.domain.pddl
 ```
 
 The tree does not say when it runs, and the goal does not say how. `achieves` is the only link between them. The part of the mission that chooses is the **supervisor**. For each goal, it does this:
@@ -236,8 +235,7 @@ A request ends. A tidy room does not: a child takes a toy out, and the room is n
 # demos/TidyRoom/scenarios/tidy_room.scenario.yaml
 mission:
   keep: (tidy ?toy)
-  planning:
-    domain: scenarios/tidy_room.domain.pddl
+  domain: scenarios/tidy_room.domain.pddl
 ```
 
 When the robot is free, it reads `(tidy ...)` for each toy in its beliefs. It takes one toy among those that are false, plans for this toy only, and looks again. So the next toy is chosen in the room as it is then, not as it was at the start.
@@ -273,7 +271,7 @@ A role is less predictable than a tree. Do not test its sentences or the order o
 - What a person says is believed until somebody says something else or the run ends. It has no confidence and does not grow old.
 - The robot supposes all the answers at once, with one search. It may ask a question although only two answers together would give a plan.
 - The robot asks about the objects named in the goal. It does not ask for a goal with an open argument ("any cup").
-- `submit` needs a role. Without one, `Mission::achieve` replaces the goal in progress.
+- `submit` needs a mission that the planner may drive. When a behavior tree or a GRAFCET is in charge, it refuses the goal and says why.
 - The recipes are tried in the order of the file. The supervisor does not compare their time or their chances of success.
 - A recipe reaches a goal of one literal. `goals:` with several literals goes to the planner, because a recipe for one of them may undo another.
 - A recipe is a whole way to a goal, not a step inside a plan: the planner does not use it as an action.
@@ -292,10 +290,14 @@ The next steps are in the [roadmap of the missions](../roadmap-missions.md).
 | `include/RobotIK/Autonomy/Planning/PlanningDomain.hpp` | `observe`, `derive`, `offer`, `ask` |
 | `include/RobotIK/Autonomy/Planning/Knowledge.hpp` | whether a fact is true for the robot now, rules included |
 | `src/RobotIK/Mission/Supervisor.cpp` | which goal, by which method, and what follows a failure |
+| `src/RobotIK/Mission/Inquiry.cpp` | which question is worth asking |
+| `src/RobotIK/Mission/RoleCheck.cpp` | what is checked before the run |
 | `src/RobotIK/Mission/MethodRunner.cpp` | runs the method: a tree, a plan or a GRAFCET |
 | `tests/Mission/TestRole.cpp` | a small shop without a simulator: each situation of this page |
 
 ## 🔗 See also
 
+- [Which piece for which job](14-which-piece-for-which-job.md): when a role is the right piece, and when it is not.
+- [How a mission decides](../architecture/16-how-a-mission-decides.md): the classes, from a sentence to a motion.
 - [The scenario file: Mission](../reference/04-scenario-file.md#-mission): every key.
 - [A humanoid serves coffee](../case-studies/humanoid-coffee.md): the same robot with a goal in its scenario.

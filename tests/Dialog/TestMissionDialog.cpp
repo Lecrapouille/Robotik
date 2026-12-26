@@ -639,9 +639,16 @@ TEST(MissionDialog, AnOfferedGoalNeedsAPlanner)
     ASSERT_TRUE(read) << read.error();
     GoalLogic logic({ "near" });
     auto opened = robotik::StandaloneSimulation::open(read.value(), &logic);
-    ASSERT_FALSE(opened);
-    EXPECT_NE(opened.error().find("planner"), std::string::npos)
-        << opened.error();
+    ASSERT_TRUE(opened) << opened.error();
+    // Without a domain nothing could reach it: the person is not told of it.
+    robotik::SimulatedMission const& mission =
+        opened.value().simulation().mission();
+    std::vector<robotik::ToolSpec> const tools =
+        mission.findDialog()->getOfferedTools(mission);
+    EXPECT_FALSE(tools.empty());
+    EXPECT_TRUE(std::ranges::none_of(
+        tools,
+        [](auto const& p_tool) { return p_tool.name == "achieve_near"; }));
 }
 
 // -----------------------------------------------------------------------------

@@ -49,8 +49,38 @@ static Result<std::vector<Literal>> readLiterals(ConfigNode const& p_node,
 }
 
 // -----------------------------------------------------------------------------
-Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
-                                ConfigNode const& p_node)
+Result<KnowledgeSpec> readKnowledge(std::filesystem::path const& p_root,
+                                    ConfigNode const& p_node,
+                                    std::string const& p_section)
+{
+    KnowledgeSpec spec;
+    ROBOTIK_TRY_ASSIGN(spec.domain, packageFile(p_root, p_node.text("domain")));
+    if (spec.domain.empty())
+    {
+        return failure(p_section +
+                       ".domain is required (a PDDL file of the package)");
+    }
+    ROBOTIK_TRY_ASSIGN(spec.facts, readLiterals(p_node, p_section, "facts"));
+    ConfigNode const& rules = p_node.at("rules");
+    for (ConfigNode const& item :
+         rules.isScalar() ? std::vector<ConfigNode>{ rules } : rules.items())
+    {
+        if (!item.isScalar())
+        {
+            return failure(p_section +
+                           ".rules: a file of rules, or a list of them");
+        }
+        std::filesystem::path file;
+        ROBOTIK_TRY_ASSIGN(file, packageFile(p_root, item.scalar()));
+        spec.rules.push_back(std::move(file));
+    }
+    return spec;
+}
+
+// -----------------------------------------------------------------------------
+//! Reads how the planner searches. The keys of the knowledge and of the goal
+//! may stand beside, in the same section.
+static Result<PlannerSpec> readSearch(ConfigNode const& p_node)
 {
     ROBOTIK_TRY(p_node.checkKeys({ "domain",
                                    "method",
@@ -67,12 +97,6 @@ Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
                                    "background" },
                                  "planner"));
     PlannerSpec spec;
-    ROBOTIK_TRY_ASSIGN(spec.domain, packageFile(p_root, p_node.text("domain")));
-    if (spec.domain.empty())
-    {
-        return failure(
-            "planner.domain is required (a PDDL file of the package)");
-    }
     if (std::string const method = p_node.text("method", "search");
         method == "pabt")
     {
@@ -82,27 +106,6 @@ Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
     {
         return failure("planner.method: '" + method +
                        "' is not search or pabt");
-    }
-    ROBOTIK_TRY_ASSIGN(spec.facts, readLiterals(p_node, "planner", "facts"));
-    ROBOTIK_TRY_ASSIGN(spec.goal, readLiterals(p_node, "planner", "goal"));
-    ConfigNode const& rules = p_node.at("rules");
-    for (ConfigNode const& item :
-         rules.isScalar() ? std::vector<ConfigNode>{ rules } : rules.items())
-    {
-        if (!item.isScalar())
-        {
-            return failure("planner.rules: a file of rules, or a list of them");
-        }
-        std::filesystem::path file;
-        ROBOTIK_TRY_ASSIGN(file, packageFile(p_root, item.scalar()));
-        spec.rules.push_back(std::move(file));
-    }
-    spec.goal_pddl = p_node.text("goal_pddl");
-    // Neither goal: allowed with a dialog only (readScenarioSection).
-    if (!spec.goal.empty() && !spec.goal_pddl.empty())
-    {
-        return failure(
-            "planner: give a goal (list of literals) or a goal_pddl");
     }
     ConfigNode const& replan = p_node.at("replan");
     ROBOTIK_TRY(replan.checkKeys({ "max", "delay" }, "planner.replan"));
@@ -138,6 +141,30 @@ Result<PlannerSpec> readPlanner(std::filesystem::path const& p_root,
     ROBOTIK_TRY_ASSIGN(spec.background,
                        p_node.flag("background", spec.background));
     return spec;
+}
+
+// -----------------------------------------------------------------------------
+Result<void> readPlanner(MissionSpec& p_spec,
+                         std::filesystem::path const& p_root,
+                         ConfigNode const& p_node)
+{
+    ROBOTIK_TRY_ASSIGN(p_spec.planner, readSearch(p_node));
+    ROBOTIK_TRY_ASSIGN(p_spec.knowledge,
+                       readKnowledge(p_root, p_node, "planner"));
+    Goal& goal = p_spec.role.goals;
+    ROBOTIK_TRY_ASSIGN(goal.literals, readLiterals(p_node, "planner", "goal"));
+    goal.pddl = p_node.text("goal_pddl");
+    if (!goal.literals.empty() && !goal.pddl.empty())
+    {
+        return failure(
+            "planner: give a goal (list of literals) or a goal_pddl");
+    }
+    if (isEmpty(goal) && !p_spec.dialog)
+    {
+        return failure("planner: give a goal (list of literals) or a "
+                       "goal_pddl, or a dialog: that asks for goals");
+    }
+    return success();
 }
 
 // -----------------------------------------------------------------------------
@@ -278,6 +305,9 @@ Result<void> readMission(MissionSpec& p_spec,
     ConfigNode node;
     ROBOTIK_TRY_ASSIGN(node, missionNode(p_root, p_node));
     ROBOTIK_TRY(node.checkKeys({ "role",
+                                 "domain",
+                                 "facts",
+                                 "rules",
                                  "goals",
                                  "serve",
                                  "keep",
@@ -288,7 +318,8 @@ Result<void> readMission(MissionSpec& p_spec,
                                  "planning" },
                                "mission"));
     RoleSpec role;
-    ROBOTIK_TRY_ASSIGN(role.goals, readLiterals(node, "mission", "goals"));
+    ROBOTIK_TRY_ASSIGN(role.goals.literals,
+                       readLiterals(node, "mission", "goals"));
     ROBOTIK_TRY_ASSIGN(role.serve,
                        readLiterals(node, "mission", "serve", true));
     ROBOTIK_TRY_ASSIGN(role.keep, readLiterals(node, "mission", "keep", true));
@@ -304,19 +335,24 @@ Result<void> readMission(MissionSpec& p_spec,
     {
         return failure("mission.patience must be a positive time (s)");
     }
-    if (!node.has("planning"))
+    // The words of the robot are beside its role. The older place is
+    // planning:, now for the settings of the planner.
+    ConfigNode const& planning = node.at("planning");
+    if (node.has("domain") && planning.has("domain"))
     {
-        return failure("mission.planning is required: { domain: "
-                       "x.domain.pddl }");
+        return failure("mission: write the domain once, in mission.domain");
     }
-    PlannerSpec planner;
-    ROBOTIK_TRY_ASSIGN(planner, readPlanner(p_root, node.at("planning")));
-    if (!planner.goal.empty() || !planner.goal_pddl.empty())
+    ROBOTIK_TRY_ASSIGN(p_spec.knowledge,
+                       planning.has("domain")
+                           ? readKnowledge(p_root, planning, "mission.planning")
+                           : readKnowledge(p_root, node, "mission"));
+    ROBOTIK_TRY_ASSIGN(p_spec.planner, readSearch(planning));
+    if (planning.has("goal") || planning.has("goal_pddl"))
     {
         return failure("mission.planning takes no goal: write it in "
                        "mission.goals, serve or rest");
     }
-    if (role.goals.empty() && role.keep.empty() && role.rest.empty() &&
+    if (isEmpty(role.goals) && role.keep.empty() && role.rest.empty() &&
         !p_spec.dialog)
     {
         return failure("mission: nothing to do: give goals:, keep:, rest:, or "
@@ -343,7 +379,6 @@ Result<void> readMission(MissionSpec& p_spec,
             dialog.narrate = true;
         }
     }
-    p_spec.controller.planner = std::move(planner);
     p_spec.role = std::move(role);
     return success();
 }

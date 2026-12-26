@@ -1,0 +1,15 @@
+# What the scripted model answers in sort_and_talk.scenario.yaml. A real model
+# reads the sentences by itself: robotik-sim, or robotik-run --llm local.
+exchanges:
+  - heard: "Put the blue brick away, please."
+    call: achieve_sorted
+    args: { thing: blue_brick }
+  - heard: "And the apple."
+    call: achieve_sorted
+    args: { thing: apple }
+  - heard: "With the fruit."
+    call: tell_belongs
+    args: { box: fruit_box }
+  - heard: "The pear too."
+    call: achieve_sorted
+    args: { thing: pear }

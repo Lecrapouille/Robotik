@@ -152,7 +152,7 @@ The ten seconds are a limit of simulated time. If the skill has not ended at the
 
 Use this layer without a controller if your C++ code chooses the next skill. A behavior tree or a plan uses the same scheduler to run its skills.
 
-A mission can also receive a goal instead of a skill, with `mission.achieve(goal)`: a planner then chooses the skills. [A planned pick and place](08-a-planned-pick-and-place.md) shows it.
+A mission can also receive a goal instead of a skill, with `mission.submit("(sorted apple)")`: a planner then chooses the skills. [A robot that reasons](13-a-robot-that-reasons.md#-the-same-robot-without-a-plugin) shows such a program.
 
 ## 📦 4. Load a scenario: the Package layer
 
@@ -207,10 +207,10 @@ The scenario file is short, but the layers of the first three programs are still
 |--------------|-------|--------------------------------------------------|
 | The world file, an entity of `type: robot`: its `model`, its `home`, its `actuators` | Robot | Program 1: open the URDF file, find the joints, give them targets |
 | The world file, the other entities (a cube, a box); the key `physics` of the scenario | Cell | Programs 2 and 3: the `CellDesc`, its `EntityDesc` items and the shared physics |
-| The scenario file, the keys `controller` (a `behavior_tree` or a `planner`) and `perception` | Mission | Program 3: the mission, and the code that chooses the skills and runs them |
+| The scenario file, the keys `controller` (a `behavior_tree`), `mission` (goals for the planner) and `perception` | Mission | Program 3: the mission, and the code that chooses the skills and runs them |
 | The scenario file, the keys `seed`, `timeout` and `assertions` | Package | Program 4: the end of the run and its verdict |
 
-A world file is a `CellDesc` written in YAML. The key `controller` replaces the calls to `mission.run`: a behavior tree or a planner chooses the next skill. Read each key of a YAML file with this table: it tells you which layer reads the key, and where to look when the key does not do what you expect.
+A world file is a `CellDesc` written in YAML. The keys `controller` and `mission` replace the calls to `mission.run`: a behavior tree or a planner chooses the next skill. Read each key of a YAML file with this table: it tells you which layer reads the key, and where to look when the key does not do what you expect.
 
 The lower layers stay available. A scenario logic still gives targets to the joints (Robot), reads the true pose of an object for a metric (Cell), and registers skills on the scheduler (Mission). The files only save you the code that builds them.
 

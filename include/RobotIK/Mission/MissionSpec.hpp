@@ -88,31 +88,16 @@ using InputValues = std::map<std::string, InputValue, std::less<>>;
 [[nodiscard]] ConditionQuery inputQuery(InputValues const& p_inputs);
 
 // ****************************************************************************
-//! The strategy driving the robot: a behavior tree, a planner goal, a
-//! GRAFCET (see @ref GrafcetSpec), or none (the scenario logic drives it).
-//! One of them at most.
+//! A sequence written by a person that drives the robots all along the run: a
+//! behavior tree or a GRAFCET, one at most. Neither: the mission has goals and
+//! finds the steps (@ref RoleSpec), or the scenario logic drives the robot.
 //!
 //! @code
 //! controller:
 //!   decision_period: 0.05                 # s between two decisions (0: each step)
-//!   planner:
-//!     domain: scenarios/pick_and_place.domain.pddl
-//!     method: search                      # or pabt: reactive tree, no search
-//!     facts:                              # block lists: a flow list [a(x, y)]
-//!       - compatible(vacuum, cube)        # would split at the comma
-//!     goal:
-//!       - (in red_cube box)               # or goal_pddl: "(forall ...)"
-//!     replan: { max: 3, delay: 0.5 }      # new plans (pabt: retries after a
-//!                                         # failed action); simulated s before
-//!     verify: true                        # check the effects on the beliefs
-//!                                         # (observed: only fresh observations)
-//!     parallel: true                      # independent steps run together
-//!     search: lama                        # planner search preset
-//!     timeout: 10                         # wall-clock safety net (s)
+//!   behavior_tree: scenarios/pick.bt.yaml
+//!   arguments: { object: red_cube }       # Detect(${object})
 //! @endcode
-//!
-//! The objects of the problem are the world entities with a @c kind; the
-//! state comes from the observers of the plugin (@ref PlanningDomain).
 // ****************************************************************************
 struct ControllerSpec
 {
@@ -121,8 +106,6 @@ struct ControllerSpec
     //! Values of the keys of the tree, such as @c object for
     //! @c Detect(${object}): the same tree serves other objects.
     std::map<std::string, std::string, std::less<>> arguments;
-    //! Planner goal, or nothing.
-    std::optional<PlannerSpec> planner;
     //! GRAFCET of an industrial cell, or nothing.
     std::optional<GrafcetSpec> grafcet;
     //! Time between two decisions: the tree, the planner, the GRAFCET or the
@@ -216,7 +199,7 @@ struct DialogSpec
     {
         Refuse,  //!< Says it is busy; the request is dropped.
         Replace, //!< Drops the goal in progress and takes the new one.
-        Queue,   //!< Does it later; with a role only (see RoleSpec).
+        Queue,   //!< Does it later.
     };
 
     //! The robot that listens and speaks; empty: the only robot.
@@ -295,10 +278,9 @@ struct Recipe
 //! @code{.yaml}
 //! mission:
 //!   role: You are a waiter in a small cafe. Be polite and brief.
+//!   domain: scenarios/cafe.domain.pddl   # what may be true, what changes it
 //!   serve: [ (on ?cup ?place) ]     # what a person may ask, in any words
 //!   rest: [ (at station) ]          # when there is nothing else to do
-//!   planning:                       # as controller.planner, without goal
-//!     domain: scenarios/cafe.domain.pddl
 //! @endcode
 //!
 //! The mission decides when to plan, to ask, to answer and to go back
@@ -309,8 +291,8 @@ struct Recipe
 // ****************************************************************************
 struct RoleSpec
 {
-    //! Goals reached without being asked, together, at the start of a run.
-    std::vector<Literal> goals{};
+    //! Reached without being asked, at the start of a run.
+    Goal goals{};
     //! What a person may ask, among the goals the logic offers. An argument
     //! starting with @c ? is said by the person, or asked by the robot; an
     //! object is always this one, and never asked: @c (in ?cube box). Empty:
@@ -334,22 +316,32 @@ struct RoleSpec
 };
 
 // ****************************************************************************
-//! Section @c physics: of a scenario.
+//! All that a mission is, as data: what it knows, what it is for, how it
+//! decides, sees and talks. A scenario file fills it in a simulation, a C++
+//! program on a real robot.
 //!
-//! @code{.yaml}
-//! physics:
-//!   fidelity: abstract        # abstract (default) | rigid | contact
-//!   overrides:                # per world entity or actuator
-//!     red_cube: rigid
+//! @code
+//! robotik::MissionSpec spec;
+//! spec.knowledge.domain = "tidy_room.domain.pddl";   // the words
+//! spec.knowledge.rules = { "sorting.pl" };           // what follows from them
+//! spec.role.keep = { robotik::parsePattern("(tidy ?toy)").take() };
+//! spec.dialog = robotik::DialogSpec{ .system = "You help a family." };
+//! robotik::Mission mission(team, spec, entities);
 //! @endcode
 // ****************************************************************************
 struct MissionSpec
 {
-    //! Name of the cell (a scenario id), used in reports and PDDL problems.
+    //! Name of the cell (a scenario id), used in reports.
     std::string id;
     //! Master seed of the run; every random stream derives from it.
     std::uint64_t seed = 0;
-    //! Behavior tree, planner goal, or neither.
+    //! The symbols: domain, facts, rules. Empty: the mission has none.
+    KnowledgeSpec knowledge;
+    //! How the planner searches.
+    PlannerSpec planner;
+    //! What the robots are for. It needs a domain, and no controller.
+    RoleSpec role;
+    //! A sequence written by a person, in place of a role.
     ControllerSpec controller;
     //! Paths the scenario logic can follow, by name.
     std::map<std::string, Trajectory, std::less<>> trajectories;
@@ -367,10 +359,13 @@ struct MissionSpec
     InputValues inputs;
     //! A person talks to the robot (see DialogSpec); none when unset.
     std::optional<DialogSpec> dialog;
-    //! What the robots are for. It replaces the behavior tree, the GRAFCET
-    //! and the goal of the planner, and needs @c controller.planner for the
-    //! domain (without goal); none when unset.
-    std::optional<RoleSpec> role;
 };
+
+// ----------------------------------------------------------------------------
+//! @param p_spec A mission.
+//! @return True when it reaches goals: it has a domain, and no behavior tree
+//!   nor GRAFCET in charge.
+// ----------------------------------------------------------------------------
+[[nodiscard]] bool hasGoals(MissionSpec const& p_spec);
 
 } // namespace robotik

@@ -7,10 +7,37 @@
 
 #include "RobotIK/Simulation/Package/StandaloneMission.hpp"
 
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+
 #include <stdexcept>
+#include <utility>
 
 namespace robotik
 {
+
+// ****************************************************************************
+//! A scenario logic that is only its setup function.
+// ****************************************************************************
+class SetupLogic final: public ScenarioLogic
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    explicit SetupLogic(std::function<void(SimulatedMission&)> p_setup)
+        : m_setup(std::move(p_setup))
+    {
+    }
+
+    // -----------------------------------------------------------------------------
+    void setup(SimulatedMission& p_mission) override
+    {
+        m_setup(p_mission);
+    }
+
+private:
+
+    std::function<void(SimulatedMission&)> m_setup;
+};
 
 // ----------------------------------------------------------------------------
 StandaloneMission::StandaloneMission()
@@ -21,7 +48,7 @@ StandaloneMission::StandaloneMission()
 // ----------------------------------------------------------------------------
 StandaloneMission::~StandaloneMission()
 {
-    // The cell refers to the world: it goes first.
+    // The mission refers to its logic and to the world: it goes first.
     m_mission.reset();
 }
 
@@ -44,6 +71,22 @@ Result<StandaloneMission> StandaloneMission::open(CellDesc p_desc,
     {
         return failure(error.what());
     }
+}
+
+// ----------------------------------------------------------------------------
+Result<StandaloneMission>
+StandaloneMission::open(CellDesc p_desc,
+                        SimulatedMissionSpec p_spec,
+                        std::function<void(SimulatedMission&)> p_setup)
+{
+    auto logic = std::make_unique<SetupLogic>(std::move(p_setup));
+    Result<StandaloneMission> opened =
+        open(std::move(p_desc), std::move(p_spec), logic.get());
+    if (opened)
+    {
+        opened.value().m_logic = std::move(logic);
+    }
+    return opened;
 }
 
 } // namespace robotik

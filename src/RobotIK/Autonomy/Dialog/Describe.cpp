@@ -65,25 +65,18 @@ static std::string where(Vector3 const& p_position, bool p_base_frame)
 //! @return "cube, called the red cube or red one" for an entity.
 static std::string named(DescribeInput const& p_input, std::string const& p_id)
 {
-    std::string out;
-    for (auto const& [id, kind] : p_input.entities)
+    auto const entity =
+        std::ranges::find(p_input.entities, p_id, &PlanningEntity::id);
+    if (entity == p_input.entities.end())
     {
-        if (id == p_id && !kind.empty())
-        {
-            out = kind;
-        }
+        return {};
     }
-    if (p_input.words != nullptr)
+    std::string out = entity->kind;
+    for (std::string const& word : entity->words)
     {
-        auto const found = p_input.words->find(p_id);
-        if (found != p_input.words->end() && !found->second.empty())
-        {
-            out += out.empty() ? "called " : ", called ";
-            for (std::size_t i = 0U; i < found->second.size(); ++i)
-            {
-                out += (i == 0U ? "\"" : " or \"") + found->second[i] + "\"";
-            }
-        }
+        bool const first = &word == &entity->words.front();
+        out += !first ? " or \"" : out.empty() ? "called \"" : ", called \"";
+        out += word + "\"";
     }
     return out.empty() ? "" : " (" + out + ")";
 }
@@ -216,18 +209,11 @@ static void facts(DescribeInput const& p_input, std::string& p_out)
 static void activity(DescribeInput const& p_input, std::string& p_out)
 {
     std::string text;
-    if (PlanExecutor const* planner = p_input.planner)
+    if (PlanExecutor const* planner = p_input.planner;
+        planner != nullptr && planner->state() != PlanState::Idle)
     {
-        PlannerSpec const& spec = planner->spec();
-        std::string goal = spec.goal_pddl;
-        for (Literal const& literal : spec.goal)
-        {
-            goal += (goal.empty() ? "" : " and ") + toPddl(literal);
-        }
-        if (!goal.empty())
-        {
-            text += "- goal " + goal + ": " + toString(planner->state()) + "\n";
-        }
+        text += "- goal " + toString(planner->getGoal()) + ": " +
+                toString(planner->state()) + "\n";
         std::vector<GroundAction> const& plan = planner->plan();
         for (std::size_t i = 0U; i < plan.size(); ++i)
         {

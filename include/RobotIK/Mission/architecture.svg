@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1392 676" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1578 676" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Mission: the job of a team of robots</title>
-<desc id="desc">UML class diagram. A Mission works on a RobotTeam, holds a copy of its MissionSpec, and owns the Beliefs, the SkillScheduler, a MethodRunner, a Supervisor when it has a role, and an optional MissionDialog. The Supervisor chooses the method and the MethodRunner runs it: one of a behavior tree, a PlanExecutor and a GrafcetController. The MissionDialog owns a Conversation. SimulatedMission, in the Simulation layer, derives from Mission.</desc>
+<desc id="desc">UML class diagram. A Mission works on a RobotTeam, holds a copy of its MissionSpec, and owns the Beliefs, the SkillScheduler, one Knowledge when it has a PDDL domain, a MethodRunner, a Supervisor when it has goals to reach, and an optional MissionDialog. The Supervisor reads the Agenda, chooses the method and the MethodRunner runs it: one of a behavior tree, a PlanExecutor and a GrafcetController. The MissionDialog owns a Conversation. SimulatedMission, in the Simulation layer, derives from Mission.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
 <marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
 <marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
@@ -31,81 +31,88 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
 .lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
 </style>
-<rect width="1392" height="676" rx="16" fill="#f5f8fc"/>
+<rect width="1578" height="676" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Mission: the job of a team of robots</text>
-<rect x="274.3" y="78" width="251.6" height="124" rx="4" class="box"/>
-<text x="400.1" y="98" class="small" text-anchor="middle">«struct»</text>
-<text x="400.1" y="118" class="name" text-anchor="middle">MissionSpec</text>
-<path d="M274.3 130H525.9" class="box sep"/>
-<text x="288.3" y="156" class="member">controller: ControllerSpec</text>
-<text x="288.3" y="176" class="member">perception: PerceptionSpec</text>
-<text x="288.3" y="196" class="member">dialog: DialogSpec</text>
-<rect x="581.9000000000001" y="78" width="277.4" height="168" rx="4" class="box"/>
-<text x="720.6000000000001" y="102" class="name" text-anchor="middle">Mission</text>
-<path d="M581.9000000000001 114H859.3000000000001" class="box sep"/>
-<text x="595.9000000000001" y="140" class="member">+ start()</text>
-<text x="595.9000000000001" y="160" class="member">+ step(dt)</text>
-<text x="595.9000000000001" y="180" class="member">+ submit(goal)</text>
-<text x="595.9000000000001" y="200" class="member">+ getBeliefs()</text>
-<text x="595.9000000000001" y="220" class="member">+ getKnowledge()</text>
-<text x="595.9000000000001" y="240" class="member"># beforeDecide(), afterStep()</text>
-<rect x="915.3000000000001" y="78" width="202.4" height="68" rx="4" class="box"/>
-<text x="1016.5000000000001" y="102" class="name" text-anchor="middle">SimulatedMission</text>
-<path d="M915.3000000000001 114H1117.7" class="box sep"/>
-<text x="929.3000000000001" y="140" class="member">Simulation/Package/</text>
-<rect x="31.799999999999955" y="330" width="129.60000000000002" height="36" rx="4" class="box"/>
-<text x="96.59999999999997" y="354" class="name" text-anchor="middle">RobotTeam</text>
-<rect x="217.39999999999998" y="330" width="108.8" height="36" rx="4" class="box"/>
-<text x="271.79999999999995" y="354" class="name" text-anchor="middle">Beliefs</text>
-<rect x="382.2" y="330" width="181.6" height="36" rx="4" class="box"/>
-<text x="473.0" y="354" class="name" text-anchor="middle">SkillScheduler</text>
-<rect x="619.8" y="330" width="286.0" height="104" rx="4" class="box"/>
-<text x="762.8" y="350" class="small" text-anchor="middle">«private»</text>
-<text x="762.8" y="370" class="name" text-anchor="middle">MethodRunner</text>
-<path d="M619.8 382H905.8" class="box sep"/>
-<text x="633.8" y="408" class="member">+ runTree, runPlan, runGrafcet</text>
-<text x="633.8" y="428" class="member">+ tick(), pause(), drop()</text>
-<rect x="993.0" y="330" width="140.0" height="84" rx="4" class="box"/>
-<text x="1063.0" y="350" class="small" text-anchor="middle">«private»</text>
-<text x="1063.0" y="370" class="name" text-anchor="middle">Supervisor</text>
-<path d="M993.0 382H1133.0" class="box sep"/>
-<text x="1007.0" y="408" class="member">+ decide()</text>
-<rect x="1189.0" y="330" width="171.20000000000002" height="88" rx="4" class="box"/>
-<text x="1274.6" y="354" class="name" text-anchor="middle">MissionDialog</text>
-<path d="M1189.0 366H1360.2" class="box sep"/>
-<text x="1203.0" y="392" class="member">+ step(...)</text>
-<text x="1203.0" y="412" class="member">+ say(text)</text>
-<rect x="276.4" y="518" width="132.0" height="52" rx="4" class="lib"/>
-<text x="342.4" y="538" class="small" text-anchor="middle">«BlackThorn»</text>
-<text x="342.4" y="558" class="name" text-anchor="middle">bt::Tree</text>
-<rect x="464.4" y="518" width="160.8" height="36" rx="4" class="box"/>
-<text x="544.8" y="542" class="name" text-anchor="middle">PlanExecutor</text>
-<rect x="681.2" y="518" width="212.8" height="36" rx="4" class="box"/>
-<text x="787.6" y="542" class="name" text-anchor="middle">GrafcetController</text>
-<rect x="950.0" y="518" width="165.6" height="68" rx="4" class="box"/>
-<text x="1032.8" y="542" class="name" text-anchor="middle">Conversation</text>
-<path d="M950.0 554H1115.6" class="box sep"/>
-<text x="964.0" y="580" class="member">Autonomy/Dialog/</text>
-<path d="M581.9 96.0L525.9 96.0" class="uml" marker-start="url(#diam)"/>
-<path d="M597.9 246.0L597.9 272.0L145.4 272.0L145.4 330.0" class="uml" marker-end="url(#open)"/>
-<path d="M597.9 246.0L597.9 285.0L310.2 285.0L310.2 330.0" class="uml" marker-start="url(#diam)"/>
-<path d="M646.3 246.0L646.3 298.0L547.3 298.0L547.3 330.0" class="uml" marker-start="url(#diam)"/>
-<path d="M739.5 246.0L739.5 330.0" class="uml" marker-start="url(#diam)"/>
-<path d="M823.3 246.0L823.3 311.0L1009.0 311.0L1009.0 330.0" class="uml" marker-start="url(#diam)"/>
-<path d="M843.3 246.0L843.3 272.0L1205.0 272.0L1205.0 330.0" class="uml" marker-start="url(#diam)"/>
-<path d="M993.0 348.0L905.8 348.0" class="umld" marker-end="url(#open)"/>
-<path d="M636.7 434.0L636.7 460.0L392.4 460.0L392.4 518.0" class="uml" marker-start="url(#diam)"/>
-<path d="M697.4 434.0L697.4 473.0L609.2 473.0L609.2 518.0" class="uml" marker-start="url(#diam)"/>
-<path d="M787.6 434.0L787.6 518.0" class="uml" marker-start="url(#diam)"/>
-<path d="M1205.0 418.0L1205.0 486.0L1099.6 486.0L1099.6 518.0" class="uml" marker-start="url(#diam)"/>
-<path d="M915.3 96.0L859.3 96.0" class="uml" marker-end="url(#tri)"/>
-<text x="152.4" y="306.0" class="lbl">works on</text>
-<text x="1016.0" y="325.5" class="lbl">0..1</text>
-<text x="1212.0" y="306.0" class="lbl">0..1</text>
-<text x="915.8" y="341.0" class="lbl">chooses</text>
-<text x="399.4" y="494.0" class="lbl">0..1</text>
-<text x="616.2" y="500.5" class="lbl">0..1</text>
-<text x="795.6" y="476.0" class="lbl">0..1</text>
+<rect x="375.90000000000003" y="78" width="234.39999999999998" height="124" rx="4" class="box"/>
+<text x="493.1" y="98" class="small" text-anchor="middle">«struct»</text>
+<text x="493.1" y="118" class="name" text-anchor="middle">MissionSpec</text>
+<path d="M375.90000000000003 130H610.3" class="box sep"/>
+<text x="389.90000000000003" y="156" class="member">knowledge, role, planner</text>
+<text x="389.90000000000003" y="176" class="member">controller, perception</text>
+<text x="389.90000000000003" y="196" class="member">dialog</text>
+<rect x="666.3" y="78" width="277.4" height="168" rx="4" class="box"/>
+<text x="805.0" y="102" class="name" text-anchor="middle">Mission</text>
+<path d="M666.3 114H943.6999999999999" class="box sep"/>
+<text x="680.3" y="140" class="member">+ start()</text>
+<text x="680.3" y="160" class="member">+ step(dt)</text>
+<text x="680.3" y="180" class="member">+ submit(goal), cancel(id)</text>
+<text x="680.3" y="200" class="member">+ evaluate(literal)</text>
+<text x="680.3" y="220" class="member">+ getDiagnostics()</text>
+<text x="680.3" y="240" class="member"># beforeDecide(), afterStep()</text>
+<rect x="999.6999999999999" y="78" width="202.4" height="68" rx="4" class="box"/>
+<text x="1100.8999999999999" y="102" class="name" text-anchor="middle">SimulatedMission</text>
+<path d="M999.6999999999999 114H1202.1" class="box sep"/>
+<text x="1013.6999999999999" y="140" class="member">Simulation/Package/</text>
+<rect x="32.0" y="330" width="129.60000000000002" height="36" rx="4" class="box"/>
+<text x="96.80000000000001" y="354" class="name" text-anchor="middle">RobotTeam</text>
+<rect x="217.60000000000002" y="330" width="108.8" height="36" rx="4" class="box"/>
+<text x="272.0" y="354" class="name" text-anchor="middle">Beliefs</text>
+<rect x="382.40000000000003" y="330" width="181.6" height="36" rx="4" class="box"/>
+<text x="473.20000000000005" y="354" class="name" text-anchor="middle">SkillScheduler</text>
+<rect x="620.0" y="330" width="129.60000000000002" height="36" rx="4" class="box"/>
+<text x="684.8" y="354" class="name" text-anchor="middle">Knowledge</text>
+<rect x="805.6" y="330" width="286.0" height="104" rx="4" class="box"/>
+<text x="948.6" y="350" class="small" text-anchor="middle">«private»</text>
+<text x="948.6" y="370" class="name" text-anchor="middle">MethodRunner</text>
+<path d="M805.6 382H1091.6" class="box sep"/>
+<text x="819.6" y="408" class="member">+ runTree, runPlan, runGrafcet</text>
+<text x="819.6" y="428" class="member">+ tick(), pause(), drop()</text>
+<rect x="1178.8" y="330" width="140.0" height="84" rx="4" class="box"/>
+<text x="1248.8" y="350" class="small" text-anchor="middle">«private»</text>
+<text x="1248.8" y="370" class="name" text-anchor="middle">Supervisor</text>
+<path d="M1178.8 382H1318.8" class="box sep"/>
+<text x="1192.8" y="408" class="member">+ decide()</text>
+<rect x="1374.8" y="330" width="171.20000000000002" height="88" rx="4" class="box"/>
+<text x="1460.3999999999999" y="354" class="name" text-anchor="middle">MissionDialog</text>
+<path d="M1374.8 366H1546.0" class="box sep"/>
+<text x="1388.8" y="392" class="member">+ step(...)</text>
+<text x="1388.8" y="412" class="member">+ say(text)</text>
+<rect x="292.2" y="518" width="132.0" height="52" rx="4" class="lib"/>
+<text x="358.2" y="538" class="small" text-anchor="middle">«BlackThorn»</text>
+<text x="358.2" y="558" class="name" text-anchor="middle">bt::Tree</text>
+<rect x="480.2" y="518" width="160.8" height="36" rx="4" class="box"/>
+<text x="560.6" y="542" class="name" text-anchor="middle">PlanExecutor</text>
+<rect x="697.0" y="518" width="212.8" height="36" rx="4" class="box"/>
+<text x="803.4" y="542" class="name" text-anchor="middle">GrafcetController</text>
+<rect x="965.8" y="518" width="98.4" height="36" rx="4" class="box"/>
+<text x="1015.0" y="542" class="name" text-anchor="middle">Agenda</text>
+<rect x="1120.2" y="518" width="165.6" height="68" rx="4" class="box"/>
+<text x="1203.0" y="542" class="name" text-anchor="middle">Conversation</text>
+<path d="M1120.2 554H1285.8" class="box sep"/>
+<text x="1134.2" y="580" class="member">Autonomy/Dialog/</text>
+<path d="M666.3 96.0L610.3 96.0" class="uml" marker-start="url(#diam)"/>
+<path d="M682.3 246.0L682.3 272.0L145.6 272.0L145.6 330.0" class="uml" marker-end="url(#open)"/>
+<path d="M682.3 246.0L682.3 285.0L310.4 285.0L310.4 330.0" class="uml" marker-start="url(#diam)"/>
+<path d="M705.5 246.0L705.5 298.0L548.0 298.0L548.0 330.0" class="uml" marker-start="url(#diam)"/>
+<path d="M874.6 246.0L874.6 330.0" class="uml" marker-start="url(#diam)"/>
+<path d="M708.0 246.0L708.0 330.0" class="uml" marker-start="url(#diam)"/>
+<path d="M927.7 246.0L927.7 311.0L1194.8 311.0L1194.8 330.0" class="uml" marker-start="url(#diam)"/>
+<path d="M1194.8 414.0L1194.8 460.0L1048.2 460.0L1048.2 518.0" class="uml" marker-start="url(#diam)"/>
+<path d="M927.7 246.0L927.7 272.0L1390.8 272.0L1390.8 330.0" class="uml" marker-start="url(#diam)"/>
+<path d="M1178.8 348.0L1091.6 348.0" class="umld" marker-end="url(#open)"/>
+<path d="M821.6 434.0L821.6 473.0L408.2 473.0L408.2 518.0" class="uml" marker-start="url(#diam)"/>
+<path d="M832.2 434.0L832.2 486.0L625.0 486.0L625.0 518.0" class="uml" marker-start="url(#diam)"/>
+<path d="M857.7 434.0L857.7 518.0" class="uml" marker-start="url(#diam)"/>
+<path d="M1390.8 418.0L1390.8 499.0L1269.8 499.0L1269.8 518.0" class="uml" marker-start="url(#diam)"/>
+<path d="M999.7 96.0L943.7 96.0" class="uml" marker-end="url(#tri)"/>
+<text x="152.6" y="306.0" class="lbl">works on</text>
+<text x="716.0" y="288.0" class="lbl">0..1</text>
+<text x="1201.8" y="325.5" class="lbl">0..1</text>
+<text x="1397.8" y="306.0" class="lbl">0..1</text>
+<text x="1101.6" y="341.0" class="lbl">chooses</text>
+<text x="415.2" y="500.5" class="lbl">0..1</text>
+<text x="632.0" y="507.0" class="lbl">0..1</text>
+<text x="865.7" y="476.0" class="lbl">0..1</text>
 <path d="M32 630H76" class="uml" marker-start="url(#diam)"/>
 <text x="86" y="635" class="small">owns, same lifetime (composition)</text>
 <path d="M384.0 630H428.0" class="uml" marker-end="url(#open)"/>
@@ -114,9 +121,9 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="734.0" y="635" class="small">uses (dependency)</text>
 <path d="M904.0 630H948.0" class="uml" marker-end="url(#tri)"/>
 <text x="958.0" y="635" class="small">derives from (generalization)</text>
-<rect x="1082.8" y="24" width="18" height="18" rx="3" class="box"/>
-<text x="1108.8" y="39" class="small">RobotIK</text>
-<rect x="1176.2" y="24" width="18" height="18" rx="3" class="lib"/>
-<text x="1202.2" y="39" class="small">third-party library</text>
-<text x="1372" y="664" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+<rect x="1268.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="1294.8" y="39" class="small">RobotIK</text>
+<rect x="1362.2" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="1388.2" y="39" class="small">third-party library</text>
+<text x="1558" y="664" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

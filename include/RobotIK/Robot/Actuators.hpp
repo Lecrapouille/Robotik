@@ -545,6 +545,12 @@ public:
         return std::exchange(m_pending, {});
     }
 
+    //! @return True while @ref takeSaid has a sentence to give.
+    [[nodiscard]] bool hasSaid() const
+    {
+        return !m_pending.empty();
+    }
+
     // -------------------------------------------------------------------------
     //! Stops the words at once and forgets the sentences not read yet.
     // -------------------------------------------------------------------------

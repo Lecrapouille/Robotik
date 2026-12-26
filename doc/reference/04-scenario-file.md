@@ -78,7 +78,7 @@ A name may not leave the package. `..` and symbolic links are allowed, but the r
 
 ## 🎩 Mission
 
-A `mission` says what the robots are for, and the mission finds the steps ([A role instead of a script](../concepts/13-roles.md)). It replaces `controller.behavior_tree`, `planner` and `grafcet`; `controller.decision_period` stays. Write the section in the scenario, or in a file `x.mission.yaml` that several scenarios share:
+A `mission` says what the robots are for, and the mission finds the steps ([A role instead of a script](../concepts/13-roles.md)). It replaces `controller.behavior_tree`, `planner` and `grafcet`; `controller.decision_period` stays. It needs a `domain` and one of `goals`, `serve`, `keep` and `rest`. Write the section in the scenario, or in a file `x.mission.yaml` that several scenarios share:
 
 ```yaml
 scenario:
@@ -88,6 +88,7 @@ scenario:
 
 | Key | Default | Meaning |
 |-----|---------|---------|
+| `domain`, `facts`, `rules` | `domain` is required | What the robot knows: the PDDL domain, true facts, rules in Prolog ([keys](06-pddl-planner.md#-what-the-robot-knows)) |
 | `role` | the default of the dialog | Who the robot is and how it talks: the `system` text of the [dialog](#-dialog). Not with `dialog.system` |
 | `goals` | none | Literals to reach together at the start, without being asked |
 | `serve` | every goal offered | Goals that a person may ask, among those that the plugin offers (`PlanningDomain::offer`). An argument with `?` is said by the person or asked by the robot; an object is fixed, and another value is refused. Each predicate once |
@@ -96,7 +97,7 @@ scenario:
 | `rest` | none | Literals to reach when there is nothing else to do. A request interrupts it |
 | `recipes` | none | Known ways to reach some goals, tried in this order before the planner (table below) |
 | `patience` | 30 | Seconds that the robot waits for an answer before it gives up the goal |
-| `planning` | required | The keys of [`controller.planner`](06-pddl-planner.md#-controllerplanner), without `goal` and `goal_pddl` |
+| `planning` | see the page | How the planner searches: `replan`, `verify`, `latency`, … ([keys](06-pddl-planner.md#-how-it-searches)) |
 
 `goals`, `serve` and `rest` take a list, or one literal alone. With a mission, `dialog.on_busy` is `queue` by default (a request waits for its turn) and `dialog.narrate` is `true`. The keys of a mission file cannot use the `inputs` of the scenario nor be replaced by an experiment: write the section in the scenario for that.
 

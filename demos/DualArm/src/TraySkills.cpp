@@ -7,12 +7,11 @@
 
 #include "TraySkills.hpp"
 
-#include "ArmSkills.hpp"
-
 #include "RobotIK/Autonomy/Beliefs.hpp"
+#include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Robot.hpp"
-#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
 
 #include <algorithm>
@@ -196,8 +195,9 @@ Status TraceSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     robotik::Robot const* holder = nullptr;
     for (robotik::Robot const* robot : p_context.team)
     {
-        holder =
-            holder == nullptr && heldObject(*robot) == m_tray ? robot : holder;
+        holder = holder == nullptr && robotik::heldObject(*robot) == m_tray
+                     ? robot
+                     : holder;
     }
     if (holder == nullptr)
     {
@@ -299,7 +299,7 @@ Status TraceSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         goal = tool + (APPROACH_STEP / (goal - tool).norm()) * (goal - tool);
     }
     robotik::Vector3 const at = robotik::toBase(p_context, goal);
-    if (!servo(p_context, { at, pointingDown(at) }))
+    if (!servo(p_context, { at, robotik::pointingDown(at) }))
     {
         return fail("no_ik_solution", "no joint solution on the path");
     }

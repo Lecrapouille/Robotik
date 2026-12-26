@@ -32,7 +32,7 @@ static robotik::Scenario rigidPickAndPlace()
 // into the box for real on release.
 TEST(RigidGrasp, PickAndPlaceDropsTheCubeIntoTheBox)
 {
-    PickPlaceLogic logic(true, false);
+    PickPlaceLogic logic;
     auto opened = robotik::require(
         robotik::StandaloneSimulation::open(rigidPickAndPlace(), &logic));
     robotik::Simulation& simulation = opened.simulation();

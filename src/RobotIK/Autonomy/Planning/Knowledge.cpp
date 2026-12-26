@@ -9,11 +9,16 @@
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Planning/InferenceEngine.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
+#include <fstream>
 #include <limits>
 #include <set>
+#include <sstream>
+#include <stdexcept>
 #include <utility>
 
 namespace robotik
@@ -67,80 +72,214 @@ static bool combine(bool p_all, Truth p_part, Truth& p_result)
     return false;
 }
 
-// -----------------------------------------------------------------------------
-RuleBook::RuleBook(std::unique_ptr<InferenceEngine> p_engine)
-    : m_engine(std::move(p_engine)), m_defined(m_engine->getDefined())
+// ****************************************************************************
+//! An engine with its rules, and the last answers: the rules are computed
+//! again only when a fact changed.
+// ****************************************************************************
+class Knowledge::RuleBook
 {
-}
+public:
 
-// -----------------------------------------------------------------------------
-bool RuleBook::defines(std::string_view p_predicate) const
-{
-    return std::ranges::find(m_defined, p_predicate, &PredicateName::name) !=
-           m_defined.end();
-}
+    // -------------------------------------------------------------------------
+    //! @param p_engine The engine, its rules read.
+    // -------------------------------------------------------------------------
+    explicit RuleBook(std::unique_ptr<InferenceEngine> p_engine)
+        : defined(p_engine->getDefined()), m_engine(std::move(p_engine))
+    {
+    }
 
-// -----------------------------------------------------------------------------
-void RuleBook::give(std::vector<ObservedAtom> p_facts)
-{
-    if (m_facts && *m_facts == p_facts)
+    // -------------------------------------------------------------------------
+    //! @return True when the rules define this predicate.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool defines(std::string_view p_predicate) const
     {
-        return;
+        return std::ranges::find(defined, p_predicate, &PredicateName::name) !=
+               defined.end();
     }
-    m_answers.clear();
-    m_facts = std::move(p_facts);
-    if (Result<void> const given = m_engine->setFacts(*m_facts); !given)
-    {
-        m_error = given.error();
-        m_facts.reset();
-    }
-}
 
-// -----------------------------------------------------------------------------
-Truth RuleBook::ask(Atom const& p_atom)
-{
-    if (!m_facts)
+    // -------------------------------------------------------------------------
+    //! Gives what the robot believes now, in a stable order; the same facts
+    //! again cost one comparison.
+    // -------------------------------------------------------------------------
+    void give(std::vector<ObservedAtom> p_facts)
     {
-        return Truth::Unknown;
-    }
-    auto known = m_answers.find(p_atom.predicate);
-    if (known == m_answers.end())
-    {
-        Result<std::vector<ObservedAtom>> const solved =
-            m_engine->solve({ p_atom.predicate, p_atom.args.size() });
-        if (!solved)
+        if (m_facts && *m_facts == p_facts)
         {
-            m_error = solved.error();
+            return;
+        }
+        m_answers.clear();
+        m_facts = std::move(p_facts);
+        if (Result<void> const given = m_engine->setFacts(*m_facts); !given)
+        {
+            error = given.error();
+            m_facts.reset();
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The value of an atom for the facts of @ref give; unknown when
+    //!   the engine fails.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Truth ask(Atom const& p_atom)
+    {
+        if (!m_facts)
+        {
             return Truth::Unknown;
         }
-        std::map<Atom, Truth> values;
-        for (auto const& [atom, value] : solved.value())
+        auto known = m_answers.find(p_atom.predicate);
+        if (known == m_answers.end())
         {
-            // Proved twice: true once is enough.
-            Truth& kept = values.try_emplace(atom, value).first->second;
-            kept = value == Truth::True ? value : kept;
+            Result<std::vector<ObservedAtom>> const solved =
+                m_engine->solve({ p_atom.predicate, p_atom.args.size() });
+            if (!solved)
+            {
+                error = solved.error();
+                return Truth::Unknown;
+            }
+            std::map<Atom, Truth> values;
+            for (auto const& [atom, value] : solved.value())
+            {
+                // Proved twice: true once is enough.
+                Truth& kept = values.try_emplace(atom, value).first->second;
+                kept = value == Truth::True ? value : kept;
+            }
+            known =
+                m_answers.emplace(p_atom.predicate, std::move(values)).first;
         }
-        known = m_answers.emplace(p_atom.predicate, std::move(values)).first;
+        auto const answer = known->second.find(p_atom);
+        return answer == known->second.end() ? Truth::False : answer->second;
     }
-    auto const answer = known->second.find(p_atom);
-    return answer == known->second.end() ? Truth::False : answer->second;
+
+    std::vector<PredicateName> const defined; //!< Predicates of the rules.
+    std::string error; //!< Last failure of the engine, or empty.
+
+private:
+
+    std::unique_ptr<InferenceEngine> m_engine;        //!< Computes.
+    std::optional<std::vector<ObservedAtom>> m_facts; //!< Given last.
+    //! Answers for @ref m_facts, by predicate.
+    std::map<std::string, std::map<Atom, Truth>, std::less<>> m_answers;
+};
+
+// -----------------------------------------------------------------------------
+//! A PDDL name: a letter, then letters, digits, '_' or '-'.
+static bool isPddlName(std::string_view p_name)
+{
+    return !p_name.empty() &&
+           std::isalpha(static_cast<unsigned char>(p_name.front())) != 0 &&
+           std::ranges::all_of(
+               p_name,
+               [](char p_c) noexcept
+               {
+                   return std::isalnum(static_cast<unsigned char>(p_c)) != 0 ||
+                          p_c == '_' || p_c == '-';
+               });
 }
 
 // -----------------------------------------------------------------------------
-Knowledge::Knowledge(PlanningDomain const& p_domain,
-                     DomainSchema p_schema,
-                     std::vector<PlanningObject> p_objects,
-                     std::vector<Literal> p_facts,
-                     std::shared_ptr<RuleBook> p_rules)
-    : m_domain(p_domain),
-      m_schema(std::move(p_schema)),
-      m_objects(std::move(p_objects)),
-      m_facts(std::move(p_facts)),
-      m_rules(std::move(p_rules))
+//! The names of the objects as the PDDL problem writes them.
+static Atom inLowerCase(Atom p_atom)
 {
-    for (PlanningObject const& object : m_objects)
+    std::ranges::transform(p_atom.args, p_atom.args.begin(), lowerCase);
+    return p_atom;
+}
+
+// -----------------------------------------------------------------------------
+Knowledge::Knowledge(KnowledgeSpec const& p_spec,
+                     std::span<PlanningEntity const> p_entities,
+                     PlanningDomain const& p_domain)
+    : m_domain(p_domain), m_file(p_spec.domain)
+{
+    std::ifstream in(m_file);
+    if (!in)
     {
-        m_ids.emplace(object.name, object.id);
+        throw std::runtime_error("cannot read the PDDL domain " +
+                                 m_file.string());
+    }
+    std::ostringstream text;
+    text << in.rdbuf();
+    m_text = text.str();
+    Result<DomainSchema> schema = parseDomain(m_text);
+    if (!schema)
+    {
+        throw std::runtime_error(m_file.string() + ": " + schema.error());
+    }
+    m_schema = schema.take();
+
+    std::vector<std::string> errors;
+    readWorld(p_entities, errors);
+    if (!p_spec.rules.empty())
+    {
+        if (Result<void> const read = readRules(p_spec.rules); !read)
+        {
+            errors.push_back(read.error());
+        }
+    }
+    for (Literal const& fact : p_spec.facts)
+    {
+        std::string const where = "facts: " + toString(fact) + ": ";
+        if (Result<void> const fits = check(fact); !fits)
+        {
+            errors.push_back(where + fits.error());
+        }
+        if (!fact.positive)
+        {
+            errors.push_back(
+                where + "facts are true atoms (what is not listed is false)");
+        }
+        m_facts.push_back({ inLowerCase(fact.atom), fact.positive });
+    }
+    checkSources(errors);
+    if (!errors.empty())
+    {
+        std::string all = m_file.filename().string() + ": " +
+                          std::to_string(errors.size()) + " problem(s):";
+        for (std::string const& error : errors)
+        {
+            all += "\n  - " + error;
+        }
+        throw std::runtime_error(all);
+    }
+}
+
+// -----------------------------------------------------------------------------
+Knowledge::~Knowledge() = default;
+
+// -----------------------------------------------------------------------------
+void Knowledge::readWorld(std::span<PlanningEntity const> p_entities,
+                          std::vector<std::string>& p_errors)
+{
+    for (PlanningEntity const& entity : p_entities)
+    {
+        if (entity.kind.empty())
+        {
+            continue;
+        }
+        std::string const where = "entity '" + entity.id + "': ";
+        PlanningObject object{ entity.id, lowerCase(entity.id), entity.kind };
+        if (!isPddlName(object.name))
+        {
+            p_errors.push_back(
+                where +
+                "its id is not a PDDL name (letters, digits, '_', '-')");
+        }
+        if (m_schema.constants.contains(object.name) ||
+            !m_ids.emplace(object.name, object.id).second)
+        {
+            p_errors.push_back(where + "same PDDL name as another entity or "
+                                       "constant (case is ignored)");
+        }
+        if (object.type != "object" && !m_schema.types.contains(object.type))
+        {
+            p_errors.push_back(where + "kind '" + object.type +
+                               "' is not a type of the domain");
+        }
+        m_objects.push_back(std::move(object));
+    }
+    if (m_objects.empty() && m_schema.constants.empty())
+    {
+        p_errors.push_back(
+            "no world entity has a kind: the problem has no object");
     }
     // Neither the objects nor the types change: the names are sorted once.
     for (auto const& [name, predicate] : m_schema.predicates)
@@ -159,11 +298,118 @@ Knowledge::Knowledge(PlanningDomain const& p_domain,
 }
 
 // -----------------------------------------------------------------------------
+Result<void>
+Knowledge::readRules(std::vector<std::filesystem::path> const& p_files)
+{
+    // What a rule may read: what the robot sees, what it was told and the
+    // facts. Not what other rules compute.
+    std::vector<PredicateName> given{ { "kind", 2U }, { "is_a", 2U } };
+    for (auto const& [name, predicate] : m_schema.predicates)
+    {
+        if (name == "kind" || name == "is_a")
+        {
+            return failure("rules: the domain has a predicate '" + name +
+                           "': this name is the type of an object in the "
+                           "rules, rename the predicate");
+        }
+        if (m_domain.observer(name) != nullptr ||
+            (!predicate.derived && m_domain.findDerivation(name) == nullptr))
+        {
+            given.push_back({ name, predicate.types.size() });
+        }
+    }
+    std::unique_ptr<InferenceEngine> engine;
+    ROBOTIK_TRY_ASSIGN(engine, openRules(p_files, given));
+    m_rules = std::make_unique<RuleBook>(std::move(engine));
+    bool useful = false;
+    for (PredicateName const& rule : m_rules->defined)
+    {
+        auto const predicate = m_schema.predicates.find(rule.name);
+        if (predicate == m_schema.predicates.end())
+        {
+            continue; // A step of the rules, internal to the file.
+        }
+        useful = true;
+        if (predicate->second.types.size() != rule.arity)
+        {
+            return failure("rules: " + rule.name + "/" +
+                           std::to_string(rule.arity) +
+                           ": the predicate of the domain has " +
+                           std::to_string(predicate->second.types.size()) +
+                           " argument(s)");
+        }
+        if (m_domain.observer(rule.name) != nullptr)
+        {
+            return failure("rules: '" + rule.name +
+                           "' has an observer in the scenario logic: the "
+                           "robot sees it, a rule cannot say otherwise");
+        }
+    }
+    return useful ? success()
+                  : failure("rules: no rule defines a predicate of the domain");
+}
+
+// -----------------------------------------------------------------------------
+void Knowledge::checkSources(std::vector<std::string>& p_errors) const
+{
+    // What a person may tell is false until they tell it: no fact needed.
+    std::set<std::string, std::less<>> given;
+    for (Literal const& fact : m_facts)
+    {
+        given.insert(fact.atom.predicate);
+    }
+    for (AskRule const& rule : m_domain.getAsked())
+    {
+        given.insert(rule.predicate);
+    }
+    for (auto const& [name, predicate] : m_schema.predicates)
+    {
+        bool const computed = isOpaque(name);
+        if (predicate.derived && computed)
+        {
+            p_errors.push_back("predicate '" + name +
+                               "' has a :derived rule in the domain and "
+                               "another one in C++ or in a file of rules: "
+                               "keep one");
+        }
+        if (!predicate.derived && !computed &&
+            m_domain.observer(name) == nullptr && !given.contains(name))
+        {
+            p_errors.push_back("predicate '" + name +
+                               "' has no observer (PlanningDomain::observe in "
+                               "the scenario logic) and no fact (facts:)");
+        }
+    }
+    for (auto const& [name, observer] : m_domain.observers())
+    {
+        if (!m_schema.predicates.contains(name))
+        {
+            p_errors.push_back("observer '" + name +
+                               "' is not a predicate of the domain");
+        }
+    }
+    for (auto const& [name, derivation] : m_domain.getDerivations())
+    {
+        if (!m_schema.predicates.contains(name))
+        {
+            p_errors.push_back("PlanningDomain::derive('" + name +
+                               "') is not a predicate of the domain");
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+std::string Knowledge::getRuleError() const
+{
+    return m_rules ? m_rules->error : std::string{};
+}
+
+// -----------------------------------------------------------------------------
 Truth Knowledge::evaluate(Atom const& p_atom,
                           CellContext const& p_context) const
 {
     Evaluation evaluation{ p_context };
-    return evaluate(p_atom, evaluation);
+    return evaluate(inLowerCase(p_atom), evaluation);
 }
 
 // -----------------------------------------------------------------------------
@@ -183,7 +429,7 @@ std::vector<Truth> Knowledge::evaluate(std::span<Literal const> p_literals,
     values.reserve(p_literals.size());
     for (Literal const& literal : p_literals)
     {
-        Truth const value = evaluate(literal.atom, evaluation);
+        Truth const value = evaluate(inLowerCase(literal.atom), evaluation);
         values.push_back(literal.positive ? value : negation(value));
     }
     return values;
@@ -533,7 +779,7 @@ std::vector<ObservedAtom> Knowledge::query(Literal const& p_pattern,
         return result;
     }
     Evaluation evaluation{ p_context };
-    forEachAtom(p_pattern.atom,
+    forEachAtom(inLowerCase(p_pattern.atom),
                 m_schema.predicates.at(p_pattern.atom.predicate).types,
                 [&](Atom const& p_atom)
                 {
@@ -623,7 +869,7 @@ Result<void> Knowledge::check(Literal const& p_literal) const
     }
     for (std::size_t i = 0U; i < types.size(); ++i)
     {
-        std::string const& name = atom.args[i];
+        std::string const name = lowerCase(atom.args[i]);
         if (name.starts_with('?'))
         {
             continue;
@@ -680,7 +926,7 @@ Knowledge::ids(std::vector<std::string> const& p_names) const
     result.reserve(p_names.size());
     for (std::string const& name : p_names)
     {
-        auto const id = m_ids.find(name);
+        auto const id = m_ids.find(lowerCase(name));
         result.push_back(id != m_ids.end() ? id->second : name);
     }
     return result;

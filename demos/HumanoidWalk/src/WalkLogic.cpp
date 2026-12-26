@@ -104,7 +104,7 @@ void WalkLogic::setup(robotik::SimulatedMission& p_mission)
     describe.name = "Stand";
     p_mission.skills().add<StandSkill>(
         describe, body, posture, stand, m_cafe.ready);
-    m_planned = p_mission.getSpec().controller.planner.has_value();
+    m_planned = robotik::hasGoals(p_mission.getSpec());
     if (m_planned)
     {
         m_cafe.setup(p_mission, describe, *m_drive);

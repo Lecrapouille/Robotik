@@ -17,6 +17,8 @@ A tutorial teaches by doing. Follow the steps in order: each one gives a result 
 11. [A robot that talks](11-a-robot-that-talks.md): a language model answers a visitor, asks for a missing name and sends the arm home. First with a script, then with a model on your computer or Claude.
 12. [A real camera](12-a-real-camera.md): a USB webcam gives the images and a face detector finds you, first without a robot, then on a simulated arm that turns to look at you. The first step to the hardware.
 
+13. [A robot that reasons](13-a-robot-that-reasons.md): 20 lines of C++, a goal, one rule and a dialog. A planner finds the steps, Prolog says where things go, and the robot asks for what it does not know.
+
 Tutorials 4 to 6 read the HelloWorld plugin, one lesson each. Tutorial 7 uses all of them to write a new plugin.
 
 After the tutorials, the [guides](../guides/README.md) give the steps of one task, and the [concepts](../concepts/README.md) explain why RobotIK works the way it does.

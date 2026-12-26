@@ -16,13 +16,10 @@
 //! @c PluginABI.h into virtual calls, and C++ exceptions into error
 //! statuses: nothing C++ crosses the border.
 //!
+//! A plugin with one logic for all its scenarios is two lines:
+//!
 //! @code
-//! class MyPlugin final: public robotik::ScenarioPlugin
-//! {
-//! public:
-//!     static robotik::PluginInfo describe() { return { .id = "robotik.my_plugin" }; }
-//!     MyPlugin() : ScenarioPlugin({ { "demo", robotik::logic<MyLogic>() } }) {}
-//! };
+//! using MyPlugin = robotik::LogicPlugin<MyLogic, "robotik.my_plugin">;
 //! ROBOTIK_EXPORT_PLUGIN(MyPlugin)
 //! @endcode
 //!
@@ -40,6 +37,8 @@
 #include "RobotIK/Simulation/Package/Plugin/PluginBuildId.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
+#include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -47,14 +46,13 @@
 #include <functional>
 #include <initializer_list>
 #include <list>
-#include <span>
 #include <memory>
 #include <new>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 namespace robotik
 {
@@ -575,8 +573,8 @@ private:
 //! simulation step (and @ref onEvent, @ref pause when they happen), then
 //! @ref stop and @ref shutdown.
 //!
-//! Most plugins only give a scenario logic per scenario: derive from
-//! @ref ScenarioPlugin instead. A plugin keeps no world entity between calls
+//! Most plugins only give a scenario logic: use @ref LogicPlugin (one logic) or
+//! derive from @ref ScenarioPlugin (one per scenario) instead. A plugin keeps no world entity between calls
 //! (find them by id), and does not decide if a run passes: the assertions of
 //! the scenario do. Errors are exceptions rather than status codes, so the
 //! code of a plugin has no error plumbing; the C border turns them into
@@ -642,10 +640,11 @@ template <class T, class... Args>
 }
 
 // ****************************************************************************
-//! A plugin that gives one scenario logic per scenario: the common case.
+//! A plugin that gives one scenario logic per scenario.
 //!
 //! A demo plugin mostly says "this scenario runs this scenario logic". The
-//! table says it once; the base creates the scenario logic, binds it, refuses an
+//! table says it once, or gives the logic of every scenario, then the
+//! exceptions; the base creates the scenario logic, binds it, refuses an
 //! unknown scenario (the message lists the known ids) and frees the scenario logic
 //! at the end.
 //!
@@ -683,11 +682,19 @@ public:
     ScenarioPlugin(
         std::initializer_list<std::pair<std::string_view, LogicFactory>>
             p_logics)
+        : ScenarioPlugin({}, p_logics)
     {
-        for (auto const& [id, factory] : p_logics)
-        {
-            m_factories.emplace_back(std::string(id), factory);
-        }
+    }
+
+    //! @param p_common The scenario logic of every scenario of @c plugin.yaml.
+    //! @param p_others The scenarios that run another one.
+    explicit ScenarioPlugin(
+        LogicFactory p_common,
+        std::initializer_list<std::pair<std::string_view, LogicFactory>>
+            p_others = {})
+        : m_factories(p_others.begin(), p_others.end()),
+          m_common(std::move(p_common))
+    {
     }
 
     // -------------------------------------------------------------------------
@@ -698,22 +705,24 @@ public:
     {
         m_logic.reset();
         m_scenario = std::string(p_scenario);
-        for (auto const& [id, factory] : m_factories)
+        auto const found =
+            std::ranges::find(m_factories,
+                              p_scenario,
+                              &std::pair<std::string, LogicFactory>::first);
+        LogicFactory const& factory =
+            found == m_factories.end() ? m_common : found->second;
+        if (!factory)
         {
-            if (id == p_scenario)
+            std::string known;
+            for (auto const& [id, unused] : m_factories)
             {
-                m_logic = factory();
-                p_host.bindLogic(*m_logic);
-                return;
+                known += (known.empty() ? "" : ", ") + id;
             }
+            throw std::invalid_argument("unknown scenario '" + m_scenario +
+                                        "' (this plugin runs: " + known + ")");
         }
-        std::string known;
-        for (auto const& [id, factory] : m_factories)
-        {
-            known += (known.empty() ? "" : ", ") + id;
-        }
-        throw std::invalid_argument("unknown scenario '" + m_scenario +
-                                    "' (this plugin runs: " + known + ")");
+        m_logic = factory();
+        p_host.bindLogic(*m_logic);
     }
 
     //! Frees the scenario logic.
@@ -741,10 +750,56 @@ private:
 
     //! Scenario ids and their scenario logics.
     std::vector<std::pair<std::string, LogicFactory>> m_factories;
+    //! Scenario logic of the scenarios not in the table, or empty.
+    LogicFactory m_common;
     //! Id of the current scenario.
     std::string m_scenario;
     //! ScenarioLogic of the current scenario, or null.
     std::unique_ptr<ScenarioLogic> m_logic;
+};
+
+// ****************************************************************************
+//! A plugin id written as a template argument.
+// ****************************************************************************
+struct PluginId
+{
+    template <std::size_t N>
+    consteval PluginId(char const (&p_text)[N])
+    {
+        static_assert(N <= sizeof(text), "plugin id too long");
+        std::copy_n(p_text, N, text);
+    }
+
+    char text[64]{}; //!< The id, ended by a zero.
+};
+
+// ****************************************************************************
+//! A plugin whose scenarios all run the same scenario logic: they differ by
+//! their files only. A new scenario then needs no C++ at all: a YAML file and
+//! its line in @c plugin.yaml.
+//!
+//! @code
+//! using TidyRoom = robotik::LogicPlugin<TidyLogic, "robotik.tidy_room">;
+//! ROBOTIK_EXPORT_PLUGIN(TidyRoom)
+//! @endcode
+//!
+//! A plugin with several logics, a menu or a panel derives from
+//! @ref ScenarioPlugin.
+//! @tparam Logic A @ref ScenarioLogic built without argument.
+//! @tparam ID The @c plugin.id of @c plugin.yaml.
+// ****************************************************************************
+template <std::derived_from<ScenarioLogic> Logic, PluginId ID>
+class LogicPlugin final: public ScenarioPlugin
+{
+public:
+
+    LogicPlugin() : ScenarioPlugin(robotik::logic<Logic>()) {}
+
+    //! @return The id of the plugin.
+    static PluginInfo describe()
+    {
+        return { .id = ID.text };
+    }
 };
 
 //! Glue behind @ref ROBOTIK_EXPORT_PLUGIN. Not for plugin code.

@@ -143,7 +143,8 @@ RunRecord captureRun(Simulation const& p_simulation,
         }
     }
     record.checks = p_simulation.checks();
-    if (PlanExecutor const* planner = p_simulation.mission().planner())
+    Diagnostics const now = p_simulation.mission().getDiagnostics();
+    if (PlanExecutor const* planner = now.planner)
     {
         PlannerSummary& summary = record.planner;
         summary.used = true;
@@ -165,7 +166,7 @@ RunRecord captureRun(Simulation const& p_simulation,
             summary.plans.push_back(std::move(entry));
         }
     }
-    for (Attempt const& attempt : p_simulation.mission().getAttempts())
+    for (Attempt const& attempt : now.attempts)
     {
         record.goals.push_back(toString(attempt));
     }

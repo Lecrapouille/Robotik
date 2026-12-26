@@ -39,5 +39,6 @@ Three layers decide what the robot does. Each one is optional and sits on the on
 ## 🎩 Put it together
 
 13. [A role instead of a script](13-roles.md): say what the robot is for; the mission plans, asks and goes back to its place by itself.
+14. [Which piece for which job](14-which-piece-for-which-job.md): skill, tree, planner, rule or language model: which one to take, where to write it, and how to organise the files of a project.
 
 The inside of RobotIK (layers, backends, resources, who owns which state) is explained in its own folder: [Architecture](../architecture/README.md).

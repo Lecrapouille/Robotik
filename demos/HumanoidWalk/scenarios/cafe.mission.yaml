@@ -9,8 +9,8 @@ mission:
   serve: (on ?cup ?place)     # "an espresso at the first table, please"
   rest: (at station)          # when nobody wants anything
 
+  domain: scenarios/cafe_vision.domain.pddl
   planning:
-    domain: scenarios/cafe_vision.domain.pddl
     search: eager-lama
     verify: observed
     replan: { max: 6 }        # one per surface to search, and some spare

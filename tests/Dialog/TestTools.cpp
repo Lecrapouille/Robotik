@@ -118,8 +118,9 @@ TEST(DialogTools, CallsWithCheckedValuesAndFallback)
         tools.call("put", { { "object", " red_cube " } }, pickObjects());
     ASSERT_TRUE(launch) << launch.error();
     EXPECT_EQ(launch.value().kind, robotik::Launch::Kind::Achieve);
-    ASSERT_EQ(launch.value().goal.size(), 1U);
-    EXPECT_EQ(robotik::toPddl(launch.value().goal[0]), "(in red_cube box)");
+    ASSERT_EQ(launch.value().goal.literals.size(), 1U);
+    EXPECT_EQ(robotik::toPddl(launch.value().goal.literals[0]),
+              "(in red_cube box)");
 }
 
 // -----------------------------------------------------------------------------
@@ -137,15 +138,17 @@ TEST(DialogTools, AFallbackSetAfterTheBindIsUsed)
     robotik::Result<robotik::Launch> launch = tools.call(
         "achieve_in", { { "graspable", "red_cube" } }, pickObjects());
     ASSERT_TRUE(launch) << launch.error();
-    ASSERT_EQ(launch.value().goal.size(), 1U);
-    EXPECT_EQ(robotik::toPddl(launch.value().goal[0]), "(in red_cube box)");
+    ASSERT_EQ(launch.value().goal.literals.size(), 1U);
+    EXPECT_EQ(robotik::toPddl(launch.value().goal.literals[0]),
+              "(in red_cube box)");
 
     // A C++ tool reads the fallback set later too.
     bindPut(tools);
     ASSERT_TRUE(tools.setFallback("put", "object", "blue_cube", pickObjects()));
     launch = tools.call("put", {}, pickObjects());
     ASSERT_TRUE(launch) << launch.error();
-    EXPECT_EQ(robotik::toPddl(launch.value().goal[0]), "(in blue_cube box)");
+    EXPECT_EQ(robotik::toPddl(launch.value().goal.literals[0]),
+              "(in blue_cube box)");
 
     // Wrong names and values are errors for the scenario, never a throw.
     auto const error = [&tools](std::string_view p_tool,

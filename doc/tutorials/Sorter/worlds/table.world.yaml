@@ -1,0 +1,72 @@
+# A table with four things and two boxes, an arm with a vacuum cup, an ear and
+# a voice, and a visitor in front of it.
+world:
+  id: table
+  entities:
+    - id: robot
+      use: robotik.robots.generic.arm6.arm_6axis
+      sensors:
+        ear: { type: microphone, range: 4.0 }
+      actuators:
+        voice: { type: speaker }
+    - id: vacuum
+      type: tool
+      model: robotik.tools.vacuum
+      attach: { parent: robot.flange, frame: tool_mount }
+      actuators:
+        gripper: { type: vacuum }
+
+    # kind: the type of the object in the PDDL domain. words: how people call
+    # it, for the language model.
+    - id: red_brick
+      type: prop
+      kind: brick
+      words: [red brick]
+      shape: { type: box, size: [0.04, 0.04, 0.04] }
+      color: [0.9, 0.1, 0.1]
+      mass: 0.05
+      pose: { position: [0.40, 0.20, 0.02] }
+    - id: blue_brick
+      type: prop
+      kind: brick
+      words: [blue brick]
+      shape: { type: box, size: [0.04, 0.04, 0.04] }
+      color: [0.1, 0.2, 0.9]
+      mass: 0.05
+      pose: { position: [0.30, 0.30, 0.02] }
+    - id: apple
+      type: prop
+      kind: fruit
+      words: [apple]
+      shape: { type: box, size: [0.04, 0.04, 0.04] }
+      color: [0.5, 0.8, 0.1]
+      mass: 0.05
+      pose: { position: [0.48, 0.05, 0.02] }
+    - id: pear
+      type: prop
+      kind: fruit
+      words: [pear]
+      shape: { type: box, size: [0.04, 0.04, 0.04] }
+      color: [0.9, 0.8, 0.3]
+      mass: 0.05
+      pose: { position: [0.32, 0.10, 0.02] }
+    - id: brick_box
+      type: prop
+      kind: box
+      words: [the box of bricks]
+      shape: { type: container, size: [0.16, 0.16, 0.08] }
+      color: [0.2, 0.4, 0.9]
+      pose: { position: [0.42, -0.18, 0.04] }
+    - id: fruit_box
+      type: prop
+      kind: box
+      words: [the box of fruit]
+      shape: { type: container, size: [0.16, 0.16, 0.08] }
+      color: [0.2, 0.7, 0.3]
+      pose: { position: [0.22, -0.36, 0.04] }
+
+    # The person who talks to the robot.
+    - id: visitor
+      type: actor
+      pose: { position: [1.4, 0.0, 0.0], rpy: [0.0, 0.0, 3.14159] }
+      actor: { height: 1.75 }

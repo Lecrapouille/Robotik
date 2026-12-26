@@ -47,7 +47,7 @@ The order is not a detail: it decides what each part can see. In the [camera exa
 - The sensors sample **after** the robots move. The next decision can use the new measurement. A sensor with a latency delivers it later ([Time](04-time.md)).
 - The assertions are judged **after** everything moved. They see the world as the robot left it.
 
-The [detection skill](../../demos/PickAndPlace/src/PickPlaceSkills.cpp) also counts the observations it already has and waits for a new one. Without this, a reading from an earlier attempt could make the current attempt succeed.
+The [detection skill](../../src/RobotIK/Autonomy/Skills/ObjectSkills.cpp) also counts the observations it already has and waits for a new one. Without this, a reading from an earlier attempt could make the current attempt succeed.
 
 The calls to the scenario logic of a plugin (`setup`, `reset`, `act`, `simulate`, `observe`, `status`, `measure`) are drawn in [ScenarioLogic](../reference/api/scenario-logic.md#-the-loop-of-one-run).
 

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 456" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">The names that must match</title>
-<desc id="desc">The target robotik_my_robot of MyRobot.mk builds librobotik_my_robot.so, which is the library.entrypoint of plugin.yaml. The plugin.id of plugin.yaml is the id returned by describe in Plugin.cpp. The scenario id nod is the same in plugin.yaml, in nod.scenario.yaml and in the table of Plugin.cpp.</desc>
+<desc id="desc">The target robotik_my_robot of MyRobot.mk builds librobotik_my_robot.so, which is the library.entrypoint of plugin.yaml. The plugin.id of plugin.yaml is the text given to LogicPlugin in Plugin.cpp. The scenario id nod is the same in plugin.yaml and in nod.scenario.yaml.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
 <style>
 text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
@@ -21,7 +21,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
 </style>
 <rect width="900" height="456" rx="16" fill="#f5f8fc"/>
-<text x="32" y="40" class="heading">The same name in two or three files</text>
+<text x="32" y="40" class="heading">The same name in two files</text>
 <rect x="32" y="64" width="200" height="84" rx="10" class="ok"/>
 <text x="132" y="112.0" class="small" text-anchor="middle">librobotik_my_robot.so</text>
 <rect x="270" y="72" width="598" height="28" rx="10" class="file"/>
@@ -40,22 +40,18 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M232 214.0L265 194" class="line"/>
 <rect x="270" y="214" width="598" height="28" rx="10" class="yours"/>
 <text x="282" y="234" class="small">Plugin.cpp</text>
-<text x="440" y="234" class="small">describe() { .id = "robotik.my_robot" }</text>
+<text x="440" y="234" class="small">LogicPlugin&lt;NodLogic, "robotik.my_robot"&gt;</text>
 <path d="M232 214.0L265 228" class="line"/>
-<rect x="32" y="280" width="200" height="118" rx="10" class="ok"/>
-<text x="132" y="345.0" class="small" text-anchor="middle">nod</text>
+<rect x="32" y="280" width="200" height="84" rx="10" class="ok"/>
+<text x="132" y="328.0" class="small" text-anchor="middle">nod</text>
 <rect x="270" y="288" width="598" height="28" rx="10" class="file"/>
 <text x="282" y="308" class="small">plugin.yaml</text>
 <text x="440" y="308" class="small">scenarios.entries: { id: nod, … }</text>
-<path d="M232 339.0L265 302" class="line"/>
+<path d="M232 322.0L265 302" class="line"/>
 <rect x="270" y="322" width="598" height="28" rx="10" class="file"/>
 <text x="282" y="342" class="small">nod.scenario.yaml</text>
 <text x="440" y="342" class="small">id: nod</text>
-<path d="M232 339.0L265 336" class="line"/>
-<rect x="270" y="356" width="598" height="28" rx="10" class="yours"/>
-<text x="282" y="376" class="small">Plugin.cpp</text>
-<text x="440" y="376" class="small">{ "nod", robotik::logic&lt;NodLogic&gt;() }</text>
-<path d="M232 339.0L265 370" class="line"/>
+<path d="M232 322.0L265 336" class="line"/>
 <rect x="656.4" y="24" width="18" height="18" rx="3" class="file"/>
 <text x="682.4" y="39" class="small">your YAML</text>
 <rect x="766.1999999999999" y="24" width="18" height="18" rx="3" class="yours"/>

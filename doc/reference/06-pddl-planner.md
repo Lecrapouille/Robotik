@@ -4,18 +4,50 @@
 
 ![The files of a plugin: the PDDL domain is framed, among the optional files that a scenario names.](images/files-pddl.svg)
 
-A scenario can give a goal instead of a behavior tree: `controller.planner` names a PDDL domain (`x.domain.pddl`, the actions and their effects) and the goal to reach. The planner finds a plan, runs it as a tree, and plans again when a step fails. This page lists the keys, the metrics, the C++ calls and how to debug a plan. The ideas (observers, bindings, steps that run together) are in [The PDDL planner](../concepts/08-pddl-planner.md).
+A scenario can give a goal instead of a behavior tree. It names a PDDL domain (`x.domain.pddl`, the actions and their effects) and what to reach. The planner finds a plan, runs it as a tree, and plans again when a step fails. This page lists the keys, the metrics, the C++ calls and how to debug a plan. The ideas (observers, bindings, steps that run together) are in [The PDDL planner](../concepts/08-pddl-planner.md).
 
-## 🎛 `controller.planner`
+## 🎛 Where to write it
+
+What the robot knows and how it searches are two groups of keys. A [`mission`](04-scenario-file.md#-mission) has the first one beside its goals, and the second one under `planning:`:
+
+```yaml
+mission:
+  domain: scenarios/sorter.domain.pddl     # what the robot knows
+  rules: scenarios/sorter.pl
+  facts: [ (belongs red_brick brick_box) ]
+  serve: (sorted ?thing)                   # what you want
+  planning:                                # how it searches: optional
+    latency: 0.2
+    replan: { max: 10 }
+```
+
+`controller.planner` is the short form of a mission with one goal. Every key is at the same level:
+
+```yaml
+controller:
+  planner:
+    domain: scenarios/pick_and_place.domain.pddl
+    goal: [ (in red_cube box) ]
+    replan: { max: 3 }
+```
+
+A behavior tree or a GRAFCET takes the first group under `controller.knowledge`: its conditions, the assertions and the language model then read the facts, and nothing plans.
+
+### 📚 What the robot knows
 
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `domain` | required | The PDDL domain, relative to the package root |
-| `method` | `search` | `search`: a planner finds the plan; `pabt`: a reactive tree grows from the goal ([Without search: a tree grown from the goal (PA-BT)](../concepts/08-pddl-planner.md#-without-search-a-tree-grown-from-the-goal-pa-bt)) |
-| `facts` | none | True atoms that never change and are not observed |
+| `facts` | none | True atoms that no observer reads |
 | `rules` | none | A file of rules in Prolog (`x.pl`), or a list, that computes predicates of the domain from the others ([Rules in Prolog](#-rules-in-prolog)) |
-| `goal` | required (or `goal_pddl`) | Literals to reach: `(in a b)`, `(not (holding a))`, `hand_empty` |
-| `goal_pddl` | none | The goal in PDDL, for what a list cannot say (`(forall ...)`). Not checked on the beliefs. Not with `pabt` |
+
+The older place `mission.planning.domain` (and `facts`, `rules`) still works. Give each key once.
+
+### 🔎 How it searches
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `method` | `search` | `search`: a planner finds the plan; `pabt`: a reactive tree grows from the goal ([Without search: a tree grown from the goal (PA-BT)](../concepts/08-pddl-planner.md#-without-search-a-tree-grown-from-the-goal-pa-bt)) |
 | `replan.max` | 3 | New plans allowed after the first one (`pabt`: new tries after a failed action) |
 | `replan.delay` | 0.5 | Simulated seconds waited before a new plan |
 | `verify` | true | Check the effects of each action on the beliefs. `observed`: an effect counts only when a belief was seen again after the start of the step (a failed grasp is not taken for a held object); `false`: no check |
@@ -25,7 +57,14 @@ A scenario can give a goal instead of a behavior tree: `controller.planner` name
 | `latency` | 0 | Seconds of the mission clock between the request and the plan. The search runs in its own thread and the robot goes on; the plan is used after exactly this time, so a run stays reproducible. 0: the step waits for the plan. Not with `pabt` |
 | `background` | false | `true`: a step never waits for the search, and the plan is used when it is found. For a real robot: two runs may differ |
 
-A scenario has `behavior_tree` **or** `planner`, not both. The section `mission.planning` takes the same keys, without `goal` ([Mission](04-scenario-file.md#-mission)).
+### 🎯 The goal of `controller.planner`
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `goal` | required (or `goal_pddl`, or a `dialog` that asks for goals) | Literals to reach together: `(in a b)`, `(not (holding a))`, `hand_empty` |
+| `goal_pddl` | none | The goal in PDDL, for what a list cannot say (`(forall ...)`). Not checked on the beliefs. Not with `pabt` |
+
+A scenario has one thing in charge: a `mission`, a `behavior_tree`, a `planner` or a `grafcet`.
 
 Beliefs older than `perception.max_age` (seconds, infinite by default) are unknown to the planner: an observer does not plan on what the robot saw long ago.
 
@@ -73,15 +112,17 @@ Use them in assertions: `(== planner.replans 0)` says "the first plan was the ri
 
 | Class (header) | Role |
 |----------------|------|
-| `PlanningDomain` (`RobotIK/Autonomy/Planning/PlanningDomain.hpp`) | `observe(predicate, observer)`, `derive(predicate, rule)`, `bind(action, nodes, parameters)` |
-| `Knowledge` (`RobotIK/Autonomy/Planning/Knowledge.hpp`) | What the robot believes, as facts of the domain: `evaluate(literal, context)`, `query(pattern, context)` (every object that fits), `check(literal)`. The planner, the recipes and `keep` all ask it |
+| `PlanningDomain` (`RobotIK/Autonomy/Planning/PlanningDomain.hpp`) | What the logic declares: `observe(predicate, observer)`, `derive(predicate, rule)`, `bind(action, nodes, parameters)`, `ask(predicate, question)`, `offer(predicate)`, `estimate(predicate, work)`. An observer or a rule returns a `Truth` or a `bool` |
+| `robotik::observers` (`RobotIK/Autonomy/Planning/Observers.hpp`) | Observers ready to use: `isHolding`, `isHandEmpty`, `isInside`, `isSeen` |
+| `KnowledgeSpec`, `PlannerSpec` (`RobotIK/Autonomy/Planning/PlannerSpec.hpp`) | The two groups of keys above, as data |
+| `Goal`, `Literal`, `Atom`, `DomainSchema` (`RobotIK/Autonomy/Planning/Pddl.hpp`) | A goal: literals, or a text in PDDL. The symbols, and what RobotIK reads of a domain |
+| `Knowledge` (`RobotIK/Autonomy/Planning/Knowledge.hpp`) | What the robot believes, as facts of the domain: `evaluate(literal, context)`, `query(pattern, context)` (every object that fits), `check(literal)`. The planner, the recipes, `keep`, the assertions and the dialog all ask it |
 | `InferenceEngine` (`RobotIK/Autonomy/Planning/InferenceEngine.hpp`) | A rule language: `addInferenceEngine(".pl", maker)`. Prolog is in `src/prolog/` |
-| `PlanExecutor` (`RobotIK/Autonomy/Planning/PlanExecutor.hpp`) | The planner controller: `plan()`, `done()` (steps finished), `running(step)`, `after()` and `order()` (what each step waits for), `history()`, `observe(context)`, `problem(context)`, `replan(cause)` |
-| `StepOrder`, `PlanEvent`, `PlanningResult`, `PlanningOptions`, `BackchainTree` (`RobotIK/Autonomy/Planning/PlanTypes.hpp`) | What the planner gives back: the answer of a search, the partial order of a plan, the tree of PA-BT; `PlanExecutor::order()`, `history()`, `backchain()` give those of the run |
+| `PlanExecutor` (`RobotIK/Autonomy/Planning/PlanExecutor.hpp`) | Reaches one goal at a time: `start(goal, seed)`, `tick(context)`, `stop()`. To read it: `getGoal()`, `plan()`, `done()` (steps finished), `running(step)`, `order()` (what each step waits for), `history()`, `problem(context)` |
+| `StepOrder`, `PlanEvent`, `PlanningResult`, `PlanningOptions`, `BackchainTree` (`RobotIK/Autonomy/Planning/PlanTypes.hpp`) | What the planner gives back: the answer of a search, the partial order of a plan, the tree of PA-BT |
 | `PlanningEngine`, `orderSteps`, `StepFootprint`, `achievers`, `groundPreconditions` (`src/RobotIK/Autonomy/Planning/`) | Private to the core and its tests: the planner interface (`makeKairosPlanner()`) and the algorithms. No Kairos type leaves `src/RobotIK/Autonomy/Planning/Kairos/` |
-| `Literal`, `Atom`, `DomainSchema` (`RobotIK/Autonomy/Planning/Pddl.hpp`) | Symbols, and what RobotIK reads of a domain |
 
-`Mission::getKnowledge()` gives the `Knowledge`, and `Mission::evaluate("(tidy red_brick)")` reads one literal. `Mission::planning()` gives the `PlanningDomain` to fill; `Mission::planner()` gives the executor, or null without a planner. A scenario logic reaches them through its `SimulatedMission`.
+A program does not make these classes: the `Mission` has one `Knowledge` and one `PlanExecutor`. It fills `Mission::planning()`, gives goals with `Mission::submit`, reads a fact with `Mission::evaluate("(tidy red_brick)")`, and shows the plan with `Mission::getDiagnostics().planner` ([Goals and facts](api/robotic-cell.md#-goals-and-facts)). A scenario logic reaches them through its `SimulatedMission`.
 
 ## 🐞 Debugging
 
@@ -100,7 +141,7 @@ Use them in assertions: `(== planner.replans 0)` says "the first plan was the ri
   }
   ```
 
-  `milliseconds` is wall-clock time of the search: it changes from one machine to another. Everything else is the same for the same seed.
+  The object holds the searches of the last goal. A mission with several goals lists all of them, with how each one ended, in `goals`. `milliseconds` is wall-clock time of the search: it changes from one machine to another. Everything else is the same for the same seed.
 
 ## 🔗 See also
 

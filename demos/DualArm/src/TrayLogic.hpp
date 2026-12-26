@@ -20,6 +20,12 @@
 #include <string>
 #include <vector>
 
+namespace robotik
+{
+class PlanningDomain;
+class SkillScheduler;
+} // namespace robotik
+
 namespace dual_arm
 {
 
@@ -42,16 +48,15 @@ public:
 
 private:
 
-    void addCarrierSkills(robotik::SimulatedMission& p_mission,
-                          robotik::Robot const& p_robot);
-    void addDrillSkills(robotik::SimulatedMission& p_mission,
-                        robotik::Robot const& p_robot);
-    void addPlanning(robotik::SimulatedMission& p_mission);
+    static void addCarrierSkills(robotik::SkillScheduler& p_skills,
+                                 robotik::Robot const& p_robot);
+    static void addDrillSkills(robotik::SimulatedMission& p_mission,
+                               robotik::Robot const& p_robot);
+    void addPlanning(robotik::PlanningDomain& p_domain);
 
 private:
 
     std::vector<std::string> m_trays;
-    std::vector<std::string> m_pads;
     //! Trays the drill followed its path on (its skill succeeded).
     std::set<std::string, std::less<>> m_drilled;
     //! Arguments of (touching tool workpiece), for each tool and what it

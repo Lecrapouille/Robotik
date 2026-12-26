@@ -69,4 +69,12 @@ PerceptionFidelity fidelityOf(PerceptionSpec const& p_perception,
     return found == p_perception.overrides.end() ? p_perception.fidelity : found->second;
 }
 
+// ----------------------------------------------------------------------------
+bool hasGoals(MissionSpec const& p_spec)
+{
+    return !p_spec.knowledge.domain.empty() &&
+           p_spec.controller.behavior_tree.empty() &&
+           !p_spec.controller.grafcet;
+}
+
 } // namespace robotik

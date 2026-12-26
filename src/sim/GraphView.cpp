@@ -227,7 +227,7 @@ static void fromPlan(App& p_app,
     robotik::SkillScheduler const& skills = p_app.simulation->mission().skills();
     std::vector<robotik::GroundAction> const& plan = p_executor.plan();
     std::vector<robotik::StepStatus> const& status = p_executor.steps();
-    std::vector<std::vector<std::size_t>> const& after = p_executor.after();
+    std::vector<robotik::StepOrder> const& order = p_executor.order();
     std::vector<std::size_t> column(plan.size(), 0U);
     for (std::size_t i = 0; i < plan.size(); ++i)
     {
@@ -238,10 +238,11 @@ static void fromPlan(App& p_app,
                                  robotik::Atom{ plan[i].name, plan[i].args });
         // A step is after the steps it waits for.
         std::vector<std::size_t> waits_for;
-        if (i < after.size())
+        if (i < order.size())
         {
-            for (std::size_t const before : after[i])
+            for (robotik::PlanEvent const& event : order[i].start_after)
             {
+                std::size_t const before = event.step;
                 if (before < plan.size())
                 {
                     p_arrows.push_back({ before, i });
@@ -558,11 +559,7 @@ static std::size_t draw(App& p_app,
 //! Plan state, steps done and replans, above the plan.
 static void planHeader(robotik::PlanExecutor const& p_executor)
 {
-    std::string goal = p_executor.spec().goal_pddl;
-    for (robotik::Literal const& literal : p_executor.spec().goal)
-    {
-        goal += (goal.empty() ? "" : ", ") + robotik::toString(literal);
-    }
+    std::string const goal = robotik::toString(p_executor.getGoal());
     ImGui::TextDisabled("GOAL");
     ImGui::SameLine();
     ImGui::TextWrapped("%s", goal.c_str());
@@ -877,8 +874,14 @@ void graphView(App& p_app, bool p_preview)
         return;
     }
     robotik::SimulatedMission& mission = p_app.simulation->mission();
-    robotik::PlanExecutor const* executor = mission.planner();
-    bt::Tree const* tree = mission.tree();
+    robotik::Diagnostics const now = mission.getDiagnostics();
+    bt::Tree const* tree = now.tree;
+    // Without a plan in progress, a recipe may run: its tree is drawn.
+    robotik::PlanExecutor const* executor =
+        now.planner != nullptr &&
+                now.planner->state() == robotik::PlanState::Idle
+            ? nullptr
+            : now.planner;
     bool preview_tree = false;
     bool& show_tree = p_preview ? preview_tree : p_app.ui.graph_tree;
     if (executor == nullptr && (tree == nullptr || !tree->hasRoot()))
@@ -964,7 +967,9 @@ void graphView(App& p_app, bool p_preview)
 // -----------------------------------------------------------------------------
 void treeDiagram(App& p_app)
 {
-    bt::Tree const* tree = p_app.simulation ? p_app.simulation->mission().tree() : nullptr;
+    bt::Tree const* tree =
+        p_app.simulation ? p_app.simulation->mission().getDiagnostics().tree
+                         : nullptr;
     if (tree == nullptr || !tree->hasRoot())
     {
         emptyState("The loaded scenario has no behavior tree to draw.\nLoad "

@@ -13,12 +13,11 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-ObjectsByType
-objectsByType(DomainSchema const& p_domain,
-              std::span<std::pair<std::string, std::string> const> p_entities)
+ObjectsByType objectsByType(DomainSchema const& p_domain,
+                            std::span<PlanningEntity const> p_entities)
 {
     ObjectsByType objects;
-    for (auto const& [id, kind] : p_entities)
+    for (auto const& [id, kind, words] : p_entities)
     {
         if (kind.empty())
         {
@@ -123,11 +122,6 @@ bindGoals(DialogTools& p_tools,
                            p_domain.name + "' has no predicate '" + name + "'");
         }
         PredicateSchema const& predicate = found->second;
-        if (predicate.derived)
-        {
-            return failure("offered goal (PlanningDomain::offer): '" + name +
-                           "' is derived; offer the predicates it is made of");
-        }
         std::string description =
             "Make (" + predicate.name + (predicate.types.empty() ? "" : " ...") +
             ") true";

@@ -3,7 +3,7 @@
 #
 # This file is part of RobotIK. See LICENSING.md for details.
 #
-# Rules in Prolog (planner.rules: x.pl): an option of the program, not of the
+# Rules in Prolog (rules: x.pl): an option of the program, not of the
 # core nor of a plugin. Built only when SWI-Prolog is installed
 # (apt install swi-prolog-nox); without it the hosts and the tests build the
 # same, and a scenario with rules is refused with a message that says why.

@@ -47,27 +47,8 @@ public:
     }
 };
 
-// ****************************************************************************
-//! The plugin: one scenario, one scenario logic.
-// ****************************************************************************
-class ChatbotPlugin final: public robotik::ScenarioPlugin
-{
-public:
-
-    // -------------------------------------------------------------------------
-    //! The id must match plugin.id in plugin.yaml.
-    // -------------------------------------------------------------------------
-    static robotik::PluginInfo describe()
-    {
-        return { .id = "robotik.chatbot" };
-    }
-
-    // -------------------------------------------------------------------------
-    //! Scenario id (as in plugin.yaml) -> the scenario logic it runs.
-    // -------------------------------------------------------------------------
-    ChatbotPlugin() : ScenarioPlugin({ { "chat", robotik::logic<ChatLogic>() } })
-    {
-    }
-};
+//! The plugin: every scenario of plugin.yaml runs the logic above. The id must
+//! match plugin.id in plugin.yaml.
+using ChatbotPlugin = robotik::LogicPlugin<ChatLogic, "robotik.chatbot">;
 
 ROBOTIK_EXPORT_PLUGIN(ChatbotPlugin)

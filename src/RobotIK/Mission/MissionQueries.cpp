@@ -31,9 +31,7 @@ static std::optional<double> believe(Mission const& p_mission,
     if (knowledge != nullptr &&
         knowledge->getSchema().predicates.contains(p_args[0]))
     {
-        Literal literal{ { p_args[0], { args.begin(), args.end() } } };
-        std::ranges::transform(
-            literal.atom.args, literal.atom.args.begin(), lowerCase);
+        Literal const literal{ { p_args[0], { args.begin(), args.end() } } };
         if (Result<void> const fits = knowledge->check(literal); !fits)
         {
             throw std::invalid_argument("(believed " + toString(literal) +
@@ -69,7 +67,7 @@ std::vector<ConditionQuery> missionQueries(Mission const& p_mission)
                               int p_kind) -> std::optional<double>
     {
         SkillId const id = p_mission.skills().find(p_args[0]);
-        if (id == NO_SKILL)
+        if (id == NO_SKILL && !p_mission.skills().serves(p_args[0]))
         {
             throw std::invalid_argument("unknown skill '" + p_args[0] + "'");
         }

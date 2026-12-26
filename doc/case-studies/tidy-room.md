@@ -52,11 +52,10 @@ The whole mission is one line that says what must stay true:
 # demos/TidyRoom/scenarios/tidy_room.scenario.yaml (excerpt)
 mission:
   keep: (tidy ?toy)
-  planning:
-    domain: scenarios/tidy_room.domain.pddl
-    facts:
-      - (belongs red_brick brick_box)
-      # ... one line for each toy that the family told
+  domain: scenarios/tidy_room.domain.pddl
+  facts:
+    - (belongs red_brick brick_box)
+    # ... one line for each toy that the family told
 ```
 
 The domain says what tidy means, in one rule. The robot and the planner both read it:
@@ -72,8 +71,8 @@ The domain has two actions, `pick` and `store`. To roll near an object is a part
 The plugin gives three answers in C++, and no order between the toys (`src/TidyLogic.cpp`, shortened):
 
 ```cpp
-p_domain.observe("inside", liesInThisBox);     // what the robot sees
-p_domain.estimate("tidy", distanceToTheToy);   // which one is the least work
+p_domain.observe("inside", robotik::observers::isInside); // what the robot sees
+p_domain.estimate("tidy", distanceToTheToy);              // which one is the least work
 p_domain.ask("belongs", "Where does the {0} go?");
 ```
 
@@ -138,4 +137,4 @@ No line of the mission changes. One assertion fails, `(>= mission.done 8)`: the 
 - `scenarios/tidy_by_kind.scenario.yaml`, `scenarios/sorting.pl`: the same room with the rule in Prolog;
 - `worlds/tidy_room.world.yaml`: the robot, the toys, the boxes;
 - `src/TidyLogic.cpp`: what the robot reads, its estimate, its question;
-- `src/TidySkills.cpp`: the skills of the base and of the arm.
+- `src/TidySkills.cpp`: the skill that rolls the base near an object. The skills of the arm come from the core ([`addGripperSkills`](../reference/api/skills.md#-skills-for-objects)).

@@ -676,6 +676,20 @@ std::string toString(Literal const& p_literal)
 }
 
 // ----------------------------------------------------------------------------
+std::string toString(Goal const& p_goal)
+{
+    std::string text = p_goal.pddl;
+    if (text.empty())
+    {
+        for (Literal const& literal : p_goal.literals)
+        {
+            text += (text.empty() ? "" : " and ") + toString(literal);
+        }
+    }
+    return text;
+}
+
+// ----------------------------------------------------------------------------
 std::string toPddl(GroundAction const& p_action)
 {
     return toPddl(Atom{ p_action.name, p_action.args });

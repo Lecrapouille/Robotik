@@ -4,27 +4,39 @@
 
 Header: `RobotIK/Simulation/Package/Plugin/PluginAPI.hpp` (C++ helper over the C border `RobotIK/Simulation/Package/Plugin/PluginABI.h`).
 
-## 🔌 `robotik::ScenarioPlugin`
+## 🔌 One logic for every scenario: `robotik::LogicPlugin`
 
-The common base: one scenario logic per scenario.
+The common case. The scenarios differ by their files, so a new one needs no C++:
 
 ```cpp
-class PainterPlugin final: public robotik::ScenarioPlugin
+using SorterPlugin = robotik::LogicPlugin<SorterLogic, "robotik.sorter">;
+ROBOTIK_EXPORT_PLUGIN(SorterPlugin)
+```
+
+The text is the `plugin.id` of `plugin.yaml`. The logic is built without argument.
+
+## 🔌 Several logics: `robotik::ScenarioPlugin`
+
+Give the logic of most scenarios, then the exceptions; or the table alone:
+
+```cpp
+class MachineTendingPlugin final: public robotik::ScenarioPlugin
 {
 public:
-    static robotik::PluginInfo describe() { return { .id = "robotik.painter" }; }
-    PainterPlugin()
-        : ScenarioPlugin({ { "painter", robotik::logic<PainterLogic>(false) },
-                          { "painter_pddl", robotik::logic<PainterLogic>(true) } }) {}
+    static robotik::PluginInfo describe() { return { .id = "robotik.machine_tending" }; }
+    MachineTendingPlugin()
+        : ScenarioPlugin(robotik::logic<TendingLogic>(),
+                         { { "johnson", robotik::logic<JobsLogic>() } }) {}
 };
-ROBOTIK_EXPORT_PLUGIN(PainterPlugin)
+ROBOTIK_EXPORT_PLUGIN(MachineTendingPlugin)
 ```
 
 | Member | Does |
 |--------|------|
+| `ScenarioPlugin(factory, { { id, factory }, ... })` | The scenario logic of every scenario, then those of some scenario ids |
 | `ScenarioPlugin({ { id, factory }, ... })` | The scenario logic of each scenario id of `plugin.yaml` |
 | `robotik::logic<T>(args...)` | A factory building `T(args...)` |
-| `setup(host, scenario)` | Creates and binds the scenario logic; an unknown id throws (with the known ids). Override it and call `ScenarioPlugin::setup` first to add menus and panels |
+| `setup(host, scenario)` | Creates and binds the scenario logic; with a table alone, an unknown id throws (with the known ids). Override it and call `ScenarioPlugin::setup` first to add menus and panels |
 | `shutdown(host)` | Frees the scenario logic |
 | `scenario()` | Id of the current scenario |
 | `logic<T>()` | The current scenario logic as a `T`, or null |

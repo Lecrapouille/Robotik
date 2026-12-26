@@ -10,7 +10,6 @@
 #include "TreeFile.hpp"
 
 #include "RobotIK/Autonomy/BeliefQueries.hpp"
-#include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 
 #include <stdexcept>
@@ -26,47 +25,17 @@ MethodRunner::MethodRunner(Parts p_parts) : m_parts(std::move(p_parts)) {}
 MethodRunner::~MethodRunner() = default;
 
 // -----------------------------------------------------------------------------
-void MethodRunner::prepare()
+void MethodRunner::prepare(Knowledge const* p_knowledge)
 {
-    if (!m_parts.spec.controller.planner)
+    m_knowledge = p_knowledge;
+    if (p_knowledge != nullptr && hasGoals(m_parts.spec))
     {
-        return;
+        m_planner = std::make_unique<PlanExecutor>(m_parts.spec.planner,
+                                                   *p_knowledge,
+                                                   m_parts.planning,
+                                                   m_parts.factory,
+                                                   m_parts.skills);
     }
-    PlannerSpec spec = *m_parts.spec.controller.planner;
-    if (spec.goal.empty())
-    {
-        spec.method = PlannerMethod::Search; // The others start from a goal.
-    }
-    m_judge = makePlan(spec);
-}
-
-// -----------------------------------------------------------------------------
-std::unique_ptr<PlanExecutor> MethodRunner::makePlan(PlannerSpec const& p_spec)
-{
-    bool const same_domain = m_engine && m_engine_domain == p_spec.domain;
-    if (!same_domain)
-    {
-        m_engine = makeKairosPlanner();
-        m_engine_domain = p_spec.domain;
-    }
-    // The rules were checked against the domain.
-    if (!same_domain || m_rule_files != p_spec.rules)
-    {
-        m_rules.reset();
-    }
-    auto plan = std::make_unique<PlanExecutor>(p_spec,
-                                               m_parts.entities,
-                                               m_parts.planning,
-                                               m_parts.spec.id,
-                                               m_parts.factory,
-                                               m_parts.skills,
-                                               m_engine,
-                                               m_rules);
-    plan->clock(m_parts.clock);
-    plan->maxAge(m_parts.spec.perception.max_age);
-    m_rules = plan->getRules();
-    m_rule_files = p_spec.rules;
-    return plan;
 }
 
 // -----------------------------------------------------------------------------
@@ -100,11 +69,8 @@ MethodRunner::makeTree(std::filesystem::path const& p_file,
 std::unique_ptr<GrafcetController>
 MethodRunner::makeGrafcet(GrafcetSpec const& p_spec)
 {
-    auto loaded =
-        GrafcetController::load(p_spec,
-                                m_parts.skills,
-                                m_parts.planning,
-                                m_judge ? &m_judge->getKnowledge() : nullptr);
+    auto loaded = GrafcetController::load(
+        p_spec, m_parts.skills, m_parts.planning, m_knowledge);
     if (!loaded)
     {
         throw std::runtime_error("GRAFCET: " + loaded.error());
@@ -113,11 +79,10 @@ MethodRunner::makeGrafcet(GrafcetSpec const& p_spec)
 }
 
 // -----------------------------------------------------------------------------
-void MethodRunner::runPlan(std::unique_ptr<PlanExecutor> p_plan)
+Result<void> MethodRunner::runPlan(Goal const& p_goal)
 {
     drop();
-    p_plan->reset(m_seed);
-    m_plan = std::move(p_plan);
+    return m_planner->start(p_goal, m_seed);
 }
 
 // -----------------------------------------------------------------------------
@@ -138,16 +103,19 @@ void MethodRunner::runGrafcet(std::unique_ptr<GrafcetController> p_grafcet)
 Status MethodRunner::tick()
 {
     return m_paused    ? Status::IDLE
-           : m_plan    ? m_plan->tick(m_parts.context)
            : m_tree    ? toStatus(m_tree->tick())
            : m_grafcet ? m_grafcet->tick(m_parts.context)
+           : m_planner ? m_planner->tick(m_parts.context)
                        : Status::IDLE;
 }
 
 // -----------------------------------------------------------------------------
 void MethodRunner::drop()
 {
-    m_plan.reset(); // It cancels its skills.
+    if (m_planner)
+    {
+        m_planner->stop();
+    }
     if (m_tree)
     {
         m_tree->halt();
@@ -164,9 +132,9 @@ void MethodRunner::drop()
 void MethodRunner::pause()
 {
     m_paused = true;
-    if (m_plan)
+    if (m_planner)
     {
-        m_plan->cancel();
+        m_planner->cancel();
     }
     if (m_tree)
     {
@@ -183,10 +151,6 @@ void MethodRunner::reset(Seed p_seed)
 {
     m_seed = p_seed;
     m_paused = false;
-    if (m_plan)
-    {
-        m_plan->reset(p_seed);
-    }
     if (m_grafcet)
     {
         m_grafcet->reset();
@@ -196,29 +160,21 @@ void MethodRunner::reset(Seed p_seed)
 // -----------------------------------------------------------------------------
 bt::Tree const* MethodRunner::getTree() const
 {
-    return m_plan ? m_plan->tree() : m_tree.get();
-}
-
-// -----------------------------------------------------------------------------
-Knowledge const* MethodRunner::getKnowledge() const
-{
-    return m_plan    ? &m_plan->getKnowledge()
-           : m_judge ? &m_judge->getKnowledge()
-                     : nullptr;
+    return m_tree ? m_tree.get() : m_planner ? m_planner->tree() : nullptr;
 }
 
 // -----------------------------------------------------------------------------
 void MethodRunner::measure(Metrics& p_metrics) const
 {
-    if (m_plan)
+    if (m_planner)
     {
         p_metrics.set("planner.plans",
-                      static_cast<double>(m_plan->history().size()));
+                      static_cast<double>(m_planner->history().size()));
         p_metrics.set("planner.replans",
-                      static_cast<double>(m_plan->replans()));
+                      static_cast<double>(m_planner->replans()));
         p_metrics.set("planner.steps",
-                      static_cast<double>(m_plan->plan().size()));
-        p_metrics.set("planner.done", static_cast<double>(m_plan->done()));
+                      static_cast<double>(m_planner->plan().size()));
+        p_metrics.set("planner.done", static_cast<double>(m_planner->done()));
     }
     if (m_grafcet)
     {

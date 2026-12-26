@@ -141,7 +141,7 @@ overlay(App& p_app, robotik::Camera const& p_camera, ImVec2 p_at, ImVec2 p_size)
     }
     // Perception runs on every camera: draw what it found on the camera of
     // the last detections only.
-    if (&p_camera != simulation.mission().getDetectionCamera())
+    if (&p_camera != simulation.mission().getDiagnostics().detection_camera)
     {
         return;
     }

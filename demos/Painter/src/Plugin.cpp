@@ -9,25 +9,7 @@
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
-//! The painter scenario logic; the planned scenarios let the planner choose the
-//! order of the layers.
-class PainterPlugin final: public robotik::ScenarioPlugin
-{
-public:
-
-    // -----------------------------------------------------------------------------
-    static robotik::PluginInfo describe()
-    {
-        return { .id = "robotik.painter" };
-    }
-
-    // -----------------------------------------------------------------------------
-    PainterPlugin()
-        : ScenarioPlugin(
-              { { "painter", robotik::logic<PainterLogic>(false) },
-                { "painter_pddl", robotik::logic<PainterLogic>(true) } })
-    {
-    }
-};
+//! The plugin: the same skills, called by a behavior tree or by a planner.
+using PainterPlugin = robotik::LogicPlugin<PainterLogic, "robotik.painter">;
 
 ROBOTIK_EXPORT_PLUGIN(PainterPlugin)

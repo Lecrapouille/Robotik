@@ -159,7 +159,7 @@ TEST(Conversation, WaivedObjectOfAGoalStaysOpen)
     robotik::Result<robotik::Launch> const launch =
         all.call(call->tool, call->args, objects(), call->waived);
     ASSERT_TRUE(launch) << launch.error();
-    EXPECT_EQ(launch.value().goal_pddl,
+    EXPECT_EQ(launch.value().goal.pddl,
               "(exists (?graspable - graspable) (holding ?graspable))");
 }
 
@@ -343,9 +343,11 @@ TEST(DomainTools, GoalsComeFromThePredicates)
     std::string const text = pickDomain();
     robotik::DomainSchema const domain = robotik::require(robotik::parseDomain(text));
 
-    std::vector<std::pair<std::string, std::string>> const entities{
-        { "red_cube", "cube" }, { "blue_cube", "cube" }, { "box", "bin" }, { "table", "" }
-    };
+    std::vector<robotik::PlanningEntity> const entities{ { "red_cube", "cube" },
+                                                         { "blue_cube",
+                                                           "cube" },
+                                                         { "box", "bin" },
+                                                         { "table", "" } };
     robotik::ObjectsByType const objects = robotik::objectsByType(domain, entities);
     EXPECT_THAT(objects.at("graspable"), ElementsAre("red_cube", "blue_cube"));
     EXPECT_THAT(objects.at("object"), ElementsAre("red_cube", "blue_cube", "box"));
@@ -370,13 +372,15 @@ TEST(DomainTools, GoalsComeFromThePredicates)
     robotik::Result<robotik::Launch> launch =
         tools.call("achieve_in", { { "graspable", "red_cube" }, { "bin", "box" } }, objects);
     ASSERT_TRUE(launch) << launch.error();
-    ASSERT_EQ(launch.value().goal.size(), 1U);
-    EXPECT_EQ(robotik::toPddl(launch.value().goal[0]), "(in red_cube box)");
+    ASSERT_EQ(launch.value().goal.literals.size(), 1U);
+    EXPECT_EQ(robotik::toPddl(launch.value().goal.literals[0]),
+              "(in red_cube box)");
 
     std::vector<std::string> const waived{ "bin" };
     launch = tools.call("achieve_in", { { "graspable", "red_cube" } }, objects, waived);
     ASSERT_TRUE(launch);
-    EXPECT_EQ(launch.value().goal_pddl, "(exists (?bin - bin) (in red_cube ?bin))");
+    EXPECT_EQ(launch.value().goal.pddl,
+              "(exists (?bin - bin) (in red_cube ?bin))");
 
     std::vector<std::string> const unknown{ "flying" };
     robotik::Result<void> const refused =
@@ -538,7 +542,7 @@ TEST(Tools, AConstantIsNotADefault)
     {
         auto const launch = all.call("put", args, known);
         ASSERT_TRUE(launch) << launch.error();
-        EXPECT_EQ(launch.value().goal.at(0).atom.args.at(1), "box");
+        EXPECT_EQ(launch.value().goal.literals.at(0).atom.args.at(1), "box");
     }
     // Another value, although it exists: refused, and the message tells why.
     auto const other = all.call(

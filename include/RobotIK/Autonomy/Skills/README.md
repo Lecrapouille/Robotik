@@ -17,6 +17,11 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 | [SkillScheduler.hpp](SkillScheduler.hpp) | admits, ticks, preempts and stops the requested skills; `changed` signal |
 | [SkillNodes.hpp](SkillNodes.hpp) | the behavior tree nodes that request skills; the only header that includes BlackThorn |
 | [MotionSkills.hpp](MotionSkills.hpp) | ready-made skills: `HomeSkill`, `MoveJointsSkill`, `MoveJointSkill`, `MoveTCPSkill`, `MoveLinearSkill`, `StopSkill` |
+| [ObjectSkills.hpp](ObjectSkills.hpp) | skills on objects: `DetectSkill`, `AboveSkill`, `GraspSkill`, `ReleaseSkill`, and `addGripperSkills` for an arm with a vacuum cup |
+
+## 🧩 One skill for every object
+
+`skills.add({ .name = "Grasp(?object)" }, maker)` registers one skill for all the objects of the world. The scheduler makes `Grasp(red_cube)` when a tree, a plan or a program asks for it (`obtain`).
 
 ## 🔁 The states of a request
 

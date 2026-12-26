@@ -13,9 +13,12 @@
 #include "RobotIK/Autonomy/Dialog/Describe.hpp"
 #include "RobotIK/Autonomy/Dialog/DomainTools.hpp"
 #include "RobotIK/Autonomy/Planning/Knowledge.hpp"
+#include "RobotIK/Autonomy/Planning/Observers.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 
 #include <array>
+#include <filesystem>
+#include <fstream>
 
 // -----------------------------------------------------------------------------
 TEST(Describe, BeliefsFactsAndWordsWithoutCoordinates)
@@ -43,32 +46,20 @@ TEST(Describe, BeliefsFactsAndWordsWithoutCoordinates)
         "    (known ?o - object)) ; the robot knows where it is\n"
         "  (:derived (known ?o - object) (seen ?o))\n"
         "  (:action noop :parameters () :precondition () :effect ()))\n";
-    robotik::DomainSchema const domain =
-        robotik::require(robotik::parseDomain(text_domain));
-    std::vector<std::pair<std::string, std::string>> const entities{
-        { "red_cube", "cube" }, { "box", "bin" }
+    std::filesystem::path const file =
+        std::filesystem::path(testing::TempDir()) / "describe.domain.pddl";
+    std::ofstream(file) << text_domain;
+    std::vector<robotik::PlanningEntity> const entities{
+        { "red_cube", "cube", { "le cube rouge", "red cube" } },
+        { "box", "bin" }
     };
 
     robotik::PlanningDomain planning;
-    planning.observe("seen",
-                     [](robotik::CellContext const& p_context, robotik::Args p_args)
-                     {
-                         robotik::WorldObject const* object =
-                             p_context.beliefs.find(p_args[0]);
-                         return robotik::truth(object != nullptr &&
-                                               robotik::observed(*object));
-                     });
-    std::map<std::string, std::vector<std::string>, std::less<>> const words{
-        { "red_cube", { "le cube rouge", "red cube" } }
-    };
-
-    std::vector<robotik::PlanningObject> const things{
-        { "red_cube", "red_cube", "cube" }, { "box", "box", "bin" }
-    };
-    robotik::Knowledge const knowledge(planning, domain, things, {});
+    planning.observe("seen", robotik::observers::isSeen);
+    planning.ask("in", "Where is the {0}?");
+    robotik::Knowledge const knowledge({ .domain = file }, entities, planning);
     robotik::DescribeInput const input{ .context = context,
                                         .entities = entities,
-                                        .words = &words,
                                         .knowledge = &knowledge };
     std::string const text = robotik::describe(input);
 

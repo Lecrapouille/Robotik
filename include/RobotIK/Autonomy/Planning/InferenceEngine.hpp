@@ -43,9 +43,6 @@
 namespace robotik
 {
 
-//! An atom and its value in the beliefs.
-using ObservedAtom = std::pair<Atom, Truth>;
-
 // ****************************************************************************
 //! A predicate and its number of arguments: @c belongs/2.
 //!

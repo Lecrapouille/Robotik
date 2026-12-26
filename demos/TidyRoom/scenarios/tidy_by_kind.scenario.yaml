@@ -10,11 +10,9 @@ scenario:
   mission:
     role: You help a family at home. Answer in French, in one short sentence.
     keep: (tidy ?toy)
-    planning:
-      domain: scenarios/tidy_room.domain.pddl
-      rules: scenarios/sorting.pl
-      facts:
-        - (belongs red_brick brick_box)
+    domain: scenarios/tidy_room.domain.pddl
+    rules: scenarios/sorting.pl
+    facts: [ (belongs red_brick brick_box) ]
 
   dialog:
     robot: base

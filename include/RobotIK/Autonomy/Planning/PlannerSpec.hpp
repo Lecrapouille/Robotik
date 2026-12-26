@@ -7,11 +7,9 @@
 
 // ****************************************************************************
 //! @file PlannerSpec.hpp
-//! Describes what the planner must achieve and how it should search for a
-//! solution.
-//!
-//! Plain data, filled by a program or read from the @c controller.planner:
-//! block of a scenario file.
+//! What a mission knows, and how its planner searches. Not what it must
+//! reach: a goal comes from a role, a person or a program
+//! (@ref robotik::Goal).
 //!
 //! Why plain data: the same description comes from a scenario file in a
 //! simulation and from C++ on a real robot, where there is no YAML. Keeping
@@ -20,7 +18,7 @@
 //! doc/reference/06-pddl-planner.md.
 //!
 //! @par Contract
-//! - Promises: plain data and one free function; nothing here reads a file.
+//! - Promises: plain data; nothing here reads a file.
 // ****************************************************************************
 
 #pragma once
@@ -37,7 +35,30 @@ namespace robotik
 {
 
 // ****************************************************************************
-//! How the planner reaches the goal (@c planner.method:).
+//! The symbols of a mission: the words it reasons with, what is true from
+//! the start, and the rules. @ref Knowledge reads these files once.
+//!
+//! @code
+//! robotik::KnowledgeSpec const room{
+//!     .domain = "tidy_room.domain.pddl",
+//!     .facts = { robotik::parseLiteral("(belongs red_brick brick_box)").take() },
+//!     .rules = { "sorting.pl" } };
+//! @endcode
+// ****************************************************************************
+struct KnowledgeSpec
+{
+    //! PDDL domain: types, predicates, actions. Empty: the mission does not
+    //! reason with symbols.
+    std::filesystem::path domain{};
+    //! What cannot be observed and does not change: compatible(vacuum, cube).
+    std::vector<Literal> facts{};
+    //! Files of rules that compute predicates of the domain from the others
+    //! (Prolog, @c x.pl; see InferenceEngine.hpp). Empty: none.
+    std::vector<std::filesystem::path> rules{};
+};
+
+// ****************************************************************************
+//! How the planner reaches a goal (@c method:).
 // ****************************************************************************
 enum class PlannerMethod : std::uint8_t
 {
@@ -51,38 +72,19 @@ enum class PlannerMethod : std::uint8_t
     Backchaining,
 };
 
-// ----------------------------------------------------------------------------
-//! @param p_method Method to name.
-//! @return "search" or "pabt", as in the YAML.
-// ----------------------------------------------------------------------------
-[[nodiscard]] char const* toString(PlannerMethod p_method);
-
 // ****************************************************************************
-//! Goal and settings of the PDDL planner (@c controller.planner:, see
-//! @c ControllerSpec for the YAML).
+//! Settings of the PDDL planner. The default values fit a small robot: a
+//! mission that plans needs none of them.
 //!
 //! @code
-//! if (scenario.mission.controller.planner)
-//!     for (robotik::Literal const& g : scenario.mission.controller.planner->goal)
-//!         std::cout << "goal: " << g.toString() << '\n';
+//! spec.planner.max_replans = 5U;
+//! spec.planner.background = true; // a real robot never waits for a plan
 //! @endcode
 // ****************************************************************************
 struct PlannerSpec
 {
-    //! PDDL domain of the plugin: types, predicates, actions.
-    std::filesystem::path domain{};
-    //! What cannot be observed and does not change: compatible(vacuum, cube).
-    std::vector<Literal> facts{};
-    //! Files of rules that compute predicates of the domain from the others
-    //! (Prolog, @c x.pl; see InferenceEngine.hpp). Empty: none.
-    std::vector<std::filesystem::path> rules{};
     //! Search for a plan, or grow a reactive tree from the goal.
     PlannerMethod method = PlannerMethod::Search;
-    //! Conjunction to reach.
-    std::vector<Literal> goal{};
-    //! Goal in PDDL, for what a list of literals cannot say (forall...).
-    //! Replaces @ref goal; not checked against the beliefs.
-    std::string goal_pddl{};
     //! New plans allowed after the first one (failure, effect not seen).
     std::uint32_t max_replans = 3U;
     //! Simulated time waited before a new plan.

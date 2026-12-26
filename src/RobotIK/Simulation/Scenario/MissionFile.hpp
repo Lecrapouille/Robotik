@@ -14,13 +14,16 @@
 //! # scenarios/cafe.mission.yaml, named by  mission: scenarios/cafe.mission.yaml
 //! mission:
 //!   role: You are a waiter in a small cafe. Be polite and brief.
+//!   domain: scenarios/cafe.domain.pddl   # the words, and what changes them
+//!   rules: scenarios/cafe.pl        # what follows from them (Prolog)
+//!   facts: [ (belongs tea shelf) ]  # true from the start
 //!   goals: [ (ready) ]              # reached first, without being asked
 //!   serve: [ (on ?cup ?place) ]     # what a person may ask
 //!   rest: [ (at station) ]          # when there is nothing else to do
 //!   recipes:                        # known ways, before the planner
 //!     - { achieves: (on ?cup table1), behavior_tree: scenarios/x.bt.yaml }
 //!   patience: 30                    # s, for the answer to a question
-//!   planning: { domain: scenarios/cafe.domain.pddl, verify: observed }
+//!   planning: { verify: observed }  # settings of the planner
 //! @endcode
 //!
 //! The file gives data (@ref robotik::RoleSpec): the mission does not know
@@ -38,18 +41,34 @@
 #include "RobotIK/Simulation/Assets/Config.hpp"
 
 #include <filesystem>
+#include <string>
 
 namespace robotik
 {
 
 // ----------------------------------------------------------------------------
-//! Reads the settings of the planner: domain file, goal, replans.
+//! Reads the symbols of a mission: @c domain, @c facts, @c rules.
 //! @param p_root Root of the package.
-//! @param p_node @c controller.planner: or @c mission.planning:.
-//! @return The settings, or what is wrong.
+//! @param p_node Where the keys are; its other keys are not looked at.
+//! @param p_section Name of @p p_node, for the messages.
+//! @return Them, or what is wrong.
 // ----------------------------------------------------------------------------
-[[nodiscard]] Result<PlannerSpec>
-readPlanner(std::filesystem::path const& p_root, ConfigNode const& p_node);
+[[nodiscard]] Result<KnowledgeSpec>
+readKnowledge(std::filesystem::path const& p_root,
+              ConfigNode const& p_node,
+              std::string const& p_section);
+
+// ----------------------------------------------------------------------------
+//! Reads @c controller.planner:, the short form of a mission with one goal:
+//! the domain, the settings of the planner and the goal.
+//! @param p_spec Where to write; its dialog is read already.
+//! @param p_root Root of the package.
+//! @param p_node The section.
+//! @return What is wrong, if any.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<void> readPlanner(MissionSpec& p_spec,
+                                       std::filesystem::path const& p_root,
+                                       ConfigNode const& p_node);
 
 // ----------------------------------------------------------------------------
 //! Reads a GRAFCET: its file, end conditions, operator inputs and events.

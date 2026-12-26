@@ -258,16 +258,15 @@ struct Launch
     enum class Kind : std::uint8_t
     {
         Skill,   //!< Run the skill @ref name.
-        Achieve, //!< Reach the goal @ref goal (or @ref goal_pddl).
-        Learn,   //!< Believe the facts @ref goal: a person told them.
+        Achieve, //!< Reach @ref goal.
+        Learn,   //!< Believe the literals of @ref goal: a person told them.
         Say,     //!< Say @ref text: an answer, no action.
         Refuse,  //!< Say why the robot does not do it (@ref text).
     };
 
     Kind kind = Kind::Say;            //!< What to do.
     std::string name{};               //!< Skill to run.
-    std::vector<Literal> goal{};      //!< Conjunction to reach, or facts told.
-    std::string goal_pddl{};          //!< Goal in PDDL when literals cannot say it (exists).
+    Goal goal{};                      //!< What to reach, or facts told.
     std::string text{};               //!< Sentence to say.
 
     //! @param p_name Skill to run (its name in the scheduler).

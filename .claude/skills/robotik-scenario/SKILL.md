@@ -22,11 +22,13 @@ its name in the `checkKeys` list of the reader (`ConfigNode::checkKeys`).
 Free values of the scenario logic go under `scenario.parameters` (not checked). Quote a
 text with a comma inside a flow map `{ name: "a, b" }`.
 `mission:` (section or `x.mission.yaml`) replaces `controller:` for a robot with a role
-(`serve`, `rest`, `goals`, `planning`; no steps): doc/concepts/13-roles.md.
+(`domain`, `facts`, `rules`: what it knows; `serve`, `rest`, `goals`, `keep`: what you
+want; `planning`: how it searches; no steps): doc/concepts/13-roles.md. Smallest
+example: `doc/tutorials/Sorter/`. A tree reads facts too: `controller.knowledge: { domain, facts, rules }`.
 `recipes:` of a mission: `{ achieves: (in ?cube box), when: ..., behavior_tree: | grafcet:, exclusive, timeout }`,
 tried before the planner; the object of `?cube` is the key `cube` of the tree.
 `keep: (tidy ?toy)`: what must stay true, restored one object at a time (`demos/TidyRoom`);
-assert `mission.keep.satisfied|violated|unknown`. `planning.rules: x.pl`: rules in Prolog.
+assert `mission.keep.satisfied|violated|unknown`. `rules: x.pl`: rules in Prolog.
 Edit `demos/...` (or `doc/tutorials/HelloWorld/...`), then `make <target>` (it overwrites `build/`).
 File names carry their role (doc/concepts/02-worlds-scenarios-experiments.md): `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
 `x.rl.yaml` (RL scenario), `x.bt.yaml`, `x.domain.pddl`,
@@ -131,6 +133,8 @@ scenario:
   seed: 42
   controller: { behavior_tree: scenarios/main.bt.yaml }   # omit → ScenarioLogic::status ends the run
   # or instead of a tree (doc/concepts/08-pddl-planner.md); entities need `kind: <pddl type>`:
+  # mission: { domain: scenarios/x.domain.pddl, facts: [ (before red black) ], goals: [ (in red_cube box) ] }
+  # or its short form for one goal, with the settings of the search at the same level:
   # controller:
   #   planner:
   #     domain: scenarios/x.domain.pddl
@@ -232,7 +236,7 @@ container floor ±1 mm), `(on a b)`, `(touching a b)`, `(collision_count e)`,
 `(tool_is_attached t robot.flange)`, `(joint_limits_respected robot)`,
 `(holding g [obj])`, `(skill_started|succeeded|failed name)`.
 Belief vs truth (catch a wrong belief when it happens, not by its effect):
-`(believed (p a b))` (the planner observer on the beliefs; needs a planner),
+`(believed (p a b))` (what the robot believes; needs a PDDL domain),
 `(belief_error e)` (m; no answer when unseen, too old or carried),
 `(base_error robot)` (estimated vs true base, see `localization:`). Beliefs
 are late: add `for: t` (`phase: always` only, false at most t s in a row)

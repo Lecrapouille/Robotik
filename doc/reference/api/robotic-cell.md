@@ -35,13 +35,26 @@ See [Four small programs, one per layer](../../tutorials/02-four-small-programs.
 | `perception()` | `PerceptionPipeline&`: add detectors here |
 | `requireContext(id)`, `requireContext()` | `RobotContext&` (the cell context plus the robot): the context passed to the skills of robot `id`; without id, the robot of a cell that has one (several robots: throws); an unknown id throws |
 | `getCellContext()` | `CellContext const&`: what the planner, the tree conditions, the observers and the skills of the cell read: the shared beliefs, the time, the robots (`team`, read only) and the devices of the cell; it names no robot |
-| `getDetectionCamera()` | `Camera const*`: the camera whose frame gave the last detections (a robot's or the cell's), or null |
 | `factory()` | `bt::NodeFactory&`: register custom tree nodes (include `RobotIK/Autonomy/Skills/SkillNodes.hpp`) |
 | `getSpec()` | `MissionSpec const&` (controller, trajectories, perception, dialog, …) |
-| `planning()` | `PlanningDomain&`: observers and bindings for the PDDL planner ([The PDDL planner: reference](../06-pddl-planner.md)) |
-| `planner()` | `PlanExecutor*`: the planner controller, or null |
+| `planning()` | `PlanningDomain&`: observers, bindings and questions ([The PDDL planner: reference](../06-pddl-planner.md)) |
+| `getKnowledge()` | `Knowledge const*`: what the robot believes, as facts of the domain; null without a domain, or before `start()` |
+| `getDiagnostics()` | `Diagnostics`: what an interface shows, read only: `agenda`, `attempts`, `planner`, `grafcet`, `tree`, `detection_camera`, `stalled_steps`. A pointer is null when the mission has no such part |
 | `dialog()` | `MissionDialog&`: the conversation; bind its tools before `start()` |
 | `start()` | Activates the robots, adds `Home` and `Stop`, builds the controller, starts the dialog, resets. The first `step` calls it |
+
+### 🎯 Goals and facts
+
+| Method | Does |
+|--------|------|
+| `submit("(in red_cube box)")`, `submit(Goal, speaker)` | Gives a goal to the agenda; returns a `Result<GoalId>`. Starts the mission if needed. Refused, with the reason, when the goal does not fit the domain, when a tree or a GRAFCET is in charge, or when too many goals wait |
+| `getGoalState(id)` | `Waiting`, `Running`, `Asking`, `Reached`, `Failed` or `Cancelled` |
+| `cancel(id)`, `cancel()` | Drops one goal or all of them, and ends their skills |
+| `evaluate("(tidy red_brick)")` | `Result<Truth>`: what the robot believes now |
+| `learn({ "belongs", { "apple", "fruit_box" }, "Ada" })` | A person told a fact: it goes in the beliefs, and a goal that waited for it starts again |
+| `replan(cause)` | Drops the plan in progress and makes another one |
+
+It is the only way to give a goal: the scenario, the dialog and a program use the same agenda ([How a mission decides](../../architecture/16-how-a-mission-decides.md)).
 
 A `SimulatedMission` adds what only a simulation has:
 
@@ -90,17 +103,17 @@ These methods belong to `Mission`, so a simulated mission has them too. A missio
 | Method | Behaviour |
 |--------|-----------|
 | `run(skill, limit)` | Requests a registered `SkillId` and steps until it ends or the duration limit expires; returns its `SkillState` |
-| `run(limit)` | Steps until the controller succeeds, fails, or reaches the duration limit; returns the current `Status` |
-| `achieve(PlannerSpec)` | Installs the planner for a goal; call `step` or `run` to execute it. Throws if the planner setup is inconsistent or a behavior tree is configured |
+| `run(limit)` | Steps until the controller succeeds or fails (with goals: until none is left), or reaches the duration limit; returns the current `Status` |
 | `status()` | The controller’s `robotik::Status` (`IDLE` before the first tick) |
 | `seed()` | The seed for the current episode |
 | `reset(Seed)`, `reset()` | Starts a new episode; uses `MissionSpec::seed` when no seed is supplied |
 | `step(Seconds dt)` | Advances the mission by one step (see [One simulation step](../../architecture/03-one-step.md#-the-order-inside-one-step)) |
-| `stopController()` | Stops ticking the tree or planner until reset; the scheduler, physics and scenario logic continue |
+| `pause()`, `resume()` | The controller does nothing new; the goal and its skills stay as they are |
+| `stopController()` | Stops ticking the controller until reset; the scheduler, physics and scenario logic continue |
 
 Both `run` overloads accept a step duration as the last argument, with a default of `0.01_s`. The limit is a duration from the current mission time. At the limit, a skill can still be `Waiting` or `Running`; the controller can still be `IDLE` or `RUNNING`. Reaching this limit does not cancel the skill or create a scenario verdict.
 
-The cell supplies one clock for the mission, its contexts, its trees and its planner. By default, a `SimulatedClock` follows the physics. `cell.useClock(clock)` selects another clock; the caller owns it, and the cell resets it at the start of each episode. For hardware, the decision tick uses the time measured since the previous tick. A clock that does not advance skips the controller and scheduler tick; `stalledSteps()` counts these steps.
+The cell supplies one clock for the mission, its contexts, its trees and its planner. By default, a `SimulatedClock` follows the physics. `cell.useClock(clock)` selects another clock; the caller owns it, and the cell resets it at the start of each episode. For hardware, the decision tick uses the time measured since the previous tick. A clock that does not advance skips the controller and scheduler tick; `getDiagnostics().stalled_steps` counts these steps.
 
 | Method on `Simulation` | Behaviour |
 |------------------------|-----------|
@@ -232,8 +245,8 @@ sequenceDiagram
     M->>Cell: connect()
     Note over Cell: MuJoCo backend if none, hold(home)
     M->>M: start(): Home and Stop, tree nodes
-    opt spec.controller.planner
-        M->>M: achieve(planner)
+    opt spec.knowledge.domain
+        M->>M: Knowledge, the planner, the check of the role
     end
     opt actors or story events
         M->>M: started(): create the Story
@@ -261,8 +274,9 @@ sequenceDiagram
     Note over Cell: release grasps, seed the sensors, randomize the true poses
     M->>WM: clear()
     M->>M: loadTree()
-    opt a planner
-        M->>Exec: reset(seed)
+    opt goals
+        M->>Exec: stop()
+        M->>M: agenda: the goals of the role
     end
     M->>WM: add each prop at its described pose
     opt a story
@@ -327,6 +341,17 @@ robotik::SkillState const state = mission.run(raise, robotik::Seconds(10.0));
 ```
 
 To supply scenario logic, pass it as the third argument: `StandaloneMission::open(std::move(description), std::move(spec), &logic)`. Declare the logic before the opened mission, so that it outlives the mission. The mission calls `setup` and the first `reset` before `open` returns.
+
+A program that needs no class gives a function instead. It is called once, as `ScenarioLogic::setup`:
+
+```cpp
+robotik::StandaloneMission::open(cell, spec, [](robotik::SimulatedMission& p_mission)
+{
+    robotik::addGripperSkills(p_mission.skills(), p_mission.cell().robot());
+});
+```
+
+[A robot that reasons](../../tutorials/13-a-robot-that-reasons.md#-the-same-robot-without-a-plugin) has the whole program.
 
 The callbacks have different access rights:
 

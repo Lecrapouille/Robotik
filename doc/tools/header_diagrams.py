@@ -529,10 +529,10 @@ d.save()
 d = Packages("Autonomy", "Autonomy: what decides, without the truth",
         "UML package diagram. Skills, Planning, Grafcet, Perception, Dialog and Agents are the sub-packages of Autonomy. Context.hpp and Beliefs.hpp sit at the top of the folder. Planning, Grafcet and Dialog use Skills. Skills, Perception and Planning use the Context and the Beliefs. Everything uses the Robot layer, never the Simulation layer.")
 d.row(P("Dialog", ["Conversation, DialogTools", "LanguageModel"]),
-      P("Planning", ["PlanExecutor, PlanningDomain", "Pddl, PlannerSpec"]),
+      P("Planning", ["Knowledge, PlanExecutor", "PlanningDomain, Observers"]),
       P("Grafcet", ["GrafcetController", "GrafcetSpec"]))
 d.row(P("Perception", ["CameraDetector, PersonTracker", "Detection, Localization"]),
-      P("Skills", ["Skill, CellSkill, SkillScheduler", "SkillNodes, MotionSkills"]),
+      P("Skills", ["Skill, CellSkill, SkillScheduler", "MotionSkills, ObjectSkills"]),
       P("Agents", ["Agent, AgentObservation", "AgentAction"]))
 d.row(C("Beliefs.hpp", ["Beliefs, WorldObject, WorldPerson"], stereo="header", id="Beliefs"),
       C("Context.hpp", ["CellContext, RobotContext"], stereo="header", id="Context"))
@@ -548,16 +548,16 @@ d.link("Context", "Robot", "use", "restricted view: Robot const")
 d.save()
 
 d = Uml("Autonomy/Skills", "Autonomy/Skills: who does, and who allows",
-        "UML class diagram. A Skill is an abstract class with tick, cancel, stopping and reset, described by a SkillSpec that lists its resources, priority and preconditions. CellSkill derives from Skill for a device of the cell. MotionSkills such as HomeSkill and MoveJointsSkill derive from Skill. The SkillScheduler owns the skills, keeps one SkillRun per request, checks the ResourceManager and ticks each running skill with a RobotContext. SkillNodes makes behavior tree nodes that request skills.")
+        "UML class diagram. A Skill is an abstract class with tick, cancel, stopping and reset, described by a SkillSpec that lists its resources, priority and preconditions. CellSkill derives from Skill for a device of the cell. MotionSkills such as HomeSkill and ObjectSkills such as GraspSkill derive from Skill. The SkillScheduler owns the skills, keeps one SkillRun per request, checks the ResourceManager and ticks each running skill with a RobotContext. SkillNodes makes behavior tree nodes that request skills.")
 d.row(C("SkillNodes", ["+ registerSkills(factory, scheduler)", "+ registerConditions(...)"], stereo="free functions"),
       C("BlackThorn", [], kind="lib", stereo="library"))
-d.row(C("SkillScheduler", ["+ add(skill)", "+ request(...): RunId", "+ cancel(run)", "+ update(cell, contexts)", "changed: Signal"]),
+d.row(C("SkillScheduler", ["+ add(skill)", "+ add(Grasp(?object), maker)", "+ request(...): RunId", "+ cancel(run)", "+ update(cell, contexts)", "changed: Signal"]),
       C("ResourceManager", ["Robot/Resources.hpp"]))
 d.row(C("SkillRun", ["skill, state", "reason, blocker"], stereo="struct"),
       C("Skill", ["+ tick(context): Status", "+ cancel()", "+ stopping(): Status", "+ reset()"], stereo="abstract", abstract=True),
       C("SkillSpec", ["name, robot", "resources, priority", "preconditions"], stereo="struct"))
 d.row(C("CellSkill", ["+ tick(CellContext&)"], stereo="abstract", abstract=True),
-      C("MoveJointsSkill", ["and five more"], stereo="MotionSkills.hpp", id="Motion"),
+      C("MoveJointsSkill", ["HomeSkill, GraspSkill...", "MotionSkills, ObjectSkills"], id="Motion"),
       C("YourSkill", ["+ tick(context)"], kind="yours"),
       C("RobotContext", ["Autonomy/Context.hpp"]))
 d.link("SkillNodes", "SkillScheduler", "use", "request")
@@ -573,28 +573,34 @@ d.link("YourSkill", "RobotContext", "use")
 d.save()
 
 d = Uml("Autonomy/Planning", "Autonomy/Planning: from a PDDL goal to skills",
-        "UML class diagram. A PlanExecutor reads a PlannerSpec, a PlanningDomain and the DomainSchema parsed from the PDDL file. It asks the private planning engine, built on Kairos, for a plan of GroundAction steps, turns each step into a behavior tree subtree that requests a skill of the SkillScheduler, and fills PlanningResult, StepOrder and BackchainTree. The PlanningDomain binds the predicates to observers that read the Beliefs and the actions to skills.")
-d.row(C("PlannerSpec", ["domain, goal, facts", "parallel, max_replans"], stereo="struct"),
-      C("PlanExecutor", ["+ tick(context): Status"]),
-      C("PlanningDomain", ["+ observe(predicate, observer)", "+ bind(action, skill)", "+ offer(predicate)"]))
-d.row(C("DomainSchema", ["types, predicates", "actions"], stereo="struct"),
-      C("PlanningEngine", ["src/ (private)"], stereo="private"),
-      C("GroundAction", ["name, arguments"], stereo="struct"),
-      C("PlanTypes", ["PlanningResult, StepOrder", "BackchainTree"], stereo="struct"),
-      C("SkillScheduler", ["Skills/"]),
+        "UML class diagram. Knowledge says whether a fact is true now: it reads a KnowledgeSpec (the domain file, the facts, the rules), the observers and rules of a PlanningDomain, and an optional InferenceEngine for Prolog. A PlanExecutor takes a Goal, asks Knowledge for the true facts and the private planning engine, built on Kairos, for a plan of GroundAction steps, turns each step into a behavior tree subtree that requests a skill of the SkillScheduler, and fills PlanTypes. The PlanningDomain binds the predicates to observers that read the Beliefs and the actions to skills; Observers has the usual ones.")
+d.row(C("KnowledgeSpec", ["domain, facts, rules"], stereo="struct"),
+      C("Knowledge", ["+ evaluate(literal): Truth", "+ query(pattern)", "+ check(literal)"]),
+      C("PlanningDomain", ["+ observe, derive", "+ bind(action, skills)", "+ ask, offer, estimate"]),
+      C("Observers", ["isHolding, isInside..."], stereo="free functions"))
+d.row(C("PlannerSpec", ["method, replan, latency"], stereo="struct"),
+      C("PlanExecutor", ["+ start(goal, seed)", "+ tick(context): Status", "+ stop()"]),
+      C("InferenceEngine", ["Prolog: src/prolog/"], stereo="interface", abstract=True),
       C("Beliefs", ["Autonomy/Beliefs.hpp"]))
+d.row(C("Goal", ["literals, or PDDL"], stereo="struct"),
+      C("PlanningEngine", ["src/ (private)"], stereo="private"),
+      C("PlanTypes", ["GroundAction, StepOrder", "PlanningResult"], stereo="struct"),
+      C("SkillScheduler", ["Skills/"]))
 d.row(C("Pddl", ["+ parseDomain(text)", "+ parseLiteral(text)"], stereo="free functions"),
       C("Kairos", [], kind="lib", stereo="library"))
-d.link("PlanExecutor", "PlannerSpec", "compose")
-d.link("PlanExecutor", "PlanningDomain", "assoc")
-d.link("PlanExecutor", "DomainSchema", "compose")
-d.link("PlanExecutor", "PlanningEngine", "compose")
-d.link("PlanExecutor", "SkillScheduler", "assoc", "requests")
+d.link("Knowledge", "KnowledgeSpec", "use", "reads")
+d.link("Knowledge", "PlanningDomain", "assoc")
+d.link("Knowledge", "InferenceEngine", "compose", "0..1")
 d.link("PlanningDomain", "Beliefs", "use", "observers read")
-d.link("Pddl", "DomainSchema", "use", "fills")
-d.link("PlanningEngine", "Kairos", "use")
-d.link("PlanExecutor", "GroundAction", "compose", "*")
+d.link("Observers", "PlanningDomain", "use", "given to")
+d.link("PlanExecutor", "Knowledge", "assoc", "true facts")
+d.link("PlanExecutor", "PlannerSpec", "compose")
+d.link("PlanExecutor", "Goal", "use")
+d.link("PlanExecutor", "PlanningEngine", "compose")
 d.link("PlanExecutor", "PlanTypes", "use", "fills")
+d.link("PlanExecutor", "SkillScheduler", "assoc", "requests")
+d.link("PlanningEngine", "Kairos", "use")
+d.link("Pddl", "Goal", "use")
 d.save()
 
 d = Uml("Autonomy/Grafcet", "Autonomy/Grafcet: a chart of steps drives the skills",
@@ -672,23 +678,25 @@ d.save()
 # Mission
 # ************************************************************************
 d = Uml("Mission", "Mission: the job of a team of robots",
-        "UML class diagram. A Mission works on a RobotTeam, holds a copy of its MissionSpec, and owns the Beliefs, the SkillScheduler, a MethodRunner, a Supervisor when it has a role, and an optional MissionDialog. The Supervisor chooses the method and the MethodRunner runs it: one of a behavior tree, a PlanExecutor and a GrafcetController. The MissionDialog owns a Conversation. SimulatedMission, in the Simulation layer, derives from Mission.")
-d.row(C("MissionSpec", ["controller: ControllerSpec", "perception: PerceptionSpec", "dialog: DialogSpec"], stereo="struct"),
-      C("Mission", ["+ start()", "+ step(dt)", "+ submit(goal)", "+ getBeliefs()", "+ getKnowledge()", "# beforeDecide(), afterStep()"]),
+        "UML class diagram. A Mission works on a RobotTeam, holds a copy of its MissionSpec, and owns the Beliefs, the SkillScheduler, one Knowledge when it has a PDDL domain, a MethodRunner, a Supervisor when it has goals to reach, and an optional MissionDialog. The Supervisor reads the Agenda, chooses the method and the MethodRunner runs it: one of a behavior tree, a PlanExecutor and a GrafcetController. The MissionDialog owns a Conversation. SimulatedMission, in the Simulation layer, derives from Mission.")
+d.row(C("MissionSpec", ["knowledge, role, planner", "controller, perception", "dialog"], stereo="struct"),
+      C("Mission", ["+ start()", "+ step(dt)", "+ submit(goal), cancel(id)", "+ evaluate(literal)", "+ getDiagnostics()", "# beforeDecide(), afterStep()"]),
       C("SimulatedMission", ["Simulation/Package/"]))
-d.row(C("RobotTeam"), C("Beliefs"), C("SkillScheduler"),
+d.row(C("RobotTeam"), C("Beliefs"), C("SkillScheduler"), C("Knowledge"),
       C("MethodRunner", ["+ runTree, runPlan, runGrafcet", "+ tick(), pause(), drop()"], stereo="private"),
       C("Supervisor", ["+ decide()"], stereo="private"),
       C("MissionDialog", ["+ step(...)", "+ say(text)"]))
 d.row(C("bt::Tree", [], kind="lib", stereo="BlackThorn"),
-      C("PlanExecutor"), C("GrafcetController"),
+      C("PlanExecutor"), C("GrafcetController"), C("Agenda"),
       C("Conversation", ["Autonomy/Dialog/"]))
 d.link("Mission", "MissionSpec", "compose")
 d.link("Mission", "RobotTeam", "assoc", "works on")
 d.link("Mission", "Beliefs", "compose")
 d.link("Mission", "SkillScheduler", "compose")
 d.link("Mission", "MethodRunner", "compose")
+d.link("Mission", "Knowledge", "compose", "0..1")
 d.link("Mission", "Supervisor", "compose", "0..1")
+d.link("Supervisor", "Agenda", "compose")
 d.link("Mission", "MissionDialog", "compose", "0..1")
 d.link("Supervisor", "MethodRunner", "use", "chooses")
 d.link("MethodRunner", "bt::Tree", "compose", "0..1")

@@ -33,21 +33,21 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 </style>
 <rect width="944" height="736" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Autonomy: what decides, without the truth</text>
-<path d="M76.19999999999999 104V82Q76.19999999999999 78 80.19999999999999 78H176.2Q180.2 78 180.2 82V104" class="box"/>
-<rect x="76.19999999999999" y="104" width="232.0" height="58" rx="4" class="box"/>
-<text x="90.19999999999999" y="97" class="name">Dialog</text>
-<text x="92.19999999999999" y="130" class="small">Conversation, DialogTools</text>
-<text x="92.19999999999999" y="150" class="small">LanguageModel</text>
-<path d="M387.8 104V82Q387.8 78 391.8 78H511.79999999999995Q515.8 78 515.8 82V104" class="box"/>
-<rect x="387.8" y="104" width="256.0" height="58" rx="4" class="box"/>
-<text x="401.8" y="97" class="name">Planning</text>
-<text x="403.8" y="130" class="small">PlanExecutor, PlanningDomain</text>
-<text x="403.8" y="150" class="small">Pddl, PlannerSpec</text>
-<path d="M699.8 104V82Q699.8 78 703.8 78H811.8Q815.8 78 815.8 82V104" class="box"/>
-<rect x="699.8" y="104" width="168.0" height="58" rx="4" class="box"/>
-<text x="713.8" y="97" class="name">Grafcet</text>
-<text x="715.8" y="130" class="small">GrafcetController</text>
-<text x="715.8" y="150" class="small">GrafcetSpec</text>
+<path d="M88.19999999999999 104V82Q88.19999999999999 78 92.19999999999999 78H188.2Q192.2 78 192.2 82V104" class="box"/>
+<rect x="88.19999999999999" y="104" width="232.0" height="58" rx="4" class="box"/>
+<text x="102.19999999999999" y="97" class="name">Dialog</text>
+<text x="104.19999999999999" y="130" class="small">Conversation, DialogTools</text>
+<text x="104.19999999999999" y="150" class="small">LanguageModel</text>
+<path d="M399.8 104V82Q399.8 78 403.8 78H523.8Q527.8 78 527.8 82V104" class="box"/>
+<rect x="399.8" y="104" width="232.0" height="58" rx="4" class="box"/>
+<text x="413.8" y="97" class="name">Planning</text>
+<text x="415.8" y="130" class="small">Knowledge, PlanExecutor</text>
+<text x="415.8" y="150" class="small">PlanningDomain, Observers</text>
+<path d="M687.8 104V82Q687.8 78 691.8 78H799.8Q803.8 78 803.8 82V104" class="box"/>
+<rect x="687.8" y="104" width="168.0" height="58" rx="4" class="box"/>
+<text x="701.8" y="97" class="name">Grafcet</text>
+<text x="703.8" y="130" class="small">GrafcetController</text>
+<text x="703.8" y="150" class="small">GrafcetSpec</text>
 <path d="M32.0 272V250Q32.0 246 36.0 246H180.0Q184.0 246 184.0 250V272" class="box"/>
 <rect x="32.0" y="272" width="264.0" height="58" rx="4" class="box"/>
 <text x="46.0" y="265" class="name">Perception</text>
@@ -57,7 +57,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <rect x="352.0" y="272" width="288.0" height="58" rx="4" class="box"/>
 <text x="366.0" y="265" class="name">Skills</text>
 <text x="368.0" y="298" class="small">Skill, CellSkill, SkillScheduler</text>
-<text x="368.0" y="318" class="small">SkillNodes, MotionSkills</text>
+<text x="368.0" y="318" class="small">MotionSkills, ObjectSkills</text>
 <path d="M696.0 272V250Q696.0 246 700.0 246H796.0Q800.0 246 800.0 250V272" class="box"/>
 <rect x="696.0" y="272" width="216.0" height="58" rx="4" class="box"/>
 <text x="710.0" y="265" class="name">Agents</text>
@@ -77,17 +77,17 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <rect x="262.0" y="608" width="420" height="38" rx="4" class="box"/>
 <text x="276.0" y="601" class="name">Robot</text>
 <text x="278.0" y="634" class="small">Robot, JointSet, Sensors</text>
-<path d="M288.2 162V188H400.0V246" class="umld" marker-end="url(#open)"/>
-<path d="M308.2 123H387.8" class="umld" marker-end="url(#open)"/>
-<path d="M513.9 162V272" class="umld" marker-end="url(#open)"/>
-<path d="M719.8 162V200H592.0V272" class="umld" marker-end="url(#open)"/>
+<path d="M300.2 162V188H400.0V246" class="umld" marker-end="url(#open)"/>
+<path d="M320.2 123H399.8" class="umld" marker-end="url(#open)"/>
+<path d="M515.8 162V272" class="umld" marker-end="url(#open)"/>
+<path d="M707.8 162V200H592.0V272" class="umld" marker-end="url(#open)"/>
 <path d="M591.2 330V414" class="umld" marker-end="url(#open)"/>
 <path d="M227.3 330V414" class="umld" marker-end="url(#open)"/>
 <path d="M542.4000000000001 442H470.40000000000003" class="umld" marker-end="url(#open)"/>
 <path d="M612.2 498V608" class="umld" marker-end="url(#open)"/>
 <text x="392.0" y="226.0" class="lbl" text-anchor="end">a tool starts a skill</text>
-<text x="348.0" y="114.0" class="lbl" text-anchor="middle">a goal</text>
-<text x="521.9" y="186.0" class="lbl">a step requests a skill</text>
+<text x="360.0" y="114.0" class="lbl" text-anchor="middle">a goal</text>
+<text x="523.8" y="186.0" class="lbl">a step requests a skill</text>
 <text x="600.0" y="226.0" class="lbl" text-anchor="start">steps request skills</text>
 <text x="599.2" y="354.0" class="lbl">a skill reads its context</text>
 <text x="235.3" y="354.0" class="lbl">detections update beliefs</text>

@@ -38,6 +38,7 @@ static ImVec4 colorOf(robotik::PlanState p_state)
             return RED;
         case robotik::PlanState::Waiting:
             return ORANGE;
+        case robotik::PlanState::Idle:
         case robotik::PlanState::Planning:
         case robotik::PlanState::Executing:
             break;
@@ -72,8 +73,9 @@ static std::string save(robotik::PlanExecutor const& p_executor,
     {
         return "Cannot create " + p_folder.string() + ": " + error.message();
     }
-    std::ofstream(p_folder / p_executor.spec().domain.filename())
-        << p_executor.domain();
+    robotik::Knowledge const& knowledge = p_executor.getKnowledge();
+    std::ofstream(p_folder / knowledge.getFile().filename())
+        << knowledge.getText();
     std::vector<robotik::PlanningRecord> const& history = p_executor.history();
     for (std::size_t i = 0U; i < history.size(); ++i)
     {
@@ -95,9 +97,11 @@ static std::string save(robotik::PlanExecutor const& p_executor,
 
 // -----------------------------------------------------------------------------
 //! The planner of the loaded run, or null.
-static robotik::PlanExecutor* plannerOf(App& p_app)
+static robotik::PlanExecutor const* plannerOf(App const& p_app)
 {
-    return p_app.simulation ? p_app.simulation->mission().planner() : nullptr;
+    return p_app.simulation
+               ? p_app.simulation->mission().getDiagnostics().planner
+               : nullptr;
 }
 
 // -----------------------------------------------------------------------------
@@ -127,21 +131,16 @@ static std::size_t shownRecord(App& p_app,
 //! Placeholder when the scenario has no PDDL planner.
 static void noPlanner()
 {
-    emptyState("This scenario has no planner.\nA scenario with "
-               "controller.planner gets its "
-               "plan from a PDDL goal instead of a behavior tree.");
+    emptyState("This scenario has no planner.\nA scenario with a mission: "
+               "and its PDDL domain finds the steps by itself.");
 }
 
 // -----------------------------------------------------------------------------
 //! Goal and state. The goal stays on top: it is the order given to
 //! the robot (one day written by a language model from a sentence).
-static void goalHeader(App& p_app, robotik::PlanExecutor& p_executor)
+static void goalHeader(App& p_app, robotik::PlanExecutor const& p_executor)
 {
-    std::string goal = p_executor.spec().goal_pddl;
-    for (robotik::Literal const& literal : p_executor.spec().goal)
-    {
-        goal += (goal.empty() ? "" : ", ") + robotik::toString(literal);
-    }
+    std::string const goal = robotik::toString(p_executor.getGoal());
     ImGui::TextDisabled("GOAL");
     ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.2F);
     ImGui::TextWrapped("%s", goal.c_str());
@@ -170,7 +169,7 @@ static void goalHeader(App& p_app, robotik::PlanExecutor& p_executor)
     ImGui::BeginDisabled(p_app.simulation->finished());
     if (ImGui::SmallButton("Replan"))
     {
-        p_executor.replan("asked by the user");
+        p_app.simulation->mission().replan("asked by the user");
     }
     ImGui::EndDisabled();
     ImGui::SetItemTooltip(
@@ -246,7 +245,7 @@ static void historyTable(App& p_app, robotik::PlanExecutor const& p_executor)
 // -----------------------------------------------------------------------------
 void beliefsView(App& p_app)
 {
-    robotik::PlanExecutor* executor = plannerOf(p_app);
+    robotik::PlanExecutor const* executor = plannerOf(p_app);
     if (executor == nullptr)
     {
         noPlanner();
@@ -254,7 +253,8 @@ void beliefsView(App& p_app)
     }
     bool& only_true = p_app.ui.beliefs_only_true;
     std::vector<robotik::ObservedAtom> const atoms =
-        executor->observe(p_app.simulation->mission().getCellContext());
+        executor->getKnowledge().observe(
+            p_app.simulation->mission().getCellContext());
     if (!beginTable("beliefs",
                     2,
                     ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV))
@@ -294,7 +294,8 @@ void beliefsView(App& p_app)
         ImGui::TableNextColumn();
         ImGui::TextColored(colorOf(value), "%s", robotik::toString(value));
     }
-    for (robotik::Literal const& fact : executor->spec().facts)
+    for (robotik::Literal const& fact :
+         p_app.simulation->mission().getSpec().knowledge.facts)
     {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
@@ -308,7 +309,7 @@ void beliefsView(App& p_app)
 // -----------------------------------------------------------------------------
 void plannerView(App& p_app)
 {
-    robotik::PlanExecutor* executor = plannerOf(p_app);
+    robotik::PlanExecutor const* executor = plannerOf(p_app);
     if (executor == nullptr)
     {
         noPlanner();
@@ -355,7 +356,7 @@ void plannerView(App& p_app)
 // -----------------------------------------------------------------------------
 void plannerTexts(App& p_app)
 {
-    robotik::PlanExecutor* executor = plannerOf(p_app);
+    robotik::PlanExecutor const* executor = plannerOf(p_app);
     if (executor == nullptr)
     {
         noPlanner();
@@ -428,7 +429,8 @@ void plannerTexts(App& p_app)
     }
     if (ImGui::BeginTabItem("Domain"))
     {
-        textView(executor->spec().domain, executor->domain());
+        textView(executor->getKnowledge().getFile(),
+                 executor->getKnowledge().getText());
         ImGui::EndTabItem();
     }
     if (ImGui::BeginTabItem("Problem"))

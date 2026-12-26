@@ -27,19 +27,15 @@
 
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Dialog/Tools.hpp"
-#include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/Knowledge.hpp"
 
 #include <cstddef>
-#include <map>
 #include <span>
 #include <string>
-#include <utility>
-#include <vector>
 
 namespace robotik
 {
 
-class Knowledge;
 class PlanExecutor;
 class SkillScheduler;
 
@@ -61,17 +57,11 @@ class SkillScheduler;
 //! words, and the facts and the activity are added (as
 //! @c MissionDialog::describe does):
 //! @code
-//! std::vector<std::pair<std::string, std::string>> const entities{
-//!     { "red_cube", "cube" }, { "box", "bin" } };              // id, PDDL type
-//! std::map<std::string, std::vector<std::string>, std::less<>> const words{
-//!     { "red_cube", { "the red cube" } } };                     // world file
-//! robotik::DescribeInput input{ .context = mission.getCellContext() };
-//! input.entities = entities;
-//! input.words = &words;
-//! input.knowledge = mission.getKnowledge();   // which facts hold
-//! input.skills = &mission.skills();
-//! input.planner = mission.planner();
-//! robotik::describe(input);
+//! robotik::describe({ .context = mission.getCellContext(),
+//!                     .entities = mission.getEntities(), // kinds and words
+//!                     .knowledge = mission.getKnowledge(), // which facts hold
+//!                     .skills = &mission.skills(),
+//!                     .planner = mission.getDiagnostics().planner });
 //! // Hour: 10:00 (12.0 s since the start).
 //! // Objects:
 //! // - red_cube (cube, called "the red cube"): seen 2.0 s ago, 0.45 m away, to the left
@@ -85,11 +75,9 @@ struct DescribeInput
 {
     //! Beliefs, time and hour.
     CellContext const& context;
-    //! Each entity id and its kind (PDDL type), as in the world file.
-    std::span<std::pair<std::string, std::string> const> entities{};
-    //! Words a person uses for an entity ("the red cube"), by entity id.
-    std::map<std::string, std::vector<std::string>, std::less<>> const* words =
-        nullptr;
+    //! The world: the kind of each entity (PDDL type), and the words a person
+    //! uses for it ("the red cube").
+    std::span<PlanningEntity const> entities{};
     //! What the robot sees and concludes (rules included): the facts, with
     //! the comment of each predicate in the domain.
     Knowledge const* knowledge = nullptr;

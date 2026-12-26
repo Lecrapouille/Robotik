@@ -12,8 +12,8 @@
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Planning/InferenceEngine.hpp"
 #include "RobotIK/Autonomy/Planning/Knowledge.hpp"
-#include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 #ifdef ROBOTIK_HAS_PROLOG
 #    include "PrologRules.hpp"
 #endif
@@ -69,38 +69,39 @@ public:
                     return value == seen.end() ? Truth::False : value->second;
                 });
         }
-        std::vector<robotik::Literal> facts;
+        // The other predicates come from a person, unless a rule gives them.
+        for (char const* const name : { "belongs", "full", "only" })
+        {
+            domain.ask(name, "?");
+        }
+        std::filesystem::path const folder = testing::TempDir();
+        robotik::KnowledgeSpec spec{ .domain = folder / "room.domain.pddl" };
+        std::ofstream(spec.domain) << ROOM;
         for (char const* const fact : p_facts)
         {
-            facts.push_back(robotik::parseLiteral(fact).take());
+            spec.facts.push_back(robotik::parseLiteral(fact).take());
         }
-        robotik::DomainSchema schema = robotik::parseDomain(ROOM).take();
-        std::shared_ptr<robotik::RuleBook> rules;
         if (p_rules != nullptr)
         {
-            robotik::PlannerSpec spec;
-            spec.rules = { std::filesystem::path(testing::TempDir()) /
-                           "room.pl" };
+            spec.rules = { folder / "room.pl" };
             std::ofstream(spec.rules.front()) << p_rules;
-            auto read = robotik::openRuleBook(spec, schema, domain);
-            if (!read)
-            {
-                error = read.error();
-                return;
-            }
-            rules = read.take();
         }
-        knowledge = std::make_unique<robotik::Knowledge>(
-            domain,
-            std::move(schema),
-            std::vector<robotik::PlanningObject>{
-                { "red", "red", "brick" },
-                { "blue", "blue", "brick" },
-                { "Lion", "lion", "animal" },
-                { "bricks", "bricks", "box" },
-                { "animals", "animals", "box" } },
-            std::move(facts),
-            std::move(rules));
+        std::vector<robotik::PlanningEntity> const entities{
+            { "red", "brick" },
+            { "blue", "brick" },
+            { "Lion", "animal" },
+            { "bricks", "box" },
+            { "animals", "box" }
+        };
+        try
+        {
+            knowledge =
+                std::make_unique<robotik::Knowledge>(spec, entities, domain);
+        }
+        catch (std::exception const& what)
+        {
+            error = what.what();
+        }
     }
 
     // -----------------------------------------------------------------------------
@@ -402,4 +403,35 @@ TEST(Knowledge, ARuleThatComesBackKeepsNoHalfAnswer)
     EXPECT_EQ(room.knowledge->evaluate(questions, room.context), alone);
     EXPECT_EQ(alone[2], Truth::True) << "red to lion, by blue";
     EXPECT_EQ(alone[6], Truth::False) << "nothing starts from the lion";
+}
+
+// -----------------------------------------------------------------------------
+TEST(Knowledge, AWrongFileGivesEveryReasonAtOnce)
+{
+    std::filesystem::path const file =
+        std::filesystem::path(testing::TempDir()) / "small.domain.pddl";
+    std::ofstream(file) << "(define (domain small) (:types cup) "
+                           "(:predicates (full ?c - cup) (hot ?c - cup)))";
+    robotik::KnowledgeSpec spec{ .domain = file };
+    spec.facts = { robotik::parseLiteral("(hot moon)").take() };
+    robotik::PlanningDomain domain;
+    domain.observe("empty",
+                   [](robotik::CellContext const&, robotik::Args)
+                   { return true; });
+    std::vector<robotik::PlanningEntity> const entities{ { "mug", "cup" } };
+    std::string error;
+    try
+    {
+        robotik::Knowledge const wrong(spec, entities, domain);
+    }
+    catch (std::exception const& what)
+    {
+        error = what.what();
+    }
+    for (char const* const reason :
+         { "(hot moon)", "'full' has no observer", "observer 'empty'" })
+    {
+        EXPECT_NE(error.find(reason), std::string::npos)
+            << reason << " / " << error;
+    }
 }

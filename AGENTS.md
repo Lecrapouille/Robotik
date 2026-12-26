@@ -15,6 +15,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Write world / scenario / experiment YAML, assertions | `robotik-scenario` | doc/guides/design-a-scenario.md, doc/reference/04-scenario-file.md, 02-world-file.md, 03-asset-packs.md, 05-behavior-tree-file.md, .roadmaps/ROADMAP-SCENARIOS.md (families of runs) |
 | Make people (actors) move and talk in a scenario | `robotik-scenario` | doc/reference/07-story-file.md, .roadmaps/ROADMAP-HRI.md |
 | Write a skill, a behavior tree, handle faults | `robotik-skill` | doc/concepts/07-skills-and-behavior-trees.md |
+| Choose between a skill, a tree, a rule, a role or the language model | — | doc/concepts/14-which-piece-for-which-job.md |
 | Arm motion: trajectories, IK, collisions, path planning | — | .roadmaps/ROADMAP-MOTION.md |
 | Mobile bases: wheel equations, odometry, locomotion fidelity | — | doc/case-studies/holonomic-grid.md, .roadmaps/ROADMAP-MOBILITY.md |
 | Plan from a PDDL goal (domain, observers, bindings) | `robotik-skill` | doc/concepts/08-pddl-planner.md |
@@ -25,7 +26,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Find a class or method | — | doc/reference/api/README.md |
 | Say what a robot is for, without steps (`mission:`, role, agenda) | `robotik-scenario` | doc/concepts/13-roles.md, doc/roadmap-missions.md |
 | A word you do not know | — | doc/reference/glossary.md |
-| Change the core | — | doc/architecture/README.md |
+| Change the core | — | doc/architecture/README.md; how a mission decides: doc/architecture/16-how-a-mission-decides.md |
 | Code in the control cycle, a motor driver, real time, allocations | `robotik-plugin` (Real-time design) | doc/architecture/14-the-real-time-core.md, .roadmaps/ROADMAP-TEMPS-REEL.md |
 | A Python check script or a diagram | `robotik-docs` | doc/tools/README.md |
 
@@ -102,9 +103,11 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             only src/RobotIK/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio)
   Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
-            Skills/ (Skill, CellSkill, SkillScheduler, SkillNodes),
+            Skills/ (Skill, CellSkill, SkillScheduler (one skill for every object: `add({ .name = "Grasp(?o)" }, maker)`,
+            `obtain`, `serves`), ObjectSkills (Detect, Above, Grasp, Release, addGripperSkills), SkillNodes),
             Perception/ (CameraDetector, PersonTracker), Planning/ (Pddl,
-            PlannerSpec, PlanningDomain, Knowledge (is a fact true now: observer, `derive`, rules of a file, `:derived`,
+            PlannerSpec (KnowledgeSpec: domain, facts, rules; PlannerSpec: how it searches), PlanningDomain,
+            Observers (isHolding, isHandEmpty, isInside, isSeen), Knowledge (is a fact true now: observer, `derive`, rules of a file, `:derived`,
             told and given facts; `evaluate`, `query`, `check`: ask it, never read the observers yourself),
             InferenceEngine (a rule language), PlanExecutor, PlanTypes; private in
             src/: PlanningEngine, PlanGraph, Backchaining, Kairos/), Agents/
@@ -112,13 +115,13 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Conversation, LanguageModel: a person talks, a model fills a form)
   Mission/  the job of a team, on real robots or simulated: MissionSpec (data:
             controller, perception, dialog), Mission (on a RobotTeam&: step
-            loop, start(), controllers, scheduler, beliefs, cameras; hooks a
-            simulation overrides), MissionDialog (microphone, model, speaker),
-            RoleSpec + Agenda (`mission:`: goals, serve, rest; no steps: the
+            loop, start(), controllers, scheduler, beliefs, cameras; goals: `submit`, `cancel`, `getGoalState`, the only way
+            to give one; what an interface shows: `getDiagnostics()`; hooks a simulation overrides), MissionDialog (microphone, model, speaker),
+            RoleSpec + Agenda (`mission:`: goals, serve, keep, rest; no steps: the
             mission plans, asks a person when no plan is left, goes back);
             private MethodRunner (makes and runs ONE method: tree, plan or
-            GRAFCET; pause, drop, reset; owns the Knowledge used when no plan
-            runs), CameraFeed (pictures of a step -> detectors -> beliefs),
+            GRAFCET; pause, drop, reset; owns the one PlanExecutor),
+            Inquiry (which question is worth asking: supposes the answers, then plans), RoleCheck (the role against the domain, at start), CameraFeed (pictures of a step -> detectors -> beliefs),
             MissionQueries (`(believed ...)`, `(skill_succeeded ...)`),
             StandardSkills (Home, Stop);
             private Supervisor (over MethodRunner: which goal, which method;
@@ -161,7 +164,7 @@ src/host/  robotik-host, shared by the hosts: command line and printing of the h
 src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
              hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)
 src/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl` answers: `ROBOTIK_PROLOG` in prolog.mk,
-             `ROBOTIK_HAS_PROLOG` in C++): `addPrologRules()` in the hosts' main reads `planner.rules: x.pl`; three values by
+             `ROBOTIK_HAS_PROLOG` in C++): `addPrologRules()` in the hosts' main reads `rules: x.pl`; three values by
              tabling and `undefined/0` (PrologProgram.hpp); one module and one thread per mission; no `->` nor `findall`
 src/capi/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, opaque handles, RK_ERROR +
              `rk_last_error`, no exception crosses it) over StandaloneRobot/Simulation and EnvironmentPool;
@@ -184,7 +187,8 @@ external/cmake/  CMake superbuild of MuJoCo + Pinocchio (+Eigen, Boost, urdfdom)
 
 Plugins: HelloWorld (tutorial + test fixture), Chatbot (tutorial: a
 language model answers and calls dialog tools; HTTP models in
-src/llm/, linked by the hosts), PickAndPlace (reference: BT,
+src/llm/, linked by the hosts), Sorter (tutorial 13: planner, rule in Prolog, dialog, 20 lines of C++; the shortest
+example of a mission), PickAndPlace (reference: BT,
 faults, RL scenario), Painter, LineFollower (+ grid_* scenarios: Mecanum/Kiwi
 holonomic bases, Grid goal panel, an arm on the base (attach), grid_reach:
 whole-body reach), FlyBrain, HumanoidWalk (ONNX policy; serve_coffee: PDDL;
@@ -372,6 +376,8 @@ sources. At run time the hosts find the built packages with
   What only a simulator does (rays, contacts, body poses, welds) is
   `PhysicsWorld`, null on hardware (`RobotRuntime::getPhysics`). A driver
   reports a lost link with `getHealth()`, never an exception in `step`.
+- One way to give a goal: `Mission::submit` (a dialog, a scenario, a program). No other path to the planner.
+- One `Knowledge` per mission, made in `start()`; it does not need a planner (`controller.knowledge`).
 - Value of a predicate: `Knowledge` alone computes it (`Mission::getKnowledge`):
   the planner, the role, `(believed ...)`, a GRAFCET input and the text given to
   the language model read it there. Several at once: `evaluate(span)`. A rule that an action

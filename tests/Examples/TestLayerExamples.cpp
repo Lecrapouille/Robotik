@@ -69,47 +69,35 @@ pickAndPlace(PickPlaceLogic& p_logic)
         return robotik::failure(scenario.error());
     }
     robotik::Scenario loaded = scenario.take();
-    loaded.mission.controller = {};
+    loaded.mission.role = {}; // The program gives the goals.
     return robotik::StandaloneMission::open(
         std::move(loaded.cell), std::move(loaded.mission), &p_logic);
 }
 
 // -----------------------------------------------------------------------------
-//! The goal of the pick and place, in the domain of the package.
-static robotik::PlannerSpec cubeInBox(std::string const& p_goal)
-{
-    robotik::PlannerSpec spec;
-    spec.domain =
-        repoFile("demos/PickAndPlace/scenarios/pick_and_place.domain.pddl");
-    spec.goal = { robotik::parseLiteral(p_goal).take() };
-    return spec;
-}
-
-// -----------------------------------------------------------------------------
 //! Task layer, a goal without a sequence of skills: the planner finds detect,
 //! pick and place in the PDDL domain, the cell runs them.
-TEST(LayerExamples, TaskAchievesAGoal)
+TEST(LayerExamples, TaskReachesAGoal)
 {
-    PickPlaceLogic logic(true, true);
+    PickPlaceLogic logic;
     auto opened = pickAndPlace(logic);
     ASSERT_TRUE(opened) << opened.error();
     robotik::SimulatedMission& mission = opened.value().mission();
 
-    mission.achieve(cubeInBox("(in red_cube box)"));
+    robotik::GoalId const goal = mission.submit("(in red_cube box)").take();
     EXPECT_EQ(mission.run(robotik::Seconds(60.0)), robotik::Status::SUCCESS);
+    EXPECT_EQ(mission.getGoalState(goal), robotik::GoalState::Reached);
     EXPECT_EQ(mission.requireQuery("inside", { "red_cube", "box" }), 1.0);
 }
 
 // -----------------------------------------------------------------------------
 //! A goal that names nothing in the domain is refused before any step.
-TEST(LayerExamples, AchieveRefusesAGoalTheDomainDoesNotKnow)
+TEST(LayerExamples, SubmitRefusesAGoalTheDomainDoesNotKnow)
 {
-    PickPlaceLogic logic(true, true);
+    PickPlaceLogic logic;
     auto opened = pickAndPlace(logic);
     ASSERT_TRUE(opened) << opened.error();
-    EXPECT_THROW(
-        opened.value().mission().achieve(cubeInBox("(flying red_cube)")),
-        std::runtime_error);
+    EXPECT_FALSE(opened.value().mission().submit("(flying red_cube)"));
 }
 
 //! What the hello scenario needs from C++: count the steps, stop after 2 s.

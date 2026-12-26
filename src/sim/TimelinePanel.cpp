@@ -770,7 +770,8 @@ void sampleTimeline(App& p_app)
     }
 
     // Steps of the plan: the executor keeps their state, not their time.
-    if (robotik::PlanExecutor const* executor = simulation.mission().planner())
+    if (robotik::PlanExecutor const* executor =
+            simulation.mission().getDiagnostics().planner)
     {
         std::vector<robotik::StepStatus> const& status = executor->steps();
         std::vector<robotik::GroundAction> const& plan = executor->plan();
@@ -805,7 +806,7 @@ void sampleTimeline(App& p_app)
     }
 
     // Tree failures: the first time a control node is seen failed.
-    bt::Tree const* tree = simulation.mission().tree();
+    bt::Tree const* tree = simulation.mission().getDiagnostics().tree;
     if (tree != memory.tree)
     {
         memory.tree_failures.clear();
