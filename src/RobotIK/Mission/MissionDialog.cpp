@@ -428,6 +428,7 @@ void MissionDialog::reset()
     m_speaker.clear();
     m_busy = false;
     m_questions.clear();
+    m_asked_tool.clear();
     m_thinking = false;
     m_model_error.clear();
     if (m_conversation)
@@ -483,13 +484,10 @@ MissionDialog::getOfferedTools(Mission const& p_mission) const
 // -----------------------------------------------------------------------------
 std::string MissionDialog::describe(Mission const& p_mission) const
 {
-    ObjectsByType const known = objects(p_mission);
     DescribeInput input{ .context = p_mission.getCellContext() };
     input.entities = m_entities;
     input.words = &m_words;
-    input.objects = &known;
-    input.planning = &p_mission.planning();
-    input.domain = m_domain ? &*m_domain : nullptr;
+    input.knowledge = p_mission.getKnowledge();
     input.skills = &p_mission.skills();
     input.planner = p_mission.planner();
     return robotik::describe(input);
@@ -543,7 +541,7 @@ void MissionDialog::step(Mission& p_mission)
     // --- One step of the exchange. --------------------------------------------
     ObjectsByType const known = objects(p_mission);
     Conversation::Step const next =
-        m_conversation->update(describe(p_mission), known);
+        m_conversation->update([&] { return describe(p_mission); }, known);
     // The robot answers the person of the request, whoever spoke last.
     if (!std::holds_alternative<Conversation::Idle>(next) &&
         !m_conversation->getSpeaker().empty())
@@ -951,6 +949,8 @@ std::optional<std::string> MissionDialog::nextQuestion(Mission& p_mission,
                             expand(rule.question, question.known),
                             m_speaker);
         m_asked_at = p_mission.team().time();
+        m_asked_tool = std::string(FACT_TOOL_PREFIX) + rule.predicate;
+        m_asked_for = p_goal.id;
         m_questions.clear();
         return question.key;
     }
@@ -1005,7 +1005,19 @@ void MissionDialog::concluded(AgendaGoal const& p_goal,
 void MissionDialog::watchQuestion(Mission& p_mission)
 {
     Agenda* agenda = p_mission.getAgenda();
-    if (agenda == nullptr || !agenda->isParked())
+    bool const waits = agenda != nullptr && agenda->isParked();
+    if (!m_asked_tool.empty() &&
+        (!waits || agenda->getCurrent()->id != m_asked_for))
+    {
+        // The goal is cancelled, replaced, or goes on without the answer:
+        // nobody needs it any more.
+        if (m_conversation->withdraw(m_asked_tool))
+        {
+            m_conversation->tell("withdrawn", "Never mind my question.");
+        }
+        m_asked_tool.clear();
+    }
+    if (!waits)
     {
         return;
     }

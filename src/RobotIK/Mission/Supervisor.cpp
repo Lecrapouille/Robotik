@@ -7,6 +7,8 @@
 
 #include "Supervisor.hpp"
 
+#include "MethodRunner.hpp"
+
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
@@ -48,9 +50,11 @@ static std::string nameOf(Recipe const& p_recipe)
 
 // -----------------------------------------------------------------------------
 Supervisor::Supervisor(Mission& p_mission,
+                       MethodRunner& p_runner,
                        RoleSpec p_role,
                        PlannerSpec p_planner)
     : m_mission(p_mission),
+      m_runner(p_runner),
       m_role(std::move(p_role)),
       m_planner(std::move(p_planner)),
       m_agenda(m_role)
@@ -66,7 +70,7 @@ void Supervisor::check()
     all.method = PlannerMethod::Search;
     all.goal = m_role.goals;
     all.goal.insert(all.goal.end(), m_role.rest.begin(), m_role.rest.end());
-    m_judge = m_mission.makeExecutor(all);
+    (void)m_runner.makePlan(all);
     PlanningDomain const& planning = m_mission.planning();
     for (Literal const& served : m_role.serve)
     {
@@ -94,13 +98,14 @@ void Supervisor::check()
         checkRecipe(recipe);
     }
     m_kept.clear();
+    m_kept_goals.clear();
     for (Literal const& kept : m_role.keep)
     {
         // The polarity is free: (not (on_floor ?toy)).
         std::string const where = "mission.keep: " + toString(kept) + ": ";
         std::vector<std::string> const& types =
             checkLiteral({ kept.atom, true }, where);
-        Knowledge const& knowledge = m_judge->getKnowledge();
+        Knowledge const& knowledge = getKnowledge();
         if (!knowledge.canTell(kept.atom.predicate))
         {
             throw std::runtime_error(
@@ -129,6 +134,10 @@ void Supervisor::check()
         for (Bindings const& bindings : objects)
         {
             m_kept.push_back({ .goal = bind(kept, bindings) });
+            Literal goal = m_kept.back().goal;
+            std::ranges::transform(
+                goal.atom.args, goal.atom.args.begin(), lowerCase);
+            m_kept_goals.push_back(std::move(goal));
         }
     }
 }
@@ -147,9 +156,9 @@ Supervisor::bindingsOf(Literal const& p_literal,
         std::vector<Bindings> longer;
         for (Bindings const& given : all)
         {
-            for (PlanningObject const& object : m_judge->objects())
+            for (PlanningObject const& object : getKnowledge().getObjects())
             {
-                if (isA(m_judge->schema(),
+                if (isA(getKnowledge().getSchema(),
                         object.type,
                         p_types[static_cast<std::size_t>(place)]))
                 {
@@ -168,7 +177,7 @@ std::vector<std::string> const&
 Supervisor::checkLiteral(Literal const& p_literal,
                          std::string const& p_where) const
 {
-    DomainSchema const& domain = m_judge->schema();
+    DomainSchema const& domain = getKnowledge().getSchema();
     auto const predicate = domain.predicates.find(p_literal.atom.predicate);
     if (!p_literal.positive || predicate == domain.predicates.end())
     {
@@ -177,8 +186,7 @@ Supervisor::checkLiteral(Literal const& p_literal,
                                           : "a goal to reach is not negative"));
     }
     std::vector<std::string> const& types = predicate->second.types;
-    if (Result<void> const fits = m_judge->getKnowledge().check(p_literal);
-        !fits)
+    if (Result<void> const fits = getKnowledge().check(p_literal); !fits)
     {
         throw std::runtime_error(p_where + fits.error());
     }
@@ -225,7 +233,7 @@ void Supervisor::checkRecipe(Recipe const& p_recipe) const
         }
         // A box is never held: a condition on the wrong variable is false
         // for ever, and the recipe is skipped without a word.
-        DomainSchema const& schema = m_judge->schema();
+        DomainSchema const& schema = getKnowledge().getSchema();
         for (std::size_t i = 0U; i < wanted.size(); ++i)
         {
             std::string const& arg = condition.atom.args[i];
@@ -261,14 +269,14 @@ void Supervisor::checkRecipe(Recipe const& p_recipe) const
                 where + "the events of a GRAFCET are on the clock of the run, "
                         "a recipe starts at any time");
         }
-        (void)m_mission.makeGrafcet(*p_recipe.grafcet);
+        (void)m_runner.makeGrafcet(*p_recipe.grafcet);
         return;
     }
     // The tree with each object: a skill that one of them does not have is
     // found here, not when a person asks for it.
     for (Bindings const& bindings : bindingsOf(p_recipe.achieves, types))
     {
-        (void)m_mission.makeTree(p_recipe.behavior_tree, bindings);
+        (void)m_runner.makeTree(p_recipe.behavior_tree, bindings);
     }
 }
 
@@ -276,6 +284,7 @@ void Supervisor::checkRecipe(Recipe const& p_recipe) const
 void Supervisor::reset()
 {
     m_method = Method::None;
+    m_judged.reset();
     m_attempts.clear();
     m_replans = 0U;
     m_recipes = 0U;
@@ -289,20 +298,105 @@ void Supervisor::reset()
 }
 
 // -----------------------------------------------------------------------------
-void Supervisor::learnt()
+//! The question a fact answers, written as MissionDialog::Question::key:
+//! "expected espresso" for (expected espresso table2).
+static std::string questionOf(ToldFact const& p_fact)
 {
-    if (m_agenda.isParked() || m_method != Method::Recipe)
+    std::string key = p_fact.predicate;
+    for (std::size_t i = 0U; i + 1U < p_fact.args.size(); ++i)
+    {
+        key += " " + p_fact.args[i];
+    }
+    return lowerCase(key);
+}
+
+// -----------------------------------------------------------------------------
+bool Supervisor::isKnown(ToldFact const& p_fact) const
+{
+    return judge({ { p_fact.predicate, p_fact.args } }) == Truth::True;
+}
+
+// -----------------------------------------------------------------------------
+void Supervisor::learnt(ToldFact const& p_fact, bool p_known)
+{
+    m_judged.reset();
+    AgendaGoal const* const goal = m_agenda.getCurrent();
+    if (goal == nullptr)
+    {
+        return; // The next goal reads the beliefs.
+    }
+    if (m_agenda.isParked() &&
+        lowerCase(goal->asked.back()) == questionOf(p_fact))
+    {
+        m_agenda.resume(); // The answer, even the one the robot supposed.
+        return;
+    }
+    // A recipe goes on: it reads the beliefs, and a sequence started twice
+    // may drop what it holds.
+    if (!p_known && m_method != Method::Recipe && isAbout(*goal, p_fact))
     {
         m_agenda.resume();
     }
 }
 
 // -----------------------------------------------------------------------------
-bool Supervisor::isBroken(Kept const& p_kept) const
+bool Supervisor::isAbout(AgendaGoal const& p_goal, ToldFact const& p_fact) const
 {
-    // Unknown is not false: a toy that nobody saw is not on the floor.
-    return judge(p_kept.goal) ==
-           (p_kept.goal.positive ? Truth::False : Truth::True);
+    if (!p_goal.goal_pddl.empty() || p_fact.args.empty())
+    {
+        return true; // Not known: better a plan made twice than a wrong one.
+    }
+    // The last argument is what is told of the others (belongs ball box):
+    // another toy for the same box does not change this plan.
+    std::vector<std::string> subjects = p_fact.args;
+    if (subjects.size() > 1U)
+    {
+        subjects.pop_back();
+    }
+    auto concerns = [&subjects](std::vector<std::string> const& p_args)
+    {
+        return std::ranges::any_of(
+            subjects,
+            [&p_args](std::string const& p_subject)
+            {
+                return std::ranges::any_of(
+                    p_args,
+                    [&p_subject](std::string const& p_arg)
+                    { return lowerCase(p_arg) == lowerCase(p_subject); });
+            });
+    };
+    PlanExecutor const* const plan = m_runner.getPlan();
+    return std::ranges::any_of(p_goal.goal,
+                               [&](Literal const& p_literal)
+                               { return concerns(p_literal.atom.args); }) ||
+           (plan != nullptr &&
+            std::ranges::any_of(plan->plan(),
+                                [&](GroundAction const& p_step)
+                                { return concerns(p_step.args); }));
+}
+
+// -----------------------------------------------------------------------------
+Knowledge const& Supervisor::getKnowledge() const
+{
+    return *m_runner.getKnowledge();
+}
+
+// -----------------------------------------------------------------------------
+MissionDialog* Supervisor::findDialog() const
+{
+    return m_mission.findDialog() == nullptr ? nullptr : &m_mission.dialog();
+}
+
+// -----------------------------------------------------------------------------
+std::vector<Truth> const& Supervisor::judgeKept() const
+{
+    CellContext const& now = m_mission.getCellContext();
+    if (!m_judged || *m_judged != now.time)
+    {
+        m_kept_values = getKnowledge().evaluate(m_kept_goals, now);
+        m_judged = now.time;
+    }
+    return m_kept_values;
 }
 
 // -----------------------------------------------------------------------------
@@ -329,9 +423,12 @@ void Supervisor::chooseKept()
     CellContext const& now = m_mission.getCellContext();
     Kept const* best = nullptr;
     double least = std::numeric_limits<double>::infinity();
-    for (Kept const& kept : m_kept)
+    std::vector<Truth> const& values = judgeKept();
+    for (std::size_t k = 0U; k < m_kept.size(); ++k)
     {
-        if (now.time < kept.blocked_until || !isBroken(kept))
+        // Unknown is not false: a toy that nobody saw is not on the floor.
+        Kept const& kept = m_kept[k];
+        if (now.time < kept.blocked_until || values[k] != Truth::False)
         {
             continue;
         }
@@ -339,7 +436,7 @@ void Supervisor::chooseKept()
         if (Estimate const* const estimate =
                 m_mission.planning().findEstimate(kept.goal.atom.predicate))
         {
-            work = (*estimate)(now, m_judge->ids(kept.goal.atom.args));
+            work = (*estimate)(now, getKnowledge().ids(kept.goal.atom.args));
         }
         double const value =
             work.value_or(std::numeric_limits<double>::infinity());
@@ -362,6 +459,11 @@ void Supervisor::chooseKept()
 // -----------------------------------------------------------------------------
 void Supervisor::decide()
 {
+    if (m_runner.isPaused())
+    {
+        m_deadline += m_mission.getCellContext().dt;
+        return;
+    }
     chooseKept();
     if (m_agenda.hasNext())
     {
@@ -374,7 +476,7 @@ void Supervisor::decide()
         {
             // A goal dropped (stop, cancel, another request): its skills end. A run
             // without a person keeps its last plan, for the report.
-            m_mission.dropController();
+            m_runner.drop();
             m_method = Method::None;
         }
         return;
@@ -384,7 +486,7 @@ void Supervisor::decide()
         investigate();
         return;
     }
-    Status status = m_mission.tickController();
+    Status status = m_runner.tick();
     bool const over = status == Status::SUCCESS || status == Status::FAILURE;
     if (m_method == Method::Plan)
     {
@@ -421,7 +523,7 @@ void Supervisor::nextGoal()
             if (judge(goal.goal.front()) == Truth::True)
             {
                 // The planner sees it alone; a tree would do the work again.
-                m_mission.dropController();
+                m_runner.drop();
                 record("nothing to do", Attempt::Result::Reached, {});
                 conclude(PlanFailure::None);
                 return;
@@ -446,7 +548,7 @@ void Supervisor::nextMethod()
     }
     if (m_exclusive)
     {
-        m_mission.dropController();
+        m_runner.drop();
         conclude(m_tried ? PlanFailure::Step : PlanFailure::NoPlan);
         return;
     }
@@ -469,15 +571,14 @@ bool Supervisor::startRecipe(Recipe const& p_recipe, Bindings const& p_bindings)
             return false;
         }
     }
-    m_mission.dropController();
+    m_runner.drop();
     if (p_recipe.grafcet)
     {
-        m_mission.m_grafcet = m_mission.makeGrafcet(*p_recipe.grafcet);
+        m_runner.runGrafcet(m_runner.makeGrafcet(*p_recipe.grafcet));
     }
     else
     {
-        m_mission.m_tree =
-            m_mission.makeTree(p_recipe.behavior_tree, p_bindings);
+        m_runner.runTree(m_runner.makeTree(p_recipe.behavior_tree, p_bindings));
     }
     m_method = Method::Recipe;
     m_tried = true;
@@ -494,11 +595,11 @@ void Supervisor::startPlan()
     PlannerSpec spec = m_planner;
     spec.goal = goal.goal;
     spec.goal_pddl = goal.goal_pddl;
-    m_mission.dropController();
+    m_runner.drop();
     record("plan", Attempt::Result::Running, {});
     try
     {
-        m_mission.achieve(std::move(spec));
+        m_runner.runPlan(m_runner.makePlan(spec));
     }
     catch (std::runtime_error const& error)
     {
@@ -545,14 +646,14 @@ void Supervisor::endRecipe(Status p_status)
 // -----------------------------------------------------------------------------
 void Supervisor::endPlan()
 {
-    PlanExecutor const& plan = *m_mission.planner();
+    PlanExecutor const& plan = *m_runner.getPlan();
     PlanFailure const cause = plan.getFailureCause();
     m_replans += plan.replans();
     if (cause != PlanFailure::None)
     {
         close(Attempt::Result::Failed, plan.failure());
     }
-    MissionDialog* const dialog = m_mission.m_dialog.get();
+    MissionDialog* const dialog = findDialog();
     if (cause == PlanFailure::NoPlan && dialog != nullptr &&
         m_agenda.getCurrent()->origin != AgendaGoal::Origin::Rest)
     {
@@ -570,7 +671,7 @@ void Supervisor::endPlan()
 void Supervisor::investigate()
 {
     std::optional<std::string> question =
-        m_mission.m_dialog->nextQuestion(m_mission, *m_agenda.getCurrent());
+        findDialog()->nextQuestion(m_mission, *m_agenda.getCurrent());
     if (!question)
     {
         return; // The planner searches.
@@ -585,7 +686,7 @@ void Supervisor::investigate()
     {
         kept->asked = m_agenda.getCurrent()->asked;
     }
-    m_mission.dropController();
+    m_runner.drop();
     m_method = Method::None;
 }
 
@@ -612,10 +713,10 @@ void Supervisor::conclude(PlanFailure p_failure)
     m_agenda.end(reached);
     m_method = Method::None;
     chooseKept();
-    if (MissionDialog* const dialog = m_mission.m_dialog.get())
+    if (MissionDialog* const dialog = findDialog())
     {
         dialog->concluded(goal, p_failure, sure);
-        m_mission.dropController();
+        m_runner.drop();
     }
 }
 
@@ -649,7 +750,7 @@ Supervisor::match(Recipe const& p_recipe, AgendaGoal const& p_goal) const
             }
             continue;
         }
-        std::string const id = m_judge->ids({ name }).front();
+        std::string const id = getKnowledge().ids({ name }).front();
         auto const [given, added] =
             bindings.emplace(known.args[i].substr(1U), id);
         if (!added && given->second != id)
@@ -691,7 +792,7 @@ Truth Supervisor::judge(Literal const& p_literal) const
 {
     Atom atom = p_literal.atom;
     std::ranges::transform(atom.args, atom.args.begin(), lowerCase);
-    return m_judge->evaluate(atom, m_mission.getCellContext());
+    return getKnowledge().evaluate(atom, m_mission.getCellContext());
 }
 
 // -----------------------------------------------------------------------------
@@ -751,12 +852,11 @@ void Supervisor::measure(Metrics& p_metrics) const
         std::uint32_t satisfied = 0U;
         std::uint32_t violated = 0U;
         std::uint32_t unknown = 0U;
-        for (Kept const& kept : m_kept)
+        for (Truth const value : judgeKept())
         {
-            Truth const value = judge(kept.goal);
-            ++(value == Truth::Unknown                        ? unknown
-               : (value == Truth::True) == kept.goal.positive ? satisfied
-                                                              : violated);
+            ++(value == Truth::Unknown ? unknown
+               : value == Truth::True  ? satisfied
+                                       : violated);
         }
         p_metrics.set("mission.keep.satisfied", satisfied);
         p_metrics.set("mission.keep.violated", violated);

@@ -145,6 +145,23 @@ void Conversation::drop()
 }
 
 // -----------------------------------------------------------------------------
+bool Conversation::withdraw(std::string_view p_tool)
+{
+    bool const asked = !m_tool.empty() && m_tool == p_tool;
+    bool const saying =
+        m_pending == Pending::Phrase && m_outgoing.tool == p_tool;
+    if (asked || saying)
+    {
+        drop();
+        return asked;
+    }
+    std::erase_if(m_outbox,
+                  [p_tool](Outgoing const& p_outgoing) noexcept
+                  { return p_outgoing.tool == p_tool; });
+    return false;
+}
+
+// -----------------------------------------------------------------------------
 Conversation::Step Conversation::speak(ObjectsByType const& p_objects)
 {
     // A question waits for the end of the form being filled; a sentence
@@ -280,7 +297,7 @@ std::optional<Conversation::Call> Conversation::hearKeyword()
 }
 
 // -----------------------------------------------------------------------------
-Conversation::Step Conversation::update(std::string_view p_context,
+Conversation::Step Conversation::update(Describer const& p_context,
                                         ObjectsByType const& p_objects)
 {
     // A keyword (stop) wins over everything: it does not wait for the model
@@ -354,14 +371,14 @@ Conversation::Step Conversation::update(std::string_view p_context,
 }
 
 // -----------------------------------------------------------------------------
-void Conversation::extract(std::string_view p_context,
+void Conversation::extract(Describer const& p_context,
                            ObjectsByType const& p_objects)
 {
     LanguageModel::Request request;
     std::string const rules = m_settings.system + "\n" + EXTRACTION_RULES;
     request.messages.push_back({ LanguageModel::Message::Role::System, rules });
 
-    std::string now = "What you know now:\n" + std::string(p_context);
+    std::string now = "What you know now:\n" + p_context();
     if (!m_speaker.empty())
     {
         now += "\nThe person who speaks to you: " + m_speaker + ".";
@@ -443,9 +460,10 @@ void Conversation::classify(std::string_view p_reply)
 }
 
 // -----------------------------------------------------------------------------
-Conversation::Step Conversation::onClassified(LanguageModel::Reply const& p_reply,
-                                              std::string_view p_context,
-                                              ObjectsByType const& p_objects)
+Conversation::Step
+Conversation::onClassified(LanguageModel::Reply const& p_reply,
+                           Describer const& p_context,
+                           ObjectsByType const& p_objects)
 {
     bool unknown = false;
     for (LanguageModel::ToolCall const& call : p_reply.calls)

@@ -1,4 +1,15 @@
 Next version:
+    * One answer for a fact: (believed ...), a GRAFCET and the text given to
+      the language model read Knowledge, so rules and told facts count too
+    * Knowledge::evaluate on several literals: what they share is computed
+      once; mission.keep is judged once per decision
+    * A pause keeps the goal of a role, and does not count in the timeout of
+      a recipe; a told fact plans again only when it is new and about the goal;
+      a cancelled goal takes back its question
+    * A setting of the planner that is wrong is found at the start, also when
+      it waits for the request of a person
+    * Mission split: MethodRunner, CameraFeed, MissionQueries, StandardSkills
+    * make check-demos plays every scenario of the built plugins
     * A role instead of a script: the section mission: (or x.mission.yaml)
       says what a robot serves and where it rests; the mission plans, queues
       the requests, asks a person when no plan is left, learns the answer

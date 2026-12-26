@@ -19,9 +19,12 @@ Size: S is one session, M is two or three, L is more.
 | One tree for every object: `Detect(${object})` | `TreeFile`, `controller.arguments` |
 | What must stay true, one object at a time, the least work first | `keep:`, `PlanningDomain::estimate` |
 | A room to keep tidy: `tidy` is a rule, a toy in the wrong box is not tidy | `demos/TidyRoom` |
-| One place says whether a fact is true; rules in PDDL, in C++ and in Prolog; unknown is not false | `Knowledge`, `PlanningDomain::derive`, `planner.rules`, `src/prolog/` |
+| One place says whether a fact is true, for the planner, the role, the assertions, a GRAFCET and the language model; rules in PDDL, in C++ and in Prolog; unknown is not false | `Knowledge`, `PlanningDomain::derive`, `planner.rules`, `src/prolog/` |
 | A program gives goals, follows them and cancels them | `Mission::submit`, `cancel`, `getGoalState`, `evaluate` |
-| Stop works with a behavior tree and a GRAFCET too | `Mission::pauseController` |
+| Stop works with a behavior tree and a GRAFCET too; a pause keeps the goal of a role | `Mission::pauseController`, `MethodRunner` |
+| A fact about something else changes neither the plan nor the question; a cancelled goal takes back its question | `Supervisor::learnt`, `MissionDialog` |
+| `Mission` split: methods, cameras, queries and basic skills apart | `src/RobotIK/Mission/` |
+| The CI plays the scenarios of ten plugins | `make check-demos` |
 | One request is one person: another one waits, and the answer goes to who asked | `Conversation`, `two_visitors` of Reception |
 | What is kept, what is not, what is unknown; somebody moves an object | `mission.keep.*`, `move_object` |
 

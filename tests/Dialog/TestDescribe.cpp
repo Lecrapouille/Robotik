@@ -12,6 +12,7 @@
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Dialog/Describe.hpp"
 #include "RobotIK/Autonomy/Dialog/DomainTools.hpp"
+#include "RobotIK/Autonomy/Planning/Knowledge.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 
 #include <array>
@@ -38,14 +39,15 @@ TEST(Describe, BeliefsFactsAndWordsWithoutCoordinates)
         "  (:types cube - object bin - object)\n"
         "  (:predicates\n"
         "    (seen ?o - object) ; observed by the camera\n"
-        "    (in ?o - cube ?b - bin)) ; resting inside the bin\n"
+        "    (in ?o - cube ?b - bin) ; resting inside the bin\n"
+        "    (known ?o - object)) ; the robot knows where it is\n"
+        "  (:derived (known ?o - object) (seen ?o))\n"
         "  (:action noop :parameters () :precondition () :effect ()))\n";
     robotik::DomainSchema const domain =
         robotik::require(robotik::parseDomain(text_domain));
     std::vector<std::pair<std::string, std::string>> const entities{
         { "red_cube", "cube" }, { "box", "bin" }
     };
-    robotik::ObjectsByType const objects = robotik::objectsByType(domain, entities);
 
     robotik::PlanningDomain planning;
     planning.observe("seen",
@@ -60,12 +62,14 @@ TEST(Describe, BeliefsFactsAndWordsWithoutCoordinates)
         { "red_cube", { "le cube rouge", "red cube" } }
     };
 
+    std::vector<robotik::PlanningObject> const things{
+        { "red_cube", "red_cube", "cube" }, { "box", "box", "bin" }
+    };
+    robotik::Knowledge const knowledge(planning, domain, things, {});
     robotik::DescribeInput const input{ .context = context,
                                         .entities = entities,
                                         .words = &words,
-                                        .objects = &objects,
-                                        .planning = &planning,
-                                        .domain = &domain };
+                                        .knowledge = &knowledge };
     std::string const text = robotik::describe(input);
 
     EXPECT_THAT(text, HasSubstr("Hour: 10:00"));
@@ -74,7 +78,11 @@ TEST(Describe, BeliefsFactsAndWordsWithoutCoordinates)
     EXPECT_THAT(text, HasSubstr("- box (bin): not seen yet; expected 0.45 m away, "
                                 "to the right"));
     EXPECT_THAT(text, HasSubstr("People:\n- woman: 2.00 m away, ahead"));
-    EXPECT_THAT(text, HasSubstr("Facts:\n- (seen red_cube): observed by the camera\n"));
+    EXPECT_THAT(text, HasSubstr("- (seen red_cube): observed by the camera\n"));
+    EXPECT_THAT(text,
+                HasSubstr("Facts:\n- (known red_cube): the robot knows where "
+                          "it is\n"))
+        << "a rule of the domain is a fact too";
     EXPECT_THAT(text, Not(HasSubstr("(seen box)")));
     EXPECT_THAT(text, Not(HasSubstr("Activity")));
     // The observed object comes first.

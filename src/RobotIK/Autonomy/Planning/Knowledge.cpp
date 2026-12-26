@@ -11,20 +11,34 @@
 #include "RobotIK/Autonomy/Context.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <limits>
+#include <set>
 #include <utility>
 
 namespace robotik
 {
 
 // ****************************************************************************
-//! One question to answer, with what is being computed for it.
+//! Questions asked together, about the same beliefs, with what was computed
+//! for them: an atom read by several rules is computed once.
 // ****************************************************************************
 struct Knowledge::Evaluation
 {
+    //! No rule came back to an open atom.
+    static constexpr std::size_t NO_LOOP =
+        std::numeric_limits<std::size_t>::max();
+
     CellContext const& context; //!< Beliefs and time.
     //! Atoms being computed: a rule that comes back to one of them adds
     //! nothing by this way (near a b, because near b a, because near a b).
     std::vector<Atom> open{};
+    //! Lowest place in @ref open a rule came back to: the values computed
+    //! above it are true only inside this loop, they are not kept.
+    std::size_t loop = NO_LOOP;
+    std::map<Atom, Truth> known{};         //!< Atoms computed.
+    std::optional<std::set<Atom>> facts{}; //!< @ref getFacts, sorted.
+    bool given = false; //!< The rules of the file have the facts.
 };
 
 // -----------------------------------------------------------------------------
@@ -67,18 +81,27 @@ bool RuleBook::defines(std::string_view p_predicate) const
 }
 
 // -----------------------------------------------------------------------------
-Truth RuleBook::ask(std::vector<ObservedAtom> p_facts, Atom const& p_atom)
+void RuleBook::give(std::vector<ObservedAtom> p_facts)
 {
-    if (!m_facts || *m_facts != p_facts)
+    if (m_facts && *m_facts == p_facts)
     {
-        m_answers.clear();
-        m_facts = std::move(p_facts);
-        if (Result<void> const given = m_engine->setFacts(*m_facts); !given)
-        {
-            m_error = given.error();
-            m_facts.reset();
-            return Truth::Unknown;
-        }
+        return;
+    }
+    m_answers.clear();
+    m_facts = std::move(p_facts);
+    if (Result<void> const given = m_engine->setFacts(*m_facts); !given)
+    {
+        m_error = given.error();
+        m_facts.reset();
+    }
+}
+
+// -----------------------------------------------------------------------------
+Truth RuleBook::ask(Atom const& p_atom)
+{
+    if (!m_facts)
+    {
+        return Truth::Unknown;
     }
     auto known = m_answers.find(p_atom.predicate);
     if (known == m_answers.end())
@@ -115,6 +138,24 @@ Knowledge::Knowledge(PlanningDomain const& p_domain,
       m_facts(std::move(p_facts)),
       m_rules(std::move(p_rules))
 {
+    for (PlanningObject const& object : m_objects)
+    {
+        m_ids.emplace(object.name, object.id);
+    }
+    // Neither the objects nor the types change: the names are sorted once.
+    for (auto const& [name, predicate] : m_schema.predicates)
+    {
+        for (std::string const& type : predicate.types)
+        {
+            m_names.try_emplace(type, findNames(type));
+        }
+    }
+    for (auto const& [type, parent] : m_schema.types)
+    {
+        m_names.try_emplace(type, findNames(type));
+        m_names.try_emplace(parent, findNames(parent));
+    }
+    m_names.try_emplace("object", findNames("object"));
 }
 
 // -----------------------------------------------------------------------------
@@ -131,6 +172,21 @@ Truth Knowledge::evaluate(Literal const& p_literal,
 {
     Truth const value = evaluate(p_literal.atom, p_context);
     return p_literal.positive ? value : negation(value);
+}
+
+// -----------------------------------------------------------------------------
+std::vector<Truth> Knowledge::evaluate(std::span<Literal const> p_literals,
+                                       CellContext const& p_context) const
+{
+    Evaluation evaluation{ p_context };
+    std::vector<Truth> values;
+    values.reserve(p_literals.size());
+    for (Literal const& literal : p_literals)
+    {
+        Truth const value = evaluate(literal.atom, evaluation);
+        values.push_back(literal.positive ? value : negation(value));
+    }
+    return values;
 }
 
 // -----------------------------------------------------------------------------
@@ -155,10 +211,17 @@ Truth Knowledge::see(Observer const& p_observer,
 // -----------------------------------------------------------------------------
 Truth Knowledge::evaluate(Atom const& p_atom, Evaluation& p_evaluation) const
 {
+    if (auto const known = p_evaluation.known.find(p_atom);
+        known != p_evaluation.known.end())
+    {
+        return known->second;
+    }
     CellContext const& context = p_evaluation.context;
+    auto keep = [&](Truth p_value)
+    { return p_evaluation.known.emplace(p_atom, p_value).first->second; };
     if (Observer const* observer = m_domain.observer(p_atom.predicate))
     {
-        return see(*observer, p_atom, context);
+        return keep(see(*observer, p_atom, context));
     }
     auto const found = m_schema.predicates.find(p_atom.predicate);
     if (found == m_schema.predicates.end())
@@ -170,19 +233,28 @@ Truth Knowledge::evaluate(Atom const& p_atom, Evaluation& p_evaluation) const
     PredicateSchema const& predicate = found->second;
     if (derivation == nullptr && m_rules && m_rules->defines(p_atom.predicate))
     {
-        return infer(p_atom, context);
+        return keep(infer(p_atom, p_evaluation));
     }
     if (derivation == nullptr && !predicate.derived)
     {
         // No sensor gives it: true when told by a person, or in the facts.
-        std::vector<Atom> const known = getFacts(context.beliefs);
-        return truth(std::ranges::find(known, p_atom) != known.end());
+        if (!p_evaluation.facts)
+        {
+            std::vector<Atom> facts = getFacts(context.beliefs);
+            p_evaluation.facts.emplace(facts.begin(), facts.end());
+        }
+        return truth(p_evaluation.facts->contains(p_atom));
     }
 
-    if (std::ranges::find(p_evaluation.open, p_atom) != p_evaluation.open.end())
+    if (auto const again = std::ranges::find(p_evaluation.open, p_atom);
+        again != p_evaluation.open.end())
     {
+        p_evaluation.loop = std::min(
+            p_evaluation.loop,
+            static_cast<std::size_t>(again - p_evaluation.open.begin()));
         return Truth::False;
     }
+    std::size_t const place = p_evaluation.open.size();
     p_evaluation.open.push_back(p_atom);
     Truth result = Truth::False;
     if (derivation != nullptr)
@@ -218,7 +290,12 @@ Truth Knowledge::evaluate(Atom const& p_atom, Evaluation& p_evaluation) const
         }
     }
     p_evaluation.open.pop_back();
-    return result;
+    if (p_evaluation.loop < place)
+    {
+        return result; // Its value depends on an atom not computed yet.
+    }
+    p_evaluation.loop = Evaluation::NO_LOOP;
+    return keep(result);
 }
 
 // -----------------------------------------------------------------------------
@@ -334,7 +411,19 @@ Truth Knowledge::quantify(Formula const& p_formula,
 }
 
 // -----------------------------------------------------------------------------
-Truth Knowledge::infer(Atom const& p_atom, CellContext const& p_context) const
+Truth Knowledge::infer(Atom const& p_atom, Evaluation& p_evaluation) const
+{
+    if (!p_evaluation.given)
+    {
+        m_rules->give(getGiven(p_evaluation.context));
+        p_evaluation.given = true;
+    }
+    return m_rules->ask(p_atom);
+}
+
+// -----------------------------------------------------------------------------
+std::vector<ObservedAtom>
+Knowledge::getGiven(CellContext const& p_context) const
 {
     std::vector<ObservedAtom> facts;
     for (auto const& [name, observer] : m_domain.observers())
@@ -389,7 +478,7 @@ Truth Knowledge::infer(Atom const& p_atom, CellContext const& p_context) const
     {
         describe(constant, type);
     }
-    return m_rules->ask(std::move(facts), p_atom);
+    return facts;
 }
 
 // -----------------------------------------------------------------------------
@@ -443,12 +532,13 @@ std::vector<ObservedAtom> Knowledge::query(Literal const& p_pattern,
     {
         return result;
     }
+    Evaluation evaluation{ p_context };
     forEachAtom(p_pattern.atom,
                 m_schema.predicates.at(p_pattern.atom.predicate).types,
                 [&](Atom const& p_atom)
                 {
-                    Truth const value = evaluate(
-                        Literal{ p_atom, p_pattern.positive }, p_context);
+                    Truth value = evaluate(p_atom, evaluation);
+                    value = p_pattern.positive ? value : negation(value);
                     if (value != Truth::False)
                     {
                         result.emplace_back(p_atom, value);
@@ -461,6 +551,7 @@ std::vector<ObservedAtom> Knowledge::query(Literal const& p_pattern,
 std::vector<ObservedAtom> Knowledge::observe(CellContext const& p_context) const
 {
     std::vector<ObservedAtom> result;
+    Evaluation evaluation{ p_context };
     for (auto const& [name, predicate] : m_schema.predicates)
     {
         if (m_domain.observer(name) == nullptr && !isOpaque(name))
@@ -473,7 +564,7 @@ std::vector<ObservedAtom> Knowledge::observe(CellContext const& p_context) const
             any,
             predicate.types,
             [&](Atom const& p_atom)
-            { result.emplace_back(p_atom, evaluate(p_atom, p_context)); });
+            { result.emplace_back(p_atom, evaluate(p_atom, evaluation)); });
     }
     return result;
 }
@@ -589,15 +680,23 @@ Knowledge::ids(std::vector<std::string> const& p_names) const
     result.reserve(p_names.size());
     for (std::string const& name : p_names)
     {
-        auto const object =
-            std::ranges::find(m_objects, name, &PlanningObject::name);
-        result.push_back(object != m_objects.end() ? object->id : name);
+        auto const id = m_ids.find(name);
+        result.push_back(id != m_ids.end() ? id->second : name);
     }
     return result;
 }
 
 // -----------------------------------------------------------------------------
-std::vector<std::string> Knowledge::getNames(std::string_view p_type) const
+std::vector<std::string> const&
+Knowledge::getNames(std::string_view p_type) const
+{
+    static std::vector<std::string> const NONE;
+    auto const names = m_names.find(p_type);
+    return names == m_names.end() ? NONE : names->second;
+}
+
+// -----------------------------------------------------------------------------
+std::vector<std::string> Knowledge::findNames(std::string_view p_type) const
 {
     std::vector<std::string> names;
     for (PlanningObject const& object : m_objects)

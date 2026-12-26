@@ -31,6 +31,7 @@
 #include "RobotIK/Autonomy/Dialog/Tools.hpp"
 
 #include <deque>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -91,6 +92,9 @@ public:
         //! Messages of the exchange given to the model, the last ones.
         std::uint32_t max_messages = 20U;
     };
+
+    //! Writes what the robot knows now.
+    using Describer = std::function<std::string()>;
 
     //! Nothing to do: no sentence to read.
     struct Idle
@@ -199,14 +203,29 @@ public:
     void drop();
 
     // -------------------------------------------------------------------------
+    //! Gives up a question of @ref ask that nobody needs any more. The
+    //! sentences of the persons and the other questions stay.
+    //! @param p_tool The tool given to @ref ask.
+    //! @return True when it was asked: a person may be about to answer.
+    // -------------------------------------------------------------------------
+    bool withdraw(std::string_view p_tool);
+
+    // -------------------------------------------------------------------------
     //! Advances the conversation by one step.
-    //! @param p_context What the robot knows now, in words (the beliefs, the
-    //!   activity, the hour): see @c describe.
+    //! @param p_context Gives what the robot knows now, in words (the
+    //!   beliefs, the activity, the hour): see @c describe. Called only when
+    //!   a sentence goes to the model.
     //! @param p_objects The objects the robot knows, by PDDL type.
     //! @return What to do now. @ref Ask and @ref Say are already written in
     //!   the exchange as said by the robot.
     // -------------------------------------------------------------------------
-    Step update(std::string_view p_context, ObjectsByType const& p_objects);
+    Step update(Describer const& p_context, ObjectsByType const& p_objects);
+
+    //! Same with a text written before.
+    Step update(std::string const& p_context, ObjectsByType const& p_objects)
+    {
+        return update([&p_context] { return p_context; }, p_objects);
+    }
 
     // -------------------------------------------------------------------------
     //! Forgets the exchange and the request in progress (a new run).
@@ -307,7 +326,7 @@ private:
     // -------------------------------------------------------------------------
     //! Sends the extraction request.
     // -------------------------------------------------------------------------
-    void extract(std::string_view p_context, ObjectsByType const& p_objects);
+    void extract(Describer const& p_context, ObjectsByType const& p_objects);
 
     // -------------------------------------------------------------------------
     //! Sends the classification of the reply to the last question.
@@ -324,7 +343,7 @@ private:
     //! Reads the reply of the classification.
     // -------------------------------------------------------------------------
     Step onClassified(LanguageModel::Reply const& p_reply,
-                      std::string_view p_context,
+                      Describer const& p_context,
                       ObjectsByType const& p_objects);
 
     // -------------------------------------------------------------------------

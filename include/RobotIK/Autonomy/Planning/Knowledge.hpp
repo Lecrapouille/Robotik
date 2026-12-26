@@ -40,6 +40,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -75,8 +76,9 @@ struct PlanningObject
 //!
 //! @code
 //! auto book = std::make_shared<robotik::RuleBook>(engine.take());
+//! book->give(facts);
 //! robotik::Truth const goes =
-//!     book->ask(facts, { "belongs", { "giraffe", "animal_box" } });
+//!     book->ask({ "belongs", { "giraffe", "animal_box" } });
 //! @endcode
 // ****************************************************************************
 class RuleBook
@@ -87,12 +89,18 @@ public:
     explicit RuleBook(std::unique_ptr<InferenceEngine> p_engine);
 
     // -------------------------------------------------------------------------
-    //! @param p_facts What the robot believes now, in a stable order.
-    //! @param p_atom The atom to compute, of a predicate the rules define.
-    //! @return Its value; unknown when the engine fails (@ref getError).
+    //! Gives what the robot believes now; the same facts again cost one
+    //! comparison.
+    //! @param p_facts The facts, in a stable order.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Truth ask(std::vector<ObservedAtom> p_facts,
-                            Atom const& p_atom);
+    void give(std::vector<ObservedAtom> p_facts);
+
+    // -------------------------------------------------------------------------
+    //! @param p_atom The atom to compute, of a predicate the rules define.
+    //! @return Its value for the facts of @ref give; unknown when the engine
+    //!   fails (@ref getError).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Truth ask(Atom const& p_atom);
 
     //! @return True when the rules define this predicate.
     [[nodiscard]] bool defines(std::string_view p_predicate) const;
@@ -165,6 +173,18 @@ public:
                                  CellContext const& p_context) const;
 
     // -------------------------------------------------------------------------
+    //! Several literals at once, from the same beliefs: what they share (an
+    //! atom, the facts, the search of a file of rules) is computed once. Use
+    //! it for a list of goals read at each decision.
+    //! @param p_literals Their arguments in lower case.
+    //! @param p_context Beliefs and time.
+    //! @return Their values, in the same order.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<Truth>
+    evaluate(std::span<Literal const> p_literals,
+             CellContext const& p_context) const;
+
+    // -------------------------------------------------------------------------
     //! Finds every object that fits.
     //! @param p_pattern A literal whose arguments may be variables,
     //!   @c (inside ?toy box).
@@ -219,7 +239,7 @@ public:
     ids(std::vector<std::string> const& p_names) const;
 
     //! @return Names of the objects and constants of a type.
-    [[nodiscard]] std::vector<std::string>
+    [[nodiscard]] std::vector<std::string> const&
     getNames(std::string_view p_type) const;
 
     //! Sets the age after which a belief is unknown (infinite by default).
@@ -248,7 +268,7 @@ public:
 
 private:
 
-    //! One question to answer, with what is being computed for it.
+    //! Questions asked together, with what was computed for them.
     struct Evaluation;
     //! Object of each variable of a formula, with its @c ?.
     using Bindings = std::map<std::string, std::string, std::less<>>;
@@ -269,7 +289,13 @@ private:
                             CellContext const& p_context) const;
     //! The value the files of rules give.
     [[nodiscard]] Truth infer(Atom const& p_atom,
-                              CellContext const& p_context) const;
+                              Evaluation& p_evaluation) const;
+    //! What the files of rules read: seen, told, facts and kinds.
+    [[nodiscard]] std::vector<ObservedAtom>
+    getGiven(CellContext const& p_context) const;
+    //! Looks for the objects and constants of a type.
+    [[nodiscard]] std::vector<std::string>
+    findNames(std::string_view p_type) const;
     //! Calls @p p_visit with each atom of a predicate; the arguments of
     //! @p p_pattern that are objects stay.
     void forEachAtom(Atom const& p_pattern,
@@ -281,6 +307,10 @@ private:
     std::vector<PlanningObject> m_objects; //!< Of the world.
     std::vector<Literal> m_facts;          //!< Of the scenario.
     std::shared_ptr<RuleBook> m_rules;     //!< Of a file, or null.
+    //! Id of each object, by name.
+    std::map<std::string, std::string, std::less<>> m_ids;
+    //! See @ref getNames.
+    std::map<std::string, std::vector<std::string>, std::less<>> m_names;
     //! See @ref setMaxAge.
     Seconds m_max_age{ std::numeric_limits<double>::infinity() };
 };

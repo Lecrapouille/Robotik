@@ -40,14 +40,16 @@
 
 #include <cstdint>
 #include <map>
-#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace robotik
 {
 
+class MethodRunner;
 class Mission;
+class MissionDialog;
 
 // ****************************************************************************
 //! Reaches the goals of the @ref Agenda, one after the other (see the file
@@ -62,11 +64,15 @@ public:
     static constexpr std::size_t MAX_ATTEMPTS = 1000U;
 
     // -------------------------------------------------------------------------
-    //! @param p_mission What runs the methods; it outlives this object.
+    //! @param p_mission Beliefs, time and dialog; it outlives this object.
+    //! @param p_runner Makes and runs the methods; it outlives this object.
     //! @param p_role Goals and recipes.
     //! @param p_planner Settings of the planner, without goal.
     // -------------------------------------------------------------------------
-    Supervisor(Mission& p_mission, RoleSpec p_role, PlannerSpec p_planner);
+    Supervisor(Mission& p_mission,
+               MethodRunner& p_runner,
+               RoleSpec p_role,
+               PlannerSpec p_planner);
 
     // -------------------------------------------------------------------------
     //! Checks the role before the run: every goal, what is served, every
@@ -84,11 +90,19 @@ public:
     void decide();
 
     // -------------------------------------------------------------------------
-    //! The robot learnt a fact: the goal that waited for it, or its plan,
-    //! starts again. A recipe in progress goes on: it reads the beliefs, and
-    //! a sequence started twice may drop what it holds.
+    //! @return True when the robot believed it already: asked before the
+    //!   beliefs learn it, for @ref learnt.
     // -------------------------------------------------------------------------
-    void learnt();
+    [[nodiscard]] bool isKnown(ToldFact const& p_fact) const;
+
+    // -------------------------------------------------------------------------
+    //! The beliefs learnt a fact. The goal that waited for it starts again;
+    //! so does a plan about the same object, when the fact is new. A recipe
+    //! in progress goes on.
+    //! @param p_fact What a person told.
+    //! @param p_known Value of @ref isKnown before.
+    // -------------------------------------------------------------------------
+    void learnt(ToldFact const& p_fact, bool p_known);
 
     //! Adds the counters @c mission.* to a table.
     void measure(Metrics& p_metrics) const;
@@ -109,12 +123,6 @@ public:
     [[nodiscard]] std::vector<Attempt> const& getAttempts() const
     {
         return m_attempts;
-    }
-
-    //! @return What the robot believes; not null after @ref check.
-    [[nodiscard]] Knowledge const* getKnowledge() const
-    {
-        return m_judge ? &m_judge->getKnowledge() : nullptr;
     }
 
 private:
@@ -141,8 +149,18 @@ private:
 
     //! Tells the agenda which kept goal is false and is the least work.
     void chooseKept();
-    //! @return True when the beliefs say that a kept goal is false.
-    [[nodiscard]] bool isBroken(Kept const& p_kept) const;
+    //! @return Whether each kept goal holds, in the order of @ref m_kept.
+    //!   Computed once per decision, the longest work of a role with many
+    //!   objects: a metric read after the move is the one of the decision.
+    [[nodiscard]] std::vector<Truth> const& judgeKept() const;
+    //! @return What the robot believes, as facts of the domain.
+    [[nodiscard]] Knowledge const& getKnowledge() const;
+    //! @return Who asks the questions, or null: nobody to ask.
+    [[nodiscard]] MissionDialog* findDialog() const;
+    //! @return True when a fact may change the plan of a goal: it is about
+    //!   one of its objects.
+    [[nodiscard]] bool isAbout(AgendaGoal const& p_goal,
+                               ToldFact const& p_fact) const;
     //! @return The entry of a goal of the agenda, or null.
     [[nodiscard]] Kept* findKept(AgendaGoal const& p_goal);
     //! Starts the next goal of the agenda.
@@ -192,12 +210,10 @@ private:
     bool close(Attempt::Result p_result, std::string p_why = {});
 
     Mission& m_mission;
+    MethodRunner& m_runner;
     RoleSpec m_role;
     PlannerSpec m_planner; //!< Without goal.
     Agenda m_agenda;
-    //! Never plans: it holds the domain, the objects and the observers, to
-    //! say whether a literal is true. Null before @ref check.
-    std::unique_ptr<PlanExecutor> m_judge;
     Method m_method = Method::None;
     std::size_t m_next_recipe = 0U; //!< Recipes looked at for this goal.
     bool m_exclusive = false;       //!< A recipe forbids the planner.
@@ -209,6 +225,9 @@ private:
     //! Goals said reached that the beliefs do not show.
     std::uint32_t m_unconfirmed = 0U;
     std::vector<Kept> m_kept; //!< @ref RoleSpec::keep, one per object.
+    std::vector<Literal> m_kept_goals; //!< Of @ref m_kept, in PDDL names.
+    mutable std::vector<Truth> m_kept_values; //!< See @ref judgeKept.
+    mutable std::optional<Seconds> m_judged;  //!< Time of @ref m_kept_values.
 };
 
 } // namespace robotik

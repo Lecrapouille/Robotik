@@ -1570,3 +1570,179 @@ BehaviorTree:
     shop.run(0.5_s);
     EXPECT_GT(shop.trips.size(), trips);
 }
+
+// -----------------------------------------------------------------------------
+TEST(Role, APauseKeepsTheGoalWithPeopleToo)
+{
+    Shop shop(waiter(), visitor());
+    shop.known["tea"] = "kitchen";
+    robotik::GoalId const tea = shop.mission().submit("(on tea table)").take();
+    shop.run(0.05_s);
+    ASSERT_EQ(shop.mission().getGoalState(tea), robotik::GoalState::Running);
+
+    shop.mission().pauseController();
+    shop.run(3.0_s);
+    std::size_t const trips = shop.trips.size();
+    shop.run(1.0_s);
+    EXPECT_EQ(shop.trips.size(), trips) << "nothing moves during a pause";
+    EXPECT_EQ(shop.mission().getGoalState(tea), robotik::GoalState::Running);
+
+    shop.mission().resumeController();
+    shop.run(3.0_s);
+    EXPECT_EQ(shop.mission().getGoalState(tea), robotik::GoalState::Reached);
+    EXPECT_EQ(shop.items["tea"], "table");
+}
+
+// -----------------------------------------------------------------------------
+TEST(Recipe, APauseDoesNotCountInItsTime)
+{
+    robotik::RoleSpec role;
+    role.goals = literals({ "(at kitchen)" });
+    role.recipes = { { .achieves = literals({ "(at kitchen)" }).front(),
+                       .grafcet = grafcetToTheKitchen(),
+                       .exclusive = true,
+                       .timeout = 1.0_s } };
+    Shop shop(role);
+    shop.slow = true;
+    shop.run(0.1_s);
+    shop.mission().pauseController();
+    shop.run(5.0_s);
+    shop.slow = false;
+    shop.mission().resumeController();
+    EXPECT_EQ(shop.mission().run(2.0_s), robotik::Status::SUCCESS);
+    EXPECT_EQ(tries(shop.mission()), (Tries{ "go.grafcet.json reached" }));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Role, AFactAboutSomethingElseDoesNotChangeThePlan)
+{
+    Shop shop(waiter(), visitor());
+    shop.known["tea"] = "kitchen";
+    robotik::GoalId const tea = shop.mission().submit("(on tea table)").take();
+    shop.slow = true;
+    shop.run(0.1_s);
+    auto plans = [&shop] { return attempts(shop.mission()).size(); };
+    ASSERT_EQ(plans(), 1U);
+
+    shop.mission().learn({ "told", { "Milk", "kitchen" }, "bob" });
+    shop.run(0.1_s);
+    EXPECT_EQ(plans(), 1U) << "the milk is not in this plan";
+
+    shop.mission().learn({ "told", { "tea", "table" }, "bob" });
+    shop.run(0.1_s);
+    EXPECT_EQ(plans(), 2U) << "the tea is";
+    shop.mission().learn({ "told", { "tea", "table" }, "alice" });
+    shop.run(0.1_s);
+    EXPECT_EQ(plans(), 2U) << "the robot knew it";
+
+    shop.slow = false;
+    shop.run(4.0_s);
+    EXPECT_EQ(shop.mission().getGoalState(tea), robotik::GoalState::Reached);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Role, AFactAboutSomethingElseIsNotTheAnswer)
+{
+    Shop shop(waiter(), visitor());
+    shop.say("Tea, please");
+    shop.run(1.0_s);
+    ASSERT_TRUE(shop.mission().getAgenda()->isParked());
+
+    shop.mission().learn({ "told", { "Milk", "kitchen" }, "bob" });
+    shop.run(0.5_s);
+    EXPECT_TRUE(shop.mission().getAgenda()->isParked())
+        << "the robot still waits for the place of the tea";
+
+    shop.say("In the kitchen");
+    shop.run(3.0_s);
+    EXPECT_EQ(shop.items["tea"], "table");
+}
+
+// -----------------------------------------------------------------------------
+TEST(Role, ACancelledGoalTakesBackItsQuestion)
+{
+    Shop shop(waiter(), visitor());
+    robotik::GoalId const tea = shop.mission().submit("(on tea table)").take();
+    shop.run(1.0_s);
+    robotik::MissionDialog const& dialog = shop.mission().dialog();
+    ASSERT_TRUE(dialog.isWaitingForAnswer());
+
+    EXPECT_TRUE(shop.mission().cancel(tea));
+    shop.run(0.5_s);
+    EXPECT_FALSE(dialog.isWaitingForAnswer());
+    EXPECT_TRUE(dialog.isIdle(shop.mission()));
+    EXPECT_TRUE(shop.hasSaid("withdrawn"));
+
+    // The next request is heard as a request, not as the answer.
+    shop.known["Milk"] = "kitchen";
+    shop.say("Milk, please");
+    shop.run(3.0_s);
+    EXPECT_EQ(shop.items["Milk"], "table");
+}
+
+// -----------------------------------------------------------------------------
+TEST(Role, ACancelledGoalTakesBackAQuestionNobodyHeard)
+{
+    // Cancelled in the step that follows the question.
+    Shop shop(waiter(), visitor());
+    robotik::GoalId const tea = shop.mission().submit("(on tea table)").take();
+    for (int i = 0; i < 200 && !shop.mission().getAgenda()->isParked(); ++i)
+    {
+        shop.mission().step(0.01_s);
+    }
+    ASSERT_TRUE(shop.mission().getAgenda()->isParked());
+    EXPECT_TRUE(shop.mission().cancel(tea));
+    shop.run(0.5_s);
+    EXPECT_TRUE(shop.mission().dialog().isIdle(shop.mission()));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Mission, EverythingReadsTheSameBeliefs)
+{
+    // "told" has no observer: a person says it, or the scenario does.
+    Shop shop({},
+              {},
+              [](robotik::MissionSpec& p_spec)
+              {
+                  p_spec.controller.planner->facts =
+                      literals({ "(told tea kitchen)" });
+              });
+    robotik::Mission& mission = shop.mission();
+    EXPECT_EQ(mission.requireQuery("believed", { "told", "tea", "kitchen" }),
+              1.0);
+    EXPECT_EQ(mission.requireQuery("believed", { "told", "Milk", "kitchen" }),
+              0.0);
+    mission.learn({ "told", { "Milk", "kitchen" }, "bob" });
+    EXPECT_EQ(mission.requireQuery("believed", { "told", "Milk", "kitchen" }),
+              1.0);
+    EXPECT_EQ(mission.evaluate("(told Milk kitchen)").value(),
+              robotik::Truth::True);
+    shop.blind_at = "door";
+    EXPECT_EQ(mission.requireQuery("believed", { "on", "tea", "door" }),
+              std::nullopt);
+    EXPECT_THROW((void)mission.requireQuery("believed", { "flies", "tea" }),
+                 std::invalid_argument);
+    EXPECT_THROW((void)mission.requireQuery("believed", { "told", "tea" }),
+                 std::invalid_argument);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Recipe, AGrafcetReadsWhatWasTold)
+{
+    // "told" has no observer: a GRAFCET waited for ever for it.
+    robotik::RoleSpec role;
+    role.goals = literals({ "(at kitchen)" });
+    role.recipes = { { .achieves = literals({ "(at kitchen)" }).front(),
+                       .grafcet = grafcetToTheKitchen(),
+                       .exclusive = true } };
+    role.recipes.front().grafcet->success = "X1 . told(Milk,kitchen)";
+    Shop shop(role);
+    shop.run(1.0_s);
+    EXPECT_EQ(shop.robot, "kitchen");
+    EXPECT_EQ(tries(shop.mission()), (Tries{ "go.grafcet.json running" }));
+    shop.mission().learn({ "told", { "Milk", "kitchen" }, "bob" });
+    EXPECT_EQ(shop.mission().run(1.0_s), robotik::Status::SUCCESS);
+
+    role.recipes.front().grafcet->success = "X1 . told(Milk)";
+    EXPECT_THROW(Shop{ role }, std::runtime_error) << "one argument is missing";
+}

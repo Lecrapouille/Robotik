@@ -9,7 +9,6 @@
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
-#include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Hal/Clock.hpp"
 
@@ -161,65 +160,38 @@ static void people(DescribeInput const& p_input, std::string& p_out)
 }
 
 // -----------------------------------------------------------------------------
-//! Writes the atoms the observers say true, with the comment of their
-//! predicate.
+//! Writes what the robot sees or concludes to be true, with the comment of
+//! the predicate, then what it was told.
 static void facts(DescribeInput const& p_input, std::string& p_out)
 {
-    if (p_input.planning == nullptr || p_input.domain == nullptr ||
-        p_input.objects == nullptr)
+    Knowledge const* const knowledge = p_input.knowledge;
+    if (knowledge == nullptr)
     {
         return;
     }
     std::vector<std::string> lines;
-    for (auto const& [name, observer] : p_input.planning->observers())
+    for (auto const& [name, predicate] : knowledge->getSchema().predicates)
     {
-        auto const predicate = p_input.domain->predicates.find(name);
-        if (predicate == p_input.domain->predicates.end())
+        if (lines.size() >= p_input.max_facts)
         {
-            continue;
+            break;
         }
-        // Every tuple of objects of the types of the arguments.
-        std::vector<std::vector<std::string> const*> choices;
-        bool empty = false;
-        for (std::string const& type : predicate->second.types)
+        if (!knowledge->canTell(name))
         {
-            auto const found = p_input.objects->find(type);
-            if (found == p_input.objects->end() || found->second.empty())
-            {
-                empty = true;
-                break;
-            }
-            choices.push_back(&found->second);
+            continue; // Told, below, or a fact of the scenario.
         }
-        if (empty)
+        std::string const comment =
+            predicate.comment.empty() ? "" : ": " + predicate.comment;
+        Literal const any{
+            { name, std::vector<std::string>(predicate.types.size(), "?") }
+        };
+        for (auto const& [atom, value] : knowledge->query(any, p_input.context))
         {
-            continue;
-        }
-        std::vector<std::size_t> index(choices.size(), 0U);
-        std::string const comment = predicate->second.comment.empty()
-                                        ? ""
-                                        : ": " + predicate->second.comment;
-        while (lines.size() <= p_input.max_facts)
-        {
-            std::vector<std::string> args;
-            for (std::size_t i = 0U; i < choices.size(); ++i)
+            if (value == Truth::True)
             {
-                args.push_back((*choices[i])[index[i]]);
-            }
-            if (observer(p_input.context, args) == Truth::True)
-            {
-                lines.push_back("- " + toPddl(Atom{ name, args }) + comment);
-            }
-            // Next tuple, as an odometer.
-            std::size_t digit = 0U;
-            while (digit < index.size() &&
-                   ++index[digit] == choices[digit]->size())
-            {
-                index[digit++] = 0U;
-            }
-            if (digit == index.size())
-            {
-                break;
+                lines.push_back(
+                    "- " + toPddl(Atom{ name, knowledge->ids(atom.args) }) +
+                    comment);
             }
         }
     }

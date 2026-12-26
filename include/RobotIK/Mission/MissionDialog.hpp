@@ -340,6 +340,10 @@ private:
     bool m_busy = false;
     //! Questions not examined yet for the goal that failed.
     std::deque<Question> m_questions;
+    //! Tool of the question of the robot that is open, or empty.
+    std::string m_asked_tool;
+    //! Goal that needs its answer.
+    GoalId m_asked_for{};
     //! When the robot asked for a fact, on the clock of the mission.
     Seconds m_asked_at{};
     //! When the robot asked its last question, whoever it asked.

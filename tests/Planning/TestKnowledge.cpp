@@ -340,3 +340,66 @@ TEST(PrologRules, ATooLongRuleEndsAndIsUnknown)
 }
 
 #endif
+
+// -----------------------------------------------------------------------------
+TEST(Knowledge, SeveralQuestionsShareTheirWork)
+{
+    Room room(nullptr,
+              { "(belongs red bricks)",
+                "(belongs blue bricks)",
+                "(belongs lion animals)" });
+    int reads = 0;
+    robotik::Observer const see = *room.domain.observer("inside");
+    room.domain.observe("inside",
+                        [&reads, see](robotik::CellContext const& p_context,
+                                      robotik::Args p_args)
+                        {
+                            ++reads;
+                            return see(p_context, p_args);
+                        });
+    room.see("(inside red bricks)");
+    room.see("(inside Lion bricks)");
+    std::vector<robotik::Literal> questions;
+    for (char const* const text : { "(tidy red)",
+                                    "(tidy blue)",
+                                    "(not (tidy lion))",
+                                    "(room_tidy)",
+                                    "(tidy red)" })
+    {
+        questions.push_back(robotik::parsePattern(text).take());
+    }
+    EXPECT_EQ(room.knowledge->evaluate(questions, room.context),
+              (std::vector<Truth>{ Truth::True,
+                                   Truth::False,
+                                   Truth::True,
+                                   Truth::False,
+                                   Truth::True }));
+    EXPECT_LE(reads, 6) << "3 toys, 2 boxes: each pair is seen once";
+}
+
+// -----------------------------------------------------------------------------
+TEST(Knowledge, ARuleThatComesBackKeepsNoHalfAnswer)
+{
+    // red - blue - lion: while "linked blue lion" is computed, "linked red
+    // lion" is open, and what depends on it is not known yet.
+    Room room;
+    room.see("(next_to red blue)");
+    room.see("(next_to blue red)");
+    room.see("(next_to blue Lion)");
+    std::vector<robotik::Literal> questions;
+    for (char const* const from : { "red", "blue", "lion" })
+    {
+        for (char const* const to : { "red", "blue", "lion" })
+        {
+            questions.push_back({ { "linked", { from, to } } });
+        }
+    }
+    std::vector<Truth> alone;
+    for (robotik::Literal const& question : questions)
+    {
+        alone.push_back(room.knowledge->evaluate(question, room.context));
+    }
+    EXPECT_EQ(room.knowledge->evaluate(questions, room.context), alone);
+    EXPECT_EQ(alone[2], Truth::True) << "red to lion, by blue";
+    EXPECT_EQ(alone[6], Truth::False) << "nothing starts from the lion";
+}

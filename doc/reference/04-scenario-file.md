@@ -712,7 +712,7 @@ A value is a number, a metric, or a query on the world:
 | `(joint_limits_respected robot)` | 1 if every joint is inside its limits (± 1e-3) |
 | `(holding g)`, `(holding g object)` | The gripper `g` holds something, or this object |
 | `(skill_started s)`, `(skill_succeeded s)`, `(skill_failed s)` | History of the skill scheduler |
-| `(believed (p a b))` | What the robot **believes** of the PDDL literal: 1 or 0 from the observer of `p` on the beliefs; no answer when it cannot tell. Needs a planner (the observers) |
+| `(believed (p a b))` | What the robot **believes** of the PDDL literal: 1 or 0, no answer when it cannot tell. The value is the one the planner uses: seen by an observer, told by a person, a fact of the scenario, or given by a rule. Without a planner, only the observers answer |
 | `(belief_error e)` | Distance between where the robot believes `e` is and where it is (m). No answer when `e` was never seen, its belief is older than `perception.max_age`, or a gripper carries it |
 | `(base_error robot)` | Distance between the estimated and the true base ([Localization](#-localization)) (m) |
 
