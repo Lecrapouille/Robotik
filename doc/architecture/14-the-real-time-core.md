@@ -151,3 +151,11 @@ The second program links a `Mission` with core and rt, and runs the skill `Raise
 - `ThreadedBackend` drives the joints only. The IMU, the range scanners and the force sensors are still read in the thread of the mission, at each step.
 - `LatestValue` keeps the last value and drops the others. That is right for a command or a joint position. It is wrong for readings that a filter must all add up: they need a queue, which does not exist yet.
 - A planned move reaches the motors one step of the mission later: the motor thread goes from one reference to the next one.
+- A camera allocates its image at the first capture and when the size changes. A camera is not a sensor of the fast loop.
+- A simulated range scanner calls a `std::function` (`setObstacleQuery`) to see the objects of the 3D scene. It does not allocate, but it is a hook of the simulation inside a sensor of rt.
+- librobotik-rt is not compiled with `-fno-exceptions` yet: three files wait (see above). A write refused by the resource manager, inside the cycle, calls `raise`: without exceptions, it stops the program instead of returning a status.
+- Linux settings for real time (`PREEMPT_RT`, `SCHED_FIFO`, `mlockall`) are not part of RobotIK yet.
+
+## 🔗 Next
+
+[Source layout](15-source-layout.md): in which folder is each class.
