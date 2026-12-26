@@ -3,7 +3,9 @@
 RobotIK: C++20 library to write a robot mission once and run it in a 3D
 simulator, headless (CI), in RL environments, and later on hardware. It glues
 MuJoCo (physics), Pinocchio (kinematics), Compages (ECS world + rendering),
-BlackThorn (behavior trees) and Kairos (PDDL planner). Linux only, plain `make` (no CMake).
+BlackThorn (behavior trees) and Kairos (PDDL planner). Linux first; macOS
+and Windows build in the CI, without ONNX nor offscreen OpenGL. Plain `make`
+(no CMake).
 
 Read only what the task needs. Load a skill instead of reading the docs:
 
@@ -70,6 +72,7 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
              (seen by the core and its tests only: the libraries export include/ alone)
   Common/   Math (units, Pose, from Compages), Result (+ROBOTIK_TRY), Signal,
             Random (Seed), Version,
+            PeriodicThread (a work at a fixed period, in its thread), LatestValue (between two threads, no lock),
             Condition (compiled PDDL-like conditions), Metrics,
             Status, TreeTypes (tree types without BlackThorn)
             Mobility/ (WheelLayout: wheel table of a mobile base, speeds <->
@@ -83,7 +86,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
   Hal/      what a backend implements and sees: RobotBackend, RobotIo (joint
             commands in, measures out), PhysicsWorld (simulation only),
             JointTypes, Measurements, ToolMount, Clock, Pacer
-  Robot/    the robots: Robot, RobotRuntime, RobotTeam (robots, resources,
+  Robot/    the robots: Robot, RobotRuntime, ThreadedBackend (a driver in its
+            own thread), RobotTeam (robots, resources,
             devices `getDevices()`, clock, order of a step: the cell of real
             robots; `mount`: a robot on a link of another, world `attach:`),
             JointSet (SoA), LinkRef,
@@ -354,6 +358,11 @@ sources. At run time the hosts find the built packages with
   `control(dt)` for the joint loops, measures to write), never
   `RobotRuntime`: a backend lives in `Simulation/Backends/`, beside Robot (a
   hardware driver may then go in librobotik-rt).
+- A thread on hardware is a `Common/PeriodicThread.hpp`: one per rhythm, never
+  one per device, and no other class that sleeps in a loop. The motors:
+  `Robot/ThreadedBackend.hpp`, a backend around the driver. Exchange by
+  `Common/LatestValue.hpp`. Never in a simulation: one thread, one clock, a
+  run stays the same.
 - One clock per mission (`Hal/Clock.hpp`): `RoboticCell::time()`, the
   contexts, the trees and the planner read it. By default a
   `SimulatedClock` that follows the physics; `RoboticCell::useClock` gives
