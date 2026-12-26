@@ -3,7 +3,9 @@
 RobotIK: C++20 library to write a robot mission once and run it in a 3D
 simulator, headless (CI), in RL environments, and later on hardware. It glues
 MuJoCo (physics), Pinocchio (kinematics), Compages (ECS world + rendering),
-BlackThorn (behavior trees) and Kairos (PDDL planner). Linux only, plain `make` (no CMake).
+BlackThorn (behavior trees) and Kairos (PDDL planner). Linux first; macOS
+and Windows build in the CI, without ONNX nor offscreen OpenGL. Plain `make`
+(no CMake).
 
 Read only what the task needs. Load a skill instead of reading the docs:
 
