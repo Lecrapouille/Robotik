@@ -61,7 +61,8 @@ jobs:
         # minutes each in a debug build. 'make check-demos' plays them too.
         run: >-
           make check-demos DEMOS="Chatbot DualArm FactoryLine FlyBrain
-          HelloWorld LineFollower MachineTending Painter PickAndPlace TidyRoom"
+          HelloWorld LineFollower MachineTending Painter PickAndPlace Sorter
+          TidyRoom"
 
   # ============================================================================
   # macOS and Windows: everything is compiled, except the plugins that need

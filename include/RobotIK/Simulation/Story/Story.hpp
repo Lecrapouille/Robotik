@@ -439,6 +439,27 @@ private:
                                Progress& p_progress,
                                StoryAction const& p_action,
                                Seconds p_dt);
+    //! One step of one action (Story.cpp).
+    struct Turn;
+    [[nodiscard]] Outcome playWalkTo(Turn const& p_turn);
+    [[nodiscard]] Outcome playFollowPath(Turn const& p_turn);
+    [[nodiscard]] Outcome playFollow(Turn const& p_turn);
+    [[nodiscard]] Outcome playTurnTo(Turn const& p_turn);
+    [[nodiscard]] Outcome playWait(Turn const& p_turn);
+    [[nodiscard]] Outcome playSay(Turn const& p_turn);
+    //! What a view shows of an actor: a clip, a face, where and if it is there.
+    [[nodiscard]] Outcome playLook(Turn const& p_turn);
+    [[nodiscard]] Outcome playCustom(Turn const& p_turn);
+    //! Chooses the sentence of a @c say and says it.
+    void say(Turn const& p_turn);
+    //! Walks at the pace of the action.
+    //! @return True once there.
+    [[nodiscard]] bool
+    go(Turn const& p_turn, Vector3 const& p_goal, Length p_stop);
+    //! Turns towards a point, without moving.
+    void face(Turn const& p_turn, Vector3 const& p_goal);
+    void startEvents(StoryAction const& p_action);
+    void stopEvents(EventState& p_event, StoryAction const& p_action);
     [[nodiscard]] unsigned channelsOf(StoryAction const& p_action) const;
     [[nodiscard]] unsigned
     channelsOf(std::vector<StoryAction> const& p_actions) const;

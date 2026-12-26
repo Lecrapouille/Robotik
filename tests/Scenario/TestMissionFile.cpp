@@ -215,8 +215,9 @@ TEST(MissionFile, MistakesAreLoadErrors)
     EXPECT_NE(
         error("  mission: scenarios/cafe.domain.pddl\n").find("x.mission.yaml"),
         std::string::npos);
-    EXPECT_NE(error("  mission: { rest: (at station) }\n").find("planning"),
-              std::string::npos);
+    EXPECT_NE(
+        error("  mission: { rest: (at station) }\n").find("mission.domain"),
+        std::string::npos);
     EXPECT_NE(error("  mission: { serve: (on ?c ?p), " + planning + " }\n")
                   .find("nothing to do"),
               std::string::npos);
