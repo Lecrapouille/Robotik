@@ -128,7 +128,7 @@ SkiROS2 is a skill platform for distributed robots in ROS, with a semantic world
 
 [Intrinsic Flowstate](https://intrinsic.ai/flowstate) (Intrinsic, an Alphabet company) is a web platform to build industrial cells: a scene editor, behavior trees, a catalog of skills, a simulation before the move to the hardware. RobotIK covers the same steps, but it is open source, runs on your computer, and makes every mission a test with assertions, faults and experiments.
 
-What RobotIK does not do yet: drive physical motors, run on another OS than Linux, simulate grasps by friction (`contact` fidelity), or connect to ROS.
+What RobotIK does not do yet: drive physical motors, draw without a window or run a learned policy (ONNX) on another OS than Linux, simulate grasps by friction (`contact` fidelity), or connect to ROS.
 
 [Explore the demos](doc/case-studies/README.md) to see how the same tools apply to a mobile robot, a pair of arms or a walking humanoid.
 

@@ -12,6 +12,6 @@ ifneq ($(TARGET_OS),Emscripten)
     robotik-run.DESCRIPTION := Headless robot runtime (Pinocchio + MuJoCo + Compages)
     robotik-run.SOURCES := main.cpp
     robotik-run.INCLUDES := .
-    robotik-run.DEPENDS := robotik-simulation robotik-host robotik-llm-http
-    robotik-run.LIBS := -ldl
+    robotik-run.DEPENDS := robotik-simulation robotik-host robotik-llm-http $(ROBOTIK_PROLOG)
+    robotik-run.LIBS := $(if $(filter Windows,$(TARGET_OS)),,-ldl)
 endif

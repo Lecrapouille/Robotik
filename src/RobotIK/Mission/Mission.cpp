@@ -26,9 +26,9 @@
 #include <string>
 #include <utility>
 
-#define SKILL_PRIORITY 100
-#define STOP_PRIORITY 1000
-#define WORLD_MODEL_GATE_M 0.10
+static constexpr int SKILL_PRIORITY = 100;
+static constexpr int STOP_PRIORITY = 1000;
+static constexpr double WORLD_MODEL_GATE_M = 0.10;
 
 namespace robotik
 {

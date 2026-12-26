@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <cmath>
 
-#define STANDARD_GRAVITY 9.80665
+static constexpr double STANDARD_GRAVITY = 9.80665;
 
 namespace robotik
 {

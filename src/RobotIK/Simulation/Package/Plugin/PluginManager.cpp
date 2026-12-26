@@ -6,12 +6,12 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Simulation/Package/Plugin/PluginManager.hpp"
+#include "RobotIK/Common/Os.hpp"
 #include "RobotIK/Simulation/Package/Plugin/BuiltinPlugins.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginBuildId.hpp"
 
 #include <cstdint>
 #include <cstring>
-#include <dlfcn.h>
 #include <filesystem>
 #include <utility>
 
@@ -37,13 +37,9 @@ static Function symbol(BuiltinPlugin const* p_builtin,
         }
         return reinterpret_cast<Function>(function);
     }
-    dlerror();
-    void* address = dlsym(p_library, p_name);
-    char const* failure = dlerror();
-    if (failure != nullptr || address == nullptr)
+    void* const address = os::findSymbol(p_library, p_name, p_error);
+    if (address == nullptr)
     {
-        p_error = failure != nullptr ? failure
-                                     : std::string("missing symbol ") + p_name;
         return nullptr;
     }
     Function function = nullptr;
@@ -88,24 +84,12 @@ RobotIKPluginStatus PluginManager::load(std::string const& p_path)
     m_builtin = findBuiltinPlugin(file);
     if (m_builtin == nullptr)
     {
-#if defined(__EMSCRIPTEN__)
-        // The page cannot open a library: only the compiled-in plugins run.
-        return fail(ROBOTIK_PLUGIN_ERR_NOT_FOUND,
-                    "plugin " + file + " is not in the web build");
-#else
-        // NODELETE: dlclose must not unmap the code. A plugin's
-        // dependencies (OpenCV and its thread pool) keep threads alive
-        // after the plugin is gone; unmapping them crashes the host at the
-        // next library switch.
-        m_library =
-            dlopen(p_path.c_str(), RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE);
+        std::string error;
+        m_library = os::openLibrary(p_path, error);
         if (m_library == nullptr)
         {
-            char const* failure = dlerror();
-            return fail(ROBOTIK_PLUGIN_ERR_NOT_FOUND,
-                        failure != nullptr ? failure : "dlopen failed");
+            return fail(ROBOTIK_PLUGIN_ERR_NOT_FOUND, std::move(error));
         }
-#endif
     }
 
     using AbiFn = std::uint32_t (*)();
@@ -386,7 +370,7 @@ RobotIKPluginStatus PluginManager::unload()
     clearSymbols();
     if (m_library != nullptr)
     {
-        dlclose(m_library);
+        os::closeLibrary(m_library);
         m_library = nullptr;
     }
     m_builtin = nullptr;

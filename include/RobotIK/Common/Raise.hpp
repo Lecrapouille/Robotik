@@ -48,6 +48,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <string>
 
 namespace robotik
@@ -68,6 +69,29 @@ template <class E>
     std::fprintf(stderr, "RobotIK: %s\n", p_message.c_str());
     std::abort();
 #endif
+}
+
+// ----------------------------------------------------------------------------
+//! Calls a function that may throw, from code that must also compile without
+//! exceptions. With @ref raise, the only place that asks whether they exist.
+//! @return Why it threw; empty when it did not.
+// ----------------------------------------------------------------------------
+template <class Function>
+[[nodiscard]] std::string attempt(Function&& p_function)
+{
+#if defined(__cpp_exceptions)
+    try
+    {
+        p_function();
+    }
+    catch (std::exception const& error)
+    {
+        return error.what();
+    }
+#else
+    p_function();
+#endif
+    return {};
 }
 
 } // namespace robotik

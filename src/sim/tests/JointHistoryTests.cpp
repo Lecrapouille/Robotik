@@ -55,6 +55,7 @@ TEST(JointHistory, RecordsReferenceJerkAndSavesCsv)
         ++lines;
     }
     EXPECT_EQ(lines, 50);
+    file.close(); // Windows removes no open file.
     std::filesystem::remove(path);
     EXPECT_NE(history.saveCsv(joints, "/no/such/folder/x.csv"), "");
 }

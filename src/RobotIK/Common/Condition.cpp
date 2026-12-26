@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Common/Condition.hpp"
+#include "RobotIK/Common/Raise.hpp"
 
 #include "RobotIK/Common/SExpression.hpp"
 
@@ -327,21 +328,14 @@ private:
                 return fail(p_node, checked.error());
             }
         }
-#if defined(__cpp_exceptions)
-        else
+        else if (std::string const why =
+                     attempt([&] { (void)p_query.answer(arguments); });
+                 !why.empty())
         {
             // A query without check throws for an unknown name (it is also
             // RoboticCell::requireQuery).
-            try
-            {
-                (void)p_query.answer(arguments);
-            }
-            catch (std::invalid_argument const& error)
-            {
-                return fail(p_node, error.what());
-            }
+            return fail(p_node, why);
         }
-#endif
         ConditionNode& node = m_out.nodes[p_index];
         node.op = Op::Query;
         node.query = [answer = p_query.answer, arguments = std::move(arguments)]()
@@ -544,20 +538,14 @@ private:
                 }
                 return result;
             case Op::Query:
-#if defined(__cpp_exceptions)
                 // A query of the simulation may still throw (an entity
                 // removed during the run): the value is then unknown.
-                try
+                if (std::string const why =
+                        attempt([&] { askQuery(node, result); });
+                    !why.empty())
                 {
-                    askQuery(node, result);
+                    result.why = node.text + ": " + why;
                 }
-                catch (std::exception const& error)
-                {
-                    result.why = node.text + ": " + error.what();
-                }
-#else
-                askQuery(node, result);
-#endif
                 return result;
             default:
             {

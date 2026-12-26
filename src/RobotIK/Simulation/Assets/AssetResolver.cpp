@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
+#include "RobotIK/Common/Os.hpp"
 
 #include "RobotIK/Common/File.hpp"
 
@@ -35,7 +36,8 @@ std::vector<std::filesystem::path> AssetResolver::getStandardRoots()
                                                     : paths.substr(colon + 1U);
         }
     }
-    if (std::filesystem::path const exe = executableDirectory(); !exe.empty())
+    if (std::filesystem::path const exe = os::getExecutableDirectory();
+        !exe.empty())
     {
         roots.push_back(exe.parent_path() / "data" / "packs");
         roots.push_back(exe.parent_path() / "share" / "robotik" / "packs");

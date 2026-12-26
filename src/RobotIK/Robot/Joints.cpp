@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <string>
 
-#define DEFAULT_SLEW_RATE 1.0
+static constexpr double DEFAULT_SLEW_RATE = 1.0;
 
 //! Time for a tracked joint without an acceleration limit to brake from its
 //! largest speed, when its reference is no longer given: the same rise time
