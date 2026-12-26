@@ -55,14 +55,13 @@ jobs:
         run: make ci
 
   # ============================================================================
-  # macOS and Windows: RobotIK is Linux only for now (EGL, dlopen, /proc,
-  # conda-forge linux-64). These jobs show how far the port is; they do not
-  # make the run fail.
+  # macOS and Windows: everything is compiled, except the plugins that need
+  # ONNX Runtime. RobotIK-tests runs on Linux only (tests/tests.mk): here,
+  # the tests of the simulator run alone.
   # ============================================================================
   build-macos:
-    name: Build and test on macOS (port in progress)
+    name: Build and test on macOS
     runs-on: macos-latest
-    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -82,9 +81,8 @@ jobs:
         run: gmake -k ci || gmake -k V=1 -j1 ci
 
   build-windows:
-    name: Build and test on Windows (port in progress)
+    name: Build and test on Windows
     runs-on: windows-latest
-    continue-on-error: true
     # MyMakefile unpacks C:/... archives: without --force-local, the tar of
     # MSYS2 reads 'C:' as a remote host.
     env:
