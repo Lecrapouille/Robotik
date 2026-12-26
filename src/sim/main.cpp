@@ -18,6 +18,9 @@
 #ifdef ROBOTIK_HAS_LLM_HTTP
 #    include "HttpLanguageModels.hpp"
 #endif
+#ifdef ROBOTIK_HAS_PROLOG
+#    include "PrologRules.hpp"
+#endif
 
 #include <charconv>
 #include <filesystem>
@@ -322,6 +325,9 @@ int main(int argc, char** argv)
     // The x.llm.yaml of the providers openai and anthropic; the web page
     // keeps the scripted model.
     robotik::addHttpLanguageModels();
+#endif
+#ifdef ROBOTIK_HAS_PROLOG
+    robotik::addPrologRules(); // planner.rules: x.pl
 #endif
 
 #ifdef ROBOTIK_HAS_HOST

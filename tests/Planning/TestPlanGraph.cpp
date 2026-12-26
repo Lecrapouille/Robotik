@@ -130,6 +130,31 @@ TEST(PlanGraph, TwoArmsWorkTogether)
 }
 
 // -----------------------------------------------------------------------------
+TEST(PlanGraph, NobodyLeavesWhileWorkIsInProgress)
+{
+    // The robot must be in the kitchen to take the cup: it does not go away
+    // meanwhile, although no resource says so.
+    char const* const walker = R"(
+(define (domain walker)
+  (:types place item)
+  (:predicates (at ?p - place) (on ?i - item ?p - place) (holding ?i - item))
+  (:action go
+    :parameters (?from ?to - place)
+    :precondition (at ?from)
+    :effect (and (at ?to) (not (at ?from))))
+  (:action take
+    :parameters (?i - item ?p - place)
+    :precondition (and (at ?p) (on ?i ?p))
+    :effect (and (holding ?i) (not (on ?i ?p))))))";
+    auto const order =
+        robotik::orderSteps(prints(walker,
+                                   { at(0, "go", { "door", "kitchen" }),
+                                     at(1, "take", { "cup", "kitchen" }),
+                                     at(2, "go", { "kitchen", "table" }) }));
+    EXPECT_TRUE(robotik::sequential(order));
+}
+
+// -----------------------------------------------------------------------------
 TEST(PlanGraph, SharedResourceKeepsTheOrder)
 {
     std::vector<robotik::StepFootprint> steps = prints(

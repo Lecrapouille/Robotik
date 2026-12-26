@@ -32,7 +32,7 @@
 //! @endcode
 //!
 //! Arguments are entity ids as written in the world file. Every predicate
-//! needs an observer, a fact of the scenario or a @c :derived rule, and
+//! needs an observer, a rule, a fact of the scenario or a @c :derived rule, and
 //! every action a binding: the scenario is refused otherwise.
 //!
 //! @par Contract
@@ -48,6 +48,7 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -57,6 +58,7 @@
 namespace robotik
 {
 
+class Beliefs;
 struct CellContext;
 
 //! Arguments of an observed atom: entity ids, in the order of the PDDL
@@ -66,6 +68,69 @@ using Args = std::span<std::string const>;
 //! Value of a predicate for these arguments, from the beliefs. Return
 //! @c Truth::Unknown when the beliefs cannot tell.
 using Observer = std::function<Truth(CellContext const&, Args)>;
+
+//! How much work a goal is for the robot now, from the beliefs: a distance, a
+//! time. Only the order between two goals counts. Nothing when the beliefs
+//! cannot tell.
+using Estimate = std::function<std::optional<double>(CellContext const&, Args)>;
+
+// ****************************************************************************
+//! What a C++ rule may read: the other predicates, whatever gives them, and
+//! the objects of a type. Arguments are entity ids.
+//!
+//! @code
+//! robotik::Truth const known = facts.is("inside", { "ball", "bin" });
+//! for (std::string const& toy : facts.getObjects("toy"))
+//!     count += facts.is("tidy", { toy }) == robotik::Truth::True ? 1 : 0;
+//! @endcode
+// ****************************************************************************
+class Facts
+{
+public:
+
+    //! Value of an atom: its predicate, its arguments.
+    using Reader =
+        std::function<Truth(std::string_view, std::vector<std::string>)>;
+    //! Objects of a type.
+    using Lister = std::function<std::vector<std::string>(std::string_view)>;
+
+    //! Made by @ref Knowledge for each rule it computes, or by a test.
+    Facts(CellContext const& p_context, Reader p_reader, Lister p_lister)
+        : m_context(p_context),
+          m_reader(std::move(p_reader)),
+          m_lister(std::move(p_lister))
+    {
+    }
+
+    //! @return What the robot believes of an atom.
+    [[nodiscard]] Truth is(std::string_view p_predicate,
+                           std::vector<std::string> p_args) const
+    {
+        return m_reader(p_predicate, std::move(p_args));
+    }
+
+    //! @return The entity ids of the objects of a PDDL type.
+    [[nodiscard]] std::vector<std::string>
+    getObjects(std::string_view p_type) const
+    {
+        return m_lister(p_type);
+    }
+
+    //! @return Beliefs and time, for what no predicate says.
+    [[nodiscard]] CellContext const& getContext() const
+    {
+        return m_context;
+    }
+
+private:
+
+    CellContext const& m_context; //!< See @ref getContext.
+    Reader m_reader;              //!< See @ref is.
+    Lister m_lister;              //!< See @ref getObjects.
+};
+
+//! Value of a predicate from other predicates, in C++.
+using Derivation = std::function<Truth(Facts const&, Args)>;
 
 // ****************************************************************************
 //! Behavior tree nodes run for one action of the plan, in order.
@@ -81,6 +146,36 @@ struct ActionBinding
     std::vector<std::string> nodes;
     //! Blackboard values of the step (@c {0} replaced as well).
     std::vector<std::pair<std::string, std::string>> parameters;
+};
+
+// ****************************************************************************
+//! A fact the robot cannot find by itself, and that a person may tell it.
+//!
+//! The last argument of the predicate is the unknown one: for
+//! @c (expected ?c - cup ?p - place), the robot asks the place of a cup. One
+//! value at a time: a new answer replaces the fact known for the same cup.
+//!
+//! @code
+//! // "Where is the espresso?" -> (expected espresso table2)
+//! domain.ask("expected", "Where is the {0}?");
+//! @endcode
+// ****************************************************************************
+struct AskRule
+{
+    //! What the robot believed and must believe no more, now that a person
+    //! told @p args: a place already searched may be searched again. It
+    //! changes the beliefs it is given and nothing else: the mission also
+    //! calls it on a copy, to know whether an answer would help before it
+    //! asks.
+    using Revise = std::function<void(Beliefs&, Args)>;
+
+    //! PDDL predicate name.
+    std::string predicate;
+    //! The question; @c {0} is the first argument. A language model may say
+    //! it with other words, in the language of the person.
+    std::string question;
+    //! Called with the arguments told; may be empty.
+    Revise revise;
 };
 
 // ****************************************************************************
@@ -107,6 +202,42 @@ public:
     void observe(std::string_view p_predicate, Observer p_observer);
 
     // -------------------------------------------------------------------------
+    //! Tells how to compute a predicate from others. Prefer a @c :derived
+    //! rule of the PDDL domain when a formula is enough: the planner then
+    //! knows which actions change the predicate. A C++ rule gives it the
+    //! value of now only. Use it for what a formula cannot say: a count, a
+    //! distance, the hour. An observer of the same predicate wins.
+    //! @code
+    //! p_domain.derive("full", [](robotik::Facts const& f, robotik::Args a)
+    //! {
+    //!     auto const toys = f.getObjects("toy");
+    //!     return robotik::truth(std::ranges::count_if(toys, [&](auto& t)
+    //!         { return f.is("inside", { t, a[0] }) == robotik::Truth::True;
+    //!         }) >= 4);
+    //! });
+    //! @endcode
+    //! @param p_predicate PDDL predicate name.
+    //! @param p_derivation Function computing it.
+    // -------------------------------------------------------------------------
+    void derive(std::string_view p_predicate, Derivation p_derivation);
+
+    // -------------------------------------------------------------------------
+    //! @param p_predicate PDDL predicate name.
+    //! @return Its C++ rule, or null.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Derivation const*
+    findDerivation(std::string_view p_predicate) const;
+
+    // -------------------------------------------------------------------------
+    //! @return Every C++ rule, by predicate name.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::map<std::string, Derivation, std::less<>> const&
+    getDerivations() const
+    {
+        return m_derivations;
+    }
+
+    // -------------------------------------------------------------------------
     //! Tells which nodes run an action. Replaces a previous binding.
     //! @param p_action PDDL action name.
     //! @param p_nodes Node names, run in order; @c {0} is the first argument.
@@ -130,6 +261,42 @@ public:
     //! @throws std::logic_error when the predicate is already offered.
     // -------------------------------------------------------------------------
     void offer(std::string p_predicate);
+
+    // -------------------------------------------------------------------------
+    //! Tells that a person may teach this predicate to the robot. The robot
+    //! asks when no plan reaches a goal, about the objects of that goal; a
+    //! person may also say it first ("the espresso is on table2"). The
+    //! predicate needs no observer: it is false until somebody tells it, or
+    //! until the scenario gives it as a fact.
+    //! @param p_predicate PDDL predicate name, with one argument at least.
+    //! @param p_question The question, @c {0} is the first argument.
+    //! @param p_revise Beliefs to change once told; may be empty.
+    //! @throws std::logic_error when the predicate is already asked.
+    // -------------------------------------------------------------------------
+    void ask(std::string p_predicate,
+             std::string p_question,
+             AskRule::Revise p_revise = {});
+
+    // -------------------------------------------------------------------------
+    //! Tells how much work a goal is. A robot with several goals to choose
+    //! from (@c RoleSpec::keep) takes the smallest: the nearest toy first.
+    //! It is a hint, never a condition: a goal without estimate comes last.
+    //! @code
+    //! p_domain.estimate("tidy", [](CellContext const& c, Args a)
+    //!                   { return distanceTo(c, a[0]); });
+    //! @endcode
+    //! @param p_predicate PDDL predicate name.
+    //! @param p_estimate Function computing it; called at a decision, not at
+    //!   each control period.
+    // -------------------------------------------------------------------------
+    void estimate(std::string_view p_predicate, Estimate p_estimate);
+
+    // -------------------------------------------------------------------------
+    //! @param p_predicate PDDL predicate name.
+    //! @return Its estimate, or null.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Estimate const*
+    findEstimate(std::string_view p_predicate) const;
 
     // -------------------------------------------------------------------------
     //! @param p_predicate PDDL predicate name.
@@ -170,13 +337,24 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Forgets every observer, binding and offered goal.
+    //! @return What a person may tell the robot, in the order declared.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<AskRule> const& getAsked() const
+    {
+        return m_asked;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Forgets every observer, binding, offered goal and question.
     // -------------------------------------------------------------------------
     void clear()
     {
         m_observers.clear();
         m_bindings.clear();
         m_offered.clear();
+        m_asked.clear();
+        m_estimates.clear();
+        m_derivations.clear();
     }
 
 private:
@@ -187,6 +365,12 @@ private:
     std::map<std::string, ActionBinding, std::less<>> m_bindings;
     //! Predicates offered to a person as goals.
     std::vector<std::string> m_offered;
+    //! Predicates a person may tell.
+    std::vector<AskRule> m_asked;
+    //! Work of the goals, by predicate name.
+    std::map<std::string, Estimate, std::less<>> m_estimates;
+    //! C++ rules, by predicate name.
+    std::map<std::string, Derivation, std::less<>> m_derivations;
 };
 
 // ----------------------------------------------------------------------------

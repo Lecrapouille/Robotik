@@ -26,6 +26,8 @@ TEST(FileRole, DoubleExtensionGivesTheRole)
     EXPECT_EQ(robotik::fileRole("experiments/bench.experiment.yaml"),
               FileRole::Experiment);
     EXPECT_EQ(robotik::fileRole("scenarios/hall.story.yaml"), FileRole::Story);
+    EXPECT_EQ(robotik::fileRole("scenarios/cafe.mission.yaml"),
+              FileRole::Mission);
     EXPECT_EQ(robotik::fileRole("scenarios/wave.yml"), FileRole::Unknown);
     // The role alone is not a name.
     EXPECT_EQ(robotik::fileRole("scenarios/.scenario.yaml"), FileRole::Unknown);
@@ -52,6 +54,7 @@ TEST(FileRole, OnlyRunnableFilesAreScenarios)
     EXPECT_TRUE(robotik::runnableRole("a.experiment.yaml"));
     EXPECT_TRUE(robotik::runnableRole("a.yml"));
     EXPECT_FALSE(robotik::runnableRole("a.bt.yaml"));
+    EXPECT_FALSE(robotik::runnableRole("a.mission.yaml"));
     EXPECT_FALSE(robotik::runnableRole("a.world.yaml"));
     EXPECT_FALSE(robotik::runnableRole("a.trajectory.yaml"));
     EXPECT_FALSE(robotik::runnableRole("a.domain.pddl"));

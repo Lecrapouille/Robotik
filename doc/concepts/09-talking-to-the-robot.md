@@ -120,7 +120,7 @@ The scripted model answers at once: it is a mock of a model without delay, and t
 - A real model is not the same at each run. Its scenarios are written so that any reasonable answer lets the story go on, and the tests use the script.
 - The HTTP providers (`openai`, `anthropic`) are in the library `robotik-llm-http` (`src/llm/`). The hosts link it, and a plugin does not choose the model: the `x.llm.yaml` and the host choose it. The core has no network code. The web page has no HTTP model: its Model list shows these models greyed.
 - The model does not see the camera images. It knows what the beliefs say.
-- The questions are written in C++ in one language. A file of translations is future work.
+- The questions of a dialog tool are written in C++ in one language. With a [role](13-roles.md), the language model puts into words what the robot asks or tells by itself.
 - A scenario cannot hide a dialog tool that the C++ offers: a visitor can always ask for `stop`. A list of hidden dialog tools is future work.
 - With several robots, a skill offered by its short name (`home`) runs on each robot that has it. A choice of the robot (the one that sees the person) is future work.
 - The robot says who it answers from the person tracker: a person that the robot does not track is `unknown`.
@@ -136,6 +136,7 @@ The scripted model answers at once: it is a mock of a model without delay, and t
 | `src/llm/HttpLanguageModels.hpp` | `addHttpLanguageModels`: the OpenAI and Anthropic formats over HTTP (library `robotik-llm-http`) |
 | `demos/PickAndPlace/scenarios/pick_and_place_chat.scenario.yaml` | a goal for the planner, asked in French |
 | `demos/Reception/scenarios/check_in_llm.scenario.yaml` | a visitor checks in; "I do not know the time" |
+| `demos/Reception/scenarios/two_visitors.scenario.yaml` | a second visitor speaks before the first one answered; each one gets their own answer |
 | `doc/tutorials/Chatbot/` | the tutorial plugin |
 
 ## 🔗 See also

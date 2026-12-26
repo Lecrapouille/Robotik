@@ -133,6 +133,12 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 - **Hysteresis**: a margin that stops a decision from changing back and forth near a threshold (the robot looks at another person only when that person is clearly more important).
 - **Belief error**: the gap between a belief and the truth, measured by the conditions `believed`, `belief_error` and `base_error`. See [Check what the robot believes](04-scenario-file.md#-check-what-the-robot-believes).
 - **Controller**: what decides in a mission: a behavior tree, a PDDL planner, a GRAFCET, or the scenario logic.
+- **Role**: what a robot is for (what it serves, where it rests), without the steps. See [A role instead of a script](../concepts/13-roles.md).
+- **Agenda**: the goals of a robot with a role, in order: its duties, the requests of persons, what it keeps true, then its rest.
+- **Kept goal**: what must stay true (`keep: (tidy ?toy)`). The robot restores it each time it becomes false. See [What must stay true](../concepts/13-roles.md#-what-must-stay-true).
+- **Recipe**: a behavior tree or a GRAFCET, with the goal it achieves. A robot with a role runs it when somebody wants this goal, and plans when it fails. See [Recipes](../concepts/13-roles.md#-recipes-when-somebody-knows-the-way).
+- **Rule**: a predicate computed from other predicates: a `:derived` rule of the PDDL domain, a file in Prolog, or C++. See [Rules](../concepts/08-pddl-planner.md#-rules-what-follows-from-what-the-robot-knows).
+- **Supervisor**: the part of a mission that chooses the next goal of the agenda and the method to reach it: a recipe, a plan, or a question to a person.
 - **GRAFCET** (IEC 60848): the chart of automation engineers. Steps do actions; a transition between steps fires when its condition, the *receptivity*, is true. A **GEMMA** is a GRAFCET of several graphs (safety, control, production) for the start and stop modes of a machine. See [GRAFCET](04-scenario-file.md#-grafcet).
 - **Liveness** (vivacité): a cell is live when it can never block. `robotik-run --check` looks for a blocking of the GRAFCET. See [Check that the GRAFCET cannot block](04-scenario-file.md#-check-that-the-grafcet-cannot-block).
 - **Cycle time, critical circuit**: the cycle time is the time between two parts once the cell runs steadily. The critical circuit is the loop of operations that sets it; only a faster operation on it shortens the cycle. `robotik-run --flowshop` measures both. See [Cycle time](04-scenario-file.md#-cycle-time).

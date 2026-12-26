@@ -44,13 +44,14 @@ The assertions judge the result, not the trajectory: the cube is in the box, the
 
 The scenario says `perception: { fidelity: truth }`, so the true cube position replaces the camera in every host, and the report says `perception truth`. `pick_and_place_vision.scenario.yaml` is the same tree with `sensed`: the GPU draws the image and the colour detector (`ColorDetector`) finds the cube, in `robotik-sim` or `robotik-sim --headless` ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). [See and grasp](../tutorials/09-see-and-grasp.md) follows this chain from the camera to the grasp.
 
-The same task runs with three controllers, in three menus of the simulator:
+The same task runs with four controllers, in the menus of the simulator:
 
 | Controller | Scenario | What you write |
 |------------|----------|----------------|
 | Behavior tree | `pick_and_place`, `pick_and_place_faults` | the order of the skills (`pick_and_place.bt.yaml`) |
 | PDDL planner | `pick_and_place_pddl`, `pick_and_place_pddl_faults` | only the goal `(in red_cube box)` and a domain (`pick_and_place.domain.pddl`); with the camera down, the executor plans again until it can go on ([A planned pick and place](../tutorials/08-a-planned-pick-and-place.md)) |
 | PA-BT | `pick_and_place_pabt` | the same goal, no search: the tree grows from the goal ([Without search](../concepts/08-pddl-planner.md#-without-search-a-tree-grown-from-the-goal-pa-bt)) |
+| Role | `pick_and_place_role` | what the robot is for; the GRAFCET, a short tree and the planner become its ways to work ([Recipes](../concepts/13-roles.md#-recipes-when-somebody-knows-the-way)) |
 
 `src/PickPlacePlanning.cpp` reads the state of the planner from the beliefs and binds each PDDL action to the same skills as the tree.
 

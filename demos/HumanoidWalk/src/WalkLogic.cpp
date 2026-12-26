@@ -43,8 +43,10 @@ void WalkLogic::setup(robotik::SimulatedMission& p_mission)
     robotik::CellDesc const& cell = p_mission.cell().getDesc();
     m_base = robotik::onlyRobot(cell).id + "." + BASE_LINK;
     std::filesystem::path const& urdf = robotik::onlyRobot(cell).model;
+    // The policy is beside the model in the pack, not beside its copy.
+    std::filesystem::path const& folder = robotik::onlyRobot(cell).model_folder;
     WalkContract contract =
-        WalkContract::load(urdf.parent_path() / "walk.yaml");
+        WalkContract::load(folder / "walk.yaml");
 
     // A free base on a floor, no gravity compensation, the rotor inertia.
     robotik::MujocoOptions options;
@@ -92,7 +94,7 @@ void WalkLogic::setup(robotik::SimulatedMission& p_mission)
     robotik::Seconds const period(PHYSICS_STEP_S * contract.decimation);
     std::vector<double> const posture = contract.default_angle;
 
-    std::filesystem::path const model = urdf.parent_path() / "walk.onnx";
+    std::filesystem::path const model = folder / "walk.onnx";
     m_policy = std::make_unique<WalkPolicy>(model, std::move(contract));
 
     robotik::SkillSpec describe;

@@ -4,7 +4,7 @@
 
 The team is what moves (`RobotTeam`: robots, devices, clock); the mission is what the robots do. A `Mission` chooses the skills, shares the devices, updates the beliefs and talks with the people. It works on a `RobotTeam&` and sees Robot and Autonomy, never the simulation. So the same mission runs on real robots. In the simulator, `SimulatedMission` (Simulation/Package) derives from it and adds the cell, the story, the faults and the scenario logic through its hooks.
 
-![UML class diagram of Mission: Mission works on a RobotTeam, owns its MissionSpec, the Beliefs, the SkillScheduler, an optional behavior tree, PlanExecutor, GrafcetController and MissionDialog; MissionDialog owns a Conversation; SimulatedMission derives from Mission.](architecture.svg)
+![UML class diagram of Mission: Mission works on a RobotTeam, owns its MissionSpec, the Beliefs, the SkillScheduler, a MethodRunner, an optional Supervisor and an optional MissionDialog; the MethodRunner owns one of a behavior tree, a PlanExecutor and a GrafcetController; SimulatedMission derives from Mission.](architecture.svg)
 
 The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/header_diagrams.py); the colours are explained in [Read the diagrams](../../../doc/README.md#-read-the-diagrams).
 
@@ -19,6 +19,19 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 ## 🔁 One step
 
 `Mission::step(dt)` steps the team, updates the perception and the beliefs, runs the controller (a behavior tree, the plan executor or a GRAFCET), then the skill scheduler. A simulation overrides the hooks (`beforeDecide`, `afterStep`...) to add what only it has. The clock is the one of the team: no decision reads `std::chrono`.
+
+## 🧩 Who does what
+
+`Mission` holds the parts and gives the order of a step. The work is in classes of `src/RobotIK/Mission/`, private to the library:
+
+| Class | Its question |
+|-------|--------------|
+| `MethodRunner` | How to run a method? It makes a tree, a plan or a GRAFCET, runs one at a time, pauses it, and stops it with its skills |
+| `Supervisor` | Which goal, and which method? It serves a role: it reads the `Agenda` and gives the methods to the `MethodRunner` |
+| `CameraFeed` | What did the cameras see? It gives the pictures of a step to the detectors, once the robots moved |
+| `MissionQueries` | What may an assertion ask? `(believed ...)`, `(skill_succeeded ...)`, `(input ...)` |
+
+A pause belongs to the `MethodRunner` alone. The supervisor asks nothing new during a pause, and the goal goes on after it.
 
 ## 🔗 See also
 

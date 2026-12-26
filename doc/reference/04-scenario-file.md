@@ -17,7 +17,7 @@ scenario:
 
   controller:
     behavior_tree: scenarios/pick_and_place.bt.yaml   # the default strategy
-    decision_period: 0.05     # s; the tree and the skills tick every 50 ms (default 0: each step)
+    decision_period: 0.05     # s; the tree decides every 50 ms, the skills move at each step (default 0: each step)
 
   trajectories:
     drop: scenarios/trajectories/drop.trajectory.yaml
@@ -42,7 +42,8 @@ scenario:
 |-----|------|
 | `world` | The world file, relative to the package root (see below) |
 | `seed` | Master seed. The layout, the sensor noise and the random faults come from it |
-| `controller` | The default strategy: a `behavior_tree`, a goal for the PDDL `planner` ([The PDDL planner: reference](06-pddl-planner.md)), or a `grafcet` ([GRAFCET](#-grafcet)). One of them at most. Without it, the plugin scenario logic drives the robot. `decision_period` (s, default 0: each step) is the time between two decisions: the controller, the skills and the faults tick at this period, the robots move and sense at each step. The time a skill gets is the period. One thread and one clock, so a run with a period gives the same result each time |
+| `controller` | The default strategy: a `behavior_tree`, a goal for the PDDL `planner` ([The PDDL planner: reference](06-pddl-planner.md)), or a `grafcet` ([GRAFCET](#-grafcet)). One of them at most. Without it, the plugin scenario logic drives the robot. `decision_period` (s, default 0: each step) is the time between two decisions: the controller ticks at this period; the skills, the faults, the robots and the sensors go on at each step, so a slow decision does not make a jerky move. One thread and one clock, so a run with a period gives the same result each time |
+| `mission` | The role of the robots, in place of a `controller`: a section, or the path of an `x.mission.yaml` file ([Mission](#-mission)) |
 | `trajectories` | Named paths, one file each ([Trajectories](#-trajectories)) |
 | `perception` | Where the beliefs come from: `fidelity`, `overrides`, `noise`, `max_age` ([truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)), where they are written: `frame` ([Belief frame](#-belief-frame)), and if the objects are tracked: `tracking` ([Track the objects](#-track-the-objects)). A `sensed` level has the cameras drawn by the GPU: a host without OpenGL (`robotik-run`) refuses it ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). `blind` is removed: a load error says what to write |
 | `faults` | Planned (`at`) or random (`rate` per second) faults. A fault makes a resource unavailable |
@@ -58,6 +59,8 @@ scenario:
 | `constraints` | Conditions that the values of the inputs must meet ([Inputs](#-inputs)) |
 | `assertions` | What is checked ([Assertions](#-assertions)) |
 
+`controller.arguments` gives values to the keys of the tree, such as `{ object: green_cube }` for `Detect(${object})`. They replace the values of its `Blackboard` section ([Keys in the names](05-behavior-tree-file.md#-keys-in-the-names)).
+
 **File names.** Every file named in a world, scenario or experiment file (`world`, `behavior_tree`, `trajectories`, `scenario`, a URDF path) is relative to the **package root**: the folder of `plugin.yaml`. It is the same in every file, whatever the folder of the file:
 
 ```text
@@ -72,6 +75,43 @@ scenario:
 ```
 
 A name may not leave the package. `..` and symbolic links are allowed, but the real file (its canonical path) must be inside the package folder; an absolute path is refused. Otherwise the load fails with the reason. So a package is a closed folder: you can copy or install it as a whole. A model of an asset pack is named by its id (`robotik.tools.vacuum`), not by a path.
+
+## 🎩 Mission
+
+A `mission` says what the robots are for, and the mission finds the steps ([A role instead of a script](../concepts/13-roles.md)). It replaces `controller.behavior_tree`, `planner` and `grafcet`; `controller.decision_period` stays. Write the section in the scenario, or in a file `x.mission.yaml` that several scenarios share:
+
+```yaml
+scenario:
+  mission: scenarios/cafe.mission.yaml
+  dialog: { script: scenarios/cafe.dialog_script.yaml }
+```
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `role` | the default of the dialog | Who the robot is and how it talks: the `system` text of the [dialog](#-dialog). Not with `dialog.system` |
+| `goals` | none | Literals to reach together at the start, without being asked |
+| `serve` | every goal offered | Goals that a person may ask, among those that the plugin offers (`PlanningDomain::offer`). An argument with `?` is said by the person or asked by the robot; an object is fixed, and another value is refused. Each predicate once |
+| `keep` | none | Literals that must stay true, for every object that an argument with `?` may be: `(tidy ?toy)`. The robot restores them one at a time ([What must stay true](../concepts/13-roles.md#-what-must-stay-true)). Each predicate needs an observer or a rule ([Rules](../concepts/08-pddl-planner.md#-rules-what-follows-from-what-the-robot-knows)) |
+| `retry` | 30 | Seconds before the robot tries again an object of `keep` that it could not restore |
+| `rest` | none | Literals to reach when there is nothing else to do. A request interrupts it |
+| `recipes` | none | Known ways to reach some goals, tried in this order before the planner (table below) |
+| `patience` | 30 | Seconds that the robot waits for an answer before it gives up the goal |
+| `planning` | required | The keys of [`controller.planner`](06-pddl-planner.md#-controllerplanner), without `goal` and `goal_pddl` |
+
+`goals`, `serve` and `rest` take a list, or one literal alone. With a mission, `dialog.on_busy` is `queue` by default (a request waits for its turn) and `dialog.narrate` is `true`. The keys of a mission file cannot use the `inputs` of the scenario nor be replaced by an experiment: write the section in the scenario for that.
+
+Each item of `recipes` is a behavior tree or a GRAFCET, and the goal it achieves ([Recipes](../concepts/13-roles.md#-recipes-when-somebody-knows-the-way)):
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `achieves` | required | One literal. An argument with `?` takes any object of its type |
+| `when` | always | Literals that must be known to be true before it starts. Their `?` arguments are those of `achieves`, with the same types: `(holding ?box)` is refused |
+| `behavior_tree` | none | A `x.bt.yaml` file. The object of `?cube` is the value of its key `cube` ([Keys in the names](05-behavior-tree-file.md#-keys-in-the-names)). This key or `grafcet` |
+| `grafcet` | none | `file`, `success`, `failure` and `inputs` as in [GRAFCET](#-grafcet). `success` is required, `events` is refused, and `achieves` has no `?` |
+| `exclusive` | false | `true`: the planner never works on this goal, also when the recipe fails |
+| `timeout` | none | Seconds allowed; then the recipe failed and its skills are cancelled |
+
+With `keep`, a run without a `dialog` does not end by itself: give a `timeout` or a `stop_when`. Without a `dialog`, the run ends when the goals and the rest are done: the controller succeeds when all are reached. With a `dialog`, it ends as described in [The sentences of the user](#-the-sentences-of-the-user), once the robot is at rest again.
 
 ## 🏭 GRAFCET
 
@@ -413,7 +453,7 @@ hearing: { fidelity: text }
 | `script` | none | The replies of the scripted model: a file `x.dialog_script.yaml` |
 | `robot` | the only robot | The robot that listens and speaks |
 | `narrate` | `false` | Says each step of a plan as it starts, and how the goal ends |
-| `on_busy` | `refuse` | A request while a goal runs: `refuse` (the robot says it is busy) or `replace` (the new goal replaces the old one) |
+| `on_busy` | `refuse` | A request while a goal runs: `refuse` (the robot says it is busy) or `replace` (the new goal replaces the old one). With a [`mission`](#-mission) the default is to do it next |
 | `acknowledge` | `OK.` | What the robot says when a skill or a goal starts |
 
 The keys `tools`, `goals`, `role` and `language` of older scenarios are load errors that name what replaces them.
@@ -651,6 +691,11 @@ A value is a number, a metric, or a query on the world:
 | `time` | Simulated time (s) |
 | `time_of_day` | The hour of the clock, as the seconds since midnight: 36000 at 10:00 ([Time of day](#-time-of-day)) |
 | `controller.success` | 1 if the controller succeeded |
+| `mission.done`, `mission.failed` | Goals of a [mission](#-mission) reached (the rest is not counted), and not reached |
+| `mission.recipes` | Goals reached by a recipe of the mission, not by a plan |
+| `mission.unconfirmed` | Goals that the robot worked for to the end, without a belief that shows the result |
+| `mission.keep.satisfied`, `mission.keep.violated`, `mission.keep.unknown` | Objects of `keep` that are as they must be now, that are not, and that the robot does not know about. The three together are all the objects. `mission.broken` is the older name of `violated` |
+| `mission.waiting`, `mission.questions`, `mission.replans` | Goals that wait for their turn, questions asked to a person, and new plans of the goals that ended |
 | `grafcet.firings` | Transitions fired by a GRAFCET controller ([GRAFCET](#-grafcet)) |
 | `motion.<robot>.max_acceleration`, `max_jerk` | Largest measured acceleration and jerk of any joint of the robot since the start, filtered over 20 ms, in the unit of each joint (rad or m per s², s³) ([Joint and linear moves](../concepts/06-joint-and-linear-moves.md)) |
 | `motion.<robot>.max_tracking_error` | Largest distance between the reference of a planned move and the measured joint (rad or m) |
@@ -667,7 +712,7 @@ A value is a number, a metric, or a query on the world:
 | `(joint_limits_respected robot)` | 1 if every joint is inside its limits (± 1e-3) |
 | `(holding g)`, `(holding g object)` | The gripper `g` holds something, or this object |
 | `(skill_started s)`, `(skill_succeeded s)`, `(skill_failed s)` | History of the skill scheduler |
-| `(believed (p a b))` | What the robot **believes** of the PDDL literal: 1 or 0 from the observer of `p` on the beliefs; no answer when it cannot tell. Needs a planner (the observers) |
+| `(believed (p a b))` | What the robot **believes** of the PDDL literal: 1 or 0, no answer when it cannot tell. The value is the one the planner uses: seen by an observer, told by a person, a fact of the scenario, or given by a rule. Without a planner, only the observers answer |
 | `(belief_error e)` | Distance between where the robot believes `e` is and where it is (m). No answer when `e` was never seen, its belief is older than `perception.max_age`, or a gripper carries it |
 | `(base_error robot)` | Distance between the estimated and the true base ([Localization](#-localization)) (m) |
 

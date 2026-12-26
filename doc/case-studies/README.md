@@ -17,6 +17,7 @@ Each demo is a plugin in `demos/` (the tutorial plugin HelloWorld is in `doc/tut
 | [HumanoidWalk: coffee](humanoid-coffee.md) | The same walk under a PDDL plan: a humanoid without hands serves two cups at home | serve_coffee | — | — |
 | [DualArm](dual-arm.md) | Two robots, one plan: steps in parallel, required concurrency | conveyor, conveyor_jam, tray | — | — |
 | [MicroDuck](micro-duck.md) | A small walking robot in a room: a learned policy, real contacts | walk_forward, tour, drive | — | — |
+| [TidyRoom](tidy-room.md) | A robot keeps a room tidy: the nearest toy first, a question, a child who undoes the work | tidy_room | — | — |
 | [Reception](reception.md) | People played by a story; a robot that looks at them, greets them and checks their appointment | welcome, check_in, escort | `reception` | — |
 | [FactoryLine](../concepts/11-cells-and-factories.md) | Two cells joined by a belt: a factory, its cycle time | load, weld (factory `factories/line.factory.yaml`) | — | — |
 | [MachineTending](../tutorials/10-find-the-bottleneck.md) | One arm feeds two machines: the cycle time, the bottleneck, a GRAFCET that cannot block | one_part, two_parts, johnson, wrong_order | — | — |

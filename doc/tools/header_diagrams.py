@@ -672,23 +672,28 @@ d.save()
 # Mission
 # ************************************************************************
 d = Uml("Mission", "Mission: the job of a team of robots",
-        "UML class diagram. A Mission works on a RobotTeam, holds a copy of its MissionSpec, and owns the Beliefs, the PerceptionPipeline, the SkillScheduler, the behavior tree, the PlanningDomain, an optional PlanExecutor, an optional GrafcetController and an optional MissionDialog. The MissionDialog owns a Conversation. SimulatedMission, in the Simulation layer, derives from Mission.")
+        "UML class diagram. A Mission works on a RobotTeam, holds a copy of its MissionSpec, and owns the Beliefs, the SkillScheduler, a MethodRunner, a Supervisor when it has a role, and an optional MissionDialog. The Supervisor chooses the method and the MethodRunner runs it: one of a behavior tree, a PlanExecutor and a GrafcetController. The MissionDialog owns a Conversation. SimulatedMission, in the Simulation layer, derives from Mission.")
 d.row(C("MissionSpec", ["controller: ControllerSpec", "perception: PerceptionSpec", "dialog: DialogSpec"], stereo="struct"),
-      C("Mission", ["+ start()", "+ step(dt)", "+ addSkills(...)", "+ getBeliefs()", "+ getCellContext()", "# beforeDecide(), afterStep()"]),
-      C("RobotTeam", ["Robot/RobotTeam.hpp"]))
-d.row(C("Beliefs"), C("SkillScheduler"), C("bt::Tree", [], kind="lib", stereo="BlackThorn"),
-      C("PlanExecutor"), C("GrafcetController"),
+      C("Mission", ["+ start()", "+ step(dt)", "+ submit(goal)", "+ getBeliefs()", "+ getKnowledge()", "# beforeDecide(), afterStep()"]),
+      C("SimulatedMission", ["Simulation/Package/"]))
+d.row(C("RobotTeam"), C("Beliefs"), C("SkillScheduler"),
+      C("MethodRunner", ["+ runTree, runPlan, runGrafcet", "+ tick(), pause(), drop()"], stereo="private"),
+      C("Supervisor", ["+ decide()"], stereo="private"),
       C("MissionDialog", ["+ step(...)", "+ say(text)"]))
-d.row(C("SimulatedMission", ["Simulation/Package/"]),
+d.row(C("bt::Tree", [], kind="lib", stereo="BlackThorn"),
+      C("PlanExecutor"), C("GrafcetController"),
       C("Conversation", ["Autonomy/Dialog/"]))
 d.link("Mission", "MissionSpec", "compose")
 d.link("Mission", "RobotTeam", "assoc", "works on")
 d.link("Mission", "Beliefs", "compose")
 d.link("Mission", "SkillScheduler", "compose")
-d.link("Mission", "bt::Tree", "compose", "0..1")
-d.link("Mission", "PlanExecutor", "compose", "0..1")
-d.link("Mission", "GrafcetController", "compose", "0..1")
+d.link("Mission", "MethodRunner", "compose")
+d.link("Mission", "Supervisor", "compose", "0..1")
 d.link("Mission", "MissionDialog", "compose", "0..1")
+d.link("Supervisor", "MethodRunner", "use", "chooses")
+d.link("MethodRunner", "bt::Tree", "compose", "0..1")
+d.link("MethodRunner", "PlanExecutor", "compose", "0..1")
+d.link("MethodRunner", "GrafcetController", "compose", "0..1")
 d.link("MissionDialog", "Conversation", "compose")
 d.link("SimulatedMission", "Mission", "inherit")
 d.save()

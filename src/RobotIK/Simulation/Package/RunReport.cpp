@@ -8,10 +8,11 @@
 #include "RobotIK/Simulation/Package/RunReport.hpp"
 
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
-#include "RobotIK/Simulation/Package/Simulation.hpp"
-#include "RobotIK/Simulation/Story/Story.hpp"
+#include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Robot/Motion/MotionLimits.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Story/Story.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -163,6 +164,10 @@ RunRecord captureRun(Simulation const& p_simulation,
             entry.elapsed = plan.result.elapsed;
             summary.plans.push_back(std::move(entry));
         }
+    }
+    for (Attempt const& attempt : p_simulation.mission().getAttempts())
+    {
+        record.goals.push_back(toString(attempt));
     }
     if (Story const* story = p_simulation.mission().story())
     {
@@ -433,16 +438,23 @@ void writeJson(RunReport const& p_report, std::ostream& p_out)
             p_out << (planner.plans.empty() ? "]\n" : "\n        ]\n")
                   << "      },\n";
         }
-        if (!run.story.empty())
+        auto lines = [&p_out](char const* p_name,
+                              std::vector<std::string> const& p_lines)
         {
-            p_out << "      \"story\": [";
-            for (std::size_t k = 0; k < run.story.size(); ++k)
+            if (p_lines.empty())
+            {
+                return;
+            }
+            p_out << "      \"" << p_name << "\": [";
+            for (std::size_t k = 0; k < p_lines.size(); ++k)
             {
                 p_out << (k == 0U ? "\n        " : ",\n        ")
-                      << quoted(run.story[k]);
+                      << quoted(p_lines[k]);
             }
             p_out << "\n      ],\n";
-        }
+        };
+        lines("goals", run.goals);
+        lines("story", run.story);
         p_out << "      \"metrics\": {";
         for (std::size_t m = 0; m < run.metrics.size(); ++m)
         {

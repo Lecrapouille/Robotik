@@ -1,0 +1,8 @@
+# What the scripted model answers in pick_and_place_role.scenario.yaml.
+exchanges:
+  - heard: "Mets le cube rouge dans le bac."
+    call: achieve_in
+    args: { graspable: red_cube, bin: box }
+  - heard: "Et le vert aussi."
+    call: achieve_in
+    args: { graspable: green_cube, bin: box }

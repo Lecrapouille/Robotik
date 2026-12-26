@@ -38,7 +38,7 @@ jobs:
       - name: Install MyMakefile, the packages and Google Test
         uses: ./.makefile/.github/actions/setup
         with:
-          apt: libglfw3-dev libglew-dev libgl1-mesa-dev libegl1-mesa-dev libssl-dev libsfml-dev libdw-dev
+          apt: libglfw3-dev libglew-dev libgl1-mesa-dev libegl1-mesa-dev libssl-dev libsfml-dev libdw-dev swi-prolog-nox
           gtest: 1.17.0
 
       - name: Install MuJoCo and Pinocchio from conda-forge
@@ -53,6 +53,15 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
         run: make ci
+
+      - name: Play the scenarios of the demos
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+        # Not the slow ones (the humanoid, the walking duck, the reception):
+        # minutes each in a debug build. 'make check-demos' plays them too.
+        run: >-
+          make check-demos DEMOS="Chatbot DualArm FactoryLine FlyBrain
+          HelloWorld LineFollower MachineTending Painter PickAndPlace TidyRoom"
 
   # ============================================================================
   # macOS and Windows: everything is compiled, except the plugins that need

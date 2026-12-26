@@ -55,6 +55,7 @@ public:
         : ScenarioPlugin(
               { { "walk_circle", robotik::logic<WalkLogic>() },
                 { "serve_coffee", robotik::logic<WalkLogic>() },
+                { "cafe", robotik::logic<WalkLogic>() },
                 { "serve_coffee_vision", robotik::logic<WalkLogic>() },
                 { "find_object", robotik::logic<WalkLogic>() },
                 { "find_missing", robotik::logic<WalkLogic>() },

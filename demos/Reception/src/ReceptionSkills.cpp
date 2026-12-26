@@ -174,7 +174,7 @@ void SaySkill::cancel(robotik::RobotContext& p_context)
 CheckInSkill::CheckInSkill(Attention const& p_attention,
                            VisitorRegister& p_visitors,
                            Visit* p_visit,
-                           std::optional<VisitorRegister::Request>* p_said)
+                           std::deque<Said>* p_said)
     : m_attention(p_attention),
       m_visitors(p_visitors),
       m_visit(p_visit),
@@ -185,6 +185,7 @@ CheckInSkill::CheckInSkill(Attention const& p_attention,
 // -----------------------------------------------------------------------------
 void CheckInSkill::reset()
 {
+    m_person.clear();
     m_asked.clear();
     m_asked_at = robotik::Seconds(0.0);
     m_done = false;
@@ -208,12 +209,20 @@ robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
         return robotik::Status::SUCCESS;
     }
     // The dialog filled the request in words: no question left.
-    if (m_said != nullptr && m_said->has_value())
+    if (m_said != nullptr && !m_said->empty())
     {
-        answer(p_context, *voice, **m_said);
-        m_said->reset();
+        Said const said = std::move(m_said->front());
+        m_said->pop_front();
+        m_person = said.person;
+        answer(p_context, *voice, said.request);
+        // The tree runs CheckIn again for the next visitor who asked.
+        p_context.beliefs.remember("tool_CheckIn", m_said->empty() ? 0.0 : 1.0);
         m_done = true;
         return robotik::Status::RUNNING;
+    }
+    if (m_person.empty())
+    {
+        m_person = m_attention.person;
     }
     // What the person told the robot, in every sentence heard: a later
     // sentence corrects an earlier one.
@@ -223,7 +232,7 @@ robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
     {
         for (auto const& heard : ear->getHeard())
         {
-            if (heard.speaker == m_attention.person &&
+            if (heard.speaker == m_person &&
                 heard.to == p_context.robot.getId())
             {
                 for (auto const& [slot, value] : heard.tells)
@@ -255,7 +264,7 @@ robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
             question.time = p_context.time;
             question.id = std::string("ask_") + SLOTS[i];
             question.text = QUESTIONS[i];
-            question.to = m_attention.person;
+            question.to = m_person;
             question.asks = { SLOTS[i] };
             voice->say(std::move(question));
             return robotik::Status::RUNNING;
@@ -264,11 +273,11 @@ robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
         {
             return robotik::Status::RUNNING;
         }
-        p_context.beliefs.remember("registered_" + m_attention.person, 0.0);
+        p_context.beliefs.remember("registered_" + m_person, 0.0);
         voice->say("request_not_understood",
                    "I could not understand your appointment details. Please "
                    "ask the reception staff.",
-                   m_attention.person,
+                   m_person,
                    p_context.time);
         m_done = true;
         return robotik::Status::RUNNING;
@@ -293,14 +302,14 @@ void CheckInSkill::answer(robotik::RobotContext& p_context,
         *m_visit = {};
         if (known)
         {
-            *m_visit = { m_attention.person, reply.appointment.room };
+            *m_visit = { m_person, reply.appointment.room };
         }
     }
-    p_context.beliefs.remember("registered_" + m_attention.person,
-                                   known ? 1.0 : 0.0);
+    p_context.beliefs.remember("registered_" + m_person, known ? 1.0 : 0.0);
+    p_context.beliefs.remember("answered_" + m_person, 1.0);
     robotik::Speaker::Sentence sentence;
     sentence.time = p_context.time;
-    sentence.to = m_attention.person;
+    sentence.to = m_person;
     switch (reply.outcome)
     {
         case VisitorRegister::Outcome::Registered:

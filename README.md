@@ -253,14 +253,16 @@ Here an example of behavior tree. It only uses the names of the skills. It says 
     attempts: 1000
     child:
       - Action:
-          name: Detect(red_cube)
+          name: Detect(${object})
 - Action:
-    name: Approach(red_cube)
+    name: Approach(${object})
 - Action:
-    name: Reach(red_cube)
+    name: Reach(${object})
 - Action:
-    name: Grasp(red_cube)
+    name: Grasp(${object})
 ```
+
+`${object}` is a key: the scenario says which object, so one tree serves them all ([Keys in the names](doc/reference/05-behavior-tree-file.md#-keys-in-the-names)).
 
 A scenario can specify a **goal**, such as "the cube must be inside the box". The PDDL planner chooses the actions, and the executor turns the plan into a behavior tree. If a step fails, the planner plans again ([The PDDL planner](doc/concepts/08-pddl-planner.md)). The nodes of a tree, and how a tree calls the skills: [Skills, the scheduler and behavior trees](doc/concepts/07-skills-and-behavior-trees.md).
 
@@ -478,7 +480,7 @@ Start with the [tutorials](doc/tutorials/README.md). If robotics is new to you, 
 | 💡 [Concepts](doc/concepts/README.md) | why it works this way | robotics in ten minutes, worlds and scenarios, tools and frames, the teach pendant, waypoints and trajectories, joint and linear moves, skills and behavior trees, the PDDL planner, talking to the robot, perceiving people, cells and factories, simulated and real sensors |
 | 🏗 [Architecture](doc/architecture/README.md) | how RobotIK is built inside | the big picture, layers, one step, time, the robot, what a skill sees, backends, resources, skill runs, truth and belief, who owns which state, hosts and plugins, fast data, the real-time core, source layout |
 | 📖 [Reference](doc/reference/README.md) | one fact at a time | the files of a plugin in order: plugin, world, asset packs, scenario, behavior tree, planner, story, experiment, factory, another simulator; the API, the glossary |
-| 🎬 [Case studies](doc/case-studies/README.md) | one demo from end to end | HelloWorld, pick and place, painter, line follower, RL, fly brain, humanoid walk, dual arm, micro duck, reception |
+| 🎬 [Case studies](doc/case-studies/README.md) | one demo from end to end | HelloWorld, pick and place, painter, line follower, RL, fly brain, humanoid walk, dual arm, micro duck, tidy room, reception |
 
 ---
 
@@ -507,7 +509,7 @@ The [library map](doc/architecture/02-the-layers.md) shows which parts your prog
 - 🧭 [Kairos](https://github.com/PlanSys2/kairos) (Apache-2.0) finds plans from PDDL goals.
 - 📈 [Ruckig](https://github.com/pantor/ruckig) (MIT) computes the speed of a move under the speed, acceleration and jerk limits of each joint.
 - 💬 [cpp-httplib](https://github.com/yhirose/cpp-httplib) (MIT, with OpenSSL under Apache-2.0) talks to the language models of the dialog (Ollama, OpenAI, Claude), in the optional library `robotik-llm-http` of the hosts.
-- 🧠 [SWI-Prolog](https://www.swi-prolog.org/) (BSD-2-Clause) is planned for logic queries; integration is still in progress.
+- 🧠 [SWI-Prolog](https://www.swi-prolog.org/) (BSD-2-Clause) computes the [rules](doc/concepts/08-pddl-planner.md#-rules-what-follows-from-what-the-robot-knows) of a scenario, in the optional library `robotik-prolog` of the hosts, built when it is installed.
 
 I also develop libraries that support RobotIK or explore future additions. They are under GPL-3.0, as RobotIK:
 

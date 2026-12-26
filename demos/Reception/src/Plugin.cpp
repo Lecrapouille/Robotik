@@ -18,8 +18,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <optional>
+#include <deque>
 #include <numbers>
+#include <optional>
 
 #include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
@@ -98,7 +99,27 @@ public:
             skills.add<reception::EscortSkill>(
                 guide, m_visit, m_escort_settings, true);
         }
-        // The simulator renders frames only when the scenario requests them.
+        // No camera picture with the perception truth: nothing reads the
+        // detectors, so their networks are not loaded.
+        if (robotik::fidelityOf(p_mission.getSpec().perception, "") ==
+            robotik::PerceptionFidelity::Sensed)
+        {
+            addEyes(p_mission);
+        }
+
+        reception::registerNodes(
+            p_mission.factory(),
+            { "greeted", "answered" },
+            p_mission.cell().robot(),
+            p_mission.getBeliefs(),
+            [&p_mission]() noexcept { return p_mission.cell().time(); },
+            m_attention);
+    }
+
+    // -----------------------------------------------------------------------------
+    //! The chain that finds people, follows them and knows their faces.
+    void addEyes(robotik::SimulatedMission& p_mission)
+    {
         robotik::AssetResolver const& assets = p_mission.cell().getDesc().assets;
         auto model = [&assets](char const* p_key)
         { return robotik::require(assets.resolveModel(std::string("robotik.reception.") + p_key)); };
@@ -111,11 +132,6 @@ public:
         m_tracker = &eyes.add<robotik::PersonTracker>();
         m_faces = &eyes.add<reception::FaceIdentity>(
             model("face_detector"), model("face_embedder"), reception::FaceIdentity::Settings{});
-
-        reception::registerNodes(
-            p_mission.factory(), { "greeted", "answered" }, p_mission.cell().robot(),
-            p_mission.getBeliefs(),
-            [&p_mission]() noexcept { return p_mission.cell().time(); }, m_attention);
     }
 
     // -----------------------------------------------------------------------------
@@ -127,14 +143,15 @@ public:
         p_dialog.tools().bind(
             "check_in",
             "Register the arrival of a visitor who has a meeting.",
-            [this](std::string p_name,
-                   std::string p_host,
-                   std::optional<robotik::TimeOfDay> p_time)
+            [this, &p_dialog](std::string p_name,
+                              std::string p_host,
+                              std::optional<robotik::TimeOfDay> p_time)
             {
-                m_said = reception::VisitorRegister::Request{
-                    std::move(p_name), std::move(p_host),
-                    p_time ? hourOf(*p_time) : std::string{}
-                };
+                m_said.push_back(
+                    { p_dialog.getSpeaker(),
+                      { std::move(p_name),
+                        std::move(p_host),
+                        p_time ? hourOf(*p_time) : std::string{} } });
                 return robotik::Launch::skill("CheckIn");
             },
             Param{ .name = "name",
@@ -167,7 +184,7 @@ public:
     void reset(robotik::SimulatedMission& /*p_mission*/,
                robotik::Seed /*p_seed*/) override
     {
-        m_said.reset();
+        m_said.clear();
         m_attention = {};
         m_visitors.reset();
         m_visit = {};
@@ -247,8 +264,8 @@ public:
 private:
 
     reception::Visit m_visit;
-    //! The request the dialog filled (tool check_in), read by CheckIn.
-    std::optional<reception::VisitorRegister::Request> m_said;
+    //! The requests the dialog filled (tool check_in), read by CheckIn.
+    std::deque<reception::CheckInSkill::Said> m_said;
     reception::EscortSkill::Settings m_escort_settings;
     reception::EscortSkill* m_guide = nullptr;
     //! The agenda and arrivals of this run, kept inside the plugin.
@@ -281,6 +298,7 @@ public:
                            { "camera", robotik::logic<ReceptionLogic>() },
                            { "check_in", robotik::logic<ReceptionLogic>() },
                            { "check_in_llm", robotik::logic<ReceptionLogic>() },
+                           { "two_visitors", robotik::logic<ReceptionLogic>() },
                            { "escort", robotik::logic<ReceptionLogic>() } })
     {
     }

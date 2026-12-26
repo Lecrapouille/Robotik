@@ -154,7 +154,25 @@ A behavior tree node may read a value on its blackboard instead of its name. The
 domain.bind("dip", { "Dip", "Home" }, { { "color", "{0}" } });
 ```
 
-**Everything is checked at load time.** A predicate without observer, fact or `:derived` rule, an action without binding, an unknown `kind`, a goal with a wrong predicate, arity or type: the scenario is refused with the full list, one problem per line, such as:
+### 🧮 Rules: what follows from what the robot knows
+
+Some predicates are not seen, they follow from others. A toy is tidy when it is in the box where it goes. Nobody should write this in an observer: the planner would not know it, and would need the same sentence again in the effects of each action. A **rule** says it once. Unknown stays unknown: if the robot does not know where a toy is, it does not know whether this toy is tidy.
+
+There are three places for a rule. Take the first one that is enough:
+
+| Place | Example | The planner | Use it for |
+|-------|---------|-------------|------------|
+| `:derived` in the PDDL domain | `(tidy ?t)`: there is a box with `(inside ?t ?b)` and `(belongs ?t ?b)` | computes it after each action | what an action changes: a goal, a precondition |
+| A file `x.pl` in Prolog (`planner.rules`) | `belongs(T, B) :- kind(T, K), kind(O, K), belongs(O, B).` | gets the value of now | knowledge that somebody adds or changes without a compiler, rules that call each other |
+| C++ (`PlanningDomain::derive`) | "the box is full": count the toys inside | gets the value of now | a count, a distance, the hour |
+
+"Gets the value of now" is the limit of the two last places: the planner does not know that `store` fills the box. If a rule in C++ or in Prolog computes a predicate of `mission.keep`, a recipe must achieve it, or the scenario is refused.
+
+The rule of `x.pl` above is the one of `demos/TidyRoom/scenarios/sorting.pl`: a toy goes where the toys of its kind go. One example of each kind is enough, from the scenario or from the answer of a person. The keys and the errors are in [the reference](../reference/06-pddl-planner.md#-rules-in-prolog).
+
+The beliefs stay the only memory of the robot. PDDL and Prolog get a copy of the facts at each decision, compute, and keep nothing. Prolog runs at the decisions of the mission, never in the control cycle, and the mission waits for its answer.
+
+**Everything is checked at load time.** A predicate without observer, rule, fact or `:derived` rule, an action without binding, an unknown `kind`, a goal with a wrong predicate, arity or type: the scenario is refused with the full list, one problem per line, such as:
 
 ```text
 - predicate 'holding' has no observer (PlanningDomain::observe in the scenario logic) and no fact (planner.facts)
@@ -194,6 +212,7 @@ The planner gives a list of actions. Many of them do not depend on each other: t
 Each step has two **events**: its **start** (its skills begin; its precondition must hold) and its **end** (its skills are done; its effects hold). Two events of different steps keep the order of the plan when:
 
 - one changes an atom the other reads, or both change it;
+- both are plain actions (`:action`) and one changes what the other reads: the first step ends before the second one starts. PDDL gives no duration to a plain action, but a skill has one. A robot leaves the kitchen when it starts to go, so it must not start while it still takes the cup;
 - their skills need the same resource and one of them alone (an arm, a cup, the conveyor): the first step ends before the second one starts.
 
 Every other pair may happen in any order. The executor then builds one `Parallel` node with every step; each step waits for the end of the steps it needs (`After 2, 4: 7. (convey p2 feeder zone_right)`), runs once, and the first failure fails the plan (cancel, plan again, as before). A plan where each step waits for the previous one keeps its `Sequence`: the PickAndPlace and Painter plans do not change.
@@ -224,7 +243,7 @@ With `planner.parallel: false` (one step at a time) the same plan ends at 39.61 
 
 The durations of the domain only order the plan: the executor waits for the skills, not for the clock. A skill that ends early does not wait for its planned duration.
 
-**Reproducible.** The planner runs inside a simulation step: simulated time does not move during the search. It uses one thread, a fixed search (`search: lama`) and no "anytime" improvement. The same seed gives the same plans. `timeout` is only a safety net on the wall clock.
+**Reproducible.** The planner runs inside a simulation step: simulated time does not move during the search. It uses one thread, a fixed search (`search: lama`) and no "anytime" improvement. The same seed gives the same plans. `timeout` is only a safety net on the wall clock. With `latency` or `background`, the search runs in its own thread and the robot goes on meanwhile ([The robot does not stop to think](13-roles.md#-the-robot-does-not-stop-to-think)).
 
 ### 🌱 Without search: a tree grown from the goal (PA-BT)
 
@@ -333,8 +352,8 @@ stateDiagram-v2
 
 At each tick, the executor does the work of its state:
 
-1. In `Planning`, it reads each observer (`observe`), writes a PDDL problem from the true atoms and the goal (`problem`), and asks the engine to solve it. The answer is a list of actions with their start times. The executor then builds a behavior tree from it: one subtree per step, with the "Done already?" check, the nodes of the binding and the check of the effects (`verify`).
-2. In `Executing`, it ticks this tree. On a failure it stops the tree, cancels the skills it started, keeps the cause and waits.
+1. In `Planning`, it reads each observer (`observe`), writes a PDDL problem from the true atoms and the goal (`problem`), and asks the engine to solve it. The answer is a list of actions with their start times. The executor then builds a behavior tree from it: one subtree per step, with the "Done already?" check, the "May start?" check, the nodes of the binding and the check of the effects (`verify`).
+2. In `Executing`, it ticks this tree. Before a step of a plain action starts, "May start?" reads its preconditions again (with `verify`): the world may have changed since the plan. If one is known to be false, the step does not start, and this is a failure. On a failure it stops the tree, cancels the skills it started, keeps the cause and waits.
 3. In `Waiting`, it waits `replan.delay` of the mission clock, so that the beliefs can change before it plans again.
 
 Each plan is kept in `history()` with its time, its cause, the atoms it read, the problem text and the answer. The Planner panel, `--trace` and the run report read this history. You can see why the robot planned again without running the scenario again.
@@ -351,7 +370,8 @@ The `timeout` of the search is the only wall-clock time of a run. When a search 
 
 ## 🚧 Limits
 
-- A search blocks the step of the mission while it runs (see above).
+- A search blocks the step of the mission while it runs (see above), unless the planner has a `latency` or `background: true`. Then one thread, kept for the whole mission, runs the searches. A search that nobody wants any more is told to stop, and the mission does not wait for its end.
+- The preconditions of a durative action are not read again before it starts.
 - The order between steps is read from the atoms each end of an action names. A quantified variable (`forall (?y - zone) ...`) matches any object, so a step with a `forall` waits for more steps than needed.
 - Two steps that overlap in a temporal plan and need the same exclusive resource are not ordered by the executor: the scheduler makes the second one wait for the resource.
 - Two steps running together share the blackboard of the tree: two `parameters` of the same name in parallel bindings would clash.

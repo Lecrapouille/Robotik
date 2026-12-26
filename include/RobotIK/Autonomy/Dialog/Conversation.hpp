@@ -31,6 +31,8 @@
 #include "RobotIK/Autonomy/Dialog/Tools.hpp"
 
 #include <deque>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -47,7 +49,8 @@ namespace robotik
 //! the person cannot tell. When: one per person the robot talks to, driven
 //! by a skill that hears and speaks (@c ConverseSkill). How: the loop of the
 //! Python decorator @c llm_form_fill, one step at a time:
-//! 1. a sentence that holds a keyword of a tool calls it at once;
+//! 1. a sentence that holds a keyword of a tool calls it at once, also
+//!    while the model thinks;
 //! 2. otherwise the model reads the exchange and calls a tool with what it
 //!    found (every argument optional), or answers in words;
 //! 3. the C++ checks the values (@ref DialogTools::check); a wrong value or a
@@ -57,7 +60,9 @@ namespace robotik
 //! 5. with every argument said, the step is @ref Call.
 //!
 //! Limits: one request at a time; a new tool named in the middle of a
-//! request replaces it.
+//! request replaces it. While the robot fills the form of a person, the
+//! sentences of the others wait: they are not answers. A keyword (stop) of
+//! anybody passes.
 //!
 //! @code
 //! robotik::Conversation talk(tools, model, {});
@@ -88,6 +93,9 @@ public:
         std::uint32_t max_messages = 20U;
     };
 
+    //! Writes what the robot knows now.
+    using Describer = std::function<std::string()>;
+
     //! Nothing to do: no sentence to read.
     struct Idle
     {
@@ -111,6 +119,12 @@ public:
     struct Say
     {
         std::string text; //!< Words to say.
+        //! Name of the sentence, for the story and the reports: @c say for
+        //! an answer, else the one given to @ref tell.
+        std::string code = "say";
+        //! For whom, when the robot speaks first (@ref tell); empty: the
+        //! person it talks with.
+        std::string to{};
     };
 
     //! Call a tool: every argument is said or waived.
@@ -154,14 +168,64 @@ public:
     void hear(std::string_view p_speaker, std::string_view p_text);
 
     // -------------------------------------------------------------------------
+    //! The robot says something nobody asked for: a goal is done, or cannot
+    //! be. @ref update gives it as a @ref Say. A real language model says it
+    //! with its own words, in the language and the role of the system text;
+    //! the scripted one keeps @p p_text, as does a model that fails.
+    //! @param p_code Name of the sentence.
+    //! @param p_text What to say, in plain words.
+    //! @param p_to For whom; empty: the person the robot talks with.
+    // -------------------------------------------------------------------------
+    void tell(std::string p_code, std::string p_text, std::string p_to = {});
+
+    // -------------------------------------------------------------------------
+    //! The robot asks a question nobody expects: it opens the form of a tool
+    //! with what it knows, and asks for one argument. The reply is read as
+    //! any other: a value calls the tool, "I do not know" gives it up. Waits
+    //! for the end of the request in progress. The words are chosen as for
+    //! @ref tell.
+    //! @param p_tool A tool offered.
+    //! @param p_args Arguments the robot knows.
+    //! @param p_param Argument to ask for.
+    //! @param p_question The question, in plain words.
+    //! @param p_speaker Whom it asks.
+    // -------------------------------------------------------------------------
+    void ask(std::string p_tool,
+             ToolArgs p_args,
+             std::string p_param,
+             std::string p_question,
+             std::string p_speaker);
+
+    // -------------------------------------------------------------------------
+    //! Gives up the request in progress and the questions not asked yet (a
+    //! person who went away). The exchange stays.
+    // -------------------------------------------------------------------------
+    void drop();
+
+    // -------------------------------------------------------------------------
+    //! Gives up a question of @ref ask that nobody needs any more. The
+    //! sentences of the persons and the other questions stay.
+    //! @param p_tool The tool given to @ref ask.
+    //! @return True when it was asked: a person may be about to answer.
+    // -------------------------------------------------------------------------
+    bool withdraw(std::string_view p_tool);
+
+    // -------------------------------------------------------------------------
     //! Advances the conversation by one step.
-    //! @param p_context What the robot knows now, in words (the beliefs, the
-    //!   activity, the hour): see @c describe.
+    //! @param p_context Gives what the robot knows now, in words (the
+    //!   beliefs, the activity, the hour): see @c describe. Called only when
+    //!   a sentence goes to the model.
     //! @param p_objects The objects the robot knows, by PDDL type.
     //! @return What to do now. @ref Ask and @ref Say are already written in
     //!   the exchange as said by the robot.
     // -------------------------------------------------------------------------
-    Step update(std::string_view p_context, ObjectsByType const& p_objects);
+    Step update(Describer const& p_context, ObjectsByType const& p_objects);
+
+    //! Same with a text written before.
+    Step update(std::string const& p_context, ObjectsByType const& p_objects)
+    {
+        return update([&p_context] { return p_context; }, p_objects);
+    }
 
     // -------------------------------------------------------------------------
     //! Forgets the exchange and the request in progress (a new run).
@@ -194,6 +258,25 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! @return True when the robot has something to say or to ask and did
+    //!   not yet (@ref tell, @ref ask).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool hasToSpeak() const
+    {
+        return !m_outbox.empty();
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return Whom the robot talks with: who said the sentence read last, or
+    //!   whom it asks a question. Another person who speaks meanwhile does
+    //!   not change it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::string const& getSpeaker() const
+    {
+        return m_speaker;
+    }
+
+    // -------------------------------------------------------------------------
     //! @return The tool being filled, or empty.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& getTool() const
@@ -211,10 +294,39 @@ public:
 
 private:
 
+    //! What the robot says or asks by itself.
+    struct Outgoing
+    {
+        std::string code;     //!< Name of the sentence.
+        std::string text;     //!< Plain words.
+        std::string tool{};   //!< Tool of a question; empty: a sentence.
+        ToolArgs args{};      //!< Arguments known.
+        std::string param{};  //!< Argument asked for.
+        std::string speaker{}; //!< Whom the robot asks or tells.
+    };
+
+    // -------------------------------------------------------------------------
+    //! Looks for a keyword in every sentence not read yet. Found: the request
+    //! in progress, the thought of the model and the sentences before it are
+    //! dropped.
+    //! @return The tool to call, or nothing.
+    // -------------------------------------------------------------------------
+    std::optional<Call> hearKeyword();
+
+    // -------------------------------------------------------------------------
+    //! Starts to say the first sentence that can be said now.
+    // -------------------------------------------------------------------------
+    Step speak(ObjectsByType const& p_objects);
+
+    // -------------------------------------------------------------------------
+    //! Says @ref m_outgoing with these words.
+    // -------------------------------------------------------------------------
+    Step deliver(std::string p_words, ObjectsByType const& p_objects);
+
     // -------------------------------------------------------------------------
     //! Sends the extraction request.
     // -------------------------------------------------------------------------
-    void extract(std::string_view p_context, ObjectsByType const& p_objects);
+    void extract(Describer const& p_context, ObjectsByType const& p_objects);
 
     // -------------------------------------------------------------------------
     //! Sends the classification of the reply to the last question.
@@ -231,7 +343,7 @@ private:
     //! Reads the reply of the classification.
     // -------------------------------------------------------------------------
     Step onClassified(LanguageModel::Reply const& p_reply,
-                      std::string_view p_context,
+                      Describer const& p_context,
                       ObjectsByType const& p_objects);
 
     // -------------------------------------------------------------------------
@@ -262,6 +374,7 @@ private:
         None,     //!< Nothing.
         Extract,  //!< Which tool and which values.
         Classify, //!< Whether a reply means "I do not know".
+        Phrase,   //!< The words of what the robot says by itself.
     };
 
     DialogTools const& m_tools; //!< The tools.
@@ -271,6 +384,8 @@ private:
     std::vector<LanguageModel::Message> m_messages; //!< The exchange.
     std::deque<std::pair<std::string, std::string>>
         m_inbox;                       //!< Heard, not read.
+    std::deque<Outgoing> m_outbox;     //!< To say, not said.
+    Outgoing m_outgoing;               //!< Being put into words.
     std::string m_speaker;             //!< Who asks the request in progress.
     std::string m_tool;                //!< Tool being filled.
     ToolArgs m_args;                   //!< Values said.

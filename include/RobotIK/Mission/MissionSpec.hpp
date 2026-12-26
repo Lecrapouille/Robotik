@@ -118,12 +118,15 @@ struct ControllerSpec
 {
     //! Behavior tree file, or empty.
     std::filesystem::path behavior_tree;
+    //! Values of the keys of the tree, such as @c object for
+    //! @c Detect(${object}): the same tree serves other objects.
+    std::map<std::string, std::string, std::less<>> arguments;
     //! Planner goal, or nothing.
     std::optional<PlannerSpec> planner;
     //! GRAFCET of an industrial cell, or nothing.
     std::optional<GrafcetSpec> grafcet;
-    //! Time between two decisions: the controller, the planner and the
-    //! skills tick at this period, the robots move at each step
+    //! Time between two decisions: the tree, the planner, the GRAFCET or the
+    //! role tick at this period; the skills and the robots move at each step
     //! (@c Mission::step). Zero: a decision at each step.
     Seconds decision_period{ 0.0 };
 };
@@ -213,6 +216,7 @@ struct DialogSpec
     {
         Refuse,  //!< Says it is busy; the request is dropped.
         Replace, //!< Drops the goal in progress and takes the new one.
+        Queue,   //!< Does it later; with a role only (see RoleSpec).
     };
 
     //! The robot that listens and speaks; empty: the only robot.
@@ -240,6 +244,93 @@ struct DialogSpec
     OnBusy on_busy = OnBusy::Refuse;
     //! What the robot says when it starts a request.
     std::string acknowledge = "OK.";
+};
+
+// ****************************************************************************
+//! A known way to reach a goal: a behavior tree or a GRAFCET, and the goal
+//! it achieves (@c mission.recipes).
+//!
+//! Why: a planner finds a way, somebody who knows the work wrote a better
+//! one. The recipe says what the tree is for; the mission then runs it when
+//! somebody wants this goal, and plans when the recipe fails or does not
+//! apply (doc/concepts/13-roles.md).
+//!
+//! @code{.yaml}
+//! recipes:
+//!   - achieves: (in ?cube box)        # what is true when it ends well
+//!     when: (seen ?cube)              # when it may start
+//!     behavior_tree: scenarios/quick_pick.bt.yaml   # Detect(${cube})...
+//!     timeout: 40
+//!   - achieves: (welded frame)
+//!     exclusive: true                 # never replaced by a plan
+//!     grafcet: { file: scenarios/weld.grafcet.json, success: X9 }
+//! @endcode
+//!
+//! Limits: it serves a goal of one literal; the recipes are tried in the
+//! order of the file, without a cost. A GRAFCET takes no argument.
+// ****************************************************************************
+struct Recipe
+{
+    //! The goal. An argument starting with @c ? takes any object.
+    Literal achieves{};
+    //! What must be known to be true to start it, on the arguments of
+    //! @ref achieves. Empty: always.
+    std::vector<Literal> when{};
+    //! Behavior tree file, or empty. Its key @c cube is the object of
+    //! @c ?cube: @c Detect(${cube}).
+    std::filesystem::path behavior_tree{};
+    //! GRAFCET, or nothing. It needs a @c success condition.
+    std::optional<GrafcetSpec> grafcet{};
+    //! Only the recipes may reach this goal: no plan when they fail. For a
+    //! sequence that was checked and must not be improvised.
+    bool exclusive = false;
+    //! Time allowed on the clock of the mission; the recipe then failed.
+    Seconds timeout{ std::numeric_limits<double>::infinity() };
+};
+
+// ****************************************************************************
+//! The role of the robots (@c mission: of a scenario, or an
+//! @c x.mission.yaml file): what they are for, not the steps to do.
+//!
+//! @code{.yaml}
+//! mission:
+//!   role: You are a waiter in a small cafe. Be polite and brief.
+//!   serve: [ (on ?cup ?place) ]     # what a person may ask, in any words
+//!   rest: [ (at station) ]          # when there is nothing else to do
+//!   planning:                       # as controller.planner, without goal
+//!     domain: scenarios/cafe.domain.pddl
+//! @endcode
+//!
+//! The mission decides when to plan, to ask, to answer and to go back
+//! (@ref Agenda). A capability is written once in C++, for every role: the
+//! goals a person may ask (@ref PlanningDomain::offer), the facts a person
+//! may tell (@ref PlanningDomain::ask), the skills. A role only chooses
+//! among them.
+// ****************************************************************************
+struct RoleSpec
+{
+    //! Goals reached without being asked, together, at the start of a run.
+    std::vector<Literal> goals{};
+    //! What a person may ask, among the goals the logic offers. An argument
+    //! starting with @c ? is said by the person, or asked by the robot; an
+    //! object is always this one, and never asked: @c (in ?cube box). Empty:
+    //! every goal offered.
+    std::vector<Literal> serve{};
+    //! What must stay true, for every object an argument starting with @c ?
+    //! may be: @c (tidy ?toy). The robot restores what is false, one object
+    //! at a time, the least work first (@ref PlanningDomain::estimate). A
+    //! request passes before the next object.
+    std::vector<Literal> keep{};
+    //! How long the robot leaves an object of @ref keep that it could not
+    //! restore.
+    Seconds retry{ 30.0 };
+    //! Goal of a robot with nothing else to do. A request interrupts it.
+    std::vector<Literal> rest{};
+    //! Known ways to reach some goals, tried in this order before the
+    //! planner.
+    std::vector<Recipe> recipes{};
+    //! How long the robot waits for the answer to a question it asked.
+    Seconds patience{ 30.0 };
 };
 
 // ****************************************************************************
@@ -276,6 +367,10 @@ struct MissionSpec
     InputValues inputs;
     //! A person talks to the robot (see DialogSpec); none when unset.
     std::optional<DialogSpec> dialog;
+    //! What the robots are for. It replaces the behavior tree, the GRAFCET
+    //! and the goal of the planner, and needs @c controller.planner for the
+    //! domain (without goal); none when unset.
+    std::optional<RoleSpec> role;
 };
 
 } // namespace robotik

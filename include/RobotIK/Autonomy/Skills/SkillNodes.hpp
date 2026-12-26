@@ -19,6 +19,9 @@
 //! and priorities stay checked (see doc/reference/glossary.md: "Behavior
 //! tree").
 //!
+//! A name may hold keys of the blackboard (@c Detect(${object})): one tree
+//! then serves every object.
+//!
 //! It also gives the condition nodes written as text
 //! (`Condition: { name: "(approaching ${person})" }`), which read the beliefs
 //! of the robot (Perception/BeliefQueries.hpp).
@@ -35,6 +38,8 @@
 #include "RobotIK/Common/Status.hpp"
 #include "RobotIK/Common/Condition.hpp"
 
+#include <functional>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -68,6 +73,47 @@ class SkillScheduler;
 //!   factory and the trees it builds.
 // ----------------------------------------------------------------------------
 void registerSkills(bt::NodeFactory& p_factory, SkillScheduler& p_scheduler);
+
+// ----------------------------------------------------------------------------
+//! Replaces each @c ${key} of a text by the value of the key.
+//! @param p_text @c "Detect(${object})".
+//! @param p_value Gives the value of a key, or nothing.
+//! @return @c "Detect(red_cube)", or nothing when a key has no value.
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::optional<std::string>
+replaceKeys(std::string const& p_text,
+            std::function<std::optional<std::string>(std::string const&)> const&
+                p_value);
+
+// ----------------------------------------------------------------------------
+//! Registers one action per text whose name holds keys, such as
+//! @c Detect(${object}). When the node starts, it reads the keys on the
+//! blackboard and requests the skill of that name; the run then keeps this
+//! skill, also when a key changes.
+//!
+//! Why: a tree that names @c red_cube serves one cube. With keys, the same
+//! tree serves every object that has these skills, and the arguments come
+//! from the scenario, from a goal (@ref Recipe) or from a node that chooses
+//! the object.
+//!
+//! The node returns @c FAILURE when a key has no value or when no skill has
+//! this name, and writes why under @c "<text>.failure" on the blackboard.
+//!
+//! @code
+//! std::vector<std::string> const texts{ "Detect(${object})" };
+//! ROBOTIK_TRY(registerSkillPatterns(factory, scheduler, texts));
+//! // A .bt.yaml can now use  Action: { name: "Detect(${object})" }
+//! @endcode
+//!
+//! @param p_factory BlackThorn factory that receives the actions.
+//! @param p_scheduler Scheduler running the skills; it outlives the trees.
+//! @param p_texts The names, as written in the tree.
+//! @return An error naming a text that fits no skill, whatever its keys.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<void>
+registerSkillPatterns(bt::NodeFactory& p_factory,
+                      SkillScheduler& p_scheduler,
+                      std::span<std::string const> p_texts);
 
 // ----------------------------------------------------------------------------
 //! Register one condition node for each text, using the text as its name. Each

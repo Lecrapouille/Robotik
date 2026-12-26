@@ -1,0 +1,34 @@
+# The same room with a rule in Prolog (sorting.pl): a toy goes where the toys
+# of its kind go. The scenario gives one brick; the robot asks for one animal
+# and knows for the two others. Needs SWI-Prolog when RobotIK is built.
+scenario:
+  id: tidy_by_kind
+  description: A robot learns where the toys go from one example of each kind.
+  world: worlds/tidy_room.world.yaml
+  seed: 1
+
+  mission:
+    role: You help a family at home. Answer in French, in one short sentence.
+    keep: (tidy ?toy)
+    planning:
+      domain: scenarios/tidy_room.domain.pddl
+      rules: scenarios/sorting.pl
+      facts:
+        - (belongs red_brick brick_box)
+
+  dialog:
+    robot: base
+    user:                             # each one when the robot asks or is done
+      - "Bonjour, tu peux ranger la chambre ?"
+      - "Dans la boîte à animaux."
+    script: scenarios/tidy_room.dialog_script.yaml
+
+  localization: truth
+  perception: { fidelity: truth }
+
+  timeout: 300
+
+  assertions:
+    - (== mission.keep.satisfied 6)
+    - (== mission.done 6)
+    - (== mission.questions 1)        # one animal, not three

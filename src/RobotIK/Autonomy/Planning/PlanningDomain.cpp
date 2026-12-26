@@ -20,6 +20,21 @@ void PlanningDomain::observe(std::string_view p_predicate, Observer p_observer)
 }
 
 // -----------------------------------------------------------------------------
+void PlanningDomain::derive(std::string_view p_predicate,
+                            Derivation p_derivation)
+{
+    m_derivations[lowerCase(p_predicate)] = std::move(p_derivation);
+}
+
+// -----------------------------------------------------------------------------
+Derivation const*
+PlanningDomain::findDerivation(std::string_view p_predicate) const
+{
+    auto const found = m_derivations.find(p_predicate);
+    return found == m_derivations.end() ? nullptr : &found->second;
+}
+
+// -----------------------------------------------------------------------------
 void PlanningDomain::bind(
     std::string_view p_action,
     std::vector<std::string> p_nodes,
@@ -42,6 +57,37 @@ void PlanningDomain::offer(std::string p_predicate)
         }
     }
     m_offered.push_back(std::move(name));
+}
+
+// -----------------------------------------------------------------------------
+void PlanningDomain::ask(std::string p_predicate,
+                         std::string p_question,
+                         AskRule::Revise p_revise)
+{
+    std::string name = lowerCase(p_predicate);
+    for (AskRule const& rule : m_asked)
+    {
+        if (rule.predicate == name)
+        {
+            throw std::logic_error("PlanningDomain::ask: '" + name +
+                                   "' is already asked");
+        }
+    }
+    m_asked.push_back(
+        { std::move(name), std::move(p_question), std::move(p_revise) });
+}
+
+// -----------------------------------------------------------------------------
+void PlanningDomain::estimate(std::string_view p_predicate, Estimate p_estimate)
+{
+    m_estimates[lowerCase(p_predicate)] = std::move(p_estimate);
+}
+
+// -----------------------------------------------------------------------------
+Estimate const* PlanningDomain::findEstimate(std::string_view p_predicate) const
+{
+    auto const found = m_estimates.find(p_predicate);
+    return found == m_estimates.end() ? nullptr : &found->second;
 }
 
 // -----------------------------------------------------------------------------

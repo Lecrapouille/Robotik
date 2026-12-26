@@ -21,6 +21,8 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <variant>
+#include <vector>
 
 //! Height of the words of a robot above its base (m).
 #define ROBOT_SPEECH_HEIGHT_M 1.0
@@ -218,6 +220,7 @@ SimulatedMission::SimulatedMission(compages::world::World& p_world,
 
     // The scenario logic adds its skills, detectors and dressing; it may also
     // tune the physics or plug its own backend, built just after.
+    addStoryAction(moveObject());
     if (m_logic != nullptr)
     {
         m_logic->setup(*this);
@@ -280,6 +283,90 @@ void SimulatedMission::sayAs(std::string_view p_actor, std::string p_text)
                                      {},
                                      {},
                                      {} });
+}
+
+// -----------------------------------------------------------------------------
+//! Where @c move_object puts its object: an entity, or the numbers of a point.
+static Result<std::variant<std::string, std::vector<double>>>
+moveTarget(ConfigNode const& p_to)
+{
+    if (p_to.isScalar())
+    {
+        return std::variant<std::string, std::vector<double>>(p_to.scalar());
+    }
+    std::vector<double> numbers;
+    for (ConfigNode const& item : p_to.items())
+    {
+        std::optional<double> const number = item.asNumber();
+        if (!number)
+        {
+            return failure("move_object: 'to' is an entity, [x, y] or "
+                           "[x, y, z]");
+        }
+        numbers.push_back(*number);
+    }
+    if (numbers.size() != 2U && numbers.size() != 3U)
+    {
+        return failure("move_object: 'to' is an entity, [x, y] or [x, y, z]");
+    }
+    return std::variant<std::string, std::vector<double>>(std::move(numbers));
+}
+
+// -----------------------------------------------------------------------------
+CustomStoryAction SimulatedMission::moveObject()
+{
+    auto isProp = [this](std::string const& p_id)
+    {
+        auto const& entities = m_cell.getDesc().entities;
+        auto const found = std::ranges::find(entities, p_id, &EntityDesc::id);
+        return found != entities.end() && found->type == EntityDesc::Type::Prop;
+    };
+    return {
+        .keyword = "move_object",
+        .check = [this, isProp](ConfigNode const& p_options) -> Result<void>
+        {
+            ROBOTIK_TRY(p_options.checkKeys({ "object", "to" }, "move_object"));
+            std::string const object = p_options.text("object");
+            if (!isProp(object))
+            {
+                return failure("move_object: '" + object +
+                               "' is not an object of the world");
+            }
+            std::variant<std::string, std::vector<double>> to;
+            ROBOTIK_TRY_ASSIGN(to, moveTarget(p_options.at("to")));
+            if (auto const* const entity = std::get_if<std::string>(&to);
+                entity != nullptr && !m_cell.entity(*entity))
+            {
+                return failure("move_object: 'to': no entity '" + *entity +
+                               "'");
+            }
+            return success();
+        },
+        .play =
+            [this](CustomStoryAction::Step const& p_step)
+        {
+            compages::world::Entity object =
+                m_cell.entity(p_step.options.text("object"));
+            auto const to = require(moveTarget(p_step.options.at("to")));
+            auto at = object.position();
+            if (auto const* const entity = std::get_if<std::string>(&to))
+            {
+                Vector3 const place = m_cell.requirePose(*entity).position;
+                at.x = static_cast<float>(place.x);
+                at.y = static_cast<float>(place.y);
+            }
+            else
+            {
+                auto const& numbers = std::get<std::vector<double>>(to);
+                at.x = static_cast<float>(numbers[0]);
+                at.y = static_cast<float>(numbers[1]);
+                at.z = numbers.size() == 3U ? static_cast<float>(numbers[2])
+                                            : at.z;
+            }
+            object.position(at);
+            return StoryOutcome::Done;
+        }
+    };
 }
 
 // -----------------------------------------------------------------------------
@@ -645,6 +732,13 @@ bool SimulatedMission::isDialogDone() const
 {
     if (findDialog() == nullptr || findDialog()->getSpec().user.empty() ||
         m_user_said < findDialog()->getSpec().user.size())
+    {
+        return false;
+    }
+    // A robot with a role also goes back to its place.
+    if (Agenda const* agenda = getAgenda();
+        agenda != nullptr && !agenda->isDone() &&
+        !findDialog()->isWaitingForAnswer())
     {
         return false;
     }

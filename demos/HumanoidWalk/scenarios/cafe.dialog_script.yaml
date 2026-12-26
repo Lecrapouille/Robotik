@@ -1,0 +1,9 @@
+# What the scripted model understands in cafe.scenario.yaml: the same replies
+# at each run, without network.
+exchanges:
+  - heard: "An espresso at the first table, please."
+    call: achieve_on
+    args: { cup: espresso, place: table1 }
+  - heard: "Sorry, I had it. It is back on the counter."
+    call: tell_expected
+    args: { place: counter }

@@ -23,6 +23,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Edit the documentation | `robotik-docs` | doc/README.md |
 | Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-four-small-programs.md |
 | Find a class or method | — | doc/reference/api/README.md |
+| Say what a robot is for, without steps (`mission:`, role, agenda) | `robotik-scenario` | doc/concepts/13-roles.md, doc/roadmap-missions.md |
 | A word you do not know | — | doc/reference/glossary.md |
 | Change the core | — | doc/architecture/README.md |
 | Code in the control cycle, a motor driver, real time, allocations | `robotik-plugin` (Real-time design) | doc/architecture/14-the-real-time-core.md, .roadmaps/ROADMAP-TEMPS-REEL.md |
@@ -103,14 +104,28 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
   Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
             Skills/ (Skill, CellSkill, SkillScheduler, SkillNodes),
             Perception/ (CameraDetector, PersonTracker), Planning/ (Pddl,
-            PlannerSpec, PlanningDomain, PlanExecutor, PlanTypes; private in
+            PlannerSpec, PlanningDomain, Knowledge (is a fact true now: observer, `derive`, rules of a file, `:derived`,
+            told and given facts; `evaluate`, `query`, `check`: ask it, never read the observers yourself),
+            InferenceEngine (a rule language), PlanExecutor, PlanTypes; private in
             src/: PlanningEngine, PlanGraph, Backchaining, Kairos/), Agents/
             (Agent, AgentAction, AgentObservation), Dialog/ (DialogTools,
             Conversation, LanguageModel: a person talks, a model fills a form)
   Mission/  the job of a team, on real robots or simulated: MissionSpec (data:
             controller, perception, dialog), Mission (on a RobotTeam&: step
             loop, start(), controllers, scheduler, beliefs, cameras; hooks a
-            simulation overrides), MissionDialog (microphone, model, speaker)
+            simulation overrides), MissionDialog (microphone, model, speaker),
+            RoleSpec + Agenda (`mission:`: goals, serve, rest; no steps: the
+            mission plans, asks a person when no plan is left, goes back);
+            private MethodRunner (makes and runs ONE method: tree, plan or
+            GRAFCET; pause, drop, reset; owns the Knowledge used when no plan
+            runs), CameraFeed (pictures of a step -> detectors -> beliefs),
+            MissionQueries (`(believed ...)`, `(skill_succeeded ...)`),
+            StandardSkills (Home, Stop);
+            private Supervisor (over MethodRunner: which goal, which method;
+            Recipe = a tree or a GRAFCET + the goal it `achieves`, then the
+            planner; each try is an Attempt; `keep:` goals that must stay true,
+            one object at a time, least `PlanningDomain::estimate` first);
+            private TreeFile (loads x.bt.yaml, keys `Detect(${object})`)
   Simulation/
     Backends/ engines (Mujoco, External, Kinematic: KinematicJoints for a robot
               carried by such a base, KinematicBase: a mobile base without
@@ -122,7 +137,7 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
     Assets/   asset packs, resolver, Config (editable YAML tree)
     Cell/     CellDesc, RoboticCell (RobotTeam with objects, physics, scenes,
               truth and world queries), StandaloneCell, Grasp/
-    Story/    actors, events, actions and queries
+    Story/    actors, events, actions (`move_object`: somebody moves an object) and queries
     Faults/   fault injection
     Learning/ RL environments: SimulationEnvironment (three parts), ScenarioEnvironment
               (a scenario file + conditions, behind rk_pool_open), EnvironmentPool
@@ -145,6 +160,9 @@ src/host/  robotik-host, shared by the hosts: command line and printing of the h
              TCP socket of another simulator (--external)
 src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
              hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)
+src/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl` answers: `ROBOTIK_PROLOG` in prolog.mk,
+             `ROBOTIK_HAS_PROLOG` in C++): `addPrologRules()` in the hosts' main reads `planner.rules: x.pl`; three values by
+             tabling and `undefined/0` (PrologProgram.hpp); one module and one thread per mission; no `->` nor `findall`
 src/capi/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, opaque handles, RK_ERROR +
              `rk_last_error`, no exception crosses it) over StandaloneRobot/Simulation and EnvironmentPool;
              loaded by PyRobotIK with ctypes; a change of a function raises RK_API_VERSION; tests in tests/CApi;
@@ -177,6 +195,9 @@ played by a story in the hall of a reception robot; the robot looks at,
 greets and answers them: reactive tree, people tracker, YOLOX/YuNet/SFace
 on ONNX, speaker and microphone; see .roadmaps/ROADMAP-HRI.md), FactoryLine (two
 stations joined by a belt: a factory file, doc/concepts/11-cells-and-factories.md),
+TidyRoom (a Mecanum base with an arm keeps a room tidy: `mission.keep`,
+estimate, a question, a child who undoes the work; `tidy` is a :derived rule;
+tidy_by_kind: a rule in Prolog, needs SWI-Prolog),
 Webcam (tutorial: a real USB camera, `UsbCamera` frame source on OpenCV, YuNet
 finds a face; `watch`: a world without robot, the camera in `cell:`; `look`: the
 simulated arm looks at the face).
@@ -190,6 +211,7 @@ make check                   # builds and runs build/linux-gcc-debug/bin/RobotIK
 make check-layers            # compiler: no include upwards; Autonomy sees neither Cell, Backends, Sim nor RobotRuntime.hpp
 make check-no-exceptions     # every rt source and public header compiles with -fno-exceptions; no rt source calls raise
 make rt-witness              # a motor program linked with librobotik-rt alone (0 allocation per step, sensors too); a mission with core + rt; a learning environment + Agent (0 allocation per step)
+make check-demos             # every scenario of the built plugins, headless (DEMOS="TidyRoom DualArm": only those)
 make check-links             # every relative link of the Markdown files resolves
 make check-asan              # tests with ASan (+UBSan if it links: SANITIZER=auto), then in a random order
 make check-valgrind          # = make memcheck: tests under valgrind (values read before written)
@@ -260,7 +282,7 @@ sources. At run time the hosts find the built packages with
 - File names carry their role: `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
   `x.rl.yaml`, `x.bt.yaml`, `x.domain.pddl`, `x.trajectory.yaml`,
   `x.story.yaml`, `x.experiment.yaml`, `x.factory.yaml`, `x.regressions.yaml`,
-  `x.grafcet.json`, `x.llm.yaml` (in data/llms/ or ~/.config/robotik/llms/, chosen by name:
+  `x.grafcet.json`, `x.mission.yaml` (role of the robots, scenario key `mission:`), `x.llm.yaml` (in data/llms/ or ~/.config/robotik/llms/, chosen by name:
   `dialog.model`, `--llm`, Model list of the Conversation panel), `x.dialog_script.yaml`
   (doc/concepts/02-worlds-scenarios-experiments.md).
   id = name without `.yaml` and `.scenario`, other dots → `_`
@@ -350,6 +372,14 @@ sources. At run time the hosts find the built packages with
   What only a simulator does (rays, contacts, body poses, welds) is
   `PhysicsWorld`, null on hardware (`RobotRuntime::getPhysics`). A driver
   reports a lost link with `getHealth()`, never an exception in `step`.
+- Value of a predicate: `Knowledge` alone computes it (`Mission::getKnowledge`):
+  the planner, the role, `(believed ...)`, a GRAFCET input and the text given to
+  the language model read it there. Several at once: `evaluate(span)`. A rule that an action
+  changes is `:derived` in the domain (the planner computes it too); C++
+  (`derive`) and Prolog give the planner the value of now only. Unknown is
+  never false, through a rule too.
+- A person asks, the same person is answered: `MissionDialog::getSpeaker()`
+  in a dialog tool, never the person the robot looks at.
 - Plans run their independent steps together (`planner.parallel`, default
   true): the order comes from what each end of an action reads and changes,
   and from the resources of its skills. Do not add ordering in C++.
@@ -449,6 +479,11 @@ end the answer with a table, one row per point of the request:
 | ✅ | … | done and checked (how) | — |
 | ⚠️ | … | partly done, or done but not checked | … |
 | ❌ | … | not done, or done wrong | why, what to do |
+
+After the table, give the next steps: the three most important things to do
+next at most, each in one line with why, the first one first. Take them from
+the roadmap of the subject (`doc/roadmap-missions.md`, or `.roadmaps/`, which
+is local and not in git), and update this file in the same work: what is done moves to its table, what was found is added.
 
 Judge whether each change goes the way the user asked, not only whether it
 builds. Say what was not checked (a test not run, the simulator not opened)

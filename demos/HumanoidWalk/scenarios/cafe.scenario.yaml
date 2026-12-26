@@ -1,0 +1,61 @@
+# A person asks the waiter for an espresso. It is not on the counter, nor on
+# any table: somebody took it. Once every surface is searched, no plan is
+# left, so the robot asks. The person puts the cup back on the counter and
+# says so: the robot trusts this place again, although it looked there. It
+# serves the cup, then goes back to its own place. The mission
+# (cafe.mission.yaml) says nothing of all this.
+#
+# In the tests the model is scripted (cafe.dialog_script.yaml); a real one:
+# robotik-sim --llm qwen, or the Model list of the Conversation panel.
+# The head camera finds the cups: robotik-sim (--headless), not robotik-run.
+scenario:
+  id: cafe
+  description: Ask a waiter for a coffee; it searches the cup and asks where it is.
+  world: worlds/house.world.yaml
+  seed: 1
+  mission: scenarios/cafe.mission.yaml
+
+  dialog:
+    script: scenarios/cafe.dialog_script.yaml
+    user:                              # each one when the robot asks or rests
+      - "An espresso at the first table, please."
+      - "Sorry, I had it. It is back on the counter."
+
+  localization: truth
+  perception:
+    fidelity: truth
+    frame: world
+    tracking: { smallest_size: 40 }
+    overrides: { coffee: sensed, espresso: sensed }
+  hearing: { fidelity: text }
+  physics: { fidelity: abstract }
+  timeout: 240
+
+  story:
+    events:
+      - id: somebody_takes_the_cup
+        actions:
+          - move_cup: { cup: espresso, to: away }
+      - id: the_cup_comes_back
+        start: (said humanoid ask_place)
+        actions:
+          - move_cup: { cup: espresso, to: counter }
+
+  parameters:
+    stand_duration: 1.0
+    tiled_ground: false
+    cup_looks:
+      coffee: robotik.house.coffee
+      espresso: robotik.house.espresso
+    cup_colours:
+      coffee: [1.0, 0.80, 0.34]
+      espresso: [0.93, 0.38, 0.21]
+
+  assertions:
+    - { condition: (> humanoid.height_min 0.7), phase: always }
+    - { condition: (said humanoid ask_place), eventually: true }
+    - (on espresso table1)
+    - (believed (at station))          # back at its place
+    - (== mission.done 1)
+    - (== mission.failed 0)
+    - (== mission.questions 1)         # asked once, after it searched

@@ -49,6 +49,9 @@ namespace robotik::os
 [[nodiscard]] void*
 findSymbol(void* p_library, char const* p_name, std::string& p_error);
 
+//! @return False in the web page: a long work is then done at once.
+[[nodiscard]] bool hasThreads() noexcept;
+
 //! Closes a library opened by @ref openLibrary.
 void closeLibrary(void* p_library);
 

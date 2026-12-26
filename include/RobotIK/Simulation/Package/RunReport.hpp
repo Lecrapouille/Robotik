@@ -62,7 +62,7 @@ struct PlanSummary
     Seconds time{ 0.0 };
     //! "start", or what went wrong with the previous plan.
     std::string cause;
-    //! Solved, Unsolvable, NoPlanFound, TimedOut or Invalid.
+    //! Solved, Unsolvable, NoPlanFound, TimedOut, GaveUp or Invalid.
     std::string result;
     //! Ground actions, e.g. "(pick red_cube table)".
     std::vector<std::string> steps;
@@ -149,6 +149,9 @@ struct RunRecord
     std::vector<std::pair<std::string, std::optional<double>>> metrics;
     //! Plans and replans of the PDDL planner, if the scenario plans.
     PlannerSummary planner;
+    //! Each try to reach a goal of the role, one line each: which recipe or
+    //! plan, and how it ended; empty without a role.
+    std::vector<std::string> goals;
     //! What the actors of the story did, one line each ("2.40 s arrive:
     //! started"); empty without a story.
     std::vector<std::string> story;

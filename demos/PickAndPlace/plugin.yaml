@@ -27,6 +27,7 @@ scenarios:
     - { id: pick_and_place_grafcet, name: Pick and place (GRAFCET), file: pick_and_place_grafcet.scenario.yaml, menu: GRAFCET }
     - { id: pick_and_place_pabt, name: Pick and place (PA-BT), file: pick_and_place_pabt.scenario.yaml, menu: PDDL planner }
     - { id: pick_and_place_chat, name: Pick and place by talking, file: pick_and_place_chat.scenario.yaml, menu: Dialog }
+    - { id: pick_and_place_role, name: Pick and place with a role, file: pick_and_place_role.scenario.yaml, menu: Dialog }
     - { id: pick_and_place_rl, name: Pick and place RL, file: pick_and_place.rl.yaml, menu: Reinforcement learning, clock: plugin }
     - { id: pick_and_place_vision_rl, name: Pick and place RL (camera), file: pick_and_place_vision.rl.yaml, menu: Reinforcement learning, clock: plugin }
 

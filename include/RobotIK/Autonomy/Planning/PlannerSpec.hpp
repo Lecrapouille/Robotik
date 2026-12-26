@@ -70,16 +70,19 @@ enum class PlannerMethod : std::uint8_t
 struct PlannerSpec
 {
     //! PDDL domain of the plugin: types, predicates, actions.
-    std::filesystem::path domain;
+    std::filesystem::path domain{};
     //! What cannot be observed and does not change: compatible(vacuum, cube).
-    std::vector<Literal> facts;
+    std::vector<Literal> facts{};
+    //! Files of rules that compute predicates of the domain from the others
+    //! (Prolog, @c x.pl; see InferenceEngine.hpp). Empty: none.
+    std::vector<std::filesystem::path> rules{};
     //! Search for a plan, or grow a reactive tree from the goal.
     PlannerMethod method = PlannerMethod::Search;
     //! Conjunction to reach.
-    std::vector<Literal> goal;
+    std::vector<Literal> goal{};
     //! Goal in PDDL, for what a list of literals cannot say (forall...).
     //! Replaces @ref goal; not checked against the beliefs.
-    std::string goal_pddl;
+    std::string goal_pddl{};
     //! New plans allowed after the first one (failure, effect not seen).
     std::uint32_t max_replans = 3U;
     //! Simulated time waited before a new plan.
@@ -99,6 +102,16 @@ struct PlannerSpec
     std::string search = "lama";
     //! Wall-clock safety net of one search (s).
     Seconds timeout{ 10.0 };
+    //! Time of the mission between the request and the plan: the robot goes
+    //! on meanwhile. The search runs in its own thread, and the plan is used
+    //! exactly this long after the request, whatever the computer: a run
+    //! stays reproducible. Zero: the step that asks waits for the plan.
+    Seconds latency{ 0.0 };
+    //! A step never waits for the search: the plan is used at the first
+    //! decision after it is found (and after @ref latency). For a real
+    //! robot: the time of the plan depends on the computer, so two runs may
+    //! differ. False: after @ref latency, the step waits for the plan.
+    bool background = false;
 };
 
 } // namespace robotik

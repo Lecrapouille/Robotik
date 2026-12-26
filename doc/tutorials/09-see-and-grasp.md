@@ -95,7 +95,7 @@ The detector is code of the plugin. A learned detector would implement the same 
 
 ## 🦾 4. The skills use the beliefs
 
-For each prop, the scenario logic registers a family of skills. The tree (`scenarios/pick_and_place.bt.yaml`) calls them in this order:
+For each prop, the scenario logic registers a family of skills. The tree (`scenarios/pick_and_place.bt.yaml`) calls them in this order. It writes `Detect(${object})`, and the key `object` is `red_cube` ([Keys in the names](../reference/05-behavior-tree-file.md#-keys-in-the-names)):
 
 ![The skills of one pick and place, in order.](../case-studies/images/pick-and-place-chain.svg)
 

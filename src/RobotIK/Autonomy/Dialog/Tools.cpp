@@ -65,6 +65,15 @@ Launch Launch::achievePddl(std::string p_pddl)
 }
 
 // -----------------------------------------------------------------------------
+Launch Launch::learn(Literal p_fact)
+{
+    Launch launch;
+    launch.kind = Kind::Learn;
+    launch.goal = { std::move(p_fact) };
+    return launch;
+}
+
+// -----------------------------------------------------------------------------
 Launch Launch::say(std::string p_text)
 {
     Launch launch;
@@ -221,6 +230,10 @@ Result<std::size_t> parseChoice(std::string_view p_text,
 std::optional<std::string_view> textOf(ParamSpec const& p_spec,
                                        ToolArgs const& p_args)
 {
+    if (p_spec.constant)
+    {
+        return std::string_view(*p_spec.constant);
+    }
     auto const found = p_args.find(p_spec.name);
     if (found != p_args.end() && !trim(found->second).empty())
     {
@@ -273,17 +286,17 @@ void DialogTools::add(ToolSpec p_spec,
 }
 
 // -----------------------------------------------------------------------------
-void DialogTools::bindGoal(std::string p_name,
-                           std::string p_description,
-                           std::string p_predicate,
-                           std::vector<ParamSpec> p_params)
+//! Makes each argument an entity of its PDDL type.
+//! @return One check per argument: an object the robot knows.
+static std::vector<DialogTools::Checker>
+entityCheckers(std::vector<ParamSpec>& p_params, std::string const& p_name)
 {
-    std::vector<Checker> checkers;
+    std::vector<DialogTools::Checker> checkers;
     for (ParamSpec& param : p_params)
     {
         if (param.kind.empty())
         {
-            throw std::logic_error("DialogTools::bindGoal: the argument '" +
+            throw std::logic_error("DialogTools: the argument '" +
                                    param.name + "' of '" + p_name +
                                    "' has no PDDL type");
         }
@@ -301,6 +314,51 @@ void DialogTools::bindGoal(std::string p_name,
                 return success();
             });
     }
+    return checkers;
+}
+
+// -----------------------------------------------------------------------------
+void DialogTools::bindFact(std::string p_name,
+                           std::string p_description,
+                           std::string p_predicate,
+                           std::vector<ParamSpec> p_params)
+{
+    std::vector<Checker> checkers = entityCheckers(p_params, p_name);
+    ToolSpec spec{ std::move(p_name), std::move(p_description),
+                   std::move(p_params) };
+    Invoker invoker =
+        [predicate = std::move(p_predicate)](
+            std::span<ParamSpec const> p_specs,
+            ToolArgs const& p_args,
+            ObjectsByType const& p_objects,
+            std::span<std::string const>) -> Result<Launch>
+    {
+        Atom atom{ predicate, {} };
+        for (ParamSpec const& param : p_specs)
+        {
+            std::optional<std::string_view> const text =
+                detail::textOf(param, p_args);
+            if (!text)
+            {
+                return failure("the " + param.name + " is not said");
+            }
+            std::string id;
+            ROBOTIK_TRY_ASSIGN(
+                id, detail::parseEntity(*text, param.kind, p_objects));
+            atom.args.push_back(std::move(id));
+        }
+        return Launch::learn(Literal{ std::move(atom) });
+    };
+    add(std::move(spec), std::move(invoker), std::move(checkers));
+}
+
+// -----------------------------------------------------------------------------
+void DialogTools::bindGoal(std::string p_name,
+                           std::string p_description,
+                           std::string p_predicate,
+                           std::vector<ParamSpec> p_params)
+{
+    std::vector<Checker> checkers = entityCheckers(p_params, p_name);
     ToolSpec spec{ std::move(p_name), std::move(p_description),
                    std::move(p_params), true };
     Invoker invoker =
@@ -315,8 +373,9 @@ void DialogTools::bindGoal(std::string p_name,
         for (ParamSpec const& param : p_specs)
         {
             bool const waived =
+                !param.constant &&
                 std::find(p_waived.begin(), p_waived.end(), param.name) !=
-                p_waived.end();
+                    p_waived.end();
             std::optional<std::string_view> const text =
                 waived ? std::nullopt : detail::textOf(param, p_args);
             if (!text)
@@ -499,6 +558,17 @@ Result<Launch> DialogTools::call(std::string_view p_tool,
                        "'");
     }
     Entry const& entry = require(p_tool);
+    for (ParamSpec const& param : entry.spec.params)
+    {
+        auto const said = p_args.find(param.name);
+        if (param.constant && said != p_args.end() &&
+            !detail::trim(said->second).empty() &&
+            lower(detail::trim(said->second)) != lower(*param.constant))
+        {
+            return failure("the " + param.name + " is always " +
+                           *param.constant + ", not " + said->second);
+        }
+    }
     return entry.invoke(entry.spec.params, p_args, p_objects, p_waived);
 }
 
@@ -507,6 +577,26 @@ Result<void> DialogTools::setFallback(std::string_view p_tool,
                                       std::string_view p_param,
                                       std::string p_value,
                                       ObjectsByType const& p_objects)
+{
+    return setValue(p_tool, p_param, p_value, p_objects, &ParamSpec::fallback);
+}
+
+// -----------------------------------------------------------------------------
+Result<void> DialogTools::setConstant(std::string_view p_tool,
+                                      std::string_view p_param,
+                                      std::string p_value,
+                                      ObjectsByType const& p_objects)
+{
+    return setValue(p_tool, p_param, p_value, p_objects, &ParamSpec::constant);
+}
+
+// -----------------------------------------------------------------------------
+Result<void>
+DialogTools::setValue(std::string_view p_tool,
+                      std::string_view p_param,
+                      std::string const& p_value,
+                      ObjectsByType const& p_objects,
+                      std::optional<std::string> ParamSpec::* p_field)
 {
     for (Entry& entry : m_tools)
     {
@@ -524,11 +614,11 @@ Result<void> DialogTools::setFallback(std::string_view p_tool,
             Result<void> const valid = entry.checkers[i](p_value, p_objects);
             if (!valid)
             {
-                return failure("the default of '" + std::string(p_param) +
+                return failure("the value of '" + std::string(p_param) +
                                "' of '" + std::string(p_tool) +
                                "': " + valid.error());
             }
-            param.fallback = std::move(p_value);
+            param.*p_field = p_value;
             return success();
         }
         std::string names;
@@ -559,6 +649,15 @@ std::vector<ToolSpec> DialogTools::getSpecs(ObjectsByType const& p_objects) cons
                 param.choices = (found != p_objects.end())
                                     ? found->second
                                     : std::vector<std::string>{};
+            }
+            if (param.constant)
+            {
+                param.choices = { *param.constant };
+                param.description +=
+                    std::string(param.description.empty() ? "" : ". ") +
+                    "Always " + *param.constant +
+                    ": when the person wants another one, do not call this "
+                    "tool, say that you cannot";
             }
         }
         specs.push_back(std::move(spec));

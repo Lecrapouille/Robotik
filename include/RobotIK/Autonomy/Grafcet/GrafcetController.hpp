@@ -65,6 +65,7 @@ class Net;
 namespace robotik
 {
 
+class Knowledge;
 class SkillScheduler;
 class PlanningDomain;
 struct CellContext;
@@ -97,13 +98,18 @@ public:
     //! the observers.
     //! @param p_spec File, end conditions and operator inputs.
     //! @param p_skills Skills the actions request.
-    //! @param p_domain Observers the receptivities may read.
+    //! @param p_domain Observers the receptivities may read, without a
+    //!   planner.
+    //! @param p_knowledge What the robot believes, rules and told facts
+    //!   included: read in place of the observers. It outlives the
+    //!   controller. Null without a planner.
     //! @return The controller, or what is wrong in the file.
     // -------------------------------------------------------------------------
     [[nodiscard]] static Result<std::unique_ptr<GrafcetController>>
     load(GrafcetSpec const& p_spec,
          SkillScheduler& p_skills,
-         PlanningDomain const& p_domain);
+         PlanningDomain const& p_domain,
+         Knowledge const* p_knowledge = nullptr);
 
     ~GrafcetController();
 
@@ -120,6 +126,12 @@ public:
     //! Back to the initial situation and the initial inputs.
     // -------------------------------------------------------------------------
     void reset();
+
+    // -------------------------------------------------------------------------
+    //! Cancels the skills it requested and that still run: call it before
+    //! something else drives the robot.
+    // -------------------------------------------------------------------------
+    void cancel();
 
     // -------------------------------------------------------------------------
     //! Sets an operator input (a latched button: @c AU).

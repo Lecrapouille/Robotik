@@ -153,4 +153,14 @@ void closeLibrary(void* p_library)
 
 #endif
 
+// -----------------------------------------------------------------------------
+bool hasThreads() noexcept
+{
+#if defined(__EMSCRIPTEN__)
+    return false;
+#else
+    return true;
+#endif
+}
+
 } // namespace robotik::os

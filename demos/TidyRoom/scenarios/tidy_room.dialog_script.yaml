@@ -1,0 +1,7 @@
+# What the scripted model answers in tidy_room.scenario.yaml.
+exchanges:
+  - heard: "Bonjour, tu peux ranger la chambre ?"
+    say: "Je m'en occupe."
+  - heard: "Dans la boîte à animaux."
+    call: tell_belongs
+    args: { box: animal_box }

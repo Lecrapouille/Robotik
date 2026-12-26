@@ -1,0 +1,17 @@
+# A recipe of pick_and_place_role.scenario.yaml: put one cube in one bin.
+# It achieves (in ?cube ?bin): the mission writes the objects of the goal
+# under the keys cube and bin. Nothing here handles a
+# failure: when a step fails, the planner takes over from what the robot
+# believes then.
+BehaviorTree:
+  Sequence:
+    name: Quick pick
+    children:
+      - Action: { name: "Detect(${cube})" }
+      - Action: { name: "Approach(${cube})" }
+      - Action: { name: "Reach(${cube})" }
+      - Action: { name: "Grasp(${cube})" }
+      - Action: { name: "Approach(${cube})" }
+      - Action: { name: "Transit(${bin})" }
+      - Action: { name: "Approach(${bin})" }
+      - Action: { name: Release }

@@ -45,12 +45,16 @@
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Common/Status.hpp"
 #include "RobotIK/Common/TreeTypes.hpp"
+#include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Mission/MissionSpec.hpp"
 #include "RobotIK/Robot/RobotTeam.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 
 #include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -61,7 +65,10 @@
 namespace robotik
 {
 
+class CameraFeed;
+class MethodRunner;
 class MissionDialog;
+class Supervisor;
 
 // ****************************************************************************
 //! Robots of a team doing a job together, replayable from a seed.
@@ -141,9 +148,9 @@ public:
     //! RobotContext::dt is the time since the previous decision update. The
     //! first update uses @p p_dt. Decisions are not updated if the clock has
     //! not advanced; see @ref stalledSteps. With a decision period
-    //! (@c MissionSpec::controller.decision_period), the decisions are
-    //! updated once the period went by, and the robots move at each step in
-    //! between. Calls @ref start first if it was not called.
+    //! (@c MissionSpec::controller.decision_period), the tree, the planner or
+    //! the role decides once the period went by; the skills and the robots
+    //! move at each step in between. Calls @ref start first if it was not called.
     //!
     //! @code
     //! while (mission.status() == robotik::Status::RUNNING ||
@@ -224,8 +231,70 @@ public:
     //! @throws std::runtime_error when the domain, the goal, the objects and
     //!   the bindings do not agree (every problem is listed), or when the
     //!   controller is a behavior tree.
+    //!
+    //! The goal replaces the one in progress, whose skills are cancelled. In a
+    //! mission with a role (@ref RoleSpec) use @ref getAgenda instead: a goal
+    //! given here is dropped when the agenda starts its next one.
     // -------------------------------------------------------------------------
     void achieve(PlannerSpec p_spec);
+
+    // -------------------------------------------------------------------------
+    //! Gives a goal to a robot that has a role (@ref RoleSpec): the agenda
+    //! does it when its turn comes, with a recipe or with the planner, and
+    //! asks a person when something is missing. The program does not wait.
+    //!
+    //! @code
+    //! robotik::GoalId const box =
+    //!     mission.submit("(in red_cube box)").take();
+    //! while (!robotik::isOver(*mission.getGoalState(box)))
+    //!     mission.step(dt);
+    //! @endcode
+    //!
+    //! @param p_goal Literals to reach together, in PDDL.
+    //! @param p_speaker Who asked, told the result; empty: the program.
+    //! @return The number of the goal, or why it cannot be one: no role, a
+    //!   literal that does not fit the domain, too many goals that wait.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<GoalId> submit(std::vector<Literal> p_goal,
+                                        std::string p_speaker = {});
+
+    //! Same, for one literal as a scenario writes it.
+    [[nodiscard]] Result<GoalId> submit(std::string_view p_goal);
+
+    // -------------------------------------------------------------------------
+    //! Drops a goal: its skills end at the next decision, the other goals
+    //! stay.
+    //! @return False when it is over already, or unknown.
+    // -------------------------------------------------------------------------
+    bool cancel(GoalId p_goal);
+
+    // -------------------------------------------------------------------------
+    //! @return Where a goal is, or nothing (@ref Agenda::getState).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<GoalState> getGoalState(GoalId p_goal) const;
+
+    // -------------------------------------------------------------------------
+    //! @return What the robot believes, as facts of the PDDL domain; null
+    //!   without a planner, or before @ref start.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Knowledge const* getKnowledge() const;
+
+    // -------------------------------------------------------------------------
+    //! @param p_literal A literal, @c "(tidy red_brick)".
+    //! @return Whether the robot believes it now; why the literal cannot be
+    //!   read (unknown predicate, no planner).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<Truth> evaluate(std::string_view p_literal) const;
+
+    // -------------------------------------------------------------------------
+    //! A person tells something: the robot believes it (@ref Beliefs::learn)
+    //! and revises what it contradicts (@ref PlanningDomain::ask). With a
+    //! role, the plan in progress is made again when the fact is new and is
+    //! about one of its objects; a goal that waited for this answer starts
+    //! again. Any other fact changes nothing to what the robot does.
+    //! @param p_fact What was said, its arguments as entity ids.
+    // -------------------------------------------------------------------------
+    void learn(ToldFact p_fact);
 
     // -------------------------------------------------------------------------
     //! Stops ticking the controller (behavior tree, plan); the robots,
@@ -236,6 +305,26 @@ public:
     {
         m_controller_stopped = true;
     }
+
+    // -------------------------------------------------------------------------
+    //! A person said stop: the tree, the plan or the GRAFCET in progress is
+    //! left and its skills are cancelled; the robots, the sensors and the
+    //! dialog go on. Without this, a tree asks for its skills again at its
+    //! next tick. The next request of a person starts a tree again; a plan
+    //! asked by a person is dropped; a GRAFCET waits for
+    //! @ref resumeController. A robot with a role keeps its goals: the one in
+    //! progress goes on after @ref resumeController, and the time of the
+    //! pause does not count in the timeout of a recipe. To drop them, use
+    //! @ref Agenda::stop.
+    // -------------------------------------------------------------------------
+    void pauseController();
+
+    // -------------------------------------------------------------------------
+    //! Ends a pause: a tree starts again from its root, a plan of
+    //! the scenario is made again from the beliefs of now, a GRAFCET goes on
+    //! from its step. No effect without a pause.
+    // -------------------------------------------------------------------------
+    void resumeController();
 
     // -------------------------------------------------------------------------
     //! Operator mode: the robots and sensors keep running, the behavior
@@ -307,6 +396,22 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! @return What the robots have to do, or null without a role
+    //!   (@ref MissionSpec::role).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Agenda* getAgenda();
+
+    //! @copydoc getAgenda()
+    [[nodiscard]] Agenda const* getAgenda() const;
+
+    // -------------------------------------------------------------------------
+    //! @return Each try to reach a goal of the role since the reset: which
+    //!   recipe or plan, and how it ended. Empty without a role. Include
+    //!   @c RobotIK/Mission/Agenda.hpp to read them.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<Attempt const> getAttempts() const;
+
+    // -------------------------------------------------------------------------
     //! @return Observers and bindings of the PDDL planner. Fill them before
     //!   @ref start; they are used when the controller is a @c planner (see
     //!   @ref PlanningDomain).
@@ -323,29 +428,17 @@ public:
     }
 
     //! @return The planner controller, or null when the mission has none.
-    [[nodiscard]] PlanExecutor* planner()
-    {
-        return m_executor.get();
-    }
+    [[nodiscard]] PlanExecutor* planner();
 
     //! @return The planner controller, read only (reports, panels).
-    [[nodiscard]] PlanExecutor const* planner() const
-    {
-        return m_executor.get();
-    }
+    [[nodiscard]] PlanExecutor const* planner() const;
 
     //! @return The GRAFCET controller, or null when the mission has none
     //!   (operator buttons: @ref GrafcetController::pulse).
-    [[nodiscard]] GrafcetController* grafcet()
-    {
-        return m_grafcet.get();
-    }
+    [[nodiscard]] GrafcetController* grafcet();
 
     //! @return The GRAFCET controller, read only (reports, panels).
-    [[nodiscard]] GrafcetController const* grafcet() const
-    {
-        return m_grafcet.get();
-    }
+    [[nodiscard]] GrafcetController const* grafcet() const;
 
     // -------------------------------------------------------------------------
     //! @return Behavior tree, or null if the controller has none. With a
@@ -402,10 +495,7 @@ public:
     //! @return The camera whose frame gave the last detections of
     //!   @ref perception (a robot's or the cell's), or null before the
     //!   first frame: an interface draws the boxes on that picture only.
-    [[nodiscard]] Camera const* getDetectionCamera() const
-    {
-        return m_detection_camera;
-    }
+    [[nodiscard]] Camera const* getDetectionCamera() const;
 
     // --- Measures: metrics, conditions, queries ------------------------------
 
@@ -617,20 +707,9 @@ protected:
 
 private:
 
-    //! Feeds the beliefs from the camera frames of every robot.
-    void connectPerception();
-    //! Gives the pictures taken during the move of the step to the
-    //! perception, and its detections to the beliefs.
-    void perceive();
-    //! Adds the generic skills (@c Home, @c Stop...) to the scheduler.
-    void addSkills();
-    //! Builds the behavior tree of the mission, if it has one.
-    void loadTree();
     //! Clock of the behavior trees and of the planner: the clock of the
     //! team, as the time point BlackThorn reads.
     [[nodiscard]] TreeClock treeClock() const;
-    //! The queries of the mission: skills, beliefs and inputs.
-    [[nodiscard]] std::vector<ConditionQuery> missionQueries() const;
 
     //! The robots, their devices and their clock.
     RobotTeam& m_team;
@@ -646,19 +725,8 @@ private:
     Beliefs m_beliefs;
     //! What the planner, the tree conditions and the cell skills read.
     CellContext m_cell_context{ m_beliefs };
-    //! Camera of the last frame given to the perception, or null.
-    Camera const* m_detection_camera = nullptr;
-    //! A camera that took a picture during the move of the step, and the
-    //! robot (or the cell) that carries it.
-    struct TakenPicture
-    {
-        Camera* camera;
-        RobotRuntime* carrier;
-    };
-    //! The pictures taken during the move, given to the perception after it
-    //! (@ref perceive): the detectors never run inside the step of the
-    //! robots. One place per camera, reserved by @ref connectPerception.
-    std::vector<TakenPicture> m_taken;
+    //! From the pictures of the cameras to the beliefs.
+    std::unique_ptr<CameraFeed> m_cameras;
     //! Detectors run on every camera frame.
     PerceptionPipeline m_perception;
     //! Scheduler of every skill.
@@ -667,10 +735,6 @@ private:
     std::vector<RobotContext> m_contexts;
     //! Factory of the behavior tree nodes.
     std::unique_ptr<bt::NodeFactory> m_factory;
-    //! Blackboard of the behavior tree.
-    std::shared_ptr<bt::Blackboard> m_blackboard;
-    //! Behavior tree of the mission, or null.
-    std::unique_ptr<bt::Tree> m_tree;
     //! Last controller status.
     Status m_status = Status::IDLE;
     //! @ref start was called.
@@ -683,6 +747,8 @@ private:
     bool m_ticked = false;
     //! Clock at the last tick of the decision side.
     Seconds m_last_tick{};
+    //! Clock at the last decision.
+    Seconds m_last_decision{};
     //! See @ref stalledSteps.
     std::uint64_t m_stalled_steps = 0U;
     //! Queries of the mission.
@@ -693,12 +759,13 @@ private:
     bool m_suspended = false;
     //! Observers and bindings given by the program.
     PlanningDomain m_planning;
-    //! After the factory and the scheduler it uses.
-    std::unique_ptr<PlanExecutor> m_executor;
-    //! GRAFCET of the mission, or null. After the scheduler it uses.
-    std::unique_ptr<GrafcetController> m_grafcet;
+    //! What drives the robots now: a tree, a plan or a GRAFCET. After the
+    //! factory, the scheduler and the observers it uses.
+    std::unique_ptr<MethodRunner> m_runner;
     //! The conversation with the people; null without @c dialog: section.
     std::unique_ptr<MissionDialog> m_dialog;
+    //! Chooses the goals and the methods of a role; null without one.
+    std::unique_ptr<Supervisor> m_supervisor;
 };
 
 // ----------------------------------------------------------------------------

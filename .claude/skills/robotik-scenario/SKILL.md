@@ -21,6 +21,12 @@ Unknown keys are refused at load (exit 1, "did you mean"): a new key needs
 its name in the `checkKeys` list of the reader (`ConfigNode::checkKeys`).
 Free values of the scenario logic go under `scenario.parameters` (not checked). Quote a
 text with a comma inside a flow map `{ name: "a, b" }`.
+`mission:` (section or `x.mission.yaml`) replaces `controller:` for a robot with a role
+(`serve`, `rest`, `goals`, `planning`; no steps): doc/concepts/13-roles.md.
+`recipes:` of a mission: `{ achieves: (in ?cube box), when: ..., behavior_tree: | grafcet:, exclusive, timeout }`,
+tried before the planner; the object of `?cube` is the key `cube` of the tree.
+`keep: (tidy ?toy)`: what must stay true, restored one object at a time (`demos/TidyRoom`);
+assert `mission.keep.satisfied|violated|unknown`. `planning.rules: x.pl`: rules in Prolog.
 Edit `demos/...` (or `doc/tutorials/HelloWorld/...`), then `make <target>` (it overwrites `build/`).
 File names carry their role (doc/concepts/02-worlds-scenarios-experiments.md): `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
 `x.rl.yaml` (RL scenario), `x.bt.yaml`, `x.domain.pddl`,
@@ -181,7 +187,7 @@ Scenario section:
           - walk_to: counter           # run_to, follow_path, follow (beside: left/right), turn_to, teleport
           - turn_to: robot             # target = place | entity | entity.frame | [x, y]
           - say: { id: hello, text: "Hello", to: robot }   # (said woman hello)
-          - wait: [1, 3]               # wait_until, play, expression, show/hide, set/add, start/stop, choose
+          - wait: [1, 3]               # wait_until, play, expression, show/hide, move_object: { object: id, to: [x, y] | entity }, set/add, start/stop, choose
           - parallel:                  # branches at once (one action, or a list); one channel each:
               - walk_to: desk          #   body (moves, play, teleport, show), voice (say), face (expression)
               - say: "On my way"       # a say beside a move does not turn to its listener

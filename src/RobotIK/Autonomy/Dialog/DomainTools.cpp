@@ -50,6 +50,65 @@ objectsByType(DomainSchema const& p_domain,
 }
 
 // -----------------------------------------------------------------------------
+std::vector<ParamSpec> paramsOf(PredicateSchema const& p_predicate)
+{
+    std::vector<std::string> const& types = p_predicate.types;
+    std::vector<ParamSpec> params;
+    for (std::size_t i = 0U; i < types.size(); ++i)
+    {
+        std::string name = types[i];
+        if (std::count(types.begin(), types.end(), types[i]) > 1)
+        {
+            auto const rank =
+                std::count(types.begin(),
+                           types.begin() + static_cast<std::ptrdiff_t>(i),
+                           types[i]);
+            name += std::to_string(rank + 1);
+        }
+        params.push_back(ParamSpec{ .name = std::move(name),
+                                    .description = "A " + types[i],
+                                    .kind = types[i] });
+    }
+    return params;
+}
+
+// -----------------------------------------------------------------------------
+Result<void> bindFacts(DialogTools& p_tools,
+                       DomainSchema const& p_domain,
+                       std::span<AskRule const> p_rules)
+{
+    for (AskRule const& rule : p_rules)
+    {
+        std::string const where = "fact a person may tell "
+                                  "(PlanningDomain::ask): ";
+        auto const found = p_domain.predicates.find(rule.predicate);
+        if (found == p_domain.predicates.end())
+        {
+            return failure(where + "the domain '" + p_domain.name +
+                           "' has no predicate '" + rule.predicate + "'");
+        }
+        PredicateSchema const& predicate = found->second;
+        if (predicate.derived || predicate.types.empty())
+        {
+            return failure(where + "'" + rule.predicate + "' is " +
+                           (predicate.derived ? "derived"
+                                              : "without argument"));
+        }
+        std::string description =
+            "The person tells the robot that (" + predicate.name + " ...)";
+        if (!predicate.comment.empty())
+        {
+            description += ": " + predicate.comment;
+        }
+        p_tools.bindFact(std::string(FACT_TOOL_PREFIX) + predicate.name,
+                         description + ".",
+                         predicate.name,
+                         paramsOf(predicate));
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 Result<void>
 bindGoals(DialogTools& p_tools,
           DomainSchema const& p_domain,
@@ -69,25 +128,6 @@ bindGoals(DialogTools& p_tools,
             return failure("offered goal (PlanningDomain::offer): '" + name +
                            "' is derived; offer the predicates it is made of");
         }
-        std::vector<ParamSpec> params;
-        for (std::size_t i = 0U; i < predicate.types.size(); ++i)
-        {
-            std::string const& type = predicate.types[i];
-            std::size_t const same = static_cast<std::size_t>(
-                std::count(predicate.types.begin(), predicate.types.end(), type));
-            std::string param_name = type;
-            if (same > 1U)
-            {
-                std::size_t rank = static_cast<std::size_t>(std::count(
-                    predicate.types.begin(),
-                    predicate.types.begin() + static_cast<std::ptrdiff_t>(i),
-                    type));
-                param_name += std::to_string(rank + 1U);
-            }
-            params.push_back(ParamSpec{ .name = param_name,
-                                        .description = "A " + type,
-                                        .kind = type });
-        }
         std::string description =
             "Make (" + predicate.name + (predicate.types.empty() ? "" : " ...") +
             ") true";
@@ -98,7 +138,7 @@ bindGoals(DialogTools& p_tools,
         p_tools.bindGoal(std::string(GOAL_TOOL_PREFIX) + predicate.name,
                          description + ".",
                          predicate.name,
-                         std::move(params));
+                         paramsOf(predicate));
     }
     return success();
 }

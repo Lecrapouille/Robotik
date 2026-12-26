@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cctype>
 #include <stdexcept>
+#include <utility>
 
 namespace robotik
 {
@@ -43,6 +44,13 @@ static constexpr char const* CLASSIFY_RULES =
     "not know the answer (\"I don't know\", \"je ne sais pas\", \"no idea\"). "
     "A vague, empty or off-topic reply is false. value is the answer the "
     "reply gives, if any. Answer by calling classify_reply.";
+
+//! Rules to put into words what the robot says by itself.
+static constexpr char const* PHRASE_RULES =
+    "The robot must now say what is written below to the person. Say it in "
+    "one short sentence, in your role and in the language you speak with "
+    "them. Keep its meaning and every fact; add nothing. A question stays a "
+    "question. Write only the sentence, as spoken words.";
 
 // -----------------------------------------------------------------------------
 //! @return "a=1, b=2" for the prompt.
@@ -95,10 +103,130 @@ void Conversation::hear(std::string_view p_speaker, std::string_view p_text)
 }
 
 // -----------------------------------------------------------------------------
+void Conversation::tell(std::string p_code,
+                        std::string p_text,
+                        std::string p_to)
+{
+    m_outbox.push_back({ .code = std::move(p_code),
+                         .text = std::move(p_text),
+                         .speaker = std::move(p_to) });
+}
+
+// -----------------------------------------------------------------------------
+void Conversation::ask(std::string p_tool,
+                       ToolArgs p_args,
+                       std::string p_param,
+                       std::string p_question,
+                       std::string p_speaker)
+{
+    m_outbox.push_back({ .code = "ask_" + p_param,
+                         .text = std::move(p_question),
+                         .tool = std::move(p_tool),
+                         .args = std::move(p_args),
+                         .param = std::move(p_param),
+                         .speaker = std::move(p_speaker) });
+}
+
+// -----------------------------------------------------------------------------
+void Conversation::drop()
+{
+    std::erase_if(m_outbox,
+                  [](Outgoing const& p_outgoing) noexcept
+                  { return !p_outgoing.tool.empty(); });
+    // A sentence being put into words is still said.
+    bool const says =
+        m_pending == Pending::Phrase && m_outgoing.tool.empty();
+    if (m_pending != Pending::None && !says)
+    {
+        m_model.cancel(m_ticket);
+        m_pending = Pending::None;
+    }
+    endRequest();
+}
+
+// -----------------------------------------------------------------------------
+bool Conversation::withdraw(std::string_view p_tool)
+{
+    bool const asked = !m_tool.empty() && m_tool == p_tool;
+    bool const saying =
+        m_pending == Pending::Phrase && m_outgoing.tool == p_tool;
+    if (asked || saying)
+    {
+        drop();
+        return asked;
+    }
+    std::erase_if(m_outbox,
+                  [p_tool](Outgoing const& p_outgoing) noexcept
+                  { return p_outgoing.tool == p_tool; });
+    return false;
+}
+
+// -----------------------------------------------------------------------------
+Conversation::Step Conversation::speak(ObjectsByType const& p_objects)
+{
+    // A question waits for the end of the form being filled; a sentence
+    // does not.
+    auto const next = std::ranges::find_if(
+        m_outbox,
+        [this](Outgoing const& p_outgoing) noexcept
+        { return p_outgoing.tool.empty() || m_tool.empty(); });
+    if (next == m_outbox.end())
+    {
+        return Idle{};
+    }
+    m_outgoing = std::move(*next);
+    m_outbox.erase(next);
+    if (m_model.isInstant())
+    {
+        // A script knows the words of the persons, not those of the robot.
+        return deliver({}, p_objects);
+    }
+    LanguageModel::Request request;
+    request.messages.push_back({ LanguageModel::Message::Role::System,
+                                 m_settings.system + "\n" + PHRASE_RULES });
+    request.messages.push_back(
+        { LanguageModel::Message::Role::User, m_outgoing.text });
+    m_ticket = m_model.submit(std::move(request));
+    m_pending = Pending::Phrase;
+    return Thinking{};
+}
+
+// -----------------------------------------------------------------------------
+Conversation::Step Conversation::deliver(std::string p_words,
+                                         ObjectsByType const& p_objects)
+{
+    Outgoing out = std::exchange(m_outgoing, Outgoing{});
+    std::string text = p_words.empty() ? std::move(out.text) : std::move(p_words);
+    said(text);
+    if (out.tool.empty())
+    {
+        return Say{ std::move(text),
+                    std::move(out.code),
+                    std::move(out.speaker) };
+    }
+    m_tool = std::move(out.tool);
+    m_args = std::move(out.args);
+    m_speaker = std::move(out.speaker);
+    m_asked = out.param;
+    m_question = text;
+    m_questions = 1U;
+    std::vector<std::string> choices;
+    for (ToolProblem& problem : m_tools.check(m_tool, m_args, p_objects))
+    {
+        if (problem.param == out.param)
+        {
+            choices = std::move(problem.choices);
+        }
+    }
+    return Ask{ m_tool, std::move(out.param), std::move(text), std::move(choices) };
+}
+
+// -----------------------------------------------------------------------------
 void Conversation::reset()
 {
     m_messages.clear();
     m_inbox.clear();
+    m_outbox.clear();
     m_speaker.clear();
     if (m_pending != Pending::None)
     {
@@ -143,9 +271,41 @@ bool Conversation::isOffered(std::string_view p_tool) const
 }
 
 // -----------------------------------------------------------------------------
-Conversation::Step Conversation::update(std::string_view p_context,
+std::optional<Conversation::Call> Conversation::hearKeyword()
+{
+    for (std::size_t i = 0U; i < m_inbox.size(); ++i)
+    {
+        std::string tool = m_tools.matchKeyword(m_inbox[i].second);
+        if (tool.empty() || !isOffered(tool))
+        {
+            continue;
+        }
+        // What was said before it is no longer wanted.
+        for (std::size_t k = 0U; k <= i; ++k)
+        {
+            m_messages.push_back(
+                { LanguageModel::Message::Role::User, m_inbox[k].second });
+        }
+        std::string speaker = std::move(m_inbox[i].first);
+        m_inbox.erase(m_inbox.begin(),
+                      m_inbox.begin() + static_cast<std::ptrdiff_t>(i) + 1);
+        drop();
+        m_speaker = speaker;
+        return Call{ std::move(tool), {}, {}, std::move(speaker) };
+    }
+    return std::nullopt;
+}
+
+// -----------------------------------------------------------------------------
+Conversation::Step Conversation::update(Describer const& p_context,
                                         ObjectsByType const& p_objects)
 {
+    // A keyword (stop) wins over everything: it does not wait for the model
+    // that thinks, nor for the sentences heard before it.
+    if (std::optional<Call> urgent = hearKeyword())
+    {
+        return std::move(*urgent);
+    }
     if (m_pending != Pending::None)
     {
         std::optional<Result<LanguageModel::Reply>> reply = m_model.poll(m_ticket);
@@ -155,6 +315,14 @@ Conversation::Step Conversation::update(std::string_view p_context,
         }
         Pending const pending = m_pending;
         m_pending = Pending::None;
+        if (pending == Pending::Phrase)
+        {
+            // Without words of the model, the plain ones: the robot never
+            // stays silent because a server is down.
+            return deliver(*reply ? std::string(detail::trim(reply->value().text))
+                                  : std::string(),
+                           p_objects);
+        }
         if (!*reply)
         {
             std::string const why = "the language model failed: " + reply->error();
@@ -167,22 +335,25 @@ Conversation::Step Conversation::update(std::string_view p_context,
         }
         return onExtracted(reply->value(), p_objects);
     }
-    if (m_inbox.empty())
+    // The robot fills a form with one person: the words of another one are
+    // not an answer. They wait for the end of this request. A question for
+    // nobody in particular is for the first who answers.
+    bool const anybody = m_tool.empty() || m_speaker.empty();
+    auto const next =
+        anybody
+            ? m_inbox.begin()
+            : std::ranges::find(m_inbox,
+                                m_speaker,
+                                &std::pair<std::string, std::string>::first);
+    if (next == m_inbox.end())
     {
-        return Idle{};
+        return speak(p_objects);
     }
-    auto [speaker, text] = std::move(m_inbox.front());
-    m_inbox.pop_front();
+    auto [speaker, text] = std::move(*next);
+    m_inbox.erase(next);
     m_messages.push_back({ LanguageModel::Message::Role::User, text });
 
-    // A keyword (stop) wins over everything, without the model.
-    std::string const keyword = m_tools.matchKeyword(text);
-    if (!keyword.empty() && isOffered(keyword))
-    {
-        endRequest();
-        return Call{ keyword, {}, {}, std::move(speaker) };
-    }
-    if (m_tool.empty())
+    if (anybody)
     {
         m_speaker = speaker;
     }
@@ -200,14 +371,18 @@ Conversation::Step Conversation::update(std::string_view p_context,
 }
 
 // -----------------------------------------------------------------------------
-void Conversation::extract(std::string_view p_context,
+void Conversation::extract(Describer const& p_context,
                            ObjectsByType const& p_objects)
 {
     LanguageModel::Request request;
     std::string const rules = m_settings.system + "\n" + EXTRACTION_RULES;
     request.messages.push_back({ LanguageModel::Message::Role::System, rules });
 
-    std::string now = "What you know now:\n" + std::string(p_context);
+    std::string now = "What you know now:\n" + p_context();
+    if (!m_speaker.empty())
+    {
+        now += "\nThe person who speaks to you: " + m_speaker + ".";
+    }
     if (!m_tool.empty())
     {
         now += "\nA request is in progress: " + m_tool +
@@ -285,9 +460,10 @@ void Conversation::classify(std::string_view p_reply)
 }
 
 // -----------------------------------------------------------------------------
-Conversation::Step Conversation::onClassified(LanguageModel::Reply const& p_reply,
-                                              std::string_view p_context,
-                                              ObjectsByType const& p_objects)
+Conversation::Step
+Conversation::onClassified(LanguageModel::Reply const& p_reply,
+                           Describer const& p_context,
+                           ObjectsByType const& p_objects)
 {
     bool unknown = false;
     for (LanguageModel::ToolCall const& call : p_reply.calls)

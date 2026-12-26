@@ -275,6 +275,9 @@ struct EntityDesc
     std::string model_ref;
     //! Robot model file; empty for a shape created directly.
     std::filesystem::path model;
+    //! Folder of the model in its package: the files beside it (a learned
+    //! policy). @ref model may be a copy with absolute mesh paths, elsewhere.
+    std::filesystem::path model_folder;
     //! Primitive geometry, when there is no model.
     std::optional<ShapeDesc> shape;
     //! World pose; ignored when @ref attach is set.

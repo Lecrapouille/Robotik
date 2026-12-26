@@ -29,7 +29,7 @@ CXX_STANDARD := c++20
 
 #? The plugins to build: PLUGINS="A B" builds only A and B.
 PLUGINS ?= HelloWorld Chatbot Painter PickAndPlace DualArm LineFollower FlyBrain FactoryLine \
-    MicroDuck HumanoidWalk Reception MachineTending Webcam
+    MicroDuck HumanoidWalk Reception MachineTending TidyRoom Webcam
 override PLUGINS := $(sort $(PLUGINS))
 
 #? The folders of the sources of the plugins: PLUGIN_DIRS="demos ~/my_plugins".
@@ -50,7 +50,7 @@ $(foreach p,$(PLUGINS),$(if $(call plugin-dir,$p),,$(error plugin $p is not in P
 
 # A plugin is its <Name>.mk, and its app/app.mk when it has a program of its
 # own.
-SUBMAKEFILES := external/external.mk src/RobotIK/robotik.mk src/llm/llm.mk src/sim/sim.mk \
+SUBMAKEFILES := external/external.mk src/RobotIK/robotik.mk src/llm/llm.mk src/prolog/prolog.mk src/sim/sim.mk \
     src/host/host.mk src/run/run.mk src/capi/capi.mk examples/examples.mk demos/plugin.mk \
     $(foreach p,$(PLUGINS),$(call plugin-dir,$p)$p.mk $(wildcard $(call plugin-dir,$p)app/app.mk)) \
     tests/tests.mk
@@ -158,6 +158,13 @@ rt-witness: robotik-core
 .PHONY: check-links
 check-links:
 	@python3 tests/scripts/check_links.py .
+
+#? Play every scenario of the plugins that are built, without a window
+#? (DEMOS="TidyRoom DualArm" plays only those of these plugins).
+.PHONY: check-demos
+check-demos: robotik-sim
+	@python3 tests/scripts/check_demos.py $(BUILD)/bin/robotik-sim \
+	    $(BUILD)/lib/robotik/plugins $(DEMOS)
 
 #? Play a scenario of another simulator with robotik-run --external: the
 #? story hears the robot, the assertions pass, a wrong message is refused;

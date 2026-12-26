@@ -1,0 +1,24 @@
+# A robot keeps a room tidy. Its role says what must stay true, (tidy ?toy),
+# and nothing about the order of the toys.
+plugin:
+  id: robotik.tidy_room
+  name: Tidy room
+  version: 1.0.0
+  api_version: 1
+  category: Service
+  description: A robot on wheels puts the toys of a room in their boxes, one at a time, asks where a new toy goes, and starts again when a child takes one out.
+
+library:
+  entrypoint: librobotik_tidy_room.so
+
+resources:
+  packs:
+    - { id: robotik.robots.generic.arm6, version: "1.0" }
+    - { id: robotik.robots.generic.holonomic, version: "1.0" }
+    - { id: robotik.tools, version: "1.0" }
+
+scenarios:
+  directory: scenarios
+  entries:
+    - { id: tidy_room, name: Tidy room, file: tidy_room.scenario.yaml }
+    - { id: tidy_by_kind, name: Tidy by kind (Prolog), file: tidy_by_kind.scenario.yaml }

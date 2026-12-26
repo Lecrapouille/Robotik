@@ -1,0 +1,77 @@
+# Two visitors at the desk at the same time. Alice has a meeting and says no
+# more: the robot asks for her name. Bob speaks before she answers. His words
+# are not the answer of Alice, and her answer is not for him: each one is
+# registered with their own room.
+scenario:
+  id: two_visitors
+  description: Two visitors speak at the same time; each one gets their own answer.
+  world: worlds/hall.world.yaml
+  controller:
+    behavior_tree: scenarios/reception_llm.bt.yaml
+  seed: 1
+  perception: { fidelity: truth }
+  hearing: { fidelity: text }
+  clock: { time_of_day: "09:50" }
+  timeout: 60
+  stop_when: (event_done both)
+
+  dialog:
+    script: scenarios/two_visitors.dialog_script.yaml
+    system: >-
+      You are the reception robot of a company. You welcome visitors and
+      register their arrival. Answer in English, in one or two short
+      sentences.
+
+  story:
+    imports: [ scenarios/hall.story.yaml ]
+    events:
+      - id: alice_comes
+        actor: woman
+        start: (> time 1)
+        actions:
+          - walk_to: { target: robot, distance: 1.6 }
+          - say: { id: meeting, to: robot, text: "Hello, I have a meeting." }
+      - id: bob_comes
+        actor: man
+        start: (> time 1)
+        actions:
+          - walk_to: { target: robot, distance: 1.3 }
+      - id: bob_interrupts
+        actor: man
+        after: bob_comes
+        start: (asked robot name)
+        actions:
+          - say:
+              id: all
+              to: robot
+              text: "I am Bob Petit. I have a meeting with Mr Roux at 10:00."
+      - id: alice_answers
+        actor: woman
+        after: bob_interrupts
+        delay: 1
+        actions:
+          - say: { id: name, to: robot, text: "I am Alice Dupont." }
+      - id: alice_host
+        actor: woman
+        after: alice_answers
+        start: (asked robot host)
+        actions:
+          - say: { id: host, to: robot, text: "I come to see Ms Martin." }
+      - id: both
+        start: (= reception.registered 2)
+        actions: [ { wait: 12 } ]      # the robot ends its sentences
+
+  parameters:
+    reception:
+      appointments:
+        - { id: alice, visitor: Alice Dupont, host: Ms Martin, time: "10:00", room: meeting room A }
+        - { id: bob, visitor: Bob Petit, host: Mr Roux, time: "10:00", room: meeting room B }
+    sentences:
+      hello: "Hello, welcome!"
+
+  assertions:
+    - name: Alice is asked, Bob speaks, then Alice answers
+      sequence: [ (asked robot name), (said man all), (said woman name), (asked robot host) ]
+    - (= reception.registered 2)
+    - { condition: (not (said robot no_appointment)), phase: always }
+    - { condition: (not (said robot not_understood)), phase: always }

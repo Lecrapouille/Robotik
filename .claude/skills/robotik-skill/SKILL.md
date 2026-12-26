@@ -136,11 +136,16 @@ vocabulary only (private header src/RobotIK/Autonomy/BeliefQueries.hpp): `seen p
 `person_distance p`, `approach_speed p`, `approaching p`, `heard p id`,
 `memory k`, `time`. Typo or truth query (`distance`) = load error.
 `${key}` = string on the blackboard each tick (missing key: FAILURE).
+Also in the name of an `Action`: `Detect(${object})` (read when the node starts;
+default in the `Blackboard:` section, `controller.arguments` in the scenario). Prefer it to
+a tree per object.
 Reactive behaviors (Half-Life schedules): `ReactiveSelector` of branches,
 first = most urgent; `ReactiveSequence [Condition, skills]` stops when the
 condition turns false, `Sequence [Condition, skills]` tests it once. Example:
 `demos/Reception/scenarios/reception.bt.yaml`. Robot memory:
-`Beliefs::remember(k, v)` / `recall(k)`. People: `Beliefs::persons()`,
+`Beliefs::remember(k, v)` / `recall(k)`. What a person told:
+`Beliefs::learn({ predicate, args, speaker, time })` / `getTold()` (the planner
+reads it as a fact, unless the domain observes the predicate). People: `Beliefs::persons()`,
 `approachSpeed`, `floorDistance`. Speak: `Speaker::say` (actuator); hear:
 `Microphone::getHeard()` (sensor, written by the mission).
 
@@ -164,6 +169,12 @@ Scenario `controller.planner` (goal) + `scenarios/<x>.domain.pddl` + world
 action (BT node names; parameters go to the step blackboard). Missing
 observer/binding/kind → scenario refused with the list. Examples:
 `demos/PickAndPlace/src/PickPlacePlanning.cpp`, Painter `registerPlanning`.
+A predicate that follows from others: a `:derived` rule in the domain when an
+action changes it (planner and robot read the same rule), else a file
+`planner.rules: x.pl` (Prolog, optional library) or `planning().derive("full",
+[](Facts const& f, Args a){...})` (value of now only). Read a fact with
+`Mission::evaluate("(p a)")` / `getKnowledge()->query(...)`. Give a goal from C++:
+`Mission::submit("(on tea table)")` → `GoalId`, `getGoalState`, `cancel` (needs a role).
 Metrics `planner.plans|replans|steps|done`. Details: doc/concepts/08-pddl-planner.md.
 `method: pabt` (PA-BT): no search, a reactive tree grows from the goal with
 the same observers and bindings (`src/RobotIK/Autonomy/Planning/Backchaining.hpp`, private); reads

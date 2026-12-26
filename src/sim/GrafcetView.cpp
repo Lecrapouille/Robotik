@@ -117,7 +117,9 @@ bool grafcetView(App& p_app)
     }
     std::vector<tpne::Net> const& graphs = grafcet->graphs();
     std::shared_ptr<GrafcetViews>& views = p_app.ui.grafcet_views;
-    if (views == nullptr || views->controller != grafcet)
+    // A recipe loads its GRAFCET again: maybe at the address of another one.
+    if (views == nullptr || views->controller != grafcet ||
+        views->viewers.size() != graphs.size())
     {
         views = std::make_shared<GrafcetViews>();
         views->controller = grafcet;

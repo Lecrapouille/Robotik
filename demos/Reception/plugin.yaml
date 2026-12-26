@@ -35,6 +35,7 @@ scenarios:
     - { id: camera, name: Detect visitors with the head camera (YOLOX), file: camera.scenario.yaml }
     - { id: check_in, name: Check in a visitor, file: check_in.scenario.yaml }
     - { id: check_in_llm, name: Check in a visitor (language model), file: check_in_llm.scenario.yaml }
+    - { id: two_visitors, name: Two visitors at the same time, file: two_visitors.scenario.yaml }
 
 # Look across the open side of the lobby towards the reception desk.
 host:

@@ -53,9 +53,11 @@ static robotik::DialogTools tools()
 
 // -----------------------------------------------------------------------------
 //! Hears one sentence and gives the step that follows.
-static Conversation::Step say(Conversation& p_talk, std::string_view p_text)
+static Conversation::Step say(Conversation& p_talk,
+                              std::string_view p_text,
+                              std::string_view p_speaker = "operator")
 {
-    p_talk.hear("operator", p_text);
+    p_talk.hear(p_speaker, p_text);
     return p_talk.update("I see red_cube and blue_cube.", objects());
 }
 
@@ -236,12 +238,15 @@ namespace
 class SlowModel final: public robotik::LanguageModel
 {
 public:
+    // -----------------------------------------------------------------------------
     explicit SlowModel(bool p_fail) : m_fail(p_fail) {}
+    // -----------------------------------------------------------------------------
     Ticket submit(Request) override
     {
         m_polls = 0;
         return 7U;
     }
+    // -----------------------------------------------------------------------------
     std::optional<robotik::Result<Reply>> poll(Ticket) override
     {
         if (++m_polls < 3)
@@ -250,7 +255,9 @@ public:
             return robotik::Result<Reply>(robotik::failure("connection refused"));
         return robotik::Result<Reply>(Reply{ "Bonjour !", {} });
     }
+    // -----------------------------------------------------------------------------
     void cancel(Ticket p_ticket) override { cancelled.push_back(p_ticket); }
+    // -----------------------------------------------------------------------------
     std::string getName() const override { return "slow"; }
 
     std::vector<Ticket> cancelled; //!< Tickets the conversation forgot.
@@ -376,4 +383,206 @@ TEST(DomainTools, GoalsComeFromThePredicates)
         robotik::bindGoals(tools, domain, unknown);
     ASSERT_FALSE(refused);
     EXPECT_THAT(refused.error(), HasSubstr("no predicate 'flying'"));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Conversation, TheRobotOpensAFormByItself)
+{
+    robotik::DialogTools const all = tools();
+    ScriptedLanguageModel model(
+        { { .heard = "The red one", .call = "put", .args = { { "object", "red_cube" } } },
+          { .heard = "I don't know", .does_not_know = true } });
+    Conversation talk(all, model, {});
+    talk.tell("done", "It is done.");
+    talk.ask("put", { { "bin", "box" } }, "object", "Which cube is broken?", "bob");
+    EXPECT_TRUE(talk.hasToSpeak());
+
+    Conversation::Step step = talk.update("", objects());
+    auto const* words = std::get_if<Conversation::Say>(&step);
+    ASSERT_NE(words, nullptr);
+    EXPECT_EQ(words->code, "done");
+    EXPECT_EQ(words->text, "It is done.") << "a script keeps the plain words";
+
+    step = talk.update("", objects());
+    auto const* ask = std::get_if<Conversation::Ask>(&step);
+    ASSERT_NE(ask, nullptr);
+    EXPECT_EQ(ask->question, "Which cube is broken?");
+    EXPECT_THAT(ask->choices, ElementsAre("red_cube", "blue_cube"));
+    EXPECT_TRUE(talk.isWaitingForAnswer());
+    step = say(talk, "The red one", "bob");
+    auto const* call = std::get_if<Conversation::Call>(&step);
+    ASSERT_NE(call, nullptr);
+    EXPECT_EQ(call->args.at("object"), "red_cube");
+    EXPECT_EQ(call->args.at("bin"), "box") << "what the robot knew";
+
+    // Nobody answers: the form is dropped, the next sentence starts afresh.
+    talk.ask("put", {}, "object", "Which cube?", "bob");
+    (void)talk.update("", objects());
+    talk.drop();
+    EXPECT_FALSE(talk.isWaitingForAnswer());
+    EXPECT_TRUE(std::holds_alternative<Conversation::Idle>(talk.update("", objects())));
+}
+
+namespace
+{
+// ****************************************************************************
+//! A model with a voice of its own: it takes a step to answer, and
+//! translates what the robot has to say. It may be down.
+// ****************************************************************************
+class Translator final: public robotik::LanguageModel
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    Ticket submit(Request p_request) override
+    {
+        last = std::move(p_request);
+        m_polls = 0;
+        return 1U;
+    }
+
+    // -----------------------------------------------------------------------------
+    std::optional<robotik::Result<Reply>> poll(Ticket) override
+    {
+        if (m_polls++ == 0)
+        {
+            return std::nullopt;
+        }
+        if (down)
+        {
+            return robotik::Result<Reply>(robotik::failure("no server"));
+        }
+        return robotik::Result<Reply>(Reply{ "  C'est fait.\n", {} });
+    }
+
+    // -----------------------------------------------------------------------------
+    void cancel(Ticket) override
+    {
+        ++cancelled;
+    }
+
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] std::string getName() const override
+    {
+        return "translator";
+    }
+
+    Request last;      //!< Last request.
+    bool down = false; //!< The server does not answer.
+    int cancelled = 0; //!< Requests nobody waits for any more.
+
+private:
+
+    int m_polls = 0;
+};
+} // namespace
+
+// -----------------------------------------------------------------------------
+TEST(Conversation, ARealModelChoosesTheWords)
+{
+    robotik::DialogTools const all = tools();
+    Translator model;
+    Conversation talk(all, model, { .system = "You are a waiter. Speak French." });
+    for (bool const down : { false, true })
+    {
+        model.down = down;
+        talk.tell("done", "It is done.");
+        EXPECT_TRUE(std::holds_alternative<Conversation::Thinking>(talk.update("", objects())));
+        EXPECT_THAT(model.last.messages[0].text, HasSubstr("You are a waiter"));
+        EXPECT_EQ(model.last.messages[1].text, "It is done.");
+        EXPECT_TRUE(model.last.tools.empty()) << "words only";
+        (void)talk.update("", objects());
+        Conversation::Step const step = talk.update("", objects());
+        auto const* words = std::get_if<Conversation::Say>(&step);
+        ASSERT_NE(words, nullptr);
+        EXPECT_EQ(words->code, "done");
+        EXPECT_EQ(words->text, down ? "It is done." : "C'est fait.")
+            << "a robot whose server is down still speaks";
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(Conversation, StopDoesNotWaitForTheModel)
+{
+    // The model thinks for a long time about the first sentence.
+    robotik::DialogTools const all = tools();
+    Translator model;
+    Conversation talk(all, model, {});
+    Conversation::Step step = say(talk, "Prends un cube");
+    ASSERT_TRUE(std::holds_alternative<Conversation::Thinking>(step));
+    talk.hear("operator", "Le rouge");
+    step = say(talk, "Stop !");
+    auto const* call = std::get_if<Conversation::Call>(&step);
+    ASSERT_NE(call, nullptr) << "in the step that hears it";
+    EXPECT_EQ(call->tool, "stop");
+    EXPECT_EQ(model.cancelled, 1) << "nobody reads that answer";
+    // What was said before it is no longer wanted.
+    EXPECT_FALSE(talk.isThinking());
+    EXPECT_FALSE(talk.hasUnread());
+}
+
+// -----------------------------------------------------------------------------
+TEST(Tools, AConstantIsNotADefault)
+{
+    robotik::DialogTools all = tools();
+    robotik::ObjectsByType known = objects();
+    known["bin"].push_back("shelf");
+    ASSERT_TRUE(all.setConstant("put", "bin", "box", known));
+    EXPECT_FALSE(all.setConstant("put", "bin", "moon", known));
+
+    // Not said, or said right: the constant. The robot does not ask.
+    EXPECT_TRUE(all.check("put", { { "object", "red_cube" } }, known).empty());
+    for (robotik::ToolArgs const& args :
+         { robotik::ToolArgs{ { "object", "red_cube" } },
+           robotik::ToolArgs{ { "object", "red_cube" }, { "bin", " Box " } } })
+    {
+        auto const launch = all.call("put", args, known);
+        ASSERT_TRUE(launch) << launch.error();
+        EXPECT_EQ(launch.value().goal.at(0).atom.args.at(1), "box");
+    }
+    // Another value, although it exists: refused, and the message tells why.
+    auto const other = all.call(
+        "put", { { "object", "red_cube" }, { "bin", "shelf" } }, known);
+    ASSERT_FALSE(other);
+    EXPECT_NE(other.error().find("always box"), std::string::npos);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Conversation, OneRequestIsOnePerson)
+{
+    robotik::DialogTools const all = tools();
+    ScriptedLanguageModel model({ { .heard = "Take a cube", .call = "put" },
+                                  { .heard = "The red one",
+                                    .call = "put",
+                                    .args = { { "object", "red_cube" } } },
+                                  { .heard = "The blue one",
+                                    .call = "put",
+                                    .args = { { "object", "blue_cube" } } } });
+    Conversation talk(all, model, {});
+    talk.hear("alice", "Take a cube");
+    Conversation::Step step = talk.update("", objects());
+    ASSERT_TRUE(std::holds_alternative<Conversation::Ask>(step));
+
+    // Bob speaks first: his words are not the answer of Alice.
+    talk.hear("bob", "The blue one");
+    talk.hear("alice", "The red one");
+    step = talk.update("", objects());
+    auto const* call = std::get_if<Conversation::Call>(&step);
+    ASSERT_NE(call, nullptr);
+    EXPECT_EQ(call->args.at("object"), "red_cube");
+    EXPECT_EQ(call->speaker, "alice");
+    step = talk.update("", objects());
+    call = std::get_if<Conversation::Call>(&step);
+    ASSERT_NE(call, nullptr) << "then it is his turn";
+    EXPECT_EQ(call->args.at("object"), "blue_cube");
+    EXPECT_EQ(call->speaker, "bob");
+    // Anybody may stop the robot.
+    talk.hear("alice", "Take a cube");
+    (void)talk.update("", objects());
+    talk.hear("bob", "Stop!");
+    step = talk.update("", objects());
+    call = std::get_if<Conversation::Call>(&step);
+    ASSERT_NE(call, nullptr);
+    EXPECT_EQ(call->tool, "stop");
+    EXPECT_EQ(call->speaker, "bob");
 }

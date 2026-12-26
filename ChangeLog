@@ -1,4 +1,57 @@
 Next version:
+    * controller.decision_period: the skills now move at each step; only the
+      choice of the skill waits for the period
+    * One answer for a fact: (believed ...), a GRAFCET and the text given to
+      the language model read Knowledge, so rules and told facts count too
+    * Knowledge::evaluate on several literals: what they share is computed
+      once; mission.keep is judged once per decision
+    * A pause keeps the goal of a role, and does not count in the timeout of
+      a recipe; a told fact plans again only when it is new and about the goal;
+      a cancelled goal takes back its question
+    * A setting of the planner that is wrong is found at the start, also when
+      it waits for the request of a person
+    * Mission split: MethodRunner, CameraFeed, MissionQueries, StandardSkills
+    * make check-demos plays every scenario of the built plugins
+    * A role instead of a script: the section mission: (or x.mission.yaml)
+      says what a robot serves and where it rests; the mission plans, queues
+      the requests, asks a person when no plan is left, learns the answer
+    * mission.recipes: a behavior tree or a GRAFCET with the goal it achieves;
+      the supervisor runs it when it may start, checks the goal on the
+      beliefs, and gives the goal to the planner when it fails (never with
+      exclusive: true); --trace and --report tell each try
+    * mission.keep: what must stay true for every object; the robot restores
+      one object at a time, the least work first (PlanningDomain::estimate)
+    * A goal is done when the beliefs show it: else mission.unconfirmed, and
+      the robot says that it cannot see the result
+    * Behavior trees: keys in the names of the skills, Detect(${object});
+      controller.arguments gives their values
+    * TidyRoom: a robot on wheels keeps a room tidy
+    * doc/roadmap-missions.md: what comes next
+    * Knowledge: one place says whether a fact is true for the robot; it
+      computes the :derived rules of the domain with three values, and the
+      rules in C++ (PlanningDomain::derive)
+    * planner.rules: rules in Prolog (SWI-Prolog, optional library
+      robotik-prolog); unknown is not false, a typo is a load error
+    * Mission::submit, cancel, getGoalState, evaluate: a program gives goals
+      and follows them
+    * Stop also stops a behavior tree and a GRAFCET
+    * Dialog: one request is one person; the answer goes to who asked
+    * Reception: two visitors at once; the networks of the camera are not
+      loaded without a camera picture
+    * mission.keep.satisfied, violated, unknown; story action move_object
+    * TidyRoom: tidy means in the right box; tidy_by_kind learns where the
+      toys go from one example
+    * PlanningDomain::ask: a fact that a person may tell
+    * What a person tells is a belief with its author (Beliefs::learn); the
+      robot asks only when an answer would give a plan
+    * Planner: latency and background run the search in one thread kept for
+      the mission; a plan that no longer works is never started; a step reads
+      its preconditions again; PlanFailure tells why a goal is not reached
+    * Planner: two plain actions that touch the same fact do not overlap (a
+      robot went away while it was still taking the cup)
+    * A plan cancels only the skills it started; stop does not wait for the
+      language model
+    * Kairos 1.0.7
     * RobotIK builds on macOS and Windows; what depends on the system is in
       Common/Os.cpp alone
     * PeriodicThread: the same work at a fixed period, in a thread of its own

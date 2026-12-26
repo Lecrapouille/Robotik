@@ -2,7 +2,8 @@
 # model reads the words of the visitor. The dialog (dialog: of the scenario)
 # asks the missing details itself; when the request is complete, its tool
 # check_in writes (memory tool_CheckIn) and the tree starts CheckIn, which
-# reads the request filled.
+# reads the request filled. CheckIn answers the person who asked, also when
+# the robot looks at somebody else by then.
 BehaviorTree:
   Parallel:
     name: Reception
@@ -30,6 +31,5 @@ BehaviorTree:
                         - Sequence:
                             name: Register a visitor
                             children:
-                              - Condition: { name: "(and (memory tool_CheckIn) (not (memory answered_${person})))" }
+                              - Condition: { name: "(memory tool_CheckIn)" }
                               - Action: { name: CheckIn }
-                              - Action: { name: Remember(answered) }

@@ -43,6 +43,9 @@
 #include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
 
 #include "HttpLanguageModels.hpp"
+#ifdef ROBOTIK_HAS_PROLOG
+#    include "PrologRules.hpp"
+#endif
 
 #include "Compages/World/Entity.hpp"
 
@@ -389,6 +392,9 @@ openScenario(char const* p_file,
     }
     // The language models over HTTP, as robotik-run has them (once).
     robotik::addHttpLanguageModels();
+#ifdef ROBOTIK_HAS_PROLOG
+    robotik::addPrologRules(); // planner.rules: x.pl
+#endif
     if (p_plugins != nullptr && *p_plugins != '\0')
     {
         p_choices.plugins = p_plugins;

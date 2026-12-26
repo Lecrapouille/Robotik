@@ -7,6 +7,7 @@
 
 #include "main.hpp"
 
+#include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
 #include <algorithm>
@@ -476,6 +477,35 @@ TEST(PluginSession, OneArmHoldsTheTrayFromBelowWhileTheOtherDrillsIt)
     }
     // The drilling ran during the carry (required concurrency).
     EXPECT_GT(overlap, 4.0);
+}
+
+// -----------------------------------------------------------------------------
+TEST(PluginSession, TheRoomIsTidiedOneToyAtATime)
+{
+    std::filesystem::path const root = pluginsRoot() / "TidyRoom";
+    if (!std::filesystem::is_regular_file(root / "librobotik_tidy_room.so"))
+    {
+        GTEST_SKIP() << "tidy room plugin is not built";
+    }
+    robotik::StandaloneSimulation::PluginSetup setup;
+    setup.plugins = pluginsRoot();
+    auto opened = robotik::StandaloneSimulation::openPlugin(
+        root / "scenarios" / "tidy_room.scenario.yaml", std::move(setup));
+    ASSERT_TRUE(opened) << opened.error();
+    robotik::Simulation& simulation = opened.value().simulation();
+    for (int step = 0; step < 20000 && !simulation.finished(); ++step)
+    {
+        opened.value().step(robotik::Seconds(0.01));
+    }
+    EXPECT_TRUE(simulation.passed());
+    auto const attempts = simulation.mission().getAttempts();
+    ASSERT_GE(attempts.size(), 7U);
+    EXPECT_EQ(attempts[0].goal, "(tidy red_brick)") << "the nearest one";
+    // The child took it out: the robot did it twice.
+    EXPECT_EQ(std::ranges::count(attempts,
+                                 std::string("(tidy red_brick)"),
+                                 &robotik::Attempt::goal),
+              2);
 }
 
 // ----------------------------------------------------------------------------

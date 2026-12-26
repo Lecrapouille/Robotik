@@ -15,6 +15,10 @@
 //! skills are done; its effects hold). Events keep the order of the plan
 //! when:
 //! - one changes an atom the other reads, or both change it;
+//! - both steps are plain actions and one changes what the other reads: the
+//!   first one ends before the second one starts. PDDL gives no duration to a
+//!   plain action, but a skill has one, and it changes the world all along: a
+//!   robot leaves the kitchen when it starts to go, not when it arrives;
 //! - their steps need the same resource and one of them alone (an arm): the
 //!   first one ends before the second one starts.
 //!
@@ -66,6 +70,9 @@ struct StepFootprint
     ActionSchema::Phase end;
     //! Resources of the skills the step runs.
     std::vector<ResourceRequirement> resources;
+    //! A durative action tells what holds during the step; a plain one does
+    //! not, so nothing it touches is shared while it runs.
+    bool durative = false;
     //! Start coordinate: seconds for a temporal plan, rank for a sequential plan.
     double start_coordinate = 0.0;
     //! End coordinate in the same scale as start_coordinate.

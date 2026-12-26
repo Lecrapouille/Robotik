@@ -1,0 +1,48 @@
+# One role, three ways to work. The red cube has a GRAFCET, drawn and checked
+# by an automation engineer. Any cube has a short behavior tree. The planner
+# does the rest: the camera is lost when the tree looks for the green cube, so
+# the tree fails. The planner knows that the robot saw this cube before, and
+# picks it without looking again. Nobody wrote which one follows the other.
+scenario:
+  id: pick_and_place_role
+  description: The robot puts cubes in the bin with a GRAFCET, a behavior tree or a plan.
+  world: worlds/pick_place_chat_cell.world.yaml
+  seed: 42
+
+  mission:
+    role: You are a robot arm in a workshop. Answer in French, in one sentence.
+    serve: (in ?cube ?bin)
+    recipes:
+      - achieves: (in red_cube box)
+        when: (hand_empty)
+        grafcet: { file: scenarios/pick_and_place.grafcet.json, success: X11 }
+      - achieves: (in ?cube ?bin)
+        when: (hand_empty)
+        behavior_tree: scenarios/quick_pick.bt.yaml
+        timeout: 40
+    planning:
+      domain: scenarios/pick_and_place.domain.pddl
+      replan: { max: 10, delay: 0.5 }
+
+  dialog:
+    user:                             # each one when the robot is done
+      - "Mets le cube rouge dans le bac."
+      - "Et le vert aussi."
+    script: scenarios/pick_and_place_role.dialog_script.yaml
+    acknowledge: "D'accord."
+
+  perception: { fidelity: truth }     # the simulator gives the poses: no camera picture
+  hearing: { fidelity: text }
+
+  faults:
+    - { at: 5.0, resource: wrist_camera, action: disable }
+    - { at: 12.0, resource: wrist_camera, action: restore }
+
+  assertions:
+    - (inside red_cube box)
+    - (inside green_cube box)
+    - (== mission.done 2)
+    - (== mission.failed 0)
+    - (== mission.recipes 1)          # the GRAFCET; the tree failed
+    - { condition: (== (collision_count robot) 0), phase: always }
+    - (< time 60)

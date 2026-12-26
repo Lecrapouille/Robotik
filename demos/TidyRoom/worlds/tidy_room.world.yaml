@@ -1,0 +1,88 @@
+# A room of 5 m by 5 m seen from above: toys on the floor, two boxes against
+# the walls. The robot is a base with Mecanum wheels that carries an arm with
+# a vacuum cup. The toys are blocks 14 cm high, as the arm does not reach the
+# floor: their names and colours make the difference, not their shapes.
+world:
+  id: tidy_room
+  entities:
+    - id: base
+      use: robotik.robots.generic.holonomic.mecanum_base
+      pose: { position: [0, 0, 0.1] }
+      sensors:
+        ear: { type: microphone, range: 6.0 }
+      actuators:
+        voice: { type: speaker }
+    - id: arm
+      use: robotik.robots.generic.arm6.arm_6axis
+      attach: { parent: base.base_link, transform: { position: [0, 0, 0.12] } }
+    - id: vacuum
+      type: tool
+      model: robotik.tools.vacuum
+      attach: { parent: arm.flange, frame: tool_mount }
+      actuators:
+        gripper: { type: vacuum }
+
+    # The boxes. Their names say what goes in; the facts of the scenario say
+    # it to the planner.
+    - id: brick_box
+      type: prop
+      kind: box
+      words: [la boîte à briques, brick box]
+      shape: { type: container, size: [0.36, 0.36, 0.14] }
+      color: [0.2, 0.4, 0.9]
+      pose: { position: [-2.0, 1.0, 0.07] }
+    - id: animal_box
+      type: prop
+      kind: box
+      words: [la boîte à animaux, animal box]
+      shape: { type: container, size: [0.36, 0.36, 0.14] }
+      color: [0.2, 0.7, 0.3]
+      pose: { position: [2.2, 1.4, 0.07] }
+    - id: red_brick
+      type: prop
+      kind: brick
+      words: [la brique rouge, red brick]
+      shape: { type: box, size: [0.06, 0.06, 0.14] }
+      color: [0.9, 0.1, 0.1]
+      mass: 0.05
+      pose: { position: [1.1, 0.9, 0.07] }
+    - id: blue_brick
+      type: prop
+      kind: brick
+      words: [la brique bleue, blue brick]
+      shape: { type: box, size: [0.06, 0.06, 0.14] }
+      color: [0.1, 0.2, 0.9]
+      mass: 0.05
+      pose: { position: [-0.3, 1.5, 0.07] }
+    - id: yellow_brick
+      type: prop
+      kind: brick
+      words: [la brique jaune, yellow brick]
+      shape: { type: box, size: [0.06, 0.06, 0.14] }
+      color: [0.95, 0.8, 0.1]
+      mass: 0.05
+      pose: { position: [1.7, -0.2, 0.07] }
+    - id: lion
+      type: prop
+      kind: animal
+      words: [le lion, lion]
+      shape: { type: box, size: [0.06, 0.06, 0.14] }
+      color: [0.8, 0.55, 0.2]
+      mass: 0.05
+      pose: { position: [0.2, -1.5, 0.07] }
+    - id: elephant
+      type: prop
+      kind: animal
+      words: ["l’éléphant", elephant]
+      shape: { type: box, size: [0.06, 0.06, 0.14] }
+      color: [0.5, 0.5, 0.55]
+      mass: 0.05
+      pose: { position: [-1.4, -1.0, 0.07] }
+    - id: giraffe
+      type: prop
+      kind: animal
+      words: [la girafe, giraffe]
+      shape: { type: box, size: [0.06, 0.06, 0.14] }
+      color: [0.95, 0.65, 0.1]
+      mass: 0.05
+      pose: { position: [1.2, -1.3, 0.07] }

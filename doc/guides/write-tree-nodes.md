@@ -4,6 +4,8 @@
 
 In a behavior tree, an `Action` node runs the skill that has its name, and nothing more: it cannot give an argument to the skill. Often the tree knows something that the skill needs. The Painter demo paints a portrait in four colours. The skills `dip` (put the brush in a pot of paint) and `mark` (paint a line) are the same for each colour, but the tree must tell them which colour. In this guide you write a tree node that reads a value in the tree, gives it to the skill, and runs the skill.
 
+If the plugin has one skill per value (`Detect(red_cube)`, `Detect(green_cube)`), no C++ is needed: write `Detect(${object})` in the tree ([Keys in the names](../reference/05-behavior-tree-file.md#-keys-in-the-names)). This guide is for the other case: one skill that receives a value.
+
 You need to know how a tree runs skills ([A skill and a behavior tree](../tutorials/06-skills-and-a-behavior-tree.md)).
 
 ## 📖 The words

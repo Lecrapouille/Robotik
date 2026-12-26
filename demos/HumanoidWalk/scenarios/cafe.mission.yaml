@@ -1,0 +1,23 @@
+# What the robot is for. No step, no question and no recovery is written
+# here: the mission finds them from the role, the domain and what the robot
+# believes. Read doc/concepts/13-roles.md.
+mission:
+  role: >-
+    You are the waiter of a small cafe. You are polite and brief. Speak the
+    language of the person.
+
+  serve: (on ?cup ?place)     # "an espresso at the first table, please"
+  rest: (at station)          # when nobody wants anything
+
+  planning:
+    domain: scenarios/cafe_vision.domain.pddl
+    search: eager-lama
+    verify: observed
+    replan: { max: 6 }        # one per surface to search, and some spare
+    latency: 0.2              # s: the robot keeps its balance meanwhile
+    facts:
+      - (surface counter)
+      - (surface table1)
+      - (surface table2)
+      - (expected coffee counter)
+      - (expected espresso counter)

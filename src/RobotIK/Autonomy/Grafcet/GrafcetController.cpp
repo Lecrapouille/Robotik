@@ -8,6 +8,7 @@
 #include "RobotIK/Autonomy/Grafcet/GrafcetController.hpp"
 
 #include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Planning/Knowledge.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 
@@ -39,7 +40,10 @@ struct GrafcetInput
     std::string name;
     Kind kind = Kind::Operator;
     SkillId skill = NO_SKILL;
+    //! Read when there is no planning domain, else null.
     Observer const* observer = nullptr;
+    //! Read through what the robot knows.
+    Atom atom{};
     std::vector<std::string> args;
 };
 
@@ -114,14 +118,20 @@ struct GrafcetController::Impl
     // -----------------------------------------------------------------------------
     Impl(GrafcetSpec const& p_spec,
          SkillScheduler& p_skills,
-         PlanningDomain const& p_domain)
-        : spec(p_spec), skills(p_skills), domain(p_domain), conditions(graphs)
+         PlanningDomain const& p_domain,
+         Knowledge const* p_knowledge)
+        : spec(p_spec),
+          skills(p_skills),
+          domain(p_domain),
+          knowledge(p_knowledge),
+          conditions(graphs)
     {
     }
 
     GrafcetSpec spec;
     SkillScheduler& skills;
     PlanningDomain const& domain;
+    Knowledge const* knowledge; //!< Null without a planner.
     //! Graphs of the file. Not resized after the engine got their address.
     std::vector<tpne::Net> graphs;
     tpne::GrafcetEngine engine;
@@ -226,6 +236,20 @@ static Result<void> bindInputs(GrafcetController::Impl& p_impl)
                           input.args.front() + "'";
             }
         }
+        else if (p_impl.knowledge != nullptr &&
+                 p_impl.knowledge->getSchema().predicates.contains(head))
+        {
+            input.kind = GrafcetInput::Kind::Predicate;
+            input.atom = { head, input.args };
+            std::ranges::transform(
+                input.args, input.atom.args.begin(), lowerCase);
+            if (Result<void> const fits =
+                    p_impl.knowledge->check({ input.atom });
+                !fits)
+            {
+                errors += "\n  " + name + ": " + fits.error();
+            }
+        }
         else if (Observer const* observer = p_impl.domain.observer(head))
         {
             input.kind = GrafcetInput::Kind::Predicate;
@@ -314,10 +338,12 @@ static Result<void> compileEnd(GrafcetController::Impl& p_impl,
 Result<std::unique_ptr<GrafcetController>>
 GrafcetController::load(GrafcetSpec const& p_spec,
                         SkillScheduler& p_skills,
-                        PlanningDomain const& p_domain)
+                        PlanningDomain const& p_domain,
+                        Knowledge const* p_knowledge)
 {
     std::unique_ptr<GrafcetController> controller(new GrafcetController());
-    controller->m_impl = std::make_unique<Impl>(p_spec, p_skills, p_domain);
+    controller->m_impl =
+        std::make_unique<Impl>(p_spec, p_skills, p_domain, p_knowledge);
     Impl& impl = *controller->m_impl;
 
     std::string const error =
@@ -395,6 +421,20 @@ void GrafcetController::reset()
 }
 
 // -----------------------------------------------------------------------------
+void GrafcetController::cancel()
+{
+    for (GrafcetAction& action : m_impl->actions)
+    {
+        if (action.run != NO_RUN)
+        {
+            m_impl->skills.cancel(action.run);
+            action.run = NO_RUN;
+        }
+        action.previous = false;
+    }
+}
+
+// -----------------------------------------------------------------------------
 //! Value of an input computed from the beliefs, or of an operator input.
 static int valueOf(GrafcetInput const& p_input,
                    GrafcetController::Impl const& p_impl,
@@ -436,10 +476,10 @@ static int valueOf(GrafcetInput const& p_input,
                    state == SkillState::Stopping;
         }
         case GrafcetInput::Kind::Predicate:
-            return (*p_input.observer)(
-                       p_context,
-                       std::span<std::string const>(p_input.args)) ==
-                   Truth::True;
+            return (p_input.observer != nullptr
+                        ? (*p_input.observer)(p_context, p_input.args)
+                        : p_impl.knowledge->evaluate(p_input.atom,
+                                                     p_context)) == Truth::True;
         case GrafcetInput::Kind::Operator:
             break;
     }
