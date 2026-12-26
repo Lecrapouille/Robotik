@@ -125,8 +125,8 @@ struct ControllerSpec
     std::optional<PlannerSpec> planner;
     //! GRAFCET of an industrial cell, or nothing.
     std::optional<GrafcetSpec> grafcet;
-    //! Time between two decisions: the controller, the planner and the
-    //! skills tick at this period, the robots move at each step
+    //! Time between two decisions: the tree, the planner, the GRAFCET or the
+    //! role tick at this period; the skills and the robots move at each step
     //! (@c Mission::step). Zero: a decision at each step.
     Seconds decision_period{ 0.0 };
 };
