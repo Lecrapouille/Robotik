@@ -46,7 +46,7 @@ ifeq ($(TARGET_OS),Emscripten)
 else
     robotik-sim.DEPENDS += robotik-host robotik-llm-http $(ROBOTIK_PROLOG)
     robotik-sim.PKG_CONFIG := glfw3
-    robotik-sim.LIBS := -ldl
+    robotik-sim.LIBS := $(if $(filter Windows,$(TARGET_OS)),,-ldl)
 endif
 
 # Editor lifecycle regression checks use ImGui without a window or GPU.
@@ -60,5 +60,5 @@ robotik-sim-tests.DEPENDS := $(robotik-sim.DEPENDS)
 robotik-sim-tests.DEFINES = $(robotik-sim.DEFINES)
 robotik-sim-tests.CXXFLAGS := $(robotik-sim.CXXFLAGS)
 robotik-sim-tests.PKG_CONFIG := glfw3 gtest_main
-robotik-sim-tests.LIBS := -ldl
+robotik-sim-tests.LIBS := $(if $(filter Windows,$(TARGET_OS)),,-ldl)
 endif

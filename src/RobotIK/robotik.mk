@@ -44,6 +44,12 @@ endif
 # (--no-undefined): the layers hold at the link too.
 ifeq ($(TARGET_OS),Linux)
     ROBOTIK_LDFLAGS := -Wl,--no-undefined -Wl,--as-needed
+else ifeq ($(TARGET_OS),Windows)
+    # A DLL exports everything, unless one object says dllexport: a third
+    # party does, and nothing of RobotIK would be exported. A static library
+    # used by two DLL is in both: the first copy, the one of the DLL below,
+    # is taken.
+    ROBOTIK_LDFLAGS := -Wl,--export-all-symbols -Wl,--allow-multiple-definition
 endif
 ROBOTIK_PHYSICS := $(if $(filter forge,$(TARGETS)),forge,eigen physics)
 
@@ -65,7 +71,7 @@ robotik-simulation.DESCRIPTION := RobotIK simulation: physics, scenes, cells, si
 robotik-simulation.SOURCES := $(call robotik-sources,Simulation)
 robotik-simulation.DEPENDS := robotik-core Compages-World pugixml TimedPetriMaxPlus TimedPetriAnalysis
 ifneq ($(TARGET_OS),Emscripten)
-    robotik-simulation.LIBS := -ldl
+    robotik-simulation.LIBS := $(if $(filter Windows,$(TARGET_OS)),,-ldl)
 endif
 
 robotik-viewer.DESCRIPTION := RobotIK viewer: the 3D view of a simulation, drawn by Compages

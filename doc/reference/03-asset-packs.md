@@ -180,7 +180,8 @@ A model that only one plugin uses stays in the `data/` folder of the plugin.
 |--------|------|--------|
 | DualArm | `robotik.dual_arm` | `conveyor`, `stand`, `pedestal` (fixed furniture) |
 | FlyBrain | `robotik.fly` | `drosophila`, `drosophila_x100` |
-| HumanoidWalk | `robotik.limx` | `hu_d04_01` (made by the plugin Makefile), its robot file with `hu_d04_01` and `hu_d04_01_head_camera` (the RealSense of the head), and `object_detector` (YOLOX-Nano, `.onnx`); Reception uses it too |
+| HumanoidWalk | `robotik.limx` | `hu_d04_01` (made by the plugin Makefile), its robot file with `hu_d04_01` and `hu_d04_01_head_camera` (the RealSense of the head); Reception uses it too |
+| HumanoidWalk | `robotik.yolox` | `nano` (YOLOX-Nano, `.onnx`): the cups for HumanoidWalk, the people for Reception |
 | HumanoidWalk | `robotik.house` | `house` (a room drawn only), `coffee`, `espresso` (mugs): URDF files with one glTF mesh |
 | Painter | `robotik.painter` | `easel` (a free body) |
 | Reception | `robotik.reception` | four people (`.glb` meshes), a face detector and a face embedder (`.onnx`) |
