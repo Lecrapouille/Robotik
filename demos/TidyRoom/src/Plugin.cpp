@@ -10,7 +10,7 @@
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
 // ****************************************************************************
-//! The plugin: one scenario, a room to keep tidy.
+//! The plugin: a room to keep tidy.
 // ****************************************************************************
 class TidyRoomPlugin final: public robotik::ScenarioPlugin
 {
@@ -26,7 +26,8 @@ public:
     // -----------------------------------------------------------------------------
     TidyRoomPlugin()
         : ScenarioPlugin(
-              { { "tidy_room", robotik::logic<tidy_room::TidyLogic>() } })
+              { { "tidy_room", robotik::logic<tidy_room::TidyLogic>() },
+                { "tidy_by_kind", robotik::logic<tidy_room::TidyLogic>() } })
     {
     }
 };

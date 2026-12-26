@@ -100,7 +100,6 @@ void TidyLogic::addSkills(robotik::SimulatedMission& p_mission)
         return spec;
     };
     skills.add<ReleaseSkill>(describe("Release", "arm", cup));
-    m_boxes.clear();
     for (robotik::EntityDesc const& entity : cell.getDesc().entities)
     {
         if (entity.type != robotik::EntityDesc::Type::Prop)
@@ -111,7 +110,6 @@ void TidyLogic::addSkills(robotik::SimulatedMission& p_mission)
         skills.add<GoToSkill>(describe("GoTo(" + id + ")", "base", drive), id);
         if (entity.kind == "box")
         {
-            m_boxes.push_back(id);
             skills.add<AboveSkill>(describe("Over(" + id + ")", "arm", joints),
                                    id,
                                    robotik::Length(OVER_BOX));
@@ -154,27 +152,20 @@ void TidyLogic::addPlanning(robotik::PlanningDomain& p_domain)
                      [](CellContext const& p_context, Args)
                      { return robotik::truth(held(p_context).empty()); });
     p_domain.observe(
-        "tidy",
-        [this](CellContext const& p_context, Args p_args)
+        "inside",
+        [](CellContext const& p_context, Args p_args)
         {
             robotik::WorldObject const* toy = p_context.beliefs.find(p_args[0]);
-            if (toy == nullptr)
+            robotik::WorldObject const* box = p_context.beliefs.find(p_args[1]);
+            if (toy == nullptr || box == nullptr)
             {
                 return Truth::Unknown;
             }
-            for (std::string const& id : m_boxes)
-            {
-                robotik::WorldObject const* box = p_context.beliefs.find(id);
-                if (box != nullptr && held(p_context) != p_args[0] &&
-                    std::abs(toy->position.x - box->position.x) <
-                        0.5 * box->size.x &&
-                    std::abs(toy->position.y - box->position.y) <
-                        0.5 * box->size.y)
-                {
-                    return Truth::True;
-                }
-            }
-            return Truth::False;
+            return robotik::truth(held(p_context) != p_args[0] &&
+                                  std::abs(toy->position.x - box->position.x) <
+                                      0.5 * box->size.x &&
+                                  std::abs(toy->position.y - box->position.y) <
+                                      0.5 * box->size.y);
         });
     p_domain.ask("belongs", "Where does the {0} go?");
     // The nearest toy first.
@@ -200,40 +191,6 @@ void TidyLogic::addPlanning(robotik::PlanningDomain& p_domain)
                     "Grasp({0})",
                     "Hover({0})" });
     p_domain.bind("store", { "GoTo({1})", "Over({1})", "Release", "arm.Home" });
-}
-
-// -----------------------------------------------------------------------------
-void TidyLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed)
-{
-    robotik::ConfigNode const& mess = p_mission.getParameters().at("mess");
-    m_mess = {};
-    if (mess.isMap())
-    {
-        m_mess.at = robotik::Seconds(robotik::require(mess.number("at", 0.0)));
-        m_mess.toy = mess.text("toy");
-        m_mess.x = robotik::require(mess.number("x", 0.0));
-        m_mess.y = robotik::require(mess.number("y", 0.0));
-        m_mess.done = false;
-    }
-}
-
-// -----------------------------------------------------------------------------
-void TidyLogic::simulate(robotik::RoboticCell& p_cell, robotik::Seconds)
-{
-    if (m_mess.done || p_cell.time() < m_mess.at)
-    {
-        return;
-    }
-    m_mess.done = true;
-    compages::world::Entity toy = p_cell.entity(m_mess.toy);
-    if (toy)
-    {
-        // It lies on the floor of its box: the same height on this one.
-        auto at = toy.position();
-        at.x = static_cast<float>(m_mess.x);
-        at.y = static_cast<float>(m_mess.y);
-        toy.position(at);
-    }
 }
 
 } // namespace tidy_room

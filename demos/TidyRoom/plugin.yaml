@@ -21,3 +21,4 @@ scenarios:
   directory: scenarios
   entries:
     - { id: tidy_room, name: Tidy room, file: tidy_room.scenario.yaml }
+    - { id: tidy_by_kind, name: Tidy by kind (Prolog), file: tidy_by_kind.scenario.yaml }

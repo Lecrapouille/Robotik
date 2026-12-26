@@ -1,7 +1,8 @@
 # The robot keeps the room tidy. The role gives one thing to keep true for
 # every toy, (tidy ?toy). The robot takes the nearest toy first and plans for
-# this toy only. Nobody told it where the giraffe goes: it asks. At 45 s, a
-# child takes the red brick out of its box: the robot puts it back.
+# this toy only. Nobody told it where the giraffe goes: it asks. A child takes
+# the red brick out of its box, then hides the blue one with the animals: a
+# toy in the wrong box is not tidy, and the robot puts both back.
 scenario:
   id: tidy_room
   description: A robot on wheels keeps a room tidy, one toy at a time.
@@ -30,14 +31,23 @@ scenario:
   localization: truth                 # the robot knows where it is
   perception: { fidelity: truth }     # and where the toys are: no camera picture
 
-  parameters:
-    mess: { at: 45, toy: red_brick, x: -1.2, y: 0.4 }
+  story:
+    events:
+      - id: takes_out
+        start: (> time 45)
+        actions:
+          - move_object: { object: red_brick, to: [-1.2, 0.4] }
+      - id: wrong_box
+        start: (> time 100)
+        actions:
+          - move_object: { object: blue_brick, to: [2.3, 1.3] }
 
   timeout: 300
 
   assertions:
-    - (== mission.broken 0)
-    - (>= mission.done 7)             # six toys, and one of them twice
+    - (== mission.keep.satisfied 6)
+    - (== mission.keep.violated 0)
+    - (>= mission.done 8)             # six toys, and two of them twice
     - (== mission.failed 0)
     - (== mission.questions 1)
     - { condition: (said base ask_box), eventually: true }

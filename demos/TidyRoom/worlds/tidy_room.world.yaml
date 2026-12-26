@@ -40,7 +40,7 @@ world:
       pose: { position: [2.2, 1.4, 0.07] }
     - id: red_brick
       type: prop
-      kind: toy
+      kind: brick
       words: [la brique rouge, red brick]
       shape: { type: box, size: [0.06, 0.06, 0.14] }
       color: [0.9, 0.1, 0.1]
@@ -48,7 +48,7 @@ world:
       pose: { position: [1.1, 0.9, 0.07] }
     - id: blue_brick
       type: prop
-      kind: toy
+      kind: brick
       words: [la brique bleue, blue brick]
       shape: { type: box, size: [0.06, 0.06, 0.14] }
       color: [0.1, 0.2, 0.9]
@@ -56,7 +56,7 @@ world:
       pose: { position: [-0.3, 1.5, 0.07] }
     - id: yellow_brick
       type: prop
-      kind: toy
+      kind: brick
       words: [la brique jaune, yellow brick]
       shape: { type: box, size: [0.06, 0.06, 0.14] }
       color: [0.95, 0.8, 0.1]
@@ -64,7 +64,7 @@ world:
       pose: { position: [1.7, -0.2, 0.07] }
     - id: lion
       type: prop
-      kind: toy
+      kind: animal
       words: [le lion, lion]
       shape: { type: box, size: [0.06, 0.06, 0.14] }
       color: [0.8, 0.55, 0.2]
@@ -72,7 +72,7 @@ world:
       pose: { position: [0.2, -1.5, 0.07] }
     - id: elephant
       type: prop
-      kind: toy
+      kind: animal
       words: ["l’éléphant", elephant]
       shape: { type: box, size: [0.06, 0.06, 0.14] }
       color: [0.5, 0.5, 0.55]
@@ -80,7 +80,7 @@ world:
       pose: { position: [-1.4, -1.0, 0.07] }
     - id: giraffe
       type: prop
-      kind: toy
+      kind: animal
       words: [la girafe, giraffe]
       shape: { type: box, size: [0.06, 0.06, 0.14] }
       color: [0.95, 0.65, 0.1]
