@@ -18,8 +18,8 @@
 #include <utility>
 #include <vector>
 
-#define SKILL_PRIORITY 100
-#define STOP_PRIORITY 1000
+static constexpr int SKILL_PRIORITY = 100;
+static constexpr int STOP_PRIORITY = 1000;
 
 namespace robotik
 {

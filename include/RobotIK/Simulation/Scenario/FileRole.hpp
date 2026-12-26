@@ -39,12 +39,9 @@ namespace robotik
 
 // GCC warns that FileRole::Trajectory shadows the alias robotik::Trajectory
 // (Robot/Trajectory.hpp). A scoped enumerator is always written
-// FileRole::Trajectory, so nothing is hidden: a false positive (Clang is
-// silent).
-#if defined(__GNUC__) && !defined(__clang__)
+// FileRole::Trajectory, so nothing is hidden: a false positive.
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wshadow"
-#endif
 // ****************************************************************************
 //! What a package file is for, from its name.
 //!
@@ -73,9 +70,7 @@ enum class FileRole
     //! No known double extension.
     Unknown,
 };
-#if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
-#endif
 
 // ----------------------------------------------------------------------------
 //! Reads the role of a file from its name.

@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Simulation/Package/Plugin/PluginCatalog.hpp"
+#include "RobotIK/Common/Os.hpp"
 
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Simulation/Assets/Config.hpp"
@@ -83,19 +84,6 @@ static Result<void> checkManifestKeys(ConfigNode const& p_root)
         }
     }
     return success();
-}
-
-// -----------------------------------------------------------------------------
-//! The file name on this system of a library that a manifest names as Linux
-//! does: one plugin.yaml for every system.
-static std::string nativeLibrary(std::string p_name)
-{
-#if defined(_WIN32)
-    p_name.replace(p_name.size() - 3U, 3U, ".dll");
-#elif defined(__APPLE__)
-    p_name.replace(p_name.size() - 3U, 3U, ".dylib");
-#endif
-    return p_name;
 }
 
 // -----------------------------------------------------------------------------
@@ -183,7 +171,8 @@ static std::filesystem::path resolveLibrary(std::filesystem::path const& p_root,
     {
         return beside;
     }
-    if (std::filesystem::path const exe = executableDirectory(); !exe.empty())
+    if (std::filesystem::path const exe = os::getExecutableDirectory();
+        !exe.empty())
     {
         std::filesystem::path const candidate = exe / p_name;
         if (std::filesystem::is_regular_file(candidate, error))
@@ -356,7 +345,8 @@ void PluginCatalog::scan(std::filesystem::path const& p_extra)
     }
     // Build tree (build/robotik-run, build/plugins) and install prefix
     // (bin/, lib/robotik/plugins).
-    if (std::filesystem::path const exe = executableDirectory(); !exe.empty())
+    if (std::filesystem::path const exe = os::getExecutableDirectory();
+        !exe.empty())
     {
         roots.push_back(exe / "plugins");
         roots.push_back(exe.parent_path() / "lib" / "robotik" / "plugins");
@@ -569,7 +559,7 @@ void PluginCatalog::loadPackage(std::filesystem::path const& p_root)
             reject("library.entrypoint must be a file name ending in .so");
             return;
         }
-        package.library = resolveLibrary(p_root, nativeLibrary(library));
+        package.library = resolveLibrary(p_root, os::getLibraryName(library));
     }
 
     // --- resources: own pack and required packs ------------------------------

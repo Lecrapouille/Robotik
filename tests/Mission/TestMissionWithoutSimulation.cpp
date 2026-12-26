@@ -159,10 +159,10 @@ TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
 
         // The commands go to the robot at each step, whatever the period.
         EXPECT_EQ(servo.writes - writes_before, 100) << "period " << period;
-        // So does the skill that makes them: only the choice of the skill
-        // waits for the period.
-        EXPECT_EQ(counter.ticks, 100) << "period " << period;
-        EXPECT_NEAR(counter.last_dt.value(), 0.01, 1e-9);
+        // The skill ticks once per period, with the time of its period.
+        int const expected = period > 0.0 ? 20 : 100;
+        EXPECT_EQ(counter.ticks, expected) << "period " << period;
+        EXPECT_NEAR(counter.last_dt.value(), period > 0.0 ? period : 0.01, 1e-9);
     }
 
     // A negative period is a mistake in the code.

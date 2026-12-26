@@ -1,4 +1,0 @@
-# Made by HumanoidWalk.mk from pack.yaml.in once the model is there: a fresh
-# clone has no pack that names a model it does not have.
-*.onnx
-pack.yaml

@@ -63,8 +63,6 @@ struct PanelRequest
     std::optional<PanelKind> maximized;
     //! --view tree or --maximize tree: the execution graph shows the tree.
     bool tree = false;
-    //! --play: the run starts at once.
-    bool play = false;
 };
 
 #ifdef ROBOTIK_HAS_HOST
@@ -143,9 +141,7 @@ static std::optional<int> runWithoutWindow(int argc, char** argv)
 //! [--at seconds] [--workspace plugin|robot|mission|autonomy]
 //! [--select skill:<name>|resource:<name>|robot:<id>|object:<name>]
 //! [--maximize <view>] [--view <view>] [--external port]
-//! [--exit-with-client] [--llm name] [--play]
-//! [--progress]
-//! where scenario is a file, or the id of a scenario of a plugin,
+//! [--exit-with-client] [--llm name]
 //! with view: scene|camera|timeline|plots|tree|planner|graph|events|
 //! inspector|flowshop. --external: another simulator plays the scenario;
 //! --exit-with-client: exit when it ends its session, with 0 when every
@@ -219,14 +215,6 @@ readCommandLine(int argc, char** argv, App& p_app, PanelRequest& p_request)
             // Conversation panel.
             p_app.llm = argv[++i];
         }
-        else if (argument == "--progress")
-        {
-            p_app.progress = true;
-        }
-        else if (argument == "--play")
-        {
-            p_request.play = true;
-        }
         else if (argument == "--exit-with-client")
         {
             p_app.exit_with_client = true;
@@ -240,24 +228,6 @@ readCommandLine(int argc, char** argv, App& p_app, PanelRequest& p_request)
 }
 
 // -----------------------------------------------------------------------------
-//! @return The file of the scenario with this id in a plugin, or empty.
-static std::filesystem::path fileOf(App const& p_app, std::string const& p_id)
-{
-    for (robotik::PluginPackage const& package :
-         p_app.plugins.catalog().packages())
-    {
-        for (robotik::PluginScenario const& scenario : package.scenarios)
-        {
-            if (scenario.id == p_id)
-            {
-                return scenario.file;
-            }
-        }
-    }
-    return {};
-}
-
-// -----------------------------------------------------------------------------
 //! Loads the scenario of the command line, or the PickAndPlace demo on a
 //! desktop (the browser page opens on the plugin list).
 //! @return False when another simulator waits for a scenario that failed to
@@ -267,28 +237,28 @@ static bool loadFirstScenario(App& p_app, PanelRequest const& p_request)
 #if !defined(__EMSCRIPTEN__) || defined(EXAEQUOS)
     if (p_app.scenario_path.empty())
     {
-        p_app.scenario_path = fileOf(p_app, "pick_and_place");
+        for (robotik::PluginPackage const& package :
+             p_app.plugins.catalog().packages())
+        {
+            for (robotik::PluginScenario const& scenario : package.scenarios)
+            {
+                if (scenario.id == "pick_and_place")
+                {
+                    p_app.scenario_path = scenario.file;
+                }
+            }
+        }
     }
 #endif
-    // The id is enough: robotik-sim serve_coffee, or the address of the page.
-    std::string const name = p_app.scenario_path.string();
-    if (std::filesystem::path const file = fileOf(p_app, name);
-        !file.empty() && !std::filesystem::exists(p_app.scenario_path))
-    {
-        p_app.scenario_path = file;
-    }
     if (p_app.scenario_path.empty())
     {
         return true;
     }
 
     p_app.load();
-    if (!p_app.error.empty())
-    {
-        std::cerr << "robotik-sim: " << p_app.error << '\n';
-    }
     if (p_app.external_port && !p_app.error.empty())
     {
+        std::cerr << "robotik-sim: " << p_app.error << '\n';
         return false;
     }
 
@@ -307,8 +277,7 @@ static bool loadFirstScenario(App& p_app, PanelRequest const& p_request)
     // A picture of the run: play it until the time of the picture.
     bool const picture =
         !p_app.screenshot.empty() || !p_app.screenshot_ui.empty();
-    p_app.playing = p_app.playing || p_request.play ||
-                    (picture && p_app.screenshot_at > 0.0);
+    p_app.playing = p_app.playing || (picture && p_app.screenshot_at > 0.0);
     return true;
 }
 

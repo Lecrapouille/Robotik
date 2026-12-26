@@ -10,9 +10,7 @@
 
 #include "Compages/GPU/Errors.hpp"
 #include "Compages/GPU/GPU.hpp"
-#ifdef __linux__
-#    include "Compages/Headless/HeadlessContext.hpp"
-#endif
+#include "Compages/Headless/HeadlessContext.hpp"
 
 #include <optional>
 
@@ -34,9 +32,7 @@ struct OffscreenGpu::Impl
         }
     }
 
-#ifdef __linux__
     std::optional<compages::HeadlessContext> context;
-#endif
     bool started = false;
 };
 
@@ -50,9 +46,6 @@ OffscreenGpu::~OffscreenGpu() = default;
 // -----------------------------------------------------------------------------
 Result<OffscreenGpu> OffscreenGpu::open()
 {
-#ifndef __linux__
-    return failure("An OpenGL context without a window needs Linux (EGL)");
-#else
     OffscreenGpu gpu;
     auto opened = compages::HeadlessContext::open();
     if (!opened)
@@ -72,7 +65,6 @@ Result<OffscreenGpu> OffscreenGpu::open()
         (void)compages::gpu::takeFrameError();
     }
     return gpu;
-#endif
 }
 
 } // namespace robotik

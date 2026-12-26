@@ -547,11 +547,6 @@ struct App
     //! --exit-with-client: close the window when the other simulator ends
     //! its session; otherwise the window stays, with the verdict.
     bool exit_with_client = false;
-    //! Print the time of the run at each simulated second (--progress): a
-    //! check of the web page sees that it goes on.
-    bool progress = false;
-    //! Last second printed by @ref progress.
-    int progress_second = 0;
     //! The other simulator ended its session (quit, or left); a new client
     //! clears it.
     bool client_left = false;
@@ -635,11 +630,6 @@ struct App
     void advance(robotik::Seconds p_elapsed);
 
 private:
-
-    //! Prints the seconds that went by (@ref progress), and the verdict once
-    //! at the end of the run.
-    //! @return True when the run ended since the last call.
-    bool reportProgress();
 
     void step(robotik::Seconds p_elapsed);
     //! One step of SIMULATOR_DT_S: the teach pendant, the simulation, the

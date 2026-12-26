@@ -83,7 +83,7 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
   Hal/      what a backend implements and sees: RobotBackend, RobotIo (joint
             commands in, measures out), PhysicsWorld (simulation only),
             JointTypes, Measurements, ToolMount, Clock, Pacer
-  Robot/    the robots: Robot, RobotRuntime, MotorThread (a driver in its own thread), RobotTeam (robots, resources,
+  Robot/    the robots: Robot, RobotRuntime, RobotTeam (robots, resources,
             devices `getDevices()`, clock, order of a step: the cell of real
             robots; `mount`: a robot on a link of another, world `attach:`),
             JointSet (SoA), LinkRef,
@@ -167,7 +167,7 @@ src/capi/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, o
              own error `rkv_last_error`) over librobotik-viewer: window or EGL context, the maker, draw, picture, path of a tool (`rkv_trail`) and marks
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
-demos/common/  headers shared by demos: SmallNetwork (a small ONNX policy without library: web page), PolicyRuntime (ONNX Runtime), PolicyContract, OnnxVision + YoloxDetector,
+demos/common/  headers shared by demos: PolicyRuntime (ONNX policy), OnnxVision + YoloxDetector,
              LimxWalk (LimX walking policy, WalkDrive, Stand/Walk skills)
              (YOLOX, any COCO kind: people in Reception, cups in HumanoidWalk)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
@@ -230,6 +230,12 @@ sources. At run time the hosts find the built packages with
 `ROBOTIK_PLUGINS` (folders separated by `:`), then `lib/robotik/plugins`.
 
 ## Rules that are easy to break
+
+- No `#if` nor `#define` in the code, above all in librobotik-rt. What depends
+  on the system (Windows, macOS, web page) is a function of `Common/Os.hpp`,
+  written in `Common/Os.cpp` alone; a number is a `static constexpr`; a macro
+  a third party wants goes in the `.mk`. Left on purpose: `ROBOTIK_TRY*`
+  (Result.hpp) and `Common/Raise.hpp` (compiled without exceptions).
 
 - Every new design asks: does it run at every control period? If yes:
   no allocation, no search by name, no exception, no lock, no
@@ -348,11 +354,6 @@ sources. At run time the hosts find the built packages with
   `control(dt)` for the joint loops, measures to write), never
   `RobotRuntime`: a backend lives in `Simulation/Backends/`, beside Robot (a
   hardware driver may then go in librobotik-rt).
-- Three rhythms: the controller ticks once per `controller.decision_period`,
-  the skills at each step, the motors at each step or in their own thread on
-  hardware (`Robot/MotorThread.hpp`, a backend around the driver; exchange by
-  `Common/LatestValue.hpp`, no lock). Never in a simulation: one thread, one
-  clock, a run stays the same.
 - One clock per mission (`Hal/Clock.hpp`): `RoboticCell::time()`, the
   contexts, the trees and the planner read it. By default a
   `SimulatedClock` that follows the physics; `RoboticCell::useClock` gives

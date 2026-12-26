@@ -28,8 +28,7 @@ ifeq ($(TARGET_OS),Emscripten)
         # Include the Dear ImGui fonts in the web files. Without them, the
         # default pixel font looks blurred on high-resolution screens. Each
         # linked plugin supplies its files before the page links. Its
-        # STAGE_EXCLUDE selects files to leave out, and it may add others for
-        # the page alone (ROBOTIK_PAGE_FILES). The page excludes the
+        # STAGE_EXCLUDE selects files to leave out. The page excludes the
         # asset-pack STL meshes.
         robotik-sim.DEFINES = ROBOTIK_FONTS_DIR="/fonts"
         robotik-sim.LDFLAGS = -sUSE_GLFW=3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3 \
@@ -38,8 +37,7 @@ ifeq ($(TARGET_OS),Emscripten)
             --preload-file $(abspath $(SIMULATOR_DIR)../../data/packs)@/data/packs \
             --preload-file $(imgui.DIR)misc/fonts/Roboto-Medium.ttf@/fonts/Roboto-Medium.ttf \
             --preload-file $(imgui.DIR)misc/fonts/Cousine-Regular.ttf@/fonts/Cousine-Regular.ttf \
-            $(ROBOTIK_PAGE_FILES) \
-            --exclude-file '*/data/packs/*.stl' \
+            --exclude-file '*.stl' \
             -sFORCE_FILESYSTEM=1 -sASYNCIFY -sALLOW_MEMORY_GROWTH=1 -sGL_ENABLE_GET_PROC_ADDRESS \
             -sSTACK_SIZE=1048576
     endif

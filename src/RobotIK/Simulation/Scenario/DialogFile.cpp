@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Simulation/Scenario/DialogFile.hpp"
+#include "RobotIK/Common/Os.hpp"
 
 #include "RobotIK/Common/File.hpp"
 #include "RobotIK/Simulation/Scenario/PackagePath.hpp"
@@ -33,7 +34,8 @@ std::vector<std::filesystem::path> getLlmRoots()
         roots.push_back(std::filesystem::path(home) / ".config" / "robotik" /
                         "llms");
     }
-    if (std::filesystem::path const exe = executableDirectory(); !exe.empty())
+    if (std::filesystem::path const exe = os::getExecutableDirectory();
+        !exe.empty())
     {
         roots.push_back(exe.parent_path() / "share" / "robotik" / "llms");
         roots.push_back(exe.parent_path() / "data" / "llms");

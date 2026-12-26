@@ -8,8 +8,6 @@
 # Not in the web page: its people are large meshes, and it reads the
 # humanoid of HumanoidWalk.
 
-# Nor on macOS and Windows yet: ONNX Runtime is taken for Linux only
-# (demos/plugin.mk).
 EXCLUDE_OS := Emscripten Darwin Windows
 $(eval $(ROBOTIK_ONNXRUNTIME))
 TARGETS += robotik_reception
@@ -45,7 +43,7 @@ RECEPTION_PACK_URLS := \
 # The faces: two ONNX networks, downloaded once and checked by their SHA256
 # (doc/concepts/10-perceiving-people.md). YuNet finds the faces (MIT), SFace
 # tells them apart (Apache-2.0). YOLOX-Nano, which finds the people, is in
-# the pack robotik.yolox, downloaded by HumanoidWalk.mk.
+# the pack robotik.limx, downloaded by HumanoidWalk.mk.
 RECEPTION_MODELS_DIR := $(RECEPTION_DIR)/data/models
 RECEPTION_MODELS := face_detection_yunet_2023mar.onnx face_recognition_sface_2021dec.onnx
 face_detection_yunet_2023mar.onnx.URL := https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx

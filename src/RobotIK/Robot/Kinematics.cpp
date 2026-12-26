@@ -7,21 +7,6 @@
 
 #include "RobotIK/Robot/Kinematics.hpp"
 
-// Pinocchio's joint variant has more alternatives than Boost.MPL's default
-// list. These have to be set before any Boost header.
-#ifndef BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS
-#    define BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS
-#endif
-#ifndef BOOST_MPL_LIMIT_LIST_SIZE
-#    define BOOST_MPL_LIMIT_LIST_SIZE 30
-#endif
-#ifndef BOOST_MPL_LIMIT_VECTOR_SIZE
-#    define BOOST_MPL_LIMIT_VECTOR_SIZE 30
-#endif
-#ifndef BOOST_VARIANT_LIMIT_TYPES
-#    define BOOST_VARIANT_LIMIT_TYPES 30
-#endif
-
 #include <pinocchio/algorithm/frames.hpp>
 #include <pinocchio/algorithm/jacobian.hpp>
 #include <pinocchio/algorithm/joint-configuration.hpp>
@@ -40,21 +25,21 @@
 #include <string>
 #include <vector>
 
-#define IK_MAX_ITERATIONS 500
-#define IK_STEP 0.5
-#define IK_DAMPING 1e-4
-#define IK_TOLERANCE 1e-4
+static constexpr int IK_MAX_ITERATIONS = 500;
+static constexpr double IK_STEP = 0.5;
+static constexpr double IK_DAMPING = 1e-4;
+static constexpr double IK_TOLERANCE = 1e-4;
 //! Largest joint move of one iteration (rad or m, norm over the joints).
-#define IK_MAX_JOINT_STEP 0.2
+static constexpr double IK_MAX_JOINT_STEP = 0.2;
 //! Joint change of one iteration under which a part goal has stopped at its
 //! closest point.
-#define IK_STALL 1e-9
+static constexpr double IK_STALL = 1e-9;
 //! Treat a movement direction as unavailable below this sensitivity threshold.
 //! The calculation uses a matrix called the Jacobian, in metres or radians per
 //! joint unit.
-#define JACOBIAN_RANK_TOLERANCE 1e-3
+static constexpr double JACOBIAN_RANK_TOLERANCE = 1e-3;
 //! A direction is movable when the joints produce at least this share of it.
-#define MOVABLE_SHARE 0.9
+static constexpr double MOVABLE_SHARE = 0.9;
 
 namespace robotik
 {

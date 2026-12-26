@@ -126,7 +126,7 @@ public:
         robotik::PerceptionPipeline& eyes = p_mission.perception();
         // YOLOX: the eyes of the LimX, shared with HumanoidWalk.
         eyes.add<vision::YoloxDetector>(
-            robotik::require(assets.resolveModel("robotik.yolox.nano")),
+            robotik::require(assets.resolveModel("robotik.limx.object_detector")),
             vision::YoloxDetector::Settings{});
         eyes.add<robotik::DepthEstimator>(3);
         m_tracker = &eyes.add<robotik::PersonTracker>();

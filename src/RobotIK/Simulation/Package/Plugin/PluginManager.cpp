@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Simulation/Package/Plugin/PluginManager.hpp"
+#include "RobotIK/Common/Os.hpp"
 #include "RobotIK/Simulation/Package/Plugin/BuiltinPlugins.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginBuildId.hpp"
 
@@ -14,102 +15,8 @@
 #include <filesystem>
 #include <utility>
 
-#if defined(_WIN32)
-#    define WIN32_LEAN_AND_MEAN
-#    include <windows.h>
-#else
-#    include <dlfcn.h>
-#endif
-
 namespace robotik
 {
-
-#if defined(_WIN32)
-
-// -----------------------------------------------------------------------------
-//! Opens a library.
-//! @return Null when it does not open; @p p_error then says why.
-static void* openLibrary(std::string const& p_path, std::string& p_error)
-{
-    HMODULE const library =
-        LoadLibraryW(std::filesystem::path(p_path).c_str());
-    if (library == nullptr)
-    {
-        p_error = "cannot load " + p_path + " (Windows error " +
-                  std::to_string(GetLastError()) + ")";
-    }
-    return library;
-}
-
-// -----------------------------------------------------------------------------
-static void* findSymbol(void* p_library,
-                        char const* p_name,
-                        std::string& p_error)
-{
-    FARPROC const address =
-        GetProcAddress(static_cast<HMODULE>(p_library), p_name);
-    if (address == nullptr)
-    {
-        p_error = std::string("missing symbol ") + p_name;
-    }
-    void* result = nullptr;
-    static_assert(sizeof(result) == sizeof(address));
-    std::memcpy(&result, &address, sizeof(result));
-    return result;
-}
-
-// -----------------------------------------------------------------------------
-static void closeLibrary(void* /*p_library*/)
-{
-    // The code stays mapped, as with RTLD_NODELETE elsewhere: the threads of
-    // a dependency may outlive the plugin.
-}
-
-#else
-
-// -----------------------------------------------------------------------------
-//! Opens a library.
-//! @return Null when it does not open; @p p_error then says why.
-static void* openLibrary([[maybe_unused]] std::string const& p_path,
-                         std::string& p_error)
-{
-    // NODELETE: dlclose must not unmap the code. A plugin's dependencies
-    // (OpenCV and its thread pool) keep threads alive after the plugin is
-    // gone; unmapping them crashes the host at the next library switch.
-    void* const library =
-        dlopen(p_path.c_str(), RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE);
-    if (library == nullptr)
-    {
-        char const* const failure = dlerror();
-        p_error = failure != nullptr ? failure : "dlopen failed";
-    }
-    return library;
-}
-
-// -----------------------------------------------------------------------------
-static void* findSymbol(void* p_library,
-                        char const* p_name,
-                        std::string& p_error)
-{
-    dlerror();
-    void* const address = dlsym(p_library, p_name);
-    char const* const failure = dlerror();
-    if (failure != nullptr || address == nullptr)
-    {
-        p_error = failure != nullptr ? failure
-                                     : std::string("missing symbol ") + p_name;
-        return nullptr;
-    }
-    return address;
-}
-
-// -----------------------------------------------------------------------------
-static void closeLibrary(void* p_library)
-{
-    dlclose(p_library);
-}
-
-#endif
 
 // -----------------------------------------------------------------------------
 //! Loads one function pointer from the plugin: from the table of the
@@ -130,7 +37,7 @@ static Function symbol(BuiltinPlugin const* p_builtin,
         }
         return reinterpret_cast<Function>(function);
     }
-    void* const address = findSymbol(p_library, p_name, p_error);
+    void* const address = os::findSymbol(p_library, p_name, p_error);
     if (address == nullptr)
     {
         return nullptr;
@@ -177,18 +84,12 @@ RobotIKPluginStatus PluginManager::load(std::string const& p_path)
     m_builtin = findBuiltinPlugin(file);
     if (m_builtin == nullptr)
     {
-#if defined(__EMSCRIPTEN__)
-        // The page cannot open a library: only the compiled-in plugins run.
-        return fail(ROBOTIK_PLUGIN_ERR_NOT_FOUND,
-                    "plugin " + file + " is not in the web build");
-#else
         std::string error;
-        m_library = openLibrary(p_path, error);
+        m_library = os::openLibrary(p_path, error);
         if (m_library == nullptr)
         {
             return fail(ROBOTIK_PLUGIN_ERR_NOT_FOUND, std::move(error));
         }
-#endif
     }
 
     using AbiFn = std::uint32_t (*)();
@@ -469,7 +370,7 @@ RobotIKPluginStatus PluginManager::unload()
     clearSymbols();
     if (m_library != nullptr)
     {
-        closeLibrary(m_library);
+        os::closeLibrary(m_library);
         m_library = nullptr;
     }
     m_builtin = nullptr;

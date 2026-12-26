@@ -21,7 +21,7 @@
 #include <vector>
 
 //! A tree that calls itself stops here.
-#define MAX_SUBTREE_DEPTH 32
+static constexpr int MAX_SUBTREE_DEPTH = 32;
 
 namespace robotik
 {

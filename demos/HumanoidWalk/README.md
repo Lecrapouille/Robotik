@@ -25,21 +25,12 @@ scenes=build/linux-gcc-debug/lib/robotik/plugins/HumanoidWalk/scenarios
 
 ## 📁 Data
 
-The plugin has three asset packs in `data/`:
+The plugin has two asset packs in `data/`:
 
-- `data/limx/` is the pack `robotik.limx`. `prepare_assets.py` writes `hu_d04/` and `pack.yaml` there (gitignored): the serial URDF without its floating joint, the meshes, `walk.onnx` and its contract `walk.yaml` (joint order, PD gains, default posture, scales, armature). The robot file `hu_d04_01.robot.yaml` is kept in git: `hu_d04_01`, and `hu_d04_01_head_camera` with the RealSense of the head (Reception uses it too). `data/yolox/` is the pack `robotik.yolox`: YOLOX-Nano, the eyes of that camera, downloaded and checked by its SHA256. The walking policy, `WalkDrive` and the Stand and Walk skills are in [demos/common/LimxWalk.hpp](../common/LimxWalk.hpp), for any plugin that uses the pack. The policy needs no library: [SmallNetwork.hpp](../common/SmallNetwork.hpp) reads the ONNX file and computes its layers. Only the network of the camera needs ONNX Runtime.
+- `data/limx/` is the pack `robotik.limx`. `prepare_assets.py` writes `hu_d04/` and `pack.yaml` there (gitignored): the serial URDF without its floating joint, the meshes, `walk.onnx` and its contract `walk.yaml` (joint order, PD gains, default posture, scales, armature). The robot file `hu_d04_01.robot.yaml` is kept in git: `hu_d04_01`, and `hu_d04_01_head_camera` with the RealSense of the head (Reception uses it too). `data/limx/models/yolox_nano.onnx`, the eyes of that camera, is downloaded and checked by its SHA256. The walking policy, `WalkDrive` and the Stand and Walk skills are in [demos/common/LimxWalk.hpp](../common/LimxWalk.hpp), for any plugin that uses the pack. Without ONNX Runtime or this folder, `make` skips the plugin.
 - `data/house/` is the pack `robotik.house`, kept in git: the room of the house and the two mugs. Each one is a URDF file with one glTF mesh (metres, Z up) and no collision. The robot walks through the furniture.
 
 If an older build left `data/pack.yaml` or `data/hu_d04/`, remove them: a folder with a `pack.yaml` is one pack, and its subfolders are not read.
-
-## 🌐 In the web page
-
-The page of RobotIK holds this plugin. The robot walks with the same policy, and MuJoCo runs in the browser. Two things change there:
-
-- ONNX Runtime does not exist in the page, so YOLOX does not either. [IdealEyes](src/IdealEyes.hpp) finds the cups by geometry: the robot sees a cup when it is in the picture of the head camera and tall enough in it (40 px). It must still walk to a table, look, and search elsewhere. These eyes never fail, so the page says nothing about the quality of the network.
-- `lighten_meshes.py` makes the meshes of the body lighter (18 MB to 9 MB), because the page downloads all its files first.
-
-To see the same eyes on the desktop, write `ideal_eyes: true` in the `parameters:` of a scenario. macOS and Windows use them too, for now.
 
 ## ⚙ How the walk works
 

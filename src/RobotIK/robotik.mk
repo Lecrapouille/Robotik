@@ -59,6 +59,9 @@ $(foreach t,$(ROBOTIK_LIBS),$(eval $(t).TYPE := shared) \
 robotik-rt.DESCRIPTION := RobotIK on the robot: joints, sensors, actuators, kinematics, motion, the hardware interface
 robotik-rt.SOURCES := $(call robotik-sources,Common Hal Robot)
 robotik-rt.PUBLIC_INCLUDES := ../../include
+# pugixml inside the library, under another name: Compages World brings its
+# own copy, and the dynamic linker could mix them.
+robotik-rt.DEFINES := PUGIXML_HEADER_ONLY pugi=robotik_rt_pugixml
 robotik-rt.DEPENDS := Compages pugixml ruckig $(ROBOTIK_PHYSICS)
 
 robotik-core.DESCRIPTION := RobotIK decisions: skills, beliefs, behavior trees, planner, dialog, missions
@@ -74,6 +77,8 @@ endif
 
 robotik-viewer.DESCRIPTION := RobotIK viewer: the 3D view of a simulation, drawn by Compages
 robotik-viewer.SOURCES := $(call robotik-sources,Viewer)
+# An OpenGL context without a window: EGL on Linux, a refusal elsewhere.
+robotik-viewer.SOURCES := $(filter-out Viewer/OffscreenGpu$(if $(filter Linux,$(TARGET_OS)),None).cpp,$(robotik-viewer.SOURCES))
 robotik-viewer.DEPENDS := robotik-simulation Compages
 # The window of robotik::Viewer (GLFW) and the context without a window of
 # robotik::OffscreenGpu (EGL, Linux only). On the web, GLFW comes with the
