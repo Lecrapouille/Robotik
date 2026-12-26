@@ -1,4 +1,7 @@
 Next version:
+    * HumanoidWalk is in the web page: its policy runs without ONNX Runtime
+      (demos/common/SmallNetwork.hpp); IdealEyes finds the cups there
+    * The CI builds the web page and keeps it as an artifact
     * MotorThread: the driver of the motors in its own thread, at its own
       period; the mission may be late, the motors are not
     * controller.decision_period: the skills now move at each step; only the

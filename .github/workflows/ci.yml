@@ -89,9 +89,18 @@ jobs:
         run: |
           emmake make robotik-sim
           emmake make -s ci-info >> "$GITHUB_OUTPUT"
-          ls -la "$(emmake make -s ci-info 2>/dev/null | sed -n 's/^build=//p')/bin"
+
+      # The page starts, loads, and plays to the end: an arm, then the
+      # humanoid that walks to the counter and finds two cups.
+      - name: Play scenarios in the page
+        run: |
+          ls -la ${{ steps.build.outputs.build }}/bin/
+          pip install playwright
+          python3 tests/scripts/check_web_page.py ${{ steps.build.outputs.build }}/bin \
+              pick_and_place walk_circle find_object
 
       - name: Keep the page
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: web-page

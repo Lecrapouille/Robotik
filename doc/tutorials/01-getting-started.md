@@ -84,9 +84,11 @@ To build the tests in [the next tutorial](02-four-small-programs.md), run `make 
 
 ## 🌐 The browser version
 
-[Open the simulator](https://lecrapouille.github.io/Robotik/robotik-sim.html) in a browser with WebGL 2. Try HelloWorld, Painter, PickAndPlace or DualArm. FlyBrain uses its 13-neuron circuit only.
+[Open the simulator](https://lecrapouille.github.io/Robotik/robotik-sim.html) in a browser with WebGL 2. Try HelloWorld, Painter, PickAndPlace, DualArm or HumanoidWalk. FlyBrain uses its 13-neuron circuit only.
 
-Use the Linux desktop version for MicroDuck, the HumanoidWalk robot, LineFollower, Reception and Webcam. The browser can replay [scripted conversations](../concepts/09-talking-to-the-robot.md) but cannot connect to a large language model (LLM).
+An address opens a scenario and starts it: `robotik-sim.html?scenario=serve_coffee&play`. The word after `scenario=` is the id of a scenario; `robotik-sim serve_coffee --play` does the same on the desktop. The humanoid finds its cups with [ideal eyes](../../demos/HumanoidWalk/README.md#-in-the-web-page) in the page, not with the neural network.
+
+Use the Linux desktop version for MicroDuck, LineFollower, Reception and Webcam. The browser can replay [scripted conversations](../concepts/09-talking-to-the-robot.md) but cannot connect to a large language model (LLM).
 
 To build the page yourself, install [Emscripten](https://emscripten.org) and type:
 

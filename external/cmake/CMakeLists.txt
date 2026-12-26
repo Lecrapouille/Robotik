@@ -58,8 +58,9 @@ elseif(MINGW)
     # prints it well.
     # Pinocchio takes every Windows compiler for the one of Microsoft. As a
     # DLL, GCC does not export the templates it instantiates: a static library
-    # keeps them, and so must the libraries it uses.
-    set(PHYSICS_CXX_FLAGS "-Wno-error=format -Wno-error=format-extra-args -D__FUNCSIG__=__PRETTY_FUNCTION__ -D_USE_MATH_DEFINES -DPINOCCHIO_STATIC -DURDFDOM_STATIC -DCONSOLE_BRIDGE_STATIC_DEFINE")
+    # keeps them, and so must the libraries it uses. Its config.hpp forgets
+    # two empty macros for a static library.
+    set(PHYSICS_CXX_FLAGS "-Wno-error=format -Wno-error=format-extra-args -D__FUNCSIG__=__PRETTY_FUNCTION__ -D_USE_MATH_DEFINES -DPINOCCHIO_STATIC -DPINOCCHIO_PARSERS_STATIC -DPINOCCHIO_EXPLICIT_INSTANTIATION_DECLARATION_DLLAPI= -DPINOCCHIO_EXPLICIT_INSTANTIATION_DEFINITION_DLLAPI= -DURDFDOM_STATIC -DCONSOLE_BRIDGE_STATIC_DEFINE")
     set(PHYSICS_SHARED OFF)
     set(PHYSICS_INCLUDE -DCMAKE_PROJECT_INCLUDE=${CMAKE_CURRENT_SOURCE_DIR}/static-only.cmake)
     set(MUJOCO_KIND -DBUILD_SHARED_LIBS=ON)
