@@ -159,6 +159,13 @@ rt-witness: robotik-core
 check-links:
 	@python3 tests/scripts/check_links.py .
 
+#? Play every scenario of the plugins that are built, without a window
+#? (DEMOS="TidyRoom DualArm" plays only those of these plugins).
+.PHONY: check-demos
+check-demos: robotik-sim
+	@python3 tests/scripts/check_demos.py $(BUILD)/bin/robotik-sim \
+	    $(BUILD)/lib/robotik/plugins $(DEMOS)
+
 #? Play a scenario of another simulator with robotik-run --external: the
 #? story hears the robot, the assertions pass, a wrong message is refused;
 #? then the runs of an experiment, one after the other on one connection.

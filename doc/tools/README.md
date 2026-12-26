@@ -11,6 +11,7 @@ RobotIK keeps some of its rules in small Python programs. A rule that only lives
 | [tests/scripts/check_no_exceptions.py](../../tests/scripts/check_no_exceptions.py) | `make check-no-exceptions` | does the robot library compile without exceptions? |
 | [tests/scripts/check_rt_witness.py](../../tests/scripts/check_rt_witness.py) | `make rt-witness` | does a motor program build, link and run with `librobotik-rt` alone, without allocating in its loop? |
 | [tests/scripts/check_links.py](../../tests/scripts/check_links.py) | `make check-links` | does every relative link of the Markdown files lead to a file and a heading that exist? |
+| [tests/scripts/check_demos.py](../../tests/scripts/check_demos.py) | `make check-demos` | does every scenario of the built plugins still end as its file says? |
 | [tests/scripts/check_external.py](../../tests/scripts/check_external.py) | `make check-external` | does the protocol for another simulator still work, request by request? |
 | [tests/scripts/check_pollen.py](../../tests/scripts/check_pollen.py) | none | does the MicroDuck plugin handle the failures of the Pollen services? |
 | [scripts/add_cpp_separators.py](../../scripts/add_cpp_separators.py) | none | does every function of a `.cpp` file have its separator line? |
@@ -146,6 +147,17 @@ make check-links
 ```
 
 Each error gives the file, the line and the link (`no file ...` or `no anchor ...`). The working folder may contain caches and personal notes with broken links: they are counted too. Fix the links of the pages you changed.
+
+### 🎬 check_demos.py: the scenarios of the demos
+
+The unit tests load four plugins. A change of the core may break the other demos, and nobody sees it before a person opens them. This script plays each scenario and each factory of the plugins that are built, without a window, as fast as possible. It fails when one exits with another code than 0, and prints the end of its text.
+
+```bash
+make check-demos                          # every plugin built
+make check-demos DEMOS="TidyRoom DualArm" # only these plugins
+```
+
+The two scenarios of Webcam are skipped: they need a USB camera. The walks of HumanoidWalk take minutes in a debug build, so the CI does not play them.
 
 ### 🌐 check_external.py: the protocol for another simulator
 

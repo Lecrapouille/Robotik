@@ -292,6 +292,7 @@ The next steps are in the [roadmap of the missions](../roadmap-missions.md).
 | `include/RobotIK/Autonomy/Planning/PlanningDomain.hpp` | `observe`, `derive`, `offer`, `ask` |
 | `include/RobotIK/Autonomy/Planning/Knowledge.hpp` | whether a fact is true for the robot now, rules included |
 | `src/RobotIK/Mission/Supervisor.cpp` | which goal, by which method, and what follows a failure |
+| `src/RobotIK/Mission/MethodRunner.cpp` | runs the method: a tree, a plan or a GRAFCET |
 | `tests/Mission/TestRole.cpp` | a small shop without a simulator: each situation of this page |
 
 ## 🔗 See also

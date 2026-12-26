@@ -557,10 +557,18 @@ public:
     // -----------------------------------------------------------------------------
     void setup(robotik::SimulatedMission& p_mission) override
     {
+        robotik::PlanningDomain& domain = p_mission.planning();
         for (std::string const& goal : m_goals)
         {
-            p_mission.planning().offer(goal);
+            domain.offer(goal);
         }
+        for (char const* const seen : { "near", "lit" })
+        {
+            domain.observe(seen,
+                           [](robotik::CellContext const&, robotik::Args)
+                           { return robotik::Truth::False; });
+        }
+        domain.bind("go", { "Home" });
     }
 
 private:

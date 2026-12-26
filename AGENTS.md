@@ -112,7 +112,12 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             simulation overrides), MissionDialog (microphone, model, speaker),
             RoleSpec + Agenda (`mission:`: goals, serve, rest; no steps: the
             mission plans, asks a person when no plan is left, goes back);
-            private Supervisor (friend of Mission: which goal, which method;
+            private MethodRunner (makes and runs ONE method: tree, plan or
+            GRAFCET; pause, drop, reset; owns the Knowledge used when no plan
+            runs), CameraFeed (pictures of a step -> detectors -> beliefs),
+            MissionQueries (`(believed ...)`, `(skill_succeeded ...)`),
+            StandardSkills (Home, Stop);
+            private Supervisor (over MethodRunner: which goal, which method;
             Recipe = a tree or a GRAFCET + the goal it `achieves`, then the
             planner; each try is an Attempt; `keep:` goals that must stay true,
             one object at a time, least `PlanningDomain::estimate` first);
@@ -202,6 +207,7 @@ make check                   # builds and runs build/linux-gcc-debug/bin/RobotIK
 make check-layers            # compiler: no include upwards; Autonomy sees neither Cell, Backends, Sim nor RobotRuntime.hpp
 make check-no-exceptions     # every rt source and public header compiles with -fno-exceptions; no rt source calls raise
 make rt-witness              # a motor program linked with librobotik-rt alone (0 allocation per step, sensors too); a mission with core + rt; a learning environment + Agent (0 allocation per step)
+make check-demos             # every scenario of the built plugins, headless (DEMOS="TidyRoom DualArm": only those)
 make check-links             # every relative link of the Markdown files resolves
 make check-asan              # tests with ASan (+UBSan if it links: SANITIZER=auto), then in a random order
 make check-valgrind          # = make memcheck: tests under valgrind (values read before written)
@@ -351,7 +357,9 @@ sources. At run time the hosts find the built packages with
   What only a simulator does (rays, contacts, body poses, welds) is
   `PhysicsWorld`, null on hardware (`RobotRuntime::getPhysics`). A driver
   reports a lost link with `getHealth()`, never an exception in `step`.
-- Value of a predicate: `Knowledge` alone computes it. A rule that an action
+- Value of a predicate: `Knowledge` alone computes it (`Mission::getKnowledge`):
+  the planner, the role, `(believed ...)`, a GRAFCET input and the text given to
+  the language model read it there. Several at once: `evaluate(span)`. A rule that an action
   changes is `:derived` in the domain (the planner computes it too); C++
   (`derive`) and Prolog give the planner the value of now only. Unknown is
   never false, through a rule too.

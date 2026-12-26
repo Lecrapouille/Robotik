@@ -39,8 +39,8 @@
 namespace robotik
 {
 
+class Knowledge;
 class PlanExecutor;
-class PlanningDomain;
 class SkillScheduler;
 
 // ****************************************************************************
@@ -65,15 +65,10 @@ class SkillScheduler;
 //!     { "red_cube", "cube" }, { "box", "bin" } };              // id, PDDL type
 //! std::map<std::string, std::vector<std::string>, std::less<>> const words{
 //!     { "red_cube", { "the red cube" } } };                     // world file
-//! robotik::DomainSchema const domain = robotik::parseDomain(text).take();
-//! robotik::ObjectsByType const objects = robotik::objectsByType(domain, entities);
-//!
 //! robotik::DescribeInput input{ .context = mission.getCellContext() };
 //! input.entities = entities;
 //! input.words = &words;
-//! input.objects = &objects;              // the arguments of the facts
-//! input.planning = &mission.planning();  // the observers say which facts hold
-//! input.domain = &domain;                // types, and comments of the predicates
+//! input.knowledge = mission.getKnowledge();   // which facts hold
 //! input.skills = &mission.skills();
 //! input.planner = mission.planner();
 //! robotik::describe(input);
@@ -95,13 +90,9 @@ struct DescribeInput
     //! Words a person uses for an entity ("the red cube"), by entity id.
     std::map<std::string, std::vector<std::string>, std::less<>> const* words =
         nullptr;
-    //! Objects by PDDL type: the arguments of the facts.
-    ObjectsByType const* objects = nullptr;
-    //! Observers of the planner: the facts.
-    PlanningDomain const* planning = nullptr;
-    //! The domain: the types of the arguments of each predicate, and its
-    //! comment, the words of the fact in the text.
-    DomainSchema const* domain = nullptr;
+    //! What the robot sees and concludes (rules included): the facts, with
+    //! the comment of each predicate in the domain.
+    Knowledge const* knowledge = nullptr;
     //! The skills: what runs, what ended.
     SkillScheduler const* skills = nullptr;
     //! The planner: the goal and the steps.

@@ -65,8 +65,9 @@
 namespace robotik
 {
 
+class CameraFeed;
+class MethodRunner;
 class MissionDialog;
-class PlanningEngine;
 class Supervisor;
 
 // ****************************************************************************
@@ -111,9 +112,6 @@ class Supervisor;
 // ****************************************************************************
 class Mission: private compages::NotCopiable
 {
-    // The policy of a role: it chooses which controller the mission runs.
-    friend class Supervisor;
-
 public:
 
     // -------------------------------------------------------------------------
@@ -277,7 +275,7 @@ public:
 
     // -------------------------------------------------------------------------
     //! @return What the robot believes, as facts of the PDDL domain; null
-    //!   without a planner. With a role it is there from the start.
+    //!   without a planner, or before @ref start.
     // -------------------------------------------------------------------------
     [[nodiscard]] Knowledge const* getKnowledge() const;
 
@@ -291,8 +289,9 @@ public:
     // -------------------------------------------------------------------------
     //! A person tells something: the robot believes it (@ref Beliefs::learn)
     //! and revises what it contradicts (@ref PlanningDomain::ask). With a
-    //! role, the goal in progress, or the one that waited for this answer, is
-    //! planned again.
+    //! role, the plan in progress is made again when the fact is new and is
+    //! about one of its objects; a goal that waited for this answer starts
+    //! again. Any other fact changes nothing to what the robot does.
     //! @param p_fact What was said, its arguments as entity ids.
     // -------------------------------------------------------------------------
     void learn(ToldFact p_fact);
@@ -313,21 +312,19 @@ public:
     //! dialog go on. Without this, a tree asks for its skills again at its
     //! next tick. The next request of a person starts a tree again; a plan
     //! asked by a person is dropped; a GRAFCET waits for
-    //! @ref resumeController. A robot with a role stops through its agenda
-    //! instead.
+    //! @ref resumeController. A robot with a role keeps its goals: the one in
+    //! progress goes on after @ref resumeController, and the time of the
+    //! pause does not count in the timeout of a recipe. To drop them, use
+    //! @ref Agenda::stop.
     // -------------------------------------------------------------------------
     void pauseController();
 
     // -------------------------------------------------------------------------
     //! Ends a pause: a tree starts again from its root, a plan of
     //! the scenario is made again from the beliefs of now, a GRAFCET goes on
-    //! from its step. No effect
-    //! without a pause.
+    //! from its step. No effect without a pause.
     // -------------------------------------------------------------------------
-    void resumeController()
-    {
-        m_paused = false;
-    }
+    void resumeController();
 
     // -------------------------------------------------------------------------
     //! Operator mode: the robots and sensors keep running, the behavior
@@ -431,29 +428,17 @@ public:
     }
 
     //! @return The planner controller, or null when the mission has none.
-    [[nodiscard]] PlanExecutor* planner()
-    {
-        return m_executor.get();
-    }
+    [[nodiscard]] PlanExecutor* planner();
 
     //! @return The planner controller, read only (reports, panels).
-    [[nodiscard]] PlanExecutor const* planner() const
-    {
-        return m_executor.get();
-    }
+    [[nodiscard]] PlanExecutor const* planner() const;
 
     //! @return The GRAFCET controller, or null when the mission has none
     //!   (operator buttons: @ref GrafcetController::pulse).
-    [[nodiscard]] GrafcetController* grafcet()
-    {
-        return m_grafcet.get();
-    }
+    [[nodiscard]] GrafcetController* grafcet();
 
     //! @return The GRAFCET controller, read only (reports, panels).
-    [[nodiscard]] GrafcetController const* grafcet() const
-    {
-        return m_grafcet.get();
-    }
+    [[nodiscard]] GrafcetController const* grafcet() const;
 
     // -------------------------------------------------------------------------
     //! @return Behavior tree, or null if the controller has none. With a
@@ -510,10 +495,7 @@ public:
     //! @return The camera whose frame gave the last detections of
     //!   @ref perception (a robot's or the cell's), or null before the
     //!   first frame: an interface draws the boxes on that picture only.
-    [[nodiscard]] Camera const* getDetectionCamera() const
-    {
-        return m_detection_camera;
-    }
+    [[nodiscard]] Camera const* getDetectionCamera() const;
 
     // --- Measures: metrics, conditions, queries ------------------------------
 
@@ -725,45 +707,9 @@ protected:
 
 private:
 
-    //! Feeds the beliefs from the camera frames of every robot.
-    void connectPerception();
-    //! Gives the pictures taken during the move of the step to the
-    //! perception, and its detections to the beliefs.
-    void perceive();
-    //! Adds the generic skills (@c Home, @c Stop...) to the scheduler.
-    void addSkills();
-    //! Builds the behavior tree of the mission, if it has one.
-    void loadTree();
-
-    // --- What the supervisor of a role runs ----------------------------------
-
-    //! Makes a planner controller for a goal.
-    [[nodiscard]] std::unique_ptr<PlanExecutor>
-    makeExecutor(PlannerSpec const& p_spec);
-    //! Builds a behavior tree.
-    //! @param p_arguments Values of its keys (@c ${object}).
-    //! @param p_strict Refuses an argument that the file never names.
-    //! @throws std::runtime_error when the file is wrong.
-    [[nodiscard]] std::unique_ptr<bt::Tree>
-    makeTree(std::filesystem::path const& p_file,
-             std::map<std::string, std::string, std::less<>> const& p_arguments,
-             bool p_strict = false);
-    //! Loads a GRAFCET.
-    //! @throws std::runtime_error when the file is wrong.
-    [[nodiscard]] std::unique_ptr<GrafcetController>
-    makeGrafcet(GrafcetSpec const& p_spec);
-    //! @return True when a plan, a tree or a GRAFCET drives the robots.
-    [[nodiscard]] bool hasRunner() const;
-    //! One tick of what drives the robots.
-    [[nodiscard]] Status tickController();
-    //! Stops what drives the robots and cancels its skills.
-    void dropController();
-
     //! Clock of the behavior trees and of the planner: the clock of the
     //! team, as the time point BlackThorn reads.
     [[nodiscard]] TreeClock treeClock() const;
-    //! The queries of the mission: skills, beliefs and inputs.
-    [[nodiscard]] std::vector<ConditionQuery> missionQueries() const;
 
     //! The robots, their devices and their clock.
     RobotTeam& m_team;
@@ -779,19 +725,8 @@ private:
     Beliefs m_beliefs;
     //! What the planner, the tree conditions and the cell skills read.
     CellContext m_cell_context{ m_beliefs };
-    //! Camera of the last frame given to the perception, or null.
-    Camera const* m_detection_camera = nullptr;
-    //! A camera that took a picture during the move of the step, and the
-    //! robot (or the cell) that carries it.
-    struct TakenPicture
-    {
-        Camera* camera;
-        RobotRuntime* carrier;
-    };
-    //! The pictures taken during the move, given to the perception after it
-    //! (@ref perceive): the detectors never run inside the step of the
-    //! robots. One place per camera, reserved by @ref connectPerception.
-    std::vector<TakenPicture> m_taken;
+    //! From the pictures of the cameras to the beliefs.
+    std::unique_ptr<CameraFeed> m_cameras;
     //! Detectors run on every camera frame.
     PerceptionPipeline m_perception;
     //! Scheduler of every skill.
@@ -800,8 +735,6 @@ private:
     std::vector<RobotContext> m_contexts;
     //! Factory of the behavior tree nodes.
     std::unique_ptr<bt::NodeFactory> m_factory;
-    //! Behavior tree of the mission, or null.
-    std::unique_ptr<bt::Tree> m_tree;
     //! Last controller status.
     Status m_status = Status::IDLE;
     //! @ref start was called.
@@ -810,8 +743,6 @@ private:
     bool m_gate = true;
     //! The controller is no longer ticked.
     bool m_controller_stopped = false;
-    //! See @ref pauseController.
-    bool m_paused = false;
     //! The decision side was ticked since the last reset.
     bool m_ticked = false;
     //! Clock at the last tick of the decision side.
@@ -826,19 +757,9 @@ private:
     bool m_suspended = false;
     //! Observers and bindings given by the program.
     PlanningDomain m_planning;
-    //! After the factory and the scheduler it uses.
-    std::unique_ptr<PlanExecutor> m_executor;
-    //! One planner for every goal of a domain: it keeps its thread and the
-    //! domain it read.
-    std::shared_ptr<PlanningEngine> m_engine;
-    //! Domain file of @ref m_engine.
-    std::filesystem::path m_engine_domain;
-    //! Rules of the planner, read once and shared by its goals; or null.
-    std::shared_ptr<RuleBook> m_rules;
-    //! Files of @ref m_rules.
-    std::vector<std::filesystem::path> m_rule_files;
-    //! GRAFCET of the mission, or null. After the scheduler it uses.
-    std::unique_ptr<GrafcetController> m_grafcet;
+    //! What drives the robots now: a tree, a plan or a GRAFCET. After the
+    //! factory, the scheduler and the observers it uses.
+    std::unique_ptr<MethodRunner> m_runner;
     //! The conversation with the people; null without @c dialog: section.
     std::unique_ptr<MissionDialog> m_dialog;
     //! Chooses the goals and the methods of a role; null without one.

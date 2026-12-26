@@ -9,11 +9,13 @@
 #include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
 
+#include "CameraFeed.hpp"
+#include "MethodRunner.hpp"
+#include "MissionQueries.hpp"
+#include "StandardSkills.hpp"
 #include "Supervisor.hpp"
-#include "TreeFile.hpp"
 
 #include "RobotIK/Autonomy/BeliefQueries.hpp"
-#include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
@@ -29,8 +31,6 @@
 #include <string>
 #include <utility>
 
-#define SKILL_PRIORITY 100
-#define STOP_PRIORITY 1000
 #define WORLD_MODEL_GATE_M 0.10
 
 namespace robotik
@@ -45,6 +45,7 @@ Mission::Mission(RobotTeam& p_team,
       m_spec(std::move(p_spec)),
       m_entities(std::move(p_entities)),
       m_cell_id(std::move(p_cell_id)),
+      m_cameras(std::make_unique<CameraFeed>()),
       m_scheduler(std::make_unique<SkillScheduler>(m_team.getResources())),
       m_factory(std::make_unique<bt::NodeFactory>())
 {
@@ -59,7 +60,7 @@ Mission::Mission(RobotTeam& p_team,
         throw std::invalid_argument("Mission: the decision period must be "
                                     "zero or positive, and finite");
     }
-    m_queries = missionQueries();
+    m_queries = missionQueries(*this);
     m_robots = m_team.robots();
     m_cell_context.team = m_robots;
     m_cell_context.devices = &m_team.getDevices().robot();
@@ -77,7 +78,15 @@ Mission::Mission(RobotTeam& p_team,
         m_contexts.push_back(
             RobotContext{ m_cell_context, m_team.getDevices().robot() });
     }
-    connectPerception();
+    m_cameras->connect(m_team);
+    m_runner = std::make_unique<MethodRunner>(
+        MethodRunner::Parts{ .spec = m_spec,
+                             .entities = m_entities,
+                             .planning = m_planning,
+                             .context = m_cell_context,
+                             .factory = *m_factory,
+                             .skills = *m_scheduler,
+                             .clock = treeClock() });
     if (m_spec.role)
     {
         if (!m_spec.controller.planner ||
@@ -91,7 +100,7 @@ Mission::Mission(RobotTeam& p_team,
                 "controller");
         }
         m_supervisor = std::make_unique<Supervisor>(
-            *this, *m_spec.role, *m_spec.controller.planner);
+            *this, *m_runner, *m_spec.role, *m_spec.controller.planner);
     }
     if (m_spec.dialog)
     {
@@ -118,8 +127,9 @@ void Mission::start()
     {
         m_beliefs.setTracking(*m_spec.perception.tracking);
     }
-    addSkills();
+    addStandardSkills(*m_scheduler, m_team);
     registerSkills(*m_factory, *m_scheduler);
+    m_runner->prepare();
     // With a dialog, a planner without goal waits for the first request.
     if (m_spec.controller.planner &&
         (!m_spec.controller.planner->goal.empty() ||
@@ -133,7 +143,7 @@ void Mission::start()
     }
     if (m_spec.controller.grafcet)
     {
-        m_grafcet = makeGrafcet(*m_spec.controller.grafcet);
+        m_runner->runGrafcet(m_runner->makeGrafcet(*m_spec.controller.grafcet));
     }
     if (m_dialog)
     {
@@ -155,69 +165,6 @@ MissionDialog& Mission::dialog()
 }
 
 // -----------------------------------------------------------------------------
-void Mission::connectPerception()
-{
-    // The cameras of the robots and of the cell, with what carries them.
-    std::vector<RobotRuntime*> carriers;
-    for (std::unique_ptr<RobotRuntime> const& robot : m_team.runtimes())
-    {
-        carriers.push_back(robot.get());
-    }
-    carriers.push_back(&m_team.getDevices());
-    for (RobotRuntime* carrier : carriers)
-    {
-        RobotRuntime& runtime = *carrier;
-        SensorSet& sensors = runtime.getSensors();
-        for (std::size_t i = 0; i < sensors.countDevices(); ++i)
-        {
-            auto* camera = dynamic_cast<Camera*>(&sensors[i]);
-            if (camera == nullptr)
-            {
-                continue;
-            }
-            m_taken.reserve(m_taken.size() + 1U);
-            // In the step of the robots: only note the picture, the
-            // detectors run after the move (perceive).
-            camera->onFrame(
-                [this, &runtime, camera](CameraFrame const& /*p_frame*/)
-                {
-                    bool const noted = std::ranges::any_of(
-                        m_taken, [camera](TakenPicture const& p_taken)
-                        { return p_taken.camera == camera; });
-                    if (!noted)
-                    {
-                        m_taken.push_back({ camera, &runtime });
-                    }
-                });
-        }
-    }
-}
-
-// -----------------------------------------------------------------------------
-void Mission::perceive()
-{
-    for (TakenPicture const& taken : m_taken)
-    {
-        m_detection_camera = taken.camera;
-        RobotRuntime& runtime = *taken.carrier;
-        Detections const& detections = m_perception.process(taken.camera->getFrame());
-        // The frame is in the base frame of its carrier; the beliefs in the
-        // base frame of a robot alone, or in the world frame (several
-        // robots, or perception.frame: world).
-        if (isInBaseFrame(m_cell_context) && m_robots.size() == 1U &&
-            &runtime.robot() == m_robots.front())
-        {
-            m_beliefs.update(detections);
-            continue;
-        }
-        Detections lifted = detections;
-        lifted.camera = beliefFrame(*this).inverse() * runtime.robot().getBase().pose * lifted.camera;
-        m_beliefs.update(lifted);
-    }
-    m_taken.clear();
-}
-
-// -----------------------------------------------------------------------------
 void Mission::resetRobots(Seed /*p_seed*/)
 {
     m_team.reset();
@@ -228,19 +175,23 @@ void Mission::reset(Seed p_seed)
 {
     m_seed = p_seed;
     m_controller_stopped = false;
-    m_paused = false;
     m_ticked = false;
     m_last_tick = Seconds{};
     m_stalled_steps = 0U;
 
     m_team.getResources().restoreAll();
     m_scheduler->reset();
-    m_detection_camera = nullptr;
-    m_taken.clear();
+    m_cameras->reset();
     resetRobots(p_seed);
     m_beliefs.clear();
 
-    loadTree();
+    m_status = Status::IDLE;
+    if (!m_spec.controller.behavior_tree.empty())
+    {
+        m_runner->runTree(m_runner->makeTree(m_spec.controller.behavior_tree,
+                                             m_spec.controller.arguments,
+                                             true));
+    }
     if (m_dialog)
     {
         // Back to the planner of the mission: no request yet.
@@ -250,7 +201,7 @@ void Mission::reset(Seed p_seed)
             PlannerSpec const& start = *m_dialog->m_start;
             if (start.goal.empty() && start.goal_pddl.empty())
             {
-                m_executor.reset();
+                m_runner->drop();
                 m_spec.controller.planner = start;
             }
             else
@@ -261,17 +212,10 @@ void Mission::reset(Seed p_seed)
     }
     if (m_supervisor)
     {
-        dropController();
+        m_runner->drop();
         m_supervisor->reset();
     }
-    if (m_executor)
-    {
-        m_executor->reset(p_seed);
-    }
-    if (m_grafcet)
-    {
-        m_grafcet->reset();
-    }
+    m_runner->reset(p_seed);
 }
 
 // -----------------------------------------------------------------------------
@@ -321,16 +265,17 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
                 : agenda.countFailed() > 0U ? Status::FAILURE
                                             : Status::SUCCESS;
         }
-        else if (!m_controller_stopped && !m_paused && hasRunner())
+        else if (!m_controller_stopped && !m_runner->isPaused() &&
+                 !m_runner->isEmpty())
         {
-            bool const planned = m_executor != nullptr;
-            m_status = tickController();
+            bool const planned = m_runner->getPlan() != nullptr;
+            m_status = m_runner->tick();
             if (planned && m_dialog &&
                 (m_status == Status::SUCCESS || m_status == Status::FAILURE))
             {
                 // A request ended; the robot waits for the next one.
                 Status const ended = std::exchange(m_status, Status::RUNNING);
-                m_executor.reset();
+                m_runner->drop();
                 m_dialog->ended(*this, ended);
             }
         }
@@ -338,7 +283,7 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
     }
 
     RobotRuntime::StepStatus const moved = m_team.step(p_dt);
-    perceive();
+    m_cameras->process(m_perception, m_cell_context, m_beliefs);
     afterMove();
     if (m_suspended)
     {
@@ -358,38 +303,14 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
 // -----------------------------------------------------------------------------
 bool Mission::hasController() const
 {
-    return hasRunner() || m_dialog != nullptr || m_supervisor != nullptr;
+    return !m_runner->isEmpty() || m_dialog != nullptr ||
+           m_supervisor != nullptr;
 }
 
 // -----------------------------------------------------------------------------
-bool Mission::hasRunner() const
+Camera const* Mission::getDetectionCamera() const
 {
-    return m_executor != nullptr || m_tree != nullptr || m_grafcet != nullptr;
-}
-
-// -----------------------------------------------------------------------------
-Status Mission::tickController()
-{
-    return m_executor  ? m_executor->tick(m_cell_context)
-           : m_tree    ? toStatus(m_tree->tick())
-           : m_grafcet ? m_grafcet->tick(m_cell_context)
-                       : Status::IDLE;
-}
-
-// -----------------------------------------------------------------------------
-void Mission::dropController()
-{
-    m_executor.reset(); // It cancels its skills.
-    if (m_tree)
-    {
-        m_tree->halt();
-        m_tree.reset();
-    }
-    if (m_grafcet)
-    {
-        m_grafcet->cancel();
-        m_grafcet.reset();
-    }
+    return m_cameras->getLast();
 }
 
 // -----------------------------------------------------------------------------
@@ -439,137 +360,6 @@ Mission::requireQuery(std::string_view p_name,
 }
 
 // -----------------------------------------------------------------------------
-std::vector<ConditionQuery> Mission::missionQueries() const
-{
-    using Arguments = std::vector<std::string>;
-    std::vector<ConditionQuery> queries;
-
-    auto skill = [this](Arguments const& p_args,
-                        int p_kind) -> std::optional<double>
-    {
-        SkillId const id = m_scheduler->find(p_args[0]);
-        if (id == NO_SKILL)
-        {
-            throw std::invalid_argument("unknown skill '" + p_args[0] + "'");
-        }
-        for (SkillRun const& run : m_scheduler->trace())
-        {
-            if (run.skill != id)
-            {
-                continue;
-            }
-            bool const hit =
-                p_kind == 0 ? run.state != SkillState::Waiting
-                            : run.state == (p_kind == 1 ? SkillState::Succeeded
-                                                        : SkillState::Failed);
-            if (hit)
-            {
-                return 1.0;
-            }
-        }
-        return 0.0;
-    };
-    queries.push_back({ "skill_started",
-                        1U,
-                        1U,
-                        [skill](Arguments const& p_args)
-                        { return skill(p_args, 0); } });
-    queries.push_back({ "skill_succeeded",
-                        1U,
-                        1U,
-                        [skill](Arguments const& p_args)
-                        { return skill(p_args, 1); } });
-    queries.push_back({ "skill_failed",
-                        1U,
-                        1U,
-                        [skill](Arguments const& p_args)
-                        { return skill(p_args, 2); } });
-
-    // --- What the robot believes, to compare with the truth ---------------
-    // (believed (in red_cube box)): the observer of the planner on the
-    // beliefs; no answer when it cannot tell.
-    queries.push_back(
-        { "believed",
-          1U,
-          std::numeric_limits<std::size_t>::max(),
-          [this](Arguments const& p_args) -> std::optional<double>
-          {
-              Observer const* observer = m_planning.observer(p_args[0]);
-              if (observer == nullptr)
-              {
-                  throw std::invalid_argument(
-                      "no observer for the predicate '" + p_args[0] +
-                      "' (the scenario logic gives them to the planner)");
-              }
-              Args const args(p_args.begin() + 1, p_args.end());
-              switch ((*observer)(m_cell_context, args))
-              {
-                  case Truth::True:
-                      return 1.0;
-                  case Truth::False:
-                      return 0.0;
-                  default:
-                      return std::nullopt;
-              }
-          },
-          true });
-    queries.push_back(inputQuery(m_spec.inputs));
-    // What the robot knows of the objects: an assertion may ask it as a
-    // tree does.
-    BeliefThresholds thresholds;
-    thresholds.max_age = m_spec.perception.max_age;
-    for (ConditionQuery& query :
-         beliefVocabulary(m_cell_context, thresholds).queries)
-    {
-        if (query.name == "confirmed" || query.name == "visible" ||
-            query.name == "located" || query.name == "memory")
-        {
-            queries.push_back(std::move(query));
-        }
-    }
-    return queries;
-}
-
-// -----------------------------------------------------------------------------
-std::unique_ptr<PlanExecutor> Mission::makeExecutor(PlannerSpec const& p_spec)
-{
-    if (!m_engine || m_engine_domain != p_spec.domain)
-    {
-        m_engine = makeKairosPlanner();
-        m_engine_domain = p_spec.domain;
-    }
-    if (m_rule_files != p_spec.rules)
-    {
-        m_rules.reset();
-    }
-    auto executor = std::make_unique<PlanExecutor>(p_spec,
-                                                   m_entities,
-                                                   m_planning,
-                                                   m_spec.id,
-                                                   *m_factory,
-                                                   *m_scheduler,
-                                                   m_engine,
-                                                   m_rules);
-    executor->clock(treeClock());
-    executor->maxAge(m_spec.perception.max_age);
-    m_rules = executor->getRules();
-    m_rule_files = p_spec.rules;
-    return executor;
-}
-
-// -----------------------------------------------------------------------------
-std::unique_ptr<GrafcetController>
-Mission::makeGrafcet(GrafcetSpec const& p_spec)
-{
-    auto loaded = GrafcetController::load(p_spec, *m_scheduler, m_planning);
-    if (!loaded)
-    {
-        throw std::runtime_error("GRAFCET: " + loaded.error());
-    }
-    return loaded.take();
-}
-
-// -----------------------------------------------------------------------------
 void Mission::achieve(PlannerSpec p_spec)
 {
     if (!m_spec.controller.behavior_tree.empty())
@@ -578,18 +368,17 @@ void Mission::achieve(PlannerSpec p_spec)
                                  "give a tree or a goal, "
                                  "not both");
     }
-    if (m_grafcet)
+    if (m_runner->getGrafcet() != nullptr)
     {
         throw std::runtime_error("achieve: the controller is a GRAFCET; "
                                  "give a GRAFCET or a goal, not both");
     }
-    auto executor = makeExecutor(p_spec);
-    executor->reset(m_seed);
-    m_executor = std::move(executor);
+    // Made first: a wrong goal leaves the one in progress.
+    m_runner->runPlan(m_runner->makePlan(p_spec));
+    m_runner->resume();
     m_spec.controller.planner = std::move(p_spec);
     m_status = Status::IDLE;
     m_controller_stopped = false;
-    m_paused = false;
 }
 
 // -----------------------------------------------------------------------------
@@ -656,11 +445,7 @@ std::optional<GoalState> Mission::getGoalState(GoalId p_goal) const
 // -----------------------------------------------------------------------------
 Knowledge const* Mission::getKnowledge() const
 {
-    if (m_supervisor)
-    {
-        return m_supervisor->getKnowledge();
-    }
-    return m_executor ? &m_executor->getKnowledge() : nullptr;
+    return m_runner->getKnowledge();
 }
 
 // -----------------------------------------------------------------------------
@@ -683,30 +468,49 @@ Result<Truth> Mission::evaluate(std::string_view p_literal) const
 // -----------------------------------------------------------------------------
 void Mission::pauseController()
 {
-    m_paused = true;
-    if (m_tree)
+    m_runner->pause();
+    if (m_dialog && !m_supervisor && m_runner->getPlan() != nullptr)
     {
-        m_tree->halt();
+        // A person asked for this goal and wants it no more: the next
+        // request does not start it again.
+        m_runner->drop();
     }
-    if (m_executor)
-    {
-        m_executor->cancel();
-        if (m_dialog)
-        {
-            // A person asked for this goal and wants it no more: the next
-            // request does not start it again.
-            m_executor.reset();
-        }
-    }
-    if (m_grafcet)
-    {
-        m_grafcet->cancel();
-    }
+}
+
+// -----------------------------------------------------------------------------
+void Mission::resumeController()
+{
+    m_runner->resume();
+}
+
+// -----------------------------------------------------------------------------
+PlanExecutor* Mission::planner()
+{
+    return m_runner->getPlan();
+}
+
+// -----------------------------------------------------------------------------
+PlanExecutor const* Mission::planner() const
+{
+    return m_runner->getPlan();
+}
+
+// -----------------------------------------------------------------------------
+GrafcetController* Mission::grafcet()
+{
+    return m_runner->getGrafcet();
+}
+
+// -----------------------------------------------------------------------------
+GrafcetController const* Mission::grafcet() const
+{
+    return m_runner->getGrafcet();
 }
 
 // -----------------------------------------------------------------------------
 void Mission::learn(ToldFact p_fact)
 {
+    bool const known = m_supervisor && m_supervisor->isKnown(p_fact);
     for (AskRule const& rule : m_planning.getAsked())
     {
         if (rule.predicate == p_fact.predicate && rule.revise)
@@ -714,10 +518,10 @@ void Mission::learn(ToldFact p_fact)
             rule.revise(m_beliefs, p_fact.args);
         }
     }
-    m_beliefs.learn(std::move(p_fact));
+    m_beliefs.learn(p_fact);
     if (m_supervisor)
     {
-        m_supervisor->learnt();
+        m_supervisor->learnt(p_fact, known);
     }
 }
 
@@ -770,60 +574,6 @@ Status Mission::run(Seconds p_limit, Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void Mission::addSkills()
-{
-    auto describe =
-        [](std::string p_name, std::vector<ResourceRequirement> p_resources)
-    {
-        SkillSpec description;
-        description.name = std::move(p_name);
-        description.resources = std::move(p_resources);
-        description.priority = SKILL_PRIORITY;
-        return description;
-    };
-
-    // Home and Stop of each robot; "left.Home" when the team has several.
-    SkillScheduler& skills = *m_scheduler;
-    auto const& robots = m_team.runtimes();
-    for (std::unique_ptr<RobotRuntime> const& robot : robots)
-    {
-        ActuatorSet const& actuators = robot->robot().getActuators();
-        std::string const scope =
-            robots.size() > 1U ? robot->robot().getId() + "." : std::string();
-
-        std::vector<ResourceRequirement> arm;
-        if (auto const* group = actuators.findFirst<JointGroup>())
-        {
-            arm.push_back({ actuators.getResource(*group) });
-        }
-        std::vector<ResourceRequirement> everything;
-        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
-        {
-            everything.push_back(
-                { actuators.getResource(i), Access::Exclusive });
-        }
-        if (!arm.empty())
-        {
-            SkillSpec home = describe(scope + "Home", arm);
-            home.robot = robot->robot().getId();
-            home.description = "Go back to the rest pose.";
-            skills.add<HomeSkill>(std::move(home));
-        }
-        if (!everything.empty())
-        {
-            SkillSpec stop = describe(scope + "Stop", everything);
-            stop.priority = STOP_PRIORITY;
-            stop.urgent = true;
-            stop.robot = robot->robot().getId();
-            // A person who says "stop" never waits for the language model.
-            stop.description = "Stop at once.";
-            stop.keywords = { "stop", "halt", "arrête", "stoppe" };
-            skills.add<StopSkill>(std::move(stop));
-        }
-    }
-}
-
-// -----------------------------------------------------------------------------
 void Mission::setTime(Seconds p_time, Seconds p_dt)
 {
     // The hour of the same instant as p_time (the clock may be ahead).
@@ -862,45 +612,6 @@ RobotContext& Mission::requireContext(std::string_view p_id)
 }
 
 // -----------------------------------------------------------------------------
-void Mission::loadTree()
-{
-    m_tree.reset();
-    m_status = Status::IDLE;
-    if (!m_spec.controller.behavior_tree.empty())
-    {
-        m_tree = makeTree(
-            m_spec.controller.behavior_tree, m_spec.controller.arguments, true);
-    }
-}
-
-// -----------------------------------------------------------------------------
-std::unique_ptr<bt::Tree> Mission::makeTree(
-    std::filesystem::path const& p_file,
-    std::map<std::string, std::string, std::less<>> const& p_arguments,
-    bool p_strict)
-{
-    // The conditions written as text read the beliefs of the team.
-    CellContext const& context = m_cell_context;
-    BeliefThresholds thresholds;
-    thresholds.max_age = m_spec.perception.max_age;
-    Result<std::unique_ptr<bt::Tree>> loaded = loadTreeFile(
-        p_file,
-        { .factory = *m_factory,
-          .skills = *m_scheduler,
-          .vocabulary = beliefVocabulary(context, thresholds),
-          .metrics = [&context] { return beliefMetrics(context); } },
-        p_arguments,
-        p_strict);
-    if (!loaded)
-    {
-        throw std::runtime_error(loaded.error());
-    }
-    std::unique_ptr<bt::Tree> tree = loaded.take();
-    tree->clock(treeClock());
-    return tree;
-}
-
-// -----------------------------------------------------------------------------
 bt::NodeFactory& Mission::factory()
 {
     return *m_factory;
@@ -909,7 +620,7 @@ bt::NodeFactory& Mission::factory()
 // -----------------------------------------------------------------------------
 bt::Tree const* Mission::tree() const
 {
-    return m_executor ? m_executor->tree() : m_tree.get();
+    return m_runner->getTree();
 }
 
 // -----------------------------------------------------------------------------
@@ -947,24 +658,10 @@ void Mission::measure(Metrics& p_metrics) const
         metrics.set(prefix + "max_jerk", meter.getMaxJerk());
         metrics.set(prefix + "max_tracking_error", meter.getMaxTrackingError());
     }
-    if (m_executor)
-    {
-        metrics.set("planner.plans",
-                    static_cast<double>(m_executor->history().size()));
-        metrics.set("planner.replans",
-                    static_cast<double>(m_executor->replans()));
-        metrics.set("planner.steps",
-                    static_cast<double>(m_executor->plan().size()));
-        metrics.set("planner.done", static_cast<double>(m_executor->done()));
-    }
+    m_runner->measure(metrics);
     if (m_supervisor)
     {
         m_supervisor->measure(metrics);
-    }
-    if (m_grafcet)
-    {
-        metrics.set("grafcet.firings",
-                    static_cast<double>(m_grafcet->countFirings()));
     }
     if (m_beliefs.getTracking())
     {
