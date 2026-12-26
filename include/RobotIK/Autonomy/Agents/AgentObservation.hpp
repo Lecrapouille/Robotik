@@ -42,9 +42,8 @@ namespace robotik
 //! robotik::AgentObservation obs;
 //! obs.timestamp = Seconds(0.5);
 //! obs.values = { q0, q1, target_x, target_y };
-//! robotik::AgentAction action;
-//! action.values.resize(2); // the size of the action space
-//! agent.update(obs, Seconds(0.01), action.values);
+//! std::vector<float> action(2U); // the size of the action space
+//! agent.update(obs, Seconds(0.01), action);
 //! @endcode
 // ****************************************************************************
 struct AgentObservation

@@ -533,7 +533,7 @@ d.row(P("Dialog", ["Conversation, DialogTools", "LanguageModel"]),
       P("Grafcet", ["GrafcetController", "GrafcetSpec"]))
 d.row(P("Perception", ["CameraDetector, PersonTracker", "Detection, Localization"]),
       P("Skills", ["Skill, CellSkill, SkillScheduler", "MotionSkills, ObjectSkills"]),
-      P("Agents", ["Agent, AgentObservation", "AgentAction"]))
+      P("Agents", ["Agent", "AgentObservation"]))
 d.row(C("Beliefs.hpp", ["Beliefs, WorldObject, WorldPerson"], stereo="header", id="Beliefs"),
       C("Context.hpp", ["CellContext, RobotContext"], stereo="header", id="Context"))
 d.row(P("Robot", ["Robot, JointSet, Sensors"], minw=420))
@@ -662,14 +662,12 @@ d.link("DomainTools", "DialogTools", "use", "adds")
 d.save()
 
 d = Uml("Autonomy/Agents", "Autonomy/Agents: a policy reads numbers, gives numbers",
-        "UML class diagram. An Agent is an interface with one method, update, that reads an AgentObservation and writes an AgentAction. Both are flat lists of numbers in the order of the spaces of the environment. A learned policy, a fly brain or a scripted player implements Agent.")
+        "UML class diagram. An Agent is an interface with one method, update, that reads an AgentObservation and writes an action into the memory of the caller. Both are flat lists of numbers in the order of the spaces of the environment. A learned policy, a fly brain or a scripted player implements Agent.")
 d.row(C("AgentObservation", ["values: float*", "time"], stereo="struct"),
-      C("Agent", ["+ update(observation, action)"], stereo="interface", abstract=True),
-      C("AgentAction", ["values: float*"], stereo="struct"))
+      C("Agent", ["+ update(observation, action)"], stereo="interface", abstract=True))
 d.row(C("Environment", ["Simulation/Learning/"], kind="box"),
       C("YourPolicy", ["ONNX network, brain..."], kind="yours"))
 d.link("Agent", "AgentObservation", "use", "reads")
-d.link("Agent", "AgentAction", "use", "writes")
 d.link("YourPolicy", "Agent", "realize")
 d.link("Environment", "AgentObservation", "use", "fills")
 d.save()

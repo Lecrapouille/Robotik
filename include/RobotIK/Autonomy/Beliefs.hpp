@@ -401,14 +401,6 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return The largest accepted jump (m).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Length getGate() const
-    {
-        return m_gate;
-    }
-
-    // -------------------------------------------------------------------------
     //! Records that an object was seen. Unknown names and observations
     //! outside the gate are ignored. With @ref Tracking, the measure has
     //! the noise of a measure at 1 m.

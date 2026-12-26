@@ -124,9 +124,6 @@ using InferenceEngineMaker = std::function<std::unique_ptr<InferenceEngine>()>;
 // ----------------------------------------------------------------------------
 void addInferenceEngine(std::string p_extension, InferenceEngineMaker p_maker);
 
-//! @return True when the program reads the rules of this extension.
-[[nodiscard]] bool hasInferenceEngine(std::string const& p_extension);
-
 // ----------------------------------------------------------------------------
 //! Reads files of rules with the engine of their extension.
 //! @param p_files The files, all of the same extension.

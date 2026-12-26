@@ -184,7 +184,7 @@ static robotik::Truth isIn(robotik::CellContext const& p_context,
 }
 ```
 
-An observer receives a `CellContext`: the beliefs, the time and the robots of the cell, read only. It has no robot to command, as the planner decides for the whole cell; `onlyRobot(p_context)` gives the robot of a cell that has one. `isIn` first asks if the robot saw the object lately. When it did not, the answer is `Unknown`, and unknown is not false: the object may still be in the bin. When it did, the ready-made observer `isInside` compares the two positions.
+An observer receives a `CellContext`: the beliefs, the time and the robots of the cell, read only. It has no robot to command, as the planner decides for the whole cell; `onlyRobot(p_context)` gives the robot of a cell that has one. `isIn` first asks if the robot saw the object in the last 0.5 s (`FRESH_BELIEF`). When it did not, the answer is `Unknown`, and unknown is not false: the object may still be in the bin. When it did, the ready-made observer `isInside` compares the two positions.
 
 An action without a binding runs the skill that has its name and its parameters: `(detect red_cube)` runs `Detect(red_cube)`. The other two actions give a list of skills, played in order.
 

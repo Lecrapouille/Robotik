@@ -622,8 +622,7 @@ int main(int argc, char** argv)
     // Memory of the loop, sized once: the observation and the action.
     robotik::AgentObservation observation;
     observation.values.resize(environment.observationSize());
-    robotik::AgentAction action;
-    action.values.resize(environment.actionSize());
+    std::vector<float> action(environment.actionSize());
     Halfway agent;
     environment.reset(robotik::Seed(1U), observation.values);
 
@@ -632,9 +631,9 @@ int main(int argc, char** argv)
     g_counting = true;
     for (int i = 0; i < STEPS; ++i)
     {
-        agent.update(observation, timing.control_period, action.values);
+        agent.update(observation, timing.control_period, action);
         robotik::StepResult const result =
-            environment.step(action.values, observation.values);
+            environment.step(action, observation.values);
         if (i == 0)
         {
             first = g_allocations;

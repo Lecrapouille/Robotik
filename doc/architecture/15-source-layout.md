@@ -42,7 +42,7 @@ external/                 third-party sources (downloaded)
 | `Simulation/Story/` | Actors, events, queries and actions in a simulated mission |
 | `Simulation/Faults/` | `FaultInjector` changes the availability of resources during a scenario |
 | `Simulation/Learning/` | RL: `Environment`, `Space`, `SimulationEnvironment`, `EnvironmentPool`, `EpisodeLog` |
-| `Autonomy/Agents/` | `Agent`, `AgentObservation`, `AgentAction`: a brain that maps observations to actions |
+| `Autonomy/Agents/` | `Agent`, `AgentObservation`: a brain that maps observations to actions |
 | `Simulation/Package/` | `SimulatedMission` (a `Mission` with its `RoboticCell`, story, faults and perception fidelity), `SimulatedMissionSpec`, `StandaloneMission`, `ScenarioLogic`, `Simulation` (scenario = simulated mission + verdict), `StandaloneSimulation` (a simulation and its world, headless), `RunReport`, `Play` (`playRun`, `playExperiment`, `playFactory`: the loops of robotik-run) |
 | `Simulation/Scenario/` | `World`, `Scenario`, `Experiment`, `Assertions`, `Trajectory`, `PackagePath`, `FileRole` |
 | `Simulation/Package/Plugin/` | `PluginABI.h` (C border), `PluginAPI.hpp` (C++ helper), `PluginCatalog`, `PluginSession`, `PluginManager`, `PluginHost` |

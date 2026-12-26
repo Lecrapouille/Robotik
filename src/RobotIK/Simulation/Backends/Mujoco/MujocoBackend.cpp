@@ -92,6 +92,9 @@ struct MujocoBackend::Impl
         Pose offset{ Vector3::ZERO, Quaternion{} };
     };
 
+    //! The chains put together, on the way to one model.
+    struct Assembly;
+
     // -----------------------------------------------------------------------------
     Chain* find(std::string const& p_name)
     {
@@ -1065,65 +1068,98 @@ static void addRollers(mjSpec* p_host,
     }
 }
 
-// -----------------------------------------------------------------------------
-void MujocoBackend::compile()
+// ****************************************************************************
+//! The chains of an @ref Impl put together in the spec of one of them, the
+//! host. Its methods are the stages of @ref MujocoBackend::compile, in their
+//! order.
+// ****************************************************************************
+struct MujocoBackend::Impl::Assembly
 {
-    if (m_impl->chains.empty())
-    {
-        throw std::runtime_error("MuJoCo: no kinematic chain loaded");
-    }
+    // -------------------------------------------------------------------------
+    //! Reads the file of each chain and chooses the host: the first chain
+    //! that hangs on no other one.
+    explicit Assembly(Impl& p_impl);
 
-    HeldPose const held = holdPose(m_impl->model, m_impl->data);
+    //! Hangs on the world the chains that hang on no other one.
+    void hangFreeChains();
+    //! Hangs the other ones on their parent, the parents first.
+    void hangGrafts();
+    //! Pose, free joint and friction of the chains that hang on the world.
+    void setRoots();
+    //! Boxes, welds and pairs of bodies that never collide.
+    void addObjects();
+    //! Hangs the passive rollers of the mobile bases on their wheels.
+    void addRollers();
+    //! @return The model, owned by the caller.
+    [[nodiscard]] mjModel* build() const;
 
+    //! @return What stands before the MuJoCo names of a chain.
+    [[nodiscard]] std::string prefixOf(std::string const& p_chain) const;
+    //! Two bodies that never collide.
+    void exclude(std::string const& p_body1, std::string const& p_body2);
+
+    Impl& impl;
+    //! Names of the chains that hang on another one.
     std::unordered_set<std::string> children;
-    for (Impl::Graft const& graft : m_impl->grafts)
+    Chain const* first = nullptr; //!< The chain of the host.
+    std::unordered_map<std::string, SpecPtr> specs;
+    mjSpec* host = nullptr;
+    std::string host_root;            //!< Its root body.
+    std::vector<std::string> passive; //!< Joints of the rollers.
+    std::vector<std::string> hubs;    //!< Joints of the wheels with rollers.
+};
+
+// -----------------------------------------------------------------------------
+MujocoBackend::Impl::Assembly::Assembly(Impl& p_impl) : impl(p_impl)
+{
+    for (Graft const& graft : impl.grafts)
     {
         children.insert(graft.child);
     }
-    Impl::Chain* host_chain = nullptr;
-    for (Impl::Chain& chain : m_impl->chains)
-    {
-        if (!children.contains(chain.name))
-        {
-            host_chain = &chain;
-            break;
-        }
-    }
-    if (host_chain == nullptr)
+    auto const found =
+        std::ranges::find_if(impl.chains,
+                             [this](Chain const& p_chain)
+                             { return !children.contains(p_chain.name); });
+    if (found == impl.chains.end())
     {
         throw std::runtime_error("MuJoCo: the kinematic chains form a cycle");
     }
-    m_impl->host = host_chain->name;
-    // MuJoCo names of a chain in the assembled spec.
-    auto prefixOf = [&](std::string const& p_chain) -> std::string
-    {
-        Impl::Chain const* chain = m_impl->find(p_chain);
-        return chain == nullptr || chain == host_chain ? std::string()
-                                                       : chain->options.prefix;
-    };
-
-    std::unordered_map<std::string, SpecPtr> specs;
-    for (Impl::Chain const& chain : m_impl->chains)
+    first = &*found;
+    impl.host = first->name;
+    for (Chain const& chain : impl.chains)
     {
         specs.emplace(chain.name, parseSpec(chain.parsed));
     }
-    mjSpec* const host = specs.at(host_chain->name).get();
-    std::vector<mjsBody*> const host_roots = rootBodies(host);
-    if (host_roots.empty())
+    host = specs.at(first->name).get();
+    std::vector<mjsBody*> const roots = rootBodies(host);
+    if (roots.empty())
     {
         throw std::runtime_error("MuJoCo: the URDF has no link");
     }
-    std::string const host_root =
-        mjs_getString(mjs_getName(host_roots.front()->element));
+    host_root = mjs_getString(mjs_getName(roots.front()->element));
     if (mjs_setDeepCopy(host, 1) != 0)
     {
         throw std::runtime_error(
             std::string("MuJoCo failed to copy a chain: ") +
             mjs_getError(host));
     }
-    for (Impl::Chain const& chain : m_impl->chains)
+}
+
+// -----------------------------------------------------------------------------
+std::string
+MujocoBackend::Impl::Assembly::prefixOf(std::string const& p_chain) const
+{
+    Chain const* const chain = impl.find(p_chain);
+    return chain == nullptr || chain == first ? std::string()
+                                              : chain->options.prefix;
+}
+
+// -----------------------------------------------------------------------------
+void MujocoBackend::Impl::Assembly::hangFreeChains()
+{
+    for (Chain const& chain : impl.chains)
     {
-        if (chain.name == host_chain->name || children.contains(chain.name))
+        if (&chain == first || children.contains(chain.name))
         {
             continue;
         }
@@ -1133,53 +1169,63 @@ void MujocoBackend::compile()
             hang(host, world, root, chain.options.prefix);
         }
     }
+}
 
-    std::unordered_set<std::string> grafted;
+// -----------------------------------------------------------------------------
+void MujocoBackend::Impl::Assembly::hangGrafts()
+{
+    // Each mount is looked for in the spec that has it now.
+    auto const mountOf = [](mjSpec* p_spec,
+                            std::string const& p_name,
+                            std::string const& p_chain,
+                            std::string const& p_mount)
+    {
+        mjsBody* const mount = findMount(p_spec, p_name);
+        if (mount == nullptr)
+        {
+            throw std::runtime_error("MuJoCo: '" + p_chain +
+                                     "' has no link or joint '" + p_mount +
+                                     "'");
+        }
+        return mount;
+    };
+    std::unordered_set<std::string> hung;
     bool progress = true;
     while (progress)
     {
         progress = false;
-        for (Impl::Graft const& graft : m_impl->grafts)
+        for (Graft const& graft : impl.grafts)
         {
-            if (grafted.contains(graft.child))
-            {
-                continue;
-            }
-            bool const parent_ready = graft.parent == host_chain->name ||
-                                      !children.contains(graft.parent) ||
-                                      grafted.contains(graft.parent);
-            if (!parent_ready)
+            bool const ready =
+                !children.contains(graft.parent) || hung.contains(graft.parent);
+            if (!ready || hung.contains(graft.child))
             {
                 continue;
             }
             mjsBody* const parent =
-                findMount(host, prefixOf(graft.parent) + graft.parent_mount);
-            mjsBody* const child =
-                findMount(specs.at(graft.child).get(), graft.child_mount);
-            if (parent == nullptr)
-            {
-                throw std::runtime_error("MuJoCo: '" + graft.parent +
-                                         "' has no link or joint '" +
-                                         graft.parent_mount + "'");
-            }
-            if (child == nullptr)
-            {
-                throw std::runtime_error("MuJoCo: '" + graft.child +
-                                         "' has no link or joint '" +
-                                         graft.child_mount + "'");
-            }
+                mountOf(host,
+                        prefixOf(graft.parent) + graft.parent_mount,
+                        graft.parent,
+                        graft.parent_mount);
+            mjsBody* const child = mountOf(specs.at(graft.child).get(),
+                                           graft.child_mount,
+                                           graft.child,
+                                           graft.child_mount);
             hang(host, parent, child, prefixOf(graft.child), graft.offset);
-            grafted.insert(graft.child);
+            hung.insert(graft.child);
             progress = true;
         }
     }
-    if (grafted.size() != m_impl->grafts.size())
+    if (hung.size() != impl.grafts.size())
     {
         throw std::runtime_error("MuJoCo: the kinematic chains form a cycle");
     }
+}
 
-    edit(host, m_options, host_root);
-    for (Impl::Chain const& chain : m_impl->chains)
+// -----------------------------------------------------------------------------
+void MujocoBackend::Impl::Assembly::setRoots()
+{
+    for (Chain const& chain : impl.chains)
     {
         if (children.contains(chain.name))
         {
@@ -1192,7 +1238,7 @@ void MujocoBackend::compile()
             throw std::runtime_error("MuJoCo: chain '" + chain.name +
                                      "' lost its root '" + chain.root + "'");
         }
-        if (chain.name != host_chain->name)
+        if (&chain != first)
         {
             writePose(root, chain.options.pose);
             if (chain.options.floating)
@@ -1206,11 +1252,25 @@ void MujocoBackend::compile()
             setFriction(root, chain.options.friction);
         }
     }
-    for (FreeBox const& box : m_impl->boxes)
+}
+
+// -----------------------------------------------------------------------------
+void MujocoBackend::Impl::Assembly::exclude(std::string const& p_body1,
+                                            std::string const& p_body2)
+{
+    mjsExclude* const pair = mjs_addExclude(host);
+    mjs_setString(pair->bodyname1, p_body1.c_str());
+    mjs_setString(pair->bodyname2, p_body2.c_str());
+}
+
+// -----------------------------------------------------------------------------
+void MujocoBackend::Impl::Assembly::addObjects()
+{
+    for (FreeBox const& box : impl.boxes)
     {
         addFreeBox(host, box);
     }
-    for (Impl::Weld const& weld : m_impl->welds)
+    for (Weld const& weld : impl.welds)
     {
         mjsEquality* const equality = mjs_addEquality(host, nullptr);
         mjs_setName(equality->element, weld.name.c_str());
@@ -1222,126 +1282,144 @@ void MujocoBackend::compile()
         // Relative pose set when turned on; torque scale 1.
         equality->data[6] = 1.0;
         equality->data[10] = 1.0;
-        mjsExclude* const exclude = mjs_addExclude(host);
-        mjs_setString(exclude->bodyname1, weld.body1.c_str());
-        mjs_setString(exclude->bodyname2, weld.body2.c_str());
+        exclude(weld.body1, weld.body2);
     }
-    for (auto const& [body1, body2] : m_impl->excluded)
+    for (auto const& [body1, body2] : impl.excluded)
     {
-        mjsExclude* const exclude = mjs_addExclude(host);
-        mjs_setString(exclude->bodyname1, body1.c_str());
-        mjs_setString(exclude->bodyname2, body2.c_str());
+        exclude(body1, body2);
     }
-    // Rollers: their geometry comes from the frames of the model without
-    // them, so compile it once first.
-    std::vector<std::string> passive;
-    std::vector<std::string> hubs;
-    bool const rolled =
-        std::ranges::any_of(m_impl->chains,
-                            [](Impl::Chain const& p_chain) noexcept
-                            { return p_chain.options.rollers.has_value(); });
-    if (rolled)
-    {
-        mjModel* const probe = mj_compile(host, nullptr);
-        if (probe == nullptr)
-        {
-            throw std::runtime_error(
-                std::string("MuJoCo failed to compile the kinematic chains: ") +
-                mjs_getError(host));
-        }
-        mjData* const rest = mj_makeData(probe);
-        mj_kinematics(probe, rest);
-        try
-        {
-            for (Impl::Chain const& chain : m_impl->chains)
-            {
-                if (!chain.options.rollers)
-                {
-                    continue;
-                }
-                std::string const prefix = prefixOf(chain.name);
-                int const root = mj_name2id(
-                    probe, mjOBJ_BODY, (prefix + chain.root).c_str());
-                addRollers(host,
-                           probe,
-                           rest,
-                           *chain.options.rollers,
-                           prefix,
-                           root,
-                           passive,
-                           hubs);
-            }
-        }
-        catch (...)
-        {
-            mj_deleteData(rest);
-            mj_deleteModel(probe);
-            throw;
-        }
-        mj_deleteData(rest);
-        mj_deleteModel(probe);
-    }
-    mjModel* const fresh = mj_compile(host, nullptr);
-    std::string const compile_error = mjs_getError(host);
-    if (fresh == nullptr)
+}
+
+// -----------------------------------------------------------------------------
+mjModel* MujocoBackend::Impl::Assembly::build() const
+{
+    mjModel* const built = mj_compile(host, nullptr);
+    if (built == nullptr)
     {
         throw std::runtime_error(
-            "MuJoCo failed to compile the kinematic chains: " + compile_error);
+            std::string("MuJoCo failed to compile the kinematic chains: ") +
+            mjs_getError(host));
     }
-    specs.clear();
+    return built;
+}
+
+// -----------------------------------------------------------------------------
+void MujocoBackend::Impl::Assembly::addRollers()
+{
+    auto const rolls = [](Chain const& p_chain) noexcept
+    { return p_chain.options.rollers.has_value(); };
+    if (std::ranges::none_of(impl.chains, rolls))
+    {
+        return;
+    }
+    // Their geometry comes from the frames of the model without them, so
+    // compile it once first.
+    std::unique_ptr<mjModel, decltype(&mj_deleteModel)> const probe(
+        build(), &mj_deleteModel);
+    std::unique_ptr<mjData, decltype(&mj_deleteData)> const rest(
+        mj_makeData(probe.get()), &mj_deleteData);
+    mj_kinematics(probe.get(), rest.get());
+    for (Chain const& chain : impl.chains)
+    {
+        if (!chain.options.rollers)
+        {
+            continue;
+        }
+        std::string const prefix = prefixOf(chain.name);
+        robotik::addRollers(
+            host,
+            probe.get(),
+            rest.get(),
+            *chain.options.rollers,
+            prefix,
+            mj_name2id(probe.get(), mjOBJ_BODY, (prefix + chain.root).c_str()),
+            passive,
+            hubs);
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! Reflected rotor inertia and viscous friction of real gear motors. Without
+//! them a light wrist makes the explicit PD loop unstable at 1 ms. The free
+//! joint of a floating base is not a motor, nor a roller of a wheel.
+static void addMotorLosses(mjModel& p_model,
+                           std::vector<std::string> const& p_passive,
+                           std::vector<std::string> const& p_hubs)
+{
+    std::unordered_set<int> rollers;
+    for (std::string const& roller : p_passive)
+    {
+        rollers.insert(mj_name2id(&p_model, mjOBJ_JOINT, roller.c_str()));
+    }
+    for (int joint = 0; joint < p_model.njnt; ++joint)
+    {
+        int const type = p_model.jnt_type[joint];
+        if ((type != mjJNT_HINGE && type != mjJNT_SLIDE) ||
+            rollers.contains(joint))
+        {
+            continue;
+        }
+        int const dof = p_model.jnt_dofadr[joint];
+        p_model.dof_armature[dof] =
+            std::max(p_model.dof_armature[dof], ROTOR_ARMATURE);
+        p_model.dof_damping[dof] =
+            std::max(p_model.dof_damping[dof], JOINT_DAMPING);
+    }
+    for (std::string const& hub : p_hubs)
+    {
+        int const joint = mj_name2id(&p_model, mjOBJ_JOINT, hub.c_str());
+        p_model.dof_damping[p_model.jnt_dofadr[joint]] = HUB_DAMPING;
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! Writes the value of each named joint in @p p_field, one per DOF.
+//! @throw std::runtime_error for a joint that the model does not have.
+static void writeJoints(mjModel const& p_model,
+                        std::unordered_map<std::string, double> const& p_values,
+                        mjtNum* p_field)
+{
+    for (auto const& [name, value] : p_values)
+    {
+        int const joint = mj_name2id(&p_model, mjOBJ_JOINT, name.c_str());
+        if (joint < 0)
+        {
+            throw std::runtime_error("MuJoCo: no joint '" + name +
+                                     "' for the inertia option");
+        }
+        p_field[p_model.jnt_dofadr[joint]] = value;
+    }
+}
+
+// -----------------------------------------------------------------------------
+void MujocoBackend::compile()
+{
+    if (m_impl->chains.empty())
+    {
+        throw std::runtime_error("MuJoCo: no kinematic chain loaded");
+    }
+    HeldPose const held = holdPose(m_impl->model, m_impl->data);
+
+    Impl::Assembly assembly(*m_impl);
+    assembly.hangFreeChains();
+    assembly.hangGrafts();
+    edit(assembly.host, m_options, assembly.host_root);
+    assembly.setRoots();
+    assembly.addObjects();
+    assembly.addRollers();
+    mjModel* const fresh = assembly.build();
 
     mj_deleteData(m_impl->data);
     mj_deleteModel(m_impl->model);
     m_impl->data = nullptr;
     m_impl->model = fresh;
-
-    // Reflected rotor inertia and viscous friction of real gear motors. Without
-    // them a light wrist makes the explicit PD loop unstable at 1 ms. The free
-    // joint of a floating base is not a motor, nor a roller of a wheel.
-    std::unordered_set<int> free_rollers;
-    for (std::string const& roller : passive)
-    {
-        free_rollers.insert(mj_name2id(fresh, mjOBJ_JOINT, roller.c_str()));
-    }
-    for (int joint = 0; joint < fresh->njnt; ++joint)
-    {
-        if ((fresh->jnt_type[joint] != mjJNT_HINGE &&
-             fresh->jnt_type[joint] != mjJNT_SLIDE) ||
-            free_rollers.contains(joint))
-        {
-            continue;
-        }
-        int const dof = fresh->jnt_dofadr[joint];
-        fresh->dof_armature[dof] =
-            std::max(fresh->dof_armature[dof], ROTOR_ARMATURE);
-        fresh->dof_damping[dof] =
-            std::max(fresh->dof_damping[dof], JOINT_DAMPING);
-    }
-    for (std::string const& hub : hubs)
-    {
-        int const joint = mj_name2id(fresh, mjOBJ_JOINT, hub.c_str());
-        fresh->dof_damping[fresh->jnt_dofadr[joint]] = HUB_DAMPING;
-    }
+    addMotorLosses(*fresh, assembly.passive, assembly.hubs);
     // A caller that knows its rotors (a small servo, far below the floors)
     // keeps its values.
     if (m_options.exact_inertia)
     {
-        auto keep = [&](std::unordered_map<std::string, double> const& p_values,
-                        mjtNum* p_field)
-        {
-            for (auto const& [name, value] : p_values)
-            {
-                int const joint = mj_name2id(fresh, mjOBJ_JOINT, name.c_str());
-                if (joint < 0)
-                {
-                    throw std::runtime_error("MuJoCo: no joint '" + name +
-                                             "' for the inertia option");
-                }
-                p_field[fresh->jnt_dofadr[joint]] = value;
-            }
-        };
-        keep(m_options.armature, fresh->dof_armature);
-        keep(m_options.damping, fresh->dof_damping);
+        writeJoints(*fresh, m_options.armature, fresh->dof_armature);
+        writeJoints(*fresh, m_options.damping, fresh->dof_damping);
     }
     m_impl->floor = mj_name2id(fresh, mjOBJ_GEOM, "robotik_floor");
     m_impl->data = mj_makeData(fresh);

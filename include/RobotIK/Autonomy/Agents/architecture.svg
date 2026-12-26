@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1028 424" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Autonomy/Agents: a policy reads numbers, gives numbers</title>
-<desc id="desc">UML class diagram. An Agent is an interface with one method, update, that reads an AgentObservation and writes an AgentAction. Both are flat lists of numbers in the order of the spaces of the environment. A learned policy, a fly brain or a scripted player implements Agent.</desc>
+<desc id="desc">UML class diagram. An Agent is an interface with one method, update, that reads an AgentObservation and writes an action into the memory of the caller. Both are flat lists of numbers in the order of the spaces of the environment. A learned policy, a fly brain or a scripted player implements Agent.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
 <marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
 <marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
@@ -33,22 +33,17 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 </style>
 <rect width="1028" height="424" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Autonomy/Agents: a policy reads numbers, gives numbers</text>
-<rect x="123.09999999999997" y="78" width="202.4" height="104" rx="4" class="box"/>
-<text x="224.29999999999995" y="98" class="small" text-anchor="middle">«struct»</text>
-<text x="224.29999999999995" y="118" class="name" text-anchor="middle">AgentObservation</text>
-<path d="M123.09999999999997 130H325.5" class="box sep"/>
-<text x="137.09999999999997" y="156" class="member">values: float*</text>
-<text x="137.09999999999997" y="176" class="member">time</text>
-<rect x="397.49999999999994" y="78" width="277.4" height="84" rx="4" class="box"/>
-<text x="536.1999999999999" y="98" class="small" text-anchor="middle">«interface»</text>
-<text x="536.1999999999999" y="118" class="abstract" text-anchor="middle">Agent</text>
-<path d="M397.49999999999994 130H674.8999999999999" class="box sep"/>
-<text x="411.49999999999994" y="156" class="member">+ update(observation, action)</text>
-<rect x="754.5" y="78" width="150.4" height="84" rx="4" class="box"/>
-<text x="829.7" y="98" class="small" text-anchor="middle">«struct»</text>
-<text x="829.7" y="118" class="name" text-anchor="middle">AgentAction</text>
-<path d="M754.5 130H904.9" class="box sep"/>
-<text x="768.5" y="156" class="member">values: float*</text>
+<rect x="238.10000000000002" y="78" width="202.4" height="104" rx="4" class="box"/>
+<text x="339.3" y="98" class="small" text-anchor="middle">«struct»</text>
+<text x="339.3" y="118" class="name" text-anchor="middle">AgentObservation</text>
+<path d="M238.10000000000002 130H440.5" class="box sep"/>
+<text x="252.10000000000002" y="156" class="member">values: float*</text>
+<text x="252.10000000000002" y="176" class="member">time</text>
+<rect x="512.5" y="78" width="277.4" height="84" rx="4" class="box"/>
+<text x="651.2" y="98" class="small" text-anchor="middle">«interface»</text>
+<text x="651.2" y="118" class="abstract" text-anchor="middle">Agent</text>
+<path d="M512.5 130H789.9" class="box sep"/>
+<text x="526.5" y="156" class="member">+ update(observation, action)</text>
 <rect x="277.4" y="266" width="200.0" height="68" rx="4" class="box"/>
 <text x="377.4" y="290" class="name" text-anchor="middle">Environment</text>
 <path d="M277.4 302H477.4" class="box sep"/>
@@ -57,13 +52,11 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="642.0" y="290" class="name" text-anchor="middle">YourPolicy</text>
 <path d="M533.4 302H750.5999999999999" class="yours sep"/>
 <text x="547.4" y="328" class="member">ONNX network, brain...</text>
-<path d="M397.5 96.0L325.5 96.0" class="umld" marker-end="url(#open)"/>
-<path d="M674.9 96.0L754.5 96.0" class="umld" marker-end="url(#open)"/>
-<path d="M604.1 266.0L604.1 162.0" class="umld" marker-end="url(#tri)"/>
-<path d="M301.4 266.0L301.4 182.0" class="umld" marker-end="url(#open)"/>
-<text x="335.5" y="89.0" class="lbl">reads</text>
-<text x="684.9" y="89.0" class="lbl">writes</text>
-<text x="309.4" y="224.0" class="lbl">fills</text>
+<path d="M512.5 96.0L440.5 96.0" class="umld" marker-end="url(#open)"/>
+<path d="M642.0 266.0L642.0 162.0" class="umld" marker-end="url(#tri)"/>
+<path d="M358.9 266.0L358.9 182.0" class="umld" marker-end="url(#open)"/>
+<text x="450.5" y="89.0" class="lbl">reads</text>
+<text x="366.9" y="224.0" class="lbl">fills</text>
 <path d="M32 378H76" class="umld" marker-end="url(#open)"/>
 <text x="86" y="383" class="small">uses (dependency)</text>
 <path d="M256.0 378H300.0" class="umld" marker-end="url(#tri)"/>

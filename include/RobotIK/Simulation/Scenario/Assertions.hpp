@@ -321,6 +321,14 @@ private:
     //! Judges an @c always with its tolerance (@ref AssertionSpec::tolerance).
     void
     judgeAlways(std::size_t p_index, Seconds p_now, bool p_holds, bool p_final);
+    //! Judges a condition that is true once, or never: at the end, at a time,
+    //! within a time, eventually. The measure is already in @p p_check.
+    void judgeOnce(AssertionSpec const& p_spec, Check& p_check, bool p_final);
+    //! Judges a @ref AssertionPhase::Sequence.
+    void judgeSequence(std::size_t p_index,
+                       Seconds p_now,
+                       ConditionProbe const& p_probe,
+                       bool p_final);
     //! Judges a @ref AssertionPhase::Response.
     void judgeResponse(std::size_t p_index,
                        Seconds p_now,

@@ -111,7 +111,7 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             told and given facts; `evaluate`, `query`, `check`: ask it, never read the observers yourself),
             InferenceEngine (a rule language), PlanExecutor, PlanTypes; private in
             src/: PlanningEngine, PlanGraph, Backchaining, Kairos/), Agents/
-            (Agent, AgentAction, AgentObservation), Dialog/ (DialogTools,
+            (Agent, AgentObservation), Dialog/ (DialogTools,
             Conversation, LanguageModel: a person talks, a model fills a form)
   Mission/  the job of a team, on real robots or simulated: MissionSpec (data:
             controller, perception, dialog), Mission (on a RobotTeam&: step
