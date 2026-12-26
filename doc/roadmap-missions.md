@@ -25,6 +25,7 @@ Size: S is one session, M is two or three, L is more.
 | A fact about something else changes neither the plan nor the question; a cancelled goal takes back its question | `Supervisor::learnt`, `MissionDialog` |
 | `Mission` split: methods, cameras, queries and basic skills apart | `src/RobotIK/Mission/` |
 | The CI plays the scenarios of ten plugins | `make check-demos` |
+| The tree, the planner or the role decides at its period; the skills move the robot at each step | `controller.decision_period`, `Mission::step` |
 | One request is one person: another one waits, and the answer goes to who asked | `Conversation`, `two_visitors` of Reception |
 | What is kept, what is not, what is unknown; somebody moves an object | `mission.keep.*`, `move_object` |
 

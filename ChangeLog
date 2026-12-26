@@ -1,4 +1,6 @@
 Next version:
+    * controller.decision_period: the skills now move at each step; only the
+      choice of the skill waits for the period
     * One answer for a fact: (believed ...), a GRAFCET and the text given to
       the language model read Knowledge, so rules and told facts count too
     * Knowledge::evaluate on several literals: what they share is computed
