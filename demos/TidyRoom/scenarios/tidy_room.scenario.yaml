@@ -1,0 +1,44 @@
+# The robot keeps the room tidy. The role gives one thing to keep true for
+# every toy, (tidy ?toy). The robot takes the nearest toy first and plans for
+# this toy only. Nobody told it where the giraffe goes: it asks. At 45 s, a
+# child takes the red brick out of its box: the robot puts it back.
+scenario:
+  id: tidy_room
+  description: A robot on wheels keeps a room tidy, one toy at a time.
+  world: worlds/tidy_room.world.yaml
+  seed: 1
+
+  mission:
+    role: You help a family at home. Answer in French, in one short sentence.
+    keep: (tidy ?toy)
+    planning:
+      domain: scenarios/tidy_room.domain.pddl
+      facts:
+        - (belongs red_brick brick_box)
+        - (belongs blue_brick brick_box)
+        - (belongs yellow_brick brick_box)
+        - (belongs lion animal_box)
+        - (belongs elephant animal_box)
+
+  dialog:
+    robot: base
+    user:                             # each one when the robot asks or is done
+      - "Bonjour, tu peux ranger la chambre ?"
+      - "Dans la boîte à animaux."
+    script: scenarios/tidy_room.dialog_script.yaml
+
+  localization: truth                 # the robot knows where it is
+  perception: { fidelity: truth }     # and where the toys are: no camera picture
+
+  parameters:
+    mess: { at: 45, toy: red_brick, x: -1.2, y: 0.4 }
+
+  timeout: 300
+
+  assertions:
+    - (== mission.broken 0)
+    - (>= mission.done 7)             # six toys, and one of them twice
+    - (== mission.failed 0)
+    - (== mission.questions 1)
+    - { condition: (said base ask_box), eventually: true }
+    - { condition: (== (collision_count base) 0), phase: always }

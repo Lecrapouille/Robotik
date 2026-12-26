@@ -4,6 +4,15 @@
 # followed by Approach(o). Home, Release and Stop apply to the whole robot.
 # Stop is the highest-priority emergency action.
 
+#
+# ${object} and ${container} are keys of the blackboard: the same tree moves
+# any object to any container. The values below are the defaults; a scenario
+# gives others in controller.arguments.
+
+Blackboard:
+  object: red_cube
+  container: box
+
 BehaviorTree:
   Sequence:
     name: PickAndPlace
@@ -19,22 +28,22 @@ BehaviorTree:
                 attempts: 1000
                 child:
                   - Action:
-                      name: Detect(red_cube)
+                      name: Detect(${object})
             - Action:
-                name: Approach(red_cube)
+                name: Approach(${object})
             - Action:
-                name: Reach(red_cube)
+                name: Reach(${object})
             - Action:
-                name: Grasp(red_cube)
+                name: Grasp(${object})
             - Action:
-                name: Approach(red_cube)
+                name: Approach(${object})
       - Sequence:
           name: Place
           children:
             - Action:
-                name: Transit(box)
+                name: Transit(${container})
             - Action:
-                name: Approach(box)
+                name: Approach(${container})
             - Action:
                 name: Release
       - Action:
