@@ -3,12 +3,12 @@
 #
 # This file is part of RobotIK. See LICENSING.md for details.
 #
-# The plugin HumanoidWalk: a LimX humanoid walking by a learned policy (not
-# in the web page: no ONNX Runtime there). Paths are relative to this
-# directory.
+# The plugin HumanoidWalk: a LimX humanoid walking by a learned policy. The
+# policy needs no library (demos/common/SmallNetwork.hpp), so the robot walks
+# in the web page too. The network that finds the cups needs ONNX Runtime,
+# taken for Linux only: elsewhere, IdealEyes finds them by geometry. Paths are
+# relative to this directory.
 
-EXCLUDE_OS := Emscripten Darwin Windows
-$(eval $(ROBOTIK_ONNXRUNTIME))
 TARGETS += humanoid-description humanoid-rl-deploy-cpp robotik_humanoid_walk
 
 ### LimX HU_D04 humanoid: URDF and meshes. License: Apache-2.0
@@ -18,7 +18,11 @@ humanoid-rl-deploy-cpp.GIT := https://github.com/limxdynamics/humanoid-rl-deploy
 
 robotik_humanoid_walk.DESCRIPTION := Humanoid walking by a learned policy
 robotik_humanoid_walk.SOURCES := src/*.cpp
-robotik_humanoid_walk.DEPENDS := onnxruntime
+ifeq ($(TARGET_OS),Linux)
+    $(eval $(ROBOTIK_ONNXRUNTIME))
+    robotik_humanoid_walk.DEPENDS := onnxruntime
+    robotik_humanoid_walk.DEFINES := ROBOTIK_HAS_ONNXRUNTIME
+endif
 $(eval $(call ROBOTIK_PLUGIN,robotik_humanoid_walk,HumanoidWalk))
 
 # The body and the policy, made from the two repositories of LimX, in the
@@ -26,7 +30,12 @@ $(eval $(call ROBOTIK_PLUGIN,robotik_humanoid_walk,HumanoidWalk))
 HU_D04_DIR := $(HERE)
 HUMANOID_LIMX := $(abspath $(HERE)data/limx)
 robotik_humanoid_walk.STAGE_DEPENDS := $(HUMANOID_LIMX)/hu_d04/walk.onnx \
-    $(HUMANOID_LIMX)/pack.yaml $(HUMANOID_LIMX)/models/yolox_nano.onnx
+    $(HUMANOID_LIMX)/pack.yaml
+ifeq ($(TARGET_OS),Linux)
+    robotik_humanoid_walk.STAGE_DEPENDS += $(HUMANOID_LIMX)/models/yolox_nano.onnx
+else
+    robotik_humanoid_walk.STAGE_EXCLUDE := yolox_nano.onnx
+endif
 $(HUMANOID_LIMX)/hu_d04/walk.onnx: | humanoid-description humanoid-rl-deploy-cpp
 	python3 -I $(HU_D04_DIR)prepare_assets.py $(humanoid-description.DIR) $(humanoid-rl-deploy-cpp.DIR) $(HU_D04_DIR)data/limx
 # The pack lists its models again when the script changes.
@@ -42,6 +51,19 @@ $(HUMANOID_LIMX)/models/yolox_nano.onnx:
 	@mkdir -p $(dir $@)
 	curl -fsSL -o $@ $(HUMANOID_YOLOX_URL)
 	@echo "$(HUMANOID_YOLOX_SHA256)  $@" | sha256sum -c --quiet - || (rm -f $@; false)
+
+# The page downloads its files before it shows anything: the meshes of the body
+# (18 MB) are made lighter, a 5 mm grid, for it alone.
+ifeq ($(TARGET_OS),Emscripten)
+    HUMANOID_PAGE_MESHES := $(abspath $(BUILD))/page/hu_d04_meshes
+    robotik_humanoid_walk.STAGE_EXCLUDE += *.stl
+    robotik_humanoid_walk.STAGE_DEPENDS += $(HUMANOID_PAGE_MESHES)/done
+    ROBOTIK_PAGE_FILES += --preload-file \
+        $(HUMANOID_PAGE_MESHES)@/plugins/HumanoidWalk/data/limx/hu_d04/meshes
+$(HUMANOID_PAGE_MESHES)/done: $(HUMANOID_LIMX)/hu_d04/walk.onnx
+	python3 -I $(HU_D04_DIR)lighten_meshes.py $(HUMANOID_LIMX)/hu_d04/meshes $(HUMANOID_PAGE_MESHES) 0.005
+	@touch $@
+endif
 
 # make veryclean removes the pack made above and the model downloaded.
 robotik_humanoid_walk.CLEAN := data/limx/hu_d04 data/limx/pack.yaml data/limx/models

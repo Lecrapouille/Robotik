@@ -99,9 +99,10 @@ ifneq ($(filter Emscripten Windows,$(TARGET_OS)),)
     # The page has no shared library, and the DLL of Kairos exports nothing
     # to its own libraries: Kairos is its static libraries.
     kairos.CMAKE_ARGS := -DKAIROS_BUILD_TESTS=OFF -DKAIROS_BUILD_CLI=OFF -DKAIROS_SHARED=OFF
+    kairos.PUBLIC_DEFINES := KAIROS_STATIC_DEFINE
     ifeq ($(TARGET_OS),Windows)
         # Two POSIX functions Windows does not have.
-        kairos.CMAKE_ARGS += "-DCMAKE_CXX_FLAGS=-isystem $(HERE)windows"
+        kairos.CMAKE_ARGS += "-DCMAKE_CXX_FLAGS=-isystem $(abspath $(HERE)windows)"
     endif
     kairos.LIBRARIES := kairos kairos_orchestrator kairos_validate kairos_temporal kairos_plan \
         kairos_search kairos_heuristics kairos_sas kairos_normalize kairos_ground kairos_lift \
@@ -181,9 +182,15 @@ ifeq ($(TARGET_OS),Emscripten)
         boost_filesystem boost_serialization boost_atomic \
         mujoco ccd qhullstatic_r tinyobjloader miniz tinyxml2
 else
+ifeq ($(TARGET_OS),Windows)
+    # MuJoCo is a DLL, the others are static (external/cmake/CMakeLists.txt).
+    physics.LIBRARIES := pinocchio_parsers pinocchio_default urdfdom_model console_bridge \
+        boost_filesystem boost_serialization boost_atomic libmujoco.dll.a tinyxml2
+else
     # Shared libraries: they bring the ones they need.
     physics.LIBRARIES := libpinocchio_parsers$(PHYSICS_LIB_EXT) libpinocchio_default$(PHYSICS_LIB_EXT) \
         libmujoco$(PHYSICS_LIB_EXT)
+endif
 endif
 physics.PUBLIC_DEFINES := PINOCCHIO_ENABLE_TEMPLATE_INSTANTIATION PINOCCHIO_WITH_URDFDOM \
     PINOCCHIO_URDFDOM_HEADERS_MAJOR_VERSION=3 PINOCCHIO_URDFDOM_HEADERS_MINOR_VERSION=0 \
@@ -191,7 +198,8 @@ physics.PUBLIC_DEFINES := PINOCCHIO_ENABLE_TEMPLATE_INSTANTIATION PINOCCHIO_WITH
 ifeq ($(TARGET_OS),Windows)
     # The headers of Pinocchio take every Windows compiler for MSVC. M_PI is
     # not in the standard: MinGW hides it with -std=c++20.
-    physics.PUBLIC_DEFINES += __FUNCSIG__=__PRETTY_FUNCTION__ _USE_MATH_DEFINES
+    physics.PUBLIC_DEFINES += __FUNCSIG__=__PRETTY_FUNCTION__ _USE_MATH_DEFINES \
+        PINOCCHIO_STATIC URDFDOM_STATIC CONSOLE_BRIDGE_STATIC_DEFINE
 endif
 
 else

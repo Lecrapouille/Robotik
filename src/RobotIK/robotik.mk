@@ -77,6 +77,8 @@ robotik-viewer.DEPENDS := robotik-simulation Compages
 ifeq ($(TARGET_OS),Linux)
     robotik-viewer.DEPENDS += Compages-Headless
     robotik-viewer.PKG_CONFIG := glfw3 egl
+else ifneq ($(TARGET_OS),Emscripten)
+    robotik-viewer.PKG_CONFIG := glfw3
 endif
 robotik-simulation.PROJECT_INFO := 1
 # The executables of BUILD/bin find the asset packs in ../share/robotik/packs

@@ -8,7 +8,10 @@
 #include "Cafe.hpp"
 #include "CupColours.hpp"
 
-#include "../../common/YoloxDetector.hpp"
+#include "IdealEyes.hpp"
+#ifdef ROBOTIK_HAS_ONNXRUNTIME
+#    include "../../common/YoloxDetector.hpp"
+#endif
 
 #include "Compages/World/Import/UrdfLoader.hpp"
 #include "Compages/World/World.hpp"
@@ -665,6 +668,29 @@ void Cafe::addEyes(robotik::SimulatedMission& p_mission)
         return;
     }
     using namespace robotik;
+    PerceptionPipeline& pipeline = p_mission.perception();
+#ifdef ROBOTIK_HAS_ONNXRUNTIME
+    bool const ideal =
+        require(p_mission.getParameters().flag("ideal_eyes", false));
+#else
+    bool const ideal = true; // The web page: no network there.
+#endif
+    if (ideal)
+    {
+        auto& eyes = pipeline.add<IdealEyes>(p_mission.cell(), m_sensed);
+        for (std::size_t i = 0U;
+             i < p_mission.cell().runtime().getSensors().countDevices();
+             ++i)
+        {
+            if (auto* const camera = dynamic_cast<Camera*>(
+                    &p_mission.cell().runtime().getSensors()[i]))
+            {
+                camera->setSource(&eyes);
+            }
+        }
+        return;
+    }
+#ifdef ROBOTIK_HAS_ONNXRUNTIME
     // The reference colour of each cup: parameters.cup_colours, red, green
     // and blue in [0, 1] (the glaze of its mug).
     std::vector<CupColours::Colour> colours;
@@ -687,11 +713,11 @@ void Cafe::addEyes(robotik::SimulatedMission& p_mission)
     AssetResolver const& assets = p_mission.cell().getDesc().assets;
     vision::YoloxDetector::Settings eyes;
     eyes.classes = { "cup" };
-    PerceptionPipeline& pipeline = p_mission.perception();
     pipeline.add<vision::YoloxDetector>(
         require(assets.resolveModel("robotik.limx.object_detector")), eyes);
     pipeline.add<CupColours>(std::move(colours));
     pipeline.add<DepthEstimator>(3);
+#endif
 }
 
 // -----------------------------------------------------------------------------

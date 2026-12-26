@@ -10,7 +10,7 @@
 # project builds them in order and installs them, as static libraries, in
 # one prefix: static libraries for the page (it links no shared library),
 # shared ones on the desktop (MuJoCo and urdfdom make only shared ones
-# there). On the desktop, 'make forge' takes them from conda-forge instead:
+# there); on Windows, MuJoCo is a DLL and the others are static. On the desktop, 'make forge' takes them from conda-forge instead:
 # faster, but not the versions locked here.
 #
 # Why a project of its own: each library finds the ones before it with
@@ -44,18 +44,25 @@ set(PREFIX "${CMAKE_INSTALL_PREFIX}")
 set(PHYSICS_CXX_FLAGS "")
 set(PHYSICS_SHARED ON)
 set(PHYSICS_INCLUDE "")
+set(MUJOCO_KIND "")
 if(CMAKE_TOOLCHAIN_FILE MATCHES "Emscripten")
     # Emscripten has no threads in the page: Boost would then take its
     # Windows mutex. Its pthread stubs are enough.
     set(PHYSICS_CXX_FLAGS "-DBOOST_HAS_PTHREADS")
     set(PHYSICS_SHARED OFF)
     set(PHYSICS_INCLUDE -DCMAKE_PROJECT_INCLUDE=${CMAKE_CURRENT_SOURCE_DIR}/static-only.cmake)
+    set(MUJOCO_KIND ${PHYSICS_INCLUDE})
 elseif(MINGW)
     # MuJoCo builds with -Werror. GCC checks its printf formats with the
     # rules of the old Microsoft runtime, which has no %zu; the UCRT of MSYS2
     # prints it well.
-    # Pinocchio takes every Windows compiler for the one of Microsoft.
-    set(PHYSICS_CXX_FLAGS "-Wno-error=format -Wno-error=format-extra-args -D__FUNCSIG__=__PRETTY_FUNCTION__")
+    # Pinocchio takes every Windows compiler for the one of Microsoft. As a
+    # DLL, GCC does not export the templates it instantiates: a static library
+    # keeps them, and so must the libraries it uses.
+    set(PHYSICS_CXX_FLAGS "-Wno-error=format -Wno-error=format-extra-args -D__FUNCSIG__=__PRETTY_FUNCTION__ -D_USE_MATH_DEFINES -DPINOCCHIO_STATIC -DURDFDOM_STATIC -DCONSOLE_BRIDGE_STATIC_DEFINE")
+    set(PHYSICS_SHARED OFF)
+    set(PHYSICS_INCLUDE -DCMAKE_PROJECT_INCLUDE=${CMAKE_CURRENT_SOURCE_DIR}/static-only.cmake)
+    set(MUJOCO_KIND -DBUILD_SHARED_LIBS=ON)
 endif()
 set(COMMON_ARGS
     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
@@ -71,7 +78,6 @@ set(COMMON_ARGS
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
     # The libraries find each other in the prefix once installed.
     -DCMAKE_INSTALL_RPATH=${PREFIX}/lib
-    ${PHYSICS_INCLUDE}
     -DBUILD_TESTING=OFF
     "-DCMAKE_CXX_FLAGS=${PHYSICS_CXX_FLAGS}")
 
@@ -97,7 +103,7 @@ ExternalProject_Add(mujoco
         -DMUJOCO_BUILD_EXAMPLES=OFF -DMUJOCO_BUILD_SIMULATE=OFF
         -DMUJOCO_BUILD_TESTS=OFF -DMUJOCO_BUILD_TESTS_WASM=OFF
         -DMUJOCO_TEST_PYTHON_UTIL=OFF -DMUJOCO_WASM_THREADS=OFF
-        ${MUJOCO_LINKER}
+        ${MUJOCO_LINKER} ${MUJOCO_KIND}
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target mujoco
     INSTALL_COMMAND ${CMAKE_COMMAND} -DSOURCE=<SOURCE_DIR> -DBINARY=<BINARY_DIR>
         -DPREFIX=${PREFIX} -P ${CMAKE_CURRENT_SOURCE_DIR}/install-mujoco.cmake)
@@ -105,7 +111,7 @@ ExternalProject_Add(mujoco
 ### Eigen, headers and CMake package.
 ExternalProject_Add(eigen
     SOURCE_DIR ${EIGEN_SOURCE}
-    CMAKE_ARGS ${COMMON_ARGS} -DEIGEN_BUILD_DOC=OFF
+    CMAKE_ARGS ${COMMON_ARGS} ${PHYSICS_INCLUDE} -DEIGEN_BUILD_DOC=OFF
     BUILD_COMMAND "")
 
 ### Boost: only filesystem and serialization are compiled (Pinocchio links
@@ -116,7 +122,7 @@ ExternalProject_Add(boost
     LIST_SEPARATOR |
     # On Windows, Boost writes the compiler in the names of its libraries,
     # and Pinocchio does not find them: the plain names everywhere.
-    CMAKE_ARGS ${COMMON_ARGS} -DBOOST_INCLUDE_LIBRARIES=filesystem|serialization
+    CMAKE_ARGS ${COMMON_ARGS} ${PHYSICS_INCLUDE} -DBOOST_INCLUDE_LIBRARIES=filesystem|serialization
         -DBOOST_INSTALL_LAYOUT=system
     INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR>
     COMMAND ${CMAKE_COMMAND} -DSOURCE=<SOURCE_DIR> -DPREFIX=${PREFIX}
@@ -124,17 +130,17 @@ ExternalProject_Add(boost
 
 ExternalProject_Add(console_bridge
     SOURCE_DIR ${CONSOLE_BRIDGE_SOURCE}
-    CMAKE_ARGS ${COMMON_ARGS})
+    CMAKE_ARGS ${COMMON_ARGS} ${PHYSICS_INCLUDE})
 
 ExternalProject_Add(urdfdom_headers
     SOURCE_DIR ${URDFDOM_HEADERS_SOURCE}
-    CMAKE_ARGS ${COMMON_ARGS}
+    CMAKE_ARGS ${COMMON_ARGS} ${PHYSICS_INCLUDE}
     BUILD_COMMAND "")
 
 ### urdfdom reads XML with the tinyxml2 of MuJoCo (one copy in the page).
 ExternalProject_Add(urdfdom
     SOURCE_DIR ${URDFDOM_SOURCE}
-    CMAKE_ARGS ${COMMON_ARGS}
+    CMAKE_ARGS ${COMMON_ARGS} ${PHYSICS_INCLUDE}
         -DTINYXML2_INCLUDE_DIR=${PREFIX}/include
         -DTINYXML2_LIBRARY=${PREFIX}/lib/libtinyxml2.a
     DEPENDS mujoco console_bridge urdfdom_headers)
