@@ -38,7 +38,7 @@ jobs:
       - name: Install MyMakefile, the packages and Google Test
         uses: ./.makefile/.github/actions/setup
         with:
-          apt: libglfw3-dev libglew-dev libgl1-mesa-dev libegl1-mesa-dev libssl-dev libsfml-dev libdw-dev
+          apt: libglfw3-dev libglew-dev libgl1-mesa-dev libegl1-mesa-dev libssl-dev libsfml-dev libdw-dev swi-prolog-nox
           gtest: 1.17.0
 
       - name: Install MuJoCo and Pinocchio from conda-forge
