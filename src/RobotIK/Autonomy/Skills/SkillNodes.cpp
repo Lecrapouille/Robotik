@@ -11,15 +11,52 @@
 
 #include <map>
 #include <memory>
+#include <string_view>
+#include <utility>
 
 namespace robotik
 {
+
+// -----------------------------------------------------------------------------
+std::optional<std::string>
+replaceKeys(std::string const& p_text,
+            std::function<std::optional<std::string>(std::string const&)> const&
+                p_value)
+{
+    std::string out;
+    std::size_t at = 0;
+    while (true)
+    {
+        std::size_t const open = p_text.find("${", at);
+        if (open == std::string::npos)
+        {
+            out.append(p_text, at, std::string::npos);
+            return out;
+        }
+        std::size_t const close = p_text.find('}', open);
+        if (close == std::string::npos)
+        {
+            out.append(p_text, at, std::string::npos);
+            return out;
+        }
+        std::optional<std::string> const value =
+            p_value(p_text.substr(open + 2U, close - open - 2U));
+        if (!value)
+        {
+            return std::nullopt;
+        }
+        out.append(p_text, at, open - at);
+        out += *value;
+        at = close + 1U;
+    }
+}
 
 // ****************************************************************************
 //! Request a separate run ticket for this tree node, then follow only that run.
 //! Other callers of the same skill have their own tickets. At the end, save
 //! "<skill>.state" and "<skill>.reason" in the tree shared memory. The tree can
-//! then distinguish failure, cancellation and lost devices.
+//! then distinguish failure, cancellation and lost devices. With a pattern,
+//! the skill is found again at each start from the keys of the blackboard.
 // ****************************************************************************
 class SkillLeaf final: public bt::CallbackLeaf
 {
@@ -30,6 +67,15 @@ public:
         : CallbackLeaf([]() noexcept { return bt::Status::FAILURE; }),
           m_scheduler(p_scheduler),
           m_id(p_id)
+    {
+    }
+
+    // -----------------------------------------------------------------------------
+    //! @param p_pattern A name with keys: @c Detect(${object}).
+    SkillLeaf(SkillScheduler& p_scheduler, std::string p_pattern)
+        : CallbackLeaf([]() noexcept { return bt::Status::FAILURE; }),
+          m_scheduler(p_scheduler),
+          m_pattern(std::move(p_pattern))
     {
     }
 
@@ -49,6 +95,10 @@ private:
     {
         if (m_run == NO_RUN)
         {
+            if (!m_pattern.empty() && !choose())
+            {
+                return bt::Status::FAILURE;
+            }
             m_run = m_scheduler.request(m_id);
             return bt::Status::RUNNING;
         }
@@ -69,6 +119,39 @@ private:
         m_run = NO_RUN;
         return state == SkillState::Succeeded ? bt::Status::SUCCESS
                                               : bt::Status::FAILURE;
+    }
+
+    // -----------------------------------------------------------------------------
+    //! Finds the skill that the keys name now.
+    //! @return False when there is none; the blackboard then tells why.
+    bool choose()
+    {
+        bt::Blackboard::Ptr const board = blackboard();
+        std::string missing;
+        std::optional<std::string> const skill = replaceKeys(
+            m_pattern,
+            [&](std::string const& p_key) -> std::optional<std::string>
+            {
+                std::optional<std::string> value =
+                    board ? board->get<std::string>(p_key) : std::nullopt;
+                if (!value)
+                {
+                    missing = p_key;
+                }
+                return value;
+            });
+        m_id = skill ? m_scheduler.find(*skill) : NO_SKILL;
+        if (m_id != NO_SKILL)
+        {
+            return true;
+        }
+        if (board)
+        {
+            board->set(m_pattern + ".failure",
+                       skill ? "no skill " + *skill
+                             : "no value for " + missing);
+        }
+        return false;
     }
 
     // -----------------------------------------------------------------------------
@@ -102,45 +185,12 @@ private:
     }
 
     SkillScheduler& m_scheduler;
-    SkillId m_id;
+    SkillId m_id = NO_SKILL;
+    //! Name with keys, or empty for a fixed skill.
+    std::string m_pattern;
     //! Ticket of the run this node asked for, or NO_RUN.
     RunId m_run{};
 };
-
-// -----------------------------------------------------------------------------
-//! The text with each @c ${key} replaced by @p p_value of the key; nothing
-//! when a key has no value.
-template <typename Lookup>
-static std::optional<std::string> substitute(std::string const& p_text,
-                                             Lookup const& p_value)
-{
-    std::string out;
-    std::size_t at = 0;
-    while (true)
-    {
-        std::size_t const open = p_text.find("${", at);
-        if (open == std::string::npos)
-        {
-            out.append(p_text, at, std::string::npos);
-            return out;
-        }
-        std::size_t const close = p_text.find('}', open);
-        if (close == std::string::npos)
-        {
-            out.append(p_text, at, std::string::npos);
-            return out;
-        }
-        std::optional<std::string> const value =
-            p_value(p_text.substr(open + 2U, close - open - 2U));
-        if (!value)
-        {
-            return std::nullopt;
-        }
-        out.append(p_text, at, open - at);
-        out += *value;
-        at = close + 1U;
-    }
-}
 
 // ****************************************************************************
 //! A condition node reads its question from text. Read and prepare the text
@@ -179,12 +229,10 @@ private:
     bt::Status onTick()
     {
         bt::Blackboard::Ptr const board = blackboard();
-        std::optional<std::string> const text = substitute(
+        std::optional<std::string> const text = replaceKeys(
             m_shared->text,
             [&board](std::string const& p_key) -> std::optional<std::string>
-            {
-                return board ? board->get<std::string>(p_key) : std::nullopt;
-            });
+            { return board ? board->get<std::string>(p_key) : std::nullopt; });
         if (!text)
         {
             return bt::Status::FAILURE;
@@ -221,10 +269,10 @@ Result<void> registerConditions(bt::NodeFactory& p_factory,
     {
         // Check the text now, with a name in place of each key: the queries
         // on beliefs take any name.
-        std::optional<std::string> const sample = substitute(
-            text,
-            [](std::string const&) -> std::optional<std::string>
-            { return std::string("_"); });
+        std::optional<std::string> const sample =
+            replaceKeys(text,
+                        [](std::string const&) -> std::optional<std::string>
+                        { return std::string("_"); });
         Result<Condition> const checked =
             compileCondition(*sample, p_vocabulary);
         if (!checked)
@@ -253,6 +301,57 @@ void registerSkills(bt::NodeFactory& p_factory, SkillScheduler& p_scheduler)
                                        p_scheduler, id);
                                });
     }
+}
+
+// -----------------------------------------------------------------------------
+//! Tells whether a name fits a pattern, each key standing for any text.
+static bool fits(std::string_view p_pattern, std::string_view p_name)
+{
+    std::size_t const open = p_pattern.find("${");
+    std::size_t const close =
+        open == std::string_view::npos ? open : p_pattern.find('}', open);
+    if (close == std::string_view::npos)
+    {
+        return p_pattern == p_name;
+    }
+    if (!p_name.starts_with(p_pattern.substr(0U, open)))
+    {
+        return false;
+    }
+    std::string_view const rest = p_pattern.substr(close + 1U);
+    for (std::size_t at = open + 1U; at <= p_name.size(); ++at)
+    {
+        if (fits(rest, p_name.substr(at)))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// -----------------------------------------------------------------------------
+Result<void> registerSkillPatterns(bt::NodeFactory& p_factory,
+                                   SkillScheduler& p_scheduler,
+                                   std::span<std::string const> p_texts)
+{
+    for (std::string const& text : p_texts)
+    {
+        bool found = false;
+        for (SkillId id = 0; id < p_scheduler.size() && !found; ++id)
+        {
+            found = fits(text, p_scheduler.name(id));
+        }
+        if (!found)
+        {
+            return failure("Action '" + text +
+                           "': no skill has such a name, whatever its keys");
+        }
+        p_factory.registerNode(
+            text,
+            [&p_scheduler, text]()
+            { return std::make_unique<SkillLeaf>(p_scheduler, text); });
+    }
+    return success();
 }
 
 } // namespace robotik

@@ -14,8 +14,8 @@
 //!
 //! @par Contract
 //! - Promises: one goal at a time. The duties come first, then the requests
-//!   in the order they came, then the rest. A request interrupts the rest,
-//!   never another request.
+//!   in the order they came, then what the robot keeps true, then the rest.
+//!   A request interrupts the rest, never another goal.
 //! - Errors: @ref robotik::Agenda::start without a goal to start throws
 //!   @c std::logic_error.
 //! - Not real time: it runs at the decisions of the mission, and allocates.
@@ -27,6 +27,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -43,6 +44,7 @@ struct AgendaGoal
     {
         Duty,    //!< @ref RoleSpec::goals.
         Request, //!< A person asked for it.
+        Keep,    //!< @ref RoleSpec::keep: something is no longer as it must be.
         Rest,    //!< @ref RoleSpec::rest.
     };
 
@@ -98,7 +100,7 @@ struct Attempt
 //! holds what it knows.
 //!
 //! Why: with a behavior tree, somebody writes when to serve, when to ask and
-//! when to go back. Here the robot has goals of three origins, and this
+//! when to go back. Here the robot has goals of four origins, and this
 //! class is the only place that orders them.
 //!
 //! How: the mission asks @ref hasNext at each decision, starts the goal
@@ -137,6 +139,13 @@ public:
     //! @return False when @ref MAX_WAITING requests wait already.
     // -------------------------------------------------------------------------
     [[nodiscard]] bool add(AgendaGoal p_goal);
+
+    // -------------------------------------------------------------------------
+    //! Tells what the robot would restore next, or nothing. It replaces the
+    //! last one told: the best choice changes while the robot works. No
+    //! effect after @ref stop, until the next request.
+    // -------------------------------------------------------------------------
+    void setKept(std::optional<AgendaGoal> p_goal);
 
     // -------------------------------------------------------------------------
     //! @return True when a goal must start now: nothing runs and something is
@@ -205,8 +214,13 @@ public:
     }
 
     //! @return True while somebody waits for something: a duty or a request
-    //!   runs, is parked or waits. A robot that rests is not busy.
+    //!   runs, is parked or waits. A robot that rests, or tidies by itself,
+    //!   is not busy.
     [[nodiscard]] bool isBusy() const;
+
+    //! @return True while the robot works, for a person or by itself: it is
+    //!   busy, or it restores something. A robot that rests does not work.
+    [[nodiscard]] bool isWorking() const;
 
     //! @return True when nothing is left to do, the rest included.
     [[nodiscard]] bool isDone() const
@@ -250,8 +264,10 @@ private:
 
     RoleSpec m_role;                  //!< Duties and rest.
     std::deque<AgendaGoal> m_waiting; //!< Next goals, in order.
+    std::optional<AgendaGoal> m_kept; //!< See @ref setKept.
     AgendaGoal m_current;             //!< In progress or parked.
     State m_state = State::Idle;      //!< Whether @ref m_current holds one.
+    bool m_stopped = false;           //!< Somebody said stop.
     bool m_must_rest = false;         //!< The robot moved since its last rest.
     std::uint32_t m_done = 0U;        //!< See @ref countDone.
     std::uint32_t m_failed = 0U;      //!< See @ref countFailed.

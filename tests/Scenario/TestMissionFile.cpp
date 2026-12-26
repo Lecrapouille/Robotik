@@ -93,6 +93,34 @@ TEST(MissionFile, ReadsTheRoleFromItsFile)
 }
 
 // -----------------------------------------------------------------------------
+TEST(MissionFile, ReadsWhatTheRobotKeeps)
+{
+    auto const scenario =
+        read("  mission:\n"
+             "    keep: (on ?cup table1)\n"
+             "    retry: 5\n"
+             "    planning: { domain: scenarios/cafe.domain.pddl }\n");
+    ASSERT_TRUE(scenario) << scenario.error();
+    robotik::RoleSpec const& role = *scenario.value().mission.role;
+    ASSERT_EQ(role.keep.size(), 1U);
+    EXPECT_EQ(robotik::toString(role.keep[0]), "(on ?cup table1)");
+    EXPECT_DOUBLE_EQ(role.retry.value(), 5.0);
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionFile, ReadsTheArgumentsOfATree)
+{
+    auto scenario = read("  controller:\n"
+                         "    behavior_tree: scenarios/cafe.domain.pddl\n"
+                         "    arguments: { cup: tea }\n");
+    ASSERT_TRUE(scenario) << scenario.error();
+    EXPECT_EQ(scenario.value().mission.controller.arguments.at("cup"), "tea");
+    scenario = read("  controller: { arguments: { cup: tea } }\n");
+    ASSERT_FALSE(scenario);
+    EXPECT_NE(scenario.error().find("behavior_tree"), std::string::npos);
+}
+
+// -----------------------------------------------------------------------------
 TEST(MissionFile, ReadsTheRecipes)
 {
     std::string const head =

@@ -63,6 +63,19 @@ void PlanningDomain::ask(std::string p_predicate,
 }
 
 // -----------------------------------------------------------------------------
+void PlanningDomain::estimate(std::string_view p_predicate, Estimate p_estimate)
+{
+    m_estimates[lowerCase(p_predicate)] = std::move(p_estimate);
+}
+
+// -----------------------------------------------------------------------------
+Estimate const* PlanningDomain::findEstimate(std::string_view p_predicate) const
+{
+    auto const found = m_estimates.find(p_predicate);
+    return found == m_estimates.end() ? nullptr : &found->second;
+}
+
+// -----------------------------------------------------------------------------
 Observer const* PlanningDomain::observer(std::string_view p_predicate) const
 {
     auto const found = m_observers.find(p_predicate);

@@ -48,6 +48,7 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -67,6 +68,11 @@ using Args = std::span<std::string const>;
 //! Value of a predicate for these arguments, from the beliefs. Return
 //! @c Truth::Unknown when the beliefs cannot tell.
 using Observer = std::function<Truth(CellContext const&, Args)>;
+
+//! How much work a goal is for the robot now, from the beliefs: a distance, a
+//! time. Only the order between two goals counts. Nothing when the beliefs
+//! cannot tell.
+using Estimate = std::function<std::optional<double>(CellContext const&, Args)>;
 
 // ****************************************************************************
 //! Behavior tree nodes run for one action of the plan, in order.
@@ -178,6 +184,27 @@ public:
              AskRule::Revise p_revise = {});
 
     // -------------------------------------------------------------------------
+    //! Tells how much work a goal is. A robot with several goals to choose
+    //! from (@c RoleSpec::keep) takes the smallest: the nearest toy first.
+    //! It is a hint, never a condition: a goal without estimate comes last.
+    //! @code
+    //! p_domain.estimate("tidy", [](CellContext const& c, Args a)
+    //!                   { return distanceTo(c, a[0]); });
+    //! @endcode
+    //! @param p_predicate PDDL predicate name.
+    //! @param p_estimate Function computing it; called at a decision, not at
+    //!   each control period.
+    // -------------------------------------------------------------------------
+    void estimate(std::string_view p_predicate, Estimate p_estimate);
+
+    // -------------------------------------------------------------------------
+    //! @param p_predicate PDDL predicate name.
+    //! @return Its estimate, or null.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Estimate const*
+    findEstimate(std::string_view p_predicate) const;
+
+    // -------------------------------------------------------------------------
     //! @param p_predicate PDDL predicate name.
     //! @return Its observer, or null.
     // -------------------------------------------------------------------------
@@ -232,6 +259,7 @@ public:
         m_bindings.clear();
         m_offered.clear();
         m_asked.clear();
+        m_estimates.clear();
     }
 
 private:
@@ -244,6 +272,8 @@ private:
     std::vector<std::string> m_offered;
     //! Predicates a person may tell.
     std::vector<AskRule> m_asked;
+    //! Work of the goals, by predicate name.
+    std::map<std::string, Estimate, std::less<>> m_estimates;
 };
 
 // ----------------------------------------------------------------------------

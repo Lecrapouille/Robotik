@@ -399,9 +399,12 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     ROBOTIK_TRY_ASSIGN(seed, node.number("seed", 0.0));
     scenario.mission.seed = static_cast<std::uint64_t>(seed);
     ConfigNode const& controller = node.at("controller");
-    ROBOTIK_TRY(controller.checkKeys(
-        { "behavior_tree", "planner", "grafcet", "decision_period" },
-        "controller"));
+    ROBOTIK_TRY(controller.checkKeys({ "behavior_tree",
+                                       "arguments",
+                                       "planner",
+                                       "grafcet",
+                                       "decision_period" },
+                                     "controller"));
     ROBOTIK_TRY_ASSIGN(scenario.mission.controller.decision_period,
                        controller.quantity("decision_period", Seconds(0.0)));
     if (!(scenario.mission.controller.decision_period.value() >= 0.0) ||
@@ -412,6 +415,19 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     }
     ROBOTIK_TRY_ASSIGN(scenario.mission.controller.behavior_tree,
                        packageFile(p_root, controller.text("behavior_tree")));
+    if (controller.has("arguments") && !controller.has("behavior_tree"))
+    {
+        return failure("controller.arguments are those of a behavior_tree: "
+                       "give one");
+    }
+    for (auto const& [key, value] : controller.at("arguments").entries())
+    {
+        if (!value.isScalar())
+        {
+            return failure("controller.arguments." + key + " must be a text");
+        }
+        scenario.mission.controller.arguments[key] = value.scalar();
+    }
     if (controller.has("planner"))
     {
         if (!scenario.mission.controller.behavior_tree.empty())

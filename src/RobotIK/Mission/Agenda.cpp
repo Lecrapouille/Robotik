@@ -60,6 +60,8 @@ Agenda::Agenda(RoleSpec p_role) : m_role(std::move(p_role))
 void Agenda::reset()
 {
     m_waiting.clear();
+    m_kept.reset();
+    m_stopped = false;
     m_state = State::Idle;
     m_done = 0U;
     m_failed = 0U;
@@ -80,7 +82,14 @@ bool Agenda::add(AgendaGoal p_goal)
         return false;
     }
     m_waiting.push_back(std::move(p_goal));
+    m_stopped = false;
     return true;
+}
+
+// -----------------------------------------------------------------------------
+void Agenda::setKept(std::optional<AgendaGoal> p_goal)
+{
+    m_kept = m_stopped ? std::nullopt : std::move(p_goal);
 }
 
 // -----------------------------------------------------------------------------
@@ -89,10 +98,10 @@ bool Agenda::hasNext() const
     switch (m_state)
     {
         case State::Idle:
-            return !m_waiting.empty() || m_must_rest;
+            return !m_waiting.empty() || m_kept || m_must_rest;
         case State::Running:
             return m_current.origin == AgendaGoal::Origin::Rest &&
-                   !m_waiting.empty();
+                   (!m_waiting.empty() || m_kept);
         case State::Parked:
             return false;
     }
@@ -106,14 +115,22 @@ AgendaGoal const& Agenda::start()
     {
         throw std::logic_error("Agenda::start: no goal to start");
     }
-    if (m_waiting.empty())
+    if (m_waiting.empty() && !m_kept)
     {
         m_current = { .origin = AgendaGoal::Origin::Rest, .goal = m_role.rest };
     }
     else
     {
-        m_current = std::move(m_waiting.front());
-        m_waiting.pop_front();
+        if (m_waiting.empty())
+        {
+            m_current = std::move(*m_kept);
+            m_kept.reset();
+        }
+        else
+        {
+            m_current = std::move(m_waiting.front());
+            m_waiting.pop_front();
+        }
         // The robot leaves its place: it goes back once all is done.
         m_must_rest = !m_role.rest.empty();
     }
@@ -170,6 +187,7 @@ void Agenda::resume()
 void Agenda::clear()
 {
     m_waiting.clear();
+    m_kept.reset();
     m_state = State::Idle;
 }
 
@@ -177,14 +195,25 @@ void Agenda::clear()
 void Agenda::stop()
 {
     clear();
+    m_stopped = true;
     m_must_rest = false;
 }
 
 // -----------------------------------------------------------------------------
 bool Agenda::isBusy() const
 {
-    return !m_waiting.empty() || (m_state != State::Idle &&
-                                  m_current.origin != AgendaGoal::Origin::Rest);
+    bool const asked = m_current.origin == AgendaGoal::Origin::Duty ||
+                       m_current.origin == AgendaGoal::Origin::Request;
+    return !m_waiting.empty() || m_state == State::Parked ||
+           (m_state == State::Running && asked);
+}
+
+// -----------------------------------------------------------------------------
+bool Agenda::isWorking() const
+{
+    return isBusy() || m_kept ||
+           (m_state == State::Running &&
+            m_current.origin == AgendaGoal::Origin::Keep);
 }
 
 } // namespace robotik

@@ -10,6 +10,7 @@
 #include "RobotIK/Mission/MissionDialog.hpp"
 
 #include "Supervisor.hpp"
+#include "TreeFile.hpp"
 
 #include "RobotIK/Autonomy/BeliefQueries.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
@@ -19,14 +20,10 @@
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 
-#include "BlackThorn/Builder/Yaml.hpp"
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <fstream>
-#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -314,11 +311,14 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
         if (m_supervisor && !m_controller_stopped)
         {
             m_supervisor->decide();
-            // Without anybody to serve, the run ends with the last goal.
+            // Without anybody to serve, the run ends with the last goal. A
+            // robot that keeps something true never ends.
             Agenda const& agenda = m_supervisor->getAgenda();
-            m_status = m_dialog || !agenda.isDone() ? Status::RUNNING
-                       : agenda.countFailed() > 0U  ? Status::FAILURE
-                                                    : Status::SUCCESS;
+            m_status =
+                m_dialog || !m_spec.role->keep.empty() || !agenda.isDone()
+                    ? Status::RUNNING
+                : agenda.countFailed() > 0U ? Status::FAILURE
+                                            : Status::SUCCESS;
         }
         else if (!m_controller_stopped && hasRunner())
         {
@@ -741,116 +741,40 @@ RobotContext& Mission::requireContext(std::string_view p_id)
 }
 
 // -----------------------------------------------------------------------------
-//! Adds to @p p_texts the name of each @c Condition of a tree written as a
-//! condition text: it starts with a parenthesis.
-static void collectConditionTexts(bt::YamlNode const& p_node,
-                                  std::vector<std::string>& p_texts)
-{
-    if (p_node.isMap())
-    {
-        p_node.forEachMap(
-            [&p_texts](std::string_view p_key, bt::YamlNode p_child)
-            {
-                if (p_key == "Condition" && p_child.isMap())
-                {
-                    bt::YamlNode const name = p_child.child("name");
-                    if (name.valid() && name.isScalar())
-                    {
-                        std::string const text = name.scalar();
-                        if (text.starts_with('(') &&
-                            std::ranges::find(p_texts, text) == p_texts.end())
-                        {
-                            p_texts.push_back(text);
-                        }
-                    }
-                }
-                collectConditionTexts(p_child, p_texts);
-            });
-    }
-    else if (p_node.isSeq())
-    {
-        p_node.forEachSeq([&p_texts](bt::YamlNode p_item)
-                          { collectConditionTexts(p_item, p_texts); });
-    }
-}
-
-// -----------------------------------------------------------------------------
 void Mission::loadTree()
 {
     m_tree.reset();
     m_status = Status::IDLE;
     if (!m_spec.controller.behavior_tree.empty())
     {
-        m_tree = makeTree(m_spec.controller.behavior_tree);
+        m_tree = makeTree(
+            m_spec.controller.behavior_tree, m_spec.controller.arguments, true);
     }
-}
-
-// -----------------------------------------------------------------------------
-//! Replaces @c ${key} by its value, for the keys of @p p_values only: the
-//! others are read on the blackboard while the tree runs.
-static std::string
-replaceKeys(std::string p_text,
-            std::map<std::string, std::string, std::less<>> const& p_values)
-{
-    for (auto const& [key, value] : p_values)
-    {
-        std::string const mark = "${" + key + "}";
-        for (std::size_t at = p_text.find(mark); at != std::string::npos;
-             at = p_text.find(mark, at + value.size()))
-        {
-            p_text.replace(at, mark.size(), value);
-        }
-    }
-    return p_text;
 }
 
 // -----------------------------------------------------------------------------
 std::unique_ptr<bt::Tree> Mission::makeTree(
     std::filesystem::path const& p_file,
-    std::map<std::string, std::string, std::less<>> const& p_values)
+    std::map<std::string, std::string, std::less<>> const& p_arguments,
+    bool p_strict)
 {
-    auto fail = [&p_file](std::string const& p_why)
-    {
-        throw std::runtime_error("Behavior tree '" + p_file.string() +
-                                 "': " + p_why);
-    };
-    std::ifstream stream(p_file);
-    if (!stream)
-    {
-        fail("cannot read the file");
-    }
-    std::string const text = replaceKeys(
-        std::string(std::istreambuf_iterator<char>(stream), {}), p_values);
     // The conditions written as text read the beliefs of the team.
-    auto yaml = bt::YamlDocument::parseText(text);
-    if (!yaml)
+    CellContext const& context = m_cell_context;
+    BeliefThresholds thresholds;
+    thresholds.max_age = m_spec.perception.max_age;
+    Result<std::unique_ptr<bt::Tree>> loaded = loadTreeFile(
+        p_file,
+        { .factory = *m_factory,
+          .skills = *m_scheduler,
+          .vocabulary = beliefVocabulary(context, thresholds),
+          .metrics = [&context] { return beliefMetrics(context); } },
+        p_arguments,
+        p_strict);
+    if (!loaded)
     {
-        fail(yaml.getError());
+        throw std::runtime_error(loaded.error());
     }
-    std::vector<std::string> texts;
-    collectConditionTexts(yaml.getValue().root(), texts);
-    if (!texts.empty())
-    {
-        CellContext const& context = m_cell_context;
-        BeliefThresholds thresholds;
-        thresholds.max_age = m_spec.perception.max_age;
-        Result<void> const registered =
-            registerConditions(*m_factory,
-                               texts,
-                               beliefVocabulary(context, thresholds),
-                               [&context] { return beliefMetrics(context); });
-        if (!registered)
-        {
-            fail(registered.error());
-        }
-    }
-    auto built = bt::Builder::fromText(
-        *m_factory, text, std::make_shared<bt::Blackboard>());
-    if (!built)
-    {
-        fail(built.getError());
-    }
-    std::unique_ptr<bt::Tree> tree = std::move(built.getValue());
+    std::unique_ptr<bt::Tree> tree = loaded.take();
     tree->clock(treeClock());
     return tree;
 }

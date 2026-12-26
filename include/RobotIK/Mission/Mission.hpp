@@ -672,11 +672,13 @@ private:
     [[nodiscard]] std::unique_ptr<PlanExecutor>
     makeExecutor(PlannerSpec const& p_spec);
     //! Builds a behavior tree.
-    //! @param p_values Texts that replace @c ${key} in the file.
+    //! @param p_arguments Values of its keys (@c ${object}).
+    //! @param p_strict Refuses an argument that the file never names.
     //! @throws std::runtime_error when the file is wrong.
-    [[nodiscard]] std::unique_ptr<bt::Tree> makeTree(
-        std::filesystem::path const& p_file,
-        std::map<std::string, std::string, std::less<>> const& p_values = {});
+    [[nodiscard]] std::unique_ptr<bt::Tree>
+    makeTree(std::filesystem::path const& p_file,
+             std::map<std::string, std::string, std::less<>> const& p_arguments,
+             bool p_strict = false);
     //! Loads a GRAFCET.
     //! @throws std::runtime_error when the file is wrong.
     [[nodiscard]] std::unique_ptr<GrafcetController>

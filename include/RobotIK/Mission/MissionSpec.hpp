@@ -118,6 +118,9 @@ struct ControllerSpec
 {
     //! Behavior tree file, or empty.
     std::filesystem::path behavior_tree;
+    //! Values of the keys of the tree, such as @c object for
+    //! @c Detect(${object}): the same tree serves other objects.
+    std::map<std::string, std::string, std::less<>> arguments;
     //! Planner goal, or nothing.
     std::optional<PlannerSpec> planner;
     //! GRAFCET of an industrial cell, or nothing.
@@ -256,7 +259,7 @@ struct DialogSpec
 //! recipes:
 //!   - achieves: (in ?cube box)        # what is true when it ends well
 //!     when: (seen ?cube)              # when it may start
-//!     behavior_tree: scenarios/quick_pick.bt.yaml   # uses ${cube}
+//!     behavior_tree: scenarios/quick_pick.bt.yaml   # Detect(${cube})...
 //!     timeout: 40
 //!   - achieves: (welded frame)
 //!     exclusive: true                 # never replaced by a plan
@@ -273,8 +276,8 @@ struct Recipe
     //! What must be known to be true to start it, on the arguments of
     //! @ref achieves. Empty: always.
     std::vector<Literal> when{};
-    //! Behavior tree file, or empty. @c ${cube} in its text is the object
-    //! of @c ?cube.
+    //! Behavior tree file, or empty. Its key @c cube is the object of
+    //! @c ?cube: @c Detect(${cube}).
     std::filesystem::path behavior_tree{};
     //! GRAFCET, or nothing. It needs a @c success condition.
     std::optional<GrafcetSpec> grafcet{};
@@ -313,6 +316,14 @@ struct RoleSpec
     //! object is always this one, and never asked: @c (in ?cube box). Empty:
     //! every goal offered.
     std::vector<Literal> serve{};
+    //! What must stay true, for every object an argument starting with @c ?
+    //! may be: @c (tidy ?toy). The robot restores what is false, one object
+    //! at a time, the least work first (@ref PlanningDomain::estimate). A
+    //! request passes before the next object.
+    std::vector<Literal> keep{};
+    //! How long the robot leaves an object of @ref keep that it could not
+    //! restore.
+    Seconds retry{ 30.0 };
     //! Goal of a robot with nothing else to do. A request interrupts it.
     std::vector<Literal> rest{};
     //! Known ways to reach some goals, tried in this order before the

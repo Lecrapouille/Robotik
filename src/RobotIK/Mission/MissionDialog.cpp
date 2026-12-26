@@ -396,7 +396,7 @@ bool MissionDialog::isIdle(Mission const& p_mission) const
         return false;
     }
     if (Agenda const* agenda = p_mission.getAgenda();
-        agenda != nullptr && agenda->isBusy())
+        agenda != nullptr && agenda->isWorking())
     {
         return false;
     }
@@ -923,10 +923,14 @@ static char const* excuse(PlanFailure p_failure)
 }
 
 // -----------------------------------------------------------------------------
-void MissionDialog::concluded(AgendaGoal const& p_goal, PlanFailure p_failure)
+void MissionDialog::concluded(AgendaGoal const& p_goal,
+                              PlanFailure p_failure,
+                              bool p_sure)
 {
     bool const reached = p_failure == PlanFailure::None;
+    // Nobody asked for the rest, nor for what the robot keeps true.
     if (p_goal.origin == AgendaGoal::Origin::Rest ||
+        p_goal.origin == AgendaGoal::Origin::Keep ||
         (reached && !m_spec.narrate))
     {
         return;
@@ -938,7 +942,9 @@ void MissionDialog::concluded(AgendaGoal const& p_goal, PlanFailure p_failure)
     // A failure is always told: a person does not wait for a robot that gave
     // up.
     m_conversation->tell(reached ? "done" : "failed",
-                         reached ? "It is done." : excuse(p_failure));
+                         p_sure    ? "It is done."
+                         : reached ? "I did it, but I cannot see the result."
+                                   : excuse(p_failure));
 }
 
 // -----------------------------------------------------------------------------

@@ -264,13 +264,26 @@ Result<void> readMission(MissionSpec& p_spec,
 {
     ConfigNode node;
     ROBOTIK_TRY_ASSIGN(node, missionNode(p_root, p_node));
-    ROBOTIK_TRY(node.checkKeys(
-        { "role", "goals", "serve", "rest", "recipes", "patience", "planning" },
-        "mission"));
+    ROBOTIK_TRY(node.checkKeys({ "role",
+                                 "goals",
+                                 "serve",
+                                 "keep",
+                                 "retry",
+                                 "rest",
+                                 "recipes",
+                                 "patience",
+                                 "planning" },
+                               "mission"));
     RoleSpec role;
     ROBOTIK_TRY_ASSIGN(role.goals, readLiterals(node, "mission", "goals"));
     ROBOTIK_TRY_ASSIGN(role.serve,
                        readLiterals(node, "mission", "serve", true));
+    ROBOTIK_TRY_ASSIGN(role.keep, readLiterals(node, "mission", "keep", true));
+    ROBOTIK_TRY_ASSIGN(role.retry, node.quantity("retry", role.retry));
+    if (!(role.retry.value() >= 0.0))
+    {
+        return failure("mission.retry must be zero or a positive time (s)");
+    }
     ROBOTIK_TRY_ASSIGN(role.rest, readLiterals(node, "mission", "rest"));
     ROBOTIK_TRY_ASSIGN(role.recipes, readRecipes(p_root, node.at("recipes")));
     ROBOTIK_TRY_ASSIGN(role.patience, node.quantity("patience", role.patience));
@@ -290,10 +303,11 @@ Result<void> readMission(MissionSpec& p_spec,
         return failure("mission.planning takes no goal: write it in "
                        "mission.goals, serve or rest");
     }
-    if (role.goals.empty() && role.rest.empty() && !p_spec.dialog)
+    if (role.goals.empty() && role.keep.empty() && role.rest.empty() &&
+        !p_spec.dialog)
     {
-        return failure("mission: nothing to do: give goals:, rest:, or a "
-                       "dialog: so that a person can ask");
+        return failure("mission: nothing to do: give goals:, keep:, rest:, or "
+                       "a dialog: so that a person can ask");
     }
     if (std::string const who = node.text("role"); p_spec.dialog)
     {

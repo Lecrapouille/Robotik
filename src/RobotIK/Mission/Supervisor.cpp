@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -92,6 +93,59 @@ void Supervisor::check()
     {
         checkRecipe(recipe);
     }
+    m_kept.clear();
+    for (Literal const& kept : m_role.keep)
+    {
+        // The polarity is free: (not (on_floor ?toy)).
+        std::string const where = "mission.keep: " + toString(kept) + ": ";
+        std::vector<std::string> const& types =
+            checkLiteral({ kept.atom, true }, where);
+        if (planning.observer(kept.atom.predicate) == nullptr)
+        {
+            throw std::runtime_error(
+                where + "the robot cannot see it: the logic gives no observer "
+                        "(PlanningDomain::observe)");
+        }
+        std::vector<Bindings> const objects = bindingsOf(kept, types);
+        if (objects.empty())
+        {
+            throw std::runtime_error(where + "the world has no such object");
+        }
+        for (Bindings const& bindings : objects)
+        {
+            m_kept.push_back({ .goal = bind(kept, bindings) });
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+std::vector<Supervisor::Bindings>
+Supervisor::bindingsOf(Literal const& p_literal,
+                       std::vector<std::string> const& p_types) const
+{
+    std::vector<Bindings> all{ {} };
+    std::vector<std::string> const& args = p_literal.atom.args;
+    for (std::string const& variable : variablesOf(p_literal))
+    {
+        auto const place =
+            std::ranges::find(args, "?" + variable) - args.begin();
+        std::vector<Bindings> longer;
+        for (Bindings const& given : all)
+        {
+            for (PlanningObject const& object : m_judge->objects())
+            {
+                if (isA(m_judge->schema(),
+                        object.type,
+                        p_types[static_cast<std::size_t>(place)]))
+                {
+                    longer.push_back(given);
+                    longer.back()[variable] = object.id;
+                }
+            }
+        }
+        all = std::move(longer);
+    }
+    return all;
 }
 
 // -----------------------------------------------------------------------------
@@ -171,29 +225,7 @@ void Supervisor::checkRecipe(Recipe const& p_recipe) const
     }
     // The tree with each object: a skill that one of them does not have is
     // found here, not when a person asks for it.
-    std::vector<Bindings> all{ {} };
-    for (std::string const& variable : variables)
-    {
-        auto const place =
-            std::ranges::find(p_recipe.achieves.atom.args, "?" + variable) -
-            p_recipe.achieves.atom.args.begin();
-        std::vector<Bindings> longer;
-        for (Bindings const& given : all)
-        {
-            for (PlanningObject const& object : m_judge->objects())
-            {
-                if (isA(m_judge->schema(),
-                        object.type,
-                        types[static_cast<std::size_t>(place)]))
-                {
-                    longer.push_back(given);
-                    longer.back()[variable] = object.id;
-                }
-            }
-        }
-        all = std::move(longer);
-    }
-    for (Bindings const& bindings : all)
+    for (Bindings const& bindings : bindingsOf(p_recipe.achieves, types))
     {
         (void)m_mission.makeTree(p_recipe.behavior_tree, bindings);
     }
@@ -206,6 +238,12 @@ void Supervisor::reset()
     m_attempts.clear();
     m_replans = 0U;
     m_recipes = 0U;
+    m_unconfirmed = 0U;
+    for (Kept& kept : m_kept)
+    {
+        kept.blocked_until = Seconds{};
+        kept.asked.clear();
+    }
     m_agenda.reset();
 }
 
@@ -219,8 +257,71 @@ void Supervisor::learnt()
 }
 
 // -----------------------------------------------------------------------------
+bool Supervisor::isBroken(Kept const& p_kept) const
+{
+    // Unknown is not false: a toy that nobody saw is not on the floor.
+    return judge(p_kept.goal) ==
+           (p_kept.goal.positive ? Truth::False : Truth::True);
+}
+
+// -----------------------------------------------------------------------------
+Supervisor::Kept* Supervisor::findKept(AgendaGoal const& p_goal)
+{
+    if (p_goal.origin != AgendaGoal::Origin::Keep)
+    {
+        return nullptr;
+    }
+    auto const found =
+        std::ranges::find(m_kept, p_goal.goal.front(), &Kept::goal);
+    return found == m_kept.end() ? nullptr : &*found;
+}
+
+// -----------------------------------------------------------------------------
+void Supervisor::chooseKept()
+{
+    AgendaGoal const* const current = m_agenda.getCurrent();
+    if (m_kept.empty() ||
+        (current != nullptr && current->origin != AgendaGoal::Origin::Rest))
+    {
+        return; // One goal at a time: chosen when the robot is free.
+    }
+    CellContext const& now = m_mission.getCellContext();
+    Kept const* best = nullptr;
+    double least = std::numeric_limits<double>::infinity();
+    for (Kept const& kept : m_kept)
+    {
+        if (now.time < kept.blocked_until || !isBroken(kept))
+        {
+            continue;
+        }
+        std::optional<double> work;
+        if (Estimate const* const estimate =
+                m_mission.planning().findEstimate(kept.goal.atom.predicate))
+        {
+            work = (*estimate)(now, m_judge->ids(kept.goal.atom.args));
+        }
+        double const value =
+            work.value_or(std::numeric_limits<double>::infinity());
+        if (best == nullptr || value < least)
+        {
+            best = &kept;
+            least = value;
+        }
+    }
+    if (best == nullptr)
+    {
+        m_agenda.setKept(std::nullopt);
+        return;
+    }
+    m_agenda.setKept(AgendaGoal{ .origin = AgendaGoal::Origin::Keep,
+                                 .goal = { best->goal },
+                                 .asked = best->asked });
+}
+
+// -----------------------------------------------------------------------------
 void Supervisor::decide()
 {
+    chooseKept();
     if (m_agenda.hasNext())
     {
         nextGoal();
@@ -263,6 +364,11 @@ void Supervisor::nextGoal()
 {
     close(Attempt::Result::Dropped);
     AgendaGoal const& goal = m_agenda.start();
+    if (Kept* const kept = findKept(goal))
+    {
+        // Whatever ends this goal, the robot turns to the others first.
+        kept->blocked_until = m_mission.getCellContext().time + m_role.retry;
+    }
     m_next_recipe = 0U;
     m_exclusive = false;
     m_tried = false;
@@ -378,7 +484,6 @@ void Supervisor::endRecipe(Status p_status)
             (value == Truth::Unknown && !m_planner.observed))
         {
             ++m_recipes;
-            close(Attempt::Result::Reached);
             conclude(PlanFailure::None);
             return;
         }
@@ -402,9 +507,10 @@ void Supervisor::endPlan()
     PlanExecutor const& plan = *m_mission.planner();
     PlanFailure const cause = plan.getFailureCause();
     m_replans += plan.replans();
-    close(cause == PlanFailure::None ? Attempt::Result::Reached
-                                     : Attempt::Result::Failed,
-          cause == PlanFailure::None ? std::string() : plan.failure());
+    if (cause != PlanFailure::None)
+    {
+        close(Attempt::Result::Failed, plan.failure());
+    }
     MissionDialog* const dialog = m_mission.m_dialog.get();
     if (cause == PlanFailure::NoPlan && dialog != nullptr &&
         m_agenda.getCurrent()->origin != AgendaGoal::Origin::Rest)
@@ -434,6 +540,10 @@ void Supervisor::investigate()
         return;
     }
     m_agenda.park(std::move(*question));
+    if (Kept* const kept = findKept(*m_agenda.getCurrent()))
+    {
+        kept->asked = m_agenda.getCurrent()->asked;
+    }
     m_mission.dropController();
     m_method = Method::None;
 }
@@ -442,11 +552,28 @@ void Supervisor::investigate()
 void Supervisor::conclude(PlanFailure p_failure)
 {
     AgendaGoal const goal = *m_agenda.getCurrent();
-    m_agenda.end(p_failure == PlanFailure::None);
+    bool const reached = p_failure == PlanFailure::None;
+    bool const sure = reached && isConfirmed(goal);
+    if (reached)
+    {
+        close(Attempt::Result::Reached,
+              sure ? "" : "but the robot cannot see that it is done");
+        m_unconfirmed +=
+            sure || goal.origin == AgendaGoal::Origin::Rest ? 0U : 1U;
+    }
+    if (Kept* const kept = findKept(goal))
+    {
+        // Done, then undone by somebody: at once. Failed: later.
+        kept->blocked_until =
+            reached ? Seconds{}
+                    : m_mission.getCellContext().time + m_role.retry;
+    }
+    m_agenda.end(reached);
     m_method = Method::None;
+    chooseKept();
     if (MissionDialog* const dialog = m_mission.m_dialog.get())
     {
-        dialog->concluded(goal, p_failure);
+        dialog->concluded(goal, p_failure, sure);
         m_mission.dropController();
     }
 }
@@ -506,6 +633,19 @@ Literal Supervisor::bind(Literal p_literal, Bindings const& p_bindings)
 }
 
 // -----------------------------------------------------------------------------
+bool Supervisor::isConfirmed(AgendaGoal const& p_goal) const
+{
+    return p_goal.goal_pddl.empty() &&
+           std::ranges::all_of(p_goal.goal,
+                               [this](Literal const& p_literal)
+                               {
+                                   return judge(p_literal) ==
+                                          (p_literal.positive ? Truth::True
+                                                              : Truth::False);
+                               });
+}
+
+// -----------------------------------------------------------------------------
 Truth Supervisor::judge(Literal const& p_literal) const
 {
     Atom atom = p_literal.atom;
@@ -561,6 +701,15 @@ void Supervisor::measure(Metrics& p_metrics) const
     p_metrics.set("mission.questions", m_agenda.countQuestions());
     p_metrics.set("mission.replans", m_replans);
     p_metrics.set("mission.recipes", m_recipes);
+    p_metrics.set("mission.unconfirmed", m_unconfirmed);
+    if (!m_kept.empty())
+    {
+        p_metrics.set("mission.broken",
+                      static_cast<double>(
+                          std::ranges::count_if(m_kept,
+                                                [this](Kept const& p_kept)
+                                                { return isBroken(p_kept); })));
+    }
 }
 
 } // namespace robotik

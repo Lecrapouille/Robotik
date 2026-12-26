@@ -13,7 +13,7 @@
 //! supervisor says which one, and what follows when it ends:
 //!
 //! @code
-//! goal of the agenda
+//! goal of the agenda (or a thing to keep true, the least work first)
 //!   -> 1st recipe that achieves it and may start   -> goal seen true: done
 //!   -> next recipe                                 -> failed: go on
 //!   -> the planner, from the beliefs of now        -> no plan: ask a person
@@ -125,6 +125,20 @@ private:
         Investigate, //!< Nothing moves: is there a question worth asking?
     };
 
+    //! An object to keep in its state, and what the robot tried for it.
+    struct Kept
+    {
+        Literal goal;                     //!< @c (tidy ball).
+        Seconds blocked_until{};          //!< Not tried again before.
+        std::vector<std::string> asked{}; //!< Questions asked for it.
+    };
+
+    //! Tells the agenda which kept goal is false and is the least work.
+    void chooseKept();
+    //! @return True when the beliefs say that a kept goal is false.
+    [[nodiscard]] bool isBroken(Kept const& p_kept) const;
+    //! @return The entry of a goal of the agenda, or null.
+    [[nodiscard]] Kept* findKept(AgendaGoal const& p_goal);
     //! Starts the next goal of the agenda.
     void nextGoal();
     //! Starts the next method of the goal in progress, or gives up.
@@ -143,6 +157,10 @@ private:
     //! Counts the goal in progress and tells how it ended.
     void conclude(PlanFailure p_failure);
 
+    //! @return Every way to give an object to each variable of a literal.
+    [[nodiscard]] std::vector<Bindings>
+    bindingsOf(Literal const& p_literal,
+               std::vector<std::string> const& p_types) const;
     //! Checks a recipe with every object it may take.
     void checkRecipe(Recipe const& p_recipe) const;
     //! Checks the name and the number of arguments of a literal.
@@ -155,6 +173,9 @@ private:
     //! A literal with its variables replaced by their objects.
     [[nodiscard]] static Literal bind(Literal p_literal,
                                       Bindings const& p_bindings);
+    //! @return True when the beliefs show every literal of a goal; a goal
+    //!   written in PDDL cannot be read this way.
+    [[nodiscard]] bool isConfirmed(AgendaGoal const& p_goal) const;
     //! What the robot believes of the atom of a ground literal.
     [[nodiscard]] Truth judge(Literal const& p_literal) const;
     //! Writes a new try.
@@ -178,6 +199,9 @@ private:
     std::vector<Attempt> m_attempts;
     std::uint32_t m_replans = 0U; //!< Of the plans that ended.
     std::uint32_t m_recipes = 0U; //!< Goals reached by a recipe.
+    //! Goals said reached that the beliefs do not show.
+    std::uint32_t m_unconfirmed = 0U;
+    std::vector<Kept> m_kept; //!< @ref RoleSpec::keep, one per object.
 };
 
 } // namespace robotik

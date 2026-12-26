@@ -270,7 +270,11 @@ private:
                                   Question const& p_question) const;
     //! A goal of the agenda ended: tells the person who asked for it.
     //! @param p_failure Why it is not reached; @c None when it is.
-    void concluded(AgendaGoal const& p_goal, PlanFailure p_failure);
+    //! @param p_sure The beliefs show that it is reached: a robot that
+    //!   cannot see its work does not say that it is done.
+    void concluded(AgendaGoal const& p_goal,
+                   PlanFailure p_failure,
+                   bool p_sure = false);
     //! Gives up the goal parked when no answer will come.
     void watchQuestion(Mission& p_mission);
     //! Goals offered that the role serves; all of them without @c serve.
