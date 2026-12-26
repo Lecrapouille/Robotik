@@ -169,6 +169,12 @@ Scenario `controller.planner` (goal) + `scenarios/<x>.domain.pddl` + world
 action (BT node names; parameters go to the step blackboard). Missing
 observer/binding/kind → scenario refused with the list. Examples:
 `demos/PickAndPlace/src/PickPlacePlanning.cpp`, Painter `registerPlanning`.
+A predicate that follows from others: a `:derived` rule in the domain when an
+action changes it (planner and robot read the same rule), else a file
+`planner.rules: x.pl` (Prolog, optional library) or `planning().derive("full",
+[](Facts const& f, Args a){...})` (value of now only). Read a fact with
+`Mission::evaluate("(p a)")` / `getKnowledge()->query(...)`. Give a goal from C++:
+`Mission::submit("(on tea table)")` → `GoalId`, `getGoalState`, `cancel` (needs a role).
 Metrics `planner.plans|replans|steps|done`. Details: doc/concepts/08-pddl-planner.md.
 `method: pabt` (PA-BT): no search, a reactive tree grows from the goal with
 the same observers and bindings (`src/RobotIK/Autonomy/Planning/Backchaining.hpp`, private); reads

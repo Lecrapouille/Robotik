@@ -509,7 +509,7 @@ The [library map](doc/architecture/02-the-layers.md) shows which parts your prog
 - 🧭 [Kairos](https://github.com/PlanSys2/kairos) (Apache-2.0) finds plans from PDDL goals.
 - 📈 [Ruckig](https://github.com/pantor/ruckig) (MIT) computes the speed of a move under the speed, acceleration and jerk limits of each joint.
 - 💬 [cpp-httplib](https://github.com/yhirose/cpp-httplib) (MIT, with OpenSSL under Apache-2.0) talks to the language models of the dialog (Ollama, OpenAI, Claude), in the optional library `robotik-llm-http` of the hosts.
-- 🧠 [SWI-Prolog](https://www.swi-prolog.org/) (BSD-2-Clause) is planned for logic queries; integration is still in progress.
+- 🧠 [SWI-Prolog](https://www.swi-prolog.org/) (BSD-2-Clause) computes the [rules](doc/concepts/08-pddl-planner.md#-rules-what-follows-from-what-the-robot-knows) of a scenario, in the optional library `robotik-prolog` of the hosts, built when it is installed.
 
 I also develop libraries that support RobotIK or explore future additions. They are under GPL-3.0, as RobotIK:
 

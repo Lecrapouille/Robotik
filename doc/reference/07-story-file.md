@@ -179,6 +179,7 @@ An `expression` needs a model with morph targets. The renderer does not read the
 | `hide` | `true` or `false` | The opposite of `show` |
 | `set` | `{ variable: number }` | Gives a value to a declared variable |
 | `add` | `{ variable: number }` | Adds a number (negative to subtract) to a declared variable |
+| `move_object` | `{ object: id, to: target }` | Somebody moves an object of the world, at once. `to` is `[x, y]` (the height stays), `[x, y, z]`, or an entity: the same place on the floor. Only the truth changes: the robot learns it with its sensors. No actor needed |
 | `start` | an event or a list | Starts waiting events at the next step, without their `start` condition and without `after`. Their actor must still be free |
 | `stop` | an event or a list | Cancels running or pending events, and disarms waiting ones, at the end of the step: they play this step. An event that stops itself stops at once |
 | `choose` | a list of `{ weight, actions }` | Draws one branch from the seed, with a chance in proportion to its `weight` (default 1), and plays its actions |

@@ -91,7 +91,7 @@ scenario:
 | `role` | the default of the dialog | Who the robot is and how it talks: the `system` text of the [dialog](#-dialog). Not with `dialog.system` |
 | `goals` | none | Literals to reach together at the start, without being asked |
 | `serve` | every goal offered | Goals that a person may ask, among those that the plugin offers (`PlanningDomain::offer`). An argument with `?` is said by the person or asked by the robot; an object is fixed, and another value is refused. Each predicate once |
-| `keep` | none | Literals that must stay true, for every object that an argument with `?` may be: `(tidy ?toy)`. The robot restores them one at a time ([What must stay true](../concepts/13-roles.md#-what-must-stay-true)). Each predicate needs an observer |
+| `keep` | none | Literals that must stay true, for every object that an argument with `?` may be: `(tidy ?toy)`. The robot restores them one at a time ([What must stay true](../concepts/13-roles.md#-what-must-stay-true)). Each predicate needs an observer or a rule ([Rules](../concepts/08-pddl-planner.md#-rules-what-follows-from-what-the-robot-knows)) |
 | `retry` | 30 | Seconds before the robot tries again an object of `keep` that it could not restore |
 | `rest` | none | Literals to reach when there is nothing else to do. A request interrupts it |
 | `recipes` | none | Known ways to reach some goals, tried in this order before the planner (table below) |
@@ -105,7 +105,7 @@ Each item of `recipes` is a behavior tree or a GRAFCET, and the goal it achieves
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `achieves` | required | One literal. An argument with `?` takes any object of its type |
-| `when` | always | Literals that must be known to be true before it starts. Their `?` arguments are those of `achieves` |
+| `when` | always | Literals that must be known to be true before it starts. Their `?` arguments are those of `achieves`, with the same types: `(holding ?box)` is refused |
 | `behavior_tree` | none | A `x.bt.yaml` file. The object of `?cube` is the value of its key `cube` ([Keys in the names](05-behavior-tree-file.md#-keys-in-the-names)). This key or `grafcet` |
 | `grafcet` | none | `file`, `success`, `failure` and `inputs` as in [GRAFCET](#-grafcet). `success` is required, `events` is refused, and `achieves` has no `?` |
 | `exclusive` | false | `true`: the planner never works on this goal, also when the recipe fails |
@@ -694,7 +694,7 @@ A value is a number, a metric, or a query on the world:
 | `mission.done`, `mission.failed` | Goals of a [mission](#-mission) reached (the rest is not counted), and not reached |
 | `mission.recipes` | Goals reached by a recipe of the mission, not by a plan |
 | `mission.unconfirmed` | Goals that the robot worked for to the end, without a belief that shows the result |
-| `mission.broken` | Objects of `keep` that the robot believes to be false now |
+| `mission.keep.satisfied`, `mission.keep.violated`, `mission.keep.unknown` | Objects of `keep` that are as they must be now, that are not, and that the robot does not know about. The three together are all the objects. `mission.broken` is the older name of `violated` |
 | `mission.waiting`, `mission.questions`, `mission.replans` | Goals that wait for their turn, questions asked to a person, and new plans of the goals that ended |
 | `grafcet.firings` | Transitions fired by a GRAFCET controller ([GRAFCET](#-grafcet)) |
 | `motion.<robot>.max_acceleration`, `max_jerk` | Largest measured acceleration and jerk of any joint of the robot since the start, filtered over 20 ms, in the unit of each joint (rad or m per s², s³) ([Joint and linear moves](../concepts/06-joint-and-linear-moves.md)) |

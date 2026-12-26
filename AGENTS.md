@@ -100,7 +100,9 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
   Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
             Skills/ (Skill, CellSkill, SkillScheduler, SkillNodes),
             Perception/ (CameraDetector, PersonTracker), Planning/ (Pddl,
-            PlannerSpec, PlanningDomain, PlanExecutor, PlanTypes; private in
+            PlannerSpec, PlanningDomain, Knowledge (is a fact true now: observer, `derive`, rules of a file, `:derived`,
+            told and given facts; `evaluate`, `query`, `check`: ask it, never read the observers yourself),
+            InferenceEngine (a rule language), PlanExecutor, PlanTypes; private in
             src/: PlanningEngine, PlanGraph, Backchaining, Kairos/), Agents/
             (Agent, AgentAction, AgentObservation), Dialog/ (DialogTools,
             Conversation, LanguageModel: a person talks, a model fills a form)
@@ -126,7 +128,7 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
     Assets/   asset packs, resolver, Config (editable YAML tree)
     Cell/     CellDesc, RoboticCell (RobotTeam with objects, physics, scenes,
               truth and world queries), StandaloneCell, Grasp/
-    Story/    actors, events, actions and queries
+    Story/    actors, events, actions (`move_object`: somebody moves an object) and queries
     Faults/   fault injection
     Learning/ RL environments: SimulationEnvironment (three parts), ScenarioEnvironment
               (a scenario file + conditions, behind rk_pool_open), EnvironmentPool
@@ -149,6 +151,9 @@ src/host/  robotik-host, shared by the hosts: command line and printing of the h
              TCP socket of another simulator (--external)
 src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
              hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)
+src/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl` answers: `ROBOTIK_PROLOG` in prolog.mk,
+             `ROBOTIK_HAS_PROLOG` in C++): `addPrologRules()` in the hosts' main reads `planner.rules: x.pl`; three values by
+             tabling and `undefined/0` (PrologProgram.hpp); one module and one thread per mission; no `->` nor `findall`
 src/capi/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, opaque handles, RK_ERROR +
              `rk_last_error`, no exception crosses it) over StandaloneRobot/Simulation and EnvironmentPool;
              loaded by PyRobotIK with ctypes; a change of a function raises RK_API_VERSION; tests in tests/CApi;
@@ -182,7 +187,8 @@ greets and answers them: reactive tree, people tracker, YOLOX/YuNet/SFace
 on ONNX, speaker and microphone; see .roadmaps/ROADMAP-HRI.md), FactoryLine (two
 stations joined by a belt: a factory file, doc/concepts/11-cells-and-factories.md),
 TidyRoom (a Mecanum base with an arm keeps a room tidy: `mission.keep`,
-estimate, a question, a child who undoes the work),
+estimate, a question, a child who undoes the work; `tidy` is a :derived rule;
+tidy_by_kind: a rule in Prolog, needs SWI-Prolog),
 Webcam (tutorial: a real USB camera, `UsbCamera` frame source on OpenCV, YuNet
 finds a face; `watch`: a world without robot, the camera in `cell:`; `look`: the
 simulated arm looks at the face).
@@ -345,6 +351,12 @@ sources. At run time the hosts find the built packages with
   What only a simulator does (rays, contacts, body poses, welds) is
   `PhysicsWorld`, null on hardware (`RobotRuntime::getPhysics`). A driver
   reports a lost link with `getHealth()`, never an exception in `step`.
+- Value of a predicate: `Knowledge` alone computes it. A rule that an action
+  changes is `:derived` in the domain (the planner computes it too); C++
+  (`derive`) and Prolog give the planner the value of now only. Unknown is
+  never false, through a rule too.
+- A person asks, the same person is answered: `MissionDialog::getSpeaker()`
+  in a dialog tool, never the person the robot looks at.
 - Plans run their independent steps together (`planner.parallel`, default
   true): the order comes from what each end of an action reads and changes,
   and from the resources of its skills. Do not add ordering in C++.

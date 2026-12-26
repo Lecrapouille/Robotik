@@ -154,7 +154,25 @@ A behavior tree node may read a value on its blackboard instead of its name. The
 domain.bind("dip", { "Dip", "Home" }, { { "color", "{0}" } });
 ```
 
-**Everything is checked at load time.** A predicate without observer, fact or `:derived` rule, an action without binding, an unknown `kind`, a goal with a wrong predicate, arity or type: the scenario is refused with the full list, one problem per line, such as:
+### 🧮 Rules: what follows from what the robot knows
+
+Some predicates are not seen, they follow from others. A toy is tidy when it is in the box where it goes. Nobody should write this in an observer: the planner would not know it, and would need the same sentence again in the effects of each action. A **rule** says it once. Unknown stays unknown: if the robot does not know where a toy is, it does not know whether this toy is tidy.
+
+There are three places for a rule. Take the first one that is enough:
+
+| Place | Example | The planner | Use it for |
+|-------|---------|-------------|------------|
+| `:derived` in the PDDL domain | `(tidy ?t)`: there is a box with `(inside ?t ?b)` and `(belongs ?t ?b)` | computes it after each action | what an action changes: a goal, a precondition |
+| A file `x.pl` in Prolog (`planner.rules`) | `belongs(T, B) :- kind(T, K), kind(O, K), belongs(O, B).` | gets the value of now | knowledge that somebody adds or changes without a compiler, rules that call each other |
+| C++ (`PlanningDomain::derive`) | "the box is full": count the toys inside | gets the value of now | a count, a distance, the hour |
+
+"Gets the value of now" is the limit of the two last places: the planner does not know that `store` fills the box. If a rule in C++ or in Prolog computes a predicate of `mission.keep`, a recipe must achieve it, or the scenario is refused.
+
+The rule of `x.pl` above is the one of `demos/TidyRoom/scenarios/sorting.pl`: a toy goes where the toys of its kind go. One example of each kind is enough, from the scenario or from the answer of a person. The keys and the errors are in [the reference](../reference/06-pddl-planner.md#-rules-in-prolog).
+
+The beliefs stay the only memory of the robot. PDDL and Prolog get a copy of the facts at each decision, compute, and keep nothing. Prolog runs at the decisions of the mission, never in the control cycle, and the mission waits for its answer.
+
+**Everything is checked at load time.** A predicate without observer, rule, fact or `:derived` rule, an action without binding, an unknown `kind`, a goal with a wrong predicate, arity or type: the scenario is refused with the full list, one problem per line, such as:
 
 ```text
 - predicate 'holding' has no observer (PlanningDomain::observe in the scenario logic) and no fact (planner.facts)

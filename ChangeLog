@@ -14,6 +14,20 @@ Next version:
       controller.arguments gives their values
     * TidyRoom: a robot on wheels keeps a room tidy
     * doc/roadmap-missions.md: what comes next
+    * Knowledge: one place says whether a fact is true for the robot; it
+      computes the :derived rules of the domain with three values, and the
+      rules in C++ (PlanningDomain::derive)
+    * planner.rules: rules in Prolog (SWI-Prolog, optional library
+      robotik-prolog); unknown is not false, a typo is a load error
+    * Mission::submit, cancel, getGoalState, evaluate: a program gives goals
+      and follows them
+    * Stop also stops a behavior tree and a GRAFCET
+    * Dialog: one request is one person; the answer goes to who asked
+    * Reception: two visitors at once; the networks of the camera are not
+      loaded without a camera picture
+    * mission.keep.satisfied, violated, unknown; story action move_object
+    * TidyRoom: tidy means in the right box; tidy_by_kind learns where the
+      toys go from one example
     * PlanningDomain::ask: a fact that a person may tell
     * What a person tells is a belief with its author (Beliefs::learn); the
       robot asks only when an answer would give a plan

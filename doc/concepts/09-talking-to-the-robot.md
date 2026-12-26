@@ -136,6 +136,7 @@ The scripted model answers at once: it is a mock of a model without delay, and t
 | `src/llm/HttpLanguageModels.hpp` | `addHttpLanguageModels`: the OpenAI and Anthropic formats over HTTP (library `robotik-llm-http`) |
 | `demos/PickAndPlace/scenarios/pick_and_place_chat.scenario.yaml` | a goal for the planner, asked in French |
 | `demos/Reception/scenarios/check_in_llm.scenario.yaml` | a visitor checks in; "I do not know the time" |
+| `demos/Reception/scenarios/two_visitors.scenario.yaml` | a second visitor speaks before the first one answered; each one gets their own answer |
 | `doc/tutorials/Chatbot/` | the tutorial plugin |
 
 ## 🔗 See also

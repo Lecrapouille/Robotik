@@ -111,7 +111,13 @@ An answer goes in the [beliefs](../architecture/10-truth-and-belief.md) of the r
 
 A keyword ("stop") passes before everything: the sentences that wait, the request in progress, and the language model that thinks. The robot drops every goal and cancels the skills of the plan in the same step.
 
+It works the same way without a role: a behavior tree is left and starts again from its root at the next request; a GRAFCET waits until a program calls `Mission::resumeController`.
+
 This stop is a sentence, heard by a microphone and read by a program. It is not a safety function. A real robot needs an emergency stop that cuts the power of the motors without any of this code.
+
+### 👥 Two persons at once
+
+While the robot fills the form of one person, the words of another one are not an answer. They wait, and the robot turns to this person after. "Stop" is the exception: anybody may say it. If the first person does not answer for 15 s while somebody else waits, the robot drops the request and listens to the other one. The answer always goes to the person who asked, not to the one in front of the robot. `demos/Reception/scenarios/two_visitors.scenario.yaml` plays it.
 
 ## 🧩 What stays in C++
 
@@ -135,6 +141,15 @@ The last function changes only the beliefs that it receives. The mission also ca
 The last argument of an asked predicate is the unknown one: `(expected ?c - cup ?p - place)` asks for the place of a cup. A person may also say it before the question ("the espresso is on the second table"). A new answer replaces the old one for the same cup.
 
 A role chooses among these capabilities. If `serve` names a goal that the plugin does not offer, the mission does not start, and the message says so. An argument written without `?` is fixed: with `(on ?cup table1)`, the robot never asks for the table. If a person, or a language model that makes a mistake, names another table, the robot refuses and says why. It does not serve the first table without a word.
+
+A program can also give a goal, without words. The agenda does it when its turn comes, with the same recipes, plans and questions:
+
+```cpp
+robotik::GoalId const goal = mission.submit("(on espresso table1)").take();
+mission.getGoalState(goal); // Waiting, Running, Asking, Reached, Failed or Cancelled
+mission.cancel(goal);       // its skills end; the other goals stay
+mission.evaluate("(on espresso table1)"); // what the robot believes now
+```
 
 The sentences are not fixed either. The C++ gives the meaning in plain words. A real language model says it in the role and in the language of the person. The scripted model of the tests keeps the plain words, and so does the robot when the server of the model does not answer.
 
@@ -227,11 +242,12 @@ mission:
 
 When the robot is free, it reads `(tidy ...)` for each toy in its beliefs. It takes one toy among those that are false, plans for this toy only, and looks again. So the next toy is chosen in the room as it is then, not as it was at the start.
 
+- **What is tidy?** A rule of the domain says it: the toy is in the box where it goes ([Rules](08-pddl-planner.md#-rules-what-follows-from-what-the-robot-knows)). A toy in the wrong box is not tidy, and the planner reads the same rule.
 - **Which one first?** The least work. The plugin gives the work once, in C++: `domain.estimate("tidy", distanceToTheToy)`. Without it, the order of the world file decides.
 - **A toy that it cannot reach** does not stop the others. The robot comes back to it after `retry` (30 s by default).
 - **A person who asks** passes before the next toy. The robot finishes the toy in its hand first.
 - **A toy that it does not know** ("where does the giraffe go?") gives a question, once in a run.
-- **Unknown is not false.** The robot does not look for a toy that nobody saw. This is a limit, not a choice for ever.
+- **Unknown is not false.** The robot does not look for a toy that nobody saw; `mission.keep.unknown` counts them. This is a limit, not a choice for ever.
 
 One large plan for all the toys is possible too: write them in `goals:`. For this simple domain the planner is fast enough (135 ms for 120 toys, 12 ms for one of the 120, Kairos in debug). The reason to take one toy at a time is the room: it changes while the robot works, and a failure on one toy would drop the plan of all the others.
 
@@ -257,6 +273,7 @@ A role is less predictable than a tree. Do not test its sentences or the order o
 - What a person says is believed until somebody says something else or the run ends. It has no confidence and does not grow old.
 - The robot supposes all the answers at once, with one search. It may ask a question although only two answers together would give a plan.
 - The robot asks about the objects named in the goal. It does not ask for a goal with an open argument ("any cup").
+- `submit` needs a role. Without one, `Mission::achieve` replaces the goal in progress.
 - The recipes are tried in the order of the file. The supervisor does not compare their time or their chances of success.
 - A recipe reaches a goal of one literal. `goals:` with several literals goes to the planner, because a recipe for one of them may undo another.
 - A recipe is a whole way to a goal, not a step inside a plan: the planner does not use it as an action.
@@ -272,7 +289,8 @@ The next steps are in the [roadmap of the missions](../roadmap-missions.md).
 |------|-------|
 | `include/RobotIK/Mission/MissionSpec.hpp` | `RoleSpec` and `Recipe`: the role as data |
 | `include/RobotIK/Mission/Agenda.hpp` | the goals and their order; `Attempt`: how each one was tried |
-| `include/RobotIK/Autonomy/Planning/PlanningDomain.hpp` | `observe`, `offer`, `ask` |
+| `include/RobotIK/Autonomy/Planning/PlanningDomain.hpp` | `observe`, `derive`, `offer`, `ask` |
+| `include/RobotIK/Autonomy/Planning/Knowledge.hpp` | whether a fact is true for the robot now, rules included |
 | `src/RobotIK/Mission/Supervisor.cpp` | which goal, by which method, and what follows a failure |
 | `tests/Mission/TestRole.cpp` | a small shop without a simulator: each situation of this page |
 

@@ -13,6 +13,7 @@ A scenario can give a goal instead of a behavior tree: `controller.planner` name
 | `domain` | required | The PDDL domain, relative to the package root |
 | `method` | `search` | `search`: a planner finds the plan; `pabt`: a reactive tree grows from the goal ([Without search: a tree grown from the goal (PA-BT)](../concepts/08-pddl-planner.md#-without-search-a-tree-grown-from-the-goal-pa-bt)) |
 | `facts` | none | True atoms that never change and are not observed |
+| `rules` | none | A file of rules in Prolog (`x.pl`), or a list, that computes predicates of the domain from the others ([Rules in Prolog](#-rules-in-prolog)) |
 | `goal` | required (or `goal_pddl`) | Literals to reach: `(in a b)`, `(not (holding a))`, `hand_empty` |
 | `goal_pddl` | none | The goal in PDDL, for what a list cannot say (`(forall ...)`). Not checked on the beliefs. Not with `pabt` |
 | `replan.max` | 3 | New plans allowed after the first one (`pabt`: new tries after a failed action) |
@@ -27,6 +28,35 @@ A scenario can give a goal instead of a behavior tree: `controller.planner` name
 A scenario has `behavior_tree` **or** `planner`, not both. The section `mission.planning` takes the same keys, without `goal` ([Mission](04-scenario-file.md#-mission)).
 
 Beliefs older than `perception.max_age` (seconds, infinite by default) are unknown to the planner: an observer does not plan on what the robot saw long ago.
+
+## 🧮 Rules in Prolog
+
+`rules: scenarios/sorting.pl` computes predicates of the domain. It needs a program linked with `librobotik-prolog`, built when SWI-Prolog is installed (`apt install swi-prolog-nox`, then `make`). `robotik-run`, `robotik-sim` and the C interface link it when it exists. Without it, a scenario with `rules` is refused, and the message says why. When to use a rule, and which kind: [Rules](../concepts/08-pddl-planner.md#-rules-what-follows-from-what-the-robot-knows).
+
+| A rule may read | Value |
+|-----------------|-------|
+| a predicate with an observer | what the robot sees |
+| a predicate of `facts`, or told by a person | true when it is known |
+| `kind(Object, Kind)` | the `kind` of the entity in the world file |
+| `is_a(Object, Type)` | the kind, and each type above it in the domain |
+| a predicate that the files define | the result of its rules; true also when a fact or a person says it |
+| `=`, `\=`, `==`, `\==`, `dif`, `<`, `>`, `=<`, `>=`, `=:=`, `=\=`, `is`, `member/2`, `memberchk/2`, `between/3` | as in Prolog |
+
+The body of a rule takes `,`, `;`, `\+` and `forall/2`. Names are in lower case, as in the PDDL problem.
+
+Three values: a rule that depends on an unknown fact gives unknown, also through `\+` and `forall`. A rule that calls itself ends.
+
+| Load error | Cause |
+|------------|-------|
+| `x.pl, line 2: unknown predicate insid/2 (known: ...)` | A typo, or a predicate that another rule computes in C++ or in PDDL |
+| `the variable B is used once: a typo?` | Write `_B` when it is wanted |
+| `no "->": it would decide on what is not known` | Write two rules, one with `\+` |
+| `no directive here (:- ...)` | The file holds rules and facts only |
+| `'inside' has an observer in the scenario logic` | The robot sees it: a rule cannot say otherwise |
+| `the domain has 1 argument(s)` | The number of arguments is not the one of the domain |
+| `no rule defines a predicate of the domain` | Every rule is internal to the file |
+
+One predicate may take two million steps of Prolog. Then it is unknown, and `Knowledge::getRuleError()` gives the reason. The limit counts steps and not time, so two computers give the same run.
 
 ## 📊 Metrics
 
@@ -43,13 +73,15 @@ Use them in assertions: `(== planner.replans 0)` says "the first plan was the ri
 
 | Class (header) | Role |
 |----------------|------|
-| `PlanningDomain` (`RobotIK/Autonomy/Planning/PlanningDomain.hpp`) | `observe(predicate, observer)`, `bind(action, nodes, parameters)` |
+| `PlanningDomain` (`RobotIK/Autonomy/Planning/PlanningDomain.hpp`) | `observe(predicate, observer)`, `derive(predicate, rule)`, `bind(action, nodes, parameters)` |
+| `Knowledge` (`RobotIK/Autonomy/Planning/Knowledge.hpp`) | What the robot believes, as facts of the domain: `evaluate(literal, context)`, `query(pattern, context)` (every object that fits), `check(literal)`. The planner, the recipes and `keep` all ask it |
+| `InferenceEngine` (`RobotIK/Autonomy/Planning/InferenceEngine.hpp`) | A rule language: `addInferenceEngine(".pl", maker)`. Prolog is in `src/prolog/` |
 | `PlanExecutor` (`RobotIK/Autonomy/Planning/PlanExecutor.hpp`) | The planner controller: `plan()`, `done()` (steps finished), `running(step)`, `after()` and `order()` (what each step waits for), `history()`, `observe(context)`, `problem(context)`, `replan(cause)` |
 | `StepOrder`, `PlanEvent`, `PlanningResult`, `PlanningOptions`, `BackchainTree` (`RobotIK/Autonomy/Planning/PlanTypes.hpp`) | What the planner gives back: the answer of a search, the partial order of a plan, the tree of PA-BT; `PlanExecutor::order()`, `history()`, `backchain()` give those of the run |
 | `PlanningEngine`, `orderSteps`, `StepFootprint`, `achievers`, `groundPreconditions` (`src/RobotIK/Autonomy/Planning/`) | Private to the core and its tests: the planner interface (`makeKairosPlanner()`) and the algorithms. No Kairos type leaves `src/RobotIK/Autonomy/Planning/Kairos/` |
 | `Literal`, `Atom`, `DomainSchema` (`RobotIK/Autonomy/Planning/Pddl.hpp`) | Symbols, and what RobotIK reads of a domain |
 
-`Mission::planning()` gives the `PlanningDomain` to fill; `Mission::planner()` gives the executor, or null without a planner. A scenario logic reaches them through its `SimulatedMission`.
+`Mission::getKnowledge()` gives the `Knowledge`, and `Mission::evaluate("(tidy red_brick)")` reads one literal. `Mission::planning()` gives the `PlanningDomain` to fill; `Mission::planner()` gives the executor, or null without a planner. A scenario logic reaches them through its `SimulatedMission`.
 
 ## 🐞 Debugging
 
