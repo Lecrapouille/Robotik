@@ -26,6 +26,7 @@ If words like *joint*, *frame* or *gripper* are new to you, read [Robotics in te
 - [Tutorials](tutorials/README.md) walk through working examples in order.
 - [Guides](guides/README.md) give the steps for a particular task in an existing project.
 - [Concepts](concepts/README.md) explain how robots sense, decide and move.
+- [Roadmap of the missions](roadmap-missions.md) says what is done, what comes next and why.
 - [Case studies](case-studies/README.md) connect each demo to its code, scenarios and tests.
 - [Architecture](architecture/README.md) explains how the libraries work together and where their responsibilities end.
 - [Reference](reference/README.md) covers the files of a plugin in the order they name each other (plugin, world, asset packs, scenario, behavior tree, planner, story, experiment, factory, another simulator), the [C++ API](reference/api/README.md) and the [glossary](reference/glossary.md).

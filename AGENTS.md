@@ -21,7 +21,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Edit the documentation | `robotik-docs` | doc/README.md |
 | Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-four-small-programs.md |
 | Find a class or method | — | doc/reference/api/README.md |
-| Say what a robot is for, without steps (`mission:`, role, agenda) | `robotik-scenario` | doc/concepts/13-roles.md |
+| Say what a robot is for, without steps (`mission:`, role, agenda) | `robotik-scenario` | doc/concepts/13-roles.md, doc/roadmap-missions.md |
 | A word you do not know | — | doc/reference/glossary.md |
 | Change the core | — | doc/architecture/README.md |
 | Code in the control cycle, a motor driver, real time, allocations | `robotik-plugin` (Real-time design) | doc/architecture/14-the-real-time-core.md, .roadmaps/ROADMAP-TEMPS-REEL.md |
@@ -112,7 +112,9 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             mission plans, asks a person when no plan is left, goes back);
             private Supervisor (friend of Mission: which goal, which method;
             Recipe = a tree or a GRAFCET + the goal it `achieves`, then the
-            planner; each try is an Attempt)
+            planner; each try is an Attempt; `keep:` goals that must stay true,
+            one object at a time, least `PlanningDomain::estimate` first);
+            private TreeFile (loads x.bt.yaml, keys `Detect(${object})`)
   Simulation/
     Backends/ engines (Mujoco, External, Kinematic: KinematicJoints for a robot
               carried by such a base, KinematicBase: a mobile base without
@@ -179,6 +181,8 @@ played by a story in the hall of a reception robot; the robot looks at,
 greets and answers them: reactive tree, people tracker, YOLOX/YuNet/SFace
 on ONNX, speaker and microphone; see .roadmaps/ROADMAP-HRI.md), FactoryLine (two
 stations joined by a belt: a factory file, doc/concepts/11-cells-and-factories.md),
+TidyRoom (a Mecanum base with an arm keeps a room tidy: `mission.keep`,
+estimate, a question, a child who undoes the work),
 Webcam (tutorial: a real USB camera, `UsbCamera` frame source on OpenCV, YuNet
 finds a face; `watch`: a world without robot, the camera in `cell:`; `look`: the
 simulated arm looks at the face).
@@ -440,6 +444,11 @@ end the answer with a table, one row per point of the request:
 | ✅ | … | done and checked (how) | — |
 | ⚠️ | … | partly done, or done but not checked | … |
 | ❌ | … | not done, or done wrong | why, what to do |
+
+After the table, give the next steps: the three most important things to do
+next at most, each in one line with why, the first one first. Take them from
+the roadmap of the subject (`doc/roadmap-missions.md`, or `.roadmaps/`, which
+is local and not in git), and update this file in the same work: what is done moves to its table, what was found is added.
 
 Judge whether each change goes the way the user asked, not only whether it
 builds. Say what was not checked (a test not run, the simulator not opened)

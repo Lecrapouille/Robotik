@@ -134,7 +134,8 @@ Words of [Size the motors of an arm](../guides/size-arm-motors.md).
 - **Belief error**: the gap between a belief and the truth, measured by the conditions `believed`, `belief_error` and `base_error`. See [Check what the robot believes](04-scenario-file.md#-check-what-the-robot-believes).
 - **Controller**: what decides in a mission: a behavior tree, a PDDL planner, a GRAFCET, or the scenario logic.
 - **Role**: what a robot is for (what it serves, where it rests), without the steps. See [A role instead of a script](../concepts/13-roles.md).
-- **Agenda**: the goals of a robot with a role, in order: its duties, the requests of persons, then its rest.
+- **Agenda**: the goals of a robot with a role, in order: its duties, the requests of persons, what it keeps true, then its rest.
+- **Kept goal**: what must stay true (`keep: (tidy ?toy)`). The robot restores it each time it becomes false. See [What must stay true](../concepts/13-roles.md#-what-must-stay-true).
 - **Recipe**: a behavior tree or a GRAFCET, with the goal it achieves. A robot with a role runs it when somebody wants this goal, and plans when it fails. See [Recipes](../concepts/13-roles.md#-recipes-when-somebody-knows-the-way).
 - **Supervisor**: the part of a mission that chooses the next goal of the agenda and the method to reach it: a recipe, a plan, or a question to a person.
 - **GRAFCET** (IEC 60848): the chart of automation engineers. Steps do actions; a transition between steps fires when its condition, the *receptivity*, is true. A **GEMMA** is a GRAFCET of several graphs (safety, control, production) for the start and stop modes of a machine. See [GRAFCET](04-scenario-file.md#-grafcet).

@@ -90,6 +90,38 @@ When the run ends, the node writes three keys on the blackboard:
 | `<skill>.reason` | Why it ended: `resource lost`, `preempted`… ([What the tree sees](../architecture/09-skill-runs.md#-what-the-tree-sees)) |
 | `<skill>.failure` | The code that the skill gave to `fail`, or empty |
 
+### 🔑 Keys in the names
+
+A tree that names `red_cube` serves one cube. A name can hold keys of the blackboard instead, and the same tree serves every object:
+
+```yaml
+# demos/PickAndPlace/scenarios/pick_and_place.bt.yaml (excerpt)
+Blackboard:
+  object: red_cube
+  container: box
+
+BehaviorTree:
+  Sequence:
+    children:
+      - Action:
+          name: Detect(${object})
+      - Action:
+          name: Approach(${object})
+```
+
+When the node starts, `${object}` takes the value of the key, and the node requests the skill of that name. The run then keeps its skill, even if the key changes. The value comes from, the last one wins:
+
+| Source | Use it for |
+|--------|------------|
+| the `Blackboard` section of the file | the default value |
+| `controller.arguments: { object: green_cube }` in the scenario | the same tree on another object |
+| the goal of a [recipe](../concepts/13-roles.md#-recipes-when-somebody-knows-the-way): `achieves: (in ?object box)` | the object that somebody asked for |
+| `SetBlackboard`, or a node of the plugin, during the run | an object that the tree chooses |
+
+A `SubTree` gives keys to its subtree with `parameters: { what: "${object}" }`. This value is copied when the tree is built. To give a value that a node writes during the run, use the same key in the subtree: it sees the keys of its parent.
+
+The load checks the names. An action must fit one skill at least, whatever its keys. When the value of the keys is known at the load, the skill must exist. An argument that the tree never uses is an error. If a key has no value during the run, the node fails and writes why under `<name>.failure`, for example `Detect(${object}).failure`.
+
 A plugin can add its own nodes, for example an action that reads a value of the blackboard and gives it to a skill: [Give arguments to a skill from the tree](../guides/write-tree-nodes.md).
 
 ## ❓ A condition on the beliefs
@@ -122,6 +154,9 @@ A tree is read when the run starts. These mistakes stop the load with exit code 
 | Mistake | Message |
 |---------|---------|
 | An `Action` whose name is no skill of the scheduler and no node of the plugin | `Behavior tree '.../skills.bt.yaml': Failed to create Wavee node: Wavee` |
+| An `Action` with keys that fits no skill | `Action 'Fly(${where})': no skill has such a name, whatever its keys` |
+| A value that gives no skill | `Action 'Go(${where})': there is no skill 'Go(moon)'` |
+| An argument that the tree does not use | `the argument 'were' is not used by the tree` |
 | A `Parallel` without its thresholds | `Behavior tree '.../skills.bt.yaml': Missing policies or thresholds` |
 | A `Condition` text that does not compile, or that asks the truth | the error of the condition |
 

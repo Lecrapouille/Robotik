@@ -136,6 +136,9 @@ vocabulary only (private header src/RobotIK/Autonomy/BeliefQueries.hpp): `seen p
 `person_distance p`, `approach_speed p`, `approaching p`, `heard p id`,
 `memory k`, `time`. Typo or truth query (`distance`) = load error.
 `${key}` = string on the blackboard each tick (missing key: FAILURE).
+Also in the name of an `Action`: `Detect(${object})` (read when the node starts;
+default in the `Blackboard:` section, `controller.arguments` in the scenario). Prefer it to
+a tree per object.
 Reactive behaviors (Half-Life schedules): `ReactiveSelector` of branches,
 first = most urgent; `ReactiveSequence [Condition, skills]` stops when the
 condition turns false, `Sequence [Condition, skills]` tests it once. Example:

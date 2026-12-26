@@ -66,7 +66,8 @@ The mission has one loop, written once in C++ for every robot. At each decision,
 
 ```mermaid
 flowchart TD
-    P["A person asks"] --> A["Agenda: duties, requests, rest"]
+    P["A person asks"] --> A["Agenda: duties, requests, what is kept, rest"]
+    W["Something is no longer as it must be"] --> A
     A --> G["Next goal"]
     G --> R{"A recipe for it?"}
     R -- "yes" --> F["Behavior tree or GRAFCET"]
@@ -84,7 +85,7 @@ flowchart TD
     T --> A
 ```
 
-The agenda has goals of three origins. The duties (`goals:`) come first, at the start of a run. The requests of the persons come next, in their order. The rest comes last, and a request interrupts it. The robot has one goal at a time.
+The agenda has goals of four origins. The duties (`goals:`) come first, at the start of a run. The requests of the persons come next, in their order. Then comes what the robot keeps true (`keep:`, below). The rest comes last, and any other goal interrupts it. The robot has one goal at a time.
 
 A goal that waits for an answer is parked, and no other goal starts: the person is in front of the robot. If no answer comes within `patience` (30 s by default), the robot says that it cannot do it and goes on. The same question is asked once per goal.
 
@@ -171,8 +172,8 @@ mission:
 The tree does not say when it runs, and the goal does not say how. `achieves` is the only link between them. The part of the mission that chooses is the **supervisor**. For each goal, it does this:
 
 1. It takes the first recipe of the list that achieves the goal, and whose `when` is known to be true.
-2. It runs the tree. In the text of the tree, `${cube}` is the object of `?cube`.
-3. When the tree ends, it reads the goal in the beliefs. The end of a sequence is not a proof: the cube may have fallen.
+2. It runs the tree. The object of `?cube` is the value of the key `cube`: the tree writes `Detect(${cube})` ([Keys in the names](../reference/05-behavior-tree-file.md#-keys-in-the-names)).
+3. When the tree ends, it reads the goal in the beliefs. The success of a method is not the success of the goal: the cube may have fallen.
 4. If the goal is not true, it takes the next recipe.
 5. When no recipe is left, it gives the goal to the planner. The planner starts from what the robot believes at that moment: a cube already in the gripper stays there.
 
@@ -190,6 +191,18 @@ In the demo, the camera is lost when the tree looks for the green cube:
 
 The robot saw the green cube before the camera was lost. The planner knows it and does not look again; the tree always looks. The people who wrote the tree did not have to think of a lost camera.
 
+### 👁 Done, or seen to be done?
+
+The beliefs give three answers about a goal, for a recipe and for a plan:
+
+| The beliefs say | What the robot does | What it says |
+|-----------------|---------------------|--------------|
+| true | the goal is reached | "It is done." |
+| false | the method failed: the next one | nothing yet |
+| unknown (the camera is dark, a door hides the table) | it goes on, and counts the goal in `mission.unconfirmed` | "I did it, but I cannot see the result." |
+
+With `verify: observed` in `planning`, unknown is a failure too. A test of a robot that must see its work writes `(== mission.unconfirmed 0)`.
+
 ### 🔒 A sequence that must not be improvised
 
 A sequence that somebody checked for safety must not be replaced by a plan that nobody read. With `exclusive: true`, the planner never works on the goals of this recipe. If the recipes fail, the goal fails, and the robot says it.
@@ -200,6 +213,30 @@ A GRAFCET is checked for its objects, so a GRAFCET recipe names them: `achieves`
 
 The mission builds the tree of each recipe with every object that it can take, before the first step. If `quick_pick.bt.yaml` names a skill that the green cube does not have, the scenario does not start. The person does not find it by asking for the green cube.
 
+## 🧸 What must stay true
+
+A request ends. A tidy room does not: a child takes a toy out, and the room is no longer tidy. `keep:` says what must stay true, for every object that fits:
+
+```yaml
+# demos/TidyRoom/scenarios/tidy_room.scenario.yaml
+mission:
+  keep: (tidy ?toy)
+  planning:
+    domain: scenarios/tidy_room.domain.pddl
+```
+
+When the robot is free, it reads `(tidy ...)` for each toy in its beliefs. It takes one toy among those that are false, plans for this toy only, and looks again. So the next toy is chosen in the room as it is then, not as it was at the start.
+
+- **Which one first?** The least work. The plugin gives the work once, in C++: `domain.estimate("tidy", distanceToTheToy)`. Without it, the order of the world file decides.
+- **A toy that it cannot reach** does not stop the others. The robot comes back to it after `retry` (30 s by default).
+- **A person who asks** passes before the next toy. The robot finishes the toy in its hand first.
+- **A toy that it does not know** ("where does the giraffe go?") gives a question, once in a run.
+- **Unknown is not false.** The robot does not look for a toy that nobody saw. This is a limit, not a choice for ever.
+
+One large plan for all the toys is possible too: write them in `goals:`. For this simple domain the planner is fast enough (135 ms for 120 toys, 12 ms for one of the 120, Kairos in debug). The reason to take one toy at a time is the room: it changes while the robot works, and a failure on one toy would drop the plan of all the others.
+
+[A room to keep tidy](../case-studies/tidy-room.md) follows a whole run.
+
 ## ⚖ When a role is the wrong tool
 
 Four jobs of the demos show the border.
@@ -209,7 +246,7 @@ Four jobs of the demos show the border.
 | Serve coffees (HumanoidWalk) | yes: `cafe.mission.yaml` | the job is a state of the world that a person wants |
 | Pick a cube and place it (PickAndPlace) | yes, with a recipe for a certified order of steps | a [GRAFCET](../reference/04-scenario-file.md#-grafcet) gives the same order at each cycle, and `exclusive: true` keeps the planner away from it |
 | Welcome visitors (Reception) | not yet | to look at a person who comes and to greet them is a reaction, not a state to reach; the [reactive tree](07-skills-and-behavior-trees.md) stays better |
-| Tidy a room full of toys | in part | `goals:` with every toy makes one large plan; nothing chooses the next toy yet |
+| Tidy a room full of toys (TidyRoom) | yes: `keep: (tidy ?toy)` | the job is a state to keep, and the next toy depends on what happened before |
 
 A role is less predictable than a tree. Do not test its sentences or the order of its steps. Test what must be true at the end (`(on espresso table1)`), what must never happen (`phase: always`), and the counters of the agenda (`mission.questions`).
 
@@ -226,6 +263,8 @@ A role is less predictable than a tree. Do not test its sentences or the order o
 - `robotik-run --check` reads the GRAFCET of `controller.grafcet` only. Check the GRAFCET of a recipe with a scenario of its own.
 - The reader of `x.mission.yaml` is in `librobotik-simulation`. A program for a real robot fills `RoleSpec` in C++.
 - The sentences `OK.`, `I am busy` and the questions of a dialog tool written in C++ keep their words.
+
+The next steps are in the [roadmap of the missions](../roadmap-missions.md).
 
 ## 📁 Source
 

@@ -6,6 +6,14 @@ Next version:
       the supervisor runs it when it may start, checks the goal on the
       beliefs, and gives the goal to the planner when it fails (never with
       exclusive: true); --trace and --report tell each try
+    * mission.keep: what must stay true for every object; the robot restores
+      one object at a time, the least work first (PlanningDomain::estimate)
+    * A goal is done when the beliefs show it: else mission.unconfirmed, and
+      the robot says that it cannot see the result
+    * Behavior trees: keys in the names of the skills, Detect(${object});
+      controller.arguments gives their values
+    * TidyRoom: a robot on wheels keeps a room tidy
+    * doc/roadmap-missions.md: what comes next
     * PlanningDomain::ask: a fact that a person may tell
     * What a person tells is a belief with its author (Beliefs::learn); the
       robot asks only when an answer would give a plan
