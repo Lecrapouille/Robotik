@@ -113,7 +113,10 @@ ExternalProject_Add(boost
     SOURCE_DIR ${BOOST_SOURCE}
     # | stands for ; in the list given to Boost (ExternalProject splits on ;).
     LIST_SEPARATOR |
+    # On Windows, Boost writes the compiler in the names of its libraries,
+    # and Pinocchio does not find them: the plain names everywhere.
     CMAKE_ARGS ${COMMON_ARGS} -DBOOST_INCLUDE_LIBRARIES=filesystem|serialization
+        -DBOOST_INSTALL_LAYOUT=system
     INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR>
     COMMAND ${CMAKE_COMMAND} -DSOURCE=<SOURCE_DIR> -DPREFIX=${PREFIX}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/install-boost-headers.cmake)
