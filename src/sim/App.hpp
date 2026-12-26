@@ -636,6 +636,11 @@ struct App
 
 private:
 
+    //! Prints the seconds that went by (@ref progress), and the verdict once
+    //! at the end of the run.
+    //! @return True when the run ended since the last call.
+    bool reportProgress();
+
     void step(robotik::Seconds p_elapsed);
     //! One step of SIMULATOR_DT_S: the teach pendant, the simulation, the
     //! plugin and the plots.
