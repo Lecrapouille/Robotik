@@ -10,7 +10,7 @@
 
 #include "Compages/GPU/Errors.hpp"
 #include "Compages/GPU/GPU.hpp"
-#if !defined(__EMSCRIPTEN__)
+#ifdef __linux__
 #    include "Compages/Headless/HeadlessContext.hpp"
 #endif
 
@@ -34,7 +34,7 @@ struct OffscreenGpu::Impl
         }
     }
 
-#if !defined(__EMSCRIPTEN__)
+#ifdef __linux__
     std::optional<compages::HeadlessContext> context;
 #endif
     bool started = false;
@@ -50,8 +50,8 @@ OffscreenGpu::~OffscreenGpu() = default;
 // -----------------------------------------------------------------------------
 Result<OffscreenGpu> OffscreenGpu::open()
 {
-#if defined(__EMSCRIPTEN__)
-    return failure("No OpenGL context without a window in a web page");
+#ifndef __linux__
+    return failure("An OpenGL context without a window needs Linux (EGL)");
 #else
     OffscreenGpu gpu;
     auto opened = compages::HeadlessContext::open();
