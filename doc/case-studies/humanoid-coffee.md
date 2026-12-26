@@ -370,7 +370,7 @@ perception:
 
 The camera is the RealSense of the head, as Reception has it: the world takes `use: robotik.limx.hu_d04_01_head_camera` from the robot file of the pack, and changes only the tilt (0.55 rad further down), the size (640 × 360 pixels) and the rate (10 Hz). Three stages turn a picture into beliefs (`Cafe::addEyes`):
 
-1. `vision::YoloxDetector` ([demos/common/YoloxDetector.hpp](../../demos/common/YoloxDetector.hpp)) finds the boxes of kind `cup`, with the network `robotik.limx.object_detector`. Reception uses the same class and network for `person`.
+1. `vision::YoloxDetector` ([demos/common/YoloxDetector.hpp](../../demos/common/YoloxDetector.hpp)) finds the boxes of kind `cup`, with the network `robotik.yolox.nano`. Reception uses the same class and network for `person`.
 2. `CupColours` names a cup by the hue of its glaze (`parameters.cup_colours`). The content of a mug cannot be seen; its colour can.
 3. `DepthEstimator` gives the 3D point. It is a point of the front of the mug, a few centimetres from its centre.
 

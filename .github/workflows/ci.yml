@@ -64,6 +64,50 @@ jobs:
           HelloWorld LineFollower MachineTending Painter PickAndPlace TidyRoom"
 
   # ============================================================================
+  # The web page: built as publish_web_version.yml does, never published from
+  # here. Download the artifact, serve the folder (python3 -m http.server) and
+  # open robotik-sim.html to try the page of a branch.
+  # ============================================================================
+  build-web:
+    name: Build the web page
+    runs-on: ubuntu-22.04
+    env:
+      COMPILATION_MODE: release
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Install MyMakefile and Emscripten
+        uses: ./.makefile/.github/actions/setup
+        with:
+          emscripten: true
+
+      - name: Compile robotik-sim
+        id: build
+        run: |
+          emmake make robotik-sim
+          emmake make -s ci-info >> "$GITHUB_OUTPUT"
+
+      # The page starts, loads, and plays to the end: an arm, then the
+      # humanoid that walks to the counter and finds two cups.
+      - name: Play scenarios in the page
+        run: |
+          ls -la ${{ steps.build.outputs.build }}/bin/
+          pip install playwright
+          python3 tests/scripts/check_web_page.py ${{ steps.build.outputs.build }}/bin \
+              pick_and_place find_object
+
+      - name: Keep the page
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-page
+          path: ${{ steps.build.outputs.build }}/bin/robotik-sim.*
+          retention-days: 7
+
+  # ============================================================================
   # macOS and Windows: RobotIK is Linux only for now (EGL, dlopen, /proc,
   # conda-forge linux-64). These jobs show how far the port is; they do not
   # make the run fail.
@@ -88,7 +132,11 @@ jobs:
       - name: Compile RobotIK and run the non regression tests
         # On a failure, again on one job with every command and its output:
         # quiet, MyMakefile hides what CMake and the compilers print.
-        run: gmake ci || gmake V=1 -j1 ci
+        run: gmake -k ci || gmake -k V=1 -j1 ci
+
+      # No OpenGL without a window there: only scenarios that need no picture.
+      - name: Play some scenarios
+        run: gmake check-demos DEMOS="HelloWorld Painter DualArm TidyRoom"
 
   build-windows:
     name: Build and test on Windows (port in progress)
@@ -114,4 +162,8 @@ jobs:
           gtest: 1.17.0
 
       - name: Compile RobotIK and run the non regression tests
-        run: mingw32-make ci || mingw32-make V=1 -j1 ci
+        run: mingw32-make -k ci || mingw32-make -k V=1 -j1 ci
+
+      # No OpenGL without a window there: only scenarios that need no picture.
+      - name: Play some scenarios
+        run: mingw32-make check-demos DEMOS="HelloWorld Painter DualArm TidyRoom"

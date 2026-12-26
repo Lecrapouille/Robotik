@@ -86,6 +86,19 @@ static Result<void> checkManifestKeys(ConfigNode const& p_root)
 }
 
 // -----------------------------------------------------------------------------
+//! The file name on this system of a library that a manifest names as Linux
+//! does: one plugin.yaml for every system.
+static std::string nativeLibrary(std::string p_name)
+{
+#if defined(_WIN32)
+    p_name.replace(p_name.size() - 3U, 3U, ".dll");
+#elif defined(__APPLE__)
+    p_name.replace(p_name.size() - 3U, 3U, ".dylib");
+#endif
+    return p_name;
+}
+
+// -----------------------------------------------------------------------------
 //! True when the text is a plausible shared-library file name.
 static bool libraryName(std::string const& p_name)
 {
@@ -556,7 +569,7 @@ void PluginCatalog::loadPackage(std::filesystem::path const& p_root)
             reject("library.entrypoint must be a file name ending in .so");
             return;
         }
-        package.library = resolveLibrary(p_root, library);
+        package.library = resolveLibrary(p_root, nativeLibrary(library));
     }
 
     // --- resources: own pack and required packs ------------------------------

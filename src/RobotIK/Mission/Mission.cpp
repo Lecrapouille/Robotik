@@ -177,6 +177,7 @@ void Mission::reset(Seed p_seed)
     m_controller_stopped = false;
     m_ticked = false;
     m_last_tick = Seconds{};
+    m_last_decision = Seconds{};
     m_stalled_steps = 0U;
 
     m_team.getResources().restoreAll();
@@ -227,59 +228,72 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
                                     "and finite");
     }
     start();
-    // The decision side gets the time measured since its last tick: the
-    // asked dt in a simulation, the true one on hardware. A clock that did
-    // not move skips the tick. With a decision period, it ticks once its
-    // period went by, and the robots move at each step in between: one
-    // thread, one clock, so a run stays the same from one time to the next.
+    // Three rhythms. The decisions (tree, planner, role) say which skill runs,
+    // once per decision period. The skills move the robots: at each step,
+    // so that a slow decision does not make a jerky move. The motors follow
+    // at each step too, or faster in a thread of their own (MotorThread).
+    //
+    // Each side gets the time measured since its last tick: the asked dt in
+    // a simulation, the true one on hardware. A clock that did not move skips
+    // the tick. One thread, one clock: a run stays the same from one time to
+    // the next.
     Seconds const before = m_team.time();
     Seconds const elapsed = m_ticked ? before - m_last_tick : p_dt;
     bool const stalled = !(elapsed.value() > 0.0);
     // Half a step of margin: a period of five steps stays five steps when
     // the sum of the steps rounds below it.
+    Seconds const waited = m_ticked ? before - m_last_decision : p_dt;
     bool const due =
-        !m_ticked || elapsed.value() >= m_spec.controller.decision_period.value() -
-                                            0.5 * p_dt.value();
+        !m_ticked ||
+        waited.value() >=
+            m_spec.controller.decision_period.value() - 0.5 * p_dt.value();
     if (stalled)
     {
         ++m_stalled_steps;
     }
-    else if (due)
+    if (!m_suspended && !stalled)
+    {
+        beforeDecide(before, elapsed);
+        if (due)
+        {
+            setTime(before, waited);
+            if (m_supervisor && !m_controller_stopped)
+            {
+                m_supervisor->decide();
+                // Without anybody to serve, the run ends with the last goal. A
+                // robot that keeps something true never ends.
+                Agenda const& agenda = m_supervisor->getAgenda();
+                m_status =
+                    m_dialog || !m_spec.role->keep.empty() || !agenda.isDone()
+                        ? Status::RUNNING
+                    : agenda.countFailed() > 0U ? Status::FAILURE
+                                                : Status::SUCCESS;
+            }
+            else if (!m_controller_stopped && !m_runner->isPaused() &&
+                     !m_runner->isEmpty())
+            {
+                bool const planned = m_runner->getPlan() != nullptr;
+                m_status = m_runner->tick();
+                if (planned && m_dialog &&
+                    (m_status == Status::SUCCESS ||
+                     m_status == Status::FAILURE))
+                {
+                    // A request ended; the robot waits for the next one.
+                    Status const ended =
+                        std::exchange(m_status, Status::RUNNING);
+                    m_runner->drop();
+                    m_dialog->ended(*this, ended);
+                }
+            }
+        }
+        setTime(before, elapsed);
+        m_scheduler->update(m_cell_context, m_contexts);
+    }
+    if (!stalled)
     {
         m_ticked = true;
         m_last_tick = before;
-    }
-    if (!m_suspended && !stalled && due)
-    {
-        beforeDecide(before, elapsed);
-        setTime(before, elapsed);
-        if (m_supervisor && !m_controller_stopped)
-        {
-            m_supervisor->decide();
-            // Without anybody to serve, the run ends with the last goal. A
-            // robot that keeps something true never ends.
-            Agenda const& agenda = m_supervisor->getAgenda();
-            m_status =
-                m_dialog || !m_spec.role->keep.empty() || !agenda.isDone()
-                    ? Status::RUNNING
-                : agenda.countFailed() > 0U ? Status::FAILURE
-                                            : Status::SUCCESS;
-        }
-        else if (!m_controller_stopped && !m_runner->isPaused() &&
-                 !m_runner->isEmpty())
-        {
-            bool const planned = m_runner->getPlan() != nullptr;
-            m_status = m_runner->tick();
-            if (planned && m_dialog &&
-                (m_status == Status::SUCCESS || m_status == Status::FAILURE))
-            {
-                // A request ended; the robot waits for the next one.
-                Status const ended = std::exchange(m_status, Status::RUNNING);
-                m_runner->drop();
-                m_dialog->ended(*this, ended);
-            }
-        }
-        m_scheduler->update(m_cell_context, m_contexts);
+        m_last_decision = due ? before : m_last_decision;
     }
 
     RobotRuntime::StepStatus const moved = m_team.step(p_dt);
