@@ -7,8 +7,7 @@
 
 // ****************************************************************************
 //! @file File.hpp
-//! Small questions about files on disk: is it a folder, is it a file, where
-//! is the running program.
+//! Small questions about files on disk: is it a folder, is it a file.
 //!
 //! They never throw, unlike some @c std::filesystem calls: a missing file or a
 //! denied access simply answers @c false.
@@ -50,12 +49,5 @@ canonicalPath(std::filesystem::path const& p_path);
 // -------------------------------------------------------------------------
 [[nodiscard]] bool pathInsideRoot(std::filesystem::path const& p_root,
                                   std::filesystem::path const& p_file);
-
-// ----------------------------------------------------------------------------
-//! Folder of the running executable (Linux @c /proc/self/exe). Search roots
-//! hang from it so that no lookup depends on the current directory.
-//! @return The folder, or empty when it cannot be read.
-// ----------------------------------------------------------------------------
-[[nodiscard]] std::filesystem::path executableDirectory();
 
 } // namespace robotik

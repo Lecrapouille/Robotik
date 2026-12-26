@@ -7,7 +7,7 @@
 # in the web page: no ONNX Runtime there). Paths are relative to this
 # directory.
 
-EXCLUDE_OS := Emscripten
+EXCLUDE_OS := Emscripten Darwin Windows
 $(eval $(ROBOTIK_ONNXRUNTIME))
 TARGETS += humanoid-description humanoid-rl-deploy-cpp robotik_humanoid_walk
 
@@ -40,7 +40,7 @@ HUMANOID_YOLOX_URL := https://github.com/Megvii-BaseDetection/YOLOX/releases/dow
 HUMANOID_YOLOX_SHA256 := c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d
 $(HUMANOID_LIMX)/models/yolox_nano.onnx:
 	@mkdir -p $(dir $@)
-	curl -fsSL -o $@ $(HUMANOID_YOLOX_URL)
+	curl -fsSL --retry 5 --retry-all-errors -o $@ $(HUMANOID_YOLOX_URL)
 	@echo "$(HUMANOID_YOLOX_SHA256)  $@" | sha256sum -c --quiet - || (rm -f $@; false)
 
 # make veryclean removes the pack made above and the model downloaded.
