@@ -44,6 +44,7 @@ Size: S is one session, M is two or three, L is more.
 | A new scenario of a plugin needs no C++ | `LogicPlugin`, a default logic in `ScenarioPlugin` |
 | A person may ask for a goal that a rule computes | `offer("sorted")` |
 | The search of a question, and the checks of a role, in their own classes | `Inquiry`, `RoleCheck` |
+| One function per action of a story, per phase of an assertion, per stage of the physics model, per kind of headless run | `StoryReader.cpp`, `Story.cpp`, `Assertions.cpp`, `MujocoBackend.cpp`, `Headless.cpp` |
 | Which piece for which job, how a mission decides, a robot that reasons in 20 lines of C++ | [concept 14](concepts/14-which-piece-for-which-job.md), [architecture 16](architecture/16-how-a-mission-decides.md), [tutorial 13](tutorials/13-a-robot-that-reasons.md) |
 
 ## 🔜 Next, in this order
@@ -68,7 +69,12 @@ Done when: a scenario `receptionist` plays the visits of `welcome`, `check_in_ll
 
 `--trace` tells which goal was tried, by which method and why it failed. The simulator does not show it, nor why a fact is true.
 
-Done when: a panel lists the goals that wait, the goal in progress and the last tries (`Mission::getDiagnostics`), and a click on a fact says where it comes from: seen, told by Alice, computed by a rule.
+Two faults of the same window, found on the way:
+
+- The red button `EMERGENCY STOP` is absent with several robots (`tidy_room`): `emergencyAvailable` looks for the skill `Stop`, and these robots have `arm.Stop` and `base.Stop`.
+- `timelineView` (`TimelinePanel.cpp`) is the longest function of the repository, 490 lines. Cut it before the next panel is added.
+
+Done when: the button stops every robot, a panel lists the goals that wait, the goal in progress and the last tries (`Mission::getDiagnostics`), and a click on a fact says where it comes from: seen, told by Alice, computed by a rule.
 
 ### 4. Look for what the robot does not know (M)
 
