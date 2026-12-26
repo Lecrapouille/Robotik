@@ -59,6 +59,57 @@ Report, do not throw. `RobotRuntime::step` and `RobotTeam::step` return a `StepS
 
 The functions of the cycle are `noexcept`: the `write`, `read`, `time` and `getHealth` of a backend, the `advance` of a physics, the `sample` of a sensor, the `disable` of an actuator, the `now` of a clock. A plugin that overrides one of them writes `noexcept` too, or the compiler refuses it. An exception there stops the program at once (`std::terminate`), which is the right end for a bug in a motor loop.
 
+## 🥁 The motors in their own thread
+
+A cook reads the recipe, thinks, answers a question. Meanwhile, somebody stirs the sauce and does not stop when the cook thinks. In a robot, the mission is the cook and the motors are the sauce: a decision may take 200 ms, a motor needs a command each millisecond.
+
+In a simulation, nothing changes: the mission, the physics and the motors stay in one thread and on one clock, so a run is the same each time. On a real robot, `MotorThread` puts the driver in a thread of its own:
+
+```cpp
+arm.connect(std::make_unique<robotik::MotorThread>(
+    arm.robot().getJoints(),
+    std::make_unique<MyDriver>("can0"),
+    robotik::MotorThread::Settings{ .period = 0.001_s,
+                                    .patience = 0.1_s,
+                                    .on_start = [] { useRealTimePriority(); } }));
+```
+
+The mission does not change: `MotorThread` is a backend around the driver. At each step, the mission leaves its last commands and takes the last measures. The motor thread does the same on its side. There is no lock between them: each side has its own copy of the values, and a third copy is on the table (`LatestValue`). So the motor thread never waits for the mission.
+
+```mermaid
+sequenceDiagram
+    participant M as mission (10 ms, may be late)
+    participant T as motor thread (1 ms)
+    participant D as driver
+    M->>T: last commands
+    loop each period
+        T->>T: move the references, run the joint loops
+        T->>D: write
+        D->>T: read
+    end
+    T->>M: last measures
+```
+
+When the mission is late, the motors still get a command at each period. A planned move goes a little further, then brakes under the limits of the joint. A joint in position mode holds its target. After `patience`, a wheel stops and a push ends: nobody decides any more. This is no emergency stop: the drives and the safety controller of the robot keep that job.
+
+### 🧵 One thread per rhythm
+
+The motors are not the only fast part of a robot. An IMU gives 400 readings per second, and a balance filter wants each of them. The mechanics of the thread are the same: start, wait for the next instant, count what is late, stop. They are in `PeriodicThread`, which knows neither the joints nor the driver. `MotorThread` uses it, and the driver of an IMU can too:
+
+```cpp
+robotik::PeriodicThread thread;
+thread.start({ .period = 0.0025_s },
+             [&](robotik::Seconds p_elapsed) noexcept
+             {
+                 imu.read();
+                 filter.predict(imu, p_elapsed);
+             });
+```
+
+Make one thread per rhythm, not one per device. Two parts that share a bus, or that must keep an order, go in the same work, one line after the other. `countLate()` and `getWorstDelay()` say how regular the thread is. The priority and the processor come from the operating system: set them in `on_start`.
+
+RobotIK has no class that owns all the threads of a robot. No robot of the repository needs one yet, and a program with two or three threads starts them itself.
+
 ## 🚫 Errors without exceptions
 
 A hard real-time program is often compiled without exceptions (`-fno-exceptions`). The simulator and the tests keep them: a test checks that a mistake throws, and the plugin border turns an exception into an error code. The robot library must work in both programs, so its source files never throw. Each error has one of three forms:
@@ -75,7 +126,7 @@ The third form is the subtle one. [Raise.hpp](../../include/RobotIK/Common/Raise
 
 Call back without hidden memory. The joint loops are called through a function pointer and a `void*` (`RobotIo::Control`), not a `std::function`. `Signal` and `std::function` are for events outside the cycle (a skill ends, a plugin is loaded).
 
-Reading and writing are two moments. A step is `secure`, `write`, the physics (if any), `read`, `sense`. On hardware, `write` and `read` are two exchanges on the bus; in simulation, the physics advances between them. The same order works for both, and it prepares a later split into two threads.
+Reading and writing are two moments. A step is `secure`, `write`, the physics (if any), `read`, `sense`. On hardware, `write` and `read` are two exchanges on the bus; in simulation, the physics advances between them. The same order works for both, and `MotorThread` keeps it in its own thread.
 
 ## 🧪 How it is checked
 
@@ -95,7 +146,11 @@ The second program links a `Mission` with core and rt, and runs the skill `Raise
 
 - The witness measures allocations, not time. No test measures the duration of a step or the missed deadlines on a real computer.
 - `make rt-witness` prints a report and exits 0 even when a check fails. Only `--strict` makes it fail. Its counter is in the witness program, not yet in a GoogleTest guard.
-- The behavior tree, the skills and the planner run in the same thread and the same step as the motors. A slow plan delays the step. `controller.decision_period` already gives the two sides their own rates: the robots move at each step, the decisions tick at their period (`MissionSpec::controller.decision_period`), on one thread and one clock, so a simulation stays the same from one run to the next. A real robot will need a real-time thread for the motors and another thread for the decisions. The skills still write the joint commands themselves, so they are not ready for another thread yet. The detectors of the cameras already run outside the step of the robots: a camera callback only notes the picture, and `Mission::step` gives it to the perception after the move.
+- The behavior tree, the skills and the planner run in the same thread and the same step as the motors. A slow plan delays the step. `controller.decision_period` already gives the two sides their own rates: the robots move at each step, the decisions tick at their period (`MissionSpec::controller.decision_period`), on one thread and one clock, so a simulation stays the same from one run to the next. On a real robot, `MotorThread` keeps the motors at their own rate; the decisions and the skills stay together in the thread of the mission. The detectors of the cameras already run outside the step of the robots: a camera callback only notes the picture, and `Mission::step` gives it to the perception after the move.
+- No test asks for a maximum delay of `PeriodicThread`: a shared computer is late whenever it wants. Measure it on the computer of the robot.
+- `MotorThread` drives the joints only. The IMU, the range scanners and the force sensors are still read in the thread of the mission, at each step.
+- `LatestValue` keeps the last value and drops the others. That is right for a command or a joint position. It is wrong for readings that a filter must all add up: they need a queue, which does not exist yet.
+- A planned move reaches the motors one step of the mission later: the motor thread goes from one reference to the next one.
 - A camera allocates its image at the first capture and when the size changes. A camera is not a sensor of the fast loop.
 - A simulated range scanner calls a `std::function` (`setObstacleQuery`) to see the objects of the 3D scene. It does not allocate, but it is a hook of the simulation inside a sensor of rt.
 - librobotik-rt is not compiled with `-fno-exceptions` yet: three files wait (see above). A write refused by the resource manager, inside the cycle, calls `raise`: without exceptions, it stops the program instead of returning a status.

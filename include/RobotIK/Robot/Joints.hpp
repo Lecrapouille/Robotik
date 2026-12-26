@@ -328,6 +328,8 @@ class JointSet
     // RobotRuntime::measureJoint, the reset); a skill only commands.
     friend class Robot;
     friend class RobotRuntime;
+    // Runs the joint loops on a copy, in the thread of the motors.
+    friend class MotorThread;
     // The actuators say which resource guards their joints.
     friend class Motor;
     friend class JointGroup;
