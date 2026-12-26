@@ -12,9 +12,4 @@ robotik-demo-fly.DESCRIPTION := Demo: a fly brain closed loop, headless or in Co
 robotik-demo-fly.SOURCES := main.cpp $(filter-out ../src/Plugin.cpp,$(patsubst $(HERE)%,%,$(wildcard $(HERE)../src/*.cpp)))
 robotik-demo-fly.INCLUDES := . ../src
 robotik-demo-fly.DEPENDS := robotik-simulation Compages
-robotik-demo-fly.PKG_CONFIG := glfw3 glew $(if $(filter Linux,$(TARGET_OS)),gl)
-ifeq ($(TARGET_OS),Darwin)
-    robotik-demo-fly.LIBS := -framework OpenGL
-else ifeq ($(TARGET_OS),Windows)
-    robotik-demo-fly.LIBS := -lopengl32
-endif
+robotik-demo-fly.PKG_CONFIG := glfw3 glew gl

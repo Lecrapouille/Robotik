@@ -13,5 +13,5 @@ ifneq ($(TARGET_OS),Emscripten)
     robotik-run.SOURCES := main.cpp
     robotik-run.INCLUDES := .
     robotik-run.DEPENDS := robotik-simulation robotik-host robotik-llm-http $(ROBOTIK_PROLOG)
-    robotik-run.LIBS := $(if $(filter Windows,$(TARGET_OS)),,-ldl)
+    robotik-run.LIBS := -ldl
 endif

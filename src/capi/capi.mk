@@ -16,7 +16,7 @@ ifneq ($(TARGET_OS),Emscripten)
     robotik-c.PUBLIC_INCLUDES := .
     robotik-c.DEFINES := ROBOTIK_C_BUILD
     robotik-c.CXXFLAGS := $(ROBOTIK_CXXFLAGS) -fvisibility=hidden -fvisibility-inlines-hidden
-    robotik-c.LDFLAGS := $(ROBOTIK_LDFLAGS) $(if $(filter Linux,$(TARGET_OS)),-Wl$(COMMA)--exclude-libs$(COMMA)ALL)
+    robotik-c.LDFLAGS := $(ROBOTIK_LDFLAGS) -Wl,--exclude-libs,ALL
     robotik-c.DEPENDS := robotik-simulation robotik-llm-http json $(ROBOTIK_PROLOG)
 
     # The 3D view, apart: only this library links OpenGL (robotik_viewer_c.h).
@@ -27,6 +27,6 @@ ifneq ($(TARGET_OS),Emscripten)
     robotik-viewer-c.PUBLIC_INCLUDES := .
     robotik-viewer-c.DEFINES := ROBOTIK_C_BUILD
     robotik-viewer-c.CXXFLAGS := $(ROBOTIK_CXXFLAGS) -fvisibility=hidden -fvisibility-inlines-hidden
-    robotik-viewer-c.LDFLAGS := $(ROBOTIK_LDFLAGS) $(if $(filter Linux,$(TARGET_OS)),-Wl$(COMMA)--exclude-libs$(COMMA)ALL)
+    robotik-viewer-c.LDFLAGS := $(ROBOTIK_LDFLAGS) -Wl,--exclude-libs,ALL
     robotik-viewer-c.DEPENDS := robotik-viewer
 endif

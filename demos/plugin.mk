@@ -71,7 +71,7 @@ ORT_DONE := $(ORT_HOME)/.robotik-ok
 # Downloads (unless done), checks and unpacks the package. The library has
 # the soname libonnxruntime.so.1: a link gives that name to the loader.
 ORT_FETCH := set -e; mkdir -p $(dir $(ORT_ZIP)) $(ORT_HOME); \
-    test -f $(ORT_ZIP) || curl -fsSL --retry 5 --retry-all-errors -o $(ORT_ZIP) $(ORT_URL); \
+    test -f $(ORT_ZIP) || curl -fsSL -o $(ORT_ZIP) $(ORT_URL); \
     echo "$(ORT_SHA256)  $(ORT_ZIP)" | sha256sum -c --quiet -; \
     unzip -q -o $(ORT_ZIP) 'build/native/include/*' '$(ORT_LIBDIR)/*' -d $(ORT_HOME); \
     ln -sf libonnxruntime.so $(ORT_HOME)/$(ORT_LIBDIR)/libonnxruntime.so.1; \

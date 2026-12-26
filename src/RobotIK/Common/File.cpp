@@ -8,16 +8,7 @@
 #include "RobotIK/Common/File.hpp"
 
 #include <algorithm>
-#include <cstdint>
-#include <iterator>
 #include <system_error>
-
-#if defined(_WIN32)
-#    define WIN32_LEAN_AND_MEAN
-#    include <windows.h>
-#elif defined(__APPLE__)
-#    include <mach-o/dyld.h>
-#endif
 
 namespace robotik
 {
@@ -67,18 +58,6 @@ std::filesystem::path executableDirectory()
 #if defined(__EMSCRIPTEN__)
     // The page has no host path. Plugins are preloaded at /plugins.
     return "/";
-#elif defined(_WIN32)
-    wchar_t path[32768];
-    DWORD const size =
-        GetModuleFileNameW(nullptr, path, static_cast<DWORD>(std::size(path)));
-    return size == 0U ? std::filesystem::path{}
-                      : std::filesystem::path(path, path + size).parent_path();
-#elif defined(__APPLE__)
-    char path[4096];
-    auto size = static_cast<std::uint32_t>(sizeof(path));
-    return _NSGetExecutablePath(path, &size) != 0
-               ? std::filesystem::path{}
-               : canonicalPath(path).parent_path();
 #else
     std::error_code error;
     std::filesystem::path const exe =

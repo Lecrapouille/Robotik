@@ -44,10 +44,6 @@ endif
 # (--no-undefined): the layers hold at the link too.
 ifeq ($(TARGET_OS),Linux)
     ROBOTIK_LDFLAGS := -Wl,--no-undefined -Wl,--as-needed
-else ifeq ($(TARGET_OS),Windows)
-    # A DLL exports everything, unless one object says dllexport: a third
-    # party does, and nothing of RobotIK would be exported.
-    ROBOTIK_LDFLAGS := -Wl,--export-all-symbols
 endif
 ROBOTIK_PHYSICS := $(if $(filter forge,$(TARGETS)),forge,eigen physics)
 
@@ -69,7 +65,7 @@ robotik-simulation.DESCRIPTION := RobotIK simulation: physics, scenes, cells, si
 robotik-simulation.SOURCES := $(call robotik-sources,Simulation)
 robotik-simulation.DEPENDS := robotik-core Compages-World pugixml TimedPetriMaxPlus TimedPetriAnalysis
 ifneq ($(TARGET_OS),Emscripten)
-    robotik-simulation.LIBS := $(if $(filter Windows,$(TARGET_OS)),,-ldl)
+    robotik-simulation.LIBS := -ldl
 endif
 
 robotik-viewer.DESCRIPTION := RobotIK viewer: the 3D view of a simulation, drawn by Compages
@@ -81,8 +77,6 @@ robotik-viewer.DEPENDS := robotik-simulation Compages
 ifeq ($(TARGET_OS),Linux)
     robotik-viewer.DEPENDS += Compages-Headless
     robotik-viewer.PKG_CONFIG := glfw3 egl
-else ifneq ($(TARGET_OS),Emscripten)
-    robotik-viewer.PKG_CONFIG := glfw3
 endif
 robotik-simulation.PROJECT_INFO := 1
 # The executables of BUILD/bin find the asset packs in ../share/robotik/packs
@@ -91,7 +85,3 @@ robotik-simulation.PROJECT_INFO := 1
 ROBOTIK_PACKS := $(abspath $(HERE)../../data/packs)
 ROBOTIK_LLMS := $(abspath $(HERE)../../data/llms)
 robotik-simulation.POST_BUILD := mkdir -p $$(BUILD)/share/robotik && ln -sfn $(ROBOTIK_PACKS) $$(BUILD)/share/robotik/packs && ln -sfn $(ROBOTIK_LLMS) $$(BUILD)/share/robotik/llms
-# Windows looks for a DLL beside the program: MuJoCo goes there.
-ifeq ($(TARGET_OS),Windows)
-    robotik-simulation.POST_BUILD += && cp -f $$(BUILD)/obj/physics/prefix/bin/libmujoco.dll $$(BUILD)/bin/
-endif

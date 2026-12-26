@@ -733,24 +733,6 @@ void App::stepFixed()
 }
 
 // -----------------------------------------------------------------------------
-bool App::reportProgress()
-{
-    if (int const second = static_cast<int>(simulation->time().value());
-        progress && second != progress_second)
-    {
-        progress_second = second;
-        std::cout << "time " << second << " s" << std::endl;
-    }
-    if (!simulation->finished() || m_reported)
-    {
-        return false;
-    }
-    m_reported = true;
-    report(*simulation);
-    return true;
-}
-
-// -----------------------------------------------------------------------------
 void App::step(robotik::Seconds p_elapsed)
 {
     // Another simulator sets the pace: play its messages.
@@ -778,16 +760,16 @@ void App::step(robotik::Seconds p_elapsed)
             plugins.setPaused(false);
             plugins.afterStep(robotik::allowedTime(pace(), p_elapsed));
         }
-        // The plugin says what follows the end: a robot may still fall.
-        (void)reportProgress();
         seed = simulation->seed().value;
         return;
     }
 
     // The run is over: print it once and freeze the scene on its last
     // state. Manual mode (Joints, Teach Pendant) still moves the robot.
-    if (reportProgress())
+    if (simulation->finished() && !m_reported)
     {
+        m_reported = true;
+        report(*simulation);
         playing = false;
     }
 

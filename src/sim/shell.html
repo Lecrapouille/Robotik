@@ -20,17 +20,7 @@
     // The editor fills the page: the program sets the size of the canvas
     // from its CSS size and the density of the screen.
     var canvas = document.getElementById('canvas');
-    // An address may open a scenario and start it:
-    // robotik-sim.html?scenario=serve_coffee&play
-    var query = new URLSearchParams(window.location.search);
-    var programArguments = [];
-    if (/^[a-z0-9_]+$/i.test(query.get('scenario') || '')) {
-      programArguments.push(query.get('scenario'));
-      if (query.has('play')) { programArguments.push('--play'); }
-      if (query.has('progress')) { programArguments.push('--progress'); }
-    }
     var Module = {
-      arguments: programArguments,
       canvas: canvas,
       setStatus: function (text) {
         statusElement.textContent = text;

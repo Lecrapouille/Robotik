@@ -6,9 +6,7 @@
 # The plugin MicroDuck: a microduck walking by a learned policy (not in the
 # web page: no ONNX Runtime there). Paths are relative to this directory.
 
-# Nor on macOS and Windows yet: ONNX Runtime is taken for Linux only
-# (demos/plugin.mk).
-EXCLUDE_OS := Emscripten Darwin Windows
+EXCLUDE_OS := Emscripten
 $(eval $(ROBOTIK_ONNXRUNTIME))
 TARGETS += microduck_rl robotik_microduck
 

@@ -8,9 +8,7 @@
 # Not in the web page: its people are large meshes, and it reads the
 # humanoid of HumanoidWalk.
 
-# Nor on macOS and Windows yet: ONNX Runtime is taken for Linux only
-# (demos/plugin.mk).
-EXCLUDE_OS := Emscripten Darwin Windows
+EXCLUDE_OS := Emscripten
 $(eval $(ROBOTIK_ONNXRUNTIME))
 TARGETS += robotik_reception
 robotik_reception.DESCRIPTION := A reception robot greets the people a story plays
@@ -45,7 +43,7 @@ RECEPTION_PACK_URLS := \
 # The faces: two ONNX networks, downloaded once and checked by their SHA256
 # (doc/concepts/10-perceiving-people.md). YuNet finds the faces (MIT), SFace
 # tells them apart (Apache-2.0). YOLOX-Nano, which finds the people, is in
-# the pack robotik.yolox, downloaded by HumanoidWalk.mk.
+# the pack robotik.limx, downloaded by HumanoidWalk.mk.
 RECEPTION_MODELS_DIR := $(RECEPTION_DIR)/data/models
 RECEPTION_MODELS := face_detection_yunet_2023mar.onnx face_recognition_sface_2021dec.onnx
 face_detection_yunet_2023mar.onnx.URL := https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
@@ -61,7 +59,7 @@ RECEPTION_CLIPS_SHA256 := 002f8d269de68e5dce3d25195caf390d1aa359bbfaae3fcf4c8dc7
 
 $(RECEPTION_CLIPS):
 	@mkdir -p $(dir $@)
-	curl -fsSL --retry 5 --retry-all-errors -o $@ $(RECEPTION_CLIPS_URL)
+	curl -fsSL -o $@ $(RECEPTION_CLIPS_URL)
 	@echo "$(RECEPTION_CLIPS_SHA256)  $@" | sha256sum -c --quiet - || (rm -f $@; false)
 
 robotik_reception.STAGE_DEPENDS := $(RECEPTION_SOLDIER) $(RECEPTION_PEOPLE) \
@@ -73,12 +71,12 @@ robotik_reception.CLEAN := data/people/Soldier.glb data/people/Xbot.glb data/mod
 
 $(RECEPTION_MODELS_DIR)/%.onnx:
 	@mkdir -p $(dir $@)
-	curl -fsSL --retry 5 --retry-all-errors -o $@ $($(notdir $@).URL)
+	curl -fsSL -o $@ $($(notdir $@).URL)
 	@echo "$($(notdir $@).SHA256)  $@" | sha256sum -c --quiet - || (rm -f $@; false)
 
 $(RECEPTION_SOLDIER):
 	@mkdir -p $(dir $@)
-	$(if $(RECEPTION_SOLDIER_LOCAL),cp $(RECEPTION_SOLDIER_LOCAL) $@,curl -fsSL --retry 5 --retry-all-errors -o $@ $(RECEPTION_SOLDIER_URL))
+	$(if $(RECEPTION_SOLDIER_LOCAL),cp $(RECEPTION_SOLDIER_LOCAL) $@,curl -fsSL -o $@ $(RECEPTION_SOLDIER_URL))
 	@echo "$(RECEPTION_SOLDIER_SHA256)  $@" | sha256sum -c --quiet - || (rm -f $@; false)
 
 # The people made by make reception-people are in Compages-data/people/:
@@ -95,7 +93,7 @@ $(RECEPTION_PEOPLE): | $(RECEPTION_SOLDIER)
 reception-people: $(RECEPTION_SOLDIER) $(RECEPTION_CLIPS)
 	@mkdir -p $(RECEPTION_PACKS)
 	@for u in $(RECEPTION_PACK_URLS); do f=$(RECEPTION_PACKS)/$$(basename $$u); \
-	    test -s $$f || curl -fsSL --retry 5 --retry-all-errors -o $$f https://files.makehumancommunity.org/$$u || exit 1; done
+	    test -s $$f || curl -fsSL -o $$f https://files.makehumancommunity.org/$$u || exit 1; done
 	blender -b --python $(RECEPTION_DIR)/people/make_people.py -- \
 	    --people $(RECEPTION_DIR)/people/people.json --packs $(RECEPTION_PACKS) \
 	    --clips $(RECEPTION_CLIPS) --out $(RECEPTION_DIR)/data/people

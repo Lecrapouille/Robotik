@@ -9,16 +9,11 @@
 # cmake -DSOURCE=<mujoco> -DBINARY=<build> -DPREFIX=<prefix> -P install-mujoco.cmake
 
 file(COPY ${SOURCE}/include/mujoco DESTINATION ${PREFIX}/include)
-file(GLOB libraries ${BINARY}/lib/*.a ${BINARY}/lib/*.so* ${BINARY}/lib/*.dylib)
+file(GLOB libraries ${BINARY}/lib/*.a ${BINARY}/lib/*.so*)
 if(NOT libraries)
     message(FATAL_ERROR "no MuJoCo library in ${BINARY}/lib")
 endif()
 file(COPY ${libraries} DESTINATION ${PREFIX}/lib)
-# Windows: the program loads the .dll, the linker reads the .dll.a above.
-file(GLOB dlls ${BINARY}/bin/*.dll)
-if(dlls)
-    file(COPY ${dlls} DESTINATION ${PREFIX}/bin)
-endif()
 file(GLOB_RECURSE tinyxml2 ${BINARY}/_deps/tinyxml2-src/tinyxml2.h)
 if(NOT tinyxml2)
     message(FATAL_ERROR "no tinyxml2.h in ${BINARY}/_deps")

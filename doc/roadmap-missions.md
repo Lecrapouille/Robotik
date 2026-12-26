@@ -6,7 +6,7 @@ This page says what is done, what comes next and in which order, for the part of
 
 Size: S is one session, M is two or three, L is more.
 
-## ✅ Done (pull request 14 and the next one)
+## ✅ Done (pull request 14)
 
 | What | Where |
 |------|-------|
@@ -24,9 +24,7 @@ Size: S is one session, M is two or three, L is more.
 | Stop works with a behavior tree and a GRAFCET too; a pause keeps the goal of a role | `Mission::pauseController`, `MethodRunner` |
 | A fact about something else changes neither the plan nor the question; a cancelled goal takes back its question | `Supervisor::learnt`, `MissionDialog` |
 | `Mission` split: methods, cameras, queries and basic skills apart | `src/RobotIK/Mission/` |
-| The CI plays the 29 scenarios of nine plugins | `make check-demos` |
-| The decisions, the skills and the motors have their own rhythm | `controller.decision_period`, `MotorThread` |
-| The humanoid and its seven scenarios in the web page | `SmallNetwork`, `IdealEyes` |
+| The CI plays the scenarios of ten plugins | `make check-demos` |
 | One request is one person: another one waits, and the answer goes to who asked | `Conversation`, `two_visitors` of Reception |
 | What is kept, what is not, what is unknown; somebody moves an object | `mission.keep.*`, `move_object` |
 
@@ -171,6 +169,4 @@ Each one proves one step above. They reuse the worlds that exist.
 | `move_cup` of the cafe does the work of `move_object` | the cafe has its own places for the cups (`surface`) |
 | The base of `tidy_room` slides around the objects, without a path | a closed corner stops it (`no_way`) |
 | The robot supposes all the answers of a question at once | it may ask although two answers together are needed |
-| Windows and macOS jobs of the CI do not pass yet | the third parties build; the tests stay on Linux (EGL) |
-| The other sensors (IMU, range) are read in the thread of the mission | a balance loop at 1 kHz needs its IMU in the motor thread |
-| The eyes of the humanoid in the web page are ideal | YOLOX needs ONNX Runtime; a browser version exists (onnxruntime-web), not linked here |
+| Windows and macOS jobs of the CI do not pass | the port is in progress on `master` |

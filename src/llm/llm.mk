@@ -19,10 +19,4 @@ ifneq ($(TARGET_OS),Emscripten)
     robotik-llm-http.DEFINES := CPPHTTPLIB_OPENSSL_SUPPORT
     robotik-llm-http.DEPENDS := robotik-core cpp-httplib json
     robotik-llm-http.PKG_CONFIG := openssl
-    # cpp-httplib reads the certificates of the system.
-    ifeq ($(TARGET_OS),Darwin)
-        robotik-llm-http.LIBS := -framework CoreFoundation -framework Security
-    else ifeq ($(TARGET_OS),Windows)
-        robotik-llm-http.LIBS := -lws2_32 -lcrypt32
-    endif
 endif

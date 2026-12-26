@@ -148,9 +148,9 @@ public:
     //! RobotContext::dt is the time since the previous decision update. The
     //! first update uses @p p_dt. Decisions are not updated if the clock has
     //! not advanced; see @ref stalledSteps. With a decision period
-    //! (@c MissionSpec::controller.decision_period), the tree, the planner or
-    //! the role decides once the period went by; the skills and the robots
-    //! move at each step in between. Calls @ref start first if it was not called.
+    //! (@c MissionSpec::controller.decision_period), the decisions are
+    //! updated once the period went by, and the robots move at each step in
+    //! between. Calls @ref start first if it was not called.
     //!
     //! @code
     //! while (mission.status() == robotik::Status::RUNNING ||
@@ -747,8 +747,6 @@ private:
     bool m_ticked = false;
     //! Clock at the last tick of the decision side.
     Seconds m_last_tick{};
-    //! Clock at the last decision.
-    Seconds m_last_decision{};
     //! See @ref stalledSteps.
     std::uint64_t m_stalled_steps = 0U;
     //! Queries of the mission.

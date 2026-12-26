@@ -12,7 +12,6 @@ RobotIK keeps some of its rules in small Python programs. A rule that only lives
 | [tests/scripts/check_rt_witness.py](../../tests/scripts/check_rt_witness.py) | `make rt-witness` | does a motor program build, link and run with `librobotik-rt` alone, without allocating in its loop? |
 | [tests/scripts/check_links.py](../../tests/scripts/check_links.py) | `make check-links` | does every relative link of the Markdown files lead to a file and a heading that exist? |
 | [tests/scripts/check_demos.py](../../tests/scripts/check_demos.py) | `make check-demos` | does every scenario of the built plugins still end as its file says? |
-| [tests/scripts/check_web_page.py](../../tests/scripts/check_web_page.py) | CI, job `build-web` | does the web page start, and play scenarios to their end? |
 | [tests/scripts/check_external.py](../../tests/scripts/check_external.py) | `make check-external` | does the protocol for another simulator still work, request by request? |
 | [tests/scripts/check_pollen.py](../../tests/scripts/check_pollen.py) | none | does the MicroDuck plugin handle the failures of the Pollen services? |
 | [scripts/add_cpp_separators.py](../../scripts/add_cpp_separators.py) | none | does every function of a `.cpp` file have its separator line? |
@@ -159,15 +158,6 @@ make check-demos DEMOS="TidyRoom DualArm" # only these plugins
 ```
 
 The two scenarios of Webcam are skipped: they need a USB camera. The walks of HumanoidWalk take minutes in a debug build, so the CI does not play them.
-
-### 🕸 check_web_page.py: the page in a browser
-
-The page may compile and still not start: a file is missing from it, a stack is too small. This script serves the folder of the page, opens it in Chrome without a window, plays each scenario given, and waits for the verdict that the simulator prints.
-
-```bash
-pip install playwright
-python3 tests/scripts/check_web_page.py build/wasm-emscripten-release/bin pick_and_place find_object
-```
 
 ### 🌐 check_external.py: the protocol for another simulator
 

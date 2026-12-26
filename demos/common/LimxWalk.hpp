@@ -18,7 +18,7 @@
 //! a scenario: the café of HumanoidWalk builds its skills on top.
 //!
 //! @par Contract
-//! - Expects: the
+//! - Expects: a plugin linked with ONNX Runtime (ROBOTIK_ONNXRUNTIME), the
 //!   joints of the policy found once at setup (@ref WalkBody).
 //! - Errors: a missing or inconsistent walk.yaml or walk.onnx throws
 //!   std::runtime_error at setup; a fall or a lost IMU is a skill failure.
@@ -30,8 +30,7 @@
 
 #pragma once
 
-#include "PolicyContract.hpp"
-#include "SmallNetwork.hpp"
+#include "PolicyRuntime.hpp"
 
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
@@ -130,7 +129,7 @@ struct WalkInput
 
 // ****************************************************************************
 //! LimX walking policy (ONNX, 31 joints): observation history in,
-//! joint position targets out. Plain C++, no library (SmallNetwork.hpp); it knows nothing
+//! joint position targets out. Plain C++ over ONNX Runtime; it knows nothing
 //! of the simulation.
 //!
 //! Observation (102): angular velocity, projected gravity, command, joint
@@ -160,7 +159,7 @@ private:
 
     void observe(WalkInput const& p_input);
 
-    std::unique_ptr<policy_support::SmallNetwork> m_network;
+    std::unique_ptr<policy_support::Session> m_onnx;
     WalkContract m_contract;
     std::vector<float> m_history;
     std::vector<float> m_actions;
@@ -341,9 +340,10 @@ inline WalkPolicy::WalkPolicy(std::filesystem::path const& p_model,
 {
     try
     {
-        m_network = std::make_unique<policy_support::SmallNetwork>(p_model);
+        m_onnx = std::make_unique<policy_support::Session>(
+            p_model, "robotik_humanoid_walk");
     }
-    catch (std::runtime_error const& e)
+    catch (Ort::Exception const& e)
     {
         throw std::runtime_error("Walk policy '" + p_model.string() +
                                  "': " + e.what());
@@ -433,7 +433,12 @@ inline std::span<double const> WalkPolicy::act(WalkInput const& p_input)
     WalkContract const& c = m_contract;
     observe(p_input);
 
-    std::span<float const> const actions = m_network->run(m_history);
+    std::array<int64_t, 2> const shape{
+        1, static_cast<int64_t>(m_history.size())
+    };
+    std::vector<Ort::Value> result = m_onnx->run(m_history, shape);
+
+    float const* const actions = result.front().GetTensorData<float>();
     for (std::size_t i = 0; i < m_actions.size(); ++i)
     {
         m_actions[i] = limx_walk_detail::clip(actions[i], c.clip_actions);

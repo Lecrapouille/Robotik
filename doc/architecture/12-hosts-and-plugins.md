@@ -51,7 +51,7 @@ The cost: the table carries the `Simulation` and the `ScenarioLogic` as opaque p
 
 ## 🌐 The web page: no library to load
 
-A web browser cannot open a library at run time. For the [web version](../tutorials/01-getting-started.md#-the-browser-version), each plugin is compiled into the page. `ROBOTIK_EXPORT_PLUGIN` then registers the five functions in a table of built-in plugins at start-up (`BuiltinPlugins.hpp`), under the name of its library. `PluginManager` looks in this table before it tries `dlopen`, so the rest of the loading is the same. The page has no threads; a plugin that needs them, or a library that the browser cannot run, writes `EXCLUDE_OS := Emscripten` in its `.mk` file. A plugin can also bring lighter files for the page alone (`ROBOTIK_PAGE_FILES`): HumanoidWalk does it for its meshes. The CI builds the page at each pull request and keeps it as an artifact, `web-page`; only `master` publishes it.
+A web browser cannot open a library at run time. For the [web version](../tutorials/01-getting-started.md#-the-browser-version), each plugin is compiled into the page. `ROBOTIK_EXPORT_PLUGIN` then registers the five functions in a table of built-in plugins at start-up (`BuiltinPlugins.hpp`), under the name of its library. `PluginManager` looks in this table before it tries `dlopen`, so the rest of the loading is the same. The page has no threads; a plugin that needs them, or a library that the browser cannot run, writes `EXCLUDE_OS := Emscripten` in its `.mk` file.
 
 ## 💬 Language models: an option of the program
 

@@ -165,7 +165,7 @@ static SpecPtr parseSpec(std::filesystem::path const& p_path)
 {
     char error[1024] = {};
     mjSpec* const spec =
-        mj_parseXML(p_path.string().c_str(), nullptr, error, sizeof(error));
+        mj_parseXML(p_path.c_str(), nullptr, error, sizeof(error));
     if (spec == nullptr)
     {
         throw std::runtime_error("MuJoCo failed to load '" + p_path.string() +
