@@ -8,7 +8,9 @@
 # Not in the web page: its people are large meshes, and it reads the
 # humanoid of HumanoidWalk.
 
-EXCLUDE_OS := Emscripten
+# Nor on macOS and Windows yet: ONNX Runtime is taken for Linux only
+# (demos/plugin.mk).
+EXCLUDE_OS := Emscripten Darwin Windows
 $(eval $(ROBOTIK_ONNXRUNTIME))
 TARGETS += robotik_reception
 robotik_reception.DESCRIPTION := A reception robot greets the people a story plays

@@ -7,7 +7,7 @@
 # in the web page: no ONNX Runtime there). Paths are relative to this
 # directory.
 
-EXCLUDE_OS := Emscripten
+EXCLUDE_OS := Emscripten Darwin Windows
 $(eval $(ROBOTIK_ONNXRUNTIME))
 TARGETS += humanoid-description humanoid-rl-deploy-cpp robotik_humanoid_walk
 

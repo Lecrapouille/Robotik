@@ -54,7 +54,8 @@ elseif(MINGW)
     # MuJoCo builds with -Werror. GCC checks its printf formats with the
     # rules of the old Microsoft runtime, which has no %zu; the UCRT of MSYS2
     # prints it well.
-    set(PHYSICS_CXX_FLAGS "-Wno-error=format -Wno-error=format-extra-args")
+    # Pinocchio takes every Windows compiler for the one of Microsoft.
+    set(PHYSICS_CXX_FLAGS "-Wno-error=format -Wno-error=format-extra-args -D__FUNCSIG__=__PRETTY_FUNCTION__")
 endif()
 set(COMMON_ARGS
     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
