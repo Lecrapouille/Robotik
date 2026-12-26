@@ -329,7 +329,7 @@ class JointSet
     friend class Robot;
     friend class RobotRuntime;
     // Runs the joint loops on a copy, in the thread of the motors.
-    friend class MotorThread;
+    friend class ThreadedBackend;
     // The actuators say which resource guards their joints.
     friend class Motor;
     friend class JointGroup;

@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Robot/MotorThread.hpp"
+#include "RobotIK/Robot/ThreadedBackend.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -22,9 +22,9 @@ static void controlJoints(void* p_joints, Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-MotorThread::MotorThread(JointSet const& p_joints,
-                         std::unique_ptr<RobotBackend> p_driver,
-                         Settings p_settings)
+ThreadedBackend::ThreadedBackend(JointSet const& p_joints,
+                                 std::unique_ptr<RobotBackend> p_driver,
+                                 Settings p_settings)
     : m_robot_joints(p_joints),
       m_driver(std::move(p_driver)),
       m_settings(std::move(p_settings))
@@ -37,7 +37,7 @@ MotorThread::MotorThread(JointSet const& p_joints,
 }
 
 // -----------------------------------------------------------------------------
-void MotorThread::attach(RobotIo& p_robot)
+void ThreadedBackend::attach(RobotIo& p_robot)
 {
     // The arrays of the copy keep their place from now on: the copies below
     // have the same size.
@@ -59,7 +59,7 @@ void MotorThread::attach(RobotIo& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-void MotorThread::copyRobot(RobotIo const& p_robot)
+void ThreadedBackend::copyRobot(RobotIo const& p_robot)
 {
     m_joints = m_robot_joints;
     m_base = p_robot.getTrueBase();
@@ -81,7 +81,7 @@ void MotorThread::copyRobot(RobotIo const& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-void MotorThread::reset(RobotIo& p_robot)
+void ThreadedBackend::reset(RobotIo& p_robot)
 {
     bool const running = m_thread.isRunning();
     m_thread.stop();
@@ -94,7 +94,7 @@ void MotorThread::reset(RobotIo& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-bool MotorThread::activate(RobotIo& p_robot) noexcept
+bool ThreadedBackend::activate(RobotIo& p_robot) noexcept
 {
     copyRobot(p_robot);
     if (!m_driver->activate(*m_io))
@@ -108,7 +108,7 @@ bool MotorThread::activate(RobotIo& p_robot) noexcept
 }
 
 // -----------------------------------------------------------------------------
-void MotorThread::deactivate(RobotIo& p_robot) noexcept
+void ThreadedBackend::deactivate(RobotIo& p_robot) noexcept
 {
     m_thread.stop();
     for (JointId id = 0; id < p_robot.countJoints(); ++id)
@@ -120,7 +120,7 @@ void MotorThread::deactivate(RobotIo& p_robot) noexcept
 }
 
 // -----------------------------------------------------------------------------
-void MotorThread::launch()
+void ThreadedBackend::launch()
 {
     m_age = 0.0;
     m_span = 0.0;
@@ -140,7 +140,7 @@ void MotorThread::launch()
 }
 
 // -----------------------------------------------------------------------------
-void MotorThread::write(RobotIo& /*p_robot*/, Seconds p_dt) noexcept
+void ThreadedBackend::write(RobotIo& /*p_robot*/, Seconds p_dt) noexcept
 {
     Commands& commands = m_commands.getDraft();
     for (std::size_t i = 0; i < commands.joints.size(); ++i)
@@ -156,7 +156,7 @@ void MotorThread::write(RobotIo& /*p_robot*/, Seconds p_dt) noexcept
 }
 
 // -----------------------------------------------------------------------------
-void MotorThread::read(RobotIo& p_robot) noexcept
+void ThreadedBackend::read(RobotIo& p_robot) noexcept
 {
     if (!m_measures.take())
     {
@@ -187,19 +187,19 @@ void MotorThread::read(RobotIo& p_robot) noexcept
 }
 
 // -----------------------------------------------------------------------------
-std::optional<Seconds> MotorThread::time() const noexcept
+std::optional<Seconds> ThreadedBackend::time() const noexcept
 {
     return Seconds(m_measures.get().time);
 }
 
 // -----------------------------------------------------------------------------
-RobotBackend::Health MotorThread::getHealth() const noexcept
+RobotBackend::Health ThreadedBackend::getHealth() const noexcept
 {
     return m_measures.get().health;
 }
 
 // -----------------------------------------------------------------------------
-void MotorThread::accept(Commands const& p_commands) noexcept
+void ThreadedBackend::accept(Commands const& p_commands) noexcept
 {
     double const period = m_settings.period.value();
     // Steps that come faster than announced (a mission that does not wait)
@@ -235,7 +235,7 @@ void MotorThread::accept(Commands const& p_commands) noexcept
 }
 
 // -----------------------------------------------------------------------------
-void MotorThread::follow() noexcept
+void ThreadedBackend::follow() noexcept
 {
     double const patience = m_settings.patience.value();
     for (std::size_t i = 0; i < m_to.size(); ++i)
@@ -271,7 +271,7 @@ void MotorThread::follow() noexcept
 }
 
 // -----------------------------------------------------------------------------
-void MotorThread::publish(double p_time) noexcept
+void ThreadedBackend::publish(double p_time) noexcept
 {
     Measures& measures = m_measures.getDraft();
     std::ranges::copy(m_joints.m_positions, measures.positions.begin());
@@ -287,7 +287,7 @@ void MotorThread::publish(double p_time) noexcept
 }
 
 // -----------------------------------------------------------------------------
-void MotorThread::cycle(Seconds p_elapsed) noexcept
+void ThreadedBackend::cycle(Seconds p_elapsed) noexcept
 {
     m_age += p_elapsed.value();
     if (m_commands.take())

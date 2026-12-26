@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file MotorThread.hpp
+//! @file ThreadedBackend.hpp
 //! Runs the driver of the motors in a thread of its own, at its own period.
 //!
 //! The mission decides, sees and talks: a step may last 2 ms or 200 ms. A
@@ -26,13 +26,13 @@
 //! @par Contract
 //! - Promises: the period does not depend on the mission. No lock and no
 //!   allocation in the loop once it runs. A command older than @ref
-//!   robotik::MotorThread::Settings::patience moves nothing any more.
+//!   robotik::ThreadedBackend::Settings::patience moves nothing any more.
 //! - Expects: the driver is used by this object only; its cycle respects
 //!   the contract of @ref robotik::RobotBackend.
 //! - Errors: a lost link comes back through @c getHealth, as with the driver
 //!   alone.
 //! - Real time: the operating system decides when the thread runs. Give it a
-//!   real-time priority in @ref robotik::MotorThread::Settings::on_start; a
+//!   real-time priority in @ref robotik::ThreadedBackend::Settings::on_start; a
 //!   standard Linux may still be late (@ref
 //!   robotik::PeriodicThread::countLate).
 // ****************************************************************************
@@ -69,10 +69,10 @@ namespace robotik
 //! the joints: a driver that sends torques gets them at its period.
 //!
 //! @code
-//! arm.connect(std::make_unique<robotik::MotorThread>(
+//! arm.connect(std::make_unique<robotik::ThreadedBackend>(
 //!     arm.robot().getJoints(),
 //!     std::make_unique<MyDriver>("can0"),
-//!     robotik::MotorThread::Settings{ .period = robotik::Seconds(0.001) }));
+//!     robotik::ThreadedBackend::Settings{ .period = robotik::Seconds(0.001) }));
 //! team.activate();               // the motor thread starts
 //! while (running)
 //!     mission.step(robotik::Seconds(0.01));
@@ -82,7 +82,7 @@ namespace robotik
 //! planned move is one step of the mission late. The other sensors (camera,
 //! IMU) stay in the thread of the mission.
 // ****************************************************************************
-class MotorThread final: public RobotBackend, private compages::NotCopiable
+class ThreadedBackend final: public RobotBackend, private compages::NotCopiable
 {
 public:
 
@@ -105,16 +105,16 @@ public:
     //! @param p_settings Rhythm. A period that is not positive is the default
     //!   one.
     // -------------------------------------------------------------------------
-    MotorThread(JointSet const& p_joints,
-                std::unique_ptr<RobotBackend> p_driver,
-                Settings p_settings);
+    ThreadedBackend(JointSet const& p_joints,
+                    std::unique_ptr<RobotBackend> p_driver,
+                    Settings p_settings);
     //! Same with the default settings.
-    MotorThread(JointSet const& p_joints,
-                std::unique_ptr<RobotBackend> p_driver)
-        : MotorThread(p_joints, std::move(p_driver), Settings{})
+    ThreadedBackend(JointSet const& p_joints,
+                    std::unique_ptr<RobotBackend> p_driver)
+        : ThreadedBackend(p_joints, std::move(p_driver), Settings{})
     {
     }
-    ~MotorThread() override = default;
+    ~ThreadedBackend() override = default;
 
     void attach(RobotIo& p_robot) override;
     void reset(RobotIo& p_robot) override;

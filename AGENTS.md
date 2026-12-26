@@ -83,7 +83,7 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
   Hal/      what a backend implements and sees: RobotBackend, RobotIo (joint
             commands in, measures out), PhysicsWorld (simulation only),
             JointTypes, Measurements, ToolMount, Clock, Pacer
-  Robot/    the robots: Robot, RobotRuntime, MotorThread (a driver in its
+  Robot/    the robots: Robot, RobotRuntime, ThreadedBackend (a driver in its
             own thread), RobotTeam (robots, resources,
             devices `getDevices()`, clock, order of a step: the cell of real
             robots; `mount`: a robot on a link of another, world `attach:`),
@@ -336,7 +336,7 @@ sources. At run time the hosts find the built packages with
   hardware driver may then go in librobotik-rt).
 - A thread on hardware is a `Common/PeriodicThread.hpp`: one per rhythm, never
   one per device, and no other class that sleeps in a loop. The motors:
-  `Robot/MotorThread.hpp`, a backend around the driver. Exchange by
+  `Robot/ThreadedBackend.hpp`, a backend around the driver. Exchange by
   `Common/LatestValue.hpp`. Never in a simulation: one thread, one clock, a
   run stays the same.
 - One clock per mission (`Hal/Clock.hpp`): `RoboticCell::time()`, the

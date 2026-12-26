@@ -13,9 +13,9 @@
 #include "RobotIK/Common/LatestValue.hpp"
 #include "RobotIK/Common/PeriodicThread.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Robot/MotorThread.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/ThreadedBackend.hpp"
 
 #include <array>
 #include <atomic>
@@ -132,11 +132,11 @@ struct Bench
         auto owned = std::make_unique<BusDriver>();
         driver = owned.get();
         driver->ready = p_ready;
-        auto apart = std::make_unique<robotik::MotorThread>(
+        auto apart = std::make_unique<robotik::ThreadedBackend>(
             arm.robot().getJoints(),
             std::move(owned),
-            robotik::MotorThread::Settings{ .period = 0.002_s,
-                                            .patience = 0.05_s });
+            robotik::ThreadedBackend::Settings{ .period = 0.002_s,
+                                                .patience = 0.05_s });
         thread = apart.get();
         arm.connect(std::move(apart));
         joint = arm.robot().getJoints().requireRevolute("revolute_joint");
@@ -146,7 +146,7 @@ struct Bench
     robotik::RobotTeam team;
     robotik::RobotRuntime& arm;
     BusDriver* driver = nullptr;
-    robotik::MotorThread* thread = nullptr;
+    robotik::ThreadedBackend* thread = nullptr;
     robotik::Revolute joint;
 };
 
@@ -269,7 +269,7 @@ TEST(PeriodicThread, ALongCallIsLateAndNotMadeUp)
 }
 
 // -----------------------------------------------------------------------------
-TEST(MotorThread, TheMotorsDoNotWaitForALateMission)
+TEST(ThreadedBackend, TheMotorsDoNotWaitForALateMission)
 {
     Bench bench;
     robotik::JointSet& joints = bench.arm.robot().getJoints();
@@ -286,7 +286,7 @@ TEST(MotorThread, TheMotorsDoNotWaitForALateMission)
 }
 
 // -----------------------------------------------------------------------------
-TEST(MotorThread, AMoveIsSmoothBetweenTwoStepsThenBrakes)
+TEST(ThreadedBackend, AMoveIsSmoothBetweenTwoStepsThenBrakes)
 {
     // A move at 1 rad/s, given every 20 ms: ten commands of the motors.
     Bench bench;
@@ -324,7 +324,7 @@ TEST(MotorThread, AMoveIsSmoothBetweenTwoStepsThenBrakes)
 }
 
 // -----------------------------------------------------------------------------
-TEST(MotorThread, AWheelStopsWhenNobodyDecides)
+TEST(ThreadedBackend, AWheelStopsWhenNobodyDecides)
 {
     Bench bench;
     robotik::JointSet& joints = bench.arm.robot().getJoints();
@@ -353,7 +353,7 @@ TEST(MotorThread, AWheelStopsWhenNobodyDecides)
 }
 
 // -----------------------------------------------------------------------------
-TEST(MotorThread, ALostLinkIsSeenByTheMission)
+TEST(ThreadedBackend, ALostLinkIsSeenByTheMission)
 {
     Bench bench;
     bench.driver->link = false;
@@ -374,7 +374,7 @@ TEST(MotorThread, ALostLinkIsSeenByTheMission)
 }
 
 // -----------------------------------------------------------------------------
-TEST(MotorThread, StartsAndStopsWithTheRobot)
+TEST(ThreadedBackend, StartsAndStopsWithTheRobot)
 {
     Bench bench;
     ASSERT_TRUE(waitFor([&] { return bench.driver->writes > 3; }));
