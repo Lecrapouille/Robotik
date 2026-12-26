@@ -77,7 +77,7 @@ ruckig.TYPE := static
 # Not the cloud client (Ruckig Pro over the network).
 ruckig.SOURCES := src/ruckig/brake.cpp src/ruckig/position_*.cpp src/ruckig/velocity_*.cpp
 ruckig.PUBLIC_INCLUDES := include
-ruckig.CXXFLAGS := -w
+ruckig.CXXFLAGS := -w -D_USE_MATH_DEFINES
 
 ################################################################################
 ### cpp-httplib: HTTP client of the language models, header only, with
@@ -95,9 +95,14 @@ TARGETS += kairos
 kairos.GIT := https://github.com/PlanSys2/kairos.git
 kairos.VERSION := 1.0.7
 kairos.TYPE := cmake
-ifeq ($(TARGET_OS),Emscripten)
-    # The page has no shared library: Kairos is its static libraries.
+ifneq ($(filter Emscripten Windows,$(TARGET_OS)),)
+    # The page has no shared library, and the DLL of Kairos exports nothing
+    # to its own libraries: Kairos is its static libraries.
     kairos.CMAKE_ARGS := -DKAIROS_BUILD_TESTS=OFF -DKAIROS_BUILD_CLI=OFF -DKAIROS_SHARED=OFF
+    ifeq ($(TARGET_OS),Windows)
+        # Two POSIX functions Windows does not have.
+        kairos.CMAKE_ARGS += "-DCMAKE_CXX_FLAGS=-isystem $(HERE)windows"
+    endif
     kairos.LIBRARIES := kairos kairos_orchestrator kairos_validate kairos_temporal kairos_plan \
         kairos_search kairos_heuristics kairos_sas kairos_normalize kairos_ground kairos_lift \
         kairos_state kairos_semantic kairos_pddl kairos_core
