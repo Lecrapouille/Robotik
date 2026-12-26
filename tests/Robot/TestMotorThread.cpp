@@ -59,6 +59,7 @@ public:
     void write(robotik::RobotIo& p_io, robotik::Seconds p_dt) noexcept override
     {
         p_io.control(p_dt);
+        std::lock_guard const lock(m_mutex);
         if (p_io.getMode(0U) == robotik::JointMode::Velocity)
         {
             m_position += p_io.getTarget(0U) * p_dt.value();
@@ -68,7 +69,6 @@ public:
             m_position = p_io.getTarget(0U);
         }
         ++writes;
-        std::lock_guard const lock(m_mutex);
         m_sent.push_back(m_position);
     }
 
@@ -92,6 +92,14 @@ public:
     {
         std::lock_guard const lock(m_mutex);
         return m_sent;
+    }
+
+    // -----------------------------------------------------------------------------
+    //! @return The last position sent.
+    double getPlace()
+    {
+        std::lock_guard const lock(m_mutex);
+        return m_position;
     }
 
     std::atomic<int> writes = 0;
@@ -240,7 +248,8 @@ TEST(MotorThread, AMoveIsSmoothBetweenTwoStepsThenBrakes)
         [&]
         {
             std::vector<double> const sent = bench.driver->getSent();
-            return std::abs(sent.back() - sent[sent.size() - 10U]) < 1e-12;
+            return sent.size() > 10U &&
+                   std::abs(sent.back() - sent[sent.size() - 10U]) < 1e-12;
         }));
     std::vector<double> const sent = bench.driver->getSent();
     std::size_t moving = 0U;
@@ -265,17 +274,26 @@ TEST(MotorThread, AWheelStopsWhenNobodyDecides)
     robotik::JointSet& joints = bench.arm.robot().getJoints();
     joints.spin(bench.joint, robotik::AngularVelocity(1.0));
     (void)bench.team.step(0.01_s);
-    ASSERT_TRUE(waitFor([&] { return bench.driver->getSent().back() > 0.01; }));
+    // A slow computer may need several steps.
+    ASSERT_TRUE(waitFor(
+        [&]
+        {
+            (void)bench.team.step(0.01_s);
+            return bench.driver->getPlace() > 0.01;
+        }));
     // The mission is stuck: after 50 ms, the wheel stops.
     std::this_thread::sleep_for(200ms);
-    double const place = bench.driver->getSent().back();
+    double const place = bench.driver->getPlace();
     std::this_thread::sleep_for(50ms);
-    EXPECT_DOUBLE_EQ(bench.driver->getSent().back(), place);
+    EXPECT_DOUBLE_EQ(bench.driver->getPlace(), place);
 
     // The mission comes back, and so does the wheel.
-    (void)bench.team.step(0.01_s);
     EXPECT_TRUE(waitFor(
-        [&] { return bench.driver->getSent().back() > place + 0.005; }));
+        [&]
+        {
+            (void)bench.team.step(0.01_s);
+            return bench.driver->getPlace() > place + 0.005;
+        }));
 }
 
 // -----------------------------------------------------------------------------

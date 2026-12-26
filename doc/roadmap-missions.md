@@ -24,7 +24,7 @@ Size: S is one session, M is two or three, L is more.
 | Stop works with a behavior tree and a GRAFCET too; a pause keeps the goal of a role | `Mission::pauseController`, `MethodRunner` |
 | A fact about something else changes neither the plan nor the question; a cancelled goal takes back its question | `Supervisor::learnt`, `MissionDialog` |
 | `Mission` split: methods, cameras, queries and basic skills apart | `src/RobotIK/Mission/` |
-| The CI plays the scenarios of ten plugins | `make check-demos` |
+| The CI plays the 29 scenarios of nine plugins | `make check-demos` |
 | The decisions, the skills and the motors have their own rhythm | `controller.decision_period`, `MotorThread` |
 | The humanoid and its seven scenarios in the web page | `SmallNetwork`, `IdealEyes` |
 | One request is one person: another one waits, and the answer goes to who asked | `Conversation`, `two_visitors` of Reception |
