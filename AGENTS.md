@@ -74,7 +74,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
   Common/   Math (units, Pose, from Compages), Result (+ROBOTIK_TRY), Signal,
             Random (Seed), Version,
             PeriodicThread (a work at a fixed period, in its thread), LatestValue (between two threads, no lock),
-            Condition (compiled PDDL-like conditions), Metrics,
+            Condition (compiled PDDL-like conditions; `makeQuery`, `askQuery`), Metrics,
+            Text (private: joined, choiceOf, jsonText, closestWord: no other copy),
             Status, TreeTypes (tree types without BlackThorn)
             Mobility/ (WheelLayout: wheel table of a mobile base, speeds <->
             base velocity, least squares odometry; integrate: exact arc)
@@ -438,7 +439,9 @@ sources. At run time the hosts find the built packages with
   doc/concepts/12-simulated-and-real-sensors.md.
 - Errors from files and user input are a `Result` (`ROBOTIK_TRY`,
   `ROBOTIK_TRY_ASSIGN`), never an exception: the YAML readers have no
-  try/catch, `ConfigNode::checkKeys` and the typed reads return a `Result`.
+  try/catch, `ConfigNode::read(where, { { "key", variable }, ... })` checks the
+  keys and fills the variables, and returns a `Result`; `within(where, result)`
+  says once where an error comes from.
   A mistake in the code (unknown joint name written in C++) throws, and the
   name says it: a lookup by a name written in C++ starts with `require`
   (`joints.requireRevolute("j")`, `robot.requireFramePose("tool0")`,

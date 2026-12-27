@@ -60,22 +60,22 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <rect x="750.5" y="118" width="129.60000000000002" height="52" rx="4" class="file"/>
 <text x="815.3" y="138" class="small" text-anchor="middle">«file»</text>
 <text x="815.3" y="158" class="name" text-anchor="middle">pack.yaml</text>
-<rect x="160.2" y="350" width="243.0" height="128" rx="4" class="box"/>
-<text x="281.7" y="374" class="name" text-anchor="middle">ConfigNode</text>
-<path d="M160.2 386H403.2" class="box sep"/>
-<text x="174.2" y="412" class="member">+ load(path): Result</text>
-<text x="174.2" y="432" class="member">+ child(key)</text>
-<text x="174.2" y="452" class="member">+ checkKeys(keys): Result</text>
-<text x="174.2" y="472" class="member">+ set(path, value)</text>
-<rect x="475.2" y="350" width="337.6" height="52" rx="4" class="file"/>
-<text x="644.0" y="370" class="small" text-anchor="middle">«file»</text>
-<text x="644.0" y="390" class="name" text-anchor="middle">x.world.yaml, x.scenario.yaml</text>
+<rect x="151.60000000000002" y="350" width="260.2" height="128" rx="4" class="box"/>
+<text x="281.70000000000005" y="374" class="name" text-anchor="middle">ConfigNode</text>
+<path d="M151.60000000000002 386H411.8" class="box sep"/>
+<text x="165.60000000000002" y="412" class="member">+ load(path): Result</text>
+<text x="165.60000000000002" y="432" class="member">+ child(key)</text>
+<text x="165.60000000000002" y="452" class="member">+ read(where, keys): Result</text>
+<text x="165.60000000000002" y="472" class="member">+ set(path, value)</text>
+<rect x="483.8" y="350" width="337.6" height="52" rx="4" class="file"/>
+<text x="652.6" y="370" class="small" text-anchor="middle">«file»</text>
+<text x="652.6" y="390" class="name" text-anchor="middle">x.world.yaml, x.scenario.yaml</text>
 <path d="M361.7 136.0L417.7 136.0" class="uml" marker-start="url(#diam)"/>
 <path d="M617.7 136.0L750.5 136.0" class="umld" marker-end="url(#open)"/>
-<path d="M403.2 368.0L475.2 368.0" class="umld" marker-end="url(#open)"/>
+<path d="M411.8 368.0L483.8 368.0" class="umld" marker-end="url(#open)"/>
 <text x="371.7" y="129.0" class="lbl">*</text>
 <text x="627.7" y="129.0" class="lbl">loadAssetPack</text>
-<text x="413.2" y="361.0" class="lbl">reads</text>
+<text x="421.8" y="361.0" class="lbl">reads</text>
 <path d="M32 522H76" class="uml" marker-start="url(#diam)"/>
 <text x="86" y="527" class="small">owns, same lifetime (composition)</text>
 <path d="M384.0 522H428.0" class="umld" marker-end="url(#open)"/>

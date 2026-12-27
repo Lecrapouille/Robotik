@@ -17,8 +17,8 @@ on those answers can continue.
 World = what exists. Scenario = what happens, when it stops, what is
 checked. Experiment = variants × seeds. Paths are relative to the package root (folder of plugin.yaml); `..` and symlinks are allowed but the canonical path must stay in the package; absolute paths are refused.
 Scenario/experiment files must be listed in the plugin `plugin.yaml`.
-Unknown keys are refused at load (exit 1, "did you mean"): a new key needs
-its name in the `checkKeys` list of the reader (`ConfigNode::checkKeys`).
+Unknown keys are refused at load (exit 1, "did you mean"): a new key is one line
+of its reader, the name and the variable that gets it: `node.read(where, { { "duration", spec.duration } })`.
 Free values of the scenario logic go under `scenario.parameters` (not checked). Quote a
 text with a comma inside a flow map `{ name: "a, b" }`.
 `mission:` (section or `x.mission.yaml`) replaces `controller:` for a robot with a role

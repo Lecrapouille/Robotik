@@ -1,4 +1,18 @@
 Next version:
+    * ConfigNode::read names each key of a file once, with the variable that
+      gets it, in place of checkKeys and one test per key; within(where, result)
+      says where an error comes from. A wrong word of a list says the words:
+      "physics must be abstract, rigid or contact, not 'rigit'"
+    * mission: domain, facts and rules stand in one place; some of them left in
+      mission.planning are a load error, no longer forgotten without a word
+    * The tests read every scenario of the demos
+    * EMERGENCY STOP of the simulator stops every robot; the timeline is cut
+      in small functions
+    * Story: requireEvent and requireActor in place of ten getters
+    * SkillScheduler keeps one entry per skill in place of 18 arrays
+    * MujocoBackend: the rollers of the wheels in their own file
+    * One reader of parentheses for the conditions and for PDDL: a PDDL error
+      gives its line
     * Mission::submit is the only way to give a goal, also without a role; the
       first one starts the mission. Mission::achieve is removed. A failed
       start is never half done
