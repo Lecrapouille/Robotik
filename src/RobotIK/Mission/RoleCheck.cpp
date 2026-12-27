@@ -192,11 +192,8 @@ static void checkRecipe(Recipe const& p_recipe,
     }
     // The tree with each object: a skill that one of them does not have is
     // found here, not when a person asks for it.
-    for (Bindings const& bindings :
-         bindingsOf(p_knowledge, p_recipe.achieves, types))
-    {
-        (void)p_runner.makeTree(p_recipe.behavior_tree, bindings);
-    }
+    p_runner.checkTree(p_recipe.behavior_tree,
+                       bindingsOf(p_knowledge, p_recipe.achieves, types));
 }
 
 // -----------------------------------------------------------------------------

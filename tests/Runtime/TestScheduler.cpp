@@ -170,6 +170,46 @@ TEST_F(SchedulerTest, RequestsASkillByItsName)
 }
 
 // -----------------------------------------------------------------------------
+TEST_F(SchedulerTest, ASkillHasOneNameWhateverItsSpaces)
+{
+    skills.add(describe("Take(?item, ?place)", {}),
+               [](robotik::Args p_args) -> std::unique_ptr<robotik::Skill>
+               {
+                   return p_args[0] == "moon"
+                              ? nullptr
+                              : std::make_unique<CountdownSkill>(1);
+               });
+    EXPECT_TRUE(skills.canObtain("Take(tea, kitchen)"));
+    EXPECT_FALSE(skills.canObtain("Take(moon, kitchen)")) << "nothing makes it";
+    EXPECT_FALSE(skills.canObtain("Take(tea)"));
+    EXPECT_EQ(skills.size(), 0U) << "a question makes no skill";
+
+    robotik::SkillId const take = skills.obtain("Take(tea, kitchen)");
+    ASSERT_NE(take, robotik::NO_SKILL);
+    for (char const* const name : { "Take(tea,kitchen)",
+                                    "Take( tea ,  kitchen )",
+                                    "Take(tea, kitchen)" })
+    {
+        EXPECT_EQ(skills.obtain(name), take) << name;
+        EXPECT_EQ(skills.find(name), take) << name;
+        EXPECT_EQ(skills.request(name).skill, take) << name;
+    }
+    EXPECT_EQ(skills.size(), 1U);
+    EXPECT_EQ(skills.name(take), "Take(tea, kitchen)");
+    EXPECT_THROW(
+        skills.add<CountdownSkill>(describe("Take(tea,kitchen)", {}), 1),
+        std::invalid_argument);
+
+    // The spaces inside an argument are its own.
+    robotik::SkillCall const call =
+        robotik::parseSkillCall("Say( good morning ,Bob)");
+    EXPECT_EQ(call.args, (std::vector<std::string>{ "good morning", "Bob" }));
+    EXPECT_EQ(robotik::toString(call), "Say(good morning, Bob)");
+    EXPECT_EQ(robotik::toString(robotik::parseSkillCall("Home")), "Home");
+    EXPECT_EQ(robotik::toString(robotik::parseSkillCall("Home()")), "Home");
+}
+
+// -----------------------------------------------------------------------------
 TEST_F(SchedulerTest, RunsUntilSuccessAndReleases)
 {
     auto const id = skills.add<CountdownSkill>(describe("Move", { arm() }), 3);

@@ -83,6 +83,7 @@ SkillScheduler::~SkillScheduler() = default;
 SkillId SkillScheduler::add(SkillSpec p_description,
                             std::unique_ptr<Skill> p_skill)
 {
+    p_description.name = toString(parseSkillCall(p_description.name));
     if (find(p_description.name) != NO_SKILL)
     {
         throw std::invalid_argument("Duplicated skill '" + p_description.name +
@@ -130,19 +131,28 @@ SkillCall parseSkillCall(std::string_view p_text)
         return { std::string(p_text), {} };
     }
     SkillCall call{ std::string(p_text.substr(0U, open)), {} };
-    std::string arg;
-    for (char const c : p_text.substr(open + 1U))
+    std::string_view rest = p_text.substr(open + 1U);
+    if (rest.find_first_not_of(' ') == rest.size() - 1U)
     {
-        if (c == ',' || c == ')')
-        {
-            call.args.push_back(std::exchange(arg, {}));
-        }
-        else if (c != ' ')
-        {
-            arg += c;
-        }
+        return call; // Home()
+    }
+    while (!rest.empty())
+    {
+        std::size_t const end = rest.find_first_of(",)");
+        std::string_view arg = rest.substr(0U, end);
+        arg.remove_prefix(std::min(arg.find_first_not_of(' '), arg.size()));
+        arg.remove_suffix(arg.size() - (arg.find_last_not_of(' ') + 1U));
+        call.args.emplace_back(arg);
+        rest.remove_prefix(end + 1U);
     }
     return call;
+}
+
+// -----------------------------------------------------------------------------
+std::string toString(SkillCall const& p_call)
+{
+    return p_call.args.empty() ? p_call.name
+                               : p_call.name + "(" + joined(p_call.args) + ")";
 }
 
 // -----------------------------------------------------------------------------
@@ -205,33 +215,41 @@ SkillId SkillScheduler::obtain(std::string_view p_name)
     {
         return id;
     }
-    // One spelling: a GRAFCET writes Convey(part,belt) without a space.
-    SkillCall const call = parseSkillCall(p_name);
-    std::string const name = call.args.empty()
-                                 ? call.name
-                                 : call.name + "(" + joined(call.args) + ")";
-    std::size_t const k = findTemplate(name);
-    if (SkillId const id = find(name);
-        id != NO_SKILL || k == m_templates.size())
+    std::size_t const k = findTemplate(p_name);
+    if (k == m_templates.size())
     {
-        return id;
+        return NO_SKILL;
     }
+    SkillCall const call = parseSkillCall(p_name);
     std::unique_ptr<Skill> skill = m_makers[k](call.args);
     if (skill == nullptr)
     {
         return NO_SKILL;
     }
     SkillSpec description = m_templates[k];
-    description.name = name;
+    description.name = toString(call);
     return add(std::move(description), std::move(skill));
+}
+
+// -----------------------------------------------------------------------------
+bool SkillScheduler::canObtain(std::string_view p_name) const
+{
+    if (find(p_name) != NO_SKILL)
+    {
+        return true;
+    }
+    std::size_t const k = findTemplate(p_name);
+    return k != m_templates.size() &&
+           m_makers[k](parseSkillCall(p_name).args) != nullptr;
 }
 
 // -----------------------------------------------------------------------------
 SkillId SkillScheduler::find(std::string_view p_name) const
 {
+    std::string const name = toString(parseSkillCall(p_name));
     auto const found = std::ranges::find_if(
         m_entries,
-        [p_name](Entry const& p_entry) { return p_entry.spec.name == p_name; });
+        [&name](Entry const& p_entry) { return p_entry.spec.name == name; });
     return found == m_entries.end()
                ? NO_SKILL
                : static_cast<SkillId>(found - m_entries.begin());

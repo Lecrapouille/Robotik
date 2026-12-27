@@ -15,8 +15,11 @@
 
 #include <algorithm>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <optional>
+#include <set>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -118,10 +121,13 @@ class ActionChecker
 public:
 
     // -----------------------------------------------------------------------------
+    //! @param p_exists Tells whether a skill has this name.
     ActionChecker(bt::YamlNode p_root,
-                  SkillScheduler& p_skills,
+                  std::function<bool(std::string const&)> p_exists,
                   std::vector<std::string> const& p_written)
-        : m_root(std::move(p_root)), m_skills(p_skills), m_written(p_written)
+        : m_root(std::move(p_root)),
+          m_exists(std::move(p_exists)),
+          m_written(p_written)
     {
     }
 
@@ -214,7 +220,15 @@ private:
             return;
         }
         std::optional<std::string> const skill = replace(p_name, p_values);
-        if (skill && m_skills.obtain(*skill) == NO_SKILL)
+        if (!skill || m_known.contains(*skill))
+        {
+            return;
+        }
+        if (m_exists(*skill))
+        {
+            m_known.insert(*skill);
+        }
+        else
         {
             m_error =
                 "Action '" + p_name + "': there is no skill '" + *skill + "'";
@@ -222,7 +236,8 @@ private:
     }
 
     bt::YamlNode m_root;
-    SkillScheduler& m_skills;
+    std::function<bool(std::string const&)> m_exists;
+    std::set<std::string, std::less<>> m_known; //!< Skills found already.
     std::vector<std::string> const& m_written;
     std::string m_error;
 };
@@ -254,68 +269,105 @@ static TreeArguments knownValues(bt::YamlNode const& p_root,
     return values;
 }
 
-// -----------------------------------------------------------------------------
-Result<std::unique_ptr<bt::Tree>>
-loadTreeFile(std::filesystem::path const& p_file,
-             TreeNames const& p_names,
-             TreeArguments const& p_arguments,
-             bool p_strict)
+//! A tree file read, its conditions and its skills known to the factory.
+struct TreeSource
 {
-    std::string const where = "Behavior tree '" + p_file.string() + "': ";
+    std::string text;
+    std::shared_ptr<bt::TreeDocument> document;
+    TreeTexts names; //!< What it names.
+};
+
+// -----------------------------------------------------------------------------
+//! Reads a tree file and registers what it names.
+static Result<TreeSource> readTree(std::filesystem::path const& p_file,
+                                   TreeNames const& p_names)
+{
     std::ifstream stream(p_file);
     if (!stream)
     {
-        return failure(where + "cannot read the file");
+        return failure("cannot read the file");
     }
-    std::string const text(std::istreambuf_iterator<char>(stream), {});
-    auto parsed = bt::TreeDocument::parseText(text);
+    TreeSource source;
+    source.text.assign(std::istreambuf_iterator<char>(stream), {});
+    auto parsed = bt::TreeDocument::parseText(source.text);
     if (!parsed)
     {
-        return failure(where + parsed.getError());
+        return failure(parsed.getError());
     }
-    bt::TreeDocument const& document = *parsed.getValue();
-    bt::YamlNode const root = document.yaml().root();
+    source.document = std::move(parsed.getValue());
+    source.names = collect(source.document->yaml().root());
+    ROBOTIK_TRY(registerConditions(p_names.factory,
+                                   source.names.conditions,
+                                   p_names.vocabulary,
+                                   p_names.metrics));
+    ROBOTIK_TRY(
+        registerSkills(p_names.factory, p_names.skills, source.names.actions));
+    return source;
+}
+
+// -----------------------------------------------------------------------------
+//! Every argument has a use in the file.
+static Result<void> checkUsed(TreeSource const& p_source,
+                              TreeArguments const& p_arguments)
+{
+    bt::YamlNode const root = p_source.document->yaml().root();
     for (auto const& [key, value] : p_arguments)
     {
-        bool const declared = document.hasBlackboardSection() &&
+        bool const declared = p_source.document->hasBlackboardSection() &&
                               root.child("Blackboard").hasKey(key);
-        if (p_strict && !declared &&
-            text.find("${" + key + "}") == std::string::npos)
+        if (!declared &&
+            p_source.text.find("${" + key + "}") == std::string::npos)
         {
-            return failure(where + "the argument '" + key +
+            return failure("the argument '" + key +
                            "' is not used by the tree");
         }
     }
-    TreeTexts const texts = collect(root);
-    if (Result<void> const known = registerConditions(p_names.factory,
-                                                      texts.conditions,
-                                                      p_names.vocabulary,
-                                                      p_names.metrics);
-        !known)
-    {
-        return failure(where + known.error());
-    }
-    if (Result<void> const known =
-            registerSkills(p_names.factory, p_names.skills, texts.actions);
-        !known)
-    {
-        return failure(where + known.error());
-    }
-    if (std::string const error =
-            ActionChecker(root, p_names.skills, texts.written)
-                .check(knownValues(root, p_arguments));
-        !error.empty())
-    {
-        return failure(where + error);
-    }
+    return success();
+}
 
+// -----------------------------------------------------------------------------
+//! Every action names a skill, for each of these arguments.
+static Result<void>
+checkSkills(TreeSource const& p_source,
+            std::function<bool(std::string const&)> p_exists,
+            std::span<TreeArguments const> p_arguments)
+{
+    bt::YamlNode const root = p_source.document->yaml().root();
+    ActionChecker checker(root, std::move(p_exists), p_source.names.written);
+    for (TreeArguments const& arguments : p_arguments)
+    {
+        if (std::string const error =
+                checker.check(knownValues(root, arguments));
+            !error.empty())
+        {
+            return failure(error);
+        }
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+static std::string nameOfFile(std::filesystem::path const& p_file)
+{
+    return "Behavior tree '" + p_file.string() + "'";
+}
+
+// -----------------------------------------------------------------------------
+//! Makes the tree of a file, its keys holding these arguments.
+static Result<std::unique_ptr<bt::Tree>>
+buildTree(TreeSource const& p_source,
+          bt::NodeFactory const& p_factory,
+          TreeArguments const& p_arguments)
+{
     // The arguments come after the section of the file and before the nodes:
     // a subtree copies its parameters when it is built.
     auto board = std::make_shared<bt::Blackboard>();
-    if (document.hasBlackboardSection())
+    if (p_source.document->hasBlackboardSection())
     {
         bt::BlackboardSerializer::load(
-            *board, root.child("Blackboard"), board.get());
+            *board,
+            p_source.document->yaml().root().child("Blackboard"),
+            board.get());
     }
     for (auto const& [key, value] : p_arguments)
     {
@@ -323,12 +375,53 @@ loadTreeFile(std::filesystem::path const& p_file,
     }
     bt::BuilderOptions options;
     options.mergeBlackboard = false;
-    auto built = document.instantiate(p_names.factory, board, options);
+    auto built = p_source.document->instantiate(p_factory, board, options);
     if (!built)
     {
-        return failure(where + built.getError());
+        return failure(built.getError());
     }
     return std::unique_ptr<bt::Tree>(std::move(built.getValue()));
+}
+
+// -----------------------------------------------------------------------------
+Result<void> checkTreeFile(std::filesystem::path const& p_file,
+                           TreeNames const& p_names,
+                           std::span<TreeArguments const> p_arguments)
+{
+    std::string const where = nameOfFile(p_file);
+    ROBOTIK_TRY_LET(source, within(where, readTree(p_file, p_names)));
+    auto const could = [&](std::string const& p_skill)
+    { return p_names.skills.canObtain(p_skill); };
+    ROBOTIK_TRY(within(where, checkSkills(source, could, p_arguments)));
+    // One tree tells what BlackThorn refuses: its shape is the same for all.
+    for (TreeArguments const& arguments :
+         p_arguments.first(std::min<std::size_t>(p_arguments.size(), 1U)))
+    {
+        ROBOTIK_TRY(
+            within(where, buildTree(source, p_names.factory, arguments)));
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+Result<std::unique_ptr<bt::Tree>>
+loadTreeFile(std::filesystem::path const& p_file,
+             TreeNames const& p_names,
+             TreeArguments const& p_arguments,
+             bool p_strict)
+{
+    std::string const where = nameOfFile(p_file);
+    ROBOTIK_TRY_LET(source, within(where, readTree(p_file, p_names)));
+    if (p_strict)
+    {
+        ROBOTIK_TRY(within(where, checkUsed(source, p_arguments)));
+    }
+    // This tree runs: its skills are made now, not in the middle of the run.
+    auto const exists = [&](std::string const& p_skill)
+    { return p_names.skills.obtain(p_skill) != NO_SKILL; };
+    ROBOTIK_TRY(within(
+        where, checkSkills(source, exists, std::span(&p_arguments, 1U))));
+    return within(where, buildTree(source, p_names.factory, p_arguments));
 }
 
 } // namespace robotik

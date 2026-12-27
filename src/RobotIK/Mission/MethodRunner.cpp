@@ -39,28 +39,38 @@ void MethodRunner::prepare(Knowledge const* p_knowledge)
 }
 
 // -----------------------------------------------------------------------------
-std::unique_ptr<bt::Tree>
-MethodRunner::makeTree(std::filesystem::path const& p_file,
-                       Arguments const& p_arguments,
-                       bool p_strict)
+TreeNames MethodRunner::getTreeNames() const
 {
     // The conditions written as text read the beliefs of the team.
     CellContext const& context = m_parts.context;
     BeliefThresholds thresholds;
     thresholds.max_age = m_parts.spec.perception.max_age;
-    Result<std::unique_ptr<bt::Tree>> loaded = loadTreeFile(
-        p_file,
-        { .factory = m_parts.factory,
-          .skills = m_parts.skills,
-          .vocabulary = beliefVocabulary(context, thresholds),
-          .metrics = [&context] { return beliefMetrics(context); } },
-        p_arguments,
-        p_strict);
-    if (!loaded)
+    return { .factory = m_parts.factory,
+             .skills = m_parts.skills,
+             .vocabulary = beliefVocabulary(context, thresholds),
+             .metrics = [&context] { return beliefMetrics(context); } };
+}
+
+// -----------------------------------------------------------------------------
+void MethodRunner::checkTree(std::filesystem::path const& p_file,
+                             std::span<Arguments const> p_arguments)
+{
+    if (Result<void> const checked =
+            checkTreeFile(p_file, getTreeNames(), p_arguments);
+        !checked)
     {
-        throw std::runtime_error(loaded.error());
+        throw std::runtime_error(checked.error());
     }
-    std::unique_ptr<bt::Tree> tree = loaded.take();
+}
+
+// -----------------------------------------------------------------------------
+std::unique_ptr<bt::Tree>
+MethodRunner::makeTree(std::filesystem::path const& p_file,
+                       Arguments const& p_arguments,
+                       bool p_strict)
+{
+    std::unique_ptr<bt::Tree> tree = robotik::require(
+        loadTreeFile(p_file, getTreeNames(), p_arguments, p_strict));
     tree->clock(m_parts.clock);
     return tree;
 }

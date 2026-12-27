@@ -42,6 +42,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <span>
 #include <string>
 
 namespace robotik
@@ -82,5 +83,18 @@ loadTreeFile(std::filesystem::path const& p_file,
              TreeNames const& p_names,
              TreeArguments const& p_arguments,
              bool p_strict);
+
+// ----------------------------------------------------------------------------
+//! Checks a tree for several objects without making it for each one: the file
+//! is read once, and no skill is kept.
+//! @param p_file The file.
+//! @param p_names What it may name.
+//! @param p_arguments Values of its keys, once per object.
+//! @return Nothing, or what is wrong for one of them.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<void>
+checkTreeFile(std::filesystem::path const& p_file,
+              TreeNames const& p_names,
+              std::span<TreeArguments const> p_arguments);
 
 } // namespace robotik
