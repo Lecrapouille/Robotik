@@ -377,7 +377,11 @@ sources. At run time the hosts find the built packages with
   What only a simulator does (rays, contacts, body poses, welds) is
   `PhysicsWorld`, null on hardware (`RobotRuntime::getPhysics`). A driver
   reports a lost link with `getHealth()`, never an exception in `step`.
-- One way to give a goal: `Mission::submit` (a dialog, a scenario, a program). No other path to the planner.
+- One way to give a goal: `Mission::submit` (a dialog, a scenario, a program; `run(goal, limit)` submits and waits). No other path to the planner.
+- A `Goal` is literals; a variable `?cup` is any object, one in the whole goal, chosen by the planner. No PDDL text in it: `parseGoal` reads one, `toPddl` writes one. Another formula is a `:derived` rule.
+- An action is in the domain file (+ `bind`), or whole in C++ (`PlanningDomain::action`), never in both. The language model calls neither: it gets goals (`offer`), facts (`ask`), skills with a description and dialog tools.
+- `Mission::stop` cancels every `cancellable` skill from the next step, whoever asked for it; it never waits for a decision.
+- The name of a skill has one spelling, `Take(tea, kitchen)`: `toString(parseSkillCall(name))` before a comparison.
 - One `Knowledge` per mission, made in `start()`; it does not need a planner (`controller.knowledge`).
 - Value of a predicate: `Knowledge` alone computes it (`Mission::getKnowledge`):
   the planner, the role, `(believed ...)`, a GRAFCET input and the text given to

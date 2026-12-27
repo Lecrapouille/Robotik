@@ -53,6 +53,19 @@ Size: S is one session, M is two or three, L is more.
 | One run per skill in one struct; the views of a story; the rollers of the wheels apart | `SkillScheduler`, `Story::requireEvent`, `MujocoRollers.cpp` |
 | Which piece for which job, how a mission decides, a robot that reasons in 20 lines of C++ | [concept 14](concepts/14-which-piece-for-which-job.md), [architecture 16](architecture/16-how-a-mission-decides.md), [tutorial 13](tutorials/13-a-robot-that-reasons.md) |
 
+## ✅ Done (goals without names, actions in one place)
+
+| What | Where |
+|------|-------|
+| A goal may name no object: `(on ?cup table1)`, a clean one with `(exists ...)`; the planner chooses it, and chooses again when it plans again. One goal type, `goal_pddl` and `Launch::achievePddl` are removed | `Goal`, `parseGoal`, `Knowledge::complete` |
+| The end of such a goal is read in the beliefs, as for the others | `Knowledge::evaluate(Goal)` |
+| An action and its skills in one declaration, beside the domain file | `PlanningDomain::action` |
+| Stop holds from the next step, not from the next decision, and for the skills that a program asked for | `Mission::stop`, `Supervisor::stop` |
+| A fact may come before the first goal | `Mission::learn` |
+| A program gives a goal and waits for it, with the reason of a failure | `Mission::run(goal, limit)` |
+| The name of a skill has one spelling, whatever its spaces | `parseSkillCall`, `toString` |
+| A recipe is checked for every object with one read of its file, and makes no skill | `checkTreeFile`, `SkillScheduler::canObtain` |
+
 ## 🔜 Next, in this order
 
 ### 1. Try it with a real model and in the simulator (S)
@@ -61,9 +74,24 @@ Nothing of this work was tried with a real language model. The scripted model of
 
 The CI does not play the humanoid: `cafe` takes two minutes and a half in a debug build. It was broken on master for a day, and no check saw it. Play the slow demos once a day, in a job of their own (`make check-demos DEMOS="HumanoidWalk MicroDuck Reception"`).
 
-Done when: a daily job plays the slow demos, `cafe`, `tidy_room` and `two_visitors` run with a local model, ten sentences each, and the wrong answers are written in a table. This table is also the test set of step 6.
+Done when: a daily job plays the slow demos, `cafe`, `tidy_room` and `two_visitors` run with a local model, ten sentences each, and the wrong answers are written in a table. This table is also the test set of step 7.
 
-### 2. Reactions beside the goals: a receptionist with a role (M)
+### 2. Fewer things to describe by hand (M, then L)
+
+A planner reasons well about what somebody described: the types, the facts, the words, the rules. An engineer writes them, one demo after the other. This is the price of symbols, and a home has more objects than a demo. [KnowRob](https://github.com/knowrob/knowrob) works on the same question: a knowledge base for robots, with an ontology (a shared vocabulary of classes, such as "a cup is a container") and rules in Prolog.
+
+Four sources can write the description, from the surest to the least sure:
+
+1. **What the files already say.** The rules get `kind(Thing, Kind)` and `is_a(Kind, Parent)` from the world. The color, the size, the mass and what lies on what are in the world too, and nobody can name them in a goal. Add `color/2`, `heavier_than/2` and the others as facts that no observer writes: `(red ?c)` then needs no line of C++.
+2. **An ontology, read once.** A tool in `scripts/` takes the classes that a world names from an OWL file, for example [SOMA](https://github.com/ease-crc/soma), the ontology used with KnowRob, and their parents. It writes a `:types` section and a file of facts in Prolog: a cup contains, a knife cuts. The result is text in the repository, which an engineer reads. The robot does not need the ontology when it runs.
+3. **A language model, offline.** It proposes the types, the comments, the words of each object in three languages, and the facts of common sense. The load of the scenario already lists every mistake of form, and the planner says whether each goal has a plan. An engineer reads the difference and accepts it. A model that writes a domain alone makes mistakes that look right: it proposes, it does not decide.
+4. **The robot itself.** What it sees (`observe`) and what it is told (`ask`). Today the answers are forgotten at each start. Keep them in a file with their speaker and their date, and load them as facts.
+
+Why not KnowRob itself in RobotIK? Its second version is a C++ library, but its build needs MongoDB, Redland, Raptor and Boost with Python beside SWI-Prolog. RobotIK already has its part that serves here: three values (true, false, unknown), rules in Prolog, facts computed from what the robot sees. What it does better and what we should take: a shared vocabulary (source 2), and facts with an interval of time (step 6). An adapter stays possible: `InferenceEngine` is the interface of a rule language, and a program that already has a KnowRob base can answer behind it.
+
+Done when: a new object of a known kind needs three lines in the world file and nothing else, `(red ?c)` works in a goal without C++, and an answer given yesterday is known today.
+
+### 3. Reactions beside the goals: a receptionist with a role (M)
 
 Reception is the last demo of a service robot with a tree written by hand. To look at a person, to greet them and to keep the head on them are not goals to reach: they happen while the robot works.
 
@@ -73,22 +101,25 @@ Reception is the last demo of a service robot with a tree written by hand. To lo
 
 Done when: a scenario `receptionist` plays the visits of `welcome`, `check_in_llm`, `escort` and `two_visitors` with one role and no tree, and a visitor who interrupts an escort is greeted without stopping it.
 
-### 3. See the agenda and the reasons in the simulator (S)
+### 4. See the agenda and the reasons in the simulator (S)
 
 `--trace` tells which goal was tried, by which method and why it failed. The simulator does not show it, nor why a fact is true.
 
 Done when: a panel lists the goals that wait, the goal in progress and the last tries (`Mission::getDiagnostics`), and a click on a fact says where it comes from: seen, told by Alice, computed by a rule.
 
-### 4. Look for what the robot does not know (M)
+### 5. Look for what the robot does not know (M)
 
 `keep:` restores what the beliefs say is false. It does nothing for what is unknown: a toy that nobody saw stays where it is. In `tidy_room`, the simulator gives the position of every toy.
 
 - A kept goal that is unknown gives a goal to look: which place was not seen for the longest time?
 - `tidy_room` runs with `perception: sensed`, a camera on the base and `perception.tracking`.
 
+- A goal without a name gets no question: "a clean cup" fails when the robot knows no clean cup, and it could ask "is the red cup clean?".
+- A question has several sources: look, ask a person, read a register. Today only the person is asked (`PlanningDomain::ask`). Each source has a cost, a delay and a confidence; the cheapest one that may change the plan comes first (`Inquiry` already supposes the answers). A vision model that answers "is this cup clean?" is one more source, with a confidence, never a truth.
+
 Done when: the robot finds a toy behind a box without help from the truth.
 
-### 5. Knowledge that grows old (M)
+### 6. Knowledge that grows old (M)
 
 What a person says is true until somebody says something else. "The keys are on the table" is not true a week later.
 
@@ -99,7 +130,7 @@ What a person says is true until somebody says something else. "The keys are on 
 
 Done when: a told fact that is wrong is dropped after the robot looked, without a line in the plugin.
 
-### 6. A classifier beside the language model (M, to prepare now, to write later)
+### 7. A classifier beside the language model (M, to prepare now, to write later)
 
 Today a language model reads each sentence and fills a form (`Conversation`). It takes from a tenth of a second to a minute, and it gives no measure of its doubt. Many sentences need less: "is it a request, an answer or small talk?", "which of these six toys?", "yes or no?". These are choices in a closed list.
 
@@ -126,7 +157,7 @@ Before the choice of a model: Jev is a closed service on the network, without we
 
 Done when: on the sentences of step 1, the pair is faster than the language model alone and makes no more mistakes.
 
-### 7. Choose a method by its results (M)
+### 8. Choose a method by its results (M)
 
 The recipes are tried in the order of the file. The mission already keeps every try with its time and its end (`Attempt`).
 
@@ -135,7 +166,7 @@ The recipes are tried in the order of the file. The mission already keeps every 
 
 Done when: a recipe that fails three times out of four is no longer the first choice, and the trace says why.
 
-### 8. A recipe as a step of a plan (L)
+### 9. A recipe as a step of a plan (L)
 
 A recipe is a whole way to a goal. The planner cannot use it as one action among others ("make coffee" inside "breakfast"). This is a hierarchical task network (HTN).
 
@@ -145,7 +176,7 @@ A recipe is a whole way to a goal. The planner cannot use it as one action among
 
 Done when: the plan of `cafe` has one step that is a tree, and its failure gives a new plan.
 
-### 9. Priorities and interruptions (M)
+### 10. Priorities and interruptions (M)
 
 The order is fixed: duties, requests, what is kept, rest. A goal in progress is finished first.
 
@@ -154,11 +185,11 @@ The order is fixed: duties, requests, what is kept, rest. A goal in progress is 
 
 Done when: a request interrupts the tidying in the middle of a trip, and the tidying starts again after it.
 
-### 10. Several robots, one agenda (L)
+### 11. Several robots, one agenda (L)
 
 Two robots with one role share the goals. The nearest free robot takes the next object (`estimate` per robot).
 
-### 11. A role on a real robot (M)
+### 12. A role on a real robot (M)
 
 The reader of `x.mission.yaml` is in `librobotik-simulation`. A real robot fills `RoleSpec` in C++.
 
@@ -167,11 +198,11 @@ The reader of `x.mission.yaml` is in `librobotik-simulation`. A real robot fills
 
 Done when: a program linked with `librobotik-core` only reads the same file, and a Python script sends a goal to it.
 
-### 12. A learned policy as a skill (L)
+### 13. A learned policy as a skill (L)
 
 A vision-language-action model (VLA) or a policy learned in simulation is a skill with a name, a goal and a time limit. The supervisor already treats it as any other method: it may fail, and its goal is checked after it.
 
-### 13. Let the language model propose an answer (S)
+### 14. Let the language model propose an answer (S)
 
 The robot asks a person when a fact is missing. Many of these answers are common sense: an apple goes with the fruit. The question is already a closed list: the predicate, the known arguments, and the objects of the right type.
 
@@ -188,11 +219,11 @@ Each one proves one step above. They reuse the worlds that exist.
 
 | Demo | World | Proves |
 |------|-------|--------|
-| `receptionist`: greet, register, guide, tell the host | Reception | reactions beside goals (2) |
-| `hidden_toy`: a toy behind a box, a camera on the base | TidyRoom | looking for what is unknown (4) |
-| `low_battery`: the robot recharges in the middle of its work | TidyRoom | priorities (9) |
-| `adaptive_grasp`: two ways to take an object, one of them wrong for it | PickAndPlace | a method chosen by its results (7) |
-| `two_customers`: two orders, one of them urgent | HumanoidWalk | priorities (9) |
+| `receptionist`: greet, register, guide, tell the host | Reception | reactions beside goals (3) |
+| `hidden_toy`: a toy behind a box, a camera on the base | TidyRoom | looking for what is unknown (5) |
+| `low_battery`: the robot recharges in the middle of its work | TidyRoom | priorities (10) |
+| `adaptive_grasp`: two ways to take an object, one of them wrong for it | PickAndPlace | a method chosen by its results (8) |
+| `two_customers`: two orders, one of them urgent | HumanoidWalk | priorities (10) |
 
 ## 🧹 Known debts
 
@@ -207,4 +238,3 @@ Each one proves one step above. They reuse the worlds that exist.
 | `move_cup` of the cafe does the work of `move_object` | the cafe has its own places for the cups (`surface`) |
 | The base of `tidy_room` slides around the objects, without a path | a closed corner stops it (`no_way`) |
 | The robot supposes all the answers of a question at once | it may ask although two answers together are needed |
-| Windows and macOS jobs of the CI do not pass | the port is in progress on `master` |

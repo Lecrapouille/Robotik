@@ -109,7 +109,7 @@ void setup(robotik::SimulatedMission& p_mission) override
 }
 ```
 
-One rule in Prolog says that a thing goes where the things of its kind go. When somebody asks for the apple, the robot has no example of a fruit: it asks where the apple goes, then knows for the pear. No line says when to ask ([A robot that reasons](doc/tutorials/13-a-robot-that-reasons.md)). Which piece to use for which job, and how to organise a project: [Which piece for which job](doc/concepts/14-which-piece-for-which-job.md).
+One rule in Prolog says that a thing goes where the things of its kind go. When somebody asks for the apple, the robot has no example of a fruit: it asks where the apple goes, then knows for the pear. No line says when to ask ([A robot that reasons](doc/tutorials/13-a-robot-that-reasons.md)). A goal does not need a name either: with `(exists (?c - cup) (and (clean ?c) (on ?c table1)))`, "a clean cup on this table", the planner chooses the cup, and another one if the first is gone. Which piece to use for which job, and how to organise a project: [Which piece for which job](doc/concepts/14-which-piece-for-which-job.md).
 
 Other examples: [a reception robot that greets visitors](demos/Reception), [two arms](demos/DualArm) where one holds a tray while the other drills it.
 

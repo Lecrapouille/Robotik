@@ -227,6 +227,8 @@ prints the story log.
 
 Grammar (PDDL notation, operator first): `(op a b)` with `< <= > >= = == !=`,
 `(and ...)`, `(or ...)`, `(not c)`, or a value alone (≠ 0); `;` comments.
+A goal may leave the choice of an object to the planner: `(in ?cube box)`, or alone
+`(exists (?c - cube) (and (clean ?c) (in ?c box)))`.
 Planner `facts:`/`goal:` use the same notation: `(in red_cube box)`,
 `(not (holding a))`; the old `in(a, b)` is refused with a hint.
 Values: `time`, `controller.success`, plugin metrics, `(pose_error e)` (m),

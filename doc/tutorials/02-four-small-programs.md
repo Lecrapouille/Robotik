@@ -152,7 +152,7 @@ The ten seconds are a limit of simulated time. If the skill has not ended at the
 
 Use this layer without a controller if your C++ code chooses the next skill. A behavior tree or a plan uses the same scheduler to run its skills.
 
-A mission can also receive a goal instead of a skill, with `mission.submit("(sorted apple)")`: a planner then chooses the skills. [A robot that reasons](13-a-robot-that-reasons.md#-the-same-robot-without-a-plugin) shows such a program.
+A mission can also receive a goal instead of a skill, with `mission.run("(sorted apple)", 60.0_s)`: a planner then chooses the skills. [A robot that reasons](13-a-robot-that-reasons.md#-the-same-robot-without-a-plugin) shows such a program.
 
 ## 📦 4. Load a scenario: the Package layer
 
